@@ -2,7 +2,7 @@
 
 **Prepared for:** vendor security review
 **Operated by:** My Democracy LLC
-**Last updated:** 2026-11-20
+**Last updated:** 2026-11-30
 **Contact:** jared@mydemocracy.app
 
 This document stands in place of a SOC 2 or ISO 27001 report. It covers the
@@ -28,7 +28,7 @@ U.S. Senate Communicating With Congress (CWC) systems.
 | Application compute | Vercel `iad1`, Northern Virginia |
 | Encryption | AES-256 at rest, TLS 1.2+ in transit |
 | Third-party penetration test | Not performed to date |
-| Cyber liability insurance | Not currently carried |
+| Cyber liability insurance | Carried. Hiscox, $1,000,000 aggregate |
 
 ---
 
@@ -53,6 +53,14 @@ database engine and runtime, DDoS protection, backup infrastructure.
 **Our responsibility:** application authorization logic, row level security
 policies, secret management, access control for the production project,
 subprocessor selection, data retention, and incident response.
+
+**Cyber liability insurance.** Carried with Hiscox Insurance Company Inc.,
+policy P107.641.807.1, effective 2026-11-30. $1,000,000 aggregate and
+$1,000,000 per occurrence, with a $1,000 deductible. The policy includes
+media liability at a $1,000,000 limit, which covers claims arising from
+content the platform publishes or drafts, and 24/7 access to Hiscox's Breach
+Coach for incident response. A certificate of insurance naming your
+organization is available on request.
 
 ---
 
@@ -81,7 +89,7 @@ request, so a participant's submission is never blocked by an office outage.
 ## 4. Application security
 
 **Authorization model.** Row level security is enabled on every table in the
-application schema, 32 as of this writing. Application reads and writes run
+application schema, 33 as of this writing. Application reads and writes run
 through a privileged server side client that is never exposed to the browser.
 The browser only ever holds a public anonymous key, which is locked out of
 application data both by revoked grants and by row level security.
@@ -242,7 +250,6 @@ Stated plainly so your team does not have to find them:
 |---|---|
 | SOC 2 Type II / ISO 27001 | Not held. No audit currently in progress |
 | Third-party penetration test | Not performed to date |
-| Cyber liability insurance | Not currently carried. Will place coverage before signature if required |
 | Formal written security policy set | Practices are in place and documented here, not yet in a formal policy manual |
 | Point-in-time recovery | Not enabled. Daily backups with seven day retention are in place |
 | Backup restore testing | No restore has been exercised from a production backup to date |
