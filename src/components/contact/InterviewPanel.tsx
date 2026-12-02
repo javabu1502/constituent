@@ -5,14 +5,18 @@ import { Button } from '@/components/ui/Button';
 import { MicButton } from '@/components/chat/MicButton';
 import { useTurnstile } from '@/components/ui/Turnstile';
 import { tryParseInterviewResult, type InterviewResult } from '@/components/chat/ChatProvider';
+import { chooseRecipientLevels, type GovLevel } from '@/lib/issue-jurisdiction';
 import type { ContactAction } from './ContactFlow';
 
 /**
  * The website's default way to say what you want: a short guided interview
  * (like the storytelling and campaign guides) instead of topic chips and
  * text boxes. The guide draws out the issue, the ask, the person's own
- * reasons, and which level of government can act, then hands back a
- * structured result that fills the flow. (Jared, 2026-10-13: "All of these
+ * reasons, then hands back a structured result that fills the flow. It does
+ * NOT decide which level of government receives the message: it used to ask
+ * the person, which assumed they knew, and its answer overrode the
+ * hand-audited rules in issue-jurisdiction.ts (Jared, 2026-12-02: "we should
+ * be making the determination not them"). (Jared, 2026-10-13: "All of these
  * shouldn't exist and should instead be an AI interview similar to what
  * happens with the stories.")
  *
@@ -25,12 +29,25 @@ type Msg = { role: 'user' | 'assistant'; content: string };
 const GREETING =
   'Hi. I’m here to help you write to the people who represent you. There is no rush, and you can skip anything.\n\nTo start: what is on your mind, or what would you like to change?';
 
-const LEVEL_LABEL: Record<InterviewResult['level'], string> = {
+const LEVEL_LABEL: Record<GovLevel, string> = {
   federal: 'your members of Congress',
   state: 'your state legislators',
   local: 'your local officials',
-  both: 'your members of Congress and your state legislators',
 };
+
+/** Who the rules say can act on this, in the words the summary card uses. */
+function recipientLabel(r: InterviewResult): string {
+  const levels = chooseRecipientLevels({
+    issue: r.issue,
+    issueCategory: r.issueCategory,
+    ask: r.ask,
+    personalWhy: r.personalWhy,
+  });
+  const names = levels.map((l) => LEVEL_LABEL[l]);
+  if (names.length === 0) return LEVEL_LABEL.federal;
+  if (names.length === 1) return names[0];
+  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+}
 
 /** Hide the structured hand-off from the transcript; the summary card shows it. */
 function displayText(content: string): string {
@@ -64,7 +81,6 @@ export function InterviewPanel({
     dispatch({ type: 'SET_ASK', payload: r.ask });
     dispatch({ type: 'SET_PERSONAL_WHY', payload: r.personalWhy || '' });
     if (r.suggestedTone) dispatch({ type: 'SET_TONE', payload: r.suggestedTone });
-    dispatch({ type: 'SET_INTERVIEW_LEVEL', payload: r.level });
     setResult(r);
   };
 
@@ -143,7 +159,7 @@ export function InterviewPanel({
           {result.personalWhy && (
             <p className="text-sm text-gray-700 dark:text-gray-300"><span className="font-medium">Why it matters to you:</span> {result.personalWhy}</p>
           )}
-          <p className="text-sm text-gray-700 dark:text-gray-300"><span className="font-medium">Who gets it:</span> {LEVEL_LABEL[result.level] ?? LEVEL_LABEL.both}</p>
+          <p className="text-sm text-gray-700 dark:text-gray-300"><span className="font-medium">Who gets it:</span> {recipientLabel(result)}</p>
           {identityFields && (
             <div className="pt-3 mt-1 border-t border-purple-200 dark:border-purple-700">
               <p className="text-sm font-semibold text-gray-900 dark:text-white mb-3">Who the message is from</p>

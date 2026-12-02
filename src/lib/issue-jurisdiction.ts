@@ -149,13 +149,38 @@ const RULES: JurisdictionRule[] = [
     },
   },
   {
-    // Higher ed and student loans: the loan system is federal; the school
-    // board has nothing to do with it, so this is a separate rule from K-12.
-    pattern: /student loan|student debt|loan forgiveness|pell grant|tuition|(?<!electoral )college(?! football| basketball| sports)|higher education|universit/i,
+    // The federal student AID system: loans, forgiveness, Pell, FAFSA,
+    // repayment plans. Congress and the Department of Education run all of
+    // it. A state legislator has no vote on forgiving a federal loan.
+    //
+    // This used to share one rule with tuition and public universities at
+    // equal weight (federal 2, state 2), so "full student loan forgiveness"
+    // offered state legislators alongside Congress and justified it with
+    // "States fund public universities and set in-state tuition policy" —
+    // true of tuition, irrelevant to forgiveness (Jared, 2026-12-02: "it was
+    // on student loans but gave me the option to also email my state reps").
+    // Vetoes state and local so neither the tuition rule below nor the bare
+    // "education" rule can add them back on the category word alone.
+    pattern: /student loans?|student debt|loan forgiveness|pell grants?|\bfafsa\b|federal student aid|income-driven repayment|public service loan forgiveness|\bpslf\b/i,
+    vetoes: ['state', 'local'],
+    guidance: {
+      weights: { federal: 2, state: 0, local: 0 },
+      why: {
+        federal: 'Student loans, Pell grants, and loan forgiveness are federal programs run by Congress and the Department of Education.',
+        state: 'A state legislator has no vote on federal student loans or forgiveness.',
+      },
+    },
+  },
+  {
+    // Tuition and public universities, where the state genuinely decides:
+    // in-state rates, system funding, admissions policy. Separate from the
+    // federal aid rule above and from K-12 — the school board has nothing to
+    // do with either.
+    pattern: /tuition|(?<!electoral )college(?! football| basketball| sports)|higher education|universit/i,
     guidance: {
       weights: { federal: 2, state: 2, local: 0 },
       why: {
-        federal: 'Student loans, Pell grants, and loan forgiveness are federal programs.',
+        federal: 'Congress sets federal higher education policy and funding.',
         state: 'States fund public universities and set in-state tuition policy.',
       },
     },
@@ -289,6 +314,30 @@ const RULES: JurisdictionRule[] = [
         state: 'Criminal law, sentencing, and prisons are mostly state-level.',
         local: 'Police departments answer to city and county officials.',
         federal: 'Congress sets federal crimes and funds local programs.',
+      },
+    },
+  },
+  {
+    // The street outside your house belongs to the city, and only the city.
+    //
+    // The infrastructure rule below gives state and local equal weight, which
+    // is right for a highway interchange and wrong for a residential block:
+    // "the roads in my neighborhood are falling apart" offered to write the
+    // state legislature, whose DOT does not repave residential streets
+    // (eval-interview.ts, 2026-12-02). Same shape as the student loan rule
+    // above — one rule spanning two jurisdictions at equal weight.
+    //
+    // Scoped to phrasing that can only mean a municipal street, so a state
+    // highway or a transit project still reaches the DOT through the rule
+    // below. Vetoes the other two so neither that rule nor the bare
+    // infrastructure wording can add them back.
+    pattern: /\b(?:my|our|this) (?:street|block|road|alley|cul-de-sac)\b|\b(?:roads?|streets?|potholes?)\b[^.]{0,40}\b(?:my|our|this) neighbou?rhood\b|\b(?:my|our|this) neighbou?rhood\b[^.]{0,40}\b(?:roads?|streets?|potholes?)\b|\bsidewalks?\b|\bstreet ?lights?\b|\b(?:trash|garbage|recycling) (?:pickup|collection)\b/i,
+    vetoes: ['federal', 'state'],
+    guidance: {
+      weights: { federal: 0, state: 0, local: 2 },
+      why: {
+        local: 'Your city or county maintains local streets, sidewalks and lighting, and sets the paving schedule.',
+        state: 'A state DOT builds and maintains state highways, not the residential street you live on.',
       },
     },
   },

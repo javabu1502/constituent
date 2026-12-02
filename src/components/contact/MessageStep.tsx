@@ -515,12 +515,14 @@ export function MessageStep({ state, dispatch, onBack }: MessageStepProps) {
           // Congress back, not just trim). A bill reference or casework is
           // unambiguous and stays authoritative. (Jared, 2026-10-13: a
           // "televised executions" letter went to state and local only.)
-          // The interview already asked the person which level can act and
-          // showed them the answer; the drafter does not overrule it. A
-          // bill reference or casework in the text is unambiguous either way.
+          // Documented priority: bill reference > casework > hand-audited
+          // rule > AI. So the model's jurisdiction guess is consulted only
+          // when none of the three above matched. This used to also defer to
+          // a level the interview had asked the person for; the platform
+          // makes that determination now, through the rules.
           const issueText = `${state.issue || ''} ${state.issueCategory || ''} ${state.ask || ''}`;
           const source = jurisdictionSource(issueText);
-          if (data.jurisdiction && !state.interviewLevel && source !== 'bill' && source !== 'casework') {
+          if (data.jurisdiction && source === 'none') {
             const ai = sanitizeAiJurisdiction(data.jurisdiction);
             if (ai) {
               const levels = new Set(selectLevels(ai));

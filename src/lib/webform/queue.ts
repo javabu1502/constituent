@@ -10,6 +10,7 @@ import { verifyConstituentForOffice } from '@/lib/cwc/verify';
 import { WEBFORM_MESSAGE_STATUS, setMessageDeliveryStatus } from '@/lib/cwc/message-status';
 import { notifyConstituent } from '@/lib/cwc/notify';
 import { hasWorkingRecipe } from '@/lib/webform/recipe-eligibility';
+import { dispatchWebformDrain } from '@/lib/webform/dispatch';
 import type { CwcDelivery } from '@/lib/cwc/types';
 
 /**
@@ -234,6 +235,14 @@ export async function enqueueWebformDelivery(item: WebformQueueItem, opts: { ipH
       { channel: 'webform', messageId: item.messageId, constituentEmail: item.constituent.email, officialName: item.officialName, formUrl: item.formUrl },
       'held',
     );
+  } else {
+    // Wake the GitHub Actions worker now rather than waiting on GitHub's
+    // scheduler, which in practice fires a few times a day, not every twenty
+    // minutes (see src/lib/webform/dispatch.ts). Deliberately not awaited and
+    // it never throws: the row is durably queued either way, and a send must
+    // not fail because the worker could not be woken. The cron in
+    // /api/cron/webform-dispatch is the backstop for anything missed here.
+    void dispatchWebformDrain();
   }
   return { status };
 }
