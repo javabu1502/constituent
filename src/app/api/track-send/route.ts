@@ -88,12 +88,59 @@ export async function POST(request: NextRequest) {
     request.headers.get('x-canary-secret') === canarySecret &&
     (raw as { dry_run?: unknown }).dry_run === true;
   if (isCanaryDryRun) {
+    // The dry run used to stop here, having proved only that zod accepted the
+    // payload. That is the wrong layer. trackSendSchema takes
+    // legislator_level as z.string().max(20), so 'local' sailed through it
+    // while the database's own messages_legislator_level_check allowed just
+    // 'federal' and 'state' and rejected every single local message with a
+    // 500 — 0 local rows ever written, found 2026-12-02 by reading
+    // send_refusals, not by this canary. The check that caught nothing was
+    // written in response to exactly this kind of silent rejection.
+    //
+    // So round-trip it: insert the row the real path would insert, then
+    // delete it. Every column default, type and check constraint gets
+    // exercised. Nothing is kept.
+    const probe = createAdminClient();
+    const { data: probeRow, error: probeError } = await probe
+      .from('messages')
+      .insert({
+        advocate_name: body.advocate_name,
+        advocate_email: body.advocate_email || null,
+        advocate_city: body.advocate_city,
+        advocate_state: body.advocate_state,
+        advocate_district: body.advocate_district || null,
+        legislator_name: body.legislator_name,
+        legislator_id: body.legislator_id,
+        legislator_party: body.legislator_party,
+        legislator_level: body.legislator_level,
+        legislator_chamber: body.legislator_chamber,
+        issue_area: body.issue_area,
+        issue_subtopic: body.issue_subtopic,
+        issue_topic: locTopicsForIssueArea(body.issue_area, undefined, body.issue_subtopic)[0],
+        message_body: '',
+        delivery_method: body.delivery_method,
+        delivery_status: body.delivery_status,
+        message_intent: body.message_intent || null,
+        user_id: null,
+        campaign_id: null,
+      })
+      .select('id')
+      .single();
+
+    if (probeRow) {
+      const { error: cleanupError } = await probe.from('messages').delete().eq('id', probeRow.id);
+      // A probe row left behind would be counted as a real send forever.
+      if (cleanupError) console.error('[track-send] canary probe row NOT deleted:', probeRow.id, cleanupError.message);
+    }
+
     return NextResponse.json({
-      ok: true,
+      ok: !probeError,
       dryRun: true,
       level: body.legislator_level,
       legislatorIdLength: body.legislator_id.length,
       hasChamber: typeof body.legislator_chamber === 'string',
+      insertOk: !probeError,
+      insertError: probeError ? `${probeError.code}: ${probeError.message}` : undefined,
     });
   }
 
