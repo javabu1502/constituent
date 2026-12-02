@@ -4,11 +4,11 @@ import { BreadcrumbJsonLd } from '@/lib/seo';
 
 export const metadata: Metadata = {
   title: 'How to Run a Successful Campaign | My Democracy',
-  description: 'Learn how to create a compelling advocacy campaign that rallies others to contact their officials. Tips on headlines, descriptions, messaging, sharing, and tracking success.',
+  description: 'Learn how to create an advocacy campaign that gets others to contact their officials. Tips on headlines, descriptions, messaging, sharing, and tracking success.',
   keywords: ['advocacy campaign', 'grassroots campaign', 'civic engagement', 'contact congress', 'collective action', 'campaign tips'],
   openGraph: {
     title: 'How to Run a Successful Campaign | My Democracy',
-    description: 'Learn how to create a compelling advocacy campaign that rallies others to contact their officials.',
+    description: 'Learn how to create an advocacy campaign that gets others to contact their officials.',
     type: 'article',
   },
 };
@@ -36,7 +36,7 @@ export default function CampaignGuidePage() {
 
         <div className="prose prose-gray dark:prose-invert max-w-none">
           <p className="text-lg text-gray-600 dark:text-gray-300 mb-8">
-            A campaign turns one person&apos;s concern into a collective voice. When dozens or hundreds of constituents contact their officials about the same issue, each with their own personal story, legislators pay attention. Here&apos;s how to make your campaign as effective as possible.
+            When dozens or hundreds of constituents contact their officials about the same issue, each with their own personal story, legislators pay attention. A campaign is how you organize that.
           </p>
 
           {/* Why Campaigns Work */}
@@ -51,16 +51,16 @@ export default function CampaignGuidePage() {
             </h2>
             <div className="pl-10 text-gray-600 dark:text-gray-300 space-y-4">
               <p>
-                Congressional offices tally every message they receive, and volume matters. When a staffer sees 50 messages about the same issue in a week, that gets elevated to the legislator. A single voice is easy to overlook. A chorus is impossible to ignore.
+                Congressional offices tally every message they receive, and volume matters. When a staffer sees 50 messages about the same issue in a week, that gets elevated to the legislator.
               </p>
               <p>
                 <strong className="text-gray-900 dark:text-white">Campaigns amplify impact because:</strong>
               </p>
               <ul className="list-disc list-inside space-y-2">
                 <li><strong className="text-gray-900 dark:text-white">Volume signals priority</strong>: Staffers report constituent sentiment in weekly briefings. A spike in messages on an issue moves it up the priority list.</li>
-                <li><strong className="text-gray-900 dark:text-white">Every message is unique</strong>: Unlike petition signatures, each campaign participant sends a personalized message with their own story. This carries far more weight than a form letter.</li>
+                <li><strong className="text-gray-900 dark:text-white">Every message is unique</strong>: Unlike petition signatures, each campaign participant sends a personalized message with their own story. This carries more weight than a form letter.</li>
                 <li><strong className="text-gray-900 dark:text-white">Geographic spread matters</strong>: Messages from across a district prove an issue isn&apos;t limited to one neighborhood.</li>
-                <li><strong className="text-gray-900 dark:text-white">It&apos;s harder to dismiss</strong>: One email is easy to file away. Fifty unique, personal messages from real constituents demand a response.</li>
+                <li><strong className="text-gray-900 dark:text-white">It&apos;s harder to dismiss</strong>: Fifty personal messages from constituents are harder to file away than one email.</li>
               </ul>
             </div>
           </section>
@@ -77,10 +77,10 @@ export default function CampaignGuidePage() {
             </h2>
             <div className="pl-10 text-gray-600 dark:text-gray-300 space-y-4">
               <p>
-                Your headline is the first thing people see. It needs to immediately communicate what the campaign is about and why someone should care. Think of it as the subject line of the most important email you&apos;ve ever sent.
+                Your headline is the first thing people see. It needs to say what the campaign is about and why someone should care.
               </p>
               <p>
-                <strong className="text-gray-900 dark:text-white">What makes a great headline:</strong>
+                <strong className="text-gray-900 dark:text-white">What makes a good headline:</strong>
               </p>
               <ul className="list-disc list-inside space-y-2">
                 <li><strong className="text-gray-900 dark:text-white">Be specific</strong>: &quot;Protect funding for Lincoln Elementary&apos;s after-school program&quot; beats &quot;Save our schools&quot;</li>
@@ -109,7 +109,7 @@ export default function CampaignGuidePage() {
             </h2>
             <div className="pl-10 text-gray-600 dark:text-gray-300 space-y-4">
               <p>
-                Your description is your pitch. Someone is deciding whether to spend five minutes taking action. Give them a reason.
+                The reader of your description is deciding whether to spend five minutes taking action. Give them a reason.
               </p>
               <div className="space-y-6">
                 <div>
@@ -127,13 +127,13 @@ export default function CampaignGuidePage() {
                 <div>
                   <h3 className="font-semibold text-gray-900 dark:text-white mb-2">3. Show the path forward</h3>
                   <p>
-                    What can legislators actually do? Is there a bill to support or oppose? A budget vote coming up? People are more likely to act when they can see how their message makes a difference.
+                    What can legislators do? Is there a bill to support or oppose? A budget vote coming up? People are more likely to act when they can see how their message makes a difference.
                   </p>
                 </div>
                 <div>
                   <h3 className="font-semibold text-gray-900 dark:text-white mb-2">4. Create urgency</h3>
                   <p>
-                    If there&apos;s a deadline, such as a vote date, a budget hearing, or a comment period, mention it. Urgency drives action.
+                    If there&apos;s a deadline, such as a vote date, a budget hearing, or a comment period, mention it.
                   </p>
                 </div>
               </div>
@@ -152,7 +152,7 @@ export default function CampaignGuidePage() {
             </h2>
             <div className="pl-10 text-gray-600 dark:text-gray-300 space-y-4">
               <p>
-                The message template is optional but powerful. It gives the AI context for generating each participant&apos;s personalized letter. Think of it as the talking points you&apos;d give someone before a meeting.
+                The message template is optional. It supplies the ask and the key facts for each participant&apos;s personalized letter, like the talking points you&apos;d give someone before a meeting.
               </p>
               <p>
                 <strong className="text-gray-900 dark:text-white">Keep these principles in mind:</strong>
@@ -160,9 +160,9 @@ export default function CampaignGuidePage() {
               <ul className="list-disc list-inside space-y-2">
                 <li><strong className="text-gray-900 dark:text-white">One ask, not ten</strong>: Focus on a single, specific action you want legislators to take. &quot;Vote YES on SB 456&quot; is better than a list of grievances. Messages with a clear ask are more likely to be logged correctly.</li>
                 <li><strong className="text-gray-900 dark:text-white">Be specific about the action</strong>: &quot;Co-sponsor HR 789&quot; or &quot;Vote to restore the $2M budget line for community clinics&quot; gives staffers something actionable to report.</li>
-                <li><strong className="text-gray-900 dark:text-white">Include key facts</strong>: Mention 2-3 supporting points that participants might not know. The AI will weave these into each personalized letter alongside the participant&apos;s own story.</li>
-                <li><strong className="text-gray-900 dark:text-white">Set the tone</strong>: If you want messages to be urgent, professional, hopeful, or firm, say so. The AI picks up on tone cues.</li>
-                <li><strong className="text-gray-900 dark:text-white">Don&apos;t write a full letter</strong>: The AI generates unique messages for each participant. Provide the substance and direction, not the exact wording.</li>
+                <li><strong className="text-gray-900 dark:text-white">Include key facts</strong>: Mention 2-3 supporting points that participants might not know. They appear in each personalized letter alongside the participant&apos;s own story.</li>
+                <li><strong className="text-gray-900 dark:text-white">Set the tone</strong>: If you want messages to be urgent, professional, hopeful, or firm, say so.</li>
+                <li><strong className="text-gray-900 dark:text-white">Don&apos;t write a full letter</strong>: Each participant gets a unique message. Provide the substance and direction, not the exact wording.</li>
               </ul>
               <div className="bg-gray-100 dark:bg-gray-800 p-4 rounded-lg text-sm space-y-3">
                 <p className="font-medium text-gray-900 dark:text-white">Example template:</p>
@@ -185,7 +185,7 @@ export default function CampaignGuidePage() {
             </h2>
             <div className="pl-10 text-gray-600 dark:text-gray-300 space-y-4">
               <p>
-                A campaign is only as powerful as its reach. The good news: you don&apos;t need a massive following. You need the right people: constituents who live in the relevant districts and care about the issue.
+                You don&apos;t need a large following. You need constituents who live in the relevant districts and care about the issue.
               </p>
               <div className="space-y-6">
                 <div>
@@ -239,7 +239,7 @@ export default function CampaignGuidePage() {
             </h2>
             <div className="pl-10 text-gray-600 dark:text-gray-300 space-y-4">
               <p>
-                When participants add their personal story to your campaign, it transforms a generic message into something that moves legislators. Here&apos;s what you should encourage participants to share:
+                A participant&apos;s personal story is what makes a campaign message persuasive. Encourage participants to:
               </p>
               <ul className="list-disc list-inside space-y-2">
                 <li><strong className="text-gray-900 dark:text-white">Be specific</strong>: &quot;My 8-year-old can&apos;t get speech therapy because the waitlist at our community clinic is 6 months&quot; hits harder than &quot;healthcare access is a problem&quot;</li>
@@ -266,10 +266,10 @@ export default function CampaignGuidePage() {
             </h2>
             <div className="pl-10 text-gray-600 dark:text-gray-300 space-y-4">
               <p>
-                Your dashboard shows real-time campaign analytics. Here&apos;s how to interpret them and use them to grow your campaign:
+                Your dashboard shows these campaign numbers:
               </p>
               <ul className="list-disc list-inside space-y-2">
-                <li><strong className="text-gray-900 dark:text-white">Action count</strong>: The total number of people who have participated. Share milestones (&quot;We hit 50 actions!&quot;) to build momentum.</li>
+                <li><strong className="text-gray-900 dark:text-white">Action count</strong>: The total number of people who have participated. Share milestones (&quot;We hit 50 actions.&quot;) to build momentum.</li>
                 <li><strong className="text-gray-900 dark:text-white">Messages sent</strong>: The total messages delivered to representatives. This is the number that matters to congressional offices.</li>
                 <li><strong className="text-gray-900 dark:text-white">States represented</strong>: Geographic diversity shows the issue isn&apos;t limited to one area. If you notice gaps, target your sharing efforts there.</li>
                 <li><strong className="text-gray-900 dark:text-white">Recent actions</strong>: See when people are participating. A surge after sharing on a particular platform tells you where your audience is.</li>
@@ -279,7 +279,7 @@ export default function CampaignGuidePage() {
               </p>
               <ul className="list-disc list-inside space-y-2">
                 <li>Share progress updates: &quot;47 people have sent messages to their officials this week&quot;</li>
-                <li>Identify which sharing channels drive the most participation and double down</li>
+                <li>Identify which sharing channels drive the most participation and use them more</li>
                 <li>If growth slows, try a new angle or share a participant&apos;s story (with permission)</li>
                 <li>Set goals and celebrate them publicly: &quot;Help us reach 100 actions by Friday&quot;</li>
               </ul>
@@ -356,15 +356,15 @@ export default function CampaignGuidePage() {
             </h2>
             <div className="pl-10 text-gray-600 dark:text-gray-300 space-y-6">
               <p>
-                Sometimes the best way to learn is by example. Here are three <strong className="text-gray-900 dark:text-white">hypothetical scenarios</strong> that illustrate how effective campaigns could come together, from local neighborhood issues to statewide policy fights.
+                These three <strong className="text-gray-900 dark:text-white">hypothetical scenarios</strong> show how a campaign could come together at the local and state levels.
               </p>
 
               {/* Example 1 */}
               <div className="bg-gray-100 dark:bg-gray-800 rounded-lg p-5 space-y-3">
                 <h3 className="font-semibold text-gray-900 dark:text-white text-lg">Saving a Local Library Branch</h3>
-                <p className="text-sm"><strong className="text-gray-900 dark:text-white">Scale:</strong> Local — targeting city council</p>
+                <p className="text-sm"><strong className="text-gray-900 dark:text-white">Scale:</strong> Local, targeting city council</p>
                 <div className="space-y-2">
-                  <p><strong className="text-gray-900 dark:text-white">The situation:</strong> Imagine a city proposes closing a neighborhood branch library to cut costs. A parent who uses the branch for children&apos;s programming decides to fight back.</p>
+                  <p><strong className="text-gray-900 dark:text-white">The situation:</strong> Imagine a city proposes closing a neighborhood branch library to cut costs. A parent who uses the branch for children&apos;s programming decides to oppose the closure.</p>
                   <p><strong className="text-gray-900 dark:text-white">Their approach:</strong> They create a campaign with a clear headline, &quot;Keep Our Library Open for Our Kids,&quot; and a description that cites specific usage numbers: how many children attend summer reading programs, how many seniors use the free computer lab, and the fact that the branch is the only public meeting space in the area.</p>
                   <p><strong className="text-gray-900 dark:text-white">How they share it:</strong> Post in the neighborhood Facebook group, share at a PTA meeting, and text the link to other parents. Each of those parents shares it with a few more.</p>
                   <p><strong className="text-gray-900 dark:text-white">Potential outcome:</strong> Dozens of residents send personalized messages to city council members within days. Council members take notice when they see the volume of constituent correspondence, making it harder to proceed with the closure.</p>
@@ -375,20 +375,20 @@ export default function CampaignGuidePage() {
               {/* Example 2 */}
               <div className="bg-gray-100 dark:bg-gray-800 rounded-lg p-5 space-y-3">
                 <h3 className="font-semibold text-gray-900 dark:text-white text-lg">Opposing a Tuition Hike</h3>
-                <p className="text-sm"><strong className="text-gray-900 dark:text-white">Scale:</strong> Statewide — targeting state legislators</p>
+                <p className="text-sm"><strong className="text-gray-900 dark:text-white">Scale:</strong> Statewide, targeting state legislators</p>
                 <div className="space-y-2">
                   <p><strong className="text-gray-900 dark:text-white">The situation:</strong> Imagine a state Board of Regents proposes a large tuition increase across public universities. A college student realizes the increase would force them to take on significantly more debt.</p>
                   <p><strong className="text-gray-900 dark:text-white">Their approach:</strong> They create a campaign with a clear headline naming the exact policy and the ask. The message template focuses on a single action: urging reps to vote against the appropriations bill enabling the increase, and includes key facts about student debt and the state&apos;s higher-ed funding trends.</p>
                   <p><strong className="text-gray-900 dark:text-white">How they share it:</strong> Through student government channels at multiple universities, campus organization group chats, and student org listservs. A campus newspaper picks up the story, driving another wave of participation.</p>
-                  <p><strong className="text-gray-900 dark:text-white">Potential outcome:</strong> Students from many legislative districts send personalized messages to their state representatives. The geographic spread matters — legislators from rural and suburban districts hear from constituents they wouldn&apos;t normally hear from on higher-ed issues, making it harder to dismiss as a single-campus concern.</p>
-                  <p><strong className="text-gray-900 dark:text-white">Why this approach works:</strong> It channels frustration into structured political action. Instead of a petition with anonymous signatures, every legislator receives unique, personal letters from constituents in their own district. Statewide geographic coverage makes the issue impossible to ignore.</p>
+                  <p><strong className="text-gray-900 dark:text-white">Potential outcome:</strong> Students from many legislative districts send personalized messages to their state representatives. The geographic spread matters. Legislators from rural and suburban districts hear from constituents they wouldn&apos;t normally hear from on higher-ed issues, making it harder to dismiss as a single-campus concern.</p>
+                  <p><strong className="text-gray-900 dark:text-white">Why this approach works:</strong> Every legislator receives personal letters from constituents in their own district, which a petition with anonymous signatures does not provide. Statewide coverage shows the issue is not limited to one campus.</p>
                 </div>
               </div>
 
               {/* Example 3 */}
               <div className="bg-gray-100 dark:bg-gray-800 rounded-lg p-5 space-y-3">
                 <h3 className="font-semibold text-gray-900 dark:text-white text-lg">Improving Pedestrian Safety</h3>
-                <p className="text-sm"><strong className="text-gray-900 dark:text-white">Scale:</strong> Neighborhood — targeting local officials + state DOT</p>
+                <p className="text-sm"><strong className="text-gray-900 dark:text-white">Scale:</strong> Neighborhood, targeting local officials + state DOT</p>
                 <div className="space-y-2">
                   <p><strong className="text-gray-900 dark:text-white">The situation:</strong> Imagine a dangerous intersection near an elementary school where pedestrians have been hit. A neighbor decides the community has waited long enough for the crosswalk improvements that have been promised for years.</p>
                   <p><strong className="text-gray-900 dark:text-white">Their approach:</strong> The campaign targets both local officials and the state Department of Transportation. The description includes specifics: the number of pedestrian incidents, an existing traffic study that recommended improvements but was never funded, and how many children cross the intersection daily during the school year.</p>
@@ -412,7 +412,7 @@ export default function CampaignGuidePage() {
             </h2>
             <div className="pl-10 text-gray-600 dark:text-gray-300 space-y-6">
               <p>
-                Not sure what to say when you share your campaign? Here are ready-to-use templates for each platform. Copy, customize with your campaign details, and post.
+                Use these templates when you share your campaign. Add your campaign details before you post.
               </p>
 
               <div>
@@ -426,7 +426,7 @@ export default function CampaignGuidePage() {
               <div>
                 <h3 className="font-semibold text-gray-900 dark:text-white mb-2">Facebook</h3>
                 <div className="bg-gray-100 dark:bg-gray-800 rounded-lg p-4">
-                  <p className="text-sm font-mono whitespace-pre-wrap">Hey friends - I need your help with something that matters to me personally.{'\n\n'}[Explain the issue in 2-3 sentences: what&apos;s happening, who it affects, and why you care.]{'\n\n'}I created a campaign page that makes it easy to send a personalized message to your official. It takes about 2 minutes, and you don&apos;t need to write anything from scratch - just add your story and the tool does the rest.{'\n\n'}If you live in [state/city/district], your voice really matters here. Even if you don&apos;t, please consider sharing this with someone who does.{'\n\n'}[campaign link]{'\n\n'}Thank you for caring about this.</p>
+                  <p className="text-sm font-mono whitespace-pre-wrap">Hey friends, I need your help with something that matters to me personally.{'\n\n'}[Explain the issue in 2-3 sentences: what&apos;s happening, who it affects, and why you care.]{'\n\n'}I created a campaign page that makes it easy to send a personalized message to your official. It takes about 2 minutes, and you don&apos;t need to write anything from scratch. You just add your story.{'\n\n'}If you live in [state/city/district], your message counts here. Even if you don&apos;t, please consider sharing this with someone who does.{'\n\n'}[campaign link]{'\n\n'}Thank you for caring about this.</p>
                 </div>
                 <p className="text-sm mt-2 text-gray-500 dark:text-gray-400">Tip: Personal posts outperform formal ones. Share why this issue matters to you specifically. Tag friends who live in the affected area.</p>
               </div>
@@ -450,7 +450,7 @@ export default function CampaignGuidePage() {
               <div>
                 <h3 className="font-semibold text-gray-900 dark:text-white mb-2">Email to Friends / Colleagues</h3>
                 <div className="bg-gray-100 dark:bg-gray-800 rounded-lg p-4">
-                  <p className="text-sm font-mono whitespace-pre-wrap">Subject: Can you take 2 minutes to help with [issue]?{'\n\n'}Hi [name],{'\n\n'}I&apos;m reaching out because [explain your personal connection to the issue in 1-2 sentences].{'\n\n'}[Describe the issue and what&apos;s at stake in 2-3 sentences.]{'\n\n'}I created a campaign page that makes it easy to send a personalized message to your official. You just add a brief personal story and the tool generates a unique letter. It takes about 2 minutes.{'\n\n'}Here&apos;s the link: [campaign link]{'\n\n'}If this isn&apos;t your issue, no worries at all, but if you could forward this to anyone who might care, that would help too.{'\n\n'}Thanks,{'\n'}[Your name]</p>
+                  <p className="text-sm font-mono whitespace-pre-wrap">Subject: Can you take 2 minutes to help with [issue]?{'\n\n'}Hi [name],{'\n\n'}I&apos;m reaching out because [explain your personal connection to the issue in 1-2 sentences].{'\n\n'}[Describe the issue and what&apos;s at stake in 2-3 sentences.]{'\n\n'}I created a campaign page that makes it easy to send a personalized message to your official. You just add a brief personal story. It takes about 2 minutes.{'\n\n'}Here&apos;s the link: [campaign link]{'\n\n'}If this isn&apos;t your issue, no worries at all, but if you could forward this to anyone who might care, that would help too.{'\n\n'}Thanks,{'\n'}[Your name]</p>
                 </div>
                 <p className="text-sm mt-2 text-gray-500 dark:text-gray-400">Tip: Personalize the subject line and opening. Emails from someone you know have much higher open rates than mass messages. Send to small batches rather than one big BCC list.</p>
               </div>
@@ -469,7 +469,7 @@ export default function CampaignGuidePage() {
             </h2>
             <div className="pl-10 text-gray-600 dark:text-gray-300 space-y-6">
               <p>
-                A successful campaign doesn&apos;t happen all at once. Here&apos;s a recommended timeline from research to results, so you can plan your effort strategically.
+                A recommended timeline, from research to results:
               </p>
 
               <div className="space-y-4">
@@ -487,9 +487,9 @@ export default function CampaignGuidePage() {
                 <div className="bg-gray-100 dark:bg-gray-800 rounded-lg p-4">
                   <h3 className="font-semibold text-gray-900 dark:text-white mb-1">Day 3: Create the Campaign</h3>
                   <ul className="list-disc list-inside space-y-1 text-sm">
-                    <li>Write your headline - specific, action-oriented, under 80 characters</li>
-                    <li>Write your description - problem, impact, path forward, and urgency</li>
-                    <li>Draft the message template - one clear ask with supporting facts and a tone direction</li>
+                    <li>Write your headline: specific, action-oriented, under 80 characters</li>
+                    <li>Write your description: problem, impact, path forward, and urgency</li>
+                    <li>Draft the message template: one clear ask with supporting facts and a tone direction</li>
                     <li>Select the correct legislative target level (federal, state, or both)</li>
                     <li>Review everything once more before publishing</li>
                   </ul>
@@ -499,7 +499,7 @@ export default function CampaignGuidePage() {
                   <h3 className="font-semibold text-gray-900 dark:text-white mb-1">Day 4: Soft Launch</h3>
                   <ul className="list-disc list-inside space-y-1 text-sm">
                     <li>Share with 5-10 close contacts and ask them to go through the full flow</li>
-                    <li>Ask for honest feedback: Is the description clear? Does the generated message sound right?</li>
+                    <li>Ask for honest feedback: Is the description clear? Does the message sound right?</li>
                     <li>Check that the campaign page looks good on mobile. Most people will see it on their phone</li>
                     <li>Make any adjustments based on feedback before going wide</li>
                   </ul>
@@ -519,7 +519,7 @@ export default function CampaignGuidePage() {
                 <div className="bg-gray-100 dark:bg-gray-800 rounded-lg p-4">
                   <h3 className="font-semibold text-gray-900 dark:text-white mb-1">Week 2: Share Updates and Hit Milestones</h3>
                   <ul className="list-disc list-inside space-y-1 text-sm">
-                    <li>Post progress updates: &quot;42 people have sent messages to their officials so far!&quot;</li>
+                    <li>Post progress updates: &quot;42 people have sent messages to their officials so far.&quot;</li>
                     <li>Share a participant&apos;s story (with permission) to show the human impact</li>
                     <li>Set a public goal: &quot;Help us reach 100 actions by Friday&quot;</li>
                     <li>Reach out to local media or bloggers. A campaign with momentum is a story worth covering</li>
@@ -530,8 +530,8 @@ export default function CampaignGuidePage() {
                 <div className="bg-gray-100 dark:bg-gray-800 rounded-lg p-4">
                   <h3 className="font-semibold text-gray-900 dark:text-white mb-1">Week 3+: Follow Up and Share Outcomes</h3>
                   <ul className="list-disc list-inside space-y-1 text-sm">
-                    <li>If there&apos;s been a vote or decision, share the outcome with participants. They deserve to know their effort mattered</li>
-                    <li>If the fight continues, share what&apos;s next and rally for the next round of action</li>
+                    <li>If there&apos;s been a vote or decision, share the outcome with participants. They will want to know what happened</li>
+                    <li>If the issue is still open, share what&apos;s next and ask for another round of action</li>
                     <li>Thank everyone who participated, publicly and privately</li>
                     <li>Document what worked and what didn&apos;t for your next campaign</li>
                     <li>Consider starting a new campaign for the next phase of the issue</li>
@@ -553,13 +553,13 @@ export default function CampaignGuidePage() {
             </h2>
             <div className="pl-10 text-gray-600 dark:text-gray-300 space-y-6">
               <p>
-                Your campaign dashboard gives you data. But which numbers actually matter, and what should you aim for? Here are the key metrics to watch, with specific benchmarks to guide your strategy.
+                These are the dashboard numbers to watch, with benchmarks for each.
               </p>
 
               <div className="space-y-4">
                 <div className="bg-gray-100 dark:bg-gray-800 rounded-lg p-4 space-y-2">
                   <h3 className="font-semibold text-gray-900 dark:text-white">Conversion Rate</h3>
-                  <p className="text-sm"><strong className="text-gray-900 dark:text-white">What it is:</strong> The percentage of people who visit your campaign page and actually take action.</p>
+                  <p className="text-sm"><strong className="text-gray-900 dark:text-white">What it is:</strong> The percentage of people who visit your campaign page and take action.</p>
                   <p className="text-sm"><strong className="text-gray-900 dark:text-white">Good benchmark:</strong> 15-30% is strong for advocacy campaigns. If you&apos;re below 10%, your page may need work. Revisit your headline and description to make the ask clearer and the urgency more apparent.</p>
                   <p className="text-sm"><strong className="text-gray-900 dark:text-white">How to improve:</strong> Make sure the first sentence of your description answers &quot;why should I care?&quot; Reduce friction by keeping the page simple and the ask obvious.</p>
                 </div>
@@ -589,14 +589,14 @@ export default function CampaignGuidePage() {
               <div className="bg-purple-50 dark:bg-purple-900/20 rounded-lg p-4 space-y-2">
                 <h3 className="font-semibold text-gray-900 dark:text-white">When Metrics Plateau</h3>
                 <p className="text-sm">
-                  Every campaign hits a point where growth slows. This is normal. Here&apos;s what to do:
+                  Every campaign hits a point where growth slows. This is normal. Things to try:
                 </p>
                 <ul className="list-disc list-inside space-y-1 text-sm">
                   <li><strong className="text-gray-900 dark:text-white">Try a new channel:</strong> If you&apos;ve only shared on social media, try email. If you&apos;ve only done online outreach, mention it at an in-person gathering.</li>
                   <li><strong className="text-gray-900 dark:text-white">Refresh your message:</strong> Share a new angle, a participant&apos;s story, or a recent news development related to the issue.</li>
                   <li><strong className="text-gray-900 dark:text-white">Ask for shares, not just actions:</strong> Sometimes the best thing a supporter can do is forward your campaign to three friends.</li>
                   <li><strong className="text-gray-900 dark:text-white">Set a deadline:</strong> &quot;We need 25 more messages by Thursday&quot; creates a concrete reason for people to act now instead of later.</li>
-                  <li><strong className="text-gray-900 dark:text-white">Partner with an organization:</strong> Reach out to a local nonprofit, advocacy group, or community organization that cares about the issue. Their endorsement and distribution list can unlock a whole new audience.</li>
+                  <li><strong className="text-gray-900 dark:text-white">Partner with an organization:</strong> Reach out to a local nonprofit, advocacy group, or community organization that cares about the issue. Their endorsement and distribution list can reach a new audience.</li>
                 </ul>
               </div>
             </div>
@@ -628,10 +628,10 @@ export default function CampaignGuidePage() {
         {/* CTA Section */}
         <div className="mt-10 bg-purple-50 dark:bg-purple-900/20 rounded-2xl p-8 text-center">
           <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-3">
-            Ready to start your campaign?
+            Start your campaign
           </h2>
           <p className="text-gray-600 dark:text-gray-300 mb-6">
-            Create a campaign page in minutes and rally your community to take action.
+            Create a campaign page in minutes and ask your community to take part.
           </p>
           <Link
             href="/campaign/create"

@@ -8,7 +8,7 @@ export const metadata: Metadata = {
   keywords: ['understanding ballot', 'how to read a ballot', 'ballot measures', 'sample ballot', 'what is on my ballot', 'ballot propositions', 'election ballot guide'],
   openGraph: {
     title: 'Understanding Your Ballot | My Democracy',
-    description: 'Learn how to read and understand your election ballot so you can vote with confidence.',
+    description: 'Learn how to read and understand your election ballot before you vote.',
     type: 'article',
   },
 };
@@ -33,7 +33,7 @@ export default function UnderstandingYourBallotPage() {
 
         <div className="prose prose-gray dark:prose-invert max-w-none">
           <p className="text-lg text-gray-600 dark:text-gray-300 mb-8">
-            Your ballot contains more than just the big races. From local judges to statewide ballot measures, each item affects your community. Here&apos;s how to understand every part of your ballot so you can vote with confidence.
+            Your ballot lists more than the races at the top. It can also include state and local offices, judges, and ballot measures.
           </p>
 
           {/* Types of Races */}
@@ -62,7 +62,7 @@ export default function UnderstandingYourBallotPage() {
               <div>
                 <h3 className="font-semibold text-gray-900 dark:text-white mb-2">Local Offices</h3>
                 <p className="text-gray-600 dark:text-gray-300">
-                  City council, mayor, county commissioners, school board, sheriff, and other local positions. These officials make decisions that directly affect your daily life — from property taxes to school curricula to local policing.
+                  City council, mayor, county commissioners, school board, sheriff, and other local positions. These officials make decisions about property taxes, school curricula, and local policing.
                 </p>
               </div>
               <div>
@@ -89,7 +89,7 @@ export default function UnderstandingYourBallotPage() {
                 Ballot measures let voters decide on specific policy questions directly. They may appear as propositions, initiatives, referendums, or constitutional amendments depending on your state. Common topics include tax changes, bond issues, minimum wage, and criminal justice reform.
               </p>
               <p>
-                Ballot measure language can be confusing. A &quot;yes&quot; vote doesn&apos;t always mean what you might expect — some measures are worded so that &quot;yes&quot; repeals an existing law. Always read the full summary and any official voter guide provided by your state. <a href="https://ballotpedia.org/ballot_measures" target="_blank" rel="noopener noreferrer" className="text-purple-600 dark:text-purple-400 hover:underline">Ballotpedia</a> provides plain-language explanations and analysis of ballot measures across all states.
+                Ballot measure language can be confusing. A &quot;yes&quot; vote doesn&apos;t always mean what you might expect. Some measures are worded so that &quot;yes&quot; repeals an existing law. Always read the full summary and any official voter guide provided by your state. <a href="https://ballotpedia.org/ballot_measures" target="_blank" rel="noopener noreferrer" className="text-purple-600 dark:text-purple-400 hover:underline">Ballotpedia</a> provides plain-language explanations and analysis of ballot measures across all states.
               </p>
             </div>
           </section>
@@ -126,7 +126,7 @@ export default function UnderstandingYourBallotPage() {
             </h2>
             <div className="pl-10 text-gray-600 dark:text-gray-300">
               <ul className="list-disc list-inside space-y-2">
-                <li><strong className="text-gray-900 dark:text-white">Bring notes</strong>: In most states, you can bring a printed or handwritten list of your choices into the voting booth. You cannot bring a phone in some jurisdictions — check your state rules.</li>
+                <li><strong className="text-gray-900 dark:text-white">Bring notes</strong>: In most states, you can bring a printed or handwritten list of your choices into the voting booth. You cannot bring a phone in some jurisdictions. Check your state rules.</li>
                 <li><strong className="text-gray-900 dark:text-white">It&apos;s OK to leave items blank</strong>: You don&apos;t have to vote on every race. Skipping a race does not invalidate your other votes.</li>
                 <li><strong className="text-gray-900 dark:text-white">Ask for help</strong>: Poll workers can explain how to use the voting equipment. They cannot tell you who to vote for, but they can help with the process.</li>
                 <li><strong className="text-gray-900 dark:text-white">Know your rights</strong>: If the polls close while you&apos;re still in line, you have the right to vote. If your name isn&apos;t on the rolls, you can cast a provisional ballot.</li>
@@ -146,7 +146,7 @@ export default function UnderstandingYourBallotPage() {
         </div>
 
         <div className="mt-10 bg-purple-50 dark:bg-purple-900/20 rounded-2xl p-8 text-center">
-          <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-3">Ready to research your ballot?</h2>
+          <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-3">Research your ballot</h2>
           <p className="text-gray-600 dark:text-gray-300 mb-6">Find your officials and see their voting records.</p>
           <Link href="/legislators" className="inline-flex items-center gap-2 px-6 py-3 bg-purple-600 hover:bg-purple-700 text-white font-semibold rounded-lg transition-colors">
             Find Your Officials

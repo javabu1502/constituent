@@ -33,7 +33,7 @@ export default function GerrymanderingGuidePage() {
 
         <div className="prose prose-gray dark:prose-invert max-w-none">
           <p className="text-lg text-gray-600 dark:text-gray-300 mb-8">
-            Gerrymandering is the practice of drawing electoral district boundaries to give one party or group an unfair advantage. It&apos;s one of the most important — and least understood — forces shaping American elections. Here&apos;s how it works and what you can do about it.
+            Gerrymandering is the practice of drawing electoral district boundaries to give one party or group an unfair advantage. It affects who wins elections and how competitive they are.
           </p>
 
           {/* How Redistricting Works */}
@@ -76,7 +76,7 @@ export default function GerrymanderingGuidePage() {
               <div>
                 <h3 className="font-semibold text-gray-900 dark:text-white mb-2">Cracking</h3>
                 <p className="text-gray-600 dark:text-gray-300">
-                  Splitting a group of voters across multiple districts so they don&apos;t have a majority anywhere. This is the opposite of packing — it dilutes a group&apos;s voting power by spreading them thin.
+                  Splitting a group of voters across multiple districts so they don&apos;t have a majority anywhere. This is the opposite of packing. It dilutes a group&apos;s voting power by spreading them thin.
                 </p>
               </div>
               <div>
@@ -141,7 +141,7 @@ export default function GerrymanderingGuidePage() {
         </div>
 
         <div className="mt-10 bg-purple-50 dark:bg-purple-900/20 rounded-2xl p-8 text-center">
-          <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-3">Want to take action?</h2>
+          <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-3">Write about redistricting</h2>
           <p className="text-gray-600 dark:text-gray-300 mb-6">Contact your state legislators about redistricting reform.</p>
           <Link href="/contact" className="inline-flex items-center gap-2 px-6 py-3 bg-purple-600 hover:bg-purple-700 text-white font-semibold rounded-lg transition-colors">
             Write to Your Officials

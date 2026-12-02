@@ -33,10 +33,10 @@ export default function CivicEngagementStudentsGuidePage() {
 
         <div className="prose prose-gray dark:prose-invert max-w-none">
           <p className="text-lg text-gray-600 dark:text-gray-300 mb-8">
-            You don&apos;t have to wait until you&apos;re older to participate in democracy. Students and young adults bring energy, fresh perspectives, and a direct stake in the future to civic life. Whether you&apos;re in high school, college, or just starting your career, there are meaningful ways to engage right now — from registering to vote to organizing on campus to pursuing careers in public service.
+            Students and young adults can take part in civic life now. If you are in high school, in college, or starting your career, you can register to vote, organize on campus, or work in public service.
           </p>
 
-          {/* Why Start Now? */}
+          {/* Why Start Now */}
           <section className="mb-10">
             <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
               <span className="w-8 h-8 bg-purple-100 dark:bg-purple-900 rounded-lg flex items-center justify-center flex-shrink-0">
@@ -44,17 +44,17 @@ export default function CivicEngagementStudentsGuidePage() {
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
                 </svg>
               </span>
-              Why Start Now?
+              Why Start Now
             </h2>
             <div className="pl-10 text-gray-600 dark:text-gray-300 space-y-3">
               <p>
-                Civic habits formed early tend to last a lifetime. <a href="https://circle.tufts.edu/" target="_blank" rel="noopener noreferrer" className="text-purple-600 dark:text-purple-400 hover:underline">Research in political science</a> consistently shows that people who vote in their first eligible election are significantly more likely to continue voting in future elections. The same pattern holds for other forms of participation — attending community meetings, contacting elected officials, and volunteering for causes.
+                Civic habits formed early tend to last a lifetime. <a href="https://circle.tufts.edu/" target="_blank" rel="noopener noreferrer" className="text-purple-600 dark:text-purple-400 hover:underline">Research in political science</a> consistently shows that people who vote in their first eligible election are significantly more likely to continue voting in future elections. The same pattern holds for other forms of participation, such as attending community meetings, contacting elected officials, and volunteering for causes.
               </p>
               <p>
-                Policy decisions made today — on education funding, climate policy, student debt, housing, and healthcare — will shape your life for decades. Young people are directly affected by these decisions, and elected officials pay attention when young constituents speak up. Getting involved now means having a say in the outcomes that matter most to your generation.
+                Policy decisions made today on education funding, climate policy, student debt, housing, and healthcare will affect you for decades. Elected officials pay attention when young constituents speak up.
               </p>
               <p>
-                Civic engagement also builds skills that are valuable in any career: public speaking, teamwork, research, persuasive writing, and project management. Whether or not you pursue a career in government, these skills will serve you well.
+                Civic engagement also builds skills that are valuable in any career: public speaking, teamwork, research, persuasive writing, and project management.
               </p>
             </div>
           </section>
@@ -76,7 +76,7 @@ export default function CivicEngagementStudentsGuidePage() {
               <ul className="list-disc list-inside space-y-2">
                 <li><strong className="text-gray-900 dark:text-white">Pre-registration for 16- and 17-year-olds</strong>: Many states allow you to pre-register to vote before you turn 18. Your registration becomes active on your 18th birthday (or when you become eligible). Check your state&apos;s rules at <a href="https://vote.gov" target="_blank" rel="noopener noreferrer" className="text-purple-600 dark:text-purple-400 hover:underline">vote.gov</a>.</li>
                 <li><strong className="text-gray-900 dark:text-white">Register when you turn 18</strong>: If your state doesn&apos;t offer pre-registration, register as soon as you&apos;re eligible. You can register online in most states through <a href="https://vote.gov" target="_blank" rel="noopener noreferrer" className="text-purple-600 dark:text-purple-400 hover:underline">vote.gov</a>, at your local DMV, or at your county election office.</li>
-                <li><strong className="text-gray-900 dark:text-white">College students</strong>: You can generally choose to register either at your campus address or your home address — but not both. Consider which location gives you easier access to the polls and where your vote may have the most impact on races you care about. Check our <Link href="/guides/how-to-register-to-vote" className="text-purple-600 dark:text-purple-400 hover:underline">voter registration guide</Link> for step-by-step instructions.</li>
+                <li><strong className="text-gray-900 dark:text-white">College students</strong>: You can generally choose to register either at your campus address or your home address, but not both. Consider which location gives you easier access to the polls and where your vote may have the most impact on races you care about. Check our <Link href="/guides/how-to-register-to-vote" className="text-purple-600 dark:text-purple-400 hover:underline">voter registration guide</Link> for step-by-step instructions.</li>
                 <li><strong className="text-gray-900 dark:text-white">Know your deadlines</strong>: Registration deadlines vary by state. Some states offer same-day registration, while others require you to register weeks before an election. Plan ahead.</li>
               </ul>
             </div>
@@ -94,12 +94,12 @@ export default function CivicEngagementStudentsGuidePage() {
             </h2>
             <div className="pl-10 text-gray-600 dark:text-gray-300 space-y-3">
               <p>
-                College campuses are natural hubs for civic engagement. There are many ways to get involved beyond just voting:
+                There are ways to get involved on campus besides voting:
               </p>
               <ul className="list-disc list-inside space-y-2">
-                <li><strong className="text-gray-900 dark:text-white">Student government</strong>: Running for or participating in student government gives you hands-on experience with democratic processes — drafting resolutions, representing constituents, allocating budgets, and working with administrators.</li>
+                <li><strong className="text-gray-900 dark:text-white">Student government</strong>: Running for or participating in student government gives you hands-on experience with democratic processes: drafting resolutions, representing constituents, allocating budgets, and working with administrators.</li>
                 <li><strong className="text-gray-900 dark:text-white">Political and advocacy clubs</strong>: Most campuses have chapters of organizations spanning the political spectrum, as well as issue-specific groups focused on the environment, civil rights, public health, and more. If your campus doesn&apos;t have a club for your interest, consider starting one.</li>
-                <li><strong className="text-gray-900 dark:text-white">Voter registration drives</strong>: Organizing a voter registration drive on campus is one of the most impactful things you can do. Partner with your student government, residence life office, or campus organizations to set up registration tables before election deadlines.</li>
+                <li><strong className="text-gray-900 dark:text-white">Voter registration drives</strong>: Partner with your student government, residence life office, or campus organizations to set up registration tables before election deadlines.</li>
                 <li><strong className="text-gray-900 dark:text-white">Community service and service-learning</strong>: Many colleges offer service-learning courses that combine academic study with community engagement. These programs connect classroom learning to real-world civic issues.</li>
                 <li><strong className="text-gray-900 dark:text-white">Attend public meetings</strong>: City council and school board meetings are open to the public. Attending as a student shows local officials that young people are paying attention, and it gives you firsthand experience with how local government works. See our guide on <Link href="/guides/how-to-organize-your-neighbors" className="text-purple-600 dark:text-purple-400 hover:underline">organizing your neighbors</Link> for tips on collective action.</li>
               </ul>
@@ -118,12 +118,12 @@ export default function CivicEngagementStudentsGuidePage() {
             </h2>
             <div className="pl-10 text-gray-600 dark:text-gray-300 space-y-3">
               <p>
-                Working in government — even temporarily — gives you an inside understanding of how policy is made and how public institutions serve communities:
+                Working in government, even temporarily, shows you how policy is made:
               </p>
               <ul className="list-disc list-inside space-y-2">
                 <li><strong className="text-gray-900 dark:text-white">Congressional internships</strong>: Members of Congress offer internships in both their Washington, D.C. offices and their district or state offices. These positions involve answering constituent calls, attending hearings, researching policy issues, and assisting staff. Apply directly through your official&apos;s or senator&apos;s official website.</li>
                 <li><strong className="text-gray-900 dark:text-white">State legislature internships</strong>: Most state legislatures run internship programs during the legislative session. These opportunities let you observe the lawmaking process up close and are often less competitive than federal positions.</li>
-                <li><strong className="text-gray-900 dark:text-white">Local government</strong>: City halls, county offices, and local agencies frequently seek interns and volunteers. These roles are a great way to learn how local government directly affects your community — from zoning decisions to public transit to parks and recreation.</li>
+                <li><strong className="text-gray-900 dark:text-white">Local government</strong>: City halls, county offices, and local agencies frequently seek interns and volunteers. These roles show you how local government handles zoning decisions, public transit, and parks and recreation.</li>
                 <li><strong className="text-gray-900 dark:text-white">Federal agencies</strong>: Many federal agencies offer student internship programs. You can search for opportunities through <a href="https://www.usa.gov" target="_blank" rel="noopener noreferrer" className="text-purple-600 dark:text-purple-400 hover:underline">usa.gov</a> or the federal government&apos;s official job board at USAJOBS.</li>
                 <li><strong className="text-gray-900 dark:text-white">Civic fellowships</strong>: Organizations across the country offer fellowships for young people interested in public service, policy research, and civic leadership. These programs often include mentorship, training, and a stipend. Your college&apos;s career services office or political science department can help you find programs that fit your interests.</li>
               </ul>
@@ -142,14 +142,14 @@ export default function CivicEngagementStudentsGuidePage() {
             </h2>
             <div className="pl-10 text-gray-600 dark:text-gray-300 space-y-3">
               <p>
-                Civic engagement isn&apos;t something you do once — it&apos;s a set of habits that grow stronger with practice. Here are ways to weave participation into your everyday life:
+                Ways to stay involved over time:
               </p>
               <ul className="list-disc list-inside space-y-2">
-                <li><strong className="text-gray-900 dark:text-white">Vote in every election</strong>: Federal, state, local, primary, runoff, and special elections all matter. Many consequential decisions — school board seats, local ballot measures, district attorney races — are decided in low-turnout elections where every vote carries more weight.</li>
+                <li><strong className="text-gray-900 dark:text-white">Vote in every election</strong>: That includes federal, state, local, primary, runoff, and special elections. School board seats, local ballot measures, and district attorney races are often decided in low-turnout elections where each vote carries more weight.</li>
                 <li><strong className="text-gray-900 dark:text-white">Stay informed</strong>: Follow local news, read about the issues your officials are working on, and check how they vote. Our <Link href="/guides/how-to-track-legislation" className="text-purple-600 dark:text-purple-400 hover:underline">legislation tracking guide</Link> can help you stay up to date.</li>
                 <li><strong className="text-gray-900 dark:text-white">Contact your officials regularly</strong>: You don&apos;t have to wait for a crisis. A brief phone call or email sharing your perspective on a pending bill takes just a few minutes and helps your official understand their constituents&apos; priorities.</li>
-                <li><strong className="text-gray-900 dark:text-white">Engage in your community</strong>: Attend neighborhood meetings, volunteer with local organizations, and get to know the people working on issues you care about. Civic engagement extends well beyond elections.</li>
-                <li><strong className="text-gray-900 dark:text-white">Be a reliable source for friends and family</strong>: Share what you learn. Help friends register to vote, explain what&apos;s on the ballot, and encourage the people around you to participate. Civic engagement is contagious.</li>
+                <li><strong className="text-gray-900 dark:text-white">Engage in your community</strong>: Attend neighborhood meetings, volunteer with local organizations, and get to know the people working on issues you care about.</li>
+                <li><strong className="text-gray-900 dark:text-white">Be a reliable source for friends and family</strong>: Share what you learn. Help friends register to vote, explain what&apos;s on the ballot, and encourage the people around you to participate.</li>
               </ul>
             </div>
           </section>
@@ -166,8 +166,8 @@ export default function CivicEngagementStudentsGuidePage() {
         </div>
 
         <div className="mt-10 bg-purple-50 dark:bg-purple-900/20 rounded-2xl p-8 text-center">
-          <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-3">Ready to make your voice count?</h2>
-          <p className="text-gray-600 dark:text-gray-300 mb-6">Start by finding your elected officials and reaching out to them on the issues you care about.</p>
+          <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-3">Contact your officials</h2>
+          <p className="text-gray-600 dark:text-gray-300 mb-6">Find your elected officials and write to them about an issue you care about.</p>
           <Link href="/contact" className="inline-flex items-center gap-2 px-6 py-3 bg-purple-600 hover:bg-purple-700 text-white font-semibold rounded-lg transition-colors">
             Write to Your Officials
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14 5l7 7m0 0l-7 7m7-7H3" /></svg>

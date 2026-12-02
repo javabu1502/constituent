@@ -4,11 +4,11 @@ import { BreadcrumbJsonLd } from '@/lib/seo';
 
 export const metadata: Metadata = {
   title: 'How to Use Social Media to Reach Your Representatives | My Democracy',
-  description: 'Learn how to use social media platforms effectively to engage with your elected officials, build coalitions, and amplify your civic advocacy.',
+  description: 'Learn how to use social media to contact your elected officials and organize with other constituents.',
   keywords: ['social media advocacy', 'contact representatives', 'civic engagement', 'online advocacy', 'digital activism', 'tag representatives'],
   openGraph: {
     title: 'How to Use Social Media to Reach Your Representatives | My Democracy',
-    description: 'Learn how to use social media platforms effectively to engage with your elected officials, build coalitions, and amplify your civic advocacy.',
+    description: 'Learn how to use social media to contact your elected officials and organize with other constituents.',
     type: 'article',
   },
 };
@@ -36,7 +36,7 @@ export default function SocialMediaAdvocacyGuidePage() {
 
         <div className="prose prose-gray dark:prose-invert max-w-none">
           <p className="text-lg text-gray-600 dark:text-gray-300 mb-8">
-            Social media has become a direct line between constituents and elected officials. Most members of Congress and state legislators maintain active social media accounts, and their communications staff monitor mentions and messages closely. Used well, social media can amplify your voice, build public accountability, and connect you with others who share your concerns.
+            Social media has become a direct line between constituents and elected officials. Most members of Congress and state legislators maintain active social media accounts, and their communications staff monitor mentions and messages closely.
           </p>
 
           {/* Why Social Media Matters for Advocacy */}
@@ -58,8 +58,8 @@ export default function SocialMediaAdvocacyGuidePage() {
               </p>
               <ul className="list-disc list-inside space-y-2">
                 <li><strong className="text-gray-900 dark:text-white">It&apos;s public</strong>: Unlike emails and phone calls, social media posts are visible to other constituents, journalists, and advocacy organizations. This creates pressure for a response.</li>
-                <li><strong className="text-gray-900 dark:text-white">It&apos;s fast</strong>: Social media lets you respond to breaking news, upcoming votes, or policy announcements in real time, when it matters most.</li>
-                <li><strong className="text-gray-900 dark:text-white">It&apos;s shareable</strong>: A single post can be amplified by hundreds of people, turning one constituent&apos;s concern into a visible movement.</li>
+                <li><strong className="text-gray-900 dark:text-white">It&apos;s fast</strong>: Social media lets you respond to breaking news, upcoming votes, or policy announcements in real time.</li>
+                <li><strong className="text-gray-900 dark:text-white">It&apos;s shareable</strong>: A single post can be shared by hundreds of people.</li>
                 <li><strong className="text-gray-900 dark:text-white">Staff monitor it</strong>: Congressional and state legislative offices typically have dedicated communications staff who track social media mentions and report trends to the member.</li>
               </ul>
             </div>
@@ -112,9 +112,9 @@ export default function SocialMediaAdvocacyGuidePage() {
                 <h3 className="font-semibold text-gray-900 dark:text-white mb-2">Structure Your Post</h3>
                 <ul className="list-disc list-inside text-gray-600 dark:text-gray-300 space-y-2">
                   <li><strong className="text-gray-900 dark:text-white">Tag the official account</strong>: Always include your official&apos;s handle so the post appears in their mentions.</li>
-                  <li><strong className="text-gray-900 dark:text-white">Identify yourself as a constituent</strong>: Mention your city, district, or state. This immediately signals that you&apos;re a voter who matters to them.</li>
+                  <li><strong className="text-gray-900 dark:text-white">Identify yourself as a constituent</strong>: Mention your city, district, or state. This shows you are one of their voters.</li>
                   <li><strong className="text-gray-900 dark:text-white">State the issue clearly</strong>: Name the bill, vote, or policy in plain language.</li>
-                  <li><strong className="text-gray-900 dark:text-white">Make a specific ask</strong>: &quot;Vote yes on...&quot; or &quot;Co-sponsor...&quot; or &quot;Hold a town hall on...&quot; is far more effective than &quot;do something about...&quot;</li>
+                  <li><strong className="text-gray-900 dark:text-white">Make a specific ask</strong>: &quot;Vote yes on...&quot; or &quot;Co-sponsor...&quot; or &quot;Hold a town hall on...&quot; is more effective than &quot;do something about...&quot;</li>
                   <li><strong className="text-gray-900 dark:text-white">Add a personal detail</strong>: One sentence about how this issue affects you personally makes the post memorable.</li>
                 </ul>
               </div>
@@ -136,8 +136,8 @@ export default function SocialMediaAdvocacyGuidePage() {
                 <ul className="list-disc list-inside text-gray-600 dark:text-gray-300 space-y-2">
                   <li><strong className="text-gray-900 dark:text-white">X (Twitter)</strong>: Keep posts focused on one issue. Tag the official account. Use relevant hashtags to extend reach beyond your followers. Quote-posting your official&apos;s own statements with a respectful response can be effective.</li>
                   <li><strong className="text-gray-900 dark:text-white">Facebook</strong>: Comment on your official&apos;s official page posts. Longer comments with personal stories tend to perform well. Sharing their posts with your own commentary reaches your network.</li>
-                  <li><strong className="text-gray-900 dark:text-white">Instagram</strong>: Visual content performs best. A photo of you at a town hall, in your community, or a simple text graphic with your message can be powerful. Use stories to tag representatives directly.</li>
-                  <li><strong className="text-gray-900 dark:text-white">Video</strong>: Short video messages (under 60 seconds) where you look into the camera and tell your story are among the most compelling content on any platform. They&apos;re hard to ignore and easy to share.</li>
+                  <li><strong className="text-gray-900 dark:text-white">Instagram</strong>: Visual content performs best. A photo of you at a town hall, in your community, or a simple text graphic with your message can work well. Use stories to tag representatives directly.</li>
+                  <li><strong className="text-gray-900 dark:text-white">Video</strong>: Short video messages (under 60 seconds) where you look into the camera and tell your story work well on any platform and are easy to share.</li>
                 </ul>
               </div>
             </div>
@@ -155,7 +155,7 @@ export default function SocialMediaAdvocacyGuidePage() {
             </h2>
             <div className="pl-10 text-gray-600 dark:text-gray-300 space-y-4">
               <p>
-                Individual posts matter, but coordinated advocacy from multiple constituents is far more powerful. When a legislative office sees the same issue raised by many different people in their district, it signals genuine community concern rather than a single voice.
+                Coordinated posts from multiple constituents carry more weight than individual ones. When a legislative office sees the same issue raised by many different people in the district, it reads as community concern.
               </p>
               <p>
                 <strong className="text-gray-900 dark:text-white">Strategies for building collective advocacy:</strong>
@@ -168,7 +168,7 @@ export default function SocialMediaAdvocacyGuidePage() {
                 <li><strong className="text-gray-900 dark:text-white">Create a shared hashtag</strong>: A district-specific or issue-specific hashtag helps organize the conversation and makes it easy for the representative&apos;s staff to track the volume of concern.</li>
               </ul>
               <p>
-                Remember: the goal is to demonstrate that real constituents in the district care about an issue. Authenticity matters far more than volume. Ten genuine personal posts from district residents will have more impact than a thousand identical messages from accounts outside the district.
+                The goal is to show that real constituents in the district care about an issue. Ten personal posts from district residents will have more impact than a thousand identical messages from accounts outside the district.
               </p>
             </div>
           </section>
@@ -185,19 +185,16 @@ export default function SocialMediaAdvocacyGuidePage() {
             </h2>
             <div className="pl-10 text-gray-600 dark:text-gray-300 space-y-4">
               <p>
-                Not all social media engagement is effective advocacy. Some approaches can actively undermine your goals. Legislative staff are experienced at distinguishing genuine constituent engagement from noise.
+                Some approaches undermine your goals. Legislative staff are experienced at telling constituent engagement from noise.
               </p>
               <ul className="list-disc list-inside space-y-2">
                 <li><strong className="text-gray-900 dark:text-white">Personal attacks and insults</strong>: Hostile messages are dismissed, and on many platforms they may be hidden or filtered. Anger is understandable, but disrespectful posts give staff an easy reason to disregard your message. Firm and direct is more effective than aggressive.</li>
                 <li><strong className="text-gray-900 dark:text-white">Copy-paste campaigns</strong>: When hundreds of people post the exact same text, staff recognize it as an organized campaign and may discount it. Form letters carry less weight than personal messages. Use talking points as a starting framework, but write your own words.</li>
                 <li><strong className="text-gray-900 dark:text-white">Posting without identifying as a constituent</strong>: If your official&apos;s staff can&apos;t tell you live in their district, your post may not be counted. Always mention your city, state, or district.</li>
-                <li><strong className="text-gray-900 dark:text-white">Engaging only once</strong>: A single post is easy to overlook. Sustained engagement over time, commenting on relevant posts, following up on votes, asking for updates, shows that you are a committed constituent who is paying attention.</li>
+                <li><strong className="text-gray-900 dark:text-white">Engaging only once</strong>: A single post is easy to overlook. Sustained engagement over time shows that you are paying attention. Comment on relevant posts, follow up on votes, and ask for updates.</li>
                 <li><strong className="text-gray-900 dark:text-white">Spreading misinformation</strong>: Inaccurate claims undermine your credibility. Before posting, verify your facts using official government sources like <a href="https://www.congress.gov" target="_blank" rel="noopener noreferrer" className="text-purple-600 dark:text-purple-400 hover:underline">Congress.gov</a> or your state legislature&apos;s website. If you make a mistake, correct it publicly.</li>
                 <li><strong className="text-gray-900 dark:text-white">Threatening language</strong>: Any language that could be interpreted as a threat is taken extremely seriously. It can result in your message being reported to law enforcement rather than logged as constituent feedback. Stick to civil, issue-focused communication.</li>
               </ul>
-              <p>
-                The most effective social media advocates are the ones who show up consistently, communicate respectfully, make specific asks, and demonstrate that they are informed, engaged constituents who vote.
-              </p>
             </div>
           </section>
 
@@ -227,10 +224,10 @@ export default function SocialMediaAdvocacyGuidePage() {
         {/* CTA Section */}
         <div className="mt-10 bg-purple-50 dark:bg-purple-900/20 rounded-2xl p-8 text-center">
           <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-3">
-            Ready to Go Beyond the Timeline?
+            Write to Your Officials Directly
           </h2>
           <p className="text-gray-600 dark:text-gray-300 mb-6">
-            Find your officials and craft a message that gets their attention, online or off.
+            Find your officials and send them a message.
           </p>
           <Link
             href="/contact"

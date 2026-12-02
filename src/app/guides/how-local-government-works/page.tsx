@@ -4,14 +4,14 @@ import { BreadcrumbJsonLd, FaqJsonLd } from '@/lib/seo';
 
 export const metadata: Metadata = {
   title: 'How Local Government Works | My Democracy',
-  description: 'Understand how local government works — city councils, county boards, school boards, and special districts. Learn how local elections work and how to get involved.',
+  description: 'Understand how local government works: city councils, county boards, school boards, and special districts. Learn how local elections work and how to get involved.',
   keywords: ['local government', 'city council', 'school board', 'county government', 'mayor', 'municipal government', 'local elections', 'zoning'],
   alternates: {
     canonical: 'https://www.mydemocracy.app/guides/how-local-government-works',
   },
   openGraph: {
     title: 'How Local Government Works | My Democracy',
-    description: 'Understand how local government works — city councils, county boards, school boards, and special districts. Learn how local elections work and how to get involved.',
+    description: 'Understand how local government works: city councils, county boards, school boards, and special districts. Learn how local elections work and how to get involved.',
     type: 'article',
   },
 };
@@ -44,7 +44,7 @@ export default function LocalGovernmentGuidePage() {
 
         <div className="prose prose-gray dark:prose-invert max-w-none">
           <p className="text-lg text-gray-600 dark:text-gray-300 mb-8">
-            Local government is the level of government that most directly affects your daily life — from the roads you drive on and the schools your children attend to the water you drink and the parks you visit. It&apos;s also the level where your voice has the most impact.
+            Local government is the level of government that most directly affects your daily life. It runs the roads you drive on, the schools your children attend, the water you drink, and the parks you visit. It is also the level where one person&apos;s input has the most effect.
           </p>
 
           {/* Why Local Government Matters */}
@@ -59,18 +59,18 @@ export default function LocalGovernmentGuidePage() {
             </h2>
             <div className="pl-10 text-gray-600 dark:text-gray-300 space-y-4">
               <p>
-                While national politics dominates the news, local government handles the issues that shape your everyday life:
+                Local government handles these everyday services:
               </p>
               <ul className="list-disc list-inside space-y-2">
                 <li><strong className="text-gray-900 dark:text-white">Roads and infrastructure</strong>: Street maintenance, traffic signals, sidewalks, bridges, and public transit.</li>
                 <li><strong className="text-gray-900 dark:text-white">Public schools</strong>: School budgets, curriculum decisions, teacher hiring, and school construction.</li>
                 <li><strong className="text-gray-900 dark:text-white">Public safety</strong>: Police and fire departments, emergency services, and public health.</li>
-                <li><strong className="text-gray-900 dark:text-white">Zoning and land use</strong>: What can be built where — housing, businesses, parks, industrial areas.</li>
+                <li><strong className="text-gray-900 dark:text-white">Zoning and land use</strong>: What can be built where: housing, businesses, parks, industrial areas.</li>
                 <li><strong className="text-gray-900 dark:text-white">Water and utilities</strong>: Clean water, sewage treatment, trash collection, and utility regulation.</li>
                 <li><strong className="text-gray-900 dark:text-white">Parks and recreation</strong>: Public parks, community centers, libraries, and recreational programs.</li>
               </ul>
               <p>
-                Local officials are also the most accessible elected officials you have. Your city council member might live on your block. Your school board member shops at the same grocery store. This proximity means your voice carries real weight.
+                Local officials are also the most accessible elected officials you have. Your city council member might live on your block.
               </p>
             </div>
           </section>
@@ -113,7 +113,7 @@ export default function LocalGovernmentGuidePage() {
               <div>
                 <h3 className="font-semibold text-gray-900 dark:text-white mb-2">School Districts</h3>
                 <p className="text-sm">
-                  Independent school districts have elected boards that set budgets, hire superintendents, approve curriculum, and manage school facilities. School board elections often have the lowest voter turnout of any election, despite their enormous impact on communities.
+                  Independent school districts have elected boards that set budgets, hire superintendents, approve curriculum, and manage school facilities. School board elections often have the lowest voter turnout of any election.
                 </p>
               </div>
             </div>
@@ -139,7 +139,7 @@ export default function LocalGovernmentGuidePage() {
               <div>
                 <h3 className="font-semibold text-gray-900 dark:text-white mb-2">Council-Manager</h3>
                 <p className="text-sm">
-                  The elected council sets policy and hires a professional <strong className="text-gray-900 dark:text-white">city manager</strong> to handle day-to-day administration. The mayor is typically a council member who serves as chair — a largely ceremonial role. This is the most common form of city government in the US.
+                  The elected council sets policy and hires a professional <strong className="text-gray-900 dark:text-white">city manager</strong> to handle day-to-day administration. The mayor is typically a council member who serves as chair, a largely ceremonial role. This is the most common form of city government in the US.
                 </p>
               </div>
               <div>
@@ -165,7 +165,7 @@ export default function LocalGovernmentGuidePage() {
               <ul className="list-disc list-inside space-y-2">
                 <li><strong className="text-gray-900 dark:text-white">Budgets</strong>: Approving annual budgets that determine spending on police, fire, schools, parks, and infrastructure. Property taxes are the primary funding source for most local governments.</li>
                 <li><strong className="text-gray-900 dark:text-white">Ordinances</strong>: Passing local laws on noise, parking, business regulations, animal control, building codes, and more.</li>
-                <li><strong className="text-gray-900 dark:text-white">Zoning</strong>: Deciding what can be built where — residential, commercial, industrial, mixed-use. Zoning decisions shape the character of neighborhoods and affect housing availability and affordability.</li>
+                <li><strong className="text-gray-900 dark:text-white">Zoning</strong>: Deciding what can be built where: residential, commercial, industrial, mixed-use. Zoning decisions shape the character of neighborhoods and affect housing availability and affordability.</li>
                 <li><strong className="text-gray-900 dark:text-white">Public safety</strong>: Overseeing police and fire departments, setting policing policies, and responding to public safety concerns.</li>
                 <li><strong className="text-gray-900 dark:text-white">Infrastructure</strong>: Managing road construction, water and sewer systems, public transit, and capital improvement projects.</li>
               </ul>
@@ -184,9 +184,9 @@ export default function LocalGovernmentGuidePage() {
             </h2>
             <div className="pl-10 text-gray-600 dark:text-gray-300 space-y-4">
               <ul className="list-disc list-inside space-y-2">
-                <li><strong className="text-gray-900 dark:text-white">Off-cycle elections</strong>: Many local elections are held in odd-numbered years or in spring, separate from federal elections. This means significantly lower turnout — often below 20%.</li>
-                <li><strong className="text-gray-900 dark:text-white">Low turnout = high impact</strong>: Because so few people vote in local elections, your individual vote carries enormous weight. In many school board and city council races, the margin of victory is just a few dozen votes.</li>
-                <li><strong className="text-gray-900 dark:text-white">Nonpartisan races</strong>: Many local elections are officially nonpartisan — candidates don&apos;t appear with party labels on the ballot. This means you need to research candidates independently.</li>
+                <li><strong className="text-gray-900 dark:text-white">Off-cycle elections</strong>: Many local elections are held in odd-numbered years or in spring, separate from federal elections. This means significantly lower turnout, often below 20%.</li>
+                <li><strong className="text-gray-900 dark:text-white">Low turnout</strong>: Because so few people vote in local elections, each vote carries more weight. In many school board and city council races, the margin of victory is just a few dozen votes.</li>
+                <li><strong className="text-gray-900 dark:text-white">Nonpartisan races</strong>: Many local elections are officially nonpartisan. Candidates don&apos;t appear with party labels on the ballot, so you need to research them independently.</li>
                 <li><strong className="text-gray-900 dark:text-white">Ballot measures</strong>: Local ballot measures can cover bond issues, tax increases, zoning changes, and policy questions. These directly affect your property taxes and local services. <Link href="/guides/ballot-measures" className="text-purple-600 dark:text-purple-400 hover:underline">Learn how to evaluate ballot measures</Link>.</li>
               </ul>
             </div>
@@ -206,7 +206,7 @@ export default function LocalGovernmentGuidePage() {
               <ul className="list-disc list-inside space-y-2">
                 <li><strong className="text-gray-900 dark:text-white">Attend meetings</strong>: City council, county board, school board, and planning commission meetings are open to the public. Showing up is the most direct way to see how decisions are made. <Link href="/guides/how-to-attend-a-town-hall" className="text-purple-600 dark:text-purple-400 hover:underline">Learn how to attend effectively</Link>.</li>
                 <li><strong className="text-gray-900 dark:text-white">Speak during public comment</strong>: Most meetings have a public comment period. Prepare a brief (2-3 minute) statement on an issue you care about. <Link href="/guides/how-to-testify-at-a-public-hearing" className="text-purple-600 dark:text-purple-400 hover:underline">Learn how to testify at a public hearing</Link>.</li>
-                <li><strong className="text-gray-900 dark:text-white">Run for office</strong>: Local offices often have low barriers to entry — minimal filing fees, no fundraising requirements, and small districts. Many local officials started by simply deciding to run.</li>
+                <li><strong className="text-gray-900 dark:text-white">Run for office</strong>: Local offices often have low barriers to entry: minimal filing fees, no fundraising requirements, and small districts. Many local officials started by simply deciding to run.</li>
                 <li><strong className="text-gray-900 dark:text-white">Vote in every election</strong>: Don&apos;t skip local elections. The officials who manage your schools, police, water, and roads are chosen in these races. Check your local election calendar and make a plan to vote in every one.</li>
                 <li><strong className="text-gray-900 dark:text-white">Join a board or commission</strong>: Most cities have appointed boards for planning, parks, libraries, and other services. These are volunteer positions that give you direct input on policy decisions.</li>
               </ul>
@@ -244,10 +244,10 @@ export default function LocalGovernmentGuidePage() {
         {/* CTA Section */}
         <div className="mt-10 bg-purple-50 dark:bg-purple-900/20 rounded-2xl p-8 text-center">
           <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-3">
-            Ready to engage with your local government?
+            Get involved in your local government
           </h2>
           <p className="text-gray-600 dark:text-gray-300 mb-6">
-            Start with practical steps to get involved in the decisions that affect your community most.
+            See practical steps for taking part in local decisions.
           </p>
           <Link
             href="/guides/how-to-get-involved-in-local-politics"

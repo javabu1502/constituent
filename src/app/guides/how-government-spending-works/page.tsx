@@ -33,7 +33,7 @@ export default function GovernmentSpendingGuidePage() {
 
         <div className="prose prose-gray dark:prose-invert max-w-none">
           <p className="text-lg text-gray-600 dark:text-gray-300 mb-8">
-            The federal budget determines how the government collects and spends trillions of dollars each year. Understanding this process helps you follow policy debates, hold your officials accountable, and see where your tax dollars go.
+            The federal budget determines how the government collects and spends trillions of dollars each year. Knowing how the process works makes budget debates easier to follow.
           </p>
 
           {/* The Budget Process */}
@@ -53,14 +53,14 @@ export default function GovernmentSpendingGuidePage() {
                   <span className="w-6 h-6 bg-purple-100 dark:bg-purple-900 rounded-full flex items-center justify-center text-xs font-bold text-purple-600 dark:text-purple-400 flex-shrink-0 mt-0.5">1</span>
                   <div>
                     <p className="font-semibold text-gray-900 dark:text-white">President&apos;s Budget Request</p>
-                    <p className="text-sm">The President submits a budget proposal to Congress, typically in early February. This is a request — Congress is not required to follow it.</p>
+                    <p className="text-sm">The President submits a budget proposal to Congress, typically in early February. This is a request. Congress is not required to follow it.</p>
                   </div>
                 </div>
                 <div className="flex gap-3">
                   <span className="w-6 h-6 bg-purple-100 dark:bg-purple-900 rounded-full flex items-center justify-center text-xs font-bold text-purple-600 dark:text-purple-400 flex-shrink-0 mt-0.5">2</span>
                   <div>
                     <p className="font-semibold text-gray-900 dark:text-white">Congressional Budget Resolution</p>
-                    <p className="text-sm">The House and Senate Budget Committees draft a budget resolution that sets overall spending levels. This resolution is not signed by the President and doesn&apos;t have the force of law — it&apos;s an internal framework for Congress.</p>
+                    <p className="text-sm">The House and Senate Budget Committees draft a budget resolution that sets overall spending levels. This resolution is not signed by the President and doesn&apos;t have the force of law. It is an internal framework for Congress.</p>
                   </div>
                 </div>
                 <div className="flex gap-3">
@@ -96,7 +96,7 @@ export default function GovernmentSpendingGuidePage() {
               <div>
                 <h3 className="font-semibold text-gray-900 dark:text-white mb-2">Mandatory Spending</h3>
                 <p className="text-gray-600 dark:text-gray-300">
-                  Programs authorized by permanent law that continue without annual congressional action. The largest mandatory programs include Social Security, Medicare, and Medicaid. Mandatory spending accounts for the majority of the federal budget. Changing these programs requires passing new legislation — they are not part of the annual appropriations process.
+                  Programs authorized by permanent law that continue without annual congressional action. The largest mandatory programs include Social Security, Medicare, and Medicaid. Mandatory spending accounts for the majority of the federal budget. Changing these programs requires passing new legislation. They are not part of the annual appropriations process.
                 </p>
               </div>
               <div>
@@ -165,7 +165,7 @@ export default function GovernmentSpendingGuidePage() {
         </div>
 
         <div className="mt-10 bg-purple-50 dark:bg-purple-900/20 rounded-2xl p-8 text-center">
-          <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-3">Have spending priorities?</h2>
+          <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-3">Share your spending priorities</h2>
           <p className="text-gray-600 dark:text-gray-300 mb-6">Tell your officials what you think the budget should fund.</p>
           <Link href="/contact" className="inline-flex items-center gap-2 px-6 py-3 bg-purple-600 hover:bg-purple-700 text-white font-semibold rounded-lg transition-colors">
             Write to Your Officials

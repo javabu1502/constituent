@@ -33,7 +33,7 @@ export default function TestifyPublicHearingGuidePage() {
 
         <div className="prose prose-gray dark:prose-invert max-w-none">
           <p className="text-lg text-gray-600 dark:text-gray-300 mb-8">
-            Public hearings give ordinary citizens a direct voice in government decisions. Whether it&apos;s a city council meeting, a school board session, a state legislative hearing, or a congressional committee, your testimony becomes part of the official record. Here&apos;s how to prepare and deliver effective testimony.
+            Public hearings let residents speak directly to the people making a government decision. At a city council meeting, a school board session, a state legislative hearing, or a congressional committee, your testimony becomes part of the official record.
           </p>
 
           {/* Types of Hearings */}
@@ -62,7 +62,7 @@ export default function TestifyPublicHearingGuidePage() {
               <div>
                 <h3 className="font-semibold text-gray-900 dark:text-white mb-2">State Legislative Hearings</h3>
                 <p className="text-gray-600 dark:text-gray-300">
-                  State legislative committees hold public hearings on bills, often accepting both written and oral testimony. Procedures vary by state — some require advance registration, while others accept walk-in testimony. Check your <Link href="/states" className="text-purple-600 dark:text-purple-400 hover:underline">state&apos;s legislative website</Link> for details.
+                  State legislative committees hold public hearings on bills, often accepting both written and oral testimony. Procedures vary by state. Some require advance registration, and others accept walk-in testimony. Check your <Link href="/states" className="text-purple-600 dark:text-purple-400 hover:underline">state&apos;s legislative website</Link> for details.
                 </p>
               </div>
               <div>
@@ -87,7 +87,7 @@ export default function TestifyPublicHearingGuidePage() {
             <div className="pl-10 text-gray-600 dark:text-gray-300 space-y-3">
               <ul className="list-disc list-inside space-y-2">
                 <li><strong className="text-gray-900 dark:text-white">Check the agenda</strong>: Government bodies publish meeting agendas in advance. Find the agenda on the body&apos;s official website.</li>
-                <li><strong className="text-gray-900 dark:text-white">Register if required</strong>: Some bodies require advance sign-up — by email, phone, or online form. Many state legislatures have online systems where you can register your position on a bill and request to testify.</li>
+                <li><strong className="text-gray-900 dark:text-white">Register if required</strong>: Some bodies require advance sign-up by email, phone, or online form. Many state legislatures have online systems where you can register your position on a bill and request to testify.</li>
                 <li><strong className="text-gray-900 dark:text-white">Arrive early</strong>: If walk-in sign-up is available, show up early. Sign-up sheets often fill up, and speakers are taken in order.</li>
                 <li><strong className="text-gray-900 dark:text-white">Submit written testimony</strong>: Even if you can&apos;t attend, many bodies accept written comments by email or through a public comment portal. This is especially common for state legislative committees and federal regulatory agencies.</li>
               </ul>
@@ -149,8 +149,8 @@ export default function TestifyPublicHearingGuidePage() {
         </div>
 
         <div className="mt-10 bg-purple-50 dark:bg-purple-900/20 rounded-2xl p-8 text-center">
-          <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-3">Want to practice first?</h2>
-          <p className="text-gray-600 dark:text-gray-300 mb-6">Start by writing to your officials. It&apos;s a great way to clarify your thinking before testifying.</p>
+          <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-3">Start with a written message</h2>
+          <p className="text-gray-600 dark:text-gray-300 mb-6">Writing to your officials first helps you work out what you want to say before you testify.</p>
           <Link href="/contact" className="inline-flex items-center gap-2 px-6 py-3 bg-purple-600 hover:bg-purple-700 text-white font-semibold rounded-lg transition-colors">
             Write to Your Officials
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14 5l7 7m0 0l-7 7m7-7H3" /></svg>

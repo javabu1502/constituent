@@ -4,7 +4,7 @@ import { BreadcrumbJsonLd } from '@/lib/seo';
 
 export const metadata: Metadata = {
   title: 'Who Are My Elected Officials? | Find Your Elected Officials | My Democracy',
-  description: 'Find out who represents you at every level of government — federal, state, and local. Learn how representation works and how to contact your elected officials.',
+  description: 'Find out who represents you at the federal, state, and local levels. Learn how representation works and how to contact your elected officials.',
   keywords: ['who are my representatives', 'who is my congressman', 'find my representative', 'who represents me', 'my elected officials', 'who is my senator'],
   openGraph: {
     title: 'Who Are My Elected Officials? | Find Your Elected Officials | My Democracy',
@@ -33,7 +33,7 @@ export default function WhoAreMyRepresentativesPage() {
 
         <div className="prose prose-gray dark:prose-invert max-w-none">
           <p className="text-lg text-gray-600 dark:text-gray-300 mb-8">
-            Every American is represented by multiple elected officials at the federal, state, and local levels. Knowing who they are is the first step to making your voice heard on the issues that matter to you.
+            Every American is represented by multiple elected officials at the federal, state, and local levels. You need to know who they are before you can contact them about an issue.
           </p>
 
           {/* Federal Representatives */}
@@ -123,7 +123,7 @@ export default function WhoAreMyRepresentativesPage() {
               <ul className="list-disc list-inside space-y-2">
                 <li><strong className="text-gray-900 dark:text-white">They work for you</strong>: Elected officials represent the people in their district or state. Your feedback directly shapes their positions and votes.</li>
                 <li><strong className="text-gray-900 dark:text-white">Different levels, different issues</strong>: A pothole is a city issue; immigration is federal. Contacting the right official gets results.</li>
-                <li><strong className="text-gray-900 dark:text-white">Free help from their office</strong>: Your officials can help you navigate federal and state agencies. See our <Link href="/guides/constituent-services" className="text-purple-600 dark:text-purple-400 hover:underline">guide to requesting help from your officials</Link>.</li>
+                <li><strong className="text-gray-900 dark:text-white">Free help from their office</strong>: Your officials can help you deal with federal and state agencies. See our <Link href="/guides/constituent-services" className="text-purple-600 dark:text-purple-400 hover:underline">guide to requesting help from your officials</Link>.</li>
                 <li><strong className="text-gray-900 dark:text-white">Accountability</strong>: Tracking their <Link href="/vote" className="text-purple-600 dark:text-purple-400 hover:underline">voting records</Link> lets you hold them accountable at election time.</li>
               </ul>
             </div>
@@ -141,7 +141,7 @@ export default function WhoAreMyRepresentativesPage() {
         </div>
 
         <div className="mt-10 bg-purple-50 dark:bg-purple-900/20 rounded-2xl p-8 text-center">
-          <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-3">Ready to reach out?</h2>
+          <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-3">Contact your officials</h2>
           <p className="text-gray-600 dark:text-gray-300 mb-6">Find your officials and contact them about the issues you care about.</p>
           <Link href="/contact" className="inline-flex items-center gap-2 px-6 py-3 bg-purple-600 hover:bg-purple-700 text-white font-semibold rounded-lg transition-colors">
             Write to Your Officials
