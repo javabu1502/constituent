@@ -318,6 +318,30 @@ const RULES: JurisdictionRule[] = [
     },
   },
   {
+    // The street outside your house belongs to the city, and only the city.
+    //
+    // The infrastructure rule below gives state and local equal weight, which
+    // is right for a highway interchange and wrong for a residential block:
+    // "the roads in my neighborhood are falling apart" offered to write the
+    // state legislature, whose DOT does not repave residential streets
+    // (eval-interview.ts, 2026-12-02). Same shape as the student loan rule
+    // above — one rule spanning two jurisdictions at equal weight.
+    //
+    // Scoped to phrasing that can only mean a municipal street, so a state
+    // highway or a transit project still reaches the DOT through the rule
+    // below. Vetoes the other two so neither that rule nor the bare
+    // infrastructure wording can add them back.
+    pattern: /\b(?:my|our|this) (?:street|block|road|alley|cul-de-sac)\b|\b(?:roads?|streets?|potholes?)\b[^.]{0,40}\b(?:my|our|this) neighbou?rhood\b|\b(?:my|our|this) neighbou?rhood\b[^.]{0,40}\b(?:roads?|streets?|potholes?)\b|\bsidewalks?\b|\bstreet ?lights?\b|\b(?:trash|garbage|recycling) (?:pickup|collection)\b/i,
+    vetoes: ['federal', 'state'],
+    guidance: {
+      weights: { federal: 0, state: 0, local: 2 },
+      why: {
+        local: 'Your city or county maintains local streets, sidewalks and lighting, and sets the paving schedule.',
+        state: 'A state DOT builds and maintains state highways, not the residential street you live on.',
+      },
+    },
+  },
+  {
     // \b on road/rail/traffic: bare tokens matched "abroad", "trail", and
     // "trafficking".
     pattern: /(?<!down the )(?<!middle of the )\broads?\b|bridge|\btransit\b|infrastructure|highway(?! robbery)|(?<!off the )\brails?\b|railroad|(?<!air )\btraffic\b|pothole|transportation/i,

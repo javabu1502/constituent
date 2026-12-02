@@ -33,7 +33,7 @@ function apiKey(): string {
 // The interview runs on the fast model (src/lib/claude-stream.ts).
 const INTERVIEW_MODEL = 'claude-haiku-4-5-20251001';
 // The persona is played by a stronger model so it stays in character.
-const PERSONA_MODEL = 'claude-sonnet-4-5-20250929';
+const PERSONA_MODEL = 'claude-sonnet-5';
 
 type Msg = { role: 'user' | 'assistant'; content: string };
 

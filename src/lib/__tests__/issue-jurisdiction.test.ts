@@ -241,3 +241,36 @@ describe('federal student aid is Congress alone (Jared, 2026-12-02)', () => {
     expect(chooseRecipientLevels({ issue: 'k-12 school board curriculum' })).toEqual(['state', 'local']);
   });
 });
+
+describe('a residential street is the city\'s (eval-interview, 2026-12-02)', () => {
+  // Found by running personas through the real interview: "the roads in my
+  // neighborhood are falling apart" offered to write the state legislature.
+  // One infrastructure rule covered highways and residential blocks at equal
+  // weight, the same shape as the student loan rule above.
+  it.each([
+    'the roads in my neighborhood are falling apart',
+    'potholes on my street have damaged my car',
+    'the city should fix the potholes on my block',
+    'the sidewalk outside my house is cracked',
+    'the streetlight on my corner is out',
+    'trash pickup keeps getting missed',
+  ])('%s routes local only', (text) => {
+    expect(chooseRecipientLevels({ issue: text })).toEqual(['local']);
+  });
+
+  // DEFAULT_GUIDANCE is { federal: 1, state: 1, local: 0 }, so anything that
+  // matched no rule could never reach a city. "repave my street" matched
+  // nothing and went to Congress and the legislature instead.
+  it('repave my street reaches the city, not Congress', () => {
+    expect(chooseRecipientLevels({ issue: 'repave my street' })).toEqual(['local']);
+  });
+
+  // The veto is scoped to phrasing that can only mean a municipal street, so
+  // real state and federal transportation work still reaches them.
+  it('a state highway interchange still reaches past the city', () => {
+    expect(chooseRecipientLevels({ issue: 'the I-80 interchange needs rebuilding' })).not.toEqual(['local']);
+  });
+  it('public transit funding still reaches the state', () => {
+    expect(chooseRecipientLevels({ issue: 'we need more funding for public transit' })).toContain('state');
+  });
+});
