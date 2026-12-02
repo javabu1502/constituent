@@ -7,6 +7,10 @@
     {
       "path": "/api/cron/cwc-queue",
       "schedule": "*/5 * * * *"
+    },
+    {
+      "path": "/api/cron/webform-dispatch",
+      "schedule": "*/10 * * * *"
     }
   ]
 }

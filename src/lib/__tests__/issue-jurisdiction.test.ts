@@ -186,3 +186,91 @@ describe('local government by its many names', () => {
   }
 });
 
+
+describe('federal student aid is Congress alone (Jared, 2026-12-02)', () => {
+  // Reported from a real send: the interview collected a student loan
+  // forgiveness ask and then offered to email his state legislators too.
+  // One rule covered loans and tuition together at equal weight, so the
+  // state why-line that came back was "States fund public universities and
+  // set in-state tuition policy" — true of tuition, irrelevant to a federal
+  // loan.
+  it('the reported case routes federal only', () => {
+    expect(
+      chooseRecipientLevels({
+        issue: 'Full student loan forgiveness for all borrowers, undergraduate and graduate',
+        issueCategory: 'Education',
+        ask: 'Support and vote for full student loan forgiveness for all borrowers',
+        personalWhy: 'I make a good income but work side hustles to afford holiday travel.',
+      }),
+    ).toEqual(['federal']);
+  });
+
+  it.each([
+    'student loan forgiveness',
+    'student debt',
+    'pell grant',
+    'FAFSA',
+    'income-driven repayment',
+    'PSLF public service loan forgiveness',
+  ])('%s is federal only', (text) => {
+    expect(routedLevels(text)).toEqual(['federal']);
+  });
+
+  it('the category word Education alone cannot add state back to a loan ask', () => {
+    expect(routedLevels('Education student loan forgiveness')).toEqual(['federal']);
+  });
+
+  // The veto is deliberately blunt: a mixed ask errs toward the level that
+  // actually votes on forgiveness.
+  it('a mixed loans-and-tuition ask stays federal', () => {
+    expect(routedLevels('student loans and in-state tuition')).toEqual(['federal']);
+  });
+
+  // Tuition and public universities are still genuinely shared. These assert
+  // on the recipient list (weight 2), not routedLevels, which also counts the
+  // weight-1 "shares authority" levels that are context, not a mailing list.
+  it.each([
+    'in-state tuition at public universities',
+    'college affordability',
+    'higher education funding',
+  ])('%s still reaches both levels', (text) => {
+    expect(chooseRecipientLevels({ issue: text })).toEqual(['federal', 'state']);
+  });
+
+  it('K-12 is untouched', () => {
+    expect(chooseRecipientLevels({ issue: 'k-12 school board curriculum' })).toEqual(['state', 'local']);
+  });
+});
+
+describe('a residential street is the city\'s (eval-interview, 2026-12-02)', () => {
+  // Found by running personas through the real interview: "the roads in my
+  // neighborhood are falling apart" offered to write the state legislature.
+  // One infrastructure rule covered highways and residential blocks at equal
+  // weight, the same shape as the student loan rule above.
+  it.each([
+    'the roads in my neighborhood are falling apart',
+    'potholes on my street have damaged my car',
+    'the city should fix the potholes on my block',
+    'the sidewalk outside my house is cracked',
+    'the streetlight on my corner is out',
+    'trash pickup keeps getting missed',
+  ])('%s routes local only', (text) => {
+    expect(chooseRecipientLevels({ issue: text })).toEqual(['local']);
+  });
+
+  // DEFAULT_GUIDANCE is { federal: 1, state: 1, local: 0 }, so anything that
+  // matched no rule could never reach a city. "repave my street" matched
+  // nothing and went to Congress and the legislature instead.
+  it('repave my street reaches the city, not Congress', () => {
+    expect(chooseRecipientLevels({ issue: 'repave my street' })).toEqual(['local']);
+  });
+
+  // The veto is scoped to phrasing that can only mean a municipal street, so
+  // real state and federal transportation work still reaches them.
+  it('a state highway interchange still reaches past the city', () => {
+    expect(chooseRecipientLevels({ issue: 'the I-80 interchange needs rebuilding' })).not.toEqual(['local']);
+  });
+  it('public transit funding still reaches the state', () => {
+    expect(chooseRecipientLevels({ issue: 'we need more funding for public transit' })).toContain('state');
+  });
+});

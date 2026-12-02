@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import type { ContactState, ContactAction } from './ContactFlow';
 import type { Official } from '@/lib/types';
 import { Button } from '@/components/ui/Button';
-import { getJurisdiction, matchLabelForLevel, type GovLevel } from '@/lib/issue-jurisdiction';
+import { getJurisdiction, matchLabelForLevel, chooseRecipientLevels, type GovLevel } from '@/lib/issue-jurisdiction';
 import { useChatContext } from '@/components/chat/ChatProvider';
 
 type MatchLabel = 'best' | 'also' | 'low';
@@ -166,7 +166,14 @@ export function RepStep({ state, dispatch, onBack }: RepStepProps) {
     if (r.ask) dispatch({ type: 'SET_ASK', payload: r.ask });
     if (r.personalWhy) dispatch({ type: 'SET_PERSONAL_WHY', payload: r.personalWhy });
     if (r.suggestedTone) dispatch({ type: 'SET_TONE', payload: r.suggestedTone });
-    const levels: GovLevel[] = r.level === 'both' ? ['federal', 'state'] : [r.level];
+    // From the ask, not from a question put to the person: the interview no
+    // longer decides the level (Jared, 2026-12-02).
+    const levels: GovLevel[] = chooseRecipientLevels({
+      issue: r.issue,
+      issueCategory: r.issueCategory,
+      ask: r.ask,
+      personalWhy: r.personalWhy,
+    });
     const recommended = officials.filter((o) => levels.includes(o.level as GovLevel));
     if (recommended.length > 0) {
       dispatch({ type: 'SELECT_REPS', payload: recommended });

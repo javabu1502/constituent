@@ -18,7 +18,9 @@ export type SendRefusalReason =
   | 'invalid_json'
   | 'schema_rejected' // body failed trackSendSchema
   | 'captcha_failed' // strict Turnstile check, no/!valid token
-  | 'legislator_cooldown' // already wrote to this official recently
+  // Retired 2026-12-02 with the 7-day per-legislator cooldown. Nothing writes
+  // it any more; the value stays in the union so old rows still type-check.
+  | 'legislator_cooldown'
   | 'office_quota' // per-office daily cap on messages we deliver
   | 'campaign_closed' // organizer ended the campaign
   | 'insert_failed'; // the messages insert itself errored

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { auditMessageQuality, hasBlockingIssue } from '../message-quality';
+import { auditMessageQuality, hasBlockingIssue, detectAiCadence } from '../message-quality';
 
 const GOOD =
   'Dear Senator Smith,\n\nAs your constituent in Reno, I want you to know how the cost of child care has hit my family. We pay more for day care than for our mortgage, and my wife turned down a promotion because the new hours had no care options. This is not a budgeting problem we can solve alone.\n\nI respectfully ask you to support expanding the child care subsidy program this session.\n\nSincerely,\nPat Doe';
@@ -210,5 +210,62 @@ describe('drafting fidelity audit 2026-09-29', () => {
     expect(detectAiCadence('She does not just teach, she also runs the after-school club on Fridays.')).toEqual([]);
     expect(looksLikeRefusal("I need to pause here. The constituent's own words say they support the cut.")).toBe(true);
     expect(looksLikeRefusal('{"body": "Head Start gave my son a start."}')).toBe(false);
+  });
+});
+
+describe('detectAiCadence: the shapes that reached three offices (2026-12-02)', () => {
+  // A real student-loan letter went to Amodei, Rosen and Cortez Masto with
+  // two textbook tells in it, and the detector returned nothing. The draft
+  // had been through the retry in generate-core-message, which does send a
+  // cadence hit back for a rewrite — it just had nothing to report.
+  const SHIPPED =
+    'This is not a niche problem for low earners. It reaches into middle-income ' +
+    'households and squeezes them just as hard. The case for full forgiveness is ' +
+    'a case for restoring the basic promise that an education leads forward.';
+
+  it('catches both tells in the letter that shipped', () => {
+    const hits = detectAiCadence(SHIPPED);
+    expect(hits.some((h) => /is not a niche problem/i.test(h))).toBe(true);
+    expect(hits.some((h) => /case for full forgiveness is a case for/i.test(h))).toBe(true);
+  });
+
+  // The setup/resolve rule used to require a copula after the break, so the
+  // model only had to reach for a verb to walk straight past it.
+  it.each([
+    'This is not a niche problem. It reaches into middle-income households.',
+    'That is not a theory. It is the plain reality.',
+    'These are not fringe demands, they reflect what families already pay.',
+    'Child care is not a luxury, it is the thing that lets a parent work.',
+  ])('catches the setup and resolve: %s', (text) => {
+    expect(detectAiCadence(text).length).toBeGreaterThan(0);
+  });
+
+  it.each([
+    'The case for forgiveness is a case for restoring a basic promise.',
+    'The fight for clean water is the fight for a childhood without lead.',
+    'The question for this committee is the question for every family.',
+  ])('catches the mirror close: %s', (text) => {
+    expect(detectAiCadence(text).length).toBeGreaterThan(0);
+  });
+
+  it('catches "about more than X. It is about Y"', () => {
+    expect(
+      detectAiCadence('This is about more than money. It is about whether work still pays.').length,
+    ).toBeGreaterThan(0);
+  });
+
+  // Validated against 1000 real message bodies from production: the three new
+  // rules produced 4 hits in total, and every one was a genuine tell. Plain
+  // negation and ordinary sentences have to stay clean or the retry burns an
+  // attempt on drafts that were fine.
+  it.each([
+    'I am not asking for special treatment. My family needs a hearing scheduled.',
+    'The bill is not perfect. I still want you to vote for it.',
+    'Rent went up again this year and my paycheck did not.',
+    'Please cosponsor the bill. It would help families like mine.',
+    'I do not have insurance and the clinic is forty miles away.',
+    'The case for this bill is strong and I hope you will support it.',
+  ])('leaves ordinary prose alone: %s', (text) => {
+    expect(detectAiCadence(text)).toEqual([]);
   });
 });

@@ -10,7 +10,15 @@
  * It checks two things that cover most of that:
  *   1. The pages a visitor lands on return 200.
  *   2. track-send still accepts the payload shapes the clients actually send,
- *      federal, state and local, by validating without writing a row.
+ *      federal, state and local, by inserting the row the real path would
+ *      insert and deleting it again.
+ *
+ * That second check used to validate the request body and stop, which proved
+ * only that zod was happy. It was: zod takes legislator_level as a string of
+ * up to 20 characters, while the database allowed 'federal' and 'state' and
+ * nothing else, so every message to a local official had failed on a 500
+ * since the table was created and this check passed every day regardless.
+ * Round-tripping a real insert is the only way it sees a constraint.
  *
  * Usage: npx tsx scripts/canary.ts
  * Needs CANARY_SECRET, and SITE_URL to point somewhere other than production.
@@ -59,7 +67,7 @@ async function checkSendShapes() {
       legislator_party: 'Nonpartisan',
       issue_area: 'Housing',
       issue_subtopic: 'Land use and zoning',
-      message_body: 'Daily check that this payload shape is still accepted. Nothing is written.',
+      message_body: 'Daily check that this payload shape still inserts. The row is deleted immediately.',
       delivery_method: 'email',
       delivery_status: 'email_opened',
       ...ids,
