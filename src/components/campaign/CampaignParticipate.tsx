@@ -195,6 +195,12 @@ export function CampaignParticipate({
   const [coreStatus, setCoreStatus] = useState<'idle' | 'drafting'>('idle');
   const [stance, setStance] = useState<Stance | null>(null);
 
+  // The signed-in user's id, sent with the send so track-send can verify the
+  // session. Without it the server treats an authenticated campaign send as
+  // anonymous: it drops the message body and files the row under no account,
+  // so the sender never sees it again in their dashboard.
+  const [userId, setUserId] = useState<string | null>(null);
+
   // Form fields
   const [name, setName] = useState('');
   // CWC delivery (federal targets only) needs fields mailto never did: a
@@ -460,6 +466,7 @@ export function CampaignParticipate({
         const supabase = createClient();
         const { data: { user } } = await supabase.auth.getUser();
         if (!user) return;
+        setUserId(user.id);
 
         // Pre-fill name from auth metadata
         if (user.user_metadata?.full_name && !name) {
@@ -964,6 +971,7 @@ export function CampaignParticipate({
         delivery_status: deliveryStatus,
         message_intent: intentByOfficial[official.id],
         campaign_id: campaign.id,
+        user_id: userId || undefined,
         turnstileToken: turnstileToken || undefined,
         // CWC delivery payload: ONLY on the "Send to Congress" click (never on
         // an email/copy click, so an office can't get the message twice), and

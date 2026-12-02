@@ -16,10 +16,12 @@ const DAILY_LIMITS: Record<string, number> = {
   // Story preview + store on POST /api/stories. No CAPTCHA on that flow since
   // 10-15, so this is the one durable cap on a script flooding a campaign.
   story_submit: 60,
+  // Letters we deliver to an office (CWC or web form) from an anonymous
+  // sender who arrived with NO CAPTCHA token on an org campaign, where the
+  // bot check is lenient. A real browser almost always has a token, so this
+  // binds scripts, not crowds. Before 2026-12-02 nothing durable bounded it.
+  deliver_without_captcha: 60,
 };
-
-/** Minimum days between messages to the same legislator */
-const LEGISLATOR_COOLDOWN_DAYS = 7;
 
 /**
  * How many messages one sender may deliver to one congressional office in a
@@ -193,43 +195,3 @@ export async function enforceDailyQuota(
   return { allowed, remaining };
 }
 
-/**
- * Check if a user has contacted a specific legislator within the cooldown period.
- * Returns { allowed: true } or { allowed: false, lastContactDate }.
- */
-export async function checkLegislatorCooldown(
-  userId: string,
-  legislatorId: string,
-): Promise<{ allowed: boolean; lastContactDate?: string }> {
-  const supabase = createAdminClient();
-
-  const cutoff = new Date();
-  cutoff.setDate(cutoff.getDate() - LEGISLATOR_COOLDOWN_DAYS);
-
-  const { data, error } = await supabase
-    .from('messages')
-    .select('created_at')
-    .eq('user_id', userId)
-    .eq('legislator_id', legislatorId)
-    .gte('created_at', cutoff.toISOString())
-    .order('created_at', { ascending: false })
-    .limit(1);
-
-  if (error) {
-    console.error('[usage-quota] Failed to check legislator cooldown:', error);
-    return { allowed: true };
-  }
-
-  if (data && data.length > 0) {
-    return {
-      allowed: false,
-      lastContactDate: new Date(data[0].created_at).toLocaleDateString('en-US', {
-        month: 'short',
-        day: 'numeric',
-        year: 'numeric',
-      }),
-    };
-  }
-
-  return { allowed: true };
-}

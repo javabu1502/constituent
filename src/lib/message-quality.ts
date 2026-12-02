@@ -55,10 +55,14 @@ const STAT_ATTRIBUTION = /\bthat (?:number|figure) comes from\b|\baccording to (
 const AI_CADENCE = new RegExp(
   [
     /\bthis is not (?:an? )?abstract\b/,
-    // "X is not a wait time, it is a barrier."
-    /\b(?:is|are|was|were) not (?:a |an |just |simply |only )?[^.,;:]{1,30}, (?:it is|it's|they are|they're|this is)\b/,
-    // "That is not a theory. It is the plain reality."
-    /\b(?:is|are|was|were) not (?:a |an |just |simply |only )?[^.,;:]{1,30}\. (?:it is|it's|they are|they're|this is)\b/,
+    // "X is not a wait time, it is a barrier." / "That is not a theory. It is
+    // the plain reality." The follow-on used to have to be a copula, which
+    // left the same shape wide open the moment the model reached for a verb:
+    // "This is not a niche problem for low earners. It reaches into
+    // middle-income households" shipped to three congressional offices on
+    // 2026-12-02 with a clean bill of health. Match the setup and any
+    // pronoun resolving it, not the one verb that happened to be listed.
+    /\b(?:is|are|was|were) not (?:a |an |just |simply |only )?[^.,;:]{1,40}[.,] (?:it|it's|they|they're|this|that)\b/,
     // "does not just hurt a business, it leaves workers..."
     /\b(?:does|do|did) not just [^.,;:]{1,40}, (?:it|they|this|that)\b/,
     // "Not a quick errand, not a short inconvenience, but a 50-mile drive"
@@ -70,6 +74,14 @@ const AI_CADENCE = new RegExp(
     /[\u2014\u2013]/,
     /\bnot (?:asking for|looking for) a handout\b/,
     /\bevery single day\b/,
+    // The mirror close: "The case for full forgiveness is a case for
+    // restoring the basic promise that an education leads forward." The
+    // sentence says nothing the letter has not already said and exists only
+    // to land a shape. Matched on the repeated noun, which is what makes it
+    // a mirror rather than an ordinary sentence.
+    /\b(case|argument|fight|question|answer|point|choice|story) for [^.;:]{1,60} is (?:a|the) \1 for\b/,
+    // "...is about more than X. It is about Y."
+    /\bis (?:not|about) (?:just |simply |only |more than )[^.,;:]{1,40}[.,] it(?:'s| is) about\b/,
   ]
     .map((r) => r.source)
     .join('|'),

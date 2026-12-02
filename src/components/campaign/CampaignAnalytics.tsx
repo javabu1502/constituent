@@ -136,10 +136,10 @@ const PRESS_USE = 'shared_with_media';
 const CONTACT_USE = 'contact_me_followup';
 
 /** Shared 30-day bar chart — used by both campaign types and the public /trends page. */
-export function DailyBarChart({ counts, unit }: { counts: Record<string, number>; unit: string }) {
+export function DailyBarChart({ counts, unit, days = 30 }: { counts: Record<string, number>; unit: string; days?: number }) {
   const today = new Date();
   const dates: string[] = [];
-  for (let i = 29; i >= 0; i--) {
+  for (let i = days - 1; i >= 0; i--) {
     const d = new Date(today);
     d.setDate(d.getDate() - i);
     dates.push(d.toISOString().split('T')[0]);

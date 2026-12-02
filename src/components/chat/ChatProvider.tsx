@@ -13,7 +13,9 @@ export interface InterviewResult {
   ready: boolean;
   issue: string;
   issueCategory: string;
-  level: 'federal' | 'state' | 'local' | 'both';
+  /** Retired 2026-12-02: the platform routes from the ask, not from a
+   *  question put to the person. Older payloads may still carry it. */
+  level?: 'federal' | 'state' | 'local' | 'both';
   ask: string;
   personalWhy: string;
   suggestedTone: 'personal' | 'professional' | 'passionate';
