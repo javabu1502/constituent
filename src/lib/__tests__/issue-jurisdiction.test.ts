@@ -186,3 +186,58 @@ describe('local government by its many names', () => {
   }
 });
 
+
+describe('federal student aid is Congress alone (Jared, 2026-12-02)', () => {
+  // Reported from a real send: the interview collected a student loan
+  // forgiveness ask and then offered to email his state legislators too.
+  // One rule covered loans and tuition together at equal weight, so the
+  // state why-line that came back was "States fund public universities and
+  // set in-state tuition policy" — true of tuition, irrelevant to a federal
+  // loan.
+  it('the reported case routes federal only', () => {
+    expect(
+      chooseRecipientLevels({
+        issue: 'Full student loan forgiveness for all borrowers, undergraduate and graduate',
+        issueCategory: 'Education',
+        ask: 'Support and vote for full student loan forgiveness for all borrowers',
+        personalWhy: 'I make a good income but work side hustles to afford holiday travel.',
+      }),
+    ).toEqual(['federal']);
+  });
+
+  it.each([
+    'student loan forgiveness',
+    'student debt',
+    'pell grant',
+    'FAFSA',
+    'income-driven repayment',
+    'PSLF public service loan forgiveness',
+  ])('%s is federal only', (text) => {
+    expect(routedLevels(text)).toEqual(['federal']);
+  });
+
+  it('the category word Education alone cannot add state back to a loan ask', () => {
+    expect(routedLevels('Education student loan forgiveness')).toEqual(['federal']);
+  });
+
+  // The veto is deliberately blunt: a mixed ask errs toward the level that
+  // actually votes on forgiveness.
+  it('a mixed loans-and-tuition ask stays federal', () => {
+    expect(routedLevels('student loans and in-state tuition')).toEqual(['federal']);
+  });
+
+  // Tuition and public universities are still genuinely shared. These assert
+  // on the recipient list (weight 2), not routedLevels, which also counts the
+  // weight-1 "shares authority" levels that are context, not a mailing list.
+  it.each([
+    'in-state tuition at public universities',
+    'college affordability',
+    'higher education funding',
+  ])('%s still reaches both levels', (text) => {
+    expect(chooseRecipientLevels({ issue: text })).toEqual(['federal', 'state']);
+  });
+
+  it('K-12 is untouched', () => {
+    expect(chooseRecipientLevels({ issue: 'k-12 school board curriculum' })).toEqual(['state', 'local']);
+  });
+});

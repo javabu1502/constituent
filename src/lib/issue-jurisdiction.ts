@@ -149,13 +149,38 @@ const RULES: JurisdictionRule[] = [
     },
   },
   {
-    // Higher ed and student loans: the loan system is federal; the school
-    // board has nothing to do with it, so this is a separate rule from K-12.
-    pattern: /student loan|student debt|loan forgiveness|pell grant|tuition|(?<!electoral )college(?! football| basketball| sports)|higher education|universit/i,
+    // The federal student AID system: loans, forgiveness, Pell, FAFSA,
+    // repayment plans. Congress and the Department of Education run all of
+    // it. A state legislator has no vote on forgiving a federal loan.
+    //
+    // This used to share one rule with tuition and public universities at
+    // equal weight (federal 2, state 2), so "full student loan forgiveness"
+    // offered state legislators alongside Congress and justified it with
+    // "States fund public universities and set in-state tuition policy" —
+    // true of tuition, irrelevant to forgiveness (Jared, 2026-12-02: "it was
+    // on student loans but gave me the option to also email my state reps").
+    // Vetoes state and local so neither the tuition rule below nor the bare
+    // "education" rule can add them back on the category word alone.
+    pattern: /student loans?|student debt|loan forgiveness|pell grants?|\bfafsa\b|federal student aid|income-driven repayment|public service loan forgiveness|\bpslf\b/i,
+    vetoes: ['state', 'local'],
+    guidance: {
+      weights: { federal: 2, state: 0, local: 0 },
+      why: {
+        federal: 'Student loans, Pell grants, and loan forgiveness are federal programs run by Congress and the Department of Education.',
+        state: 'A state legislator has no vote on federal student loans or forgiveness.',
+      },
+    },
+  },
+  {
+    // Tuition and public universities, where the state genuinely decides:
+    // in-state rates, system funding, admissions policy. Separate from the
+    // federal aid rule above and from K-12 — the school board has nothing to
+    // do with either.
+    pattern: /tuition|(?<!electoral )college(?! football| basketball| sports)|higher education|universit/i,
     guidance: {
       weights: { federal: 2, state: 2, local: 0 },
       why: {
-        federal: 'Student loans, Pell grants, and loan forgiveness are federal programs.',
+        federal: 'Congress sets federal higher education policy and funding.',
         state: 'States fund public universities and set in-state tuition policy.',
       },
     },
