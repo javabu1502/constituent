@@ -319,7 +319,7 @@ export function TrendsContent() {
           <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
             {period === 'week' ? 'Activity (last 7 days)' : period === 'month' ? 'Activity (last 30 days)' : 'Activity (last 90 days)'}
           </h2>
-          <DailyBarChart counts={data.dailyCounts} unit="message" />
+          <DailyBarChart counts={data.dailyCounts} unit="message" days={period === 'week' ? 7 : period === 'month' ? 30 : 90} />
         </div>
       )}
 

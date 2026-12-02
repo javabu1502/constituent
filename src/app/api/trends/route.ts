@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase';
 import { createClient } from '@/lib/supabase/server';
+import { demoCampaignFilter, realSends, senderKey } from '@/lib/trends-filters';
 
 /**
  * How many distinct people have to share a subtopic before it is published.
@@ -19,17 +20,22 @@ const MAX_SUBTOPIC_LENGTH = 48;
 type IssueRow = {
   issue_area: string;
   issue_subtopic: string | null;
+  advocate_email?: string | null;
   advocate_name?: string | null;
   advocate_city?: string | null;
   advocate_state?: string | null;
 };
 
-/** Who sent it, as well as we can tell without storing anything new. */
-function sender(msg: IssueRow): string {
-  return [msg.advocate_name, msg.advocate_city, msg.advocate_state]
-    .map((p) => (p ?? '').trim().toLowerCase())
-    .join('|');
-}
+const sender = senderKey;
+
+/** The sender columns, read only to count people. Never returned. */
+const SENDER_COLS = 'advocate_email, advocate_name, advocate_city, advocate_state';
+
+/**
+ * Below this many people across the two weeks, a badge is noise: one person
+ * to two read as "Rising".
+ */
+const MIN_PEOPLE_FOR_BADGE = 5;
 
 function aggregateIssues(messages: IssueRow[]) {
   // People, not messages. One person writing to all five of their officials
@@ -78,43 +84,19 @@ export async function GET(req: NextRequest) {
   const since = buildTimeFilter(period);
 
   // Demo/sandbox campaigns (slug prefix "demo-") must NEVER count toward
-  // public trends — these numbers imply real constituents contacted real
-  // officials, and that claim has to stay true.
-  const { data: demoCampaigns } = await admin.from('campaigns').select('id').like('slug', 'demo-%');
-  const demoIds = (demoCampaigns ?? []).map((c) => c.id as string);
-  const demoFilter = demoIds.length ? `campaign_id.is.null,campaign_id.not.in.(${demoIds.join(',')})` : null;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const excludeDemo = <T,>(q: T): T => (demoFilter ? (q as any).or(demoFilter) : q);
+  // public trends: these numbers imply real constituents contacted real
+  // officials, and that claim has to stay true. Operator tests, the canary,
+  // backfill rows and sends that never reached anyone are dropped too
+  // (src/lib/trends-filters.ts).
+  const demoFilter = await demoCampaignFilter(admin);
+  const real = <T,>(q: T): T => realSends(q, demoFilter);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const inPeriod = <T,>(q: T): T => (since ? (q as any).gte('created_at', since) : q);
 
-  // Trends tells visitors what people around the country are writing about,
-  // so it should not count us testing the form or a row where someone typed
-  // "a" into the email box. Checked against the data rather than assumed:
-  // these two rules remove 14 of 70, leaving 56 across 14 people.
-  //
-  // Seeded demo traffic is already gone: it lives in demo- campaigns and
-  // excludeDemo drops all 759 rows of it.
-  const OPERATOR_EMAILS = ['jvbusker@gmail.com', 'jared@mydemocracy.app', 'advocacy@mydemocracy.app'];
-  const TEST_NAMES = ['Test Verification', 'Jane doe'];
-  const realTraffic = <T,>(q: T): T =>
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (q as any)
-      // An anonymous send has no address, and that is a real send.
-      .or(`advocate_email.is.null,advocate_email.not.in.(${OPERATOR_EMAILS.join(',')})`)
-      .or('advocate_email.is.null,advocate_email.like.*@*')
-      .or(`advocate_name.is.null,advocate_name.not.in.(${TEST_NAMES.map((n) => `"${n}"`).join(',')})`);
-
   // Build filtered query for issue rankings
-  let issueQuery = excludeDemo(
-    admin
-      .from('messages')
-      // The sender fields are read to count people rather than messages. They
-      // are never returned: only an issue name and a headcount leave here.
-      .select('issue_area, issue_subtopic, advocate_name, advocate_city, advocate_state')
-  );
-
-  issueQuery = realTraffic(issueQuery);
+  // The sender fields are read to count people rather than messages. They
+  // are never returned: only an issue name and a headcount leave here.
+  let issueQuery = real(admin.from('messages').select(`issue_area, issue_subtopic, ${SENDER_COLS}`).limit(10000));
   if (since) issueQuery = issueQuery.gte('created_at', since);
   if (level !== 'all') issueQuery = issueQuery.eq('legislator_level', level);
   if (stateParam) issueQuery = issueQuery.eq('advocate_state', stateParam);
@@ -132,13 +114,17 @@ export async function GET(req: NextRequest) {
 
   // Recent messages respect the level/state filters (like the issue list) so
   // the activity chart and rising/cooling badges match what's on screen.
-  let recentQuery = realTraffic(excludeDemo(
+  // The badges always need two full weeks, whatever the period: on This
+  // Week the window was seven days, so "previous" was always 0 and every
+  // issue read "New".
+  const recentSince = chartSince < fourteenDaysAgo ? chartSince : fourteenDaysAgo;
+  let recentQuery = real(
     admin
       .from('messages')
-      .select('issue_area, created_at')
-      .gte('created_at', chartSince)
+      .select(`issue_area, created_at, ${SENDER_COLS}`)
+      .gte('created_at', recentSince)
       .limit(10000)
-  ));
+  );
   if (level !== 'all') recentQuery = recentQuery.eq('legislator_level', level);
   if (stateParam) recentQuery = recentQuery.eq('advocate_state', stateParam);
 
@@ -156,21 +142,23 @@ export async function GET(req: NextRequest) {
     // the selected period. They ignored it before, so the six cards held the
     // same numbers whichever button was pressed. "This month" keeps its own
     // fixed window, because that is what it says.
-    inPeriod(realTraffic(excludeDemo(admin.from('messages').select('*', { count: 'exact', head: true })))),
-    realTraffic(excludeDemo(admin.from('messages').select('*', { count: 'exact', head: true }).gte('created_at', thirtyDaysAgo))),
-    inPeriod(realTraffic(excludeDemo(admin.from('messages').select('advocate_state').limit(10000)))),
+    inPeriod(real(admin.from('messages').select('*', { count: 'exact', head: true }))),
+    real(admin.from('messages').select('*', { count: 'exact', head: true }).gte('created_at', thirtyDaysAgo)),
+    inPeriod(real(admin.from('messages').select(`advocate_state, ${SENDER_COLS}`).limit(10000))),
     recentQuery,
-    inPeriod(realTraffic(excludeDemo(admin.from('messages').select('legislator_name').limit(10000)))),
-    admin.from('campaigns').select('story_count').eq('approval_status', 'approved').eq('is_official', true),
+    inPeriod(real(admin.from('messages').select('legislator_id, legislator_name').limit(10000))),
+    // "Open Issues" means open: closed campaigns were counted.
+    admin.from('campaigns').select('story_count').eq('approval_status', 'approved').eq('is_official', true).eq('status', 'active'),
   ]);
 
   const issues = aggregateIssues(filteredMessages || []);
 
-  // Reach: how activity is spread across the country.
-  const stateCounts: Record<string, number> = {};
+  // Reach: how activity is spread across the country, in people.
+  const statePeople: Record<string, Set<string>> = {};
   for (const m of stateData || []) {
-    if (m.advocate_state) stateCounts[m.advocate_state] = (stateCounts[m.advocate_state] || 0) + 1;
+    if (m.advocate_state) (statePeople[m.advocate_state] ??= new Set()).add(sender(m));
   }
+  const stateCounts = Object.fromEntries(Object.entries(statePeople).map(([k, v]) => [k, v.size]));
   const topStates = Object.entries(stateCounts)
     .map(([state, count]) => ({ state, count }))
     .sort((a, b) => b.count - a.count)
@@ -179,21 +167,27 @@ export async function GET(req: NextRequest) {
   // Use: messages per day for the 30-day activity chart.
   const dailyCounts: Record<string, number> = {};
   // Impact: per-issue momentum — last 7 days vs the 7 before that.
-  const issueTrends: Record<string, { recent: number; previous: number }> = {};
+  // People per issue per week, so the badge and the bar count the same thing.
+  const trendPeople: Record<string, { recent: Set<string>; previous: Set<string> }> = {};
   for (const m of recentMessages || []) {
     const ts = new Date(m.created_at).getTime();
-    const day = new Date(m.created_at).toISOString().split('T')[0];
-    dailyCounts[day] = (dailyCounts[day] || 0) + 1;
-    if (m.issue_area && m.created_at >= fourteenDaysAgo) {
-      const t = issueTrends[m.issue_area] ?? { recent: 0, previous: 0 };
-      if (ts >= sevenDaysAgo) t.recent += 1;
-      else t.previous += 1;
-      issueTrends[m.issue_area] = t;
+    if (m.created_at >= chartSince) {
+      const day = new Date(m.created_at).toISOString().split('T')[0];
+      dailyCounts[day] = (dailyCounts[day] || 0) + 1;
     }
+    if (m.issue_area && m.created_at >= fourteenDaysAgo) {
+      const t = (trendPeople[m.issue_area] ??= { recent: new Set(), previous: new Set() });
+      (ts >= sevenDaysAgo ? t.recent : t.previous).add(sender(m));
+    }
+  }
+  const issueTrends: Record<string, { recent: number; previous: number }> = {};
+  for (const [area, t] of Object.entries(trendPeople)) {
+    if (t.recent.size + t.previous.size < MIN_PEOPLE_FOR_BADGE) continue;
+    issueTrends[area] = { recent: t.recent.size, previous: t.previous.size };
   }
 
   const uniqueOfficials = new Set(
-    (officialData || []).map((m) => m.legislator_name).filter(Boolean)
+    (officialData || []).map((m) => m.legislator_id || m.legislator_name).filter(Boolean)
   );
 
   const storiesShared = (campaignData || []).reduce(
@@ -228,11 +222,14 @@ export async function GET(req: NextRequest) {
       if (profile?.state) {
         userState = profile.state;
 
-        let stateQuery = excludeDemo(
+        // It selected no sender columns, so every row looked like one
+        // person and each issue showed 1.
+        let stateQuery = real(
           admin
             .from('messages')
-            .select('issue_area, issue_subtopic')
+            .select(`issue_area, issue_subtopic, ${SENDER_COLS}`)
             .eq('advocate_state', profile.state)
+            .limit(10000)
         );
 
         if (since) stateQuery = stateQuery.gte('created_at', since);
@@ -250,7 +247,9 @@ export async function GET(req: NextRequest) {
     { issues, stats, stateIssues, userState, dailyCounts, issueTrends, topStates, period, chartSince },
     {
       headers: {
-        'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=600',
+        // Private: the body carries the signed-in visitor's own state, and a
+        // shared cache could hand one visitor's state to everyone.
+        'Cache-Control': 'private, max-age=60',
       },
     }
   );
