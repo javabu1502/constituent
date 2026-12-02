@@ -4,7 +4,7 @@ import { isCampaignClosed } from '@/lib/campaign-close';
 import { createClient } from '@/lib/supabase/server';
 import { trackSendSchema, parseBody } from '@/lib/schemas';
 import { writeLimiter, getClientIp } from '@/lib/rate-limit';
-import { checkLegislatorCooldown, resolveUsageIdentity, enforceOfficeSendQuota, hashIp } from '@/lib/usage-quota';
+import { resolveUsageIdentity, enforceOfficeSendQuota, enforceDailyQuota, hashIp } from '@/lib/usage-quota';
 import { recordSendRefusal } from '@/lib/send-refusals';
 import { verifyTurnstile } from '@/lib/turnstile';
 import { captchaStrictFor } from '@/lib/campaign-captcha';
@@ -88,12 +88,59 @@ export async function POST(request: NextRequest) {
     request.headers.get('x-canary-secret') === canarySecret &&
     (raw as { dry_run?: unknown }).dry_run === true;
   if (isCanaryDryRun) {
+    // The dry run used to stop here, having proved only that zod accepted the
+    // payload. That is the wrong layer. trackSendSchema takes
+    // legislator_level as z.string().max(20), so 'local' sailed through it
+    // while the database's own messages_legislator_level_check allowed just
+    // 'federal' and 'state' and rejected every single local message with a
+    // 500 — 0 local rows ever written, found 2026-12-02 by reading
+    // send_refusals, not by this canary. The check that caught nothing was
+    // written in response to exactly this kind of silent rejection.
+    //
+    // So round-trip it: insert the row the real path would insert, then
+    // delete it. Every column default, type and check constraint gets
+    // exercised. Nothing is kept.
+    const probe = createAdminClient();
+    const { data: probeRow, error: probeError } = await probe
+      .from('messages')
+      .insert({
+        advocate_name: body.advocate_name,
+        advocate_email: body.advocate_email || null,
+        advocate_city: body.advocate_city,
+        advocate_state: body.advocate_state,
+        advocate_district: body.advocate_district || null,
+        legislator_name: body.legislator_name,
+        legislator_id: body.legislator_id,
+        legislator_party: body.legislator_party,
+        legislator_level: body.legislator_level,
+        legislator_chamber: body.legislator_chamber,
+        issue_area: body.issue_area,
+        issue_subtopic: body.issue_subtopic,
+        issue_topic: locTopicsForIssueArea(body.issue_area, undefined, body.issue_subtopic)[0],
+        message_body: '',
+        delivery_method: body.delivery_method,
+        delivery_status: body.delivery_status,
+        message_intent: body.message_intent || null,
+        user_id: null,
+        campaign_id: null,
+      })
+      .select('id')
+      .single();
+
+    if (probeRow) {
+      const { error: cleanupError } = await probe.from('messages').delete().eq('id', probeRow.id);
+      // A probe row left behind would be counted as a real send forever.
+      if (cleanupError) console.error('[track-send] canary probe row NOT deleted:', probeRow.id, cleanupError.message);
+    }
+
     return NextResponse.json({
-      ok: true,
+      ok: !probeError,
       dryRun: true,
       level: body.legislator_level,
       legislatorIdLength: body.legislator_id.length,
       hasChamber: typeof body.legislator_chamber === 'string',
+      insertOk: !probeError,
+      insertError: probeError ? `${probeError.code}: ${probeError.message}` : undefined,
     });
   }
 
@@ -125,28 +172,30 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  // Per-legislator cooldown: prevent spamming the same rep
-  if (verifiedUserId && body.legislator_id) {
-    const cooldown = await checkLegislatorCooldown(verifiedUserId, body.legislator_id);
-    if (!cooldown.allowed) {
-      await recordSendRefusal('legislator_cooldown', {
-        status: 429, campaignId: body.campaign_id || null, userId: verifiedUserId,
-        ipHash: identity.ipHash, legislatorId: body.legislator_id,
-      });
-      return NextResponse.json(
-        { error: `You already contacted this official on ${cooldown.lastContactDate}. Please wait before sending another message to the same representative.` },
-        { status: 429 },
-      );
-    }
-  }
+  // There used to be a 7-day per-legislator cooldown here. Removed
+  // 2026-12-02 (Jared: "I don't love the 7 day cooldown"). It had never
+  // once fired in production — send_refusals held zero of them — because it
+  // ran only for signed-in users and almost every send is anonymous. It was
+  // also wrong in three ways: it was per-legislator rather than per-topic,
+  // so writing about student loans blocked you from writing about anything
+  // else to that office for a week; it counted rows this route writes for
+  // "open email" and "copy" clicks, which deliver nothing; and it applied
+  // only to signed-in users, so creating an account bought you a
+  // restriction that staying logged out did not.
+  //
+  // The per-office daily cap below is the real guard. It counts only what we
+  // actually deliver, through CWC or an office's own web form, and it keys
+  // on email or user id so it covers anonymous senders too. That is the
+  // limit that protects our standing with the offices.
 
   // Per-office daily cap on messages WE deliver to a congressional office.
+  // Since the per-legislator cooldown was removed above, this is the only
+  // limit standing between one sender and an office.
   //
-  // The cooldown above only ever ran for signed-in users, so the anonymous
-  // campaign flow had no per-office limit at all, and the delivery dedupe
-  // does not provide one: it keys on the exact body, so changing a single
-  // character produces a new key and a real second delivery. This counts
-  // sends, not text, so editing the letter does not buy another one.
+  // The delivery dedupe does not provide one: it keys on the exact body, so
+  // changing a single character produces a new key and a real second
+  // delivery. This counts sends, not text, so editing the letter does not
+  // buy another one.
   //
   // Only the channels we deliver on. A message the person sends from their
   // own mail app is between them and the office.
@@ -168,6 +217,24 @@ export async function POST(request: NextRequest) {
           error:
             'You have reached the daily limit for messages to this office. Congressional offices treat repeated messages from one person as spam, which costs every constituent who writes through us. Please try again tomorrow, or write to a different official.',
         },
+        { status: 429 },
+      );
+    }
+  }
+
+  // The bot check is lenient on org campaigns and lets a request with no
+  // token through. For anything we actually deliver to an office, that path
+  // gets a durable per-IP daily cap so a script cannot flood offices under
+  // our delivery agent by attaching any public campaign's id.
+  if (deliversToOffice && !verifiedUserId && !body.turnstileToken) {
+    const tokenless = await enforceDailyQuota(ip, 'deliver_without_captcha', identity);
+    if (!tokenless.allowed) {
+      await recordSendRefusal('captcha_failed', {
+        status: 429, campaignId: body.campaign_id || null, userId: null,
+        ipHash: identity.ipHash, legislatorId: body.legislator_id,
+      });
+      return NextResponse.json(
+        { error: 'We could not confirm this send came from a person. Please reload the page and try again.' },
         { status: 429 },
       );
     }

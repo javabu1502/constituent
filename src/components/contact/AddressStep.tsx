@@ -2,7 +2,7 @@
 
 import { useState, useCallback } from 'react';
 import type { ContactState, ContactAction } from './ContactFlow';
-import { chooseRecipientLevels, jurisdictionSource, type GovLevel } from '@/lib/issue-jurisdiction';
+import { chooseRecipientLevels, type GovLevel } from '@/lib/issue-jurisdiction';
 import { chooseLocalOfficials } from '@/lib/local-routing';
 import type { Official } from '@/lib/types';
 import { Button } from '@/components/ui/Button';
@@ -101,16 +101,14 @@ export function AddressStep({ state, dispatch }: AddressStepProps) {
       // is context, not a mailing list; the old any-weight policy put an
       // open-borders message in a state senator's inbox. The personal story
       // is included so bill refs and casework phrasing inside it count.
-      // The guided interview decides the level (it asked, and said why); a bill
-      // reference or casework in the text is unambiguous and still wins.
-      const ruleSource = jurisdictionSource([state.issue, state.issueCategory, state.ask].filter(Boolean).join(' '));
-      const interviewLevels: GovLevel[] | null =
-        state.interviewLevel && ruleSource !== 'bill' && ruleSource !== 'casework'
-          ? state.interviewLevel === 'both' ? ['federal', 'state'] : [state.interviewLevel]
-          : null;
+      // The platform decides which level can act, not the person and not the
+      // interview (Jared, 2026-12-02: "we should be making the determination
+      // not them"). The interview used to ask and its answer overrode these
+      // rules, which meant a second copy of the jurisdiction logic lived in
+      // prose inside the system prompt — and it disagreed. That prose filed
+      // federal student aid under the states.
       const levels = new Set(
-        interviewLevels ??
-          chooseRecipientLevels({ issue: state.issue, issueCategory: state.issueCategory, ask: state.ask, personalWhy: state.personalWhy }),
+        chooseRecipientLevels({ issue: state.issue, issueCategory: state.issueCategory, ask: state.ask, personalWhy: state.personalWhy }),
       );
       const all = data.officials as Official[];
       // Within the local level, only the body that owns the issue (school board

@@ -156,4 +156,63 @@ describe('reconciling delivery status from the queues', () => {
     const again = await reconcileDeliveryStatuses(db as never);
     expect(again.repaired).toBe(0);
   });
+
+  /**
+   * 2026-12-02. Pass 2 only knew about settled queue rows, so anything still
+   * waiting (a House send in the overnight maintenance window, a held letter,
+   * a webform letter between worker runs) was marked "Not delivered" an hour
+   * after it was sent.
+   */
+  it('leaves messages alone while their queue rows are still waiting', async () => {
+    const { db, updates } = fakeDb({
+      messages: [
+        { id: 'queued', delivery_status: 'cwc_submitted', advocate_email: 'a@x.org', legislator_id: 'K000384', created_at: OLD },
+        { id: 'leased', delivery_status: 'webform_submitted', advocate_email: 'b@x.org', legislator_id: 'X1', created_at: OLD },
+        { id: 'legacy', delivery_status: 'cwc_submitted', advocate_email: 'c@x.org', legislator_id: 'K000384', created_at: OLD },
+      ],
+      cwc: [
+        { id: 1, status: 'queued', office_code: 'SVA01', delivery: { messageId: 'queued' } },
+        { id: 2, status: 'queued', office_code: 'SVA01', delivery: { constituent: { email: 'c@x.org' } } },
+      ],
+      webform: [{ id: 3, status: 'leased', official_id: 'X1', constituent: { email: 'b@x.org' }, message: { messageId: 'leased' } }],
+    });
+    const r = await reconcileDeliveryStatuses(db as never);
+    expect(updates).toEqual([]);
+    expect(r.orphaned).toBe(0);
+  });
+
+  it('never fails a held message on the clock: it waits for a reviewer', async () => {
+    const { db, updates } = fakeDb({
+      messages: [{ id: 'h', delivery_status: 'cwc_held', advocate_email: 'a@x.org', legislator_id: 'K000384', created_at: OLD }],
+      cwc: [],
+      webform: [],
+    });
+    await reconcileDeliveryStatuses(db as never);
+    expect(updates).toEqual([]);
+  });
+
+  /**
+   * 2026-12-02. A settled webform row fell back to the sender's first
+   * in-flight message of any kind, so a later CWC letter to a different
+   * member was rewritten to "Filed in the office form".
+   */
+  it('does not hand a webform delivery to the same sender’s other letter', async () => {
+    const { db, updates } = fakeDb({
+      messages: [{ id: 'cwc-letter', delivery_status: 'cwc_submitted', advocate_email: 'a@x.org', legislator_id: 'K000384', created_at: NEW }],
+      cwc: [],
+      webform: [{ id: 3, status: 'sent', official_id: 'OTHER', constituent: { email: 'a@x.org' }, message: {} }],
+    });
+    await reconcileDeliveryStatuses(db as never);
+    expect(updates).toEqual([]);
+  });
+
+  it('settles a webform row by its messageId', async () => {
+    const { db, updates } = fakeDb({
+      messages: [{ id: 'w', delivery_status: 'webform_submitted', advocate_email: 'a@x.org', legislator_id: 'X1', created_at: NEW }],
+      cwc: [],
+      webform: [{ id: 3, status: 'sent', official_id: 'X1', constituent: { email: 'zzz@x.org' }, message: { messageId: 'w' } }],
+    });
+    await reconcileDeliveryStatuses(db as never);
+    expect(updates).toEqual([{ id: 'w', status: 'webform_delivered' }]);
+  });
 });
