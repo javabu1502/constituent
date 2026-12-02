@@ -53,8 +53,16 @@ const WEBFORM_OUTCOME: Record<string, string> = {
   delivered: WEBFORM_MESSAGE_STATUS.delivered,
   sent: WEBFORM_MESSAGE_STATUS.delivered,
   failed: WEBFORM_MESSAGE_STATUS.failed,
+  // The worker could not file it (address or form refused it). Not delivered.
+  refused: WEBFORM_MESSAGE_STATUS.failed,
   blocked: WEBFORM_MESSAGE_STATUS.blocked,
 };
+
+/** Queue states that mean a row is still waiting on a send or a reviewer. */
+const LIVE_QUEUE = ['queued', 'held', 'leased'];
+
+/** Message states that wait on a human reviewer, never on a clock. */
+const HELD = new Set<string>([CWC_MESSAGE_STATUS.held, WEBFORM_MESSAGE_STATUS.held]);
 
 /**
  * A message in flight with no queue row behind it is only safe to call
@@ -182,16 +190,26 @@ export async function reconcileDeliveryStatuses(
   try {
     const { data: rows, error } = await db
       .from('webform_send_queue')
-      .select('id, status, official_id, constituent')
+      .select('id, status, official_id, constituent, message')
       .in('status', Object.keys(WEBFORM_OUTCOME))
       .limit(limit);
     if (error) throw new Error(error.message);
     for (const r of rows ?? []) {
       const target = WEBFORM_OUTCOME[r.status as string];
-      const email = ((r.constituent as { email?: string } | null)?.email ?? '').trim().toLowerCase();
-      const candidates = (byEmail.get(email) ?? []).filter((m) => !claimed.has(m.id as string));
-      const match =
-        candidates.find((m) => (m.legislator_id as string | null) === (r.official_id as string | null)) ?? candidates[0];
+      const direct = messageIdOf(r.message);
+      let match = direct ? byId.get(direct) : undefined;
+      if (!match) {
+        // Legacy row with no id. Email AND official, never email alone: the
+        // same sender's other in-flight letters (including CWC ones) share the
+        // address, and taking the first of them marked unrelated letters
+        // delivered.
+        const email = ((r.constituent as { email?: string } | null)?.email ?? '').trim().toLowerCase();
+        match = (byEmail.get(email) ?? []).find(
+          (m) =>
+            !claimed.has(m.id as string) &&
+            (m.legislator_id as string | null) === (r.official_id as string | null),
+        );
+      }
       if (!match) {
         summary.unmatched++;
         continue;
@@ -203,10 +221,44 @@ export async function reconcileDeliveryStatuses(
     summary.errors.push(`webform_send_queue: ${(e as Error).message}`);
   }
 
+  // Pass 1c: rows still waiting in either queue. Their messages are not
+  // orphans: a House send in the overnight maintenance window, a held message
+  // and a webform message waiting on the next worker run all sit here for
+  // longer than the grace period. Claim them so pass 2 leaves them alone.
+  try {
+    const [cwcLive, webLive] = await Promise.all([
+      db.from('cwc_send_queue').select('office_code, delivery').in('status', LIVE_QUEUE).limit(limit),
+      db.from('webform_send_queue').select('official_id, constituent, message').in('status', LIVE_QUEUE).limit(limit),
+    ]);
+    if (cwcLive.error) throw new Error(cwcLive.error.message);
+    if (webLive.error) throw new Error(webLive.error.message);
+    for (const r of cwcLive.data ?? []) {
+      const id = messageIdOf(r.delivery);
+      if (id) { claimed.add(id); continue; }
+      for (const m of byEmail.get(emailOf(r.delivery)) ?? []) {
+        if (officeCodeForLegislator(m.legislator_id as string | null) === (r.office_code as string)) claimed.add(m.id as string);
+      }
+    }
+    for (const r of webLive.data ?? []) {
+      const id = messageIdOf(r.message);
+      if (id) { claimed.add(id); continue; }
+      const email = ((r.constituent as { email?: string } | null)?.email ?? '').trim().toLowerCase();
+      for (const m of byEmail.get(email) ?? []) {
+        if ((m.legislator_id as string | null) === (r.official_id as string | null)) claimed.add(m.id as string);
+      }
+    }
+  } catch (e) {
+    // Without the live set we cannot tell a waiting message from an orphan,
+    // so fail nothing this run.
+    summary.errors.push(`live queue rows: ${(e as Error).message}`);
+    return summary;
+  }
+
   // Pass 2: still in flight, no queue row, old enough that none is coming.
   const cutoff = now.getTime() - ORPHAN_GRACE_MS;
   for (const m of pending) {
     if (claimed.has(m.id as string)) continue;
+    if (HELD.has(m.delivery_status as string)) continue;
     if (new Date(m.created_at as string).getTime() > cutoff) continue;
     const isWebform = String(m.delivery_status).startsWith('webform');
     const target = isWebform ? WEBFORM_MESSAGE_STATUS.failed : CWC_MESSAGE_STATUS.failed;
