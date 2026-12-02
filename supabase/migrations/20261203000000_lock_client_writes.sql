@@ -29,7 +29,7 @@ declare p record;
 begin
   for p in
     select policyname from pg_policies
-    where schemaname = 'public' and tablename = 'campaigns' and cmd in ('INSERT', 'UPDATE', 'DELETE', 'ALL')
+    where schemaname = 'public' and tablename = 'campaigns' and cmd in ('INSERT', 'UPDATE', 'DELETE')
   loop
     execute format('drop policy if exists %I on public.campaigns', p.policyname);
   end loop;
