@@ -29,7 +29,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   try {
     raw = await request.json();
   } catch {
-    return NextResponse.json({ error: 'Invalid JSON in request body' }, { status: 400 });
+    return NextResponse.json({ error: 'We could not read that. Please try again.' }, { status: 400 });
   }
 
   const parsed = parseBody(orgJoinSchema, raw);
@@ -38,7 +38,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
   if (process.env.TURNSTILE_SECRET_KEY) {
     const valid = await verifyTurnstile(body.turnstileToken || '', { strict: true });
-    if (!valid) return NextResponse.json({ error: 'CAPTCHA verification failed' }, { status: 403 });
+    if (!valid) return NextResponse.json({ error: 'We could not confirm you are a person. Please try again.' }, { status: 403 });
   }
 
   const { slug } = await params;

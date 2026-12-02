@@ -116,7 +116,7 @@ export function auditMessageQuality(
   }
   for (const p of AI_LEAK_PATTERNS) {
     if (p.test(t)) {
-      issues.push({ level: 'block', code: 'ai_leak', detail: 'The draft contains AI-assistant language that must never reach an office.' });
+      issues.push({ level: 'block', code: 'ai_leak', detail: 'The draft contains text that is not part of your message. Remove it and try again.' });
       break;
     }
   }
@@ -125,7 +125,7 @@ export function auditMessageQuality(
   }
 
   if (PROFANITY.test(t)) {
-    issues.push({ level: 'warn', code: 'profanity', detail: 'Profanity gets messages discarded unread. Anger lands harder in plain language.' });
+    issues.push({ level: 'warn', code: 'profanity', detail: 'Offices discard messages with profanity. Plain language works better.' });
   }
   if (VOTE_THREAT.test(t)) {
     issues.push({ level: 'warn', code: 'vote_threat', detail: 'Staffers discount "or lose my vote" messages. Your story and a clear ask carry more weight.' });
@@ -150,10 +150,10 @@ export function auditMessageQuality(
 
   // AI drafts must not invent authority; a user citing research is their call.
   if (opts.source === 'ai' && UNSOURCED_RESEARCH.test(t) && !/https?:\/\//i.test(t)) {
-    issues.push({ level: 'warn', code: 'unsourced_claim', detail: 'Draft leans on unnamed "studies" or "research" — argue from experience instead.' });
+    issues.push({ level: 'warn', code: 'unsourced_claim', detail: 'Draft leans on unnamed "studies" or "research". Argue from experience instead.' });
   }
   if (opts.source === 'ai' && detectAiCadence(t).length > 0) {
-    issues.push({ level: 'warn', code: 'ai_cadence', detail: 'Draft uses machine-writing shapes ("this is not abstract", "not X, it is Y").' });
+    issues.push({ level: 'warn', code: 'ai_cadence', detail: 'Some sentences read as formulaic. Rewrite them in your own words.' });
   }
   if (opts.source === 'ai' && INVENTED_STAT.test(t) && STAT_ATTRIBUTION.test(t)) {
     issues.push({ level: 'block', code: 'invented_stat', detail: 'Draft asserts a specific statistic with an attribution the constituent never provided.' });

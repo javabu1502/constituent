@@ -52,7 +52,7 @@ export default async function IssuesPage() {
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Weigh In</h1>
           <p className="text-gray-600 dark:text-gray-400 mt-1">
             The questions being decided in Washington and the states right now. Read both sides, pick your position,
-            and send it to the people who represent you. We do not take sides. You do.
+            and send it to the people who represent you. My Democracy does not take a side.
           </p>
           {totalActions > 0 && (
             <div className="flex flex-wrap items-center gap-2 mt-3">

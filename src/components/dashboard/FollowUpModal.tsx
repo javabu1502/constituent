@@ -184,7 +184,7 @@ export function FollowUpModal({
                   onClick={handleCopy}
                   className="flex-1 px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white font-medium rounded-lg transition-colors text-sm"
                 >
-                  {copied ? 'Copied!' : 'Copy'}
+                  {copied ? 'Copied' : 'Copy'}
                 </button>
                 <button
                   onClick={() => { setResult(null); setError(null); }}

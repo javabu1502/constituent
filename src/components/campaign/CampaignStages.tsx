@@ -104,7 +104,7 @@ export async function CampaignStages({
         )}
       </div>
       <p className="text-xs text-gray-500 dark:text-gray-400 mb-4">
-        Follow the bill: recruit cosponsors, win the committee, then each floor vote. Each action only messages the
+        Add an action for each point in the bill&apos;s path. Each action only messages the
         officials involved in that step.
       </p>
       {ordered.length === 0 ? (

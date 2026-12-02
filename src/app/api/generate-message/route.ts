@@ -771,7 +771,7 @@ export async function POST(request: NextRequest) {
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) {
     return NextResponse.json(
-      { error: 'AI message generation is not configured' },
+      { error: 'Message drafting is unavailable right now.' },
       { status: 503 }
     );
   }
@@ -797,7 +797,7 @@ export async function POST(request: NextRequest) {
   if (process.env.TURNSTILE_SECRET_KEY) {
     const valid = await verifyTurnstile(turnstileToken || '', { strict: !identity.userId });
     if (!valid) {
-      return NextResponse.json({ error: 'CAPTCHA verification failed' }, { status: 403 });
+      return NextResponse.json({ error: 'We could not confirm you are a person. Reload the page and try again.' }, { status: 403 });
     }
   }
 

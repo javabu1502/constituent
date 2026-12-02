@@ -71,7 +71,7 @@ export function EmbedCodeButton({ slug, menuItem = false }: { slug: string; menu
               onClick={() => handleCopy('script', scriptSnippet)}
               className="mt-2 px-3 py-1.5 bg-purple-600 hover:bg-purple-700 text-white text-sm font-medium rounded-lg transition-colors"
             >
-              {copied === 'script' ? 'Copied!' : 'Copy code'}
+              {copied === 'script' ? 'Copied' : 'Copy code'}
             </button>
 
             <p className="text-sm text-gray-600 dark:text-gray-400 mt-5 mb-2">
@@ -84,7 +84,7 @@ export function EmbedCodeButton({ slug, menuItem = false }: { slug: string; menu
               onClick={() => handleCopy('iframe', iframeSnippet)}
               className="mt-2 px-3 py-1.5 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 text-sm font-medium rounded-lg transition-colors"
             >
-              {copied === 'iframe' ? 'Copied!' : 'Copy iframe'}
+              {copied === 'iframe' ? 'Copied' : 'Copy iframe'}
             </button>
           </div>
         </div>

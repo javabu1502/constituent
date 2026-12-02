@@ -91,8 +91,7 @@ export function SupporterList({
         {anonymous > 0 && (
           <>
             {' '}
-            {anonymous} more acted or shared without leaving an email, so there is no way to tie
-            those to a person.
+            {anonymous} more acted or shared without leaving an email, so they are not listed.
           </>
         )}
       </p>

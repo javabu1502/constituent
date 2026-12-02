@@ -36,11 +36,11 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ slu
     .select('id, creator_id, org_user_id, parent_campaign_id')
     .eq('slug', slug)
     .single();
-  if (!campaign) return NextResponse.json({ error: 'not_found' }, { status: 404 });
+  if (!campaign) return NextResponse.json({ error: 'Campaign not found' }, { status: 404 });
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
-  if (!(await canActForCampaign(user.id, campaign))) return NextResponse.json({ error: 'forbidden' }, { status: 403 });
+  if (!user) return NextResponse.json({ error: 'Sign in to continue.' }, { status: 401 });
+  if (!(await canActForCampaign(user.id, campaign))) return NextResponse.json({ error: 'You do not have access to this campaign.' }, { status: 403 });
 
   let raw: unknown;
   try {

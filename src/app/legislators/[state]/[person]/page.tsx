@@ -73,11 +73,11 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const { official, state } = hit;
   const line = districtLine(official, state.name);
   return {
-    title: `${official.name} — ${line} | My Democracy`,
+    title: `${official.name}, ${line} | My Democracy`,
     description: `Contact ${official.name}, ${line}. Phone, email, office address, the bills they have sponsored, and a way to write to them in your own words.`,
     alternates: { canonical: `https://www.mydemocracy.app/legislators/${stateSlug}/${person}` },
     openGraph: {
-      title: `${official.name} — ${line}`,
+      title: `${official.name}, ${line}`,
       description: `Contact information and recent bills for ${official.name}.`,
       type: 'profile',
     },

@@ -82,7 +82,7 @@ export async function POST(request: NextRequest) {
     // campaign (see src/lib/campaign-captcha.ts).
     const strict = await captchaStrictFor({ userId: identity.userId, campaignSlug: parsed.data.campaignSlug });
     const valid = await verifyTurnstile(parsed.data.turnstileToken || '', { strict });
-    if (!valid) return NextResponse.json({ error: 'CAPTCHA verification failed' }, { status: 403 });
+    if (!valid) return NextResponse.json({ error: 'We could not confirm you are a person. Reload the page and try again.' }, { status: 403 });
   }
   const { allowed } = await enforceDailyQuota(ip, 'generate_message', identity);
   if (!allowed) {

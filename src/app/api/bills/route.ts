@@ -39,8 +39,9 @@ interface OpenStatesBill {
 /** v3 REST wants the full jurisdiction name ("Nevada"), not a 2-letter code. */
 export async function GET(request: NextRequest) {
   if (!process.env.OPENSTATES_API_KEY) {
+    console.error('[bills] Bill search is not configured. Missing OPENSTATES_API_KEY.');
     return NextResponse.json(
-      { error: 'Bill search is not configured. Missing OPENSTATES_API_KEY.' },
+      { error: 'Bill search is unavailable right now.' },
       { status: 503 }
     );
   }

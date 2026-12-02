@@ -242,7 +242,7 @@ export function RepStep({ state, dispatch, onBack }: RepStepProps) {
     <div className="p-6 sm:p-8">
       <div className="text-center mb-6">
         <h3 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-white">
-          Who should hear from you?
+          Choose who to write to
         </h3>
         <p className="text-gray-500 dark:text-gray-400 mt-2 text-sm">
           Select the people you want to write to. Each will get their own message.
@@ -253,7 +253,7 @@ export function RepStep({ state, dispatch, onBack }: RepStepProps) {
       <div className="on-ink mb-5 p-4 bg-purple-600 text-white">
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-semibold">Not sure who to pick?</p>
+            <p className="text-sm font-semibold">Guided option</p>
             <p className="text-xs text-purple-100 mt-0.5">
               The assistant asks a few questions, then fills in the officials, issue, and draft for you to review.
             </p>
@@ -265,14 +265,14 @@ export function RepStep({ state, dispatch, onBack }: RepStepProps) {
             Start guided
           </button>
         </div>
-        <p className="text-[11px] text-purple-200 mt-2">Prefer to do it yourself? Just continue below.</p>
+        <p className="text-[11px] text-purple-200 mt-2">Or choose them yourself below.</p>
       </div>
 
       {/* Deep-linked issue (from news or a campaign): offer the best-match shortcut */}
       {guidance && issue && (
         <div className="mb-5 p-3 bg-purple-50 dark:bg-purple-900/20 border border-purple-200 dark:border-purple-800 rounded-xl flex items-center justify-between gap-3 flex-wrap">
           <p className="text-sm text-purple-900 dark:text-purple-200">
-            Writing about <span className="font-semibold">{issue}</span> — we&rsquo;ve flagged the officials who can act on it.
+            Writing about <span className="font-semibold">{issue}</span>. We&rsquo;ve flagged the officials who can act on it.
           </p>
           <button
             onClick={handleSelectRecommended}
@@ -286,7 +286,7 @@ export function RepStep({ state, dispatch, onBack }: RepStepProps) {
       {/* Targeted-outreach hint + Select All (de-emphasized escape hatch) */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
         <p className="text-xs text-gray-500 dark:text-gray-400">
-          A targeted message to the right office often lands hardest, but big moments call for everyone.
+          A message to the office that handles your issue usually counts most. You can also select everyone.
         </p>
         <button
           onClick={handleSelectAll}

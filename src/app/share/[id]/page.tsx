@@ -91,7 +91,7 @@ export default async function SharePage({ params }: SharePageProps) {
 
             <div className="p-4 bg-purple-50 dark:bg-purple-900/30 border border-purple-200 dark:border-purple-700 rounded-xl mb-6">
               <p className="text-sm text-purple-800 dark:text-purple-200">
-                Every message to Congress matters. Your representatives work for you. Let them know what you care about.
+                Offices count the messages they get from constituents. You can write to yours here.
               </p>
             </div>
 

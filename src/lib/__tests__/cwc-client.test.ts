@@ -61,8 +61,8 @@ describe('describeSendError maps raw server strings to plain copy', () => {
     expect(describeSendError('CAPTCHA verification failed').note).toMatch(/confirm you are a person/);
   });
   it('generic server failure', () => {
-    expect(describeSendError('Failed to log message').note).toMatch(/could not hand this message/);
-    expect(describeSendError(undefined).note).toMatch(/could not hand this message/);
+    expect(describeSendError('Failed to log message').note).toMatch(/could not send this message/);
+    expect(describeSendError(undefined).note).toMatch(/could not send this message/);
   });
   it('rate limit', () => {
     expect(describeSendError('Too many requests').note).toMatch(/Wait a minute/);

@@ -185,8 +185,7 @@ export function SupporterMap({
             )
           ) : (
             <div className="p-4 rounded-xl bg-gray-50 dark:bg-gray-800 text-sm text-gray-600 dark:text-gray-300">
-              District shapes for {data.primaryState ?? 'this state'} are not loaded yet, so the counts are listed
-              instead of mapped.
+              A district map for {data.primaryState ?? 'this state'} is not available yet. Counts are listed below.
             </div>
           )}
         </div>

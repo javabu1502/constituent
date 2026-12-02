@@ -88,7 +88,7 @@ export function DistrictCartogram({
               onFocus={() => setHover(tile.district)}
               onBlur={() => setHover((h) => (h === tile.district ? null : h))}
               onClick={() => onSelect?.(isSelected ? null : tile.district)}
-              title={`${chamberLabel} District ${tile.district}: ${n} supporter${n === 1 ? '' : 's'}${c?.legislatorName ? ` — ${c.legislatorName}` : ''}`}
+              title={`${chamberLabel} District ${tile.district}: ${n} supporter${n === 1 ? '' : 's'}${c?.legislatorName ? ` · ${c.legislatorName}` : ''}`}
               className={`aspect-square flex flex-col items-center justify-center rounded-sm border text-xs leading-none transition-colors ${
                 isSelected
                   ? 'border-gray-900 dark:border-white ring-2 ring-gray-900 dark:ring-white'

@@ -40,7 +40,7 @@ function publicLabel(goal: StageGoal, isState: boolean): string {
     case 'committee': return 'A small committee decides if it moves forward';
     case 'floor_house': return isState ? 'The full Assembly/House votes' : 'The full House votes';
     case 'floor_senate': return 'The full Senate votes';
-    case 'thank_you': return 'It passed!';
+    case 'thank_you': return 'It passed';
     default: return 'Taking action';
   }
 }
@@ -56,9 +56,9 @@ function happeningNow(goal: StageGoal): string {
     case 'floor_senate':
       return 'Right now, the bill needs one last vote in the Senate. Every senator gets a say, including yours.';
     case 'thank_you':
-      return 'The bill passed. Lawmakers rarely hear thank-yous. Sending one makes the next good vote easier.';
+      return 'The bill passed. Lawmakers rarely hear thank-yous. You can send one below.';
     default:
-      return 'The campaign is active. Jump in below.';
+      return 'The campaign is active. Take part below.';
   }
 }
 

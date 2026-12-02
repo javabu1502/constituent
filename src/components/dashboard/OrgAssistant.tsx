@@ -88,7 +88,7 @@ export function OrgAssistant() {
       setProposal(null);
       setSaved(
         data.saved === 'campaign'
-          ? 'Campaign created as a draft. Open it to check it over and launch it when you are ready.'
+          ? 'Campaign saved as a draft. Open it to review and launch it.'
           : data.positionSaved
             ? 'Meeting saved, and the whip board updated.'
             : 'Meeting saved.',
@@ -115,7 +115,7 @@ export function OrgAssistant() {
         <span>
           <span className="block font-semibold text-gray-900 dark:text-white">Ask about your campaigns</span>
           <span className="block text-sm text-gray-600 dark:text-gray-400">
-            Check your numbers, draft language, log a meeting.
+            Look up your numbers or draft campaign language.
           </span>
         </span>
       </button>
@@ -135,7 +135,7 @@ export function OrgAssistant() {
         {turns.length === 0 && (
           <div className="space-y-3">
             <p className="text-sm text-gray-600 dark:text-gray-400">
-              It reads your campaigns to answer, and it never changes anything without showing you first.
+              Nothing changes until you approve it.
             </p>
             <div className="flex flex-wrap gap-2">
               {SUGGESTIONS.map((s) => (

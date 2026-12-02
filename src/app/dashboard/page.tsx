@@ -429,8 +429,8 @@ export default async function DashboardPage() {
         <section id="stories" className="mb-10 scroll-mt-24">
           <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-1">My Stories ({myStories.length})</h2>
           <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">
-            Stories you shared with a campaign. You can <strong>change</strong> or <strong>revoke</strong> yours anytime —
-            the campaign is flagged either way.
+            Stories you shared with a campaign. You can <strong>change</strong> or <strong>revoke</strong> yours anytime.
+            The campaign is told when you do.
           </p>
           <div className="bg-surface dark:bg-gray-800 rounded-2xl border border-rule dark:border-gray-700 p-4">
             <MyStoriesSection stories={myStories} />

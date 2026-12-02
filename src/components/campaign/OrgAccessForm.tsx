@@ -39,7 +39,7 @@ export function OrgAccessForm() {
       <div className="text-center py-8">
         <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">Application received</h3>
         <p className="text-sm text-gray-600 dark:text-gray-400 max-w-md mx-auto">
-          Thanks — we review every pilot application personally and will reach out within a few days to set up a
+          Thanks. We review every pilot application and will reach out within a few days to set up a
           walkthrough with your team.
         </p>
       </div>

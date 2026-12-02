@@ -26,15 +26,15 @@ const STATUSES: Record<string, DeliveryStatusInfo> = {
   // many are state-legislature messages, so it cannot claim Congress or
   // claim confirmation. It said "Delivered to Congress" and counted as
   // delivered, which made the demo report overstate what the product did.
-  sent: { label: 'Sent by the sender', outcome: 'self_sent' },
+  sent: { label: 'Sent from their own email', outcome: 'self_sent' },
 
   // Handed to the office by us, and confirmed.
   cwc_delivered: { label: 'Delivered to Congress', outcome: 'delivered' },
-  webform_delivered: { label: 'Filed in the office form', outcome: 'delivered' },
+  webform_delivered: { label: 'Delivered to the office', outcome: 'delivered' },
 
   // Accepted by the pipeline, not yet confirmed by the office.
   cwc_submitted: { label: 'Sending to Congress', outcome: 'in_flight' },
-  webform_submitted: { label: 'Sending to the office form', outcome: 'in_flight' },
+  webform_submitted: { label: 'Sending to the office', outcome: 'in_flight' },
   cwc_held: { label: 'Held for review', outcome: 'in_flight' },
   webform_held: { label: 'Held for review', outcome: 'in_flight' },
   pending_review: { label: 'Held for review', outcome: 'in_flight' },

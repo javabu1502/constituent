@@ -233,7 +233,7 @@ const STEP_LABELS: Record<string, string> = {
 
 const STEP_DESCRIPTIONS: Record<string, string> = {
   topic: 'Tell us what matters to you and why.',
-  address: 'Your address maps you to the officials who actually represent you.',
+  address: 'Your address tells us which officials represent you.',
   message: 'Your message, addressed to your officials. Edit anything before it goes.',
   send: 'Send your messages.',
 };
@@ -490,13 +490,11 @@ export function ContactFlow() {
               </p>
             ) : recordedCount > 0 ? (
               <p className="text-gray-600 dark:text-gray-300 mb-6">
-                Your messages are on their way. We could only add {recordedCount} of {state.selectedReps.length} to
-                the public count, so the totals on this site will show fewer than you sent.
+                Your messages are on their way. The totals on this site may show fewer than you sent.
               </p>
             ) : (
               <p className="text-gray-600 dark:text-gray-300 mb-6">
-                Your messages are on their way. We could not add them to the public count on this site, which changes
-                nothing about what the offices received.
+                Your messages are on their way. They may not appear in the totals on this site.
               </p>
             )}
             <div className="p-4 bg-purple-50 dark:bg-purple-900/30 border border-purple-200 dark:border-purple-700 rounded-xl mb-6">
@@ -529,7 +527,7 @@ export function ContactFlow() {
             {isAuthenticated === false && (
               <div className="mt-4 p-4 bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-xl">
                 <p className="text-sm text-gray-700 dark:text-gray-300 mb-2">
-                  Want to track your messages and stay updated on your officials?
+                  An account keeps your message history and updates on your officials.
                 </p>
                 <Link
                   href="/signup"
@@ -679,7 +677,7 @@ export function ContactFlow() {
             />
           </svg>
           <div>
-            <h4 className="text-sm font-medium text-gray-900 dark:text-white">Your Privacy Matters</h4>
+            <h4 className="text-sm font-medium text-gray-900 dark:text-white">Your privacy</h4>
             <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
               Your address is used to find your elected officials and, for congressional offices, is sent
               with your message so they can confirm you are a constituent. Logged-in users can save their
