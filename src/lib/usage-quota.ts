@@ -18,9 +18,6 @@ const DAILY_LIMITS: Record<string, number> = {
   story_submit: 60,
 };
 
-/** Minimum days between messages to the same legislator */
-const LEGISLATOR_COOLDOWN_DAYS = 7;
-
 /**
  * How many messages one sender may deliver to one congressional office in a
  * day, through CWC or an office's own web form.
@@ -193,43 +190,3 @@ export async function enforceDailyQuota(
   return { allowed, remaining };
 }
 
-/**
- * Check if a user has contacted a specific legislator within the cooldown period.
- * Returns { allowed: true } or { allowed: false, lastContactDate }.
- */
-export async function checkLegislatorCooldown(
-  userId: string,
-  legislatorId: string,
-): Promise<{ allowed: boolean; lastContactDate?: string }> {
-  const supabase = createAdminClient();
-
-  const cutoff = new Date();
-  cutoff.setDate(cutoff.getDate() - LEGISLATOR_COOLDOWN_DAYS);
-
-  const { data, error } = await supabase
-    .from('messages')
-    .select('created_at')
-    .eq('user_id', userId)
-    .eq('legislator_id', legislatorId)
-    .gte('created_at', cutoff.toISOString())
-    .order('created_at', { ascending: false })
-    .limit(1);
-
-  if (error) {
-    console.error('[usage-quota] Failed to check legislator cooldown:', error);
-    return { allowed: true };
-  }
-
-  if (data && data.length > 0) {
-    return {
-      allowed: false,
-      lastContactDate: new Date(data[0].created_at).toLocaleDateString('en-US', {
-        month: 'short',
-        day: 'numeric',
-        year: 'numeric',
-      }),
-    };
-  }
-
-  return { allowed: true };
-}

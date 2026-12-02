@@ -26,7 +26,6 @@ const mockOfficeQuota = vi.fn<(opts: OfficeQuotaOpts) => Promise<{ allowed: bool
   async () => ({ allowed: true, remaining: 3 }),
 );
 vi.mock('@/lib/usage-quota', () => ({
-  checkLegislatorCooldown: vi.fn(async () => ({ allowed: true })),
   resolveUsageIdentity: vi.fn(async () => ({ userId: null, ipHash: 'test-hash' })),
   enforceOfficeSendQuota: (opts: OfficeQuotaOpts) => mockOfficeQuota(opts),
   hashIp: (ip: string) => `hash:${ip}`,
