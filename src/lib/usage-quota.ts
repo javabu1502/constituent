@@ -16,6 +16,11 @@ const DAILY_LIMITS: Record<string, number> = {
   // Story preview + store on POST /api/stories. No CAPTCHA on that flow since
   // 10-15, so this is the one durable cap on a script flooding a campaign.
   story_submit: 60,
+  // Letters we deliver to an office (CWC or web form) from an anonymous
+  // sender who arrived with NO CAPTCHA token on an org campaign, where the
+  // bot check is lenient. A real browser almost always has a token, so this
+  // binds scripts, not crowds. Before 2026-12-02 nothing durable bounded it.
+  deliver_without_captcha: 60,
 };
 
 /**

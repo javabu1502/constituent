@@ -4,7 +4,7 @@ import { isCampaignClosed } from '@/lib/campaign-close';
 import { createClient } from '@/lib/supabase/server';
 import { trackSendSchema, parseBody } from '@/lib/schemas';
 import { writeLimiter, getClientIp } from '@/lib/rate-limit';
-import { resolveUsageIdentity, enforceOfficeSendQuota, hashIp } from '@/lib/usage-quota';
+import { resolveUsageIdentity, enforceOfficeSendQuota, enforceDailyQuota, hashIp } from '@/lib/usage-quota';
 import { recordSendRefusal } from '@/lib/send-refusals';
 import { verifyTurnstile } from '@/lib/turnstile';
 import { captchaStrictFor } from '@/lib/campaign-captcha';
@@ -217,6 +217,24 @@ export async function POST(request: NextRequest) {
           error:
             'You have reached the daily limit for messages to this office. Congressional offices treat repeated messages from one person as spam, which costs every constituent who writes through us. Please try again tomorrow, or write to a different official.',
         },
+        { status: 429 },
+      );
+    }
+  }
+
+  // The bot check is lenient on org campaigns and lets a request with no
+  // token through. For anything we actually deliver to an office, that path
+  // gets a durable per-IP daily cap so a script cannot flood offices under
+  // our delivery agent by attaching any public campaign's id.
+  if (deliversToOffice && !verifiedUserId && !body.turnstileToken) {
+    const tokenless = await enforceDailyQuota(ip, 'deliver_without_captcha', identity);
+    if (!tokenless.allowed) {
+      await recordSendRefusal('captcha_failed', {
+        status: 429, campaignId: body.campaign_id || null, userId: null,
+        ipHash: identity.ipHash, legislatorId: body.legislator_id,
+      });
+      return NextResponse.json(
+        { error: 'We could not confirm this send came from a person. Please reload the page and try again.' },
         { status: 429 },
       );
     }

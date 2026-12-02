@@ -29,7 +29,9 @@ vi.mock('@/lib/usage-quota', () => ({
   resolveUsageIdentity: vi.fn(async () => ({ userId: null, ipHash: 'test-hash' })),
   enforceOfficeSendQuota: (opts: OfficeQuotaOpts) => mockOfficeQuota(opts),
   hashIp: (ip: string) => `hash:${ip}`,
+  enforceDailyQuota: (...args: unknown[]) => mockDailyQuota(...args),
 }));
+const mockDailyQuota = vi.fn(async (..._args: unknown[]) => ({ allowed: true, remaining: 59 }));
 
 const mockEnqueue = vi.fn();
 vi.mock('@/lib/cwc', () => ({
@@ -211,6 +213,42 @@ describe('POST /api/track-send', () => {
     const inserted = mockInsert.mock.calls[0][0];
     expect(JSON.stringify(inserted)).not.toContain('1 Main St');
     expect(inserted.delivery_method).toBe('cwc');
+  });
+
+  it('caps anonymous deliveries that arrive with no CAPTCHA token', async () => {
+    mockDailyQuota.mockResolvedValueOnce({ allowed: false, remaining: 0 });
+    const { POST } = await import('../track-send/route');
+    const req = new NextRequest('http://localhost/api/track-send', {
+      method: 'POST',
+      body: JSON.stringify({
+        ...validBody,
+        delivery_method: 'cwc',
+        delivery_status: 'cwc_submitted',
+        cwc: { prefix: 'Mr.', street: '1 Main St', zip: '95814', email: 'cap@example.com', subject: 'Please act on climate', senate_class: 1 },
+      }),
+      headers: { 'Content-Type': 'application/json', 'x-forwarded-for': '10.9.0.10' },
+    });
+    const res = await POST(req);
+    expect(res.status).toBe(429);
+    expect(mockDailyQuota).toHaveBeenCalledWith(expect.anything(), 'deliver_without_captcha', expect.anything());
+  });
+
+  it('does not apply the tokenless cap when a CAPTCHA token is present', async () => {
+    mockDailyQuota.mockClear();
+    const { POST } = await import('../track-send/route');
+    const req = new NextRequest('http://localhost/api/track-send', {
+      method: 'POST',
+      body: JSON.stringify({
+        ...validBody,
+        turnstileToken: 'tok',
+        delivery_method: 'cwc',
+        delivery_status: 'cwc_submitted',
+        cwc: { prefix: 'Mr.', street: '1 Main St', zip: '95814', email: 'tok@example.com', subject: 'Please act on climate', senate_class: 1 },
+      }),
+      headers: { 'Content-Type': 'application/json', 'x-forwarded-for': '10.9.0.11' },
+    });
+    await POST(req);
+    expect(mockDailyQuota).not.toHaveBeenCalled();
   });
 
   it('returns 400 for invalid delivery_method', async () => {
