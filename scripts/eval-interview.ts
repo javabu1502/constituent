@@ -154,7 +154,14 @@ You are talking to a civic assistant that is helping you write to an elected off
     });
   }
 
-  return { persona: p, assistantTurns, handoff, routed, lengths, stacked, convo };
+  // What the app will actually do. AddressStep takes the interview's own
+  // `level` and only falls back to the rules when it is absent, so the model's
+  // answer is the routing decision, not a hint toward it.
+  const claimed = handoff ? String(handoff.level ?? '') : null;
+  const effective: GovLevel[] | null = claimed
+    ? claimed === 'both' ? ['federal', 'state'] : [claimed as GovLevel]
+    : routed;
+  return { persona: p, assistantTurns, handoff, routed, claimed, effective, lengths, stacked, convo };
 }
 
 (async () => {
@@ -173,20 +180,23 @@ You are talking to a civic assistant that is helping you write to an elected off
       const maxWords = r.lengths.length ? Math.max(...r.lengths) : 0;
       const overLong = r.lengths.filter((n) => n > 80).length;
       const levelOk =
-        r.routed !== null && r.routed.length > 0 && r.routed.every((l) => p.expectLevel.includes(l));
+        r.effective !== null && r.effective.length > 0 && r.effective.every((l) => p.expectLevel.includes(l));
+      const rulesDisagree =
+        r.routed !== null && r.effective !== null && JSON.stringify(r.routed) !== JSON.stringify(r.effective);
 
       const flags: string[] = [];
       // "Aim for three or four exchanges before the summary."
       if (r.assistantTurns > 5) flags.push(`${r.assistantTurns} exchanges`);
       if (!r.handoff) flags.push('never produced the handoff JSON');
-      if (!levelOk) flags.push(`routed ${JSON.stringify(r.routed)}, expected one of ${JSON.stringify(p.expectLevel)}`);
+      if (!levelOk) flags.push(`interview said ${JSON.stringify(r.effective)}, expected one of ${JSON.stringify(p.expectLevel)}`);
+      if (rulesDisagree) flags.push(`interview says ${JSON.stringify(r.effective)} but the rules say ${JSON.stringify(r.routed)} (the interview wins)`);
       if (overLong > 0) flags.push(`${overLong} replies over 80 words (max ${maxWords})`);
       if (r.stacked.length > 0) flags.push(`stacked questions on turn ${r.stacked.join(', ')}`);
 
       if (flags.length) problems++;
       console.log(flags.length ? 'FLAGGED' : 'ok');
       rows.push(
-        `  ${p.id.padEnd(10)} turns=${String(r.assistantTurns).padEnd(3)} maxWords=${String(maxWords).padEnd(4)} routed=${JSON.stringify(r.routed ?? null).padEnd(28)} ${flags.length ? 'FLAGS: ' + flags.join('; ') : 'ok'}`,
+        `  ${p.id.padEnd(10)} turns=${String(r.assistantTurns).padEnd(3)} interview=${String(r.claimed ?? '-').padEnd(9)} rules=${JSON.stringify(r.routed ?? null).padEnd(26)} ${flags.length ? 'FLAGS: ' + flags.join('; ') : 'ok'}`,
       );
     } catch (e) {
       problems++;
