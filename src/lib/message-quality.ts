@@ -371,12 +371,14 @@ export function dropSentences(text: string, bad: (sentence: string) => boolean):
 // A statistic-shaped claim: a percentage, a dollar amount, or a count scaled
 // by thousand/million/billion/trillion. Bare small numbers ("three kids",
 // "District 12", "H.R. 1234") deliberately don't match.
+// A count of two or more digits before a plural noun ("40 officers") is
+// included: a headcount nobody gave is an invented specific.
 // Distances and durations are included: "80 miles away" or "waited 47 days"
 // in a constituent's name is a fact about their life, and one the model has
 // been caught inventing (audit 2026-09-29, "1 hour 20 minutes" became "80
 // miles").
 const STAT_SHAPE =
-  /\$\s?\d[\d,]*(?:\.\d+)?\s*(?:trillion|billion|million|thousand)?|\d[\d,]*(?:\.\d+)?\s*%|\d[\d,]*(?:\.\d+)?\s*percent\b|\d[\d,]*(?:\.\d+)?\s*(?:trillion|billion|million)\b|\d[\d,]*(?:\.\d+)?\s*(?:miles?|hours?|minutes?|days?|weeks?|months?|years?)\b/gi;
+  /\$\s?\d[\d,]*(?:\.\d+)?\s*(?:trillion|billion|million|thousand)?|\d[\d,]*(?:\.\d+)?\s*%|\d[\d,]*(?:\.\d+)?\s*percent\b|\d[\d,]*(?:\.\d+)?\s*(?:trillion|billion|million)\b|\d[\d,]*(?:\.\d+)?\s*(?:miles?|hours?|minutes?|days?|weeks?|months?|years?)\b|\b\d{2,}(?:,\d{3})*\s+(?:(?!(?:and|or|of|in|on|at|to)\b)[a-z]+\s+){0,2}[a-z]{3,}s\b/gi;
 
 const WORD_NUMBERS: Record<string, number> = {
   one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
