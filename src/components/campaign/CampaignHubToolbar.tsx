@@ -49,7 +49,9 @@ export function CampaignHubToolbar({
         <CopyLinkButton slug={slug} />
         {!isStep && <EmbedCodeButton slug={slug} />}
         <QrCodeButton slug={slug} />
-        {!isStep && (
+        {/* A letter step is edited through its campaign. A story action has
+            no such structure, so it is edited on its own. */}
+        {(!isStep || isStory) && (
           <Link href={`/campaign/${slug}/edit`} className={SECONDARY}>
             Edit
           </Link>

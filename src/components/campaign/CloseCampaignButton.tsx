@@ -9,7 +9,7 @@ import { CLOSED_STATUS, OPEN_STATUS, setCampaignOpenState } from '@/lib/campaign
  * closing is what an org almost always wants when a bill is done: the page
  * stops collecting and every story, consent record and whip position stays.
  *
- * Closing a parent closes its steps, so the dialog says how many before the
+ * Closing a parent closes all its actions, so the dialog says how many before the
  * org confirms. Reopening brings back only this campaign.
  */
 export function CloseCampaignButton({
@@ -46,7 +46,7 @@ export function CloseCampaignButton({
     }
   };
 
-  const steps = stepCount === 1 ? '1 step' : `${stepCount} steps`;
+  const actions = stepCount === 1 ? '1 action' : `${stepCount} actions`;
 
   return (
     <>
@@ -71,7 +71,7 @@ export function CloseCampaignButton({
               <p className="text-sm text-gray-600 dark:text-gray-400 text-center mb-6">
                 The campaign starts collecting again. The public page and the embed go back to
                 showing the form.
-                {stepCount > 0 ? ` Its ${steps} stay closed. Reopen each step you want collecting again.` : ''}
+                {stepCount > 0 ? ` Its ${actions} stay closed. Reopen each one you want collecting again.` : ''}
               </p>
             ) : (
               <p className="text-sm text-gray-600 dark:text-gray-400 text-center mb-6">
@@ -80,7 +80,7 @@ export function CloseCampaignButton({
                   : 'The campaign stops collecting letters.'}{' '}
                 The public page says the campaign is closed. So does the form on your website if you added it there. If you recorded how the bill ended, the page shows that.
                 Nothing is deleted, and you can reopen it.
-                {stepCount > 0 ? ` This closes its ${steps} too.` : ''}
+                {stepCount > 0 ? ` Closing it also closes its ${actions}, including any letter steps and story collections. Each one stops collecting.` : ''}
               </p>
             )}
             {error && (

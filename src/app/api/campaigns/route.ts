@@ -95,27 +95,34 @@ export async function POST(request: NextRequest) {
   const isStory = campaign_type === 'storytelling';
   const slug = slugify(headline).slice(0, 50) + '-' + randomSuffix();
 
-  // Stage campaigns: verify the parent before anything is written. Only the
-  // parent's creator can add stages, and nesting is one level deep — a stage
-  // cannot grow stages of its own.
-  let parent: { bill_level: string | null; bill_state: string | null; bill_ref: string | null; bill_title: string | null; bill_url: string | null; issue_area: string | null; issue_subtopic: string | null; direction: string | null; message_template: string | null; slug: string; headline: string; org_name: string | null } | null = null;
+  // Actions under a campaign: verify the parent before anything is written.
+  // Only the parent's organization can add actions, and nesting is one level
+  // deep: an action cannot grow actions of its own. For now a parent is a
+  // letter campaign that is not an official weigh-in.
+  let parent: { language: string | null; bill_level: string | null; bill_state: string | null; bill_ref: string | null; bill_title: string | null; bill_url: string | null; issue_area: string | null; issue_subtopic: string | null; direction: string | null; message_template: string | null; slug: string; headline: string; org_name: string | null } | null = null;
   if (parent_campaign_id) {
     const { data: parentRow } = await createAdminClient()
       .from('campaigns')
-      .select('creator_id, org_user_id, parent_campaign_id, campaign_type, bill_level, bill_state, bill_ref, bill_title, bill_url, issue_area, issue_subtopic, direction, message_template, slug, headline, org_name')
+      .select('creator_id, org_user_id, parent_campaign_id, campaign_type, is_official, language, bill_level, bill_state, bill_ref, bill_title, bill_url, issue_area, issue_subtopic, direction, message_template, slug, headline, org_name')
       .eq('id', parent_campaign_id)
       .single();
     if (!parentRow) {
       return NextResponse.json({ error: 'Parent campaign not found' }, { status: 404 });
     }
     if (!(await canActForCampaign(user.id, parentRow))) {
-      return NextResponse.json({ error: 'Only the campaign owner can add steps' }, { status: 403 });
+      return NextResponse.json({ error: 'Only the campaign owner can add actions' }, { status: 403 });
     }
     if (parentRow.parent_campaign_id) {
-      return NextResponse.json({ error: 'A step cannot have steps of its own' }, { status: 400 });
+      return NextResponse.json({ error: 'An action cannot have actions of its own' }, { status: 400 });
     }
-    if (isStory) {
-      return NextResponse.json({ error: 'Steps can only be added to advocacy campaigns' }, { status: 400 });
+    if (campaign_type === 'signon') {
+      return NextResponse.json({ error: 'A sign-on letter cannot be added as an action yet' }, { status: 400 });
+    }
+    if (parentRow.is_official) {
+      return NextResponse.json({ error: 'Official weigh-ins cannot have actions added' }, { status: 400 });
+    }
+    if (parentRow.campaign_type !== 'advocacy') {
+      return NextResponse.json({ error: 'Actions can only be added to a letter campaign' }, { status: 400 });
     }
     if (target_committee) {
       const roster = target_committee_state
@@ -178,7 +185,8 @@ export async function POST(request: NextRequest) {
       approved_at: new Date().toISOString(),
       headline,
       description,
-      language: language || 'en',
+      // An action speaks the language of the campaign it belongs to.
+      language: parent?.language || language || 'en',
       // Actions carry the campaign's issue; it is set once on the parent.
       // NOT NULL in the database. The form only requires one when the
       // campaign reaches Congress (it sets the Library of Congress topic), so
@@ -199,7 +207,8 @@ export async function POST(request: NextRequest) {
       bill_title: isStory ? null : (bill_title || parent?.bill_title || null),
       bill_url: isStory ? null : (bill_url || parent?.bill_url || null),
       parent_campaign_id: parent_campaign_id || null,
-      stage_goal: parent_campaign_id ? (stage_goal || 'custom') : null,
+      // Only a letter action has a place on the bill's journey.
+      stage_goal: parent_campaign_id && !isStory ? (stage_goal || 'custom') : null,
       // Addresses the organization named itself ride alongside whichever
       // targeting mode was chosen, rather than being a mode of their own: a
       // campaign can write to a committee's members AND to its inbox.
@@ -244,7 +253,8 @@ export async function POST(request: NextRequest) {
   // on the initiative. Awaited so serverless doesn't kill the batch; failures
   // never break creation.
   let supporterNotify: { eligible: number; sent: number } | null = null;
-  if (parent && parent_campaign_id && notify_supporters) {
+  // A story action does not advance a bill, so it never sends the advance email.
+  if (parent && parent_campaign_id && notify_supporters && !isStory) {
     try {
       const r = await sendStageAdvanceEmails({
         parentId: parent_campaign_id,

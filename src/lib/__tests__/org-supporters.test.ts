@@ -37,6 +37,7 @@ function fakeAdmin(tables: Record<string, unknown[]>) {
     const chain = () => builder;
     builder.select = chain;
     builder.eq = chain;
+    builder.or = chain;
     builder.in = chain;
     builder.is = chain;
     builder.order = chain;

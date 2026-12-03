@@ -100,17 +100,17 @@ describe('the same campaign on every organization screen', () => {
     const { createAdminClient } = await import('@/lib/supabase');
     const loaded = await loadDashboardCounts(createAdminClient() as never, links());
     expect(loaded).not.toBeNull();
-    expect(loaded!.byInitiative['p']).toEqual({ participants: EXPECTED.people, messages: EXPECTED.letters });
-    expect(loaded!.portfolio).toEqual({ participants: EXPECTED.people, messages: EXPECTED.letters });
+    expect(loaded!.byInitiative['p']).toEqual({ participants: EXPECTED.people, messages: EXPECTED.letters, stories: 0, signatures: 0 });
+    expect(loaded!.portfolio).toEqual({ participants: EXPECTED.people, messages: EXPECTED.letters, stories: 0, signatures: 0 });
     // Cards are for top-level campaigns only.
     expect(Object.keys(loaded!.byInitiative)).toEqual(['p']);
   });
 
   it('a failed read gives no card count, never a stored counter', async () => {
-    const { loadDashboardCounts, loadStepLetterCounts } = await import('../campaign-counts');
+    const { loadDashboardCounts, loadActionCounts } = await import('../campaign-counts');
     const broken = { from: () => ({ select: () => ({ in: () => ({ order: () => ({ range: () => Promise.resolve({ data: null, error: { message: 'x' } }) }) }) }) }) } as never;
     expect(await loadDashboardCounts(broken, links())).toBeNull();
-    expect(await loadStepLetterCounts(broken, links())).toBeNull();
+    expect(await loadActionCounts(broken, links())).toBeNull();
   });
 
   it('campaign hub (the loader the hub page calls) and the assistant counts', async () => {
@@ -138,10 +138,13 @@ describe('the same campaign on every organization screen', () => {
   });
 
   it('steps list (the loader the steps page calls)', async () => {
-    const { loadStepLetterCounts } = await import('../campaign-counts');
+    const { loadActionCounts } = await import('../campaign-counts');
     const { createAdminClient } = await import('@/lib/supabase');
-    const steps = await loadStepLetterCounts(createAdminClient() as never, links());
-    expect(steps).toEqual({ s1: 1, s2: 1 });
+    const steps = await loadActionCounts(createAdminClient() as never, links());
+    expect(steps).toEqual({
+      s1: { participants: 4, messages: 1, stories: 0, signatures: 0 },
+      s2: { participants: 1, messages: 1, stories: 0, signatures: 0 },
+    });
   });
 
   it('campaign report, and its delivery parts add up to its headline', async () => {

@@ -529,6 +529,7 @@ export function CampaignForm({
             story_questions: storyQuestions.filter((q) => q.text.trim()).map((q) => ({ id: q.id, text: q.text.trim() })),
             usage_statement: usageStatement.trim() || null,
             usage_tags: usageTags,
+            ...(parentCampaignId ? { parent_campaign_id: parentCampaignId } : {}),
             // Change/revoke is standardized (self-service), so there's no
             // per-campaign policy or recipient email to collect.
             edit_revoke_policy: null,
@@ -612,6 +613,16 @@ export function CampaignForm({
           >
             Start fresh
           </button>
+        </div>
+      )}
+
+      {/* A story action under a letter campaign */}
+      {parentCampaignId && campaignType === 'storytelling' && (
+        <div className="p-4 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-700 rounded-xl">
+          <p className="text-sm text-blue-800 dark:text-blue-300">
+            <span className="font-semibold">Adding an action{parentName ? ` to “${parentName}”` : ''}.</span> Stories
+            collected here are added to the campaign&apos;s totals. It has its own link.
+          </p>
         </div>
       )}
 
@@ -780,7 +791,8 @@ export function CampaignForm({
       {/* Language the participant-facing flow speaks. Spanish participants get a
           bilingual letter either way; this switches the buttons, labels, and
           the AI guide to Spanish so they can get through the flow. */}
-      <div data-field="language">
+      {/* An action speaks its campaign's language, set when it is created. */}
+      <div data-field="language" hidden={!!parentCampaignId && !edit}>
         <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
           Language
         </label>
@@ -1394,11 +1406,11 @@ export function CampaignForm({
       )}
 
       <Button type="submit" isLoading={isSubmitting} className="w-full" size="lg">
-        {edit ? 'Save Changes' : parentCampaignId ? 'Add This Step' : 'Launch Campaign'}
+        {edit ? 'Save Changes' : parentCampaignId ? (campaignType === 'storytelling' ? 'Add This Action' : 'Add This Step') : 'Launch Campaign'}
       </Button>
       {!edit && (
         <p className="text-xs text-gray-500 dark:text-gray-400 text-center">
-          {parentCampaignId ? 'Your step goes live as soon as you add it.' : 'Your campaign goes live as soon as you launch it.'}
+          {parentCampaignId ? `Your ${campaignType === 'storytelling' ? 'action' : 'step'} goes live as soon as you add it.` : 'Your campaign goes live as soon as you launch it.'}
         </p>
       )}
     </form>

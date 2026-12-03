@@ -5,12 +5,14 @@ import { getCommittee } from '@/lib/committees';
 import { getStateCommittee } from '@/lib/state-committees';
 import { getCountsIndex } from '@/lib/campaign-counts';
 import { fetchAllRowsIn } from '@/lib/paged';
+import { actionKind, actionCountLine, ACTION_KIND_LABELS } from '@/lib/campaign-actions';
 
 interface StageCampaign {
   id: string;
   slug: string;
   headline: string;
   stage_goal: string | null;
+  campaign_type: string | null;
   target_filter: { type?: string; committee_id?: string; state?: string } | null;
   status: string | null;
   created_at: string;
@@ -18,10 +20,10 @@ interface StageCampaign {
 }
 
 /**
- * Owner-facing steps panel on the campaign hub. For a parent campaign:
- * lists its stages with per-stage reach and an "Add a step" entry point.
- * For a stage: links back to the parent. Server component — owner gating is
- * the page's job.
+ * Owner-facing actions panel on the campaign hub. For a parent campaign:
+ * lists its actions (letter steps and story collections) with each one's own
+ * count and an "Add an action" entry point. For an action: links back to the
+ * parent. Server component. Owner gating is the page's job.
  */
 export async function CampaignStages({
   campaign,
@@ -33,6 +35,9 @@ export async function CampaignStages({
     slug: string;
     headline: string;
     parent_campaign_id: string | null;
+    campaign_type?: string | null;
+    /** An official weigh-in never takes actions. */
+    is_official?: boolean | null;
     /** Carried into an added step, which writes to the same officials. */
     target_level?: string | null;
     bill_level?: string | null;
@@ -51,7 +56,7 @@ export async function CampaignStages({
     if (!parent) return null;
     return (
       <div className="mb-6 p-4 rounded-xl border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-900/20 text-sm text-blue-800 dark:text-blue-300">
-        This is a step in{' '}
+        This is an action in{' '}
         <Link href={`/campaign/${parent.slug}/analytics`} className="font-semibold underline hover:no-underline">
           {parent.headline}
         </Link>
@@ -62,7 +67,7 @@ export async function CampaignStages({
 
   const { data } = await admin
     .from('campaigns')
-    .select('id, slug, headline, stage_goal, target_filter, status, created_at, parent_campaign_id')
+    .select('id, slug, headline, stage_goal, campaign_type, target_filter, status, created_at, parent_campaign_id')
     .eq('parent_campaign_id', campaign.id)
     .order('created_at', { ascending: true });
   const stages = (data ?? []) as StageCampaign[];
@@ -88,35 +93,88 @@ export async function CampaignStages({
   ]);
   const counts = stages.map((s) => {
     const own = index?.own(s.id);
-    return { people: own?.participants ?? null, messages: own?.messages ?? null };
+    return own
+      ? { people: own.participants, count: actionCountLine(actionKind(s.campaign_type), own) }
+      : { people: null, count: null };
   });
+
+  // The campaign's own flow is its first action: same link as the campaign,
+  // its own rows only, so the rows add up to the header totals.
+  const ownKind = actionKind(campaign.campaign_type);
+  const ownCounts = index?.own(campaign.id);
+  const ownRow = {
+    kind: ownKind,
+    people: ownCounts ? ownCounts.participants : null,
+    count: ownCounts ? actionCountLine(ownKind, ownCounts) : null,
+  };
 
   const ordered = stages
     .map((s, i) => ({ ...s, ...counts[i] }))
     .sort((a, b) => stageOrder(a.stage_goal) - stageOrder(b.stage_goal) || a.created_at.localeCompare(b.created_at));
 
+  // Official weigh-ins and demos never take actions. The API refuses a child
+  // under an official weigh-in as well.
+  const canAdd = !isDemo && !campaign.is_official && ownKind === 'letter';
+  const parentQuery = `parent=${campaign.id}&parent_slug=${campaign.slug}&parent_name=${encodeURIComponent(campaign.headline)}`;
+  const letterHref = `/campaign/create?type=advocacy&${parentQuery}&target=${campaign.target_level ?? 'federal'}${
+    campaign.bill_level === 'state' && campaign.bill_state ? `&state=${campaign.bill_state}` : ''
+  }${reachable > 0 ? `&supporters=${reachable}` : ''}`;
+  const storyHref = `/campaign/create?type=storytelling&${parentQuery}`;
+
   return (
     <div className="mb-8 rounded-xl border border-rule dark:border-gray-700 bg-surface dark:bg-gray-800 p-5">
-      <div className="flex items-center justify-between gap-3 mb-1">
-        <h2 className="text-base font-semibold text-gray-900 dark:text-white">Steps</h2>
-        {!isDemo && (
-          <Link
-            href={`/campaign/create?type=advocacy&parent=${campaign.id}&parent_slug=${campaign.slug}&parent_name=${encodeURIComponent(campaign.headline)}&target=${campaign.target_level ?? 'federal'}${
-              campaign.bill_level === 'state' && campaign.bill_state ? `&state=${campaign.bill_state}` : ''
-            }${reachable > 0 ? `&supporters=${reachable}` : ''}`}
-            className="text-sm font-medium px-3 py-1.5 rounded-lg border border-purple-300 dark:border-purple-700 text-purple-700 dark:text-purple-300 hover:bg-purple-50 dark:hover:bg-purple-900/20 transition-colors"
-          >
-            + Add a step
-          </Link>
-        )}
-      </div>
+      <h2 className="text-base font-semibold text-gray-900 dark:text-white mb-1">Actions</h2>
       <p className="text-xs text-gray-500 dark:text-gray-400 mb-4">
-        Add a step each time the bill moves. Each step has its own link, and its letters go only to the officials you choose for that step.
+        An action is one way to take part in this campaign, and each has its own link.
+        {canAdd ? ' Add a letter step each time the bill moves, or add a story collection.' : ''}
       </p>
-      {ordered.length === 0 ? (
-        <p className="text-sm text-gray-500 dark:text-gray-400">No steps yet.</p>
-      ) : (
-        <ul className="divide-y divide-gray-100 dark:divide-gray-700">
+      {canAdd && (
+        <details className="mb-4">
+          <summary className="inline-block list-none cursor-pointer text-sm font-medium px-3 py-1.5 rounded-lg border border-purple-300 dark:border-purple-700 text-purple-700 dark:text-purple-300 hover:bg-purple-50 dark:hover:bg-purple-900/20 transition-colors [&::-webkit-details-marker]:hidden">
+            + Add an action
+          </summary>
+          <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <Link
+              href={letterHref}
+              className="bg-surface dark:bg-gray-800 rounded-2xl border-2 border-rule dark:border-gray-700 hover:border-purple-500 dark:hover:border-purple-500 p-5 transition-colors"
+            >
+              <h3 className="text-base font-semibold text-gray-900 dark:text-white mb-1">{ACTION_KIND_LABELS.letter}</h3>
+              <p className="text-sm text-gray-600 dark:text-gray-400">
+                Supporters write to their own elected officials. Each step has its own list of officials.
+              </p>
+            </Link>
+            <Link
+              href={storyHref}
+              className="bg-surface dark:bg-gray-800 rounded-2xl border-2 border-rule dark:border-gray-700 hover:border-purple-500 dark:hover:border-purple-500 p-5 transition-colors"
+            >
+              <h3 className="text-base font-semibold text-gray-900 dark:text-white mb-1">{ACTION_KIND_LABELS.story}</h3>
+              <p className="text-sm text-gray-600 dark:text-gray-400">
+                Collect personal stories from your supporters. Each story is saved with the storyteller&apos;s permissions.
+              </p>
+            </Link>
+          </div>
+        </details>
+      )}
+      <ul className="divide-y divide-gray-100 dark:divide-gray-700">
+          <li className="py-3 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+            <div className="min-w-0">
+              <Link href={`/campaign/${campaign.slug}`} className="text-sm font-medium text-gray-900 dark:text-white hover:underline">
+                {campaign.headline}
+              </Link>
+              <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">{ACTION_KIND_LABELS[ownRow.kind]} · this campaign&apos;s own link</p>
+            </div>
+            <div className="sm:shrink-0 sm:text-right text-xs text-gray-500 dark:text-gray-400">
+              {ownRow.people === null || ownRow.count === null ? (
+                <span>Counts unavailable</span>
+              ) : (
+                <>
+                  <span className="font-semibold text-gray-900 dark:text-white">{ownRow.people.toLocaleString()}</span> {ownRow.people === 1 ? 'person' : 'people'} took part
+                  <span className="mx-1">·</span>
+                  <span className="font-semibold text-gray-900 dark:text-white">{ownRow.count.value.toLocaleString()}</span> {ownRow.count.unit}
+                </>
+              )}
+            </div>
+          </li>
           {ordered.map((s) => {
             const committee =
               s.target_filter?.type === 'committee' && s.target_filter.committee_id
@@ -131,27 +189,28 @@ export async function CampaignStages({
                     {s.headline}
                   </Link>
                   <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-                    {STAGE_GOAL_LABELS[(s.stage_goal ?? 'custom') as StageGoal] ?? 'Other step'}
+                    {actionKind(s.campaign_type) === 'letter'
+                      ? STAGE_GOAL_LABELS[(s.stage_goal ?? 'custom') as StageGoal] ?? 'Other step'
+                      : ACTION_KIND_LABELS[actionKind(s.campaign_type)]}
                     {committee ? ` · ${committee.name}` : ''}
                     {s.status === 'pending' ? ' · being reviewed by My Democracy' : ''}
                   </p>
                 </div>
                 <div className="sm:shrink-0 sm:text-right text-xs text-gray-500 dark:text-gray-400">
-                  {s.people === null || s.messages === null ? (
+                  {s.people === null || s.count === null ? (
                     <span>Counts unavailable</span>
                   ) : (
                     <>
                       <span className="font-semibold text-gray-900 dark:text-white">{s.people.toLocaleString()}</span> {s.people === 1 ? 'person' : 'people'} took part
                       <span className="mx-1">·</span>
-                      <span className="font-semibold text-gray-900 dark:text-white">{s.messages.toLocaleString()}</span> {s.messages === 1 ? 'letter' : 'letters'} sent
+                      <span className="font-semibold text-gray-900 dark:text-white">{s.count.value.toLocaleString()}</span> {s.count.unit}
                     </>
                   )}
                 </div>
               </li>
             );
           })}
-        </ul>
-      )}
+      </ul>
     </div>
   );
 }

@@ -10,11 +10,11 @@
 import { US_STATES } from '@/lib/constants';
 import { createAdminClient } from '@/lib/supabase';
 import { getCachedInsights, type CampaignInsights } from '@/lib/insights';
+import { isLetterAction } from '@/lib/campaign-actions';
 import { stageOrder } from '@/lib/stages';
 import {
   buildCountsIndex,
-  fetchActionRows,
-  fetchMessageRows,
+  fetchInitiativeSources,
   peopleInWindow,
   personActivity,
   summarizeRows,
@@ -375,7 +375,7 @@ export async function buildCampaignReport(
   // queries can include their ids.
   const { data: children } = await admin
     .from('campaigns')
-    .select('id, slug, headline, stage_goal, created_at')
+    .select('id, slug, headline, stage_goal, campaign_type, created_at')
     .eq('parent_campaign_id', campaign.id)
     .order('created_at', { ascending: true });
   const links: CampaignLink[] = [
@@ -384,11 +384,11 @@ export async function buildCampaignReport(
   ];
   const campaignIds = links.map((l) => l.id);
 
-  const [messageRows, actionRows, storyRows, { data: socialPosts }, insightsRes] = await Promise.all([
+  const [sources, storyRows, { data: socialPosts }, insightsRes] = await Promise.all([
     // Every row, a page at a time. A single select stops at 1,000 rows.
-    fetchMessageRows(admin, campaignIds),
-    // Recorded participations also make people (see campaign-counts.ts).
-    fetchActionRows(admin, campaignIds),
+    // Participations, stories and signatures also make people (see
+    // campaign-counts.ts).
+    fetchInitiativeSources(admin, campaignIds),
     isStorytelling
       ? fetchAllRows<StoryRow>((from, to) =>
           admin
@@ -404,21 +404,30 @@ export async function buildCampaignReport(
     getCachedInsights(campaign.id, isStorytelling ? 'stories' : 'messages'),
   ]);
   // A funder report with the letters left out is worse than no report.
-  if (!messageRows || !actionRows) throw new Error('Could not read the letters for this report.');
+  if (!sources) throw new Error('Could not read the letters for this report.');
   if (isStorytelling && !storyRows) throw new Error('Could not read the stories for this report.');
 
   // One index over the initiative: the same rows, the same definitions as
   // the dashboard, the campaign page and the all-campaign report.
   // Letters and participations are limited by when they were created, before
   // they reach the counts, so every figure comes from the same rows.
-  const index = buildCountsIndex(links, filterByPeriod(messageRows, period), filterByPeriod(actionRows, period));
+  const index = buildCountsIndex(
+    links,
+    filterByPeriod(sources.rows, period),
+    filterByPeriod(sources.actions, period),
+    filterByPeriod(sources.stories, period),
+    filterByPeriod(sources.signatures, period),
+  );
   const counted = index.initiativeRows(campaign.id);
 
   // Stage roll-up (parent campaigns only): each child stage with its own
-  // people and letters, in legislative-journey order.
+  // people and letters, in legislative-journey order. Only letter steps have a
+  // place on the journey; story and sign-on actions stay out of the funnel
+  // until the report lists every action.
   let stages: ReportSourceRows['stages'] = null;
-  if (children && children.length > 0) {
-    const tallied = (children ?? []).map((c) => {
+  const letterChildren = (children ?? []).filter((c) => isLetterAction(c.campaign_type as string | null));
+  if (letterChildren.length > 0) {
+    const tallied = letterChildren.map((c) => {
       const own = index.own(c.id as string);
       return {
         slug: c.slug as string,
