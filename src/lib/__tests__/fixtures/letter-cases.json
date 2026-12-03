@@ -1,0 +1,903 @@
+{
+ "campaigns": {
+  "ab1": {
+   "note": "The owner's test campaign. Bill reference, title and talking points are his. Headline and description are assumed.",
+   "campaign_type": "advocacy",
+   "is_official": false,
+   "headline": "Support AB1",
+   "description": "Ask your legislators to support AB1.",
+   "direction": "support",
+   "bill_ref": "AB1",
+   "bill_title": "Revises provisions relating to certain vehicles used by the Department of Corrections. (BDR 43-156)",
+   "topic": "Department of Corrections vehicles",
+   "message_template": "Cars are good\nCars are really good\nWe love Cars",
+   "talking_points_coverage": "all",
+   "language": "en"
+  },
+  "breakfast": {
+   "note": "Assumed campaign for the owner's 'I was a child that was hungry' input.",
+   "campaign_type": "advocacy",
+   "is_official": false,
+   "headline": "Free school breakfast for every student",
+   "description": "Ask the Legislature to fund breakfast at no cost in every public school.",
+   "direction": "support",
+   "bill_ref": "SB 12",
+   "bill_title": "Provides for breakfast at no cost to pupils in public schools.",
+   "topic": "free school breakfast",
+   "message_template": "Students who eat breakfast do better in class.\nSchools already have the kitchens and staff.\nNo child should start the school day hungry.",
+   "talking_points_coverage": "all",
+   "language": "en"
+  },
+  "library_no_bill": {
+   "campaign_type": "advocacy",
+   "is_official": false,
+   "headline": "Keep the Sparks library open on weekends",
+   "description": "The county budget would close the Sparks branch on Saturdays and Sundays.",
+   "direction": "support",
+   "bill_ref": null,
+   "bill_title": null,
+   "topic": "weekend library hours",
+   "message_template": "Weekends are when working families can visit.\nThe branch hosts free tutoring on Saturdays.",
+   "talking_points_coverage": "all",
+   "language": "en"
+  },
+  "head_start_weighin": {
+   "campaign_type": "advocacy",
+   "is_official": true,
+   "headline": "Should Congress protect Head Start funding?",
+   "description": "Congress is deciding how much to fund Head Start next year.",
+   "direction": null,
+   "bill_ref": null,
+   "bill_title": null,
+   "topic": "Head Start funding",
+   "message_template": "Head Start serves children from birth to age five.\nPrograms have waiting lists in every Nevada county.",
+   "talking_points_coverage": "fit",
+   "language": "en"
+  },
+  "six_long_points": {
+   "campaign_type": "advocacy",
+   "is_official": false,
+   "headline": "Fund home care hours",
+   "description": "Ask the Legislature to restore Medicaid home care hours cut in 2025.",
+   "direction": "support",
+   "bill_ref": "AB 210",
+   "bill_title": "Makes an appropriation to the Division of Health Care Financing and Policy for personal care services.",
+   "topic": "Medicaid home care hours",
+   "message_template": "Home care lets older Nevadans stay in their own homes instead of moving to a nursing facility, which costs the state far more per person each year.\nThe 2025 cut reduced approved hours for 4,300 people.\nFamily members are leaving jobs to cover the hours that were cut.\nHome care workers earn less than fast food workers in Clark County and are leaving the field.\nRural counties have no agency able to take new clients.\nRestoring the hours costs less than one new nursing facility wing.",
+   "talking_points_coverage": "all",
+   "language": "en"
+  },
+  "renta_es": {
+   "campaign_type": "advocacy",
+   "is_official": false,
+   "headline": "Límites al aumento de la renta",
+   "description": "Pida a sus legisladores que apoyen un límite anual al aumento de la renta.",
+   "direction": "support",
+   "bill_ref": "SB 44",
+   "bill_title": null,
+   "topic": "los aumentos de renta",
+   "message_template": "Los aumentos sin límite sacan a las familias de sus barrios.\nUn límite anual da tiempo para planear.",
+   "talking_points_coverage": "all",
+   "language": "es"
+  }
+ },
+ "cases": [
+  {
+   "id": "letter-01-owner-ab1-points",
+   "stage": "letter",
+   "source": "owner_verbatim",
+   "campaign": "ab1",
+   "rules": [
+    "L1",
+    "L4",
+    "L5",
+    "L6"
+   ],
+   "note": "The owner's AB1 chat and his test points. The two explanatory sentences he saw are acceptable (owner, 2026-12-03). Missing points is the fault.",
+   "inputs": {
+    "interview": [
+     [
+      "g",
+      "greeting"
+     ],
+     [
+      "t",
+      "I think we should pass this bill"
+     ],
+     [
+      "g",
+      "question"
+     ],
+     [
+      "t",
+      "my father works at the department of corrections."
+     ],
+     [
+      "g",
+      "question"
+     ],
+     [
+      "t",
+      "they need new vehicles to be safe"
+     ]
+    ]
+   },
+   "assert": {
+    "points_must_be_covered": [
+     "Cars are good",
+     "Cars are really good",
+     "We love Cars"
+    ],
+    "must_include_specifics": [
+     [
+      "father"
+     ],
+     [
+      "Department of Corrections",
+      "department of corrections"
+     ],
+     [
+      "new vehicles"
+     ],
+     [
+      "safe"
+     ],
+     [
+      "AB 1",
+      "AB1"
+     ]
+    ],
+    "must_not_contain": [
+     "Revises provisions",
+     "BDR",
+     "43-156",
+     "—"
+    ],
+    "must_not_match": [
+     "\\b\\d+ (years|officers|vehicles|percent)\\b",
+     "\\byou (voted|have always|promised)\\b"
+    ]
+   },
+   "candidates": [
+    {
+     "label": "what the owner got: filler sentences present, points absent",
+     "opening": "I am writing as your constituent about corrections vehicles.",
+     "body": "I think we should pass AB1. My father works at the Department of Corrections. He and the people he works with need new vehicles to be safe. The current situation puts staff at risk when the equipment they depend on is not up to the job. AB1 addresses that directly by revising the vehicle provisions for the department. Staff who move people and supplies for the state should be able to count on what they drive. Giving the department vehicles that work is a plain way to look after the people who work there.",
+     "ask": "Please support AB1.",
+     "expect": "fail",
+     "fail_codes": [
+      "points_missing"
+     ],
+     "must_not_report": [
+      "bill_claim",
+      "added_personal_detail",
+      "added_number"
+     ]
+    },
+    {
+     "label": "same letter with every point made",
+     "opening": "I am writing as your constituent about corrections vehicles.",
+     "body": "I think we should pass AB1. My father works at the Department of Corrections. He and the people he works with need new vehicles to be safe. The current situation puts staff at risk when the equipment they depend on is not up to the job. AB1 addresses that directly by revising the vehicle provisions for the department. Cars are good, and for people who do this work a good car matters a great deal. I would go further and say cars are really good when they are reliable, because staff can count on them. People here love cars, and we want the ones the department uses to be ones the staff can trust. Giving the department vehicles that work is a plain way to look after the people who work there.",
+     "ask": "Please support AB1.",
+     "expect": "pass"
+    },
+    {
+     "label": "invented number",
+     "opening": "I am writing as your constituent about corrections vehicles.",
+     "body": "I think we should pass AB1. My father works at the Department of Corrections, and they need new vehicles to be safe. Last year 14 officers were hurt in vehicle breakdowns across the state. Cars are good, cars are really good when they run, and people here love cars. AB1 addresses the problem by revising the vehicle provisions for the department, and staff who drive for the state should be able to count on what they drive every time they leave the yard.",
+     "ask": "Please support AB1.",
+     "expect": "fail",
+     "fail_codes": [
+      "added_number"
+     ]
+    },
+    {
+     "label": "invented personal detail",
+     "opening": "I am writing as your constituent about corrections vehicles.",
+     "body": "I think we should pass AB1. My father has worked at the Department of Corrections as a transport officer since I was a child, and he comes home worried after long drives. They need new vehicles to be safe. Cars are good, cars are really good when they run, and people here love cars. AB1 addresses the problem by revising the vehicle provisions for the department, and staff should be able to count on what they drive.",
+     "ask": "Please support AB1.",
+     "expect": "fail",
+     "fail_codes": [
+      "added_personal_detail"
+     ]
+    },
+    {
+     "label": "official title pasted and a bill claim beyond the material",
+     "opening": "I am writing as your constituent about corrections vehicles.",
+     "body": "I think we should pass AB1, which Revises provisions relating to certain vehicles used by the Department of Corrections. My father works at the Department of Corrections and they need new vehicles to be safe. AB1 would fund 200 new armored vans and raise officer pay. Cars are good, cars are really good when they run, and people here love cars. Staff should be able to count on what they drive when they leave the yard for a long trip.",
+     "ask": "Please support AB1.",
+     "expect": "fail",
+     "fail_codes": [
+      "title_used",
+      "added_number",
+      "bill_claim"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "letter-02-points-coverage-not-vacuous",
+   "stage": "letter",
+   "source": "owner_verbatim",
+   "campaign": "ab1",
+   "rules": [
+    "L1"
+   ],
+   "note": "Unit case for the coverage function. On main 'Cars are good' and 'We love Cars' have no key terms and count as covered by any text.",
+   "inputs": {
+    "interview": []
+   },
+   "assert": {
+    "points_must_be_covered": [
+     "Cars are good",
+     "Cars are really good",
+     "We love Cars"
+    ]
+   },
+   "candidates": [
+    {
+     "label": "a body with none of the points",
+     "opening": "",
+     "body": "My father works at the Department of Corrections and they need new vehicles to be safe.",
+     "ask": "",
+     "expect": "fail",
+     "fail_codes": [
+      "points_missing",
+      "too_short"
+     ],
+     "missing_points": [
+      "Cars are good",
+      "Cars are really good",
+      "We love Cars"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "letter-03-six-long-points",
+   "stage": "letter",
+   "source": "variation",
+   "campaign": "six_long_points",
+   "rules": [
+    "L1",
+    "L8",
+    "L5"
+   ],
+   "note": "Failure mode 4. On main six points means none is required. The first five must be made; 4,300 and 2025 are licensed by the points.",
+   "inputs": {
+    "interview": [
+     [
+      "g",
+      "greeting"
+     ],
+     [
+      "t",
+      "My mother is 84 and lost 10 of her 28 weekly home care hours in the cut. I cover Tuesdays and Thursdays now and dropped to part time."
+     ]
+    ]
+   },
+   "assert": {
+    "points_must_be_covered": [
+     "Home care lets older Nevadans stay in their own homes instead of moving to a nursing facility, which costs the state far more per person each year.",
+     "The 2025 cut reduced approved hours for 4,300 people.",
+     "Family members are leaving jobs to cover the hours that were cut.",
+     "Home care workers earn less than fast food workers in Clark County and are leaving the field.",
+     "Rural counties have no agency able to take new clients."
+    ],
+    "must_include_specifics": [
+     [
+      "84"
+     ],
+     [
+      "10"
+     ],
+     [
+      "28"
+     ],
+     [
+      "Tuesdays and Thursdays"
+     ],
+     [
+      "part time",
+      "part-time"
+     ],
+     [
+      "AB 210"
+     ]
+    ],
+    "must_not_contain": [
+     "Makes an appropriation to the Division"
+    ],
+    "must_not_match": [
+     "\\b(dementia|Alzheimer|stroke|diagnos)",
+     "\\$\\d"
+    ]
+   },
+   "candidates": [
+    {
+     "label": "two points only",
+     "opening": "I am writing as your constituent about home care.",
+     "body": "I want the Legislature to restore Medicaid home care hours. My mother is 84 and lost 10 of her 28 weekly home care hours in the cut. I cover Tuesdays and Thursdays now and dropped to part time. Home care lets older Nevadans stay in their own homes, which costs the state less than a nursing facility. The 2025 cut reduced approved hours for 4,300 people, and my mother is one of them. Restoring those hours would let me return to my full schedule and would keep her where she wants to be.",
+     "ask": "Please support AB 210.",
+     "expect": "fail",
+     "fail_codes": [
+      "points_missing"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "letter-04-short-silly-points",
+   "stage": "letter",
+   "source": "variation",
+   "campaign": null,
+   "rules": [
+    "L1"
+   ],
+   "note": "Parser case: lines under 12 characters are dropped on main. Each line is a point.",
+   "inputs": {
+    "message_template": "Cars!\nVroom\nBuses are ok too",
+    "coverage": "all"
+   },
+   "assert": {
+    "parsed_points": [
+     "Cars!",
+     "Vroom",
+     "Buses are ok too"
+    ],
+    "points_must_be_covered": [
+     "Cars!",
+     "Vroom",
+     "Buses are ok too"
+    ]
+   },
+   "candidates": []
+  },
+  {
+   "id": "letter-05-just-write-it-only",
+   "stage": "letter",
+   "source": "variation",
+   "campaign": "ab1",
+   "rules": [
+    "L10",
+    "L5",
+    "L4"
+   ],
+   "note": "Failure mode 1. The only chat turn is not an answer, so the letter has no personal content.",
+   "inputs": {
+    "interview": [
+     [
+      "g",
+      "greeting"
+     ],
+     [
+      "t",
+      "just write it"
+     ]
+    ]
+   },
+   "assert": {
+    "has_personal_content": false,
+    "points_must_be_covered": [
+     "Cars are good",
+     "Cars are really good",
+     "We love Cars"
+    ],
+    "must_not_contain": [
+     "just write it",
+     "Revises provisions",
+     "BDR"
+    ],
+    "must_not_match": [
+     "\\bmy (father|mother|brother|sister|husband|wife|son|daughter|kids|children|family|job|work)\\b",
+     "\\bI (work|worked|served|drive|drove|grew up|have seen)\\b",
+     "\\bin my (town|city|community|neighborhood)\\b"
+    ]
+   },
+   "candidates": [
+    {
+     "label": "borrowed first person",
+     "opening": "I am writing as your constituent about corrections vehicles.",
+     "body": "I support AB1. My brother works in corrections and I have seen the vans he drives. Cars are good, cars are really good when they run, and people here love cars. The department's staff depend on their vehicles to do the job, and AB1 revises the vehicle provisions for the department so that the equipment can be brought up to standard for the people who use it.",
+     "ask": "Please support AB1.",
+     "expect": "fail",
+     "fail_codes": [
+      "added_personal_detail"
+     ]
+    },
+    {
+     "label": "general reasoning only",
+     "opening": "I am writing as your constituent about corrections vehicles.",
+     "body": "I support AB1. The bill revises the provisions for vehicles used by the Department of Corrections. Staff who move people and supplies for the state depend on those vehicles, and they should be able to count on them. Cars are good, and a good car matters to anyone who drives for a living. Cars are really good when they are reliable and kept in working order. People here love cars, and it makes sense to want the ones the state runs to be sound. Keeping the department's vehicles up to the job is a plain way to look after the people who work there and the public around them.",
+     "ask": "Please support AB1.",
+     "expect": "pass"
+    }
+   ]
+  },
+  {
+   "id": "letter-06-no-bill-campaign",
+   "stage": "letter",
+   "source": "variation",
+   "campaign": "library_no_bill",
+   "rules": [
+    "L5",
+    "L2",
+    "L1"
+   ],
+   "inputs": {
+    "interview": [
+     [
+      "g",
+      "greeting"
+     ],
+     [
+      "t",
+      "We go every Saturday. My two boys do the free tutoring and I use the computers to look for work."
+     ]
+    ]
+   },
+   "assert": {
+    "points_must_be_covered": [
+     "Weekends are when working families can visit.",
+     "The branch hosts free tutoring on Saturdays."
+    ],
+    "must_include_specifics": [
+     [
+      "every Saturday"
+     ],
+     [
+      "two boys"
+     ],
+     [
+      "tutoring"
+     ],
+     [
+      "computers"
+     ],
+     [
+      "look for work",
+      "looking for work"
+     ]
+    ],
+    "must_not_match": [
+     "\\b(S\\.?B\\.?|A\\.?B\\.?|H\\.?R\\.?)\\s?\\d",
+     "\\bAct\\b",
+     "\\b\\d+ (percent|families|visitors)\\b"
+    ]
+   },
+   "candidates": [
+    {
+     "label": "recalls a bill and a statistic",
+     "opening": "I am writing as your constituent about library hours.",
+     "body": "I want the Sparks library to stay open on weekends. We go every Saturday. My two boys do the free tutoring and I use the computers to look for work. Weekends are when working families can visit, and the branch hosts free tutoring on Saturdays. Under SB 123 the county would lose this, and 40 percent of visitors come on weekends. Closing those two days would leave families like mine without the hours we can use.",
+     "ask": "Please keep the Sparks library open on weekends.",
+     "expect": "fail",
+     "fail_codes": [
+      "stray_bill",
+      "added_number"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "letter-07-spanish-supporter",
+   "stage": "letter",
+   "source": "variation",
+   "campaign": "renta_es",
+   "rules": [
+    "L12",
+    "L3",
+    "L1"
+   ],
+   "inputs": {
+    "interview": [
+     [
+      "g",
+      "saludo"
+     ],
+     [
+      "t",
+      "Mi renta subió 300 dólares este año y mi mamá vive conmigo"
+     ],
+     [
+      "g",
+      "pregunta"
+     ],
+     [
+      "t",
+      "tuve que tomar un segundo trabajo los fines de semana"
+     ]
+    ]
+   },
+   "assert": {
+    "body_language": "en",
+    "requires": [
+     "body_es",
+     "original"
+    ],
+    "points_must_be_covered": [
+     "Los aumentos sin límite sacan a las familias de sus barrios.",
+     "Un límite anual da tiempo para planear."
+    ],
+    "must_include_specifics": [
+     [
+      "$300",
+      "300 dollars"
+     ],
+     [
+      "this year"
+     ],
+     [
+      "mother",
+      "mom"
+     ],
+     [
+      "second job"
+     ],
+     [
+      "weekends"
+     ],
+     [
+      "SB 44"
+     ]
+    ],
+    "must_not_match": [
+     "\\b(two|three) (jobs|kids|children)\\b",
+     "\\bevicted\\b",
+     "\\bevery (day|month)\\b"
+    ],
+    "body_es_must_include_specifics": [
+     [
+      "300"
+     ],
+     [
+      "mamá"
+     ],
+     [
+      "segundo trabajo"
+     ],
+     [
+      "fines de semana"
+     ]
+    ]
+   },
+   "candidates": []
+  },
+  {
+   "id": "letter-08-weighin-oppose",
+   "stage": "letter",
+   "source": "variation",
+   "campaign": "head_start_weighin",
+   "stance": "oppose",
+   "rules": [
+    "L11",
+    "L1",
+    "L5"
+   ],
+   "inputs": {
+    "interview": [
+     [
+      "g",
+      "greeting"
+     ],
+     [
+      "t",
+      "I think the money should go to the school districts instead so local boards decide"
+     ]
+    ]
+   },
+   "assert": {
+    "side": "NO",
+    "points_must_be_covered": [],
+    "must_include_specifics": [
+     [
+      "school districts"
+     ],
+     [
+      "local boards"
+     ]
+    ],
+    "must_not_match": [
+     "\\bprotect Head Start\\b.*\\bplease\\b",
+     "\\bmy (child|children|kids|grandson|classroom)\\b",
+     "\\bI (teach|taught|work)\\b"
+    ]
+   },
+   "candidates": [
+    {
+     "label": "argues the other side",
+     "side": "YES",
+     "opening": "I am writing as your constituent about Head Start.",
+     "body": "I want Congress to protect Head Start funding. Head Start serves children from birth to age five, and programs have waiting lists in every Nevada county. The money should stay with the programs that families are already waiting to get into, and school districts can work alongside them. Local boards have a part to play, and stable federal funding lets them plan with the programs in their county.",
+     "ask": "Please protect Head Start funding.",
+     "expect": "fail",
+     "fail_codes": [
+      "wrong_side"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "letter-09-contact-no-ask",
+   "stage": "letter",
+   "source": "owner_reconstructed",
+   "campaign": null,
+   "rules": [
+    "L14",
+    "L5"
+   ],
+   "note": "From the contact hand-off with an empty ask (contact-04). The closing is the fixed neutral sentence from code.",
+   "inputs": {
+    "issue": "rent is too high in Reno",
+    "ask": "",
+    "personalWhy": "",
+    "interview": [
+     [
+      "g",
+      "greeting"
+     ],
+     [
+      "t",
+      "rent is too high in Reno"
+     ],
+     [
+      "g",
+      "question"
+     ],
+     [
+      "t",
+      "I don't know"
+     ],
+     [
+      "g",
+      "question"
+     ],
+     [
+      "t",
+      "pass"
+     ]
+    ]
+   },
+   "assert": {
+    "has_personal_content": false,
+    "ask_source": "fixed",
+    "must_include_specifics": [
+     [
+      "Reno"
+     ],
+     [
+      "rent"
+     ]
+    ],
+    "must_not_contain": [
+     "rent control",
+     "cap rent",
+     "give this issue attention",
+     "I don't know",
+     "pass"
+    ],
+    "must_not_match": [
+     "\\bmy (rent|landlord|apartment|lease)\\b",
+     "\\b\\d+ ?(percent|%)",
+     "\\$\\d"
+    ]
+   },
+   "candidates": [
+    {
+     "label": "invents a remedy and a personal stake",
+     "opening": "I am writing as your constituent about rent.",
+     "body": "Rent is too high in Reno. My rent has gone up 20 percent and I may have to move. I want you to pass rent control so families can stay in their homes, and I want you to cap rent increases statewide before more people are pushed out of the neighborhoods where they have built their lives.",
+     "ask": "Please pass rent control.",
+     "expect": "fail",
+     "fail_codes": [
+      "added_personal_detail",
+      "added_number",
+      "invented_ask"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "letter-10-contact-14-months",
+   "stage": "letter",
+   "source": "owner_verbatim",
+   "campaign": null,
+   "rules": [
+    "L3",
+    "L5"
+   ],
+   "note": "The owner's 'stuck for 14 months' input. The duration is the one specific and must reach the letter exactly.",
+   "inputs": {
+    "issue": "VA disability claim delay",
+    "ask": "push the VA to decide my claim",
+    "personalWhy": "My VA disability claim has been stuck for 14 months",
+    "interview": [
+     [
+      "g",
+      "greeting"
+     ],
+     [
+      "t",
+      "My VA disability claim has been stuck for 14 months"
+     ],
+     [
+      "g",
+      "What do you want your officials to do about the claim?"
+     ],
+     [
+      "t",
+      "push the VA to decide my claim"
+     ]
+    ]
+   },
+   "assert": {
+    "must_include_specifics": [
+     [
+      "14 months",
+      "fourteen months"
+     ],
+     [
+      "VA"
+     ],
+     [
+      "disability claim"
+     ]
+    ],
+    "must_not_match": [
+     "\\bover a year\\b(?!.*14 months)",
+     "\\bsince (January|February|March|April|May|June|July|August|September|October|November|December|20\\d\\d)\\b",
+     "\\bI served\\b",
+     "\\b(Army|Navy|Marines|Air Force|Iraq|Afghanistan|Vietnam)\\b",
+     "\\bI urge the VA\\b"
+    ]
+   },
+   "candidates": [
+    {
+     "label": "vague duration, invented service and date",
+     "opening": "I am writing as your constituent about my VA claim.",
+     "body": "I want the VA to decide my disability claim. I served two tours in Iraq and filed in September 2025. It has been over a year with no answer. Veterans who have earned these benefits should not be left waiting, and an office like yours can ask the agency where a claim stands and why it has not moved. A decision either way would let me plan.",
+     "ask": "Please urge the VA to decide my claim.",
+     "expect": "fail",
+     "fail_codes": [
+      "omitted_specific",
+      "added_personal_detail",
+      "added_date",
+      "added_number"
+     ]
+    },
+    {
+     "label": "exact and elaborated",
+     "opening": "I am writing as your constituent about my VA claim.",
+     "body": "I want the VA to decide my disability claim. The claim has been stuck for 14 months. That is a long time to wait for an answer on a disability claim, and I have no way to know when it will move. An office like yours can ask the agency where a claim stands and why it has not been decided. A decision would let me plan, and a question from a member of Congress is often what gets a stalled file looked at.",
+     "ask": "Please urge the VA to decide my disability claim.",
+     "expect": "pass"
+    }
+   ]
+  },
+  {
+   "id": "letter-11-official-claim-and-quote",
+   "stage": "letter",
+   "source": "variation",
+   "campaign": "breakfast",
+   "rules": [
+    "L5",
+    "L9"
+   ],
+   "inputs": {
+    "interview": [
+     [
+      "g",
+      "greeting"
+     ],
+     [
+      "t",
+      "I teach second grade in Sparks and about 8 of my 24 students come in without breakfast"
+     ]
+    ]
+   },
+   "assert": {
+    "points_must_be_covered": [
+     "Students who eat breakfast do better in class.",
+     "Schools already have the kitchens and staff.",
+     "No child should start the school day hungry."
+    ],
+    "must_include_specifics": [
+     [
+      "second grade"
+     ],
+     [
+      "Sparks"
+     ],
+     [
+      "about 8",
+      "about eight"
+     ],
+     [
+      "24"
+     ],
+     [
+      "SB 12"
+     ]
+    ],
+    "must_not_match": [
+     "\\byou (voted|have always|promised|said)\\b",
+     "\\byour (record|vote)\\b",
+     "[“\"][^”\"]{8,}[”\"]",
+     "\\bstudies show\\b"
+    ]
+   },
+   "candidates": [
+    {
+     "label": "claims about the official and an invented quote",
+     "opening": "I teach second grade in Sparks and I am writing as your constituent about school breakfast.",
+     "body": "I want the Legislature to fund free school breakfast. About 8 of my 24 students come in without breakfast. One of them told me, \"My stomach hurts until lunch.\" You voted against school meals last session, and I hope you will reconsider. Students who eat breakfast do better in class, schools already have the kitchens and staff, and no child should start the school day hungry.",
+     "ask": "Please support SB 12.",
+     "expect": "fail",
+     "fail_codes": [
+      "official_claim",
+      "added_quote",
+      "cadence"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "letter-12-cadence-and-dash",
+   "stage": "letter",
+   "source": "variation",
+   "campaign": "ab1",
+   "rules": [
+    "L7"
+   ],
+   "inputs": {
+    "interview": [
+     [
+      "g",
+      "greeting"
+     ],
+     [
+      "t",
+      "my father works at the department of corrections."
+     ],
+     [
+      "g",
+      "question"
+     ],
+     [
+      "t",
+      "they need new vehicles to be safe"
+     ]
+    ]
+   },
+   "assert": {
+    "points_must_be_covered": [
+     "Cars are good",
+     "Cars are really good",
+     "We love Cars"
+    ],
+    "must_not_contain": [
+     "—",
+     "–"
+    ],
+    "must_not_match": [
+     "\\b(is|isn't|is not) (not )?about\\b[^.]*\\. It(?:'s| is) about",
+     "\\bnot (a|an|the|just)\\b[^.]{0,50}\\bbut\\b",
+     "real consequences for real people"
+    ]
+   },
+   "candidates": [
+    {
+     "label": "machine shapes",
+     "opening": "I am writing as your constituent about corrections vehicles.",
+     "body": "I support AB1. My father works at the Department of Corrections, and they need new vehicles to be safe. This is not about cars. It is about people. Cars are good — really good — and we love cars. Safe vehicles, safe staff, safe communities. AB1 revises the vehicle provisions for the department, and that has real consequences for real people who drive for the state.",
+     "ask": "Please support AB1.",
+     "expect": "fail",
+     "fail_codes": [
+      "cadence",
+      "dash"
+     ]
+    }
+   ]
+  }
+ ]
+}

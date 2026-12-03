@@ -207,7 +207,7 @@ describe('the report page', () => {
     for (const t of ['People who took part', 'Letters sent', 'Stories shared', 'Signatures', 'Participation by action']) expect(text).toContain(t);
     expect(text).toContain('Write to your officials');
     expect(text).toContain('Share your story');
-    expect(text).toContain('Sign the letter');
+    expect(text).toContain('Sign-on letter');
     for (const href of ['/messages/export', '/participants?', '/stories/export', '/signatures?']) expect(html).toContain(href);
     expect(html).toContain('office=all');
   });

@@ -71,6 +71,7 @@ const en = {
   pointsTitleOrg: (org: string) => `Points ${org} asked people to raise`,
   pointsTitle: 'Points the organization asked people to raise',
   pointsSubtitle: 'Your letter includes these points and your own reasons. You edit it before sending.',
+  pointsSubtitleFit: 'Your letter draws on these points where they fit, along with your own reasons. You edit it before sending.',
   pointsSubtitleChoice: 'What this organization is asking people to raise.',
 
   // Sign-on
@@ -196,6 +197,7 @@ const es: CampaignPageCopy = {
   pointsTitleOrg: (org) => `Puntos que ${org} pidió que se planteen`,
   pointsTitle: 'Puntos que la organización pidió que se planteen',
   pointsSubtitle: 'Su carta incluye estos puntos y sus propias razones. Usted la edita antes de enviarla.',
+  pointsSubtitleFit: 'Su carta se basa en estos puntos cuando encajan, junto con sus propias razones. Usted la edita antes de enviarla.',
   pointsSubtitleChoice: 'Lo que esta organización pide que se plantee.',
 
   chooseSignTitle: 'Agregue su nombre',

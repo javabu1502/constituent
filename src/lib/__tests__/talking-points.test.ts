@@ -47,3 +47,18 @@ describe('talkingPointCoverage', () => {
     expect(missing).toHaveLength(3);
   });
 });
+
+describe('short points', () => {
+  it('a point made of short words still has terms and is not covered by default', () => {
+    expect(pointKeyTerms('Cars are good')).toEqual(expect.arrayContaining(['car', 'good']));
+    const { missing } = talkingPointCoverage('I want AB1 to pass.', ['Cars are good', 'We love Cars']);
+    expect(missing).toHaveLength(2);
+  });
+  it('covers a short point when all of its words appear, plural or not', () => {
+    const { covered } = talkingPointCoverage('Every car is good to have.', ['Cars are good', 'We love Cars']);
+    expect(covered).toEqual(['Cars are good']);
+  });
+  it('keeps very short lines as points', () => {
+    expect(parseTalkingPoints('Cars rock\nVans roll')).toEqual(['Cars rock', 'Vans roll']);
+  });
+});

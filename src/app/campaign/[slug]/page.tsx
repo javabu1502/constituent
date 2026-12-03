@@ -18,6 +18,7 @@ import { fetchBillCard } from '@/lib/congress-api';
 import { isCampaignClosed } from '@/lib/campaign-close';
 import { participateCopy } from '@/lib/copy/participate';
 import { campaignPageCopy } from '@/lib/copy/campaign-page';
+import { effectiveCoverage } from '@/lib/talking-points';
 import { US_STATES } from '@/lib/constants';
 import { countCampaignParticipants } from '@/lib/campaign-counts';
 import { isTopic } from '@/lib/campaign-actions';
@@ -652,6 +653,7 @@ export default async function CampaignPage({ params }: PageProps) {
             : { orgName: campaign.org_name ?? null })}
           accent={campaign.brand_color ?? null}
           language={campaign.language}
+          coverage={effectiveCoverage(campaign)}
         />
       )}
 

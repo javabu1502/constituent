@@ -104,11 +104,11 @@ export async function POST(request: NextRequest) {
   // Only the parent's organization can add actions, and nesting is one level
   // deep: an action cannot grow actions of its own. A parent is a letter
   // campaign or a campaign made of actions, and is not an official weigh-in.
-  let parent: { target_level: string | null; language: string | null; bill_level: string | null; bill_state: string | null; bill_ref: string | null; bill_title: string | null; bill_url: string | null; issue_area: string | null; issue_subtopic: string | null; direction: string | null; message_template: string | null; slug: string; headline: string; org_name: string | null } | null = null;
+  let parent: { target_level: string | null; language: string | null; bill_level: string | null; bill_state: string | null; bill_ref: string | null; bill_title: string | null; bill_url: string | null; issue_area: string | null; issue_subtopic: string | null; direction: string | null; message_template: string | null; talking_points_coverage: string | null; slug: string; headline: string; org_name: string | null } | null = null;
   if (parent_campaign_id) {
     const { data: parentRow } = await createAdminClient()
       .from('campaigns')
-      .select('creator_id, org_user_id, parent_campaign_id, campaign_type, is_official, target_level, language, bill_level, bill_state, bill_ref, bill_title, bill_url, issue_area, issue_subtopic, direction, message_template, slug, headline, org_name')
+      .select('creator_id, org_user_id, parent_campaign_id, campaign_type, is_official, target_level, language, bill_level, bill_state, bill_ref, bill_title, bill_url, issue_area, issue_subtopic, direction, message_template, talking_points_coverage, slug, headline, org_name')
       .eq('id', parent_campaign_id)
       .single();
     if (!parentRow) {
@@ -212,7 +212,9 @@ export async function POST(request: NextRequest) {
       // they bring their own (talking points usually DO change per stage).
       direction: isStory ? null : (direction || parent?.direction || null),
       message_template: isStory || isSignon ? null : (message_template || parent?.message_template || null),
-      talking_points_coverage: isStory ? 'all' : (talking_points_coverage || 'all'),
+      // An action with its own points chooses its own coverage; one that reuses
+      // the parent's points reuses the parent's coverage too.
+      talking_points_coverage: isStory ? 'all' : !message_template && parent?.message_template ? (parent.talking_points_coverage === 'fit' ? 'fit' : 'all') : (talking_points_coverage || 'all'),
       distribution_plan: isStory || isSignon ? null : distribution_plan,
       // Stages inherit the parent's bill unless they set their own.
       bill_level: isStory ? null : (bill_level || parent?.bill_level || null),
