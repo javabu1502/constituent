@@ -648,6 +648,27 @@ export function CampaignForm({
     }
   };
 
+  const languageField = (
+      <div data-field="language">
+        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+          Language
+        </label>
+        <select
+          value={language}
+          onChange={(e) => setLanguage(e.target.value === 'es' ? 'es' : 'en')}
+          className="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-600 focus:border-transparent bg-surface dark:bg-gray-700 text-gray-900 dark:text-white"
+        >
+          <option value="en">English</option>
+          <option value="es">Español</option>
+        </select>
+        <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+          {campaignType === 'storytelling'
+            ? 'Storytellers see the campaign in this language. Write your prompt in it too.'
+            : 'Supporters see the campaign in this language. A letter written in Spanish is sent with an English translation.'}
+        </p>
+      </div>
+  );
+
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
       {error && (
@@ -785,7 +806,7 @@ export function CampaignForm({
       {/* What the whole form covers, before any of it. Separated from the
           first section by its own rule, so it reads as an overview rather
           than as a label sitting on top of the heading it repeats. */}
-      {!edit && (
+      {!edit && !isTopic && (
         <ol className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-gray-500 dark:text-gray-400 pb-5 border-b border-gray-100 dark:border-gray-700">
           {sectionTitles.map((title, i) => (
             <li key={title} className="flex items-center gap-2">
@@ -796,7 +817,7 @@ export function CampaignForm({
           ))}
         </ol>
       )}
-      <SectionHeading n={1} title={sectionTitles[0]} divider={false} />
+      {!isTopic && <SectionHeading n={1} title={sectionTitles[0]} divider={false} />}
 
       {/* Headline */}
       <div data-field="headline">
@@ -853,26 +874,7 @@ export function CampaignForm({
           bilingual letter either way; this switches the buttons, labels, and
           the AI guide to Spanish so they can get through the flow. */}
       {/* An action speaks its campaign's language, set when it is created. */}
-      {!isAction && (
-      <div data-field="language">
-        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-          Language
-        </label>
-        <select
-          value={language}
-          onChange={(e) => setLanguage(e.target.value === 'es' ? 'es' : 'en')}
-          className="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-600 focus:border-transparent bg-surface dark:bg-gray-700 text-gray-900 dark:text-white"
-        >
-          <option value="en">English</option>
-          <option value="es">Español</option>
-        </select>
-        <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-          {campaignType === 'storytelling'
-            ? 'Storytellers see the campaign in this language. Write your prompt in it too.'
-            : 'Supporters see the campaign in this language. A letter written in Spanish is sent with an English translation.'}
-        </p>
-      </div>
-      )}
+      {!isAction && !isTopic && languageField}
 
       {(campaignType === 'advocacy' || isTopic) && (
         <>
@@ -1067,6 +1069,38 @@ export function CampaignForm({
         </div>
       )}
 
+      {isTopic && (
+      <div data-field="direction">
+        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+          Where you stand <span className="text-gray-400 dark:text-gray-500 font-normal">(optional)</span>
+        </label>
+        <div className="grid grid-cols-3 gap-3">
+          {([['support', 'Support'], ['oppose', 'Oppose'], ['', 'Neutral']] as const).map(([d, lbl]) => (
+            <button
+              key={d || 'neutral'}
+              type="button"
+              aria-pressed={direction === d}
+              onClick={() => { setDirection(d); clearFieldError('direction'); }}
+              className={`px-4 py-3 rounded-xl border-2 text-left transition-colors ${
+                direction === d
+                  ? d === 'support'
+                    ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-900/20'
+                    : d === 'oppose'
+                      ? 'border-rose-500 bg-rose-50 dark:bg-rose-900/20'
+                      : 'border-purple-500 bg-purple-50 dark:bg-purple-900/20'
+                  : 'border-gray-200 dark:border-gray-600 hover:border-gray-300 dark:hover:border-gray-500'
+              }`}
+            >
+              <span className="block text-base font-semibold text-gray-900 dark:text-white">{lbl}</span>
+            </button>
+          ))}
+        </div>
+        <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+          A letter action asks officials to take this position. With no position, you choose one when you add a letter action.
+        </p>
+      </div>
+      )}
+
       {/* Related Bill (optional). An action uses the campaign's bill. */}
       {isAction && parentBill && (
         <p data-field="parent-bill" className="text-sm text-gray-600 dark:text-gray-400">
@@ -1210,40 +1244,11 @@ export function CampaignForm({
 
       )}
 
+      {isTopic && languageField}
+
       {/* Direction — advocacy campaigns are one-way by design. Stages don't
           ask: a cosponsor push or a thank-you can't "oppose" its own
           initiative — the position carries over from the parent campaign. */}
-      {isTopic && (
-      <div data-field="direction">
-        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-          Where you stand <span className="text-gray-400 dark:text-gray-500 font-normal">(optional)</span>
-        </label>
-        <div className="grid grid-cols-3 gap-3">
-          {([['support', 'Support'], ['oppose', 'Oppose'], ['', 'Neutral']] as const).map(([d, lbl]) => (
-            <button
-              key={d || 'neutral'}
-              type="button"
-              aria-pressed={direction === d}
-              onClick={() => { setDirection(d); clearFieldError('direction'); }}
-              className={`px-4 py-3 rounded-xl border-2 text-left transition-colors ${
-                direction === d
-                  ? d === 'support'
-                    ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-900/20'
-                    : d === 'oppose'
-                      ? 'border-rose-500 bg-rose-50 dark:bg-rose-900/20'
-                      : 'border-purple-500 bg-purple-50 dark:bg-purple-900/20'
-                  : 'border-gray-200 dark:border-gray-600 hover:border-gray-300 dark:hover:border-gray-500'
-              }`}
-            >
-              <span className="block text-base font-semibold text-gray-900 dark:text-white">{lbl}</span>
-            </button>
-          ))}
-        </div>
-        <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-          A letter action asks officials to take this position. With no position, you choose one when you add a letter action.
-        </p>
-      </div>
-      )}
       {(needsOwnDirection || (!parentCampaignId && !isTopic)) && (
       <div data-field="direction">
         <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
