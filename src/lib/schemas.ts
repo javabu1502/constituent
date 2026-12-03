@@ -118,7 +118,7 @@ export const trackSendSchema = z.object({
 });
 
 export const createCampaignSchema = z.object({
-  campaign_type: z.enum(['advocacy', 'storytelling', 'signon']).default('advocacy'),
+  campaign_type: z.enum(['advocacy', 'storytelling', 'signon', 'topic']).default('advocacy'),
   visibility: z.enum(['public', 'unlisted']).optional(),
   language: z.enum(['en', 'es']).default('en'),
   headline: z.string().min(3).max(100),
@@ -260,6 +260,26 @@ export const createCampaignSchema = z.object({
   }
   if (data.target_committee_state && !data.target_committee) {
     ctx.addIssue({ code: 'custom', path: ['target_committee_state'], message: 'A committee state requires a committee' });
+  }
+  if (data.campaign_type === 'topic') {
+    // A campaign holds actions and has no flow of its own, so it is never a
+    // child and carries none of the fields that belong to an action.
+    const actionOnly: Array<keyof typeof data> = [
+      'parent_campaign_id', 'stage_goal', 'target_committee', 'target_committee_state', 'target_officials',
+      'target_party', 'extra_recipients', 'recipients_mode', 'notify_supporters', 'message_template', 'ask',
+      'story_prompt', 'usage_statement', 'usage_tags', 'attribution_options', 'edit_revoke_policy',
+      'story_questions', 'recipient_email', 'talking_points_coverage', 'distribution_plan', 'redirect_url',
+    ];
+    for (const key of actionOnly) {
+      if (data[key] !== undefined && data[key] !== null) {
+        ctx.addIssue({
+          code: 'custom',
+          path: [key],
+          message: key === 'parent_campaign_id' ? 'A campaign cannot belong to another campaign' : 'This setting belongs to an action, not to a campaign',
+        });
+      }
+    }
+    return;
   }
   if (data.campaign_type === 'storytelling') {
     if (!data.usage_tags || data.usage_tags.length < 1) {

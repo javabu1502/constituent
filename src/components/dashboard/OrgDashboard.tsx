@@ -243,7 +243,7 @@ export function OrgDashboard({
           )}
           <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">Start your first campaign</h2>
           <p className="text-gray-600 dark:text-gray-400 mb-6">
-            A campaign gives you one link to share. Supporters open it and write a letter to their own elected officials.
+            Create a campaign, then add actions to it. An action is one way to take part, such as letters to officials or story collection. Each action has its own link to share.
           </p>
           {!isDemo && (
             <Link href="/campaign/create" className="inline-block px-5 py-2.5 bg-purple-600 hover:bg-purple-700 text-white text-sm font-medium rounded-lg">

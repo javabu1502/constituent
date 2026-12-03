@@ -6,11 +6,21 @@ import { resolveOrgContext, canActForCampaign } from '@/lib/org-context';
 import { CampaignForm } from '@/components/campaign/CampaignForm';
 
 export const metadata: Metadata = {
-  title: 'Start a Campaign | My Democracy',
+  title: 'Start a campaign | My Democracy',
   description: 'Create a shareable campaign page to rally others around an issue you care about.',
 };
 
 const COPY = {
+  topic: {
+    heading: 'Start a campaign',
+    subtitle: 'Name your campaign first. Then add the actions people can take, such as letters to officials or story collection.',
+    what: 'A campaign is the issue you are working on. Each campaign holds actions: ways for supporters to take part, such as writing to their officials or sharing a story.',
+    points: [
+      'Create the campaign with a name and a short description.',
+      'Add actions to it, such as letters to officials or story collection.',
+      'See everyone who took part across all of its actions in one place.',
+    ],
+  },
   advocacy: {
     heading: 'Start a letter campaign',
     subtitle: 'Create a shareable page so others can contact their representatives about your issue.',
@@ -43,6 +53,9 @@ export default async function CreateCampaignPage({
 
   const { type, parent, parent_name } = await searchParams;
   const isStory = type === 'storytelling';
+  // The first screen is the campaign, not the action: with no type and no
+  // campaign to add to, this creates a new campaign.
+  const isTopic = !type && !parent;
   // Adding a step to an existing campaign: say so, or people think they
   // lost their place and are starting a second, unrelated campaign.
   const copy = parent && isStory
@@ -57,8 +70,8 @@ export default async function CreateCampaignPage({
         heading: parent_name ? `Add an action to “${parent_name}”` : 'Add an action to your campaign',
         subtitle: 'An action is one way to take part in your campaign. For example, an action can ask a committee to pass the bill. Each action has its own link and its own list of officials.',
       }
-    : isStory ? COPY.storytelling : COPY.advocacy;
-  const createPath = `/campaign/create${isStory ? '?type=storytelling' : '?type=advocacy'}`;
+    : isTopic ? COPY.topic : isStory ? COPY.storytelling : COPY.advocacy;
+  const createPath = `/campaign/create${isTopic ? '' : isStory ? '?type=storytelling' : '?type=advocacy'}`;
 
   // Campaigns are run by advocacy organizations. Signed-in constituents get a
   // clear explanation + how to get an org account, not a mystery 403.
@@ -173,40 +186,6 @@ export default async function CreateCampaignPage({
     );
   }
 
-  // No type chosen yet: let the org pick which kind of campaign to run —
-  // defaulting silently to advocacy buried storytelling entirely.
-  if (!type) {
-    return (
-      <div className="max-w-2xl mx-auto px-4 py-8">
-        <div className="text-center mb-8">
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Start a Campaign</h1>
-          <p className="text-gray-600 dark:text-gray-400 mt-2">What kind of campaign do you want to run?</p>
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <Link
-            href="/campaign/create?type=advocacy"
-            className="bg-surface dark:bg-gray-800 rounded-2xl border-2 border-rule dark:border-gray-700 hover:border-purple-500 dark:hover:border-purple-500 p-6 transition-colors"
-          >
-            <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">Letters to officials</h2>
-            <p className="text-sm text-gray-600 dark:text-gray-400">
-              Supporters write to their own elected officials about a bill or issue.
-            </p>
-          </Link>
-          <Link
-            href="/campaign/create?type=storytelling"
-            className="bg-surface dark:bg-gray-800 rounded-2xl border-2 border-rule dark:border-gray-700 hover:border-purple-500 dark:hover:border-purple-500 p-6 transition-colors"
-          >
-            <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">Story collection</h2>
-            <p className="text-sm text-gray-600 dark:text-gray-400">
-              Collect personal stories from your supporters. Each story is saved to your campaign page with the
-              storyteller&apos;s permissions.
-            </p>
-          </Link>
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div className="max-w-2xl mx-auto px-4 py-8">
       <div className="text-center mb-8">
@@ -215,7 +194,7 @@ export default async function CreateCampaignPage({
       </div>
 
       <div className="bg-surface dark:bg-gray-800 rounded-2xl border border-rule dark:border-gray-700 p-6 sm:p-8">
-        <CampaignForm initialType={isStory ? 'storytelling' : 'advocacy'} parentBill={parentBill} />
+        <CampaignForm initialType={isTopic ? 'topic' : isStory ? 'storytelling' : 'advocacy'} parentBill={parentBill} />
       </div>
     </div>
   );
