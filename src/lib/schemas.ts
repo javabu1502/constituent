@@ -385,6 +385,9 @@ export const submitStorySchema = z.object({
   campaignSlug: z.string().min(1).max(120),
   title: z.string().max(120).nullish(),
   body: z.string().min(20).max(8000),
+  // Written for the organization; the storyteller saw and could edit both.
+  summary: z.string().max(400).nullish(),
+  pull_quote: z.string().max(300).nullish(),
   attribution_level: z.enum(['named', 'first_name_only', 'anonymous']),
   storyteller_name: z.string().max(200).nullish(),
   // Which uses the storyteller is OK with (their choice, not the creator's).

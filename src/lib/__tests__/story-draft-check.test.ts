@@ -22,10 +22,10 @@ describe('draftProblems (a story may only contain what the teller wrote)', () =>
     expect(draftProblems(short, short, null, 150).some((p) => p.startsWith('too short'))).toBe(true);
     expect(draftProblems(short, short, null, null)).toEqual([]);
   });
-  it('word budget is 2.5x the teller, clamped 120 to 700 (room to develop, 10-02)', () => {
-    expect(draftWordBudget(10)).toBe(120);
-    expect(draftWordBudget(100)).toBe(250);
-    expect(draftWordBudget(1000)).toBe(700);
+  it('word budget is 2x the teller, clamped 100 to 300 (a written story, never padded)', () => {
+    expect(draftWordBudget(10)).toBe(100);
+    expect(draftWordBudget(100)).toBe(200);
+    expect(draftWordBudget(1000)).toBe(300);
   });
 });
 
@@ -103,5 +103,18 @@ describe('tellerNotes (what the storyteller is told when a problem survives the 
     expect(es.join(' ')).toMatch(/Revise estos números; usted no los escribió en la entrevista: 500/);
     expect(es.join(' ')).toMatch(/Revise estos nombres o lugares; usted no los mencionó: Mateo/);
     expect([...en, ...es].join(' ')).not.toMatch(/[—–]/);
+  });
+});
+
+import { verbatimShare, MAX_VERBATIM_SHARE } from '../story-draft-check';
+describe('a written story is not a paste of the answers', () => {
+  const teller = 'My daughter day care closed last March with a week of notice and I had to scramble to find a new place for her before work on Monday morning';
+  it('measures how much of the draft is their own 6-word runs', () => {
+    expect(verbatimShare(teller, teller)).toBe(1);
+    expect(verbatimShare('Last spring the center where my girl spent her days shut with little warning, and finding another spot fast was hard.', teller)).toBeLessThan(MAX_VERBATIM_SHARE);
+  });
+  it('flags a long draft that copies them', () => {
+    const copy = Array(3).fill(teller).join(' ');
+    expect(draftProblemDetails(copy, teller, null).some((p) => p.code === 'copied')).toBe(true);
   });
 });

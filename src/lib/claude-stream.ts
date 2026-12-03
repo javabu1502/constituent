@@ -32,7 +32,7 @@ export function callClaudeStreamFast(
  * Reads a short reply to the end, then emits what `fn` makes of it. For the
  * rare reply that has to be checked before the person sees any of it.
  */
-export function mapWholeStream(source: ReadableStream<Uint8Array>, fn: (text: string) => string): ReadableStream<Uint8Array> {
+export function mapWholeStream(source: ReadableStream<Uint8Array>, fn: (text: string) => string | Promise<string>): ReadableStream<Uint8Array> {
   return new ReadableStream({
     async start(controller) {
       try {
@@ -44,13 +44,26 @@ export function mapWholeStream(source: ReadableStream<Uint8Array>, fn: (text: st
           if (done) break;
           text += decoder.decode(value, { stream: true });
         }
-        controller.enqueue(new TextEncoder().encode(fn(text)));
+        controller.enqueue(new TextEncoder().encode(await fn(text)));
         controller.close();
       } catch (err) {
         controller.error(err);
       }
     },
   });
+}
+
+/** The whole text of a short stream. */
+export async function readWhole(source: ReadableStream<Uint8Array>): Promise<string> {
+  const reader = source.getReader();
+  const decoder = new TextDecoder();
+  let text = '';
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    text += decoder.decode(value, { stream: true });
+  }
+  return text;
 }
 
 /** A stream that carries one fixed piece of text, for replies that need no model. */

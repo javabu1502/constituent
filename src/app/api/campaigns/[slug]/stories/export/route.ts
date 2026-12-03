@@ -6,6 +6,23 @@ import { toCSV } from '@/lib/csv';
 import { usageLabels } from '@/lib/story-usage';
 import { findSenators } from '@/lib/legislators';
 import { US_STATES } from '@/lib/constants';
+import { withOptionalColumns, STORY_EXTRA_COLUMNS } from '@/lib/optional-columns';
+
+interface StoryExportRow {
+  created_at: string | null;
+  attribution_level: string;
+  storyteller_name: string | null;
+  city: string | null;
+  state: string | null;
+  storyteller_email: string | null;
+  title: string | null;
+  summary?: string | null;
+  pull_quote?: string | null;
+  body: string | null;
+  body_en: string | null;
+  consent_usage_snapshot: unknown;
+  shared_reps: unknown;
+}
 import { filterByPeriod, periodFileSuffix, periodFromSearchParams } from '@/lib/report-period';
 
 /** Normalize "NV" / "Nevada" (any case) to a two-letter code. */
@@ -60,12 +77,17 @@ export async function GET(
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   }
 
-  const { data: stories, error: storiesError } = await admin
-    .from('stories')
-    .select('created_at, attribution_level, storyteller_name, city, state, storyteller_email, title, body, body_en, consent_usage_snapshot, shared_reps')
-    .eq('campaign_id', campaign.id)
-    .eq('status', 'active')
-    .order('created_at', { ascending: false });
+  // The summary and quote columns arrive with a migration; read without them
+  // until it has run.
+  const { data: storyData, error: storiesError } = await withOptionalColumns((withExtra) =>
+    admin
+      .from('stories')
+      .select(`created_at, attribution_level, storyteller_name, city, state, storyteller_email, title, body, body_en, consent_usage_snapshot, shared_reps${withExtra ? ', ' + STORY_EXTRA_COLUMNS : ''}`)
+      .eq('campaign_id', campaign.id)
+      .eq('status', 'active')
+      .order('created_at', { ascending: false }),
+  );
+  const stories = storyData as unknown as StoryExportRow[] | null;
 
   if (storiesError) {
     console.error('[stories/export] query error:', storiesError);
@@ -127,6 +149,8 @@ export async function GET(
         s.title ?? '',
         s.body ?? '',
         s.body_en ?? '',
+        s.summary ?? '',
+        s.pull_quote ?? '',
         isAnon ? '' : s.city ?? '',
         isAnon ? '' : s.state ?? '',
         isAnon ? '' : s.storyteller_email ?? '',
@@ -150,7 +174,7 @@ export async function GET(
   // the nine officials the story was shared with hands over the person and
   // the fact that they told this campaign a story, which is the part they
   // declined to let travel.
-  const headers = ['Date shared', 'How to credit them', 'Name', 'City', 'State', 'Email', 'Their officials', 'Story title', 'Story', 'Story in English', 'What the storyteller allowed', 'Can you use it'];
+  const headers = ['Date shared', 'How to credit them', 'Name', 'City', 'State', 'Email', 'Their officials', 'Story title', 'Summary', 'Quote', 'Story', 'Story in English', 'What the storyteller allowed', 'Can you use it'];
   const rows = filtered.map((s) => {
     const isAnon = s.attribution_level === 'anonymous';
     const snapshot = (s.consent_usage_snapshot ?? {}) as { granted_uses?: string[] };
@@ -178,6 +202,8 @@ export async function GET(
       withholdIdentity ? '' : s.storyteller_email ?? '',
       restricted ? '' : reps,
       restricted ? '' : s.title ?? '',
+      restricted ? '' : s.summary ?? '',
+      restricted ? '' : s.pull_quote ?? '',
       restricted ? 'Withheld. This storyteller granted no uses.' : s.body ?? '',
       restricted ? '' : s.body_en ?? '',
       restricted ? 'None' : uses,

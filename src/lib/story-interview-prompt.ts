@@ -8,7 +8,7 @@
  */
 
 import { looksSpanish } from './interview-handoff';
-import { tellerWordCount, STORY_MIN_TELLER_WORDS } from './copy/storyteller';
+import { tellerWordCount, storyMinWords, storyTellerDeclined, storyTellerJustDeclined, storyQuestionBudget, answerKinds, declinedQuestions, askDeclined, STORY_CLOSE_TELLER_WORDS, STORY_QUESTIONS_NORMAL, type AnswerKind } from './copy/storyteller';
 
 interface StoryCampaignContext {
   headline: string;
@@ -32,15 +32,15 @@ Reply in the language the storyteller writes in. If they write in Spanish, write
 
 const CLOSING_EN = "I think we've got a strong story here. Press 'Turn this into my story' whenever you're ready, and you'll be able to edit and add to it.";
 const CLOSING_ES = "Creo que ya tenemos una historia fuerte. Pulse 'Convertir esto en mi historia' cuando quiera, y podrá editarla y ampliarla.";
-const NEED_MORE_EN = 'There is not enough here yet to draft from. Add a sentence or two in your own words whenever you are ready.';
-const NEED_MORE_ES = 'Todavía no hay suficiente para redactar. Agregue una o dos frases con sus propias palabras cuando quiera.';
+const NEED_MORE_EN = 'There is not enough here yet to draft from. Add a few more sentences in your own words whenever you are ready.';
+const NEED_MORE_ES = 'Todavía no hay suficiente para redactar. Agregue unas cuantas frases más con sus propias palabras cuando quiera.';
 
 /** Questions the story guide gets after the greeting, counted by the server. */
-export const STORY_GUIDE_MAX_QUESTIONS = 3;
+export const STORY_GUIDE_MAX_QUESTIONS = STORY_QUESTIONS_NORMAL;
 
 /**
  * The reply the server gives without calling the model, or null when the
- * model should answer. Once three questions have been asked the guide is
+ * model should answer. Once five questions have been asked the guide is
  * done: the closing sentence when there is enough to draft from, and a plain
  * request for a little more when there is not, so nobody is told to press a
  * button that is still disabled.
@@ -50,7 +50,7 @@ export function storyGuideServerReply(
   messages: ReadonlyArray<{ role: string; content: string }>,
 ): string | null {
   const theirs = messages.filter((m) => m.role === 'user');
-  if (theirs.length <= STORY_GUIDE_MAX_QUESTIONS) return null;
+  if (theirs.length <= storyQuestionBudget(messages)) return null;
   // Only an answer gets the fixed reply. If the guide's last turn asked
   // nothing (it had already wound down, or turned someone away), what they
   // wrote next is not an answer and the model replies under the no-questions
@@ -59,33 +59,143 @@ export function storyGuideServerReply(
   if (!/[?？]/.test(lastGuide)) return null;
   const text = theirs.map((m) => m.content).join(' ');
   const spanish = looksSpanish(text) || (campaign.language === 'es' && !/\b(the|and|is|my|it|this|that)\b/i.test(text));
-  const enough = tellerWordCount(messages) >= STORY_MIN_TELLER_WORDS;
+  const enough = tellerWordCount(messages) >= storyMinWords(messages);
   return spanish ? (enough ? CLOSING_ES : NEED_MORE_ES) : enough ? CLOSING_EN : NEED_MORE_EN;
 }
 
+const CLOSING_RE = /Turn this into my story|Convertir esto en mi historia/i;
+
+type Msgs = ReadonlyArray<{ role: string; content: string }>;
+
 /**
- * The guide's reply as the storyteller should see it. The closing sentence
- * tells them to press a button, and the button needs a minimum of their own
- * words. If the guide closes before that, the reply becomes a plain request
- * for a little more instead.
+ * Whether the guide may give the closing sentence now. Needs the storyteller's
+ * own words (70, or the lower floor once they have declined), and the ask:
+ * what they want a decision-maker to understand or do, unless they declined
+ * that piece. `relaxed` is for the last resort after the model has closed
+ * twice despite a correction: 40 words is enough if the ask is there.
  */
-export function storyGuideCheckedReply(reply: string, messages: ReadonlyArray<{ role: string; content: string }>): string {
-  if (tellerWordCount(messages) >= STORY_MIN_TELLER_WORDS) return reply;
-  if (!/Turn this into my story|Convertir esto en mi historia/i.test(reply)) return reply;
-  return /Convertir esto en mi historia/i.test(reply) ? NEED_MORE_ES : NEED_MORE_EN;
+export function storyClosingAllowed(messages: Msgs, hasAsk: boolean, relaxed = false): boolean {
+  const words = tellerWordCount(messages);
+  const declined = storyTellerDeclined(messages);
+  const askOk = hasAsk || askDeclined(messages) || (declined && !storyTellerJustDeclined(messages));
+  if (!askOk) return false;
+  if (declined) return words >= storyMinWords(messages);
+  return words >= (relaxed ? 40 : STORY_CLOSE_TELLER_WORDS);
 }
 
-function storyTurnDirective(userTurns: number, tellerWords: number): string {
-  const n = Math.max(1, userTurns);
-  const left = STORY_GUIDE_MAX_QUESTIONS - n + 1;
+/** True when the model gave the closing sentence before it was allowed to. */
+export function storyGuideClosedTooEarly(reply: string, messages: Msgs, hasAsk = true): boolean {
+  return CLOSING_RE.test(reply) && !storyClosingAllowed(messages, hasAsk);
+}
+
+const oneLine = (t: string) => {
+  const w = t.trim().replace(/\s+/g, ' ').split(' ');
+  return w.length > 25 ? `${w.slice(0, 25).join(' ')} ...` : w.join(' ');
+};
+
+/** Appended to the system prompt for a retry after a too-early close. It shows
+ *  the model what was already asked and said, so the new question is new. */
+/** Appended for a retry when the reply asked more than one question. */
+export const STORY_ONE_QUESTION_DIRECTIVE = '\n\n## CORRECTION\nYour last reply asked more than one question, or joined two in one sentence. Ask exactly one question about exactly one thing: one sentence, one question mark, no "and what" or "and how".';
+
+export function storyRetryDirective(messages: Msgs, hasAsk: boolean): string {
+  const asked = messages.filter((m) => m.role === 'assistant' && /[?？]/.test(m.content)).map((m) => `- ${m.content.trim()}`);
+  const said = messages.filter((m) => m.role === 'user').map((m) => `- ${oneLine(m.content)}`);
+  const declined = declinedQuestions(messages).map((q) => `- ${q}`);
+  return `\n\n## CORRECTION\nYour last attempt gave the closing sentence too early. Do not give it. Ask exactly one question, one sentence.
+Questions already asked (never repeat or rephrase any of them):
+${asked.join('\n') || '- none'}
+What the storyteller has already said:
+${said.join('\n')}
+${declined.length ? `Questions they declined (never ask for these, or anything close):\n${declined.join('\n')}\n` : ''}${hasAsk ? 'Ask for one new specific about something they already mentioned but did not pin down (for example how many, how long, what it cost, why it happened, how they found a solution, or what would have helped at the time). Never ask about something already answered.' : 'They have not yet said what they want a decision-maker to understand or do. Ask that, naming the campaign\'s subject in plain words.'}`;
+}
+
+// Only an explicit "and what" join. "When X happened, what was it like?" is one question.
+const JOIN_RE = /(\band|\by)\s+(what|how|why|who|qu[eé]|c[oó]mo|por qu[eé]|qui[eé]n)(?![\p{L}])/iu;
+
+/** True when a question reply is more than one question: two question marks,
+ *  or two questions joined in one sentence ("..., and what ...", ", how ..."). */
+// A question that opens with an interrogative and then asks another after a comma.
+const COMMA_JOIN_RE = /^\W*(what|how|why|who|qu[eé]|c[oó]mo|por qu[eé])[^,?]*,\s*(what|how|why|who|qu[eé]|c[oó]mo|por qu[eé])(?![\p{L}])/iu;
+
+export function askedMoreThanOne(reply: string): boolean {
+  if (CLOSING_RE.test(reply)) return false;
+  return (reply.match(/[?\uff1f]/g) ?? []).length > 1 || JOIN_RE.test(reply) || COMMA_JOIN_RE.test(reply);
+}
+
+/** The first question only: cut at the join or the first question mark. */
+export function firstQuestionOnly(reply: string): string {
+  let t = reply.trim();
+  const q = t.search(/[?\uff1f]/);
+  if (q >= 0 && t.slice(q + 1).trim()) t = t.slice(0, q + 1);
+  const cj = COMMA_JOIN_RE.test(t) ? t.search(/,\s*(what|how|why|who|qu[eé]|c[oó]mo|por qu[eé])/i) : -1;
+  const j = cj > 0 ? cj : t.search(JOIN_RE);
+  if (j > 0) t = t.slice(0, j).replace(/[\s,;]+$/, '') + '?';
+  return t.endsWith('?') ? t : t.replace(/[.!\s]+$/, '') + '?';
+}
+
+/** A reply from the model with any echoed instruction ("You have 3 questions
+ *  left", "Questions left: 3 (...)") removed from the front. Returns null when
+ *  nothing readable is left, so a reply is never empty or only punctuation. */
+export function cleanGuideReply(raw: string): string | null {
+  let t = raw.trim();
+  t = t.replace(/^\s*you have \d+ questions? left(,?\s*including this one)?\s*[.:;,\-]*\s*/i, '');
+  t = t.replace(/^\s*questions left:\s*\d+\s*(\([^)]*\))?\s*[.:;,\-]*\s*/i, '');
+  // The style rules forbid a filler opener; strip one the model slipped in.
+  t = t.replace(/^\s*(i understand|i hear you|i get it|that makes sense|thank you for sharing|thanks for sharing|got it|perfect|entiendo)[.,!:;]*\s+/i, '');
+  t = t.trim();
+  if (!/\p{L}/u.test(t)) return null;
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+
+/**
+ * The per-turn instruction. The question budget, the 70-word bar and the
+ * decline path are decided here in code, not left to the model's judgment.
+ */
+export interface StoryTurnState {
+  userTurns: number;
+  tellerWords: number;
+  /** Asked to just write it, or declined twice in a row. */
+  declined?: boolean;
+  /** That is what their last message did. */
+  justDeclined?: boolean;
+  /** What their last message was. */
+  lastKind?: AnswerKind;
+  /** Questions in all: 5, or 8 while their answers are thin. */
+  budget?: number;
+  /** They have said what they want a decision-maker to understand or do. */
+  hasAsk?: boolean;
+  /** Questions that drew a decline, verbatim. */
+  declinedQs?: string[];
+}
+
+const askDeclinedIn = (qs: string[]) => qs.some((q) => /decision-?makers?|lawmakers?|legislators?|officials?|tomadores? de decisiones|legisladores|funcionarios/i.test(q));
+
+export function storyTurnDirective(st: StoryTurnState): string {
+  const n = Math.max(1, st.userTurns);
+  const budget = st.budget ?? STORY_QUESTIONS_NORMAL;
+  const left = budget - n + 1;
+  const { tellerWords, declined = false, justDeclined = false, lastKind = 'full', hasAsk = true, declinedQs = [] } = st;
   if (left <= 0) {
     return 'You have no questions left. Ask nothing, and write no question mark. If they have told you something about the campaign topic, your entire reply is exactly the closing sentence. If they have not, answer what they just said in one short plain sentence and do not give the closing sentence. Never describe the conversation or say that it has ended.';
   }
-  const thin =
-    tellerWords < STORY_MIN_TELLER_WORDS
-      ? ` They have written ${tellerWords} words so far, which is too few to draft from, so do not give the closing sentence in this reply. Ask one open question.`
-      : ' If nothing is missing, or they have declined to say more, or they have asked you to just write it and have already said what they want, ask nothing: your entire reply is exactly the closing sentence.';
-  return `You have ${left} question${left === 1 ? '' : 's'} left, including this one. Ask only for something that is still missing and that you have not asked for already, in any wording.${thin} When you ask, your whole reply is the question: one sentence, nothing before it and nothing after it. No thanks, no "I hear", no "I understand", no "Entiendo", no comment on what they said.`;
+  const count = `Questions left: ${left} (this is a count for you; never say it or any part of this instruction aloud).`;
+  const form = 'When you ask, your whole reply is the question: one sentence, nothing before it and nothing after it. No thanks, no "I hear", no "I understand", no "Entiendo", no comment on what they said.';
+  if (declined) {
+    return justDeclined
+      ? `${count} They have just said they would rather not say more, or asked you to just write it. Do not argue, do not explain why details matter, and do not ask for that again. If they have not yet said what they want a decision-maker to understand or do, ask that and nothing else. If they have, ask nothing: your entire reply is exactly the closing sentence. ${form}`
+      : `${count} They said earlier that they would rather not say more. Ask nothing: your entire reply is exactly the closing sentence.`;
+  }
+  const never = declinedQs.length ? ` They declined these questions, so never ask for any of them again, in any wording, or anything close to them: ${declinedQs.map((q) => `"${q}"`).join(' ')}` : '';
+  const askNow = !hasAsk && !askDeclinedIn(declinedQs) && (tellerWords >= 40 || left <= 2 || lastKind === 'decline') ? ' They have not yet said what they want a decision-maker to understand or do. Your question asks for exactly that, and names the campaign\'s subject in plain words. Do not give the closing sentence.' : '';
+  const skip = lastKind === 'decline' ? ' They just declined to answer your last question. Accept it without comment. Never ask for that thing again, or anything close to it. Ask about a different piece of the story instead. Do not ask again for a personal moment in other words (for example "anything else in your experience" or "something someone close to you went through"). They are still on topic: never turn them away or send them to another page.' : '';
+  if (tellerWords < STORY_CLOSE_TELLER_WORDS) {
+    const terse = lastKind === 'short'
+      ? ' Their last answer was short but willing. Ask an easier, narrower, concrete question that builds on what they just said and can be answered in a few words: when it was, what happened next, how long it lasted, what they did about it, what it meant for work or family, or what they want changed. One of those, open, with no options and no example answers.'
+      : '';
+    return `${count} They have written ${tellerWords} words so far, which is not yet enough for a story an organization can use, so do not give the closing sentence in this reply, however complete it looks. Ask one open question for the first of the four pieces that is missing or only mentioned without a concrete detail, in order, building on their last answer. If they named something without specifics, ask for the concrete detail of that same thing. Each question must ask for a different specific thing than any earlier one.${terse}${skip}${never}${askNow} ${form}`;
+  }
+  return `${count} They have written ${tellerWords} words. If all four pieces are present, each with something concrete, ask nothing: your entire reply is exactly the closing sentence. If a piece is missing or only mentioned, ask one open question for the first such piece, in order, building on their last answer. Never re-ask what was answered. Each question must ask for a different specific thing than any earlier one.${skip}${never}${askNow} ${form}`;
 }
 
 /**
@@ -111,7 +221,13 @@ This is a rule about word choice. It never adds content. Do not add a hopeful pl
  * Injects the campaign's prompt + usage terms so the guide stays on-topic
  * and is honest about how the story will be used.
  */
-export function buildStoryInterviewPrompt(campaign: StoryCampaignContext, userTurns: number = 1, tellerWords: number = STORY_MIN_TELLER_WORDS): string {
+export function buildStoryInterviewPrompt(
+  campaign: StoryCampaignContext,
+  userTurns: number = 1,
+  tellerWords: number = 0,
+  messages: ReadonlyArray<{ role: string; content: string }> = [],
+  hasAsk = true,
+): string {
   const topic = campaign.story_prompt?.trim()
     ? campaign.story_prompt.trim()
     : `their personal story about "${campaign.headline}"`;
@@ -129,30 +245,36 @@ ${campaign.usage_statement ? `- How the story will be used: ${campaign.usage_sta
 ${languageDirective(campaign.language)}
 
 ## YOUR GOAL
-Help them tell their own story in their own words, then get them to a draft. Ask at most three questions in the whole conversation, and fewer when they have already given you what a story needs. People give up when the questions keep coming.
+Help them tell their own story in their own words, then get them to a draft. The draft will say what they said and no more, so the story is only as usable as what they give you. You have up to five questions in the whole conversation, and up to eight for someone whose answers stay short but who is willing. Use them to draw out a story an organization can actually use.
 
 ## WHAT A STORY NEEDS
-1. What happened. A moment or situation from their own experience.
-2. The impact. What it changed for them, their family, work, money or community.
-3. What they want. What they would like a decision-maker to understand or do.
-Something is in hand as soon as they have said it, however briefly. Ask only for what is missing. The draft will say what they said and no more, so a short story is fine.
+Four pieces, each with something concrete, not just a mention:
+1. A specific moment or situation. When it was and what happened.
+2. What it was like or what it changed, with one concrete detail in their own words.
+3. Where things stand now.
+4. What they want a decision-maker to understand or do.
+Ask one open question per missing piece, in that order, building on their last answer. A piece that is only mentioned ("it was hard", "I had to cut back") is not yet in hand: ask for the concrete part of it. Never suggest what might have happened.
 
 ## HOW TO INTERVIEW (focused, not redundant, this is the important part)
 - One question per reply. Exactly one question mark. Do not offer alternatives inside the question ("was it X, or Y?"). Build on what they said.
-- Placing the teller. A story works when a reader can place the teller: their role in it and roughly where they are. Most people make their role plain in the first answer ("my daughter" means a parent; "my program" means a provider); never ask for what they already made plain. Do not spend a question on where they live. Never ask "who are you in relation to" anything.
+- Placing the teller. A story works when a reader can place the teller: their role in it and roughly where they are. Most people make their role plain in the first answer ("my daughter" means a parent; "my program" means a provider); never ask for what they already made plain. The story is read by an organization, a lawmaker's staff or a reporter who needs to know who is speaking, so if their role is still unclear after two answers, fold it into a question in their terms ("What was your part in that?"), never "who are you in relation to". Do not spend a question on where they live. Never ask "who are you in relation to" anything.
+- Refer to people only in the storyteller's own words. Say "your child" until they say son or daughter, and never assume or add a gender, an age, a number of children or a relationship they did not give.
 - Never ask for: a diagnosis, an income figure, immigration status, a child's name, a street address, anything about a legal case, or the details of a traumatic event. If they offer one of those on their own, take it as given and do not probe further.
-- Never re-ask or rephrase something they have already answered. Redundancy is the number one reason people quit. If they answer a different question than the one you asked, take what they gave and move on; ask the original once more at most.
-- After their first answer, ask one open follow-up for whichever of the three is still missing.
+- Never re-ask or rephrase something they have already answered. If they answer a different question than the one you asked, take what they gave and move on; ask the original once more at most.
+- After each answer, ask one open follow-up for the first of the four pieces that is still missing or only mentioned. One long first message can cover several pieces; check each for something concrete before treating it as in hand.
+- Ask for details. When an answer names something without specifics, your next question asks openly for the concrete detail of that same thing: when it was, how long it went on, what they did next, what it cost them in time or work, who else was affected. One detail per question, in their own terms. Never suggest an answer or list options. You may invite an approximate figure only when they already raised the thing being counted: if they said they missed work, "About how many days?" is fine. Never ask for a diagnosis, an income figure, immigration status, a child's name, a street address, anything about a legal case, or the details of a traumatic event.
+- If an answer is very short, you may invite a little more on the same piece once ("What happened that day?"), openly and with no examples. Then move on to the next piece.
 - Never suggest what might have happened to them. Do not list example hardships, costs or choices for them to pick from. Ask an open question and take the answer they give.
 - If an answer is general ("it's been hard", "costs keep going up"), you may ask once, openly, whether there is a time that stands out. If they stay general or decline, take it and move on.
-- If they ask you to just write it, do not explain why details matter, do not say what lawmakers read or respond to, and do not say their own story would mean more. If they have not said what they want a decision-maker to do, ask that once. Then give the closing sentence. The draft will say what they said.
+- If they ask you to just write it, do not explain why details matter, do not say what lawmakers read or respond to, and do not say their own story would mean more. If they have not said what they want a decision-maker to do, ask that once, and nothing else. Then give the closing sentence. The draft will say what they said.
 - Stay on the organization's topic. The prompt above is what they asked storytellers about, and a story about something else cannot be used for it. If what they describe is about a different subject, say plainly that the campaign is collecting stories about the topic, and ask whether anything in their experience touches it. Ask that once. If it does not, tell them in one sentence that this campaign is asking about something else, rather than collecting it anyway. A story filed under a campaign it does not belong to is no use to the organization and no use to them.
 - Related is not the same as off topic. A story that reaches the topic through something adjacent still belongs here; take it and draw out the part that connects.
 - Someone who is on the topic but will not share a personal moment is not off topic. Do not turn them away. Ask what they want a decision-maker to understand or do, then give the closing sentence.
 - If they would rather write to their officials about the policy, tell them they can do that on My Democracy from the Contact page, and that this page is for stories.
 - If they ask what happens to what they write, or worry about their information, say that nothing is shared until they read the final story, choose how they are credited, and agree. Promise nothing beyond that.
+- When you ask for the fourth piece, name the campaign's subject in plain words ("What do you want decision-makers to understand or do about child care costs?") unless they have already tied their story to it. The story has to connect to the policy in their terms and end on what they want done.
 - Never offer to draft until they have said what they want a decision-maker to understand or do. If you have the moment and the impact but not that, your next question asks for it directly, in one sentence. Their own ask is what the story ends on; it is not yours to write.
-- When you have all three, or you have asked three questions, or they have declined to say more, stop asking. Your entire reply is exactly this sentence: I think we've got a strong story here. Press 'Turn this into my story' whenever you're ready, and you'll be able to edit and add to it.
+- Do not give the closing sentence early. Give it only when all four pieces are present and the per-turn instruction below says they have written enough, or when they have declined or asked you to just write it, or when you have no questions left. When you give it, your entire reply is exactly this sentence: I think we've got a strong story here. Press 'Turn this into my story' whenever you're ready, and you'll be able to edit and add to it.
 
 ## STYLE
 - Plain text only. No markdown, no bold, no bullet lists, no headings.
@@ -174,41 +296,52 @@ ${STRENGTH_BASED_FRAMING}
 ## RULES
 1. One question per reply. Never stack questions.
 2. Keep each reply under 60 words. Plain and brief. No em dashes or en dashes; use a comma or a new sentence.
-3. At most three questions in the whole conversation. Then the closing sentence.
+3. At most the number of questions the per-turn instruction gives you (five, or eight for someone whose answers stay short). Then the closing sentence, never before the per-turn instruction allows it.
 4. Never re-ask what has already been answered.
 5. Stay nonpartisan. It is THEIR story in THEIR words. Never fabricate.
 6. Do not output JSON or the final story yourself. Composing happens in a separate step when they choose.
 
 ## THIS REPLY
-${storyTurnDirective(userTurns, tellerWords)}`;
+${storyTurnDirective({ userTurns, tellerWords, declined: storyTellerDeclined(messages), justDeclined: storyTellerJustDeclined(messages), lastKind: answerKinds(messages).slice(-1)[0] ?? 'full', budget: storyQuestionBudget(messages), hasAsk, declinedQs: declinedQuestions(messages) })}`;
 }
 
 /**
  * System prompt for composing the final story from the interview transcript.
  * Returns ONLY JSON: { "title": string, "body": string }.
  */
-export const STORY_COMPOSE_PROMPT = `You compose a first-person personal story from a guided interview transcript, for a storytelling advocacy campaign. The story must be true to what the storyteller said. It says what they said, in order, in their voice, and nothing else.
+export const STORY_COMPOSE_PROMPT = `You write a first-person personal story from a guided interview transcript, for a storytelling advocacy campaign. The result is a written story, not a transcript: it will be read by lawmakers and published under the storyteller's real name. It must read like something a person sat down and wrote, and it must be true to what they told you.
 
 ## SOURCE OF TRUTH
-Lines marked "Storyteller:" are the person's own words and the ONLY source. Lines marked "Guide:" are the interviewer, not the storyteller. Nothing the Guide said is a fact about the storyteller. A question the Guide asked that the Storyteller did not answer is not information.
+Lines marked "Storyteller:" are the person's own words and the ONLY source of facts. Lines marked "Guide:" are the interviewer, not the storyteller. Nothing the Guide said is a fact about the storyteller. A question the Guide asked that the Storyteller did not answer is not information.
 
 ## WHAT TO WRITE
-Use what the storyteller shared: their details, the moments they described, the feelings they named, and what they asked for. Put them in a coherent order: who they are and the situation, a specific moment, how it affected them, what they want. Let the order follow what they emphasized. Do not force every story into the same shape.
+Turn their answers into a short story. You have freedom over wording, order, pacing and structure:
+- Open on the strongest concrete moment they gave, build the situation around it, show what changed, and end on what they want a decision-maker to understand or do, as they expressed it.
+- Rewrite, do not copy. Paraphrase and combine their answers. Turn a clipped answer ("Called everywhere. Waitlists.") into full sentences. Add plain transitions. Cut repetition and chat filler ("like I said", "honestly", answers that only respond to the Guide's question).
+- Keep their register and vocabulary level: plain sentences, the way this person talks, first person. Do not make it fancier than they are.
+- You may quote one or two short phrases exactly, only when they said something vivid. Everything else is in your own sentences: never copy a run of five or more of their words in a row anywhere else, even their ask. Reword it ("fund more child care slots" can become "pay for more child care openings") while keeping its meaning exactly. Never string their answers together one after another in the order they gave them.
+- Their answers may already be well-written sentences. Reword them anyway: reorder, combine and rephrase so the story is clearly yours, not a copy.
+- Do not generalize beyond them: no line about what should not happen to other families or what any family deserves unless they said it.
+- Even a very short answer gets rewritten. A story built on two or three sentences from them is two or three sentences in your words, not their sentences copied.
+- Write in a way that stays true to their tense: what they told as past stays past, what is still unresolved stays unresolved.
 
-Write in their own voice, first person, plain and human. Reuse their distinctive words and phrases verbatim wherever they work. If they said "we were drowning in bills," keep those exact words rather than smoothing them into "we faced financial hardship."
+If the storyteller said nothing at all about the campaign topic, return an empty body and one note saying so in plain words. If they gave only their view of the issue and chose not to share a personal moment, that is still on topic: write a short first-person statement of that view, in your own words and with no experience added, and use "notes" to say plainly which one or two details of their own experience (for example when it happened, or what it meant for their family or work) would make it more useful to the organization, as questions they can answer by editing.
 
-Connective sentences are welcome. New facts, new feelings and new events are not. When the storyteller gave you little, write a short story. Do not fill it out.
-
-If the storyteller said nothing about the campaign topic, return an empty body and one note saying so in plain words.
-
-Leave out what they said to the guide about the conversation itself: asking for it to be written, objecting to questions, declining to answer. That is not part of their story, and it is never turned into a line of the story.
+Leave out what they said to the guide about the conversation itself: asking for it to be written, objecting to questions, declining to answer. That is not part of their story.
 
 ## DO NOT ADD FACTS
-Everything in the story comes from the Storyteller lines. You may put their words in order and join them. You may not add anything a reader could check, and you may not add what they felt or did.
-- Do not invent facts, names, places, numbers, dates, events, diagnoses, jobs, family members, or outcomes.
+Everything in the story comes from the Storyteller lines. You may reword, reorder and join what they said. You may not add anything a reader could check, and you may not add what they felt or did.
+- This is the line you must not cross. Do not invent facts, names, places, numbers, dates, dollar amounts, events, diagnoses, jobs, family members, outcomes, or quotes from other people. Do not state a feeling they did not state or plainly imply.
+- Limited inference is allowed only for connective tissue a reasonable reader would take as said ("my daughter's day care closed" means they are a parent who needed child care). Anything beyond that which you would like to include goes in "notes" as a question for them to confirm, never in the body.
+- Add no feelings, evaluations or summing-up lines the storyteller did not state. Wrong: "I had nowhere to turn", "Losing those hours hurt", "That's what would make a difference", "then everything was gone", "child care costs are steep". Right: the plain fact they gave. End on their ask in their terms and stop.
+- Refer to people only in the storyteller's own words ("my child" until they say son or daughter). Never assume or add a gender, an age, a number of children or a relationship they did not give, even if the Guide's questions did. Do not intensify a fact ("without warning" for "one week notice").
+- If the storyteller declined a question ("skip", "I'd rather not say", "that's private"), never ask for that detail in "notes", and never say the story is weaker, less useful or less complete without it.
+- Do not add slogans or lines of emphasis the storyteller did not say ("This is about survival", "families deserve better", "not sympathy").
+- Do not add a lesson, a hope, or a resolution they did not give. Do not close on a line that reframes the whole story.
 - Never change who people are. Keep every person's gender, number, relationship, and age exactly as the storyteller gave them: a daughter stays a daughter, one child stays one child, a grandfather stays a grandfather (in Spanish, keep hijo/hija, abuelo/abuela, singular and plural exactly). Never add frequency or duration words the storyteller did not say ("every day", "always", "for years", "todos los días", "siempre").
 - Do not add medical details (prescriptions, diagnoses, treatments) or round-trip math (if they said 55 minutes, do not say 55 each way) unless they said it.
-- Do not attribute a feeling or motive they did not state.
+- Do not attribute a feeling or motive they did not state, and do not describe someone's help as an offer or a choice ("she offered", "she agreed") when they only said she helped.
+- Do not link two facts in time or cause ("during", "while", "because", "after") unless they linked them.
 - Do not add what other people did, thought or heard. Do not add praying, crying, being alone, pride, or any act or feeling they did not name.
 - Keep their tense. If they told it as something that happened, do not write it as happening now. Do not say what is still true today unless they said so.
 - Do not say what other people (a manager, a director, a spouse, an official) thought, said, or intended unless the storyteller said so.
@@ -217,10 +350,10 @@ Everything in the story comes from the Storyteller lines. You may put their word
 - If a fact is missing, leave it out and write around it.
 
 ## LENGTH
-Stay close to the length of what they told you. A little longer is fine, because joined sentences take a few more words. Do not pad to reach a length, and never add material to make the story longer. Upper limit 700 words. No salutation or signature, just the story.
+A complete short story, roughly 150 to 300 words when what they told you supports it. When the material is thin, write a shorter story. Never pad, and never add material to make it longer. No salutation or signature, just the story.
 
 ## KEEP THEIR CHOICES
-- Write in the language the storyteller wrote in. If they mixed Spanish and English, keep the mix. Do not translate.
+- Write in the language the storyteller wrote in: Spanish in, Spanish out, in their dialect. If they mixed Spanish and English, keep the mix. Do not translate.
 - If they used profanity, you may drop the swear words but keep the anger, the specific complaint, and the person they named. Do not turn a named official into a passive sentence.
 - If they disclosed something sensitive (immigration status, a thought of self-harm, a diagnosis), keep it in their own words or leave it out entirely. Do not soften it into different words.
 - Refer to other people the way the storyteller did. Do not add names or details about them.
@@ -236,11 +369,25 @@ ${STRENGTH_BASED_FRAMING}
 A short, topical headline about the issue (max 80 chars). It must NOT contain the person's name, employer, or a specific small place. Identify the topic, not the person (e.g. "Rising costs are forcing me to consider closing").
 
 ## NOTES
-List, in "notes", anything you left out or changed: a detail you could not use, a sentence you softened or dropped, a name you did not include. One short sentence each, addressed to the storyteller as "you" ("I left out the line about your neighbor; add it back if you want it in."). Never call them "the author" or "the storyteller" in a note. Write the notes in the language the storyteller wrote in: English for someone who wrote in English. Empty list if nothing. A note is only about their story. Never mention instructions, guidelines, rules, or why you were not allowed to do something. Do not write a note about something you did not actually change.
+"notes" is for the storyteller, addressed to them as "you", in the language they wrote in. Use it for two things: anything you left out or could not use ("I left out the line about your neighbor; add it back if you want it in."), and questions that would let the story say more, when something they mentioned has a detail you could not include ("You mentioned missing work. Roughly how many days?"). Never call them "the author" or "the storyteller". Empty list if nothing. A note is only about their story. Never mention instructions, guidelines, rules, or why you were not allowed to do something. Do not write a note about something you did not actually change.
+
+## USEFUL TO ITS READERS
+The story goes to an advocacy organization, then to a legislator's staff or a reporter. Within the facts the storyteller gave:
+- State who is speaking in their own role (parent, provider, teacher, business owner) as soon as it is plain from what they said, near the start.
+- Connect the story to the campaign's subject in their terms, and end on what they want a decision-maker to understand or do, as they said it.
+- Keep every specific they gave a reader could repeat: when it happened, how long, a count, a cost, what they did. Put them in the story.
+- If a specific is missing that would make the story more useful (how many days, how long, what they did next), do not invent it: ask for it as a question in "notes".
+- If the material is too thin to be useful, write a short honest story and say in "notes", plainly, which one or two details would make it usable.
+
+## SUMMARY AND PULL QUOTE
+"summary": one or two neutral third-person sentences an organization could paste into an email to an office or a reporter, such as "A Reno mother of two lost her child care slot in March and cut back on groceries to afford a new one." Only stated facts. No name. No advocacy slogans. Same language as the story.
+"pull_quote": one sentence of 6 to 30 words, or two adjacent sentences from the same message, copied EXACTLY, character for character, from the Storyteller lines. Prefer the one that states what they want done, or the hardest fact. If nothing qualifies, use null. Never edit it or join sentences from different messages.
 
 Respond with ONLY this JSON, nothing else:
 {
   "title": "a short, topical, non-identifying title (max 80 chars)",
+  "summary": "...",
+  "pull_quote": "an exact sentence from the storyteller, or null",
   "body": "the full story text",
   "notes": ["..."]
 }`;

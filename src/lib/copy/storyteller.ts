@@ -28,7 +28,7 @@ const en = {
   send: 'Reply',
   turnIntoStory: 'Turn this into my story',
   canComposeHint: 'You can edit the draft and choose how your name appears before anything is shared.',
-  needMoreHint: 'A little more detail first. The draft is built only from what you write here.',
+  needMoreHint: 'The draft is built only from what you write here. The button turns on once you have written about 40 words, or if you tell the guide you would rather it just write the story.',
   connectError: 'Sorry, we could not connect just now. Please try again.',
   somethingWrong: 'Something went wrong',
   tooManyRequests: 'Too many requests right now. Wait a minute and try again.',
@@ -45,6 +45,10 @@ const en = {
   titleLabel: 'Title',
   optional: '(optional)',
   yourStory: 'Your story',
+  summaryLabel: 'Short summary for the organization',
+  quoteLabel: 'A line in your own words',
+  removeExtra: 'Remove',
+  quoteNotYours: 'This line is not in your story or in what you wrote, so it will not be sent. Change it to match your words, or remove it.',
   draftNote: 'We wrote this draft from your answers and kept your words where we could. Nothing here comes from anywhere else. Change anything you want.',
   wantChange: 'Want a change made for you?',
   describeEdit: 'Describe the edit and it happens, using only what you shared. Nothing gets made up.',
@@ -156,7 +160,7 @@ const es: StorytellerCopy = {
   send: 'Responder',
   turnIntoStory: 'Convertir esto en mi historia',
   canComposeHint: 'Podrá editar el borrador y elegir cómo aparece su nombre antes de que se comparta nada.',
-  needMoreHint: 'Un poco más de detalle primero. El borrador se construye solo con lo que usted escribe aquí.',
+  needMoreHint: 'El borrador se construye solo con lo que usted escribe aquí. El botón se activa cuando haya escrito unas 40 palabras, o si le dice a la guía que prefiere que escriba la historia directamente.',
   connectError: 'Lo sentimos, no pudimos conectar en este momento. Inténtelo de nuevo.',
   somethingWrong: 'Algo salió mal',
   tooManyRequests: 'Demasiadas solicitudes en este momento. Espere un minuto e inténtelo de nuevo.',
@@ -172,6 +176,10 @@ const es: StorytellerCopy = {
   titleLabel: 'Título',
   optional: '(opcional)',
   yourStory: 'Su historia',
+  summaryLabel: 'Resumen breve para la organización',
+  quoteLabel: 'Una frase con sus propias palabras',
+  removeExtra: 'Quitar',
+  quoteNotYours: 'Esta frase no está en su historia ni en lo que usted escribió, así que no se enviará. Cámbiela para que coincida con sus palabras, o quítela.',
   draftNote: 'Escribimos este borrador con sus respuestas y conservamos sus palabras donde pudimos. Nada de esto viene de otro lugar. Cambie lo que quiera.',
   wantChange: '¿Quiere que hagamos un cambio por usted?',
   describeEdit: 'Describa el cambio y se hace, usando solo lo que usted compartió. No se inventa nada.',
@@ -272,9 +280,125 @@ export function isRatherNotSay(text: string): boolean {
   return RATHER_NOT_SAY_INPUTS.includes(text.trim());
 }
 
-/** The fewest of the storyteller's own words a draft can be built from, once
- *  the guide has handed off. The button and the compose route share it. */
-export const STORY_MIN_TELLER_WORDS = 15;
+/** The fewest of the storyteller's own words a draft can be built from. The
+ *  button and the compose route share it. */
+export const STORY_MIN_TELLER_WORDS = 40;
+
+/** The lower floor for someone who has said they would rather not say more or
+ *  asked the guide to just write it. Their choice is honored, with enough to
+ *  draft from. */
+export const STORY_MIN_TELLER_WORDS_DECLINED = 15;
+
+/** The guide only closes by choice once the storyteller has written this much
+ *  (and all four pieces of a story are present). */
+export const STORY_CLOSE_TELLER_WORDS = 70;
+
+const WRITE_IT_PATTERNS: readonly RegExp[] = [
+  /\bjust\s+(write|draft|do)\b/i,
+  /\bwrite\s+(it|this|the story)\s+(for me|up)\b/i,
+  /\b(you|please)\s+(write|draft)\s+(it|this|the story)\b/i,
+  /\b(can|could|will|would)\s+you\s+(just\s+)?(write|draft)\b/i,
+  /\b(escr[ií]ba(la|lo|me)|red[aá]ct(ela|elo|eme))\b/i,
+  /\bs[oó]lo\s+(escr[ií]ba|redacte)\b/i,
+];
+
+const DECLINE_PATTERNS: readonly RegExp[] = [
+  /^\W*(no|nope|pass|skip|skip (it|that|this)|next|not really|no thanks|no thank you)\W*$/i,
+  /^\W*(no|paso|saltar|siguiente|no gracias|prefiero no|mejor no)\W*$/i,
+  /\bi('d| would)\s+rather\s+not\b/i,
+  /\bi\s+prefer\s+not\s+to\b/i,
+  /\b(that'?s|it'?s|that is|it is)\s+(private|personal)\b/i,
+  /\bi\s+(don'?t|do not)\s+(want|wish)\s+to\s+(share|say|talk|tell|get into|go into|answer)\b/i,
+  /\bi\s+(can'?t|cannot|won'?t|will not)\s+(share|say|talk about)\b/i,
+  /\bnot\s+comfortable\s+(sharing|saying|talking)\b/i,
+  /\bi('d| would)\s+prefer\s+(not|to\s+(focus|stay|keep))\b/i,
+  /\b(i'?ve|i have)\s+said\s+(what|all|everything|enough)\b/i,
+  /\bnothing\s+(more|else)\s+to\s+(add|say)\b/i,
+  /\bno\s+(quiero|deseo)\s+(compartir|contar|hablar|decir|responder)\b/i,
+  /\bprefiero\s+(no|que no)\b/i,
+  /\bes\s+(privado|personal)\b/i,
+];
+
+export type AnswerKind = 'write_it' | 'decline' | 'short' | 'full';
+
+/** What one message from the storyteller is. Kept apart on purpose:
+ *  - write_it: they want the guide to stop and write the story;
+ *  - decline: they will not say that one thing (skip, rather not, private, no);
+ *  - short: a willing answer in a few words ("couldn't find care"), under 12
+ *    words and not a decline, which earns an easier follow-up, never a close;
+ *  - full: anything longer.
+ *  A short answer is never a decline and a decline is never a short answer. */
+export function classifyAnswer(text: string): AnswerKind {
+  const t = text.trim();
+  if (isRatherNotSay(t)) return 'decline';
+  const n = t.split(/\s+/).filter(Boolean).length;
+  if (WRITE_IT_PATTERNS.some((re) => re.test(t))) return 'write_it';
+  // A long message that happens to contain "rather not" is mostly an answer.
+  if (n <= 25 && DECLINE_PATTERNS.some((re) => re.test(t))) return 'decline';
+  return n < 12 ? 'short' : 'full';
+}
+
+type Msgs = ReadonlyArray<{ role: string; content: string }>;
+
+/** The classes of the storyteller's messages, oldest first. */
+export function answerKinds(messages: Msgs): AnswerKind[] {
+  return messages.filter((m) => m.role === 'user').map((m) => classifyAnswer(m.content));
+}
+
+/** True when the storyteller has asked the guide to just write it, or has
+ *  declined twice in a row. One decline is only a skipped question. */
+export function storyTellerDeclined(messages: Msgs): boolean {
+  const kinds = answerKinds(messages);
+  if (kinds.includes('write_it')) return true;
+  // Declining before the guide has asked anything is declining to share a
+  // personal moment at all. They are still on topic; the guide asks for the
+  // ask once and closes.
+  if (kinds[0] === 'decline') return true;
+  return kinds.some((k, i) => k === 'decline' && kinds[i + 1] === 'decline');
+}
+
+/** True when the most recent message is what made them count as declined. */
+export function storyTellerJustDeclined(messages: Msgs): boolean {
+  const kinds = answerKinds(messages);
+  const last = kinds[kinds.length - 1];
+  if (last === 'write_it') return true;
+  if (last === 'decline' && kinds.length === 1) return true;
+  return last === 'decline' && kinds[kinds.length - 2] === 'decline';
+}
+
+/** The guide's questions that drew a decline, verbatim. The decline answers
+ *  the question the guide asked just before it. */
+export function declinedQuestions(messages: Msgs): string[] {
+  const out: string[] = [];
+  messages.forEach((m, i) => {
+    if (m.role !== 'user' || classifyAnswer(m.content) !== 'decline') return;
+    const prev = messages[i - 1];
+    if (prev && prev.role === 'assistant' && /[?？]/.test(prev.content)) out.push(prev.content.trim());
+  });
+  return out;
+}
+
+const ASK_QUESTION_RE = /decision-?makers?|lawmakers?|legislators?|officials?|policy ?makers?|tomadores? de decisiones|legisladores|funcionarios/i;
+
+/** True when they declined the question that asked what they want done. */
+export function askDeclined(messages: Msgs): boolean {
+  return declinedQuestions(messages).some((q) => ASK_QUESTION_RE.test(q));
+}
+
+/** Questions the guide gets after the greeting: 5, or 8 for someone whose
+ *  answers are still thin (under 70 of their own words) and who has not
+ *  declined. Counted by the server. */
+export const STORY_QUESTIONS_NORMAL = 5;
+export const STORY_QUESTIONS_THIN = 8;
+export function storyQuestionBudget(messages: Msgs): number {
+  return tellerWordCount(messages) < STORY_CLOSE_TELLER_WORDS && !storyTellerDeclined(messages) ? STORY_QUESTIONS_THIN : STORY_QUESTIONS_NORMAL;
+}
+
+/** Words needed before the compose button is enabled and the compose route
+ *  accepts the transcript. One rule, used by both. */
+export function storyMinWords(messages: ReadonlyArray<{ role: string; content: string }>): number {
+  return storyTellerDeclined(messages) ? STORY_MIN_TELLER_WORDS_DECLINED : STORY_MIN_TELLER_WORDS;
+}
 
 /** Words the storyteller actually wrote: every user turn except the
  *  "Rather not say" button text. */
@@ -282,4 +406,16 @@ export function tellerWordCount(messages: ReadonlyArray<{ role: string; content:
   return messages
     .filter((m) => m.role === 'user' && !isRatherNotSay(m.content))
     .reduce((n, m) => n + m.content.split(/\s+/).filter(Boolean).length, 0);
+}
+
+const squash = (t: string) => t.replace(/\s+/g, ' ').trim().toLowerCase();
+const stripQuotes = (t: string) => t.replace(/^["\u201c\u201d'\s]+|["\u201c\u201d'\s]+$/g, '');
+
+/** The pull quote may go to the organization only if it is word for word a
+ *  piece of the final story they approved, or of what they wrote in the
+ *  interview. Anything else is dropped, so nothing is sent that is not theirs. */
+export function pullQuoteOk(quote: string, body: string, tellerMessages: ReadonlyArray<string>): boolean {
+  const q = squash(stripQuotes(quote));
+  if (!q) return false;
+  return squash(body).includes(q) || tellerMessages.some((m) => squash(m).includes(q));
 }

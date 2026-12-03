@@ -12,7 +12,7 @@
  */
 import { addedFrequencyWords } from './message-quality';
 
-export type DraftProblemCode = 'numbers' | 'too_long' | 'too_short' | 'dashes' | 'frequency' | 'gender' | 'names';
+export type DraftProblemCode = 'numbers' | 'too_long' | 'too_short' | 'dashes' | 'frequency' | 'gender' | 'names' | 'copied';
 
 export interface DraftProblem {
   code: DraftProblemCode;
@@ -27,6 +27,24 @@ export interface DraftCheckOptions {
    *  (the organization's name, the campaign headline). */
   allow?: string[];
 }
+
+const sixGrams = (text: string): string[] => {
+  const w = text.toLowerCase().replace(/[^\p{L}\p{N}$\s]/gu, ' ').split(/\s+/).filter(Boolean);
+  const out: string[] = [];
+  for (let i = 0; i + 6 <= w.length; i++) out.push(w.slice(i, i + 6).join(' '));
+  return out;
+};
+
+/** Share (0 to 1) of the draft's 6-word sequences that appear verbatim in the
+ *  storyteller's own words. A written story rewords; a pasted one does not. */
+export function verbatimShare(draft: string, tellerText: string): number {
+  const mine = sixGrams(draft);
+  if (!mine.length) return 0;
+  const theirs = new Set(sixGrams(tellerText));
+  return mine.filter((g) => theirs.has(g)).length / mine.length;
+}
+
+export const MAX_VERBATIM_SHARE = 0.25;
 
 const NUM = /\$?\d[\d,.]*/g;
 const norm = (n: string) => n.replace(/[,$]/g, '').replace(/\.$/, '');
@@ -141,6 +159,15 @@ export function newProperNouns(draft: string, source: string, allow: string[] = 
   return found;
 }
 
+const PEOPLE_WORDS = ['daughter', 'daughters', 'son', 'sons', 'boy', 'girl', 'husband', 'wife', 'hija', 'hijas', 'hijo', 'hijos', 'niña', 'niño', 'esposo', 'esposa'];
+
+/** Words about who a person is that the draft uses but the storyteller never
+ *  did: the guide or the writer must not decide a child is a daughter. */
+export function addedPeopleWords(draft: string, tellerText: string): string[] {
+  const has = (t: string, w: string) => new RegExp(`(^|[^\\p{L}])${w}([^\\p{L}]|$)`, 'iu').test(t);
+  return PEOPLE_WORDS.filter((w) => has(draft, w) && !has(tellerText, w));
+}
+
 export function draftProblemDetails(
   body: string,
   tellerText: string,
@@ -172,6 +199,16 @@ export function draftProblemDetails(
   if (family.length) {
     const detail = family.join(', ');
     problems.push({ code: 'gender', detail, message: `family words that do not match the storyteller: ${detail} (keep every person's gender and number exactly as given)` });
+  }
+  const share = verbatimShare(body, tellerText);
+  if (words >= 60 && share > MAX_VERBATIM_SHARE) {
+    const pct = String(Math.round(share * 100));
+    problems.push({ code: 'copied', detail: pct, message: `${pct}% of it is the storyteller's own sentences copied; reword every sentence in your own plain words (keep one or two short quoted phrases at most) without adding any fact` });
+  }
+  const people = addedPeopleWords(body, tellerText);
+  if (people.length && !family.length) {
+    const detail = people.join(', ');
+    problems.push({ code: 'gender', detail, message: `people words the storyteller never used: ${detail} (say "my child", "my partner" and so on until they said otherwise; never assume a gender or a relationship)` });
   }
   const names = newProperNouns(body, tellerText, opts.allow ?? []);
   if (names.length) {
@@ -230,9 +267,49 @@ export function draftWordFloor(tellerWords: number): number {
   return Math.min(400, Math.round(tellerWords * 0.6));
 }
 
-/** Length budget for a draft: about 2.5x the storyteller's own words, 120 to 700.
- *  (Was 1.5x / 40 to 600 after the 09-29 audit; Jared found the drafts too
- *  bare on 10-02, so the budget gives the story room to develop.) */
+/** Length cap for a draft: about 2x the storyteller's own words, 100 to 300.
+ *  The story is written, not pasted together, so it may run longer than the
+ *  chat answers, but thin material gives a short story and is never padded. */
 export function draftWordBudget(tellerWords: number): number {
-  return Math.min(700, Math.max(120, Math.round(tellerWords * 2.5)));
+  return Math.min(300, Math.max(100, Math.round(tellerWords * 2)));
+}
+
+const squash = (t: string) => t.replace(/\s+/g, ' ').trim();
+
+const sentencesOf = (t: string): string[] => squash(t).match(/[^.!?]+[.!?]+(?=\s|$)|[^.!?]+$/g)?.map((x) => x.trim()).filter(Boolean) ?? [];
+const nWords = (t: string) => t.split(' ').filter(Boolean).length;
+
+/** The pull quote, only if it is a word-for-word piece of ONE message the
+ *  storyteller wrote (one sentence, or two adjacent ones) and runs 6 to 40
+ *  words. Anything else is null: a quote that is not theirs must never be
+ *  shown as theirs. */
+export function validPullQuote(quote: unknown, tellerMessages: string | string[]): string | null {
+  if (typeof quote !== 'string') return null;
+  const q = squash(quote).replace(/^["“”']+|["“”']+$/g, '').trim();
+  const n = nWords(q);
+  if (n < 6 || n > 40) return null;
+  const msgs = Array.isArray(tellerMessages) ? tellerMessages : [tellerMessages];
+  return msgs.some((m) => squash(m).includes(q)) ? q : null;
+}
+
+const ASK_WORDS = /\b(want|need|should|must|fund|cap|help|please|quiero|necesit\w*|deber\w*|financ\w*)\b/i;
+
+/** When the model gives no usable quote, choose one in code from their own
+ *  messages: a sentence (or two adjacent) of 6 to 40 words, preferring the one
+ *  that states the ask, then the hardest fact (a number), then the longest. */
+export function pickPullQuote(tellerMessages: string[]): string | null {
+  const cands: { text: string; score: number }[] = [];
+  for (const m of tellerMessages) {
+    const ss = sentencesOf(m);
+    for (let i = 0; i < ss.length; i++) {
+      for (const text of [ss[i], ss[i + 1] ? `${ss[i]} ${ss[i + 1]}` : '']) {
+        if (!text) continue;
+        const n = nWords(text);
+        if (n < 6 || n > 40) continue;
+        cands.push({ text, score: (ASK_WORDS.test(text) ? 100 : 0) + (/\d|\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|forty|fifty|half)\b/i.test(text) ? 50 : 0) + Math.min(n, 30) - (text === ss[i + 1] ? 0 : 0) - (n > 30 ? 10 : 0) });
+      }
+    }
+  }
+  cands.sort((a, b) => b.score - a.score);
+  return cands[0]?.text ?? null;
 }
