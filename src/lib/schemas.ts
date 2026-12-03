@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { LETTER_BODY_MIN, LETTER_BODY_MAX } from '@/lib/letter-body';
 import { isPlaceholderUrl } from '@/lib/campaign-branding';
 
 // --- Shared sub-schemas ---
@@ -144,6 +145,9 @@ export const createCampaignSchema = z.object({
   bill_ref: z.string().max(60).optional(),
   bill_title: z.string().max(500).optional(),
   bill_url: z.string().max(1000).optional(),
+  // Sign-on letters: the one letter every signer puts their name to. Required
+  // for a sign-on action (superRefine), ignored for every other type.
+  letter_body: z.string().trim().max(LETTER_BODY_MAX).nullish(),
   // Storytelling fields
   story_prompt: z.string().max(2000).nullish(),
   usage_statement: z.string().max(3000).nullish(),
@@ -281,6 +285,15 @@ export const createCampaignSchema = z.object({
     }
     return;
   }
+  if (data.campaign_type === 'signon') {
+    // Supporters sign this text as written, so it has to exist. The issue area,
+    // the level and a position are not asked: nothing is sent to an office on
+    // a person's behalf, so none of them changes what the signer agrees to.
+    if (!data.letter_body || data.letter_body.length < LETTER_BODY_MIN) {
+      ctx.addIssue({ code: 'custom', path: ['letter_body'], message: 'Write the letter people will sign' });
+    }
+    return;
+  }
   if (data.campaign_type === 'storytelling') {
     if (!data.usage_tags || data.usage_tags.length < 1) {
       ctx.addIssue({ code: 'custom', path: ['usage_tags'], message: 'Select at least one way you’d like to use these stories' });
@@ -318,6 +331,8 @@ export const updateCampaignSchema = z
     // null clears the position (a campaign that takes none).
     direction: z.enum(['support', 'oppose']).nullish(),
     message_template: z.string().max(2000).nullish(),
+    // Sign-on letters only. It can be rewritten, never emptied.
+    letter_body: z.string().trim().min(LETTER_BODY_MIN).max(LETTER_BODY_MAX).optional(),
   talking_points_coverage: z.enum(['all', 'fit']).optional(),
     distribution_plan: z.string().min(10).max(1000).optional(),
     bill_level: z.enum(['federal', 'state']).nullish(),

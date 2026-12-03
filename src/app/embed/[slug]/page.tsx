@@ -5,6 +5,7 @@ import { createAdminClient } from '@/lib/supabase';
 import { CAMPAIGN_PAGE_COLUMNS } from '@/lib/campaign-columns';
 import { CampaignParticipate } from '@/components/campaign/CampaignParticipate';
 import { getCampaignTopic } from '@/lib/campaign-topic';
+import { SignOnChoice } from '@/components/campaign/SignOnChoice';
 import { StorytellerFlow } from '@/components/campaign/StorytellerFlow';
 import { EmbedAttribution } from '@/components/embed/EmbedAttribution';
 import { EmbedAutoHeight } from '@/components/embed/EmbedAutoHeight';
@@ -54,6 +55,7 @@ export default async function CampaignEmbedPage({ params }: PageProps) {
   // The organisation's branding as it is now, not as it was at creation.
   const campaign = (await withCurrentBranding(admin, data as Campaign)) as Campaign;
   const isStory = campaign.campaign_type === 'storytelling';
+  const isSignOn = campaign.campaign_type === 'signon';
   // A campaign made of actions shows the list of them; each opens in a new tab.
   const topicEmbed = isTopic(campaign.campaign_type) && !campaign.is_official;
   const openActions = topicEmbed ? await fetchOpenActions(admin, campaign.id) : [];
@@ -130,7 +132,7 @@ export default async function CampaignEmbedPage({ params }: PageProps) {
     campaign.bill_number = null;
   }
 
-  const count = topicEmbed ? 0 : isStory ? campaign.story_count : campaign.action_count;
+  const count = topicEmbed || isSignOn ? 0 : isStory ? campaign.story_count : campaign.action_count;
   const pg = campaignPageCopy(campaign.language);
 
   return (
@@ -208,6 +210,18 @@ export default async function CampaignEmbedPage({ params }: PageProps) {
               </>
             ) : isStory ? (
               <StorytellerFlow campaign={campaign} />
+            ) : isSignOn ? (
+              <>
+                {campaign.letter_body && (
+                  <div className="mb-4 pb-4 border-b border-rule dark:border-gray-700">
+                    <h2 className="text-base font-semibold text-gray-900 dark:text-white mb-2">{pg.readTheLetter}</h2>
+                    <div className="whitespace-pre-wrap text-sm text-gray-700 dark:text-gray-300 leading-relaxed">
+                      {campaign.letter_body}
+                    </div>
+                  </div>
+                )}
+                <SignOnChoice campaign={campaign} parentCampaign={parentCampaign} topic={topic} />
+              </>
             ) : (
               <CampaignParticipate campaign={campaign} parentCampaign={parentCampaign} topic={topic} />
             )}

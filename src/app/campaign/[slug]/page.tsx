@@ -547,6 +547,11 @@ export default async function CampaignPage({ params }: PageProps) {
                     {pg.personHasShared(storytellers)}
                   </span>
                 </>
+              ) : isSignOn ? (
+                <span className="text-sm text-purple-600 dark:text-purple-400">
+                  <span className="text-lg font-bold text-purple-700 dark:text-purple-300">{signatureCount}</span>
+                  {` ${pg.signaturesWord(signatureCount)}`}
+                </span>
               ) : topicPage ? (
                 <span className="text-sm text-purple-600 dark:text-purple-400">
                   <span className="text-lg font-bold text-purple-700 dark:text-purple-300">{participantCount}</span>
@@ -567,7 +572,7 @@ export default async function CampaignPage({ params }: PageProps) {
           {/* Progress bar toward next milestone */}
           {(() => {
             // The line under the bar counts people, so the bar does too.
-            const count = figures.progress;
+            const count = isSignOn ? signatureCount : figures.progress;
             const milestones = [10, 25, 50, 100, 250, 500, 1000];
             const next = milestones.find(m => m > count) ?? milestones[milestones.length - 1];
             const pct = Math.min((count / next) * 100, 100);
@@ -577,7 +582,7 @@ export default async function CampaignPage({ params }: PageProps) {
                   <div className="h-2 rounded-full bg-purple-600 dark:bg-purple-400 transition-all" style={{ width: `${pct}%` }} />
                 </div>
                 <p className="text-xs text-purple-500 dark:text-purple-400 mt-1 text-right">
-                  {isStory ? pg.progressStories(count) : topicPage ? pg.progressPeople(count) : pg.progressLetters(count)}
+                  {isStory ? pg.progressStories(count) : isSignOn ? pg.progressSignatures(count) : topicPage ? pg.progressPeople(count) : pg.progressLetters(count)}
                 </p>
               </div>
             );

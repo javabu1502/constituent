@@ -36,13 +36,20 @@ export default async function EditCampaignPage({
   }
   // A letter step carries structure (parent, goal, committee) that isn't
   // editable: recreate the step if it needs different targeting. A story
-  // action has none of that and is edited like any story campaign.
-  if (campaign.parent_campaign_id && campaign.campaign_type !== 'storytelling') {
+  // action or a sign-on action has none of that and is edited like any other
+  // campaign of its kind.
+  if (campaign.parent_campaign_id && campaign.campaign_type !== 'storytelling' && campaign.campaign_type !== 'signon') {
     redirect('/dashboard');
   }
 
   const initial: CampaignEditInitial = {
-    campaignType: campaign.campaign_type === 'storytelling' ? 'storytelling' : campaign.campaign_type === 'topic' ? 'topic' : 'advocacy',
+    campaignType:
+      campaign.campaign_type === 'storytelling' ? 'storytelling'
+      : campaign.campaign_type === 'signon' ? 'signon'
+      : campaign.campaign_type === 'topic' ? 'topic'
+      : 'advocacy',
+    letterBody: campaign.letter_body ?? '',
+    isChild: !!campaign.parent_campaign_id,
     language: campaign.language === 'es' ? 'es' : 'en',
     headline: campaign.headline ?? '',
     description: campaign.description ?? '',

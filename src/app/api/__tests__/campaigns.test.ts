@@ -162,6 +162,7 @@ describe('POST /api/campaigns: an action under a campaign', () => {
     creator_id: 'user-123', org_user_id: 'user-123', parent_campaign_id: null, campaign_type: 'advocacy', is_official: false,
     language: 'es', bill_level: 'federal', bill_state: null, bill_ref: 'HB 1', bill_title: 'A bill', bill_url: null,
     issue_area: 'Health', issue_subtopic: 'Child care', direction: 'support', message_template: null, slug: 'hb-1', headline: 'HB 1', org_name: 'Org',
+    target_level: 'federal',
   };
   const storyChild = {
     campaign_type: 'storytelling',
@@ -252,10 +253,83 @@ describe('POST /api/campaigns: an action under a campaign', () => {
     expect((await post(storyChild)).status).toBe(403);
   });
 
-  it('does not take a sign-on letter as an action yet', async () => {
-    const res = await post({ ...storyChild, campaign_type: 'signon' });
-    expect(res.status).toBe(400);
+  const LETTER = 'Dear Chair Smith, we ask you to fund child care this session.';
+  const signonChild = {
+    campaign_type: 'signon',
+    headline: 'Sign the letter',
+    description: 'Add your name to our letter to the committee',
+    issue_area: '',
+    letter_body: LETTER,
+    parent_campaign_id: PARENT,
+    language: 'en',
+  };
+
+  it('accepts a sign-on letter under a letter campaign, with its letter and no stage goal', async () => {
+    const res = await post(signonChild);
+    expect(res.status).toBe(200);
+    expect(mockInsert.mock.calls[0][0]).toMatchObject({
+      campaign_type: 'signon', parent_campaign_id: PARENT, stage_goal: null, letter_body: LETTER, message_template: null, target_filter: null,
+    });
+  });
+
+  it('gives a sign-on action the bill, language, position and issue of its campaign', async () => {
+    await post(signonChild);
+    expect(mockInsert.mock.calls[0][0]).toMatchObject({
+      language: 'es', issue_area: 'Health', issue_subtopic: 'Child care', direction: 'support',
+      bill_level: 'federal', bill_ref: 'HB 1', target_level: 'federal',
+    });
+  });
+
+  it('lists a sign-on action by the chambers of its campaign', async () => {
+    mockParent.mockResolvedValue({ data: { ...parentRow, target_level: 'state' }, error: null });
+    await post({ ...signonChild, target_level: 'federal' });
+    expect(mockInsert.mock.calls[0][0]).toMatchObject({ target_level: 'state' });
+  });
+
+  it('refuses a sign-on action with no letter', async () => {
+    const { letter_body: _omit, ...noLetter } = signonChild;
+    void _omit;
+    expect((await post(noLetter)).status).toBe(400);
     expect(mockInsert).not.toHaveBeenCalled();
+  });
+
+  it('never sends the advance email for a sign-on action', async () => {
+    const res = await post({ ...signonChild, notify_supporters: true });
+    expect(res.status).toBe(200);
+    expect((await res.json()).supporter_notify).toBeNull();
+  });
+
+  it('rejects a sign-on action under an action', async () => {
+    mockParent.mockResolvedValue({ data: { ...parentRow, parent_campaign_id: 'grandparent' }, error: null });
+    expect((await post(signonChild)).status).toBe(400);
+    expect(mockInsert).not.toHaveBeenCalled();
+  });
+
+  it('rejects a sign-on action under an official weigh-in', async () => {
+    mockParent.mockResolvedValue({ data: { ...parentRow, is_official: true }, error: null });
+    expect((await post(signonChild)).status).toBe(400);
+    expect(mockInsert).not.toHaveBeenCalled();
+  });
+
+  it('rejects a sign-on letter as the parent of an action', async () => {
+    mockParent.mockResolvedValue({ data: { ...parentRow, campaign_type: 'signon' }, error: null });
+    expect((await post(signonChild)).status).toBe(400);
+  });
+
+  it('creates a sign-on letter at the top level with only a letter, a title and a description', async () => {
+    const { parent_campaign_id: _p, ...top } = signonChild;
+    void _p;
+    const res = await post({ ...top, target_level: 'state' });
+    expect(res.status).toBe(200);
+    expect(mockInsert.mock.calls[0][0]).toMatchObject({
+      campaign_type: 'signon', parent_campaign_id: null, stage_goal: null, letter_body: LETTER, target_level: 'state',
+      direction: null, issue_area: 'Other', visibility: 'unlisted',
+    });
+  });
+
+  it('stores no letter on any other kind of campaign', async () => {
+    await post({ ...validCampaign, parent_campaign_id: PARENT, stage_goal: 'custom', letter_body: LETTER });
+    expect(mockInsert.mock.calls[0][0]).toMatchObject({ letter_body: null });
   });
 });
 
@@ -319,6 +393,18 @@ describe('POST /api/campaigns: a campaign made of actions', () => {
     expect(res.status).toBe(200);
     expect(mockInsert.mock.calls[0][0]).toMatchObject({
       campaign_type: 'advocacy', parent_campaign_id: PARENT, language: 'es', direction: 'support',
+      bill_level: 'state', bill_state: 'NV', bill_ref: 'AB 156', issue_area: 'Other',
+    });
+  });
+
+  it('adds a sign-on letter under a topic and it inherits bill, language, position and issue', async () => {
+    const res = await post({
+      campaign_type: 'signon', headline: 'Sign the letter', description: 'Add your name to our letter to the committee',
+      letter_body: 'Dear Chair Smith, we ask you to fund child care this session.', issue_area: '', parent_campaign_id: PARENT, language: 'en',
+    });
+    expect(res.status).toBe(200);
+    expect(mockInsert.mock.calls[0][0]).toMatchObject({
+      campaign_type: 'signon', parent_campaign_id: PARENT, stage_goal: null, language: 'es', direction: 'support',
       bill_level: 'state', bill_state: 'NV', bill_ref: 'AB 156', issue_area: 'Other',
     });
   });

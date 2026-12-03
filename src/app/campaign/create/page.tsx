@@ -31,6 +31,16 @@ const COPY = {
       'See how many people took part and how many letters were sent.',
     ],
   },
+  signon: {
+    heading: 'Start a sign-on letter',
+    subtitle: 'Write one letter and let supporters put their name to it.',
+    what: 'Write a single letter. Supporters read it and add their name and address. You send it to each office with its signers attached.',
+    points: [
+      'Supporters open one link, read the letter and sign it.',
+      'Each office gets the letter with the names of its own constituents.',
+      'See how many people signed.',
+    ],
+  },
   storytelling: {
     heading: 'Start a Storytelling Campaign',
     subtitle: 'Collect personal stories from your supporters. Each person is guided step by step, and their story is saved to your campaign page.',
@@ -53,12 +63,19 @@ export default async function CreateCampaignPage({
 
   const { type, parent, parent_name } = await searchParams;
   const isStory = type === 'storytelling';
+  const isSignon = type === 'signon';
   // The first screen is the campaign, not the action: with no type and no
   // campaign to add to, this creates a new campaign.
   const isTopic = !type && !parent;
   // Adding a step to an existing campaign: say so, or people think they
   // lost their place and are starting a second, unrelated campaign.
-  const copy = parent && isStory
+  const copy = parent && isSignon
+    ? {
+        ...COPY.signon,
+        heading: parent_name ? `Add a sign-on letter to “${parent_name}”` : 'Add a sign-on letter to your campaign',
+        subtitle: 'Supporters sign the letter at its own link. The signatures are added to your campaign totals.',
+      }
+    : parent && isStory
     ? {
         ...COPY.storytelling,
         heading: parent_name ? `Add a story collection to “${parent_name}”` : 'Add a story collection to your campaign',
@@ -70,8 +87,8 @@ export default async function CreateCampaignPage({
         heading: parent_name ? `Add an action to “${parent_name}”` : 'Add an action to your campaign',
         subtitle: 'An action is one way to take part in your campaign. For example, an action can ask a committee to pass the bill. Each action has its own link and its own list of officials.',
       }
-    : isTopic ? COPY.topic : isStory ? COPY.storytelling : COPY.advocacy;
-  const createPath = `/campaign/create${isTopic ? '' : isStory ? '?type=storytelling' : '?type=advocacy'}`;
+    : isTopic ? COPY.topic : isSignon ? COPY.signon : isStory ? COPY.storytelling : COPY.advocacy;
+  const createPath = `/campaign/create${isTopic ? '' : isSignon ? '?type=signon' : isStory ? '?type=storytelling' : '?type=advocacy'}`;
 
   // Campaigns are run by advocacy organizations. Signed-in constituents get a
   // clear explanation + how to get an org account, not a mystery 403.
@@ -194,7 +211,7 @@ export default async function CreateCampaignPage({
       </div>
 
       <div className="bg-surface dark:bg-gray-800 rounded-2xl border border-rule dark:border-gray-700 p-6 sm:p-8">
-        <CampaignForm initialType={isTopic ? 'topic' : isStory ? 'storytelling' : 'advocacy'} parentBill={parentBill} />
+        <CampaignForm initialType={isTopic ? 'topic' : isSignon ? 'signon' : isStory ? 'storytelling' : 'advocacy'} parentBill={parentBill} />
       </div>
     </div>
   );

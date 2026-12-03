@@ -20,6 +20,7 @@ export function CampaignHubToolbar({
   stepCount,
   isStory,
   isStep,
+  canEditAction = false,
   showImpactReport = true,
   participantsCsv = false,
 }: {
@@ -29,6 +30,8 @@ export function CampaignHubToolbar({
   stepCount: number;
   isStory: boolean;
   isStep: boolean;
+  /** A sign-on action is edited on its own, like a story action. */
+  canEditAction?: boolean;
   showImpactReport?: boolean;
   participantsCsv?: boolean;
 }) {
@@ -51,7 +54,7 @@ export function CampaignHubToolbar({
         <QrCodeButton slug={slug} />
         {/* A letter step is edited through its campaign. A story action has
             no such structure, so it is edited on its own. */}
-        {(!isStep || isStory) && (
+        {(!isStep || isStory || canEditAction) && (
           <Link href={`/campaign/${slug}/edit`} className={SECONDARY}>
             Edit
           </Link>

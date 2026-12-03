@@ -14,6 +14,7 @@ import { US_STATES } from '@/lib/constants';
 import { detectBillReferences } from '@/lib/bills';
 import { MAX_EXTRA_RECIPIENTS, extraRecipientsPayload, validateExtraRecipients } from '@/lib/extra-recipients';
 import { billLevelAllowed as isBillLevelAllowed, billLevelAfterTargetChange } from '@/lib/campaign-targets';
+import { LETTER_BODY_MIN, LETTER_BODY_MAX } from '@/lib/letter-body';
 import { STORY_USAGE_OPTIONS } from '@/lib/story-usage';
 import { TargetPicker, type TargetMode, type TargetOfficial, type TargetParty } from '@/components/campaign/TargetPicker';
 import { SupporterEmailPreview } from '@/components/campaign/SupporterEmailPreview';
@@ -28,7 +29,11 @@ interface ResolvedBill {
 }
 
 export interface CampaignEditInitial {
-  campaignType: 'advocacy' | 'storytelling' | 'topic';
+  campaignType: 'advocacy' | 'storytelling' | 'signon' | 'topic';
+  /** Sign-on only: the letter people sign. */
+  letterBody?: string;
+  /** True for an action: the campaign owns its level, bill and position. */
+  isChild?: boolean;
   language?: 'en' | 'es';
   headline: string;
   description: string;
@@ -54,7 +59,7 @@ export function CampaignForm({
   edit,
   parentBill = null,
 }: {
-  initialType?: 'advocacy' | 'storytelling' | 'topic';
+  initialType?: 'advocacy' | 'storytelling' | 'signon' | 'topic';
   /** The campaign's bill, "AB 156, Title", shown when adding an action. */
   parentBill?: string | null;
   edit?: { slug: string; initial: CampaignEditInitial };
@@ -104,9 +109,13 @@ export function CampaignForm({
   // each type has its own track below. Advocacy campaigns are always public.
   // Fixed by the entry point. Prefer the server-provided prop (reliable on SSR);
   // fall back to the URL param so the component still works if used standalone.
-  const [campaignType] = useState<'advocacy' | 'storytelling' | 'topic'>(
-    edit?.initial.campaignType ?? initialType ?? (searchParams.get('type') === 'storytelling' ? 'storytelling' : searchParams.get('type') === 'topic' ? 'topic' : 'advocacy')
+  const [campaignType] = useState<'advocacy' | 'storytelling' | 'signon' | 'topic'>(
+    edit?.initial.campaignType ?? initialType ?? (searchParams.get('type') === 'storytelling' ? 'storytelling' : searchParams.get('type') === 'signon' ? 'signon' : searchParams.get('type') === 'topic' ? 'topic' : 'advocacy')
   );
+  // A sign-on letter: supporters sign one letter as written. The owner sends
+  // it to each office with its signers attached.
+  const isSignon = campaignType === 'signon';
+  const [letterBody, setLetterBody] = useState(edit?.initial.letterBody ?? '');
   // A campaign that holds actions: name, description, position, bill and
   // language. Everything about letters and stories belongs to its actions.
   const isTopic = campaignType === 'topic';
@@ -136,9 +145,13 @@ export function CampaignForm({
   // An action takes the campaign's bill, language, position and issue. The
   // form asks about none of them.
   const isAction = !!parentCampaignId && !edit;
+  // A sign-on action keeps its campaign's level and bill, new or edited.
+  const signonInherits = isSignon && (isAction || !!edit?.initial.isChild);
   const sectionTitles =
     isTopic
       ? ['The campaign']
+      : isSignon
+      ? [isAction ? 'What this action asks' : 'The campaign', 'The letter']
       : campaignType === 'storytelling'
       ? [isAction ? 'What this action asks' : 'The campaign', 'How stories are collected']
       : [isAction ? 'What this action asks' : 'What the campaign is about', 'Who gets the letters', 'What the letters say'];
@@ -177,7 +190,7 @@ export function CampaignForm({
 
   // Does this campaign reach Congress? Only then does the issue area carry a
   // Library of Congress topic through CWC; otherwise it is display only.
-  const needsLocTopic = isTopic ? billLevel === 'federal' : targetLevel === 'federal' || targetLevel === 'both' || billLevel === 'federal';
+  const needsLocTopic = isSignon ? false : isTopic ? billLevel === 'federal' : targetLevel === 'federal' || targetLevel === 'both' || billLevel === 'federal';
 
   // A campaign made of actions can link a bill at either level; its letter
   // actions pick who they write to.
@@ -260,6 +273,7 @@ export function CampaignForm({
       if (d.targetLevel) setTargetLevel(d.targetLevel);
       if (d.direction) setDirection(d.direction);
       if (d.messageTemplate) setMessageTemplate(d.messageTemplate);
+      if (d.letterBody) setLetterBody(d.letterBody);
       if (d.storyPrompt) setStoryPrompt(d.storyPrompt);
       if (d.usageStatement) setUsageStatement(d.usageStatement);
       if (Array.isArray(d.usageTags) && d.usageTags.length > 0) setUsageTags(d.usageTags);
@@ -277,14 +291,14 @@ export function CampaignForm({
     if (skipDraft || submitted) return;
     const timer = setTimeout(() => {
       const hasContent =
-        headline.trim() || description.trim() || messageTemplate.trim() || storyPrompt.trim();
+        headline.trim() || description.trim() || messageTemplate.trim() || storyPrompt.trim() || letterBody.trim();
       if (!hasContent) return;
       try {
         localStorage.setItem(
           draftKey,
           JSON.stringify({
             headline, description, issueArea, issueCategory, targetLevel, direction,
-            messageTemplate, storyPrompt, usageStatement, usageTags,
+            messageTemplate, letterBody, storyPrompt, usageStatement, usageTags,
             billLevel, billState, billQuery, resolvedBill,
           })
         );
@@ -295,7 +309,7 @@ export function CampaignForm({
     return () => clearTimeout(timer);
   }, [
     skipDraft, submitted, draftKey, headline, description, issueArea, issueCategory, targetLevel,
-    direction, messageTemplate, storyPrompt, usageStatement, usageTags,
+    direction, messageTemplate, letterBody, storyPrompt, usageStatement, usageTags,
     billLevel, billState, billQuery, resolvedBill,
   ]);
   const discardDraft = () => {
@@ -479,6 +493,13 @@ export function CampaignForm({
       if (!direction && (!parentCampaignId || needsOwnDirection)) {
         errs.direction = 'Choose whether this campaign asks people to support or oppose';
       }
+    } else if (isSignon) {
+      if (!signonInherits && billLevel && !billLevelAllowed(billLevel)) {
+        errs.targetLevel = targetLevel === 'federal' ? 'This letter goes to Congress, so it can only link a bill in Congress.' : 'This letter goes to state legislators, so it can only link a state bill.';
+      }
+      if (letterBody.trim().length < LETTER_BODY_MIN) {
+        errs.letterBody = 'Write the letter people will sign';
+      }
     } else if (campaignType === 'storytelling') {
       if (usageTags.length < 1) {
         errs.usageTags = 'Select at least one way you’d like to use these stories';
@@ -528,6 +549,15 @@ export function CampaignForm({
             ...sharedBody,
             ...(direction ? { direction } : {}),
             ...topicBill,
+          }
+        : isSignon
+        ? {
+            ...sharedBody,
+            letter_body: letterBody.trim(),
+            target_level: targetLevel,
+            ...(targetLevel === 'local' && localState ? { bill_state: localState } : {}),
+            ...topicBill,
+            ...(parentCampaignId ? { parent_campaign_id: parentCampaignId } : {}),
           }
         : campaignType === 'advocacy'
         ? {
@@ -592,6 +622,22 @@ export function CampaignForm({
             bill_ref: resolvedBill?.ref ?? null,
             bill_title: resolvedBill?.title ?? null,
             bill_url: resolvedBill?.url ?? null,
+          }
+        : isSignon
+        ? {
+            ...sharedBody,
+            letter_body: letterBody.trim(),
+            ...(signonInherits
+              ? {}
+              : {
+                  target_level: targetLevel,
+                  // Explicit nulls clear a previously linked bill.
+                  bill_level: resolvedBill?.level ?? null,
+                  bill_state: resolvedBill?.level === 'state' ? (resolvedBill.state ?? null) : (targetLevel === 'local' && localState ? localState : null),
+                  bill_ref: resolvedBill?.ref ?? null,
+                  bill_title: resolvedBill?.title ?? null,
+                  bill_url: resolvedBill?.url ?? null,
+                }),
           }
         : campaignType === 'advocacy'
         ? {
@@ -695,6 +741,16 @@ export function CampaignForm({
         <div className="p-4 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-700 rounded-xl">
           <p className="text-sm text-blue-800 dark:text-blue-300">
             <span className="font-semibold">Adding an action{parentName ? ` to “${parentName}”` : ''}.</span> Stories
+            collected here are added to the campaign&apos;s totals. It has its own link.
+          </p>
+        </div>
+      )}
+
+      {/* A sign-on action under a campaign */}
+      {parentCampaignId && isSignon && (
+        <div className="p-4 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-700 rounded-xl">
+          <p className="text-sm text-blue-800 dark:text-blue-300">
+            <span className="font-semibold">Adding an action{parentName ? ` to “${parentName}”` : ''}.</span> Signatures
             collected here are added to the campaign&apos;s totals. It has its own link.
           </p>
         </div>
@@ -830,6 +886,8 @@ export function CampaignForm({
           onChange={(e) => { setHeadline(e.target.value); clearFieldError('headline'); }}
           placeholder={isTopic
             ? 'e.g., Fund child care, or Pass AB 156'
+            : isSignon
+            ? 'e.g., Sign our letter to the Education Committee'
             : campaignType === 'storytelling'
             ? 'e.g., Tell your story: how housing costs hit your family'
             : isAction
@@ -852,6 +910,8 @@ export function CampaignForm({
           onChange={(e) => { setDescription(e.target.value); clearFieldError('description'); }}
           placeholder={isTopic
             ? 'Say what this campaign is about and what you hope to change.'
+            : isSignon
+            ? 'Say who the letter is for and why people are signing it.'
             : campaignType === 'storytelling'
             ? 'e.g., We’re collecting personal stories about how rising housing costs are affecting families in our community, to share with legislators and show why this issue matters.'
             : isAction
@@ -876,11 +936,11 @@ export function CampaignForm({
       {/* An action speaks its campaign's language, set when it is created. */}
       {!isAction && !isTopic && languageField}
 
-      {(campaignType === 'advocacy' || isTopic) && (
+      {(campaignType === 'advocacy' || isSignon || isTopic) && (
         <>
       {/* Issue Area (advocacy only — storytelling uses the story prompt for
           its topic; actions inherit the parent campaign's issue) */}
-      {!parentCampaignId && (!isTopic || billLevel === 'federal') && (
+      {!parentCampaignId && !isSignon && (!isTopic || billLevel === 'federal') && (
       <div data-field="issueArea">
         <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
           Topic{' '}
@@ -911,7 +971,7 @@ export function CampaignForm({
       {campaignType === 'advocacy' && <SectionHeading n={2} title={sectionTitles[1]} />}
 
       {/* Target Level. Hidden on a step, which inherits the parent's. */}
-      {!parentCampaignId && !isTopic && (
+      {!parentCampaignId && !isTopic && !signonInherits && (
       <div data-field="targetLevel">
         <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
           Target Representatives <span className="text-red-500">*</span>
@@ -971,12 +1031,12 @@ export function CampaignForm({
           creation) and on committee actions (the committee picker rules).
           In edit mode, say why the picker is missing so an org that targeted
           the wrong officials knows what its options are. */}
-      {edit && !isTopic && stageGoal !== 'committee' && (
+      {edit && !isTopic && !isSignon && stageGoal !== 'committee' && (
         <p className="text-xs text-gray-500 dark:text-gray-400">
           You can still change which level of government this campaign writes to. The list of specific officials or the party cannot be changed after launch. To write to different officials, add an action or create a new campaign.
         </p>
       )}
-      {!edit && !isTopic && stageGoal !== 'committee' && (
+      {!edit && !isTopic && !isSignon && stageGoal !== 'committee' && (
         <TargetPicker
           mode={targetMode}
           officials={targetOfficials}
@@ -1107,13 +1167,13 @@ export function CampaignForm({
           This action uses the campaign&apos;s bill: {parentBill}.
         </p>
       )}
-      {!isAction && (
+      {!isAction && !signonInherits && (
       <div>
         <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
           Bill <span className="text-gray-400 dark:text-gray-500 font-normal">(optional)</span>
         </label>
         <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">
-          Link a bill so each letter names it. Linking a bill also shows the bill&apos;s status on your campaign page.
+          {isSignon ? 'Link a bill to show its status on your campaign page.' : 'Link a bill so each letter names it. Linking a bill also shows the bill&apos;s status on your campaign page.'}
         </p>
 
         {suggestion && (
@@ -1249,7 +1309,7 @@ export function CampaignForm({
       {/* Direction — advocacy campaigns are one-way by design. Stages don't
           ask: a cosponsor push or a thank-you can't "oppose" its own
           initiative — the position carries over from the parent campaign. */}
-      {(needsOwnDirection || (!parentCampaignId && !isTopic)) && (
+      {(needsOwnDirection || (!parentCampaignId && !isTopic && !isSignon)) && (
       <div data-field="direction">
         <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
           What position is this campaign taking? <span className="text-red-500">*</span>
@@ -1282,7 +1342,7 @@ export function CampaignForm({
       </div>
       )}
 
-      {!isTopic && (
+      {campaignType === 'advocacy' && (
       <>
       {campaignType === 'advocacy' && <SectionHeading n={3} title={sectionTitles[2]} />}
 
@@ -1394,6 +1454,30 @@ export function CampaignForm({
         </>
       )}
       </>
+      )}
+
+      {isSignon && <SectionHeading n={2} title={sectionTitles[1]} />}
+
+      {/* The letter itself. Everything else about a sign-on is the campaign's. */}
+      {isSignon && (
+        <div data-field="letterBody">
+          <label htmlFor="campaign-letter" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+            The letter <span className="text-red-500">*</span>
+          </label>
+          <textarea
+            id="campaign-letter"
+            value={letterBody}
+            onChange={(e) => { setLetterBody(e.target.value); clearFieldError('letterBody'); }}
+            rows={12}
+            maxLength={LETTER_BODY_MAX}
+            placeholder="Dear Chair Smith,"
+            className="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-600 focus:border-transparent bg-surface dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500"
+          />
+          <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+            Supporters sign this letter as written. You send it to each office with its signers attached.
+          </p>
+          <FieldError field="letterBody" />
+        </div>
       )}
 
       {campaignType === 'storytelling' && <SectionHeading n={2} title={sectionTitles[1]} />}

@@ -85,6 +85,38 @@ describe('the create page', () => {
     expect(plain).toContain('Launch Campaign');
   });
 
+  it('adding a sign-on letter to a campaign asks for a title, a description and the letter', async () => {
+    tables.campaigns = [{ id: 'p', creator_id: 'org', org_user_id: 'org', bill_ref: 'AB 156', bill_title: 'A bill' }];
+    const html = await render({ type: 'signon', parent: 'p', parent_name: 'Fund child care', target: 'state' });
+    const plain = text(html);
+    expect(plain).toContain('Add a sign-on letter to “Fund child care”');
+    let at = -1;
+    for (const label of ['Action title', 'Description', 'The letter', 'Add This Action']) {
+      const i = plain.indexOf(label, at + 1);
+      expect(i, label).toBeGreaterThan(at);
+      at = i;
+    }
+    expect(plain).toContain('Supporters sign this letter as written. You send it to each office with its signers attached.');
+    expect(plain).toContain('AB 156, A bill');
+    for (const gone of ['Target Representatives', 'Talking points', 'Your request', 'Language', 'Bill (optional)', 'What position']) {
+      expect(plain).not.toContain(gone);
+    }
+  });
+
+  it('a direct link to a sign-on letter asks for the letter and who it goes to', async () => {
+    const plain = text(await render({ type: 'signon' }));
+    expect(plain).toContain('Start a sign-on letter');
+    let at = -1;
+    for (const label of ['Campaign Headline', 'Description', 'Language', 'Target Representatives', 'Bill', 'The letter', 'Launch Campaign']) {
+      const i = plain.indexOf(label, at + 1);
+      expect(i, label).toBeGreaterThan(at);
+      at = i;
+    }
+    for (const gone of ['Talking points', 'Your request', 'What position', 'Who gets the letters', 'Topic']) {
+      expect(plain).not.toContain(gone);
+    }
+  });
+
   it('a signed-out visitor sees what a campaign is and how to get an account', async () => {
     signedIn = false;
     const plain = text(await render());
