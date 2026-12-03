@@ -3,6 +3,7 @@ import {
   buildCountsIndex,
   classifyMessage,
   countableRows,
+  participationRows,
   distinctPeople,
   getCountsIndex,
   getInitiativeCounts,
@@ -347,6 +348,7 @@ function pagingDb(messages: MessageRow[], campaigns: Array<{ id: string; slug: s
         order: () => chain,
         range(from: number, to: number) {
           reads += 1;
+          if (table === 'campaign_actions') return Promise.resolve({ data: [], error: null });
           const cap = Math.min(to, from + 999);
           return Promise.resolve({ data: messages.slice(from, cap + 1), error: null });
         },
@@ -385,5 +387,70 @@ describe('getInitiativeCounts', () => {
   it('throws, rather than returning zero, when a read fails', async () => {
     const broken = { from: () => { throw new Error('db down'); } } as never;
     await expect(getInitiativeCounts(broken, 'x')).rejects.toThrow();
+  });
+});
+
+describe('recorded participations make people, never letters', () => {
+  const links = [{ id: 'p', slug: 'real' }, { id: 'c1', slug: 'step', parent_campaign_id: 'p' }];
+  const act = (email: string | null, extra: Record<string, unknown> = {}) => ({
+    id: `a${Math.random()}`,
+    campaign_id: 'p',
+    participant_email: email,
+    participant_name: email ? `Name ${email}` : null,
+    participant_city: 'Reno',
+    participant_state: 'NV',
+    created_at: '2026-11-01T00:00:00Z',
+    ...extra,
+  });
+  const index = (rows: MessageRow[], actions: ReturnType<typeof act>[]) => buildCountsIndex(links, rows, actions);
+
+  it('counts a person who only has a recorded participation', () => {
+    const s = index([], [act('only@x.org')]).initiative('p');
+    expect(s.participants).toBe(1);
+    expect(s.messages).toBe(0);
+    expect(s.calls + s.copiedOrFormOpened + s.notDelivered).toBe(0);
+  });
+
+  it('counts a person in both sources once', () => {
+    const s = index([row('cwc_delivered', { advocate_email: 'both@x.org' })], [act('both@x.org')]).initiative('p');
+    expect(s.participants).toBe(1);
+    expect(s.messages).toBe(1);
+  });
+
+  it('treats the same email in a different case, with spaces, as one person', () => {
+    const s = index([row('email_opened', { advocate_email: 'Ann@X.org' })], [act(' ann@x.ORG '), act('ANN@x.org')]).initiative('p');
+    expect(s.participants).toBe(1);
+  });
+
+  it('leaves out a participation from our own address or a test name', () => {
+    const s = index([], [act(OPERATOR_EMAILS[0]), act('t@x.org', { participant_name: 'Canary' }), act('real@x.org')]).initiative('p');
+    expect(s.participants).toBe(1);
+  });
+
+  it('keeps a demo campaign participation', () => {
+    const rows = participationRows([act(OPERATOR_EMAILS[0], { campaign_id: 'd' })], [{ id: 'd', slug: 'demo-x' }]);
+    expect(rows).toHaveLength(1);
+  });
+
+  it('counts a draft as no letter and no person, but a participation as a person', () => {
+    const s = index([row('drafted', { advocate_email: 'd@x.org' })], [act('d@x.org')]).initiative('p');
+    expect(s.messages).toBe(0);
+    expect(s.participants).toBe(1);
+  });
+
+  it('counts a person once across steps and a person with no email once per name and place', () => {
+    const s = index([], [
+      act('x@x.org'),
+      act('x@x.org', { campaign_id: 'c1' }),
+      act(null, { participant_name: 'No Mail', id: 'n1' }),
+      act(null, { participant_name: 'no mail', id: 'n2' }),
+    ]).initiative('p');
+    expect(s.participants).toBe(2);
+  });
+
+  it('adds states and the portfolio the same way', () => {
+    const idx = index([], [act('s@x.org')]);
+    expect(idx.portfolio.participants).toBe(1);
+    expect(idx.initiative('p').states).toEqual([{ state: 'NV', people: 1 }]);
   });
 });

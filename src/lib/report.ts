@@ -13,6 +13,7 @@ import { getCachedInsights, type CampaignInsights } from '@/lib/insights';
 import { stageOrder } from '@/lib/stages';
 import {
   buildCountsIndex,
+  fetchActionRows,
   fetchMessageRows,
   peopleInWindow,
   personActivity,
@@ -359,9 +360,11 @@ export async function buildCampaignReport(campaign: CampaignRow, nowMs: number):
   ];
   const campaignIds = links.map((l) => l.id);
 
-  const [messageRows, storyRows, { data: socialPosts }, insightsRes] = await Promise.all([
+  const [messageRows, actionRows, storyRows, { data: socialPosts }, insightsRes] = await Promise.all([
     // Every row, a page at a time. A single select stops at 1,000 rows.
     fetchMessageRows(admin, campaignIds),
+    // Recorded participations also make people (see campaign-counts.ts).
+    fetchActionRows(admin, campaignIds),
     isStorytelling
       ? fetchAllRows<StoryRow>((from, to) =>
           admin
@@ -377,12 +380,12 @@ export async function buildCampaignReport(campaign: CampaignRow, nowMs: number):
     getCachedInsights(campaign.id, isStorytelling ? 'stories' : 'messages'),
   ]);
   // A funder report with the letters left out is worse than no report.
-  if (!messageRows) throw new Error('Could not read the letters for this report.');
+  if (!messageRows || !actionRows) throw new Error('Could not read the letters for this report.');
   if (isStorytelling && !storyRows) throw new Error('Could not read the stories for this report.');
 
   // One index over the initiative: the same rows, the same definitions as
   // the dashboard, the campaign page and the all-campaign report.
-  const index = buildCountsIndex(links, messageRows);
+  const index = buildCountsIndex(links, messageRows, actionRows);
   const counted = index.initiativeRows(campaign.id);
 
   // Stage roll-up (parent campaigns only): each child stage with its own

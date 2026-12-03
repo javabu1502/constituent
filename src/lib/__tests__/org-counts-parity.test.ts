@@ -50,8 +50,14 @@ beforeEach(() => {
     { id: 's1', slug: 'hb-1-committee', headline: 'Committee', stage_goal: 'committee', parent_campaign_id: 'p', creator_id: 'org', org_user_id: 'org', campaign_type: 'advocacy', created_at: '2026-10-05T00:00:00Z', action_count: 999 },
     { id: 's2', slug: 'hb-1-floor', headline: 'Floor', stage_goal: 'floor', parent_campaign_id: 'p', creator_id: 'org', org_user_id: 'org', campaign_type: 'advocacy', created_at: '2026-10-10T00:00:00Z', action_count: 999 },
   ];
-  // Visit rows that the old screens counted. They must not matter any more.
-  tables.campaign_actions = Array.from({ length: 50 }, (_, i) => ({ id: `a${i}`, campaign_id: 'p', participant_email: `v${i}@x.org`, created_at: '2026-11-01T00:00:00Z' }));
+  // Recorded participations. Ann is also in messages (once, in a different
+  // case), Zed took part and left no message row, and the last two are our own.
+  tables.campaign_actions = [
+    { id: 'a1', campaign_id: 'p', participant_email: 'ANN@x.org ', participant_name: 'Ann', created_at: '2026-11-01T00:00:00Z' },
+    { id: 'a2', campaign_id: 's1', participant_email: 'zed@x.org', participant_name: 'Zed', participant_state: 'NV', created_at: '2026-11-02T00:00:00Z' },
+    { id: 'a3', campaign_id: 'p', participant_email: 'jvbusker@gmail.com', participant_name: 'Me', created_at: '2026-11-02T00:00:00Z' },
+    { id: 'a4', campaign_id: 'p', participant_email: 'q@x.org', participant_name: 'Test Verification', created_at: '2026-11-02T00:00:00Z' },
+  ];
   tables.stories = [];
   tables.social_posts = [];
   tables.campaign_notes = [];
@@ -81,8 +87,8 @@ beforeEach(() => {
 });
 
 // Letters: ann(p), bob, cy, ann(s1), gil = 5. Calls 1. Copy or form 2.
-// People: ann, bob, cy, dee, eve, fay, gil = 7. Failed: 1.
-const EXPECTED = { people: 7, letters: 5, delivered: 2, inFlight: 2, selfSent: 1, calls: 1, copiedOrFormOpened: 2, notDelivered: 1, officials: 2 };
+// People: ann, bob, cy, dee, eve, fay, gil = 7, plus zed, who has a recorded participation and no message = 8. Failed: 1.
+const EXPECTED = { people: 8, letters: 5, delivered: 2, inFlight: 2, selfSent: 1, calls: 1, copiedOrFormOpened: 2, notDelivered: 1, officials: 2 };
 
 describe('the same campaign on every organization screen', () => {
   const links = () =>
@@ -163,18 +169,17 @@ describe('the same campaign on every organization screen', () => {
     const { CampaignStages } = await import('@/components/campaign/CampaignStages');
     const report = await buildCampaignReport((tables.campaigns as Row[])[0] as never, NOW);
     const byGoal = Object.fromEntries((report.stages ?? []).map((s) => [s.slug, s]));
-    // Step 1: ann (letter), eve (copy), fay (form) -> 3 people, 1 letter. Step 2: gil -> 1 person, 1 letter.
-    expect(byGoal['hb-1-committee']).toMatchObject({ constituents: 3, messages: 1 });
+    // Step 1: ann (letter), eve (copy), fay (form), zed (participation only) -> 4 people, 1 letter. Step 2: gil -> 1 person, 1 letter.
+    expect(byGoal['hb-1-committee']).toMatchObject({ constituents: 4, messages: 1 });
     expect(byGoal['hb-1-floor']).toMatchObject({ constituents: 1, messages: 1 });
 
     const el = await CampaignStages({ campaign: { id: 'p', slug: 'hb-1', headline: 'HB 1', parent_campaign_id: null } });
     const html = renderToStaticMarkup(el as never).replace(/<!-- -->/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-    expect(html).toContain('3 people took part');
+    expect(html).toContain('4 people took part');
     expect(html).toContain('1 letter sent');
     expect(html).toContain('1 person took part');
-    // The 50 visit rows and the 999 stored counter appear nowhere.
+    // The stored counter appears nowhere.
     expect(html).not.toContain('999');
-    expect(html).not.toContain('50 ');
   });
 
   it('all-campaign report', async () => {

@@ -44,6 +44,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const raw = await fetchMessageRows(admin, links.map((l) => l.id));
   if (!raw) return NextResponse.json({ error: 'Could not read the letters' }, { status: 500 });
   const messages = buildCountsIndex(links, raw).initiativeRows(campaign.id as string)
+    .filter((m) => m.bucket !== 'participation')
     .sort((a, b) => String(b.created_at ?? '').localeCompare(String(a.created_at ?? '')));
 
   const sp = request.nextUrl.searchParams;

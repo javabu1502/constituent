@@ -9,6 +9,10 @@
  * Usage: npx tsx scripts/compare-org-counts.ts
  * Needs NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SECRET_KEY (read from .env.local).
  *
+ * NEW people = distinct people with a counted message row (letter, call, copy, form
+ * open) OR a recorded participation, by lowercased email. OLD people = distinct
+ * campaign_actions emails.
+ *
  * Columns per top-level campaign (steps rolled in):
  *   slug | letters OLD -> NEW | people OLD -> NEW | NEW breakdown
  * NEW breakdown: delivered, in flight, own email, calls, copy/form, failed,
@@ -20,9 +24,12 @@ import { createAdminClient } from '../src/lib/supabase';
 import {
   classifyMessage,
   countableRows,
+  participationRows,
   distinctPeople,
   MESSAGE_COLUMNS,
+  ACTION_COLUMNS,
   summarizeRows,
+  type ActionRow,
   type CountedRow,
   type MessageRow,
 } from '../src/lib/campaign-counts';
@@ -73,7 +80,7 @@ async function section(title: string, db: ReturnType<typeof createAdminClient>, 
   }
   const allIds = scope.map((c) => c.id);
   const messages: MessageRow[] = [];
-  const actions: Array<{ campaign_id: string; participant_email: string | null }> = [];
+  const actions: ActionRow[] = [];
   // Slices of 100 so a long IN list stays a valid URL.
   for (let i = 0; i < allIds.length; i += 100) {
     const slice = allIds.slice(i, i + 100);
@@ -84,17 +91,17 @@ async function section(title: string, db: ReturnType<typeof createAdminClient>, 
       )),
     );
     actions.push(
-      ...(await all<{ campaign_id: string; participant_email: string | null }>(
+      ...(await all<ActionRow>(
         (from, to) =>
-          db.from('campaign_actions').select('campaign_id, participant_email').in('campaign_id', slice).order('id').range(from, to),
+          db.from('campaign_actions').select(ACTION_COLUMNS).in('campaign_id', slice).order('id').range(from, to),
         'campaign_actions',
       )),
     );
   }
   const msgsBy = new Map<string, MessageRow[]>();
   for (const m of messages) msgsBy.set(m.campaign_id, [...(msgsBy.get(m.campaign_id) ?? []), m]);
-  const actsBy = new Map<string, Array<string | null>>();
-  for (const a of actions) actsBy.set(a.campaign_id, [...(actsBy.get(a.campaign_id) ?? []), a.participant_email]);
+  const actsBy = new Map<string, ActionRow[]>();
+  for (const a of actions) actsBy.set(a.campaign_id, [...(actsBy.get(a.campaign_id) ?? []), a]);
 
   const links = scope.map((c) => ({ id: c.id, slug: c.slug, parent_campaign_id: c.parent_campaign_id }));
   const byOrg = new Map<string, Camp[]>();
@@ -115,8 +122,10 @@ async function section(title: string, db: ReturnType<typeof createAdminClient>, 
     for (const c of camps.sort((a, b) => a.slug.localeCompare(b.slug))) {
       const ids2 = [c.id, ...(childrenOf.get(c.id) ?? [])];
       const raw = ids2.flatMap((id) => msgsBy.get(id) ?? []);
-      const emails = ids2.flatMap((id) => actsBy.get(id) ?? []);
-      const counted = countableRows(raw, links);
+      const acts = ids2.flatMap((id) => actsBy.get(id) ?? []);
+      const emails = acts.map((a) => a.participant_email ?? null);
+      // NEW people: counted message rows plus recorded participations, once each.
+      const counted = [...countableRows(raw, links), ...participationRows(acts, links)];
       const sum = summarizeRows(counted);
       const oldLettersHere = raw.filter((m) => oldIsSent(m.delivery_status)).length;
       const oldPeopleHere = distinctPeople(emails);

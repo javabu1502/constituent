@@ -428,7 +428,8 @@ export default async function CampaignAnalyticsPage({ params }: PageProps) {
     // Individual rows for the browser + CSV export ("dig deeper"): the same
     // counted rows as above, so no drafts and no test sends. Letters, calls,
     // copies and failed deliveries each carry their own plain status.
-    messages: [...counted]
+    messages: counted
+      .filter((m) => m.bucket !== 'participation')
       .sort((a, b) => String(b.created_at ?? '').localeCompare(String(a.created_at ?? '')))
       .map((m) => ({
       created_at: m.created_at as string,

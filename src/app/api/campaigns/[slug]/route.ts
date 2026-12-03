@@ -6,7 +6,7 @@ import { updateCampaignSchema, parseBody } from '@/lib/schemas';
 import { profileLimiter, getClientIp } from '@/lib/rate-limit';
 import { sendAdminNotification } from '@/lib/resend';
 import { checkRedirectTarget } from '@/lib/redirect-target';
-import { buildCountsIndex, fetchMessageRows, initiativeLinks, personKey } from '@/lib/campaign-counts';
+import { buildCountsIndex, fetchActionRows, fetchMessageRows, initiativeLinks, personKey } from '@/lib/campaign-counts';
 
 function publicCampaign(campaign: Record<string, unknown>) {
   return {
@@ -106,10 +106,10 @@ export async function GET(
         .limit(50),
       initiativeLinks(admin, campaign.id),
     ]);
-    const rows = await fetchMessageRows(admin, links.map((l) => l.id));
+    const [rows, actionRows] = await Promise.all([fetchMessageRows(admin, links.map((l) => l.id)), fetchActionRows(admin, links.map((l) => l.id))]);
     // A read that failed is not a campaign nobody wrote to.
-    if (!rows) return NextResponse.json({ error: 'Counts unavailable' }, { status: 503 });
-    const index = buildCountsIndex(links, rows);
+    if (!rows || !actionRows) return NextResponse.json({ error: 'Counts unavailable' }, { status: 503 });
+    const index = buildCountsIndex(links, rows, actionRows);
     const counted = index.initiativeRows(campaign.id);
     const counts = index.initiative(campaign.id);
 
