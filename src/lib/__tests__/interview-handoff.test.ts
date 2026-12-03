@@ -103,6 +103,8 @@ import {
 } from '../story-interview-prompt';
 import {
   STORY_MIN_TELLER_WORDS,
+  classifyAnswer,
+  storyQuestionBudget,
   STORY_MIN_TELLER_WORDS_DECLINED,
   STORY_CLOSE_TELLER_WORDS,
   storyMinWords,
@@ -113,7 +115,7 @@ const words = (n: number) => Array.from({ length: n }, (_, i) => `w${i}`).join('
 const CLOSING = "I think we've got a strong story here. Press 'Turn this into my story' whenever you're ready, and you'll be able to edit and add to it.";
 
 describe('the story guide budget', () => {
-  const turns = (n: number, answer = words(20)) => {
+  const turns = (n: number, answer = words(80)) => {
     const out: { role: string; content: string }[] = [{ role: 'assistant', content: 'Greeting. What has your experience been?' }];
     for (let i = 0; i < n; i++) {
       out.push({ role: 'user', content: answer });
@@ -136,7 +138,7 @@ describe('the story guide budget', () => {
   });
 
   it('asks for more instead when the budget is spent but the button would be disabled', () => {
-    const reply = storyGuideServerReply({ language: 'en' }, turns(6, 'too expensive'));
+    const reply = storyGuideServerReply({ language: 'en' }, turns(9, 'too expensive'));
     expect(reply).not.toMatch(/Turn this into my story/);
     expect(reply).toMatch(/few more sentences/);
   });
@@ -160,7 +162,7 @@ describe('closing too early', () => {
   it('blocks the closing under 70 words with questions left', () => {
     const msgs = convo([30, 25]);
     expect(storyGuideClosedTooEarly(CLOSING, msgs)).toBe(true);
-    expect(storyGuideCheckedReply(CLOSING, msgs)).toMatch(/detail from that time/);
+    expect(storyGuideCheckedReply(CLOSING, msgs)).toMatch(/When did this happen/);
     expect(storyGuideCheckedReply('What happened that day?', msgs)).toBe('What happened that day?');
   });
 
@@ -191,31 +193,90 @@ describe('closing too early', () => {
 
 describe('the per-turn directive', () => {
   it('forbids closing under 70 words and names the four pieces in order', () => {
-    const d = storyTurnDirective(2, 40);
+    const d = storyTurnDirective({ userTurns: 2, tellerWords: 40 });
     expect(d).toMatch(/do not give the closing sentence/);
     expect(d).toMatch(/4 questions left/);
   });
 
   it('allows the closing at 70 words only when every piece is present', () => {
-    const d = storyTurnDirective(3, STORY_CLOSE_TELLER_WORDS);
+    const d = storyTurnDirective({ userTurns: 3, tellerWords: STORY_CLOSE_TELLER_WORDS });
     expect(d).toMatch(/all four pieces are present/);
     expect(d).toMatch(/exactly the closing sentence/);
   });
 
-  it('invites a little more once when the last answer was very short', () => {
-    expect(storyTurnDirective(2, 20, false, false, 6)).toMatch(/very short/);
-    expect(storyTurnDirective(2, 20, false, false, 30)).not.toMatch(/very short/);
+  it('gives a willing terse teller easier, narrower questions', () => {
+    expect(storyTurnDirective({ userTurns: 2, tellerWords: 20, lastKind: 'short' })).toMatch(/short but willing/);
+    expect(storyTurnDirective({ userTurns: 2, tellerWords: 20, lastKind: 'full' })).not.toMatch(/short but willing/);
   });
 
-  it('asks only for the missing ask, then closes, when they just declined', () => {
-    const d = storyTurnDirective(2, 20, true, true);
+  it('accepts a decline at once and moves to a different piece', () => {
+    const d = storyTurnDirective({ userTurns: 2, tellerWords: 20, lastKind: 'decline' });
+    expect(d).toMatch(/Never ask for that thing again/);
+    expect(d).toMatch(/different piece/);
+    expect(d).not.toMatch(/short but willing/);
+  });
+
+  it('asks only for the missing ask, then closes, when they just asked to write it', () => {
+    const d = storyTurnDirective({ userTurns: 2, tellerWords: 20, declined: true, justDeclined: true });
     expect(d).toMatch(/what they want a decision-maker/);
     expect(d).toMatch(/exactly the closing sentence/);
-    expect(storyTurnDirective(3, 20, true, false)).toMatch(/Ask nothing/);
+    expect(storyTurnDirective({ userTurns: 3, tellerWords: 20, declined: true })).toMatch(/Ask nothing/);
   });
 
-  it('closes with nothing left to ask when the budget is spent', () => {
-    expect(storyTurnDirective(STORY_GUIDE_MAX_QUESTIONS + 1, 10)).toMatch(/no questions left/);
+  it('counts the budget it is given, 8 for thin answers', () => {
+    expect(storyTurnDirective({ userTurns: 6, tellerWords: 30, budget: 8 })).toMatch(/3 questions left/);
+    expect(storyTurnDirective({ userTurns: 9, tellerWords: 30, budget: 8 })).toMatch(/no questions left/);
+    expect(storyTurnDirective({ userTurns: STORY_GUIDE_MAX_QUESTIONS + 1, tellerWords: 10, budget: 5 })).toMatch(/no questions left/);
+  });
+});
+
+describe('short answers and declines are different things', () => {
+  it('a short willing answer is never a decline', () => {
+    for (const t of ["couldn't find care", 'it was hard', 'yes', 'last March', 'no hubo cupos', 'a lot of waitlists']) expect(classifyAnswer(t)).toBe('short');
+  });
+  it('a decline is never a short answer (English)', () => {
+    for (const t of ['skip', 'No.', "I'd rather not say", "that's private", "I don't want to say", 'pass', 'Not comfortable sharing that', "I'd prefer to focus on the bigger picture", "I've said what I need to say"]) expect(classifyAnswer(t)).toBe('decline');
+  });
+  it('a decline is never a short answer (Spanish)', () => {
+    for (const t of ['prefiero no decirlo', 'no quiero compartir eso', 'es privado', 'paso', 'No gracias']) expect(classifyAnswer(t)).toBe('decline');
+  });
+  it('asking the guide to write it is its own kind', () => {
+    for (const t of ['just write it for me', 'Can you just write it?', 'escríbala usted']) expect(classifyAnswer(t)).toBe('write_it');
+  });
+  it('the Rather not say button is a decline', () => {
+    expect(classifyAnswer('I’d rather not say.')).toBe('decline');
+  });
+  it('a long answer that contains a refusal is still an answer', () => {
+    expect(classifyAnswer(words(30) + " I'd rather not say the rest")).toBe('full');
+  });
+});
+
+describe('the question budget', () => {
+  const msgs = (...users: string[]) => users.flatMap((u, i) => [...(i ? [{ role: 'assistant', content: 'Q?' }] : []), { role: 'user', content: u }]);
+  it('is 8 for thin answers and 5 once they have written 70 words', () => {
+    expect(storyQuestionBudget(msgs('couldn\'t find care', 'last March'))).toBe(8);
+    expect(storyQuestionBudget(msgs(words(80)))).toBe(5);
+  });
+  it('is 5 once they have declined', () => {
+    expect(storyQuestionBudget(msgs('Just write it'))).toBe(5);
+    expect(storyQuestionBudget(msgs('skip', 'no'))).toBe(5);
+  });
+  it('one decline is a skipped question, two in a row end the questions', () => {
+    expect(storyTellerDeclined(msgs('last March', 'skip'))).toBe(false);
+    expect(storyTellerDeclined(msgs('skip', 'last March', 'skip'))).toBe(false);
+    expect(storyTellerDeclined(msgs('skip', 'no'))).toBe(true);
+  });
+  it('lets the model answer through the eighth question for a terse teller and closes on the ninth', () => {
+    const turns = (n: number) => {
+      const out: { role: string; content: string }[] = [{ role: 'assistant', content: 'Greeting?' }];
+      for (let i = 0; i < n; i++) {
+        out.push({ role: 'user', content: 'couldn\'t find care' });
+        if (i < n - 1) out.push({ role: 'assistant', content: 'Q?' });
+      }
+      return out;
+    };
+    expect(storyGuideServerReply({ language: 'en' }, turns(8))).toBeNull();
+    expect(storyGuideServerReply({ language: 'en' }, turns(9))).toMatch(/not enough here yet/);
   });
 });
 

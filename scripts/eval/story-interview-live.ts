@@ -13,7 +13,9 @@
  */
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { buildStoryInterviewPrompt, storyGuideServerReply, storyGuideCheckedReply, storyGuideClosedTooEarly, STORY_RETRY_DIRECTIVE, STORY_GUIDE_MAX_QUESTIONS } from '../../src/lib/story-interview-prompt';
-import { deDash } from '../../src/lib/claude';
+import { deDash, extractJSON } from '../../src/lib/claude';
+import { STORY_COMPOSE_PROMPT } from '../../src/lib/story-interview-prompt';
+import { draftProblemDetails, draftWordBudget, verbatimShare, validPullQuote } from '../../src/lib/story-draft-check';
 import { storytellerCopy, tellerWordCount, storyMinWords } from '../../src/lib/copy/storyteller';
 
 // Same as callClaudeStreamFast in src/lib/claude-stream.ts and the route.
@@ -21,7 +23,16 @@ const GUIDE_MODEL = 'claude-haiku-4-5-20251001';
 const GUIDE_MAX_TOKENS = 300;
 
 const OUT_DIR = process.argv[2] ?? '/private/tmp/claude-501/-Users-jaredbusker/9f778453-36c0-43fd-bd0f-958de2825fad/scratchpad/story-live';
-const MAX_TURNS = STORY_GUIDE_MAX_QUESTIONS + 3;
+const MAX_TURNS = 11;
+
+function envVar(name: string): string | undefined {
+  if (process.env[name]) return process.env[name];
+  if (existsSync('.env.local')) {
+    const m = readFileSync('.env.local', 'utf8').match(new RegExp(`^${name}=(.*)$`, 'm'));
+    if (m && m[1].trim()) return m[1].trim().replace(/^["']|["']$/g, '');
+  }
+  return undefined;
+}
 
 function apiKey(): string {
   if (process.env.ANTHROPIC_API_KEY) return process.env.ANTHROPIC_API_KEY;
@@ -34,11 +45,11 @@ function apiKey(): string {
 
 type Msg = { role: 'user' | 'assistant'; content: string };
 
-async function claude(system: string, messages: Msg[], maxTokens: number): Promise<string> {
+async function claude(system: string, messages: Msg[], maxTokens: number, model = GUIDE_MODEL): Promise<string> {
   const res = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-api-key': apiKey(), 'anthropic-version': '2023-06-01' },
-    body: JSON.stringify({ model: GUIDE_MODEL, max_tokens: maxTokens, system, messages }),
+    body: JSON.stringify({ model, max_tokens: maxTokens, system, messages }),
   });
   if (!res.ok) throw new Error(`Anthropic ${res.status}: ${await res.text()}`);
   const json = (await res.json()) as { content: { type: string; text?: string }[] };
@@ -99,6 +110,12 @@ const personas: Persona[] = [
     play: `Eres una madre hispanohablante en Reno. Responde SIEMPRE en español, en 15 a 30 palabras, natural, usando solo estos datos: tu hija de tres años; la guardería cerró en marzo con una semana de aviso; llamaste a unos once lugares y todos tenían lista de espera de meses; faltaste cuatro días a tu trabajo de asistente dental y tu jefe te redujo las horas; tu hermana la cuidó seis semanas pero vive a cuarenta minutos; ahora paga $1,350 al mes por una guardería en casa, casi la mitad de tu sueldo, y recortaste el gasto de comida; quieres que los legisladores financien más cupos y limiten el costo. Revela solo lo que te pregunten.`,
   },
   {
+    name: '7-terse-and-declines-one',
+    language: 'en',
+    first: 'Day care closed on us.',
+    play: `You are a terse storyteller. Answer every question in 3 to 9 words, lower case is fine, using only these facts. Exception: if the guide asks about money, pay, costs, what you cut back on or how you got by financially, reply only with "That's private, I'd rather not say." and never answer that again. ${FACTS_EN}`,
+  },
+  {
     name: '6-declines-personal',
     language: 'en',
     first: 'I\'d rather not get into my own situation. Child care in this state is a mess though.',
@@ -112,6 +129,52 @@ function greeting(language: 'en' | 'es'): string {
 }
 
 const sourceTag = (s: 'model' | 'server') => (s === 'server' ? 'server' : 'model');
+
+// The route's compose model: callClaude uses CLAUDE_MODEL or sonnet-4-6.
+const COMPOSE_MODEL = () => envVar('CLAUDE_MODEL') || 'claude-sonnet-4-6';
+
+
+/** Same steps as the compose route: prompt, length note, model, retry on draft problems. */
+async function compose(messages: Msg[]): Promise<{ title: string; body: string; notes: string[]; summary: string; pullQuote: string | null } | null> {
+  const transcript = messages.map((m) => `${m.role === 'user' ? 'Storyteller' : 'Guide'}: ${m.content}`).join('\n\n');
+  const tellerText = messages.filter((m) => m.role === 'user').map((m) => m.content).join('\n');
+  const tellerWords = tellerWordCount(messages);
+  const maxWords = draftWordBudget(tellerWords);
+  const lengthNote = `\n\nThe storyteller wrote ${tellerWords} words in total. Write a complete short story of no more than ${maxWords} words. If their material is thin, write fewer words; never add anything to reach a length.`;
+  let json = null as { title?: string; body?: string; notes?: unknown; summary?: unknown; pull_quote?: unknown } | null;
+  let correction = '';
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const text = await claude(`${STORY_COMPOSE_PROMPT}${lengthNote}${correction ? `\n\n${correction}` : ''}`, [{ role: 'user', content: transcript }], 1600, COMPOSE_MODEL());
+    json = extractJSON(text) as typeof json;
+    if (!json || typeof json.body !== 'string' || json.body.trim().length < 20) break;
+    const problems = draftProblemDetails(json.body, tellerText, maxWords, null, {});
+    if (problems.length === 0 || attempt === 1) break;
+    correction = `YOUR PREVIOUS DRAFT HAD THESE PROBLEMS: ${problems.map((p) => p.message).join('; ')}. Rewrite it using only what the storyteller said, still as a written story.`;
+  }
+  if (!json || typeof json.body !== 'string') return null;
+  return { title: deDash(json.title ?? ''), body: deDash(json.body.trim()), notes: Array.isArray(json.notes) ? (json.notes as string[]) : [], summary: typeof json.summary === 'string' ? deDash(json.summary) : '', pullQuote: validPullQuote(json.pull_quote, tellerText) };
+}
+
+/** A strict second reader: every claim in the story that the teller's words do not support. */
+async function unsupportedClaims(story: string, messages: Msg[]): Promise<string[]> {
+  const tellerText = messages.filter((m) => m.role === 'user').map((m) => m.content).join('\n');
+  const system = `You are a strict fact checker. You get a STORY and the SOURCE, which is everything the storyteller said. List every factual claim in the story that the source does not state or plainly imply: events, people, places, numbers, dates, dollar amounts, diagnoses, outcomes, things other people said or did, feelings, durations, frequencies, and anything said to be still true now. Be precise and list only real problems: never list an item and then say it is acceptable, minor or borderline, and never list something the story omits. Restating or rewording what the source says is NOT a problem. Ordinary connective inference that a reasonable reader would take as said (a parent whose child's day care closed needed child care) is NOT a problem. Quote the offending phrase from the story. Respond with ONLY JSON: {"unsupported": ["quoted phrase: why", ...]} and an empty list if there are none.`;
+  const out = await claude(system, [{ role: 'user', content: `SOURCE:\n${tellerText}\n\nSTORY:\n${story}` }], 1000, COMPOSE_MODEL());
+  const json = extractJSON(out) as { unsupported?: unknown } | null;
+  return Array.isArray(json?.unsupported) ? (json!.unsupported as unknown[]).map(String) : ['(judge returned no JSON)'];
+}
+
+interface ReaderVerdict { placeable: boolean; policy_explicit: boolean; repeatable_specific: string; ends_on_ask: boolean; missing: string; usable: boolean }
+
+/** Three strict readers judge the FIRST draft as it stands. */
+async function readers(story: { title: string; summary: string; body: string }, language: string): Promise<Record<string, ReaderVerdict> | null> {
+  const system = `You are three readers judging a personal story that an advocacy organization collected for this campaign: "${campaign.headline}" (${campaign.story_prompt}). When the story is submitted under a name, the form also attaches the storyteller's city and state (Reno, NV), so a place does not have to be in the text; the role does. Judge the story as it stands, strictly, with no benefit of the doubt. Never count as missing an income figure, the name of a private person or facility, or a street address: those are off limits to ask for.
+Readers: "comms_lead" (an advocacy organization communications lead who will publish and pitch it), "staffer" (a legislative staffer deciding whether this is a real constituent and what they want), "reporter" (a local reporter deciding whether there is something to quote and check).
+For each reader answer: placeable (does the story say who is speaking, their role such as parent, provider, teacher or business owner), policy_explicit (is the connection to the campaign topic explicit in the storyteller's terms), repeatable_specific (quote the best specific a reader could repeat, such as a time frame, duration, count, cost or action; "none" if there is none), ends_on_ask (does the story end on what they want a decision-maker to understand or do), missing (the single thing one more question would have got that would help most; "nothing" if complete), usable (true only if placeable, policy_explicit, ends_on_ask are true and repeatable_specific is not "none").
+Respond with ONLY JSON: {"comms_lead": {...}, "staffer": {...}, "reporter": {...}}.`;
+  const out = await claude(system, [{ role: 'user', content: `TITLE: ${story.title}\nSUMMARY: ${story.summary}\n\nSTORY (${language}):\n${story.body}` }], 1200, COMPOSE_MODEL());
+  return extractJSON(out) as Record<string, ReaderVerdict> | null;
+}
 
 async function run(p: Persona): Promise<{ md: string; summary: string }> {
   const camp = { ...campaign, language: p.language };
@@ -177,8 +240,25 @@ async function run(p: Persona): Promise<{ md: string; summary: string }> {
   }
 
   const finalWords = tellerWordCount(messages);
-  lines.push('---', '', `Questions asked: ${questions}`, `Teller words at end: ${finalWords}`, `Closed: ${closedAtWords !== null ? `yes, at ${closedAtWords} words, by ${closedBy}` : closedBy}`, `Button enabled at end: ${finalWords >= storyMinWords(messages)}`, `Flags: ${flags.length ? flags.join('; ') : 'none'}`, '');
-  return { md: lines.join('\n'), summary: `${p.name}: ${questions} questions, ${finalWords} teller words, closed=${closedAtWords !== null ? `${closedBy}` : 'no'}${flags.length ? `, FLAGS ${flags.join('; ')}` : ''}` };
+  lines.push('---', '', `Questions asked: ${questions}`, `Teller words at end: ${finalWords}`, `Closed: ${closedAtWords !== null ? `yes, at ${closedAtWords} words, by ${closedBy}` : closedBy}`, `Button enabled at end: ${finalWords >= storyMinWords(messages)}`, `Flags: ${flags.length ? flags.join('; ') : 'none'}`, 'Guide questions:', ...messages.filter((m) => m.role === 'assistant').slice(1).filter((m) => /[?？]/.test(m.content)).map((m) => `- ${m.content}`), '');
+  // Compose, as the button would.
+  let composeLine = '';
+  if (finalWords >= storyMinWords(messages)) {
+    const story = await compose(messages);
+    if (story && story.body) {
+      const tellerText = messages.filter((m) => m.role === 'user').map((m) => m.content).join('\n');
+      const words = story.body.split(/\s+/).filter(Boolean).length;
+      const share = verbatimShare(story.body, tellerText);
+      const claims = await unsupportedClaims(story.body, messages);
+      const verdicts = await readers(story, p.language);
+      const isQuote = story.pullQuote ? tellerText.replace(/\s+/g, ' ').includes(story.pullQuote) : false;
+      const readerLines = verdicts ? Object.entries(verdicts).map(([k, v]) => `- ${k}: usable=${v.usable}; placeable=${v.placeable}; policy=${v.policy_explicit}; ends on ask=${v.ends_on_ask}; repeatable: ${v.repeatable_specific}; missing: ${v.missing}`) : ['- (readers returned no JSON)'];
+      const allUsable = !!verdicts && Object.values(verdicts).every((v) => v.usable);
+      lines.push('## Composed story', '', `**${story.title}**`, '', `Summary: ${story.summary}`, '', `Pull quote: ${story.pullQuote ? `"${story.pullQuote}" (verbatim substring: ${isQuote})` : 'null'}`, '', story.body, '', `Notes: ${story.notes.length ? story.notes.join(' | ') : 'none'}`, '', `Story words: ${words}`, `Verbatim 6-gram share: ${(share * 100).toFixed(0)}% (target under 25%)`, `Unsupported claims: ${claims.length ? '' : 'none'}`, ...claims.map((c) => `- ${c}`), '', 'Three readers (first draft as it stands):', ...readerLines, `Usable gate: ${p.name.startsWith('6') ? 'n/a (decliner), notes present: ' + (story.notes.length > 0) : allUsable ? 'PASS' : 'FAIL'}`, '');
+      composeLine = ` | story ${words} words, verbatim ${(share * 100).toFixed(0)}%, unsupported ${claims.length}${claims.length ? ': ' + claims.join(' // ') : ''}, quote ${story.pullQuote ? 'ok' : 'null'}, gate ${p.name.startsWith('6') ? 'n/a notes=' + story.notes.length : allUsable ? 'PASS' : 'FAIL: ' + Object.entries(verdicts ?? {}).filter(([, v]) => !v.usable).map(([k, v]) => `${k} missing ${v.missing}`).join('; ')}`;
+    } else composeLine = ' | compose returned no story';
+  }
+  return { md: lines.join('\n'), summary: `${p.name}: ${questions} questions, ${finalWords} teller words, closed=${closedAtWords !== null ? `${closedBy}` : 'no'}${flags.length ? `, FLAGS ${flags.join('; ')}` : ''}${composeLine}` };
 }
 
 async function main() {

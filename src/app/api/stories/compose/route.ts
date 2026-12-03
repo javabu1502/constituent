@@ -6,7 +6,7 @@ import { storyComposeSchema, parseBody } from '@/lib/schemas';
 import { chatLimiter, getClientIp } from '@/lib/rate-limit';
 import { enforceDailyQuota, resolveUsageIdentity } from '@/lib/usage-quota';
 import { verifyTurnstile } from '@/lib/turnstile';
-import { draftProblemDetails, draftWordBudget, draftWordFloor, tellerNotes, type DraftProblem } from '@/lib/story-draft-check';
+import { draftProblemDetails, draftWordBudget, validPullQuote, tellerNotes, type DraftProblem } from '@/lib/story-draft-check';
 import { detectLanguage } from '@/lib/language';
 import { isRatherNotSay, storyMinWords } from '@/lib/copy/storyteller';
 import { campaignSlugCandidates } from '@/lib/campaign-slug-redirects';
@@ -112,8 +112,11 @@ export async function POST(request: Request) {
   if (!isRevision && tellerWords < storyMinWords(messages)) {
     return NextResponse.json({ error: copy.needMore }, { status: 422 });
   }
-  const maxWords = Math.max(draftWordBudget(tellerWords), draftWordFloor(tellerWords) + 60);
-  const minWords = draftWordFloor(tellerWords);
+  // A written story, not their answers pasted together: no floor tied to how
+  // much they typed. Thin material gives a short story. The cap is 2x their
+  // words, 100 to 300.
+  const maxWords = draftWordBudget(tellerWords);
+  const minWords = null;
 
   try {
     // Revision mode: the storyteller has a draft and a plain-language edit
@@ -122,13 +125,14 @@ export async function POST(request: Request) {
       ? `INTERVIEW TRANSCRIPT (source of truth for facts):\n${transcript}\n\nCURRENT TITLE: ${currentTitle?.trim() || '(none)'}\n\nCURRENT DRAFT:\n${currentBody!.trim()}\n\nSTORYTELLER'S EDIT REQUEST: ${revisionNote!.trim()}`
       : transcript;
     const systemBase = isRevision ? STORY_REVISE_PROMPT : STORY_COMPOSE_PROMPT;
-    const lengthNote = isRevision ? '' : `\n\nThe storyteller wrote ${tellerWords} words. Write at least ${minWords} words and no more than ${maxWords}. Use what they said and add nothing to reach a length.`;
-    let json: { title?: string; body?: string; notes?: unknown } | null = null;
+    const lengthNote = isRevision ? '' : `\n\nThe storyteller wrote ${tellerWords} words in total. Write a complete short story of no more than ${maxWords} words. If their material is thin, write fewer words; never add anything to reach a length.`;
+    type Composed = { title?: string; body?: string; notes?: unknown; summary?: unknown; pull_quote?: unknown };
+    let json = null as Composed | null;
     let correction = '';
     let remaining: DraftProblem[] = [];
     for (let attempt = 0; attempt < 2; attempt++) {
       const text = await callClaude(`${systemBase}${lengthNote}${correction ? `\n\n${correction}` : ''}`, userContent, 1600);
-      json = extractJSON(text) as { title?: string; body?: string; notes?: unknown } | null;
+      json = extractJSON(text) as Composed | null;
       // An empty body is the composer saying the storyteller wrote nothing
       // about the campaign's topic. That is an answer, not a failure: an
       // off-topic rant used to come back as a memo titled "No usable story
@@ -137,10 +141,10 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: copy.offTopic }, { status: 422 });
       }
       if (!json || typeof json.body !== 'string' || json.body.trim().length < 20) break;
-      const problems = draftProblemDetails(json.body, tellerText, isRevision ? null : maxWords, isRevision ? null : minWords, { allow });
+      const problems = draftProblemDetails(json.body, tellerText, isRevision ? null : maxWords, null, { allow });
       remaining = problems;
       if (problems.length === 0 || attempt === 1) break;
-      correction = `YOUR PREVIOUS DRAFT HAD THESE PROBLEMS: ${problems.map((p) => p.message).join('; ')}. Rewrite it using only what the storyteller said.`;
+      correction = `YOUR PREVIOUS DRAFT HAD THESE PROBLEMS: ${problems.map((p) => p.message).join('; ')}. Rewrite it using only what the storyteller said, still as a written story.`;
     }
 
     if (!json || typeof json.body !== 'string' || json.body.trim().length < 20) {
@@ -164,6 +168,10 @@ export async function POST(request: Request) {
     return NextResponse.json({
       title: deDash((json.title || '').slice(0, 120)),
       body: deDash(json.body.trim().slice(0, 8000)),
+      // For the organization to paste into an email, and a line to quote. The
+      // quote is checked against their own words; the summary has no store yet.
+      summary: !isRevision && typeof json.summary === 'string' ? deDash(json.summary.trim()).slice(0, 500) : null,
+      pull_quote: isRevision ? null : validPullQuote(json.pull_quote, tellerText),
       notes,
     });
   } catch (err) {

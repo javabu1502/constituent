@@ -12,7 +12,7 @@
  */
 import { addedFrequencyWords } from './message-quality';
 
-export type DraftProblemCode = 'numbers' | 'too_long' | 'too_short' | 'dashes' | 'frequency' | 'gender' | 'names';
+export type DraftProblemCode = 'numbers' | 'too_long' | 'too_short' | 'dashes' | 'frequency' | 'gender' | 'names' | 'copied';
 
 export interface DraftProblem {
   code: DraftProblemCode;
@@ -27,6 +27,24 @@ export interface DraftCheckOptions {
    *  (the organization's name, the campaign headline). */
   allow?: string[];
 }
+
+const sixGrams = (text: string): string[] => {
+  const w = text.toLowerCase().replace(/[^\p{L}\p{N}$\s]/gu, ' ').split(/\s+/).filter(Boolean);
+  const out: string[] = [];
+  for (let i = 0; i + 6 <= w.length; i++) out.push(w.slice(i, i + 6).join(' '));
+  return out;
+};
+
+/** Share (0 to 1) of the draft's 6-word sequences that appear verbatim in the
+ *  storyteller's own words. A written story rewords; a pasted one does not. */
+export function verbatimShare(draft: string, tellerText: string): number {
+  const mine = sixGrams(draft);
+  if (!mine.length) return 0;
+  const theirs = new Set(sixGrams(tellerText));
+  return mine.filter((g) => theirs.has(g)).length / mine.length;
+}
+
+export const MAX_VERBATIM_SHARE = 0.25;
 
 const NUM = /\$?\d[\d,.]*/g;
 const norm = (n: string) => n.replace(/[,$]/g, '').replace(/\.$/, '');
@@ -173,6 +191,11 @@ export function draftProblemDetails(
     const detail = family.join(', ');
     problems.push({ code: 'gender', detail, message: `family words that do not match the storyteller: ${detail} (keep every person's gender and number exactly as given)` });
   }
+  const share = verbatimShare(body, tellerText);
+  if (words >= 60 && share > MAX_VERBATIM_SHARE) {
+    const pct = String(Math.round(share * 100));
+    problems.push({ code: 'copied', detail: pct, message: `${pct}% of it is the storyteller's own sentences copied; reword every sentence in your own plain words (keep one or two short quoted phrases at most) without adding any fact` });
+  }
   const names = newProperNouns(body, tellerText, opts.allow ?? []);
   if (names.length) {
     const detail = names.slice(0, 6).join(', ');
@@ -230,9 +253,22 @@ export function draftWordFloor(tellerWords: number): number {
   return Math.min(400, Math.round(tellerWords * 0.6));
 }
 
-/** Length budget for a draft: about 2.5x the storyteller's own words, 120 to 700.
- *  (Was 1.5x / 40 to 600 after the 09-29 audit; Jared found the drafts too
- *  bare on 10-02, so the budget gives the story room to develop.) */
+/** Length cap for a draft: about 2x the storyteller's own words, 100 to 300.
+ *  The story is written, not pasted together, so it may run longer than the
+ *  chat answers, but thin material gives a short story and is never padded. */
 export function draftWordBudget(tellerWords: number): number {
-  return Math.min(700, Math.max(120, Math.round(tellerWords * 2.5)));
+  return Math.min(300, Math.max(100, Math.round(tellerWords * 2)));
+}
+
+const squash = (t: string) => t.replace(/\s+/g, ' ').trim();
+
+/** The pull quote, only if it is a word-for-word piece of what the storyteller
+ *  wrote and runs 12 to 30 words. Anything else is null: a quote that is not
+ *  theirs must never be shown as theirs. */
+export function validPullQuote(quote: unknown, tellerText: string): string | null {
+  if (typeof quote !== 'string') return null;
+  const q = squash(quote).replace(/^["“”']+|["“”']+$/g, '').trim();
+  const n = q.split(' ').filter(Boolean).length;
+  if (n < 12 || n > 30) return null;
+  return squash(tellerText).includes(q) ? q : null;
 }

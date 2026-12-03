@@ -285,35 +285,81 @@ export const STORY_MIN_TELLER_WORDS_DECLINED = 15;
  *  (and all four pieces of a story are present). */
 export const STORY_CLOSE_TELLER_WORDS = 70;
 
-const DECLINE_PATTERNS: readonly RegExp[] = [
+const WRITE_IT_PATTERNS: readonly RegExp[] = [
   /\bjust\s+(write|draft|do)\b/i,
   /\bwrite\s+(it|this|the story)\s+(for me|up)\b/i,
   /\b(you|please)\s+(write|draft)\s+(it|this|the story)\b/i,
   /\b(can|could|will|would)\s+you\s+(just\s+)?(write|draft)\b/i,
-  /\bi('d| would)\s+rather\s+not\b/i,
-  /\bi\s+(don'?t|do not)\s+(want|wish)\s+to\s+(share|say|talk|tell|get into|go into)\b/i,
-  /\bi\s+(can'?t|cannot|won'?t|will not)\s+(share|say|talk about)\b/i,
-  /\bnot\s+comfortable\s+(sharing|saying|talking)\b/i,
-  /\bno\s+(quiero|deseo)\s+(compartir|contar|hablar|decir)\b/i,
-  /\bprefiero\s+no\b/i,
   /\b(escr[ií]ba(la|lo|me)|red[aá]ct(ela|elo|eme))\b/i,
   /\bs[oó]lo\s+(escr[ií]ba|redacte)\b/i,
 ];
 
-/** True when the storyteller has said, in their own words, that they would
- *  rather not say more or want the guide to just write it. Two taps of the
- *  "Rather not say" button count too: one is only a skipped question. */
-export function storyTellerDeclined(messages: ReadonlyArray<{ role: string; content: string }>): boolean {
-  const theirs = messages.filter((m) => m.role === 'user');
-  if (theirs.filter((m) => isRatherNotSay(m.content)).length >= 2) return true;
-  return theirs.some((m) => !isRatherNotSay(m.content) && DECLINE_PATTERNS.some((re) => re.test(m.content)));
+const DECLINE_PATTERNS: readonly RegExp[] = [
+  /^\W*(no|nope|pass|skip|skip (it|that|this)|next|not really|no thanks|no thank you)\W*$/i,
+  /^\W*(no|paso|saltar|siguiente|no gracias|prefiero no|mejor no)\W*$/i,
+  /\bi('d| would)\s+rather\s+not\b/i,
+  /\bi\s+prefer\s+not\s+to\b/i,
+  /\b(that'?s|it'?s|that is|it is)\s+(private|personal)\b/i,
+  /\bi\s+(don'?t|do not)\s+(want|wish)\s+to\s+(share|say|talk|tell|get into|go into|answer)\b/i,
+  /\bi\s+(can'?t|cannot|won'?t|will not)\s+(share|say|talk about)\b/i,
+  /\bnot\s+comfortable\s+(sharing|saying|talking)\b/i,
+  /\bi('d| would)\s+prefer\s+(not|to\s+(focus|stay|keep))\b/i,
+  /\b(i'?ve|i have)\s+said\s+(what|all|everything|enough)\b/i,
+  /\bnothing\s+(more|else)\s+to\s+(add|say)\b/i,
+  /\bno\s+(quiero|deseo)\s+(compartir|contar|hablar|decir|responder)\b/i,
+  /\bprefiero\s+(no|que no)\b/i,
+  /\bes\s+(privado|personal)\b/i,
+];
+
+export type AnswerKind = 'write_it' | 'decline' | 'short' | 'full';
+
+/** What one message from the storyteller is. Kept apart on purpose:
+ *  - write_it: they want the guide to stop and write the story;
+ *  - decline: they will not say that one thing (skip, rather not, private, no);
+ *  - short: a willing answer in a few words ("couldn't find care"), under 12
+ *    words and not a decline, which earns an easier follow-up, never a close;
+ *  - full: anything longer.
+ *  A short answer is never a decline and a decline is never a short answer. */
+export function classifyAnswer(text: string): AnswerKind {
+  const t = text.trim();
+  if (isRatherNotSay(t)) return 'decline';
+  const n = t.split(/\s+/).filter(Boolean).length;
+  if (WRITE_IT_PATTERNS.some((re) => re.test(t))) return 'write_it';
+  // A long message that happens to contain "rather not" is mostly an answer.
+  if (n <= 25 && DECLINE_PATTERNS.some((re) => re.test(t))) return 'decline';
+  return n < 12 ? 'short' : 'full';
 }
 
-/** True when the most recent thing they wrote was the decline. */
-export function storyTellerJustDeclined(messages: ReadonlyArray<{ role: string; content: string }>): boolean {
-  const last = [...messages].reverse().find((m) => m.role === 'user');
-  if (!last) return false;
-  return storyTellerDeclined([last]) || (isRatherNotSay(last.content) && storyTellerDeclined(messages));
+type Msgs = ReadonlyArray<{ role: string; content: string }>;
+
+/** The classes of the storyteller's messages, oldest first. */
+export function answerKinds(messages: Msgs): AnswerKind[] {
+  return messages.filter((m) => m.role === 'user').map((m) => classifyAnswer(m.content));
+}
+
+/** True when the storyteller has asked the guide to just write it, or has
+ *  declined twice in a row. One decline is only a skipped question. */
+export function storyTellerDeclined(messages: Msgs): boolean {
+  const kinds = answerKinds(messages);
+  if (kinds.includes('write_it')) return true;
+  return kinds.some((k, i) => k === 'decline' && kinds[i + 1] === 'decline');
+}
+
+/** True when the most recent message is what made them count as declined. */
+export function storyTellerJustDeclined(messages: Msgs): boolean {
+  const kinds = answerKinds(messages);
+  const last = kinds[kinds.length - 1];
+  if (last === 'write_it') return true;
+  return last === 'decline' && kinds[kinds.length - 2] === 'decline';
+}
+
+/** Questions the guide gets after the greeting: 5, or 8 for someone whose
+ *  answers are still thin (under 70 of their own words) and who has not
+ *  declined. Counted by the server. */
+export const STORY_QUESTIONS_NORMAL = 5;
+export const STORY_QUESTIONS_THIN = 8;
+export function storyQuestionBudget(messages: Msgs): number {
+  return tellerWordCount(messages) < STORY_CLOSE_TELLER_WORDS && !storyTellerDeclined(messages) ? STORY_QUESTIONS_THIN : STORY_QUESTIONS_NORMAL;
 }
 
 /** Words needed before the compose button is enabled and the compose route
