@@ -27,7 +27,7 @@ export function CampaignNotLaunched({
   return (
     <div className="bg-surface dark:bg-gray-800 rounded-xl border border-rule dark:border-gray-700 p-6 sm:p-8">
       <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
-        {isStory ? 'No stories yet' : 'Nobody has acted yet'}
+        {isStory ? 'No stories yet' : 'Nobody has taken part yet'}
       </h2>
       <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
         Your campaign is live at this address. Numbers appear here once people start{' '}
@@ -48,7 +48,7 @@ export function CampaignNotLaunched({
       </div>
 
       <div className="mt-6 pt-5 border-t border-rule dark:border-gray-700">
-        <p className="text-sm font-medium text-gray-900 dark:text-white mb-2">Where organisations usually start</p>
+        <p className="text-sm font-medium text-gray-900 dark:text-white mb-2">Where organizations usually start</p>
         <ul className="space-y-1.5 text-sm text-gray-600 dark:text-gray-400">
           <li>Send the link to your existing list.</li>
           <li>Embed the form on the page where you already explain this issue.</li>

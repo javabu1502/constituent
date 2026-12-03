@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase';
+import { resolveOrgContext } from '@/lib/org-context';
 import { OrgReportView } from '@/components/dashboard/OrgReportView';
 
 export const metadata: Metadata = { title: 'Organization Impact Report | My Democracy', robots: { index: false } };
@@ -16,12 +17,14 @@ export default async function OrgReportPage() {
   if (!user) redirect('/login');
 
   const admin = createAdminClient();
-  const { data: profile } = await admin.from('profiles').select('account_type, org_name').eq('user_id', user.id).single();
+  // A teammate sees their organization's report, not their own empty one.
+  const orgCtx = await resolveOrgContext(user.id);
+  const { data: profile } = await admin.from('profiles').select('account_type, org_name').eq('user_id', orgCtx.orgUserId).single();
   if (profile?.account_type !== 'organization') redirect('/dashboard');
 
   // `org_name`, never `name`. `name` is the person who holds the account, so
   // the funder report was headed "Lela Gonzales · Organization Impact Report"
   // for The Children's Cabinet, with that same person named among the
   // storytellers further down the page.
-  return <OrgReportView orgUserId={user.id} fallbackOrgName={(profile?.org_name as string) ?? null} />;
+  return <OrgReportView orgUserId={orgCtx.orgUserId} fallbackOrgName={(profile?.org_name as string) ?? null} />;
 }

@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import type { Supporter } from '@/lib/org-supporters';
 
 /**
@@ -13,17 +14,22 @@ import type { Supporter } from '@/lib/org-supporters';
  */
 const SOURCE_LABEL: Record<string, string> = {
   joined: 'Joined',
-  acted: 'Took action',
+  acted: 'Took part in a campaign',
   shared: 'Shared a story',
 };
 
-const CAP = 500;
+export const SUPPORTERS_PER_PAGE = 50;
 
 export function SupporterList({
   supporters,
   anonymousActions,
   anonymousStories,
+  page = 1,
+  basePath = '/dashboard/supporters',
 }: {
+  /** Everyone; this component shows one page of them. */
+  page?: number;
+  basePath?: string;
   supporters: Supporter[];
   anonymousActions: number;
   anonymousStories: number;
@@ -31,7 +37,11 @@ export function SupporterList({
   const sorted = [...supporters].sort((a, b) =>
     (a.name ?? a.email).localeCompare(b.name ?? b.email),
   );
-  const shown = sorted.slice(0, CAP);
+  const pageCount = Math.max(1, Math.ceil(sorted.length / SUPPORTERS_PER_PAGE));
+  const current = Math.min(Math.max(1, Math.floor(page) || 1), pageCount);
+  const start = (current - 1) * SUPPORTERS_PER_PAGE;
+  const shown = sorted.slice(start, start + SUPPORTERS_PER_PAGE);
+  const pageHref = (n: number) => (n <= 1 ? `${basePath}#everyone` : `${basePath}?page=${n}#everyone`);
   const anonymous = anonymousActions + anonymousStories;
 
   if (supporters.length === 0) {
@@ -45,8 +55,8 @@ export function SupporterList({
   return (
     <div>
       <div className="overflow-x-auto rounded-xl border border-rule dark:border-gray-700">
-        <table className="w-full text-sm">
-          <thead className="bg-gray-50 dark:bg-gray-800/60 text-left">
+        <table className="block md:table w-full text-sm">
+          <thead className="hidden md:table-header-group bg-gray-50 dark:bg-gray-800/60 text-left">
             <tr className="text-gray-600 dark:text-gray-400">
               <th className="px-4 py-2 font-medium">Name</th>
               <th className="px-4 py-2 font-medium">Email</th>
@@ -55,27 +65,30 @@ export function SupporterList({
               <th className="px-4 py-2 font-medium">How</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-gray-100 dark:divide-gray-700">
+          <tbody className="block md:table-row-group divide-y divide-gray-100 dark:divide-gray-700">
             {shown.map((s) => {
               const districts = [
                 s.upperDistrict ? `Senate ${s.upperDistrict}` : null,
                 s.lowerDistrict ? `Assembly ${s.lowerDistrict}` : null,
               ].filter(Boolean);
               return (
-                <tr key={s.email} className="text-gray-900 dark:text-gray-100">
-                  <td className="px-4 py-2">{s.name || '(no name given)'}</td>
-                  <td className="px-4 py-2">
+                <tr key={s.email} className="block md:table-row px-4 py-3 md:p-0 text-gray-900 dark:text-gray-100">
+                  <td className="block md:table-cell md:px-4 md:py-2 font-medium md:font-normal">{s.name || '(no name given)'}</td>
+                  <td className="block md:table-cell md:px-4 md:py-2 break-all md:break-normal">
                     <a href={`mailto:${s.email}`} className="text-purple-700 dark:text-purple-300 hover:underline">
                       {s.email}
                     </a>
                   </td>
-                  <td className="px-4 py-2 text-gray-600 dark:text-gray-400">
-                    {[s.city, s.state].filter(Boolean).join(', ') || '—'}
+                  <td className="block md:table-cell md:px-4 md:py-2 text-gray-600 dark:text-gray-400">
+                    <span className="md:hidden">Where: </span>
+                    {[s.city, s.state].filter(Boolean).join(', ') || 'No address'}
                   </td>
-                  <td className="px-4 py-2 text-gray-600 dark:text-gray-400">
-                    {districts.length ? districts.join(' · ') : 'Not placed'}
+                  <td className="block md:table-cell md:px-4 md:py-2 text-gray-600 dark:text-gray-400">
+                    <span className="md:hidden">District: </span>
+                    {districts.length ? districts.join(' · ') : 'No district'}
                   </td>
-                  <td className="px-4 py-2 text-gray-600 dark:text-gray-400">
+                  <td className="block md:table-cell md:px-4 md:py-2 text-gray-600 dark:text-gray-400">
+                    <span className="md:hidden">How: </span>
                     {[...s.sources].map((src) => SOURCE_LABEL[src] ?? src).join(', ')}
                   </td>
                 </tr>
@@ -85,13 +98,27 @@ export function SupporterList({
         </table>
       </div>
 
+      {pageCount > 1 && (
+        <div className="mt-3 flex items-center gap-4 text-sm">
+          {current > 1 ? (
+            <Link href={pageHref(current - 1)} className="text-purple-700 dark:text-purple-300 hover:underline">
+              Previous
+            </Link>
+          ) : null}
+          {current < pageCount ? (
+            <Link href={pageHref(current + 1)} className="text-purple-700 dark:text-purple-300 hover:underline">
+              Next
+            </Link>
+          ) : null}
+        </div>
+      )}
+
       <p className="mt-3 text-sm text-gray-600 dark:text-gray-400">
-        {supporters.length} {supporters.length === 1 ? 'person' : 'people'}
-        {shown.length < sorted.length ? `, showing the first ${shown.length}` : ''}.
+        Showing {(start + 1).toLocaleString()}-{(start + shown.length).toLocaleString()} of {supporters.length.toLocaleString()}.
         {anonymous > 0 && (
           <>
             {' '}
-            {anonymous} more acted or shared without leaving an email, so they are not listed.
+            {anonymous} more took part or shared a story without leaving an email, so they are not listed.
           </>
         )}
       </p>

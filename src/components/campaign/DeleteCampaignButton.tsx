@@ -49,6 +49,7 @@ export function DeleteCampaignButton({
         const data = await res.json();
         throw new Error(data.error || 'Failed to delete campaign');
       }
+      router.push('/dashboard');
       router.refresh();
     } catch (err) {
       // A failure used to close the dialog and look exactly like success

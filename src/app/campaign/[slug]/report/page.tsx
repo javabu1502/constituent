@@ -1,3 +1,4 @@
+import { withCurrentBranding } from '@/lib/campaign-branding';
 import type { Metadata } from 'next';
 import { canActForCampaign } from '@/lib/org-context';
 import { redirect, notFound } from 'next/navigation';
@@ -57,7 +58,7 @@ function deliverySubtitle(reach: { delivered: number; inFlight: number; notDeliv
   const parts: string[] = [];
   if (reach.delivered) parts.push(`${reach.delivered.toLocaleString()} delivered`);
   if (reach.inFlight) parts.push(`${reach.inFlight.toLocaleString()} on the way`);
-  if (reach.notDelivered) parts.push(`${reach.notDelivered.toLocaleString()} not delivered`);
+  if (reach.notDelivered) parts.push(`${reach.notDelivered.toLocaleString()} not delivered, not counted above`);
   if (reach.selfSent) parts.push(`${reach.selfSent.toLocaleString()} sent by the constituent`);
   return parts.length ? parts.join(' · ') : undefined;
 }
@@ -67,12 +68,14 @@ export default async function CampaignReportPage({ params }: PageProps) {
   const { slug } = await params;
 
   const admin = createAdminClient();
-  const { data: campaign } = await admin
+  const { data: storedCampaign } = await admin
     .from('campaigns')
     .select('id, slug, headline, org_name, brand_color, is_official, direction, campaign_type, support_count, oppose_count, created_at, creator_id, org_user_id, outcome, outcome_note')
     .eq('slug', slug)
     .single();
-  if (!campaign) notFound();
+  if (!storedCampaign) notFound();
+  // The organisation's branding as it is now, not as it was at creation.
+  const campaign = await withCurrentBranding(admin, storedCampaign);
 
   // Owner sees the report as usual; anyone else may view demo campaigns only
   // (public org-backend demo).
@@ -104,7 +107,7 @@ export default async function CampaignReportPage({ params }: PageProps) {
 
       <div className="flex items-center justify-between gap-3 mb-6 no-print">
         <Link href={`/campaign/${slug}/analytics`} className="text-sm text-purple-600 dark:text-purple-400 hover:underline">
-          &larr; Back to Analytics
+          &larr; Campaign hub
         </Link>
         <PrintReportButton />
       </div>
@@ -142,10 +145,10 @@ export default async function CampaignReportPage({ params }: PageProps) {
         <section>
           <h2 className="text-base font-semibold mb-3">Reach &amp; mobilization</h2>
           <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-            <Stat label={isStorytelling ? 'Stories shared' : 'Constituents mobilized'} value={report.reach.constituents.toLocaleString()} />
+            <Stat label={isStorytelling ? 'Stories shared' : 'People who took part'} value={report.reach.constituents.toLocaleString()} />
             {!isStorytelling && (
               <Stat
-                label="Messages to officials"
+                label="Letters sent"
                 value={report.reach.messages.toLocaleString()}
                 sub={deliverySubtitle(report.reach)}
               />
@@ -203,18 +206,18 @@ export default async function CampaignReportPage({ params }: PageProps) {
           <section>
             <h2 className="text-base font-semibold mb-1">Bill progress</h2>
             <p className="text-[11px] text-gray-400 dark:text-gray-500 mb-3">
-              This initiative runs a series of actions that follow the bill through Congress. Each one targets the
-              officials who decide that stage of it.
+              This campaign runs a series of steps that follow the bill. Each step targets the officials who decide it
+              at that point.
             </p>
             <div className="space-y-1.5">
               {report.stages.map((s) => (
-                <div key={s.slug} className="flex justify-between gap-3 text-sm border-b border-gray-100 dark:border-gray-700 pb-1.5">
-                  <span>
-                    <span className="font-medium">{STAGE_LABELS[s.goal] ?? 'Action'}</span>
+                <div key={s.slug} className="flex flex-col gap-1 md:flex-row md:justify-between md:gap-3 text-sm border-b border-gray-100 dark:border-gray-700 pb-1.5">
+                  <span className="min-w-0">
+                    <span className="font-medium">{STAGE_LABELS[s.goal] ?? 'Step'}</span>
                     <span className="text-gray-500 dark:text-gray-400">: {s.headline}</span>
                   </span>
-                  <span className="shrink-0 text-gray-500 dark:text-gray-400">
-                    {s.constituents.toLocaleString()} participants · {s.messages.toLocaleString()} messages
+                  <span className="text-gray-500 dark:text-gray-400 md:shrink-0">
+                    {s.constituents.toLocaleString()} participants · {s.messages.toLocaleString()} letters
                   </span>
                 </div>
               ))}
@@ -295,12 +298,12 @@ export default async function CampaignReportPage({ params }: PageProps) {
         {/* Pressure map */}
         {report.topOfficials.length > 0 && (
           <section>
-            <h2 className="text-base font-semibold mb-3">Officials who received the most messages</h2>
+            <h2 className="text-base font-semibold mb-3">Officials who received the most letters</h2>
             <div className="space-y-1.5">
               {report.topOfficials.map((o) => (
                 <div key={o.name} className="flex justify-between text-sm border-b border-gray-100 dark:border-gray-700 pb-1.5">
                   <span className="font-medium">{o.name}{o.party ? ` (${o.party})` : ''}</span>
-                  <span className="text-gray-500 dark:text-gray-400">{o.messages.toLocaleString()} messages</span>
+                  <span className="text-gray-500 dark:text-gray-400">{o.messages.toLocaleString()} letters</span>
                 </div>
               ))}
             </div>
@@ -324,7 +327,7 @@ export default async function CampaignReportPage({ params }: PageProps) {
         {/* Delivery channels */}
         {report.delivery.length > 0 && (
           <section>
-            <h2 className="text-base font-semibold mb-3">How messages were delivered</h2>
+            <h2 className="text-base font-semibold mb-3">How letters were delivered</h2>
             <div className="flex flex-wrap gap-2">
               {report.delivery.map((d) => (
                 <span key={d.method} className="text-sm px-2.5 py-1 rounded-full border border-rule dark:border-gray-700">

@@ -23,15 +23,15 @@ function Label({ children }: { children: React.ReactNode }) {
 }
 
 /**
- * What one advocacy action is, on its own page.
+ * What one step is, on its own page.
  *
- * An action is a campaign, so it already had analytics. What it never had was
+ * A step is a campaign, so it already had analytics. What it never had was
  * a statement of itself: which ask, in whose words, to whom. An organiser
- * coming back to a closed action a month later could see 118 messages and not
+ * coming back to a closed step a month later could see 118 messages and not
  * what those 118 people were asked to say.
  *
  * Who it reaches matters most. target_filter is the rule that keeps a
- * committee action off non-committee members, and the consequence of getting
+ * committee step off non-committee members, and the consequence of getting
  * it wrong is mail an office will not accept. It should be readable without
  * opening the edit form.
  */
@@ -51,7 +51,7 @@ export function ActionSetupPanel({
   parentBillRef?: string | null;
 }) {
   const goal = (campaign.stage_goal ?? '') as StageGoal;
-  const goalLabel = STAGE_GOAL_LABELS[goal] ?? 'Custom action';
+  const goalLabel = STAGE_GOAL_LABELS[goal] ?? 'Custom step';
   const points = campaign.message_template ? parseTalkingPoints(campaign.message_template) : [];
   const billRef = campaign.bill_ref || parentBillRef || null;
 
@@ -93,7 +93,7 @@ export function ActionSetupPanel({
       <div className="lg:col-span-2 bg-surface dark:bg-gray-800 rounded-xl border border-rule dark:border-gray-700 p-6">
         <h2 className="text-base font-semibold text-gray-900 dark:text-white mb-4">Setup</h2>
 
-        <Label>Action</Label>
+        <Label>Goal</Label>
         <p className="text-[15px] text-gray-900 dark:text-white mb-4">{goalLabel}</p>
 
         <Label>Headline</Label>
@@ -105,8 +105,8 @@ export function ActionSetupPanel({
         ) : (
           <p className="text-[15px] text-gray-500 dark:text-gray-400 mb-4">
             {derived
-              ? `Written from the action: ask them to ${goalLabel.toLowerCase()}${billRef ? ` on ${billRef}` : ''}.`
-              : 'Written from the action.'}
+              ? `Written from the goal: ask them to ${goalLabel.toLowerCase()}${billRef ? ` on ${billRef}` : ''}.`
+              : 'Written from the goal.'}
           </p>
         )}
 

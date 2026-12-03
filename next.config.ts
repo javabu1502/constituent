@@ -12,6 +12,13 @@ const nextConfig: NextConfig = {
         destination: '/for-organizations',
         permanent: true,
       },
+      // The sub-campaign is called a step. The old dashboard path may be
+      // bookmarked, so it forwards for good.
+      {
+        source: '/dashboard/actions',
+        destination: '/dashboard/steps',
+        permanent: true,
+      },
       // Renamed campaign slugs redirect in src/middleware.ts, only once the
       // new slug exists in the database.
     ];

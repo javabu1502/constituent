@@ -63,7 +63,7 @@ export function QrCodeButton({ slug, menuItem = false }: { slug: string; menuIte
             </div>
 
             <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
-              Put this on flyers, posters, or slides. Scans open the campaign page, and actions from
+              Put this on flyers, posters, or slides. Scans open the campaign page, and messages from
               scans show up in your analytics.
             </p>
 

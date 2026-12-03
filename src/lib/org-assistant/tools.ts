@@ -43,7 +43,7 @@ export const ORG_TOOLS: ToolDefinition[] = [
     input_schema: {
       type: 'object',
       properties: {
-        include_steps: { type: 'boolean', description: 'Include step campaigns nested under an initiative. Defaults to false.' },
+        include_steps: { type: 'boolean', description: 'Include the steps inside each campaign. Defaults to false.' },
       },
       required: [],
       additionalProperties: false,

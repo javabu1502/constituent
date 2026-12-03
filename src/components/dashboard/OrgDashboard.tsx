@@ -10,12 +10,14 @@ import { CampaignCard, type CampaignRow, type CardBillPosition } from '@/compone
  * (isDemo hides every mutating control and reroutes intel links).
  */
 import { OrgAssistant } from './OrgAssistant';
+import { splitFinished } from '@/lib/campaign-groups';
 
 export function OrgDashboard({
   displayName,
   campaigns,
   isDemo = false,
   portfolio = null,
+  counts,
   billPositions,
   identityComplete = true,
 }: {
@@ -24,6 +26,8 @@ export function OrgDashboard({
   isDemo?: boolean;
   /** Exact counts across every campaign, when they could be taken. */
   portfolio?: { participants: number; messages: number } | null;
+  /** Per-campaign counts from getCountsIndex, keyed by campaign id. */
+  counts?: Record<string, { participants: number; messages: number }>;
   /** Where each bill has got to, keyed by campaign id. Resolved by the page. */
   billPositions?: Map<string, CardBillPosition>;
   /** False when the org has no logo or no About yet. */
@@ -48,30 +52,6 @@ export function OrgDashboard({
   }
   const topLevelCampaigns = campaigns.filter((c) => !c.parent_campaign_id);
 
-  // Federal and state portfolios render as separate sections.
-  //
-  // Scope comes from target_level, not bill_state. bill_state is only ever
-  // written for a state BILL campaign or a local one, so a state campaign
-  // carrying no bill -- an off-session budget ask, say -- had a null
-  // bill_state and fell into the federal section. It still names the state
-  // when it has one, which is what gives the section its heading.
-  const scopeOf = (c: CampaignRow) =>
-    typeof c.target_level === 'string' && c.target_level
-      ? c.target_level
-      : c.bill_state
-        ? 'state'
-        : 'federal';
-  const federalCampaigns = topLevelCampaigns.filter(
-    (c) => c.campaign_type !== 'storytelling' && scopeOf(c) === 'federal'
-  );
-  const stateGroups = new Map<string, CampaignRow[]>();
-  for (const c of topLevelCampaigns) {
-    if (c.campaign_type === 'storytelling' || scopeOf(c) === 'federal') continue;
-    const st = typeof c.bill_state === 'string' && c.bill_state ? c.bill_state : '';
-    if (!stateGroups.has(st)) stateGroups.set(st, []);
-    stateGroups.get(st)!.push(c);
-  }
-  const storytellingCampaigns = topLevelCampaigns.filter((c) => c.campaign_type === 'storytelling');
   // Sum initiative totals only (parents already include their stages).
   const totalActions = topLevelCampaigns.reduce((n, c) => n + (Number(c.action_count) || 0), 0);
   // `action_count` is an engagement counter: it moves once per official
@@ -99,8 +79,58 @@ export function OrgDashboard({
       stages={stagesByParent.get(campaign.id as string) ?? []}
       isDemo={isDemo}
       bill={billPositions?.get(String(campaign.id)) ?? null}
+      sentMessages={counts?.[String(campaign.id)]?.messages ?? null}
     />
   );
+
+  const { live, finished } = splitFinished(topLevelCampaigns);
+
+  // Federal and state portfolios render as separate sections.
+  //
+  // Scope comes from target_level, not bill_state. bill_state is only ever
+  // written for a state BILL campaign or a local one, so a state campaign
+  // carrying no bill (an off-session budget ask, say) had a null bill_state
+  // and fell into the federal section. It still names the state when it has
+  // one, which is what gives the section its heading.
+  const scopeOf = (c: CampaignRow) =>
+    typeof c.target_level === 'string' && c.target_level
+      ? c.target_level
+      : c.bill_state
+        ? 'state'
+        : 'federal';
+  const renderGroups = (list: CampaignRow[]) => {
+    const federal = list.filter((c) => c.campaign_type !== 'storytelling' && scopeOf(c) === 'federal');
+    const stateGroups = new Map<string, CampaignRow[]>();
+    for (const c of list) {
+      if (c.campaign_type === 'storytelling' || scopeOf(c) === 'federal') continue;
+      const st = typeof c.bill_state === 'string' && c.bill_state ? c.bill_state : '';
+      if (!stateGroups.has(st)) stateGroups.set(st, []);
+      stateGroups.get(st)!.push(c);
+    }
+    const storytelling = list.filter((c) => c.campaign_type === 'storytelling');
+    return (
+      <>
+        {federal.length > 0 && (
+          <section className="mb-10">
+            <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-3">Federal campaigns</h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">{federal.map(renderCampaignCard)}</div>
+          </section>
+        )}
+        {[...stateGroups.entries()].map(([st, group]) => (
+          <section key={st} className="mb-10">
+            <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-3">{st ? `State campaigns · ${st}` : 'State campaigns'}</h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">{group.map(renderCampaignCard)}</div>
+          </section>
+        ))}
+        {storytelling.length > 0 && (
+          <section className="mb-10">
+            <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-3">Storytelling campaigns</h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">{storytelling.map(renderCampaignCard)}</div>
+          </section>
+        )}
+      </>
+    );
+  };
 
   return (
     <div className="max-w-6xl mx-auto px-4 py-8">
@@ -110,7 +140,7 @@ export function OrgDashboard({
         <div>
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Organization Dashboard</h1>
           <p className="text-gray-600 dark:text-gray-400 mt-1">
-            {displayName} · advocacy account
+            {displayName}
             {(wins + losses > 0) && (
               <span className="ml-2 text-sm">
                 · record: <span className="font-semibold text-emerald-600 dark:text-emerald-400">{wins} won</span>
@@ -141,23 +171,24 @@ export function OrgDashboard({
         </div>
       </div>
 
-      {!isDemo && (
+      {!isDemo && topLevelCampaigns.length > 0 && (
         <div className="mb-6">
           <OrgAssistant />
         </div>
       )}
 
+      {topLevelCampaigns.length > 0 && (
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4 mb-8">
         <div className="bg-surface dark:bg-gray-800 rounded-xl border border-rule dark:border-gray-700 p-4">
           <p className="text-sm text-gray-500 dark:text-gray-400">Campaigns</p>
           <p className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white mt-1">{topLevelCampaigns.length}</p>
         </div>
         <div className="bg-surface dark:bg-gray-800 rounded-xl border border-rule dark:border-gray-700 p-4">
-          <p className="text-sm text-gray-500 dark:text-gray-400">{peopleKnown ? 'Supporters mobilized' : 'Actions taken'}</p>
+          <p className="text-sm text-gray-500 dark:text-gray-400">{peopleKnown ? 'People who took part' : 'Letters sent'}</p>
           <p className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white mt-1">{headlineCount.toLocaleString()}</p>
           <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
             {peopleKnown
-              ? `People who took part${portfolio.messages > portfolio.participants ? `, who sent ${portfolio.messages.toLocaleString()} messages between them` : ''}.`
+              ? `Each person counted once across every campaign. ${portfolio.messages.toLocaleString()} letters sent.`
               : 'One person may count more than once here.'}
           </p>
         </div>
@@ -166,13 +197,14 @@ export function OrgDashboard({
           <p className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white mt-1">{totalStories.toLocaleString()}</p>
         </div>
       </div>
+      )}
 
       {topLevelCampaigns.length === 0 ? (
         // First run: a new org lands here with no guidance otherwise. This
         // card disappears forever once the first campaign exists.
         <div className="bg-surface dark:bg-gray-800 rounded-xl border border-rule dark:border-gray-700 p-8 max-w-2xl mx-auto">
           {/* Identity first, and only while it is missing. A campaign copies
-              the organisation's name, logo and colour at the moment it is
+              the organization's name, logo and color at the moment it is
               created, so a first campaign made before any of that exists
               reaches supporters unbranded, and fixing it afterwards means
               editing each campaign. */}
@@ -181,7 +213,7 @@ export function OrgDashboard({
               <p className="text-xs font-semibold uppercase tracking-wide text-gray-400 dark:text-gray-500 mb-2">First</p>
               <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">Set up your organization</h2>
               <p className="text-gray-600 dark:text-gray-400 mb-4">
-                Your logo, colour and description. Every campaign you create carries them, so this is worth doing before the first one.
+                Your logo, color and description. Every campaign you create carries them, so this is worth doing before the first one.
               </p>
               <Link href="/dashboard/settings" className="inline-block px-5 py-2.5 border border-purple-300 dark:border-purple-700 text-purple-700 dark:text-purple-300 text-sm font-medium rounded-lg hover:bg-purple-50 dark:hover:bg-purple-900/20">
                 Set up your organization
@@ -203,22 +235,11 @@ export function OrgDashboard({
         </div>
       ) : (
         <>
-          {federalCampaigns.length > 0 && (
+          {renderGroups(live)}
+          {finished.length > 0 && (
             <section className="mb-10">
-              <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-3">Federal campaigns</h2>
-              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">{federalCampaigns.map(renderCampaignCard)}</div>
-            </section>
-          )}
-          {[...stateGroups.entries()].map(([st, list]) => (
-            <section key={st} className="mb-10">
-              <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-3">{st ? `State campaigns · ${st}` : 'State campaigns'}</h2>
-              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">{list.map(renderCampaignCard)}</div>
-            </section>
-          ))}
-          {storytellingCampaigns.length > 0 && (
-            <section className="mb-10">
-              <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-3">Storytelling campaigns</h2>
-              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">{storytellingCampaigns.map(renderCampaignCard)}</div>
+              <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-3">Finished</h2>
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">{finished.map(renderCampaignCard)}</div>
             </section>
           )}
         </>

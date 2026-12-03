@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState, useCallback } from 'react';
 import Link from 'next/link';
+import { whipForecast } from '@/lib/campaign-phase';
 import { WHIP_POSITIONS, WHIP_LABELS, WHIP_STYLES, isSupportive, emptyWhipTally } from '@/lib/whip';
 
 /**
@@ -50,7 +51,16 @@ function failureReason(status: number | null): string {
   return 'Check your connection and try again.';
 }
 
-export function WhipBoard({ slug, isDemo = false }: { slug: string; isDemo?: boolean }) {
+export function WhipBoard({
+  slug,
+  isDemo = false,
+  finished = null,
+}: {
+  slug: string;
+  isDemo?: boolean;
+  /** How the campaign ended, when it has. Replaces the forecast. */
+  finished?: string | null;
+}) {
   const [rows, setRows] = useState<Row[]>([]);
   const [notes, setNotes] = useState<Note[]>([]);
   const [committee, setCommittee] = useState<{ id: string; name: string; size: number } | null>(null);
@@ -202,7 +212,7 @@ export function WhipBoard({ slug, isDemo = false }: { slug: string; isDemo?: boo
         </div>
       </div>
       <p className="text-xs text-gray-500 dark:text-gray-400 mb-3">
-        Your private vote count, relative to your campaign&apos;s ask. <span className="font-medium">Yes / No</span> = they
+        Where each legislator stands on this bill. Only your team sees it. <span className="font-medium">Yes / No</span> = they
         told you how they&apos;ll vote · <span className="font-medium">Leaning</span> = your read, no promise yet ·{' '}
         <span className="font-medium">Uncommitted</span> = still winnable. Sponsor badges come from
         the bill record. Click a name for full intel. Log hours on notes to track lobbying time.
@@ -231,7 +241,7 @@ export function WhipBoard({ slug, isDemo = false }: { slug: string; isDemo?: boo
             : 'bg-amber-50 dark:bg-amber-900/20 border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300'
         }`}>
           <span className="font-semibold">{committee.name}:</span> {committeeTally.supportive} of {committeeTally.size} supportive
-          (need {committeeTally.majority}). {committeeTally.supportive >= committeeTally.majority ? 'passes if the whip holds.' : `${committeeTally.majority - committeeTally.supportive} more to a majority.`}
+          (need {committeeTally.majority}). {whipForecast(committeeTally, finished)}
         </div>
       )}
 
@@ -263,11 +273,11 @@ export function WhipBoard({ slug, isDemo = false }: { slug: string; isDemo?: boo
       <ul className="divide-y divide-gray-100 dark:divide-gray-700 max-h-96 overflow-y-auto">
         {visible.map((r) => (
           <li key={r.id} className="py-2">
-            <div className="flex items-center justify-between gap-2">
-              <div className="min-w-0 flex items-center gap-2">
+            <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between sm:gap-2">
+              <div className="min-w-0 flex flex-wrap items-center gap-x-2 gap-y-1">
                 <Link
                   href={`${isDemo ? '/demo/legislator' : '/dashboard/legislator'}?id=${encodeURIComponent(r.id)}`}
-                  className="text-sm font-medium text-purple-700 dark:text-purple-300 hover:underline truncate"
+                  className="text-sm font-medium text-purple-700 dark:text-purple-300 hover:underline break-words sm:truncate"
                   title="Full intel on this legislator"
                 >
                   {r.name}
@@ -293,9 +303,9 @@ export function WhipBoard({ slug, isDemo = false }: { slug: string; isDemo?: boo
                   </span>
                 )}
               </div>
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
                 {r.messages > 0 && (
-                  <span className="text-xs text-gray-500 dark:text-gray-400" title="Constituent messages across this initiative">
+                  <span className="text-xs text-gray-500 dark:text-gray-400" title="Constituent letters across this campaign">
                     ✉ {r.messages}
                   </span>
                 )}
@@ -309,7 +319,7 @@ export function WhipBoard({ slug, isDemo = false }: { slug: string; isDemo?: boo
                     onChange={(e) => e.target.value && setPosition(r, e.target.value)}
                     className={`text-xs rounded-lg border border-gray-200 dark:border-gray-600 px-1.5 py-1 ${r.position ? WHIP_STYLES[r.position as keyof typeof WHIP_STYLES] : 'bg-surface dark:bg-gray-900 text-gray-500 dark:text-gray-400'}`}
                   >
-                    <option value="">Set a count</option>
+                    <option value="">Record a vote count</option>
                     {WHIP_POSITIONS.map((p) => (
                       <option key={p} value={p}>{WHIP_LABELS[p]}</option>
                     ))}
