@@ -8,7 +8,7 @@ import { getAllFederalLegislators } from '@/lib/legislators';
 import { WHIP_LABELS as POSITION_LABELS, WHIP_STYLES as POSITION_STYLES } from '@/lib/whip';
 import { LogMeeting } from '@/components/dashboard/LogMeeting';
 import { countableRows, isLetterBucket, MESSAGE_COLUMNS, type MessageRow } from '@/lib/campaign-counts';
-import { fetchAllRows } from '@/lib/paged';
+import { fetchAllRowsIn } from '@/lib/paged';
 
 /**
  * Legislator intel — everything the org knows about ONE lawmaker, across all
@@ -69,11 +69,11 @@ export async function LegislatorIntelView({
     // Every row for this official, a page at a time, so the count is not cut
     // at the database's row limit.
     campaignIds.length
-      ? fetchAllRows<MessageRow>((from, to) =>
+      ? fetchAllRowsIn<MessageRow>(campaignIds, (slice, from, to) =>
           admin
             .from('messages')
             .select(MESSAGE_COLUMNS)
-            .in('campaign_id', campaignIds)
+            .in('campaign_id', slice)
             .eq('legislator_id', id)
             .order('id')
             .range(from, to),

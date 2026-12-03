@@ -366,7 +366,7 @@ export async function buildCampaignReport(campaign: CampaignRow, nowMs: number):
       ? fetchAllRows<StoryRow>((from, to) =>
           admin
             .from('stories')
-            .select('attribution_level, storyteller_email, state, consent_usage_snapshot, created_at')
+            .select('id, attribution_level, storyteller_email, state, consent_usage_snapshot, created_at')
             .eq('campaign_id', campaign.id)
             .eq('status', 'active')
             .order('id')
@@ -408,9 +408,9 @@ export async function buildCampaignReport(campaign: CampaignRow, nowMs: number):
   // Org-side effort: meeting notes + whip standing (kept on the parent).
   const [{ data: noteRows }, { data: positionRows }, { data: stakeholderRows }] = await Promise.all([
     fetchAllRows<{ hours: number | null }>((from, to) =>
-      admin.from('campaign_notes').select('hours').eq('campaign_id', campaign.id).order('id').range(from, to)).then((rows) => ({ data: rows })),
+      admin.from('campaign_notes').select('id, hours').eq('campaign_id', campaign.id).order('id').range(from, to)).then((rows) => ({ data: rows })),
     fetchAllRows<{ position: string }>((from, to) =>
-      admin.from('legislator_positions').select('position').eq('campaign_id', campaign.id).order('id').range(from, to)).then((rows) => ({ data: rows })),
+      admin.from('legislator_positions').select('id, position').eq('campaign_id', campaign.id).order('id').range(from, to)).then((rows) => ({ data: rows })),
     admin.from('campaign_stakeholders').select('name, side, statement').eq('campaign_id', campaign.id).order('created_at'),
   ]);
   const noteCount = (noteRows ?? []).length;

@@ -106,7 +106,9 @@ export async function GET(
         .limit(50),
       initiativeLinks(admin, campaign.id),
     ]);
-    const rows = (await fetchMessageRows(admin, links.map((l) => l.id))) ?? [];
+    const rows = await fetchMessageRows(admin, links.map((l) => l.id));
+    // A read that failed is not a campaign nobody wrote to.
+    if (!rows) return NextResponse.json({ error: 'Counts unavailable' }, { status: 503 });
     const index = buildCountsIndex(links, rows);
     const counted = index.initiativeRows(campaign.id);
     const counts = index.initiative(campaign.id);

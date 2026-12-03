@@ -2,7 +2,7 @@ import type { createAdminClient } from '@/lib/supabase';
 import { statusesForOutcome } from '@/lib/delivery-status';
 import { isOperatorOrTestSender, senderKey } from '@/lib/trends-filters';
 import { collectSupporters } from '@/lib/org-supporters';
-import { fetchAllRows } from '@/lib/paged';
+import { fetchAllRowsIn } from '@/lib/paged';
 
 /**
  * One count of an initiative, for every screen an organization reads.
@@ -104,6 +104,7 @@ export function isMessageSent(status: string | null | undefined, method?: string
 /* ------------------------------------------------------------------ */
 
 export interface MessageRow {
+  id?: string;
   campaign_id: string;
   advocate_email?: string | null;
   advocate_name?: string | null;
@@ -453,8 +454,8 @@ export function buildCountsIndex(campaigns: CampaignLink[], rows: MessageRow[]):
 /** Every message row for these campaigns, a page at a time. Null when a read failed. */
 export async function fetchMessageRows(db: DbClient, campaignIds: string[]): Promise<MessageRow[] | null> {
   if (campaignIds.length === 0) return [];
-  return fetchAllRows<MessageRow>((from, to) =>
-    db.from('messages').select(MESSAGE_COLUMNS).in('campaign_id', campaignIds).order('id').range(from, to),
+  return fetchAllRowsIn<MessageRow>(campaignIds, (slice, from, to) =>
+    db.from('messages').select(MESSAGE_COLUMNS).in('campaign_id', slice).order('id').range(from, to),
   );
 }
 
@@ -510,24 +511,23 @@ export interface InitiativeCounts extends CountSummary {
 }
 
 async function countRows(db: DbClient, table: string, apply: (q: never) => unknown): Promise<number> {
-  try {
-    const base = db.from(table).select('*', { count: 'exact', head: true });
-    const { count, error } = (await apply(base as never)) as { count: number | null; error: unknown };
-    if (error) return 0;
-    return count ?? 0;
-  } catch {
-    return 0;
-  }
+  const base = db.from(table).select('*', { count: 'exact', head: true });
+  const { count, error } = (await apply(base as never)) as { count: number | null; error: unknown };
+  if (error) throw new Error(`Could not count ${table}.`);
+  return count ?? 0;
 }
 
 /**
- * Counts for an initiative. Never throws: a read that fails comes back as
- * zeros rather than taking down the page or tool that asked for it.
+ * Counts for an initiative. THROWS when the rows cannot be read: a zero that
+ * means "could not read" is indistinguishable from a campaign nobody wrote to,
+ * and the organization assistant would repeat it as fact. Callers catch it and
+ * say the counts are unavailable.
  */
 export async function getInitiativeCounts(db: DbClient, campaignId: string): Promise<InitiativeCounts> {
   const links = await initiativeLinks(db, campaignId);
   const campaignIds = links.map((l) => l.id);
-  const rows = (await fetchMessageRows(db, campaignIds).catch(() => null)) ?? [];
+  const rows = await fetchMessageRows(db, campaignIds);
+  if (!rows) throw new Error('Could not read the letters for this campaign.');
   const summary = summarizeRows(countableRows(rows, links));
   const stories = await countRows(db, 'stories', (q) =>
     (q as unknown as { in: (c: string, v: string[]) => { eq: (c: string, v: string) => unknown } })
@@ -578,9 +578,11 @@ export async function getPortfolioCounts(db: DbClient, campaigns: CampaignLink[]
  */
 export async function countCampaignParticipants(db: DbClient, campaignId: string): Promise<number> {
   const campaignIds = await initiativeCampaignIds(db, campaignId);
-  const rows = await fetchAllRows<{ participant_email?: string | null }>((from, to) =>
-    db.from('campaign_actions').select('participant_email').in('campaign_id', campaignIds).range(from, to),
+  const rows = await fetchAllRowsIn<{ participant_email?: string | null }>(campaignIds, (slice, from, to) =>
+    db.from('campaign_actions').select('id, participant_email').in('campaign_id', slice).order('id').range(from, to),
   );
+  // The public page shows this, and a page should still render if the read
+  // fails, so a failure reads as zero here and nowhere on an organization screen.
   return distinctPeople((rows ?? []).map((r) => r.participant_email ?? null));
 }
 
@@ -593,4 +595,57 @@ export async function countCampaignParticipants(db: DbClient, campaignId: string
 export async function countEmailableSupporters(db: DbClient, orgUserId: string): Promise<number> {
   const rollup = await collectSupporters(db, orgUserId);
   return rollup.supporters.length;
+}
+
+/* ------------------------------------------------------------------ */
+/* What each screen loads                                              */
+/* ------------------------------------------------------------------ */
+
+/**
+ * The dashboard's numbers: the tile across every campaign, and one pair per
+ * top-level campaign for its card. Null when the rows could not be read, so
+ * the screen says so instead of showing a stored counter.
+ */
+export async function loadDashboardCounts(
+  db: DbClient,
+  campaigns: CampaignLink[],
+): Promise<{ portfolio: PeopleAndMessages; byInitiative: Record<string, PeopleAndMessages> } | null> {
+  const index = await getCountsIndex(db, campaigns);
+  if (!index) return null;
+  const pair = (s: CountSummary): PeopleAndMessages => ({ participants: s.participants, messages: s.messages });
+  return {
+    portfolio: pair(index.portfolio),
+    byInitiative: Object.fromEntries(
+      campaigns.filter((c) => !c.parent_campaign_id).map((c) => [c.id, pair(index.initiative(c.id))]),
+    ),
+  };
+}
+
+/** Letters sent by each step on the steps list. Null when the rows could not be read. */
+export async function loadStepLetterCounts(
+  db: DbClient,
+  campaigns: CampaignLink[],
+): Promise<Record<string, number> | null> {
+  const index = await getCountsIndex(db, campaigns);
+  if (!index) return null;
+  return Object.fromEntries(campaigns.filter((c) => c.parent_campaign_id).map((c) => [c.id, index.own(c.id).messages]));
+}
+
+/**
+ * Everything the campaign hub shows about one initiative: the campaign and its
+ * steps, the counted rows, and the summary. Throws when the rows cannot be read.
+ */
+export async function loadInitiative(
+  db: DbClient,
+  campaign: { id: string; slug: string },
+  childLinks: CampaignLink[],
+) {
+  const links: CampaignLink[] = [
+    { id: campaign.id, slug: campaign.slug },
+    ...childLinks.map((c) => ({ ...c, parent_campaign_id: campaign.id })),
+  ];
+  const rows = await fetchMessageRows(db, links.map((l) => l.id));
+  if (!rows) throw new Error('Could not read the letters for this campaign.');
+  const index = buildCountsIndex(links, rows);
+  return { links, index, counted: index.initiativeRows(campaign.id), summary: index.initiative(campaign.id) };
 }

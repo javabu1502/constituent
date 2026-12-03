@@ -25,9 +25,8 @@ import { SignatoryRolls } from '@/components/campaign/SignatoryRolls';
 import { isCampaignClosed } from '@/lib/campaign-close';
 import { withCurrentBranding } from '@/lib/campaign-branding';
 import {
-  buildCountsIndex,
-  fetchMessageRows,
   isLetterBucket,
+  loadInitiative,
   peopleInWindow,
   personActivity,
   personKey,
@@ -331,11 +330,11 @@ export default async function CampaignAnalyticsPage({ params }: PageProps) {
   // One read, one set of rules. Every number on this page is computed from
   // these rows by the same function the dashboard, the steps list and both
   // reports use, so the same campaign reads the same everywhere.
-  const messageRows = await fetchMessageRows(admin, analyticsCampaignIds);
-  if (!messageRows) throw new Error('Could not read the letters for this campaign.');
-  const countsIndex = buildCountsIndex(countLinks, messageRows);
-  const counted = countsIndex.initiativeRows(campaign.id as string);
-  const summary = countsIndex.initiative(campaign.id as string);
+  const { counted, summary } = await loadInitiative(
+    admin,
+    { id: campaign.id as string, slug: campaign.slug as string },
+    (childCampaigns ?? []).map((c) => ({ id: c.id as string, slug: c.slug as string })),
+  );
   const people = personActivity(counted);
 
   // Daily and weekly momentum: people, not visits.

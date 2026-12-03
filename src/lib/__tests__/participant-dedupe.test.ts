@@ -14,8 +14,10 @@ function makeDb(rows: Array<{ participant_email?: string | null }>) {
         void cols; void opts;
         return {
           in: () => ({
-            range: (from: number, to: number) =>
-              Promise.resolve({ data: rows.slice(from, to + 1), error: null }),
+            order: () => ({
+              range: (from: number, to: number) =>
+                Promise.resolve({ data: rows.slice(from, to + 1), error: null }),
+            }),
           }),
         };
       },

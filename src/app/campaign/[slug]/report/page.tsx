@@ -140,10 +140,10 @@ export default async function CampaignReportPage({ params }: PageProps) {
                 sub={report.officialLevels ? [`${report.officialLevels.federal} in Congress`, `${report.officialLevels.state} state`, report.officialLevels.local ? `${report.officialLevels.local} local` : null].filter(Boolean).join(' · ') : undefined}
               />
             )}
-            <Stat label="States people took part from" value={report.reach.statesReached.toLocaleString()} />
+            <Stat label={isStorytelling ? 'States stories came from' : 'States people took part from'} value={report.reach.statesReached.toLocaleString()} />
             {!isStorytelling && <Stat label="Cities people took part from" value={report.reach.citiesReached.toLocaleString()} />}
             <Stat
-              label="People who took part, last 30 days"
+              label={isStorytelling ? 'Stories shared, last 30 days' : 'People who took part, last 30 days'}
               value={report.reach.last30Days.toLocaleString()}
               sub={report.reach.weekOverWeekPct !== null ? `Last 7 days: ${report.reach.weekOverWeekPct >= 0 ? '+' : ''}${report.reach.weekOverWeekPct}% compared with the 7 days before` : undefined}
             />
@@ -292,11 +292,11 @@ export default async function CampaignReportPage({ params }: PageProps) {
         {/* Geographic reach */}
         {report.topStates.length > 0 && (
           <section>
-            <h2 className="text-base font-semibold mb-3">Where people took part from</h2>
+            <h2 className="text-base font-semibold mb-3">{isStorytelling ? 'Where stories came from' : 'Where people took part from'}</h2>
             <div className="flex flex-wrap gap-2">
               {report.topStates.map((s) => (
                 <span key={s.state} className="text-sm px-2.5 py-1 rounded-full border border-rule dark:border-gray-700">
-                  {s.state} · {s.count.toLocaleString()} {s.count === 1 ? 'person' : 'people'}
+                  {s.state} · {s.count.toLocaleString()} {isStorytelling ? (s.count === 1 ? 'story' : 'stories') : (s.count === 1 ? 'person' : 'people')}
                 </span>
               ))}
             </div>

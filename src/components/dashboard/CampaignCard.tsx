@@ -45,9 +45,9 @@ export function CampaignCard({
   const isStory = campaign.campaign_type === 'storytelling';
   // Messages sent across the campaign and its steps, counted from the rows
   // the way every other screen counts them. `action_count` is an engagement
-  // counter, not a message count, and is only the fallback when the count
-  // could not be taken.
-  const count = isStory ? Number(campaign.story_count) : sentMessages ?? Number(campaign.action_count);
+  // counter, not a message count, so it is never shown as letters. When the
+  // count could not be taken the card says so.
+  const count: number | null = isStory ? Number(campaign.story_count) : sentMessages ?? null;
   const slug = String(campaign.slug);
 
   const billRef = typeof campaign.bill_ref === 'string' ? campaign.bill_ref.trim() : '';
@@ -189,8 +189,14 @@ export function CampaignCard({
 
       <div className="mt-auto flex items-center gap-2 pt-3 border-t border-rule dark:border-gray-700 text-sm text-gray-600 dark:text-gray-400">
         <span className="min-w-0 flex-1">
-          <strong className="font-semibold text-gray-900 dark:text-white">{count}</strong>{' '}
-          {isStory ? `stor${count === 1 ? 'y' : 'ies'}` : `letter${count !== 1 ? 's' : ''} sent`}
+          {count === null ? (
+            <span>Counts unavailable</span>
+          ) : (
+            <>
+              <strong className="font-semibold text-gray-900 dark:text-white">{count}</strong>{' '}
+              {isStory ? `stor${count === 1 ? 'y' : 'ies'}` : `letter${count !== 1 ? 's' : ''} sent`}
+            </>
+          )}
           {!isStory && stages.length > 0 && (
             <>
               <span className="text-gray-300 dark:text-gray-600"> · </span>

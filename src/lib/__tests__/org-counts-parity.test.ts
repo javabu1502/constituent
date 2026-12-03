@@ -85,31 +85,56 @@ beforeEach(() => {
 const EXPECTED = { people: 7, letters: 5, delivered: 2, inFlight: 2, selfSent: 1, calls: 1, copiedOrFormOpened: 2, notDelivered: 1, officials: 2 };
 
 describe('the same campaign on every organization screen', () => {
-  it('dashboard card and dashboard tile (the shared index)', async () => {
-    const { getCountsIndex } = await import('../campaign-counts');
+  const links = () =>
+    (tables.campaigns as Array<{ id: string; slug: string; parent_campaign_id: string | null }>).map((c) => ({ id: c.id, slug: c.slug, parent_campaign_id: c.parent_campaign_id }));
+
+  it('dashboard card and tile (the loader the dashboard page calls)', async () => {
+    const { loadDashboardCounts } = await import('../campaign-counts');
     const { createAdminClient } = await import('@/lib/supabase');
-    const links = (tables.campaigns as Array<{ id: string; slug: string; parent_campaign_id: string | null }>).map((c) => ({ id: c.id, slug: c.slug, parent_campaign_id: c.parent_campaign_id }));
-    const index = await getCountsIndex(createAdminClient() as never, links);
-    expect(index).not.toBeNull();
-    expect(index!.initiative('p').messages).toBe(EXPECTED.letters);
-    expect(index!.initiative('p').participants).toBe(EXPECTED.people);
-    expect(index!.portfolio.messages).toBe(EXPECTED.letters);
-    expect(index!.portfolio.participants).toBe(EXPECTED.people);
+    const loaded = await loadDashboardCounts(createAdminClient() as never, links());
+    expect(loaded).not.toBeNull();
+    expect(loaded!.byInitiative['p']).toEqual({ participants: EXPECTED.people, messages: EXPECTED.letters });
+    expect(loaded!.portfolio).toEqual({ participants: EXPECTED.people, messages: EXPECTED.letters });
+    // Cards are for top-level campaigns only.
+    expect(Object.keys(loaded!.byInitiative)).toEqual(['p']);
   });
 
-  it('campaign hub (getInitiativeCounts)', async () => {
-    const { getInitiativeCounts } = await import('../campaign-counts');
+  it('a failed read gives no card count, never a stored counter', async () => {
+    const { loadDashboardCounts, loadStepLetterCounts } = await import('../campaign-counts');
+    const broken = { from: () => ({ select: () => ({ in: () => ({ order: () => ({ range: () => Promise.resolve({ data: null, error: { message: 'x' } }) }) }) }) }) } as never;
+    expect(await loadDashboardCounts(broken, links())).toBeNull();
+    expect(await loadStepLetterCounts(broken, links())).toBeNull();
+  });
+
+  it('campaign hub (the loader the hub page calls) and the assistant counts', async () => {
+    const { loadInitiative, getInitiativeCounts } = await import('../campaign-counts');
     const { createAdminClient } = await import('@/lib/supabase');
+    const hub = await loadInitiative(createAdminClient() as never, { id: 'p', slug: 'hb-1' }, [{ id: 's1', slug: 'hb-1-committee' }, { id: 's2', slug: 'hb-1-floor' }]);
+    expect(hub.summary.participants).toBe(EXPECTED.people);
+    expect(hub.summary.messages).toBe(EXPECTED.letters);
+    expect(hub.summary.delivered).toBe(EXPECTED.delivered);
+    expect(hub.summary.inFlight).toBe(EXPECTED.inFlight);
+    expect(hub.summary.selfSent).toBe(EXPECTED.selfSent);
+    expect(hub.summary.calls).toBe(EXPECTED.calls);
+    expect(hub.summary.copiedOrFormOpened).toBe(EXPECTED.copiedOrFormOpened);
+    expect(hub.summary.notDelivered).toBe(EXPECTED.notDelivered);
+    expect(hub.summary.officials).toBe(EXPECTED.officials);
     const c = await getInitiativeCounts(createAdminClient() as never, 'p');
-    expect(c.participants).toBe(EXPECTED.people);
-    expect(c.messages).toBe(EXPECTED.letters);
-    expect(c.delivered).toBe(EXPECTED.delivered);
-    expect(c.inFlight).toBe(EXPECTED.inFlight);
-    expect(c.selfSent).toBe(EXPECTED.selfSent);
-    expect(c.calls).toBe(EXPECTED.calls);
-    expect(c.copiedOrFormOpened).toBe(EXPECTED.copiedOrFormOpened);
-    expect(c.notDelivered).toBe(EXPECTED.notDelivered);
-    expect(c.officials).toBe(EXPECTED.officials);
+    expect(c.participants).toBe(hub.summary.participants);
+    expect(c.messages).toBe(hub.summary.messages);
+  });
+
+  it('getInitiativeCounts throws instead of reporting zero when the read fails', async () => {
+    const { getInitiativeCounts } = await import('../campaign-counts');
+    const broken = { from: () => { throw new Error('down'); } } as never;
+    await expect(getInitiativeCounts(broken, 'p')).rejects.toThrow();
+  });
+
+  it('steps list (the loader the steps page calls)', async () => {
+    const { loadStepLetterCounts } = await import('../campaign-counts');
+    const { createAdminClient } = await import('@/lib/supabase');
+    const steps = await loadStepLetterCounts(createAdminClient() as never, links());
+    expect(steps).toEqual({ s1: 1, s2: 1 });
   });
 
   it('campaign report, and its delivery parts add up to its headline', async () => {

@@ -5,6 +5,7 @@ export const tables: Record<string, Row[]> = {};
 /** A tiny query builder over arrays. Supports only what these screens call. */
 export function query(table: string) {
   let rows = [...(tables[table] ?? [])];
+  let ordered = false;
   let head = false;
   let count = false;
   let from = 0;
@@ -24,9 +25,11 @@ export function query(table: string) {
       rows = rows.filter((r) => parts.some(([col, op, val]) => op === 'eq' && r[col] === val));
       return q;
     },
-    order() { return q; },
+    order() { ordered = true; return q; },
     limit(n: number) { to = Math.min(to, n - 1); return q; },
     range(a: number, b: number) {
+      // Pages of an unordered query can repeat or skip rows. Fail the test.
+      if (!ordered) throw new Error(`Paged read of ${table} has no order()`);
       from = a;
       to = Math.min(b, a + 999); // the server's max_rows
       return q;

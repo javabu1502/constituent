@@ -382,10 +382,8 @@ describe('rows past the 1,000-row page', () => {
 });
 
 describe('getInitiativeCounts', () => {
-  it('never throws when a read fails', async () => {
+  it('throws, rather than returning zero, when a read fails', async () => {
     const broken = { from: () => { throw new Error('db down'); } } as never;
-    const c = await getInitiativeCounts(broken, 'x');
-    expect(c.participants).toBe(0);
-    expect(c.messages).toBe(0);
+    await expect(getInitiativeCounts(broken, 'x')).rejects.toThrow();
   });
 });

@@ -4,7 +4,7 @@ import { STAGE_GOAL_LABELS, stageOrder, type StageGoal } from '@/lib/stages';
 import { getCommittee } from '@/lib/committees';
 import { getStateCommittee } from '@/lib/state-committees';
 import { getCountsIndex } from '@/lib/campaign-counts';
-import { fetchAllRows } from '@/lib/paged';
+import { fetchAllRowsIn } from '@/lib/paged';
 
 interface StageCampaign {
   id: string;
@@ -69,11 +69,11 @@ export async function CampaignStages({
 
   // How many past participants the advance-the-campaign email can reach.
   const initiativeIds = [campaign.id, ...stages.map((s) => s.id)];
-  const emailRows = await fetchAllRows<{ participant_email: string | null }>((from, to) =>
+  const emailRows = await fetchAllRowsIn<{ participant_email: string | null }>(initiativeIds, (slice, from, to) =>
     admin
       .from('campaign_actions')
-      .select('participant_email')
-      .in('campaign_id', initiativeIds)
+      .select('id, participant_email')
+      .in('campaign_id', slice)
       .not('participant_email', 'is', null)
       .order('id')
       .range(from, to),

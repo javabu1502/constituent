@@ -777,7 +777,7 @@ function MessageBrowser({ messages, slug, isDemo = false }: { messages: NonNulla
   return (
     <div className="bg-surface dark:bg-gray-800 rounded-xl border border-rule dark:border-gray-700 p-5">
       <div className="flex items-center justify-between gap-3 mb-1">
-        <h3 className="text-base font-semibold text-gray-900 dark:text-white">Letters</h3>
+        <h3 className="text-base font-semibold text-gray-900 dark:text-white">Letters and other activity</h3>
         {!isDemo && (
           <a
             href={exportHref}
@@ -788,7 +788,7 @@ function MessageBrowser({ messages, slug, isDemo = false }: { messages: NonNulla
         )}
       </div>
       <p className="text-xs text-gray-500 dark:text-gray-400 mb-3">
-        Who wrote, to which official, and what happened to the letter. The text of each letter is private to the person who wrote it. Showing {filtered.length.toLocaleString()} of {messages.length.toLocaleString()}.
+        Who took part, to which official, and what happened. This list also holds calls, copied text, opened office forms and failed deliveries, so it is longer than Letters sent. The text of each letter is private to the person who wrote it. Showing {filtered.length.toLocaleString()} of {messages.length.toLocaleString()} rows.
       </p>
       <div className="flex flex-wrap gap-2 mb-4">
         <input
@@ -1087,7 +1087,7 @@ export function CampaignAnalytics({ analytics, campaignName, insightsPanel, hide
         <div className="bg-surface dark:bg-gray-800 rounded-xl border border-rule dark:border-gray-700 p-5">
           <h3 className="text-base font-semibold text-gray-900 dark:text-white mb-1">Letter status</h3>
           <p className="text-xs text-gray-500 dark:text-gray-400 mb-4">
-            How far each letter got. Letters are the ones delivered by us and the ones opened in the person&apos;s own email app.
+            How far each letter got. Letters are those delivered or being delivered by us, and those opened in the person&apos;s own email app.
             {analytics.letters_note.calls > 0 ? ` Calls: ${analytics.letters_note.calls.toLocaleString()}.` : ''}
             {analytics.letters_note.copied_or_form > 0 ? ` Text copied or office form opened: ${analytics.letters_note.copied_or_form.toLocaleString()}.` : ''}
             {analytics.letters_note.failed > 0 ? ` ${analytics.letters_note.failed.toLocaleString()} failed and ${analytics.letters_note.failed === 1 ? 'is' : 'are'} not counted.` : ''}

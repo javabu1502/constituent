@@ -14,9 +14,27 @@
  * a partial list.
  */
 export const PAGE_SIZE = 1000;
+/** A long `.in()` becomes a URL PostgREST will not accept, so ids go in slices. */
+export const IN_CHUNK = 100;
+
+type PageResult = PromiseLike<{ data: unknown[] | null; error: unknown }>;
+
+/** Rows that carry an `id` appear once, even if two pages overlapped. */
+function dedupeById<T>(rows: T[]): T[] {
+  const seen = new Set<unknown>();
+  const out: T[] = [];
+  for (const r of rows) {
+    const id = (r as { id?: unknown } | null)?.id;
+    if (id === undefined || id === null) { out.push(r); continue; }
+    if (seen.has(id)) continue;
+    seen.add(id);
+    out.push(r);
+  }
+  return out;
+}
 
 export async function fetchAllRows<T>(
-  page: (from: number, to: number) => PromiseLike<{ data: unknown[] | null; error: unknown }>,
+  page: (from: number, to: number) => PageResult,
   pageSize: number = PAGE_SIZE,
 ): Promise<T[] | null> {
   const out: T[] = [];
@@ -30,5 +48,24 @@ export async function fetchAllRows<T>(
   } catch {
     return null;
   }
-  return out;
+  return dedupeById(out);
+}
+
+/**
+ * fetchAllRows over a long list of ids, a slice at a time. `page` gets the
+ * slice and the range. Null when any page of any slice fails.
+ */
+export async function fetchAllRowsIn<T>(
+  ids: string[],
+  page: (slice: string[], from: number, to: number) => PageResult,
+  chunk: number = IN_CHUNK,
+): Promise<T[] | null> {
+  const out: T[] = [];
+  for (let i = 0; i < ids.length; i += chunk) {
+    const slice = ids.slice(i, i + chunk);
+    const rows = await fetchAllRows<T>((from, to) => page(slice, from, to));
+    if (!rows) return null;
+    out.push(...rows);
+  }
+  return dedupeById(out);
 }

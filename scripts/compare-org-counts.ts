@@ -62,37 +62,19 @@ async function all<T>(
   return rows;
 }
 
-async function main() {
-  const db = createAdminClient();
-
-  const campaigns = await all<Camp>(
-    (from, to) =>
-      db.from('campaigns').select('id, slug, parent_campaign_id, creator_id, org_user_id').order('id').range(from, to),
-    'campaigns',
-  );
-  const real = campaigns.filter((c) => !(c.slug ?? '').startsWith('demo-') && (c.org_user_id ?? c.creator_id));
-  const realIds = new Set(real.map((c) => c.id));
-  const topLevel = real.filter((c) => !c.parent_campaign_id || !realIds.has(c.parent_campaign_id));
+async function section(title: string, db: ReturnType<typeof createAdminClient>, scope: Camp[], orgName: Map<string, string>) {
+  console.log(`\n=== ${title} ===`);
+  console.log('slug | letters OLD -> NEW | people OLD -> NEW | NEW: delivered, in flight, own email, calls, copy/form, failed | excluded: drafts, operator/test');
+  const ids = new Set(scope.map((c) => c.id));
+  const topLevel = scope.filter((c) => !c.parent_campaign_id || !ids.has(c.parent_campaign_id));
   const childrenOf = new Map<string, string[]>();
-  for (const c of real) {
-    if (c.parent_campaign_id) {
-      const list = childrenOf.get(c.parent_campaign_id) ?? [];
-      list.push(c.id);
-      childrenOf.set(c.parent_campaign_id, list);
-    }
+  for (const c of scope) {
+    if (c.parent_campaign_id) childrenOf.set(c.parent_campaign_id, [...(childrenOf.get(c.parent_campaign_id) ?? []), c.id]);
   }
-
-  const owners = [...new Set(real.map((c) => (c.org_user_id ?? c.creator_id) as string))];
-  const profiles = await all<{ user_id: string; org_name: string | null }>(
-    (from, to) => db.from('profiles').select('user_id, org_name').in('user_id', owners).order('user_id').range(from, to),
-    'profiles',
-  );
-  const orgName = new Map(profiles.map((p) => [p.user_id, p.org_name || '(no name)']));
-
-  const allIds = real.map((c) => c.id);
-  // Read in slices so a long IN list stays a valid URL.
+  const allIds = scope.map((c) => c.id);
   const messages: MessageRow[] = [];
   const actions: Array<{ campaign_id: string; participant_email: string | null }> = [];
+  // Slices of 100 so a long IN list stays a valid URL.
   for (let i = 0; i < allIds.length; i += 100) {
     const slice = allIds.slice(i, i + 100);
     messages.push(
@@ -111,10 +93,10 @@ async function main() {
   }
   const msgsBy = new Map<string, MessageRow[]>();
   for (const m of messages) msgsBy.set(m.campaign_id, [...(msgsBy.get(m.campaign_id) ?? []), m]);
-  const actsBy = new Map<string, string | null[]>();
-  for (const a of actions) actsBy.set(a.campaign_id, [...(actsBy.get(a.campaign_id) ?? []), a.participant_email] as never);
+  const actsBy = new Map<string, Array<string | null>>();
+  for (const a of actions) actsBy.set(a.campaign_id, [...(actsBy.get(a.campaign_id) ?? []), a.participant_email]);
 
-  const links = real.map((c) => ({ id: c.id, slug: c.slug, parent_campaign_id: c.parent_campaign_id }));
+  const links = scope.map((c) => ({ id: c.id, slug: c.slug, parent_campaign_id: c.parent_campaign_id }));
   const byOrg = new Map<string, Camp[]>();
   for (const c of topLevel) {
     const o = (c.org_user_id ?? c.creator_id) as string;
@@ -122,40 +104,44 @@ async function main() {
   }
 
   const unknownValues = new Map<string, number>();
-  console.log('slug | letters OLD -> NEW | people OLD -> NEW | NEW: delivered, in flight, own email, calls, copy/form, failed | excluded: drafts, operator/test');
+  // Rows with no status and a CWC or webform method. Their handling has not
+  // changed: they count nowhere. This is how many there are.
+  let legacyNullStatus = 0;
   for (const [org, camps] of byOrg) {
     let oldLetters = 0;
     let newLetters = 0;
     const orgRows: CountedRow[] = [];
     const orgOldEmails: Array<string | null> = [];
     for (const c of camps.sort((a, b) => a.slug.localeCompare(b.slug))) {
-      const ids = [c.id, ...(childrenOf.get(c.id) ?? [])];
-      const raw = ids.flatMap((id) => msgsBy.get(id) ?? []);
-      const emails = ids.flatMap((id) => (actsBy.get(id) ?? []) as Array<string | null>);
+      const ids2 = [c.id, ...(childrenOf.get(c.id) ?? [])];
+      const raw = ids2.flatMap((id) => msgsBy.get(id) ?? []);
+      const emails = ids2.flatMap((id) => actsBy.get(id) ?? []);
       const counted = countableRows(raw, links);
-      const s = summarizeRows(counted);
+      const sum = summarizeRows(counted);
       const oldLettersHere = raw.filter((m) => oldIsSent(m.delivery_status)).length;
       const oldPeopleHere = distinctPeople(emails);
       let drafts = 0;
       let operator = 0;
-      const demoIds = new Set<string>();
+      const demoIds = new Set(links.filter((l) => (l.slug ?? '').startsWith('demo-')).map((l) => l.id));
       for (const m of raw) {
         const bucket = classifyMessage(m.delivery_status, m.delivery_method);
         if (!bucket) {
           const st = (m.delivery_status ?? '').trim();
+          const method = (m.delivery_method ?? '').trim();
           if (DRAFTS.has(st)) drafts++;
+          else if (!st && (method === 'cwc' || method === 'webform')) legacyNullStatus++;
           else {
-            const key = `status=${st || '(empty)'} method=${(m.delivery_method ?? '').trim() || '(empty)'}`;
+            const key = `status=${st || '(empty)'} method=${method || '(empty)'}`;
             unknownValues.set(key, (unknownValues.get(key) ?? 0) + 1);
           }
         } else if (!demoIds.has(m.campaign_id) && isOperatorOrTestSender(m)) operator++;
       }
       console.log(
-        `${c.slug} | ${oldLettersHere} -> ${s.messages} | ${oldPeopleHere} -> ${s.participants} | ` +
-          `${s.delivered}, ${s.inFlight}, ${s.selfSent}, ${s.calls}, ${s.copiedOrFormOpened}, ${s.notDelivered} | ${drafts}, ${operator}`,
+        `${c.slug} | ${oldLettersHere} -> ${sum.messages} | ${oldPeopleHere} -> ${sum.participants} | ` +
+          `${sum.delivered}, ${sum.inFlight}, ${sum.selfSent}, ${sum.calls}, ${sum.copiedOrFormOpened}, ${sum.notDelivered} | ${drafts}, ${operator}`,
       );
       oldLetters += oldLettersHere;
-      newLetters += s.messages;
+      newLetters += sum.messages;
       orgRows.push(...counted);
       orgOldEmails.push(...emails);
     }
@@ -169,6 +155,32 @@ async function main() {
   console.log('\nRows counted nowhere because the status is not one this code knows (count by distinct value):');
   if (unknownValues.size === 0) console.log('  none');
   for (const [k, v] of [...unknownValues.entries()].sort((a, b) => b[1] - a[1])) console.log(`  ${k}: ${v}`);
+  console.log(`Rows with no status and method cwc or webform (counted nowhere, handling unchanged): ${legacyNullStatus}`);
+}
+
+async function main() {
+  const db = createAdminClient();
+  const campaigns = await all<Camp>(
+    (from, to) =>
+      db.from('campaigns').select('id, slug, parent_campaign_id, creator_id, org_user_id').order('id').range(from, to),
+    'campaigns',
+  );
+  const owned = campaigns.filter((c) => c.org_user_id ?? c.creator_id);
+  const owners = [...new Set(owned.map((c) => (c.org_user_id ?? c.creator_id) as string))];
+  const orgName = new Map<string, string>();
+  for (let i = 0; i < owners.length; i += 100) {
+    const slice = owners.slice(i, i + 100);
+    const profiles = await all<{ user_id: string; org_name: string | null }>(
+      (from, to) => db.from('profiles').select('user_id, org_name').in('user_id', slice).order('user_id').range(from, to),
+      'profiles',
+    );
+    for (const p of profiles) orgName.set(p.user_id, p.org_name || '(no name)');
+  }
+  const isDemo = (c: Camp) => (c.slug ?? '').startsWith('demo-');
+  await section('Real organizations (demo campaigns excluded)', db, owned.filter((c) => !isDemo(c)), orgName);
+  // Seeded demo rows have no emails, so NEW can merge people on name, city
+  // and state where OLD counted each visit row.
+  await section('Demo campaigns (separate)', db, owned.filter(isDemo), orgName);
 }
 
 main().catch((e) => {

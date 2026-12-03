@@ -39,6 +39,8 @@ function fakeAdmin(tables: Record<string, unknown[]>) {
     builder.eq = chain;
     builder.in = chain;
     builder.is = chain;
+    builder.order = chain;
+    builder.range = (from: number, to: number) => Promise.resolve({ data: (tables[name] ?? []).slice(from, to + 1), error: null });
     builder.then = (resolve: (v: { data: unknown[] }) => unknown) => resolve({ data: tables[name] ?? [] });
     return builder;
   };

@@ -1,5 +1,5 @@
 import { getCountsIndex, lettersBreakdownLine } from '@/lib/campaign-counts';
-import { fetchAllRows } from '@/lib/paged';
+import { fetchAllRowsIn } from '@/lib/paged';
 import { titleWithBill } from '@/lib/bill-title';
 import { outcomeLabel } from '@/lib/campaign-phase';
 import Link from 'next/link';
@@ -55,8 +55,8 @@ export async function OrgReportView({
   // single select stops there without saying so, so each is paged.
   const pageOf = async <T,>(table: string, columns: string, extra?: (q: any) => any): Promise<T[]> => { // eslint-disable-line @typescript-eslint/no-explicit-any
     if (allIds.length === 0) return [];
-    const rows = await fetchAllRows<T>((from, to) => {
-      let q = admin.from(table).select(columns).in('campaign_id', allIds);
+    const rows = await fetchAllRowsIn<T>(allIds, (slice, from, to) => {
+      let q = admin.from(table).select(`id, ${columns}`).in('campaign_id', slice);
       if (extra) q = extra(q);
       return q.order('id').range(from, to);
     });

@@ -12,6 +12,7 @@
  * separately as anonymous rather than guessed into the headcount.
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { fetchAllRowsIn } from '@/lib/paged';
 
 /** Where a supporter came to us from. One person can have several. */
 export type SupporterSource = 'joined' | 'acted' | 'shared';
@@ -126,21 +127,32 @@ export async function collectSupporters(
   let anonymousStories = 0;
 
   if (campaignIds.length > 0) {
-    const [{ data: actions }, { data: stories }] = await Promise.all([
-      admin
-        .from('campaign_actions')
-        .select('participant_email, participant_name, participant_city, participant_state')
-        .in('campaign_id', campaignIds),
+    // Paged and in slices: one select stops at 1,000 rows, and a long
+    // .in() is a URL PostgREST will not take.
+    const [actions, stories] = await Promise.all([
+      fetchAllRowsIn<Record<string, unknown>>(campaignIds, (slice, from, to) =>
+        admin
+          .from('campaign_actions')
+          .select('id, participant_email, participant_name, participant_city, participant_state')
+          .in('campaign_id', slice)
+          .order('id')
+          .range(from, to),
+      ),
       // A revoked story is withdrawn consent, so the storyteller stops counting
       // as a supporter the moment they pull it.
-      admin
-        .from('stories')
-        .select('storyteller_email, storyteller_name, city, state, status, revoked_at')
-        .in('campaign_id', campaignIds)
-        .is('revoked_at', null),
+      fetchAllRowsIn<Record<string, unknown>>(campaignIds, (slice, from, to) =>
+        admin
+          .from('stories')
+          .select('id, storyteller_email, storyteller_name, city, state, status, revoked_at')
+          .in('campaign_id', slice)
+          .is('revoked_at', null)
+          .order('id')
+          .range(from, to),
+      ),
     ]);
+    if (!actions || !stories) throw new Error('Could not read the supporters.');
 
-    for (const a of actions ?? []) {
+    for (const a of actions) {
       const counted = add(
         'acted',
         a.participant_email as string | null,
@@ -151,7 +163,7 @@ export async function collectSupporters(
       if (!counted && !a.participant_email) anonymousActions++;
     }
 
-    for (const s of stories ?? []) {
+    for (const s of stories) {
       if (s.status && !['active', 'published', 'approved'].includes(String(s.status))) continue;
       const counted = add(
         'shared',
