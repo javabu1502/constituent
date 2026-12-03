@@ -6,6 +6,8 @@ import { applyAttribution } from '@/lib/story-attribution';
 import { deDash } from '@/lib/claude';
 import { renderStoryEnglish } from '@/lib/language';
 import { verifyStoryRevokeToken } from '@/lib/story-revoke';
+import { deriveStoryExtras } from '@/lib/story-extras';
+import { withOptionalColumns } from '@/lib/optional-columns';
 
 /** A revoke or edit changes what the organization may quote: drop the cached AI insights. */
 async function invalidateInsights(admin: ReturnType<typeof createAdminClient>, campaignId: string): Promise<void> {
@@ -74,20 +76,26 @@ export async function PATCH(
   const finalBody = deDash(applied.final_body);
   const rendered = await renderStoryEnglish(finalBody);
 
-  const { data, error } = await admin
-    .from('stories')
-    .update({
-      body: finalBody,
-      language: rendered.language,
-      body_en: rendered.body_en,
-      title: parsed.data.title ? deDash(parsed.data.title).slice(0, 120) : null,
-      edited_at: new Date().toISOString(),
-    })
-    .eq('id', id)
-    .eq('user_id', user.id)
-    .eq('status', 'active')
-    .select('id')
-    .single();
+  // The summary and quote the organization sees were made from the old text.
+  // They are regenerated from the edited body, or cleared if that fails.
+  const extras = await deriveStoryExtras(finalBody, level, existing.storyteller_name as string | null);
+  const { data, error } = await withOptionalColumns((withExtra) =>
+    admin
+      .from('stories')
+      .update({
+        body: finalBody,
+        language: rendered.language,
+        body_en: rendered.body_en,
+        title: parsed.data.title ? deDash(parsed.data.title).slice(0, 120) : null,
+        edited_at: new Date().toISOString(),
+        ...(withExtra ? { summary: extras.summary, pull_quote: extras.pull_quote } : {}),
+      })
+      .eq('id', id)
+      .eq('user_id', user.id)
+      .eq('status', 'active')
+      .select('id')
+      .single(),
+  );
 
   if (error || !data) {
     return NextResponse.json({ error: 'Could not update the story' }, { status: 500 });
@@ -114,7 +122,9 @@ export async function DELETE(
   // Two ways to prove ownership: the signed-in owner, or the revoke token the
   // storyteller received when they submitted (guests have no account).
   const token = request.nextUrl.searchParams.get('token') ?? '';
-  let query = admin.from('stories').update({ status: 'revoked', revoked_at: new Date().toISOString() }).eq('id', id).eq('status', 'active');
+  // A withdrawn story leaves no summary or quote of its text behind.
+  const revokeRow = (withExtra: boolean) => ({ status: 'revoked', revoked_at: new Date().toISOString(), ...(withExtra ? { summary: null, pull_quote: null } : {}) });
+  let ownerId: string | null = null;
   if (token && verifyStoryRevokeToken(id, token)) {
     // token proves ownership
   } else {
@@ -123,9 +133,12 @@ export async function DELETE(
     if (!user) {
       return NextResponse.json({ error: 'Sign in, or use the withdraw link from your submission, to remove this story.' }, { status: 401 });
     }
-    query = query.eq('user_id', user.id);
+    ownerId = user.id;
   }
-  const { data, error } = await query.select('id, campaign_id').single();
+  const { data, error } = await withOptionalColumns((withExtra) => {
+    const q = admin.from('stories').update(revokeRow(withExtra)).eq('id', id).eq('status', 'active');
+    return (ownerId ? q.eq('user_id', ownerId) : q).select('id, campaign_id').single();
+  });
 
   if (error || !data) {
     return NextResponse.json({ error: 'Story not found' }, { status: 404 });

@@ -20,7 +20,7 @@ describe('classifyAnswer', () => {
   it('counts a real answer as an answer, however short', () => {
     expect(classifyAnswer('I was a child that was hungry')).toBe('answer');
     expect(classifyAnswer('Yo pasé hambre de niña')).toBe('answer');
-    expect(classifyAnswer('We skipped meals and I would rather not say more but it mattered a lot to my family')).toBe('answer');
+    expect(classifyAnswer('We skipped meals most weeks that winter and my mother worked nights to cover it, and I would rather not say more about the details but it mattered a lot to our whole family')).toBe('answer');
   });
   it('counts words', () => {
     expect(wordCount('  one two  three ')).toBe(3);

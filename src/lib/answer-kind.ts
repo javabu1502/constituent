@@ -16,6 +16,17 @@ export function wordCount(text: string): number {
 // A decline is short. A long message that happens to contain "rather not" is
 // a story, and counts as one.
 const DECLINE_MAX_WORDS = 12;
+// A clear refusal can run a little longer ("I would rather not say anything
+// personal, just keep it focused on the issue").
+const STRONG_DECLINE_MAX_WORDS = 25;
+const STRONG_DECLINE = [
+  /\brather not\b/,
+  /\bprefer not (to|say)\b/,
+  /\bdon'?t want to (say|share|talk|answer|get into)\b/,
+  /\bnot comfortable\b/,
+  /\bprefiero no\b/,
+  /\bno (quiero|deseo) (decir|compartir|hablar|contestar|responder)/,
+];
 
 const JUST_WRITE = [
   /\bjust (write|draft) (it|the letter|something|one)\b/,
@@ -23,6 +34,8 @@ const JUST_WRITE = [
   /\byou (can )?(write|draft) (it|the letter)\b/,
   /\bgo ahead and (write|draft)\b/,
   /\bskip (the |these |all )?questions\b/,
+  /\b(move on|start (writing|drafting)|go ahead and (write|draft)|please (write|draft) (it|the letter))\b/,
+  /\bseguir adelante|empiece a (escribir|redactar)\b/,
   /\b(that'?s|that is) all i (have|want to say)\b/,
   /\bsolo (escr[ií]ba|redacte|escriba)l?[ao]?\b/,
   /\b(escr[ií]ba|redacte)l[ao] (usted|ya|ahora)\b/,
@@ -50,10 +63,16 @@ const DECLINE = [
   /^\s*(saltar|omitir|paso|no|no gracias|nada|nada m[aá]s)\s*[.!]*\s*$/,
 ];
 
+// A reply that opens with a refusal is one, however much follows it.
+const OPENS_WITH_REFUSAL = /^\s*((i'?d|i would|i'?m going to) (rather|prefer to) not|rather not|prefer not|no thanks|prefiero no)\b/;
+
 export function classifyAnswer(text: string): AnswerKind {
   const t = text.toLowerCase().replace(/[’‘]/g, "'").trim();
   if (!t) return 'decline';
   if (JUST_WRITE.some((r) => r.test(t))) return 'just_write';
-  if (wordCount(t) <= DECLINE_MAX_WORDS && DECLINE.some((r) => r.test(t))) return 'decline';
+  if (OPENS_WITH_REFUSAL.test(t)) return 'decline';
+  const n = wordCount(t);
+  if (n <= DECLINE_MAX_WORDS && DECLINE.some((r) => r.test(t))) return 'decline';
+  if (n <= STRONG_DECLINE_MAX_WORDS && STRONG_DECLINE.some((r) => r.test(t))) return 'decline';
   return 'answer';
 }
