@@ -1,5 +1,6 @@
 'use client';
 
+import { campaignPageCopy } from '@/lib/copy/campaign-page';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
@@ -19,6 +20,8 @@ interface AddressAutocompleteProps {
   label?: string;
   /** Show the optional hint text */
   optional?: boolean;
+  /** The language of the fields around it. Omitted, English. */
+  lang?: string | null;
 }
 
 function loadGoogleMapsScript(): Promise<void> {
@@ -104,7 +107,9 @@ export function AddressAutocomplete({
   onAddressChange,
   label = 'Address',
   optional = false,
+  lang,
 }: AddressAutocompleteProps) {
+  const c = campaignPageCopy(lang);
   const [mapsLoaded, setMapsLoaded] = useState(false);
   const [mapsFailed, setMapsFailed] = useState(false);
   const [autocompleteText, setAutocompleteText] = useState('');
@@ -197,39 +202,39 @@ export function AddressAutocomplete({
       <div className="space-y-3">
         {optional && (
           <p className="text-xs text-gray-500 dark:text-gray-400">
-            Optional - add your address to find your officials
+            {c.addrOptionalManual}
           </p>
         )}
         <Input
-          label="Street Address"
+          label={c.addrStreet}
           type="text"
           value={street}
           onChange={(e) => { setStreet(e.target.value); onAddressChange({ street: e.target.value, city, state: addrState, zip }); }}
-          placeholder="123 Main St"
+          placeholder={c.addrStreetPh}
           autoComplete="street-address"
         />
         <Input
-          label="City"
+          label={c.addrCity}
           type="text"
           value={city}
           onChange={(e) => { setCity(e.target.value); onAddressChange({ street, city: e.target.value, state: addrState, zip }); }}
-          placeholder="Springfield"
+          placeholder={c.addrCityPh}
           autoComplete="address-level2"
         />
         <div className="grid grid-cols-2 gap-3">
           <Select
-            label="State"
+            label={c.addrState}
             value={addrState}
             onChange={(e) => { setAddrState(e.target.value); onAddressChange({ street, city, state: e.target.value, zip }); }}
             options={US_STATES.map((s) => ({ value: s.code, label: s.name }))}
-            placeholder="Select state"
+            placeholder={c.addrStatePh}
           />
           <Input
-            label="ZIP Code"
+            label={c.addrZip}
             type="text"
             value={zip}
             onChange={(e) => { setZip(e.target.value); onAddressChange({ street, city, state: addrState, zip: e.target.value }); }}
-            placeholder="62704"
+            placeholder={c.addrZipPh}
             autoComplete="postal-code"
           />
         </div>
@@ -239,7 +244,7 @@ export function AddressAutocomplete({
             onClick={() => setShowManual(false)}
             className="text-xs underline underline-offset-2 text-purple-700 dark:text-purple-300 hover:no-underline"
           >
-            Use address search instead
+            {c.addrUseSearch}
           </button>
         )}
       </div>
@@ -250,7 +255,7 @@ export function AddressAutocomplete({
     <div className="space-y-2">
       {optional && (
         <p className="text-xs text-gray-500 dark:text-gray-400">
-          Optional: add your address to find your officials
+          {c.addrOptional}
         </p>
       )}
       <div>
@@ -263,7 +268,7 @@ export function AddressAutocomplete({
           type="text"
           value={autocompleteText}
           onChange={(e) => setAutocompleteText(e.target.value)}
-          placeholder="Start typing your address..."
+          placeholder={c.addrSearchPh}
           className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg transition-colors bg-surface dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-purple-600 focus:border-transparent"
           autoComplete="off"
         />
@@ -273,7 +278,7 @@ export function AddressAutocomplete({
         onClick={() => setShowManual(true)}
         className="text-xs underline underline-offset-2 text-purple-700 dark:text-purple-300 hover:no-underline"
       >
-        Enter address manually
+        {c.addrManual}
       </button>
     </div>
   );

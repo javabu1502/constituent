@@ -1,10 +1,9 @@
 'use client';
 
-import { useCwcActiveOffices, congressChannel, CWC_COPY } from '@/lib/cwc-client';
+import { useCwcActiveOffices, congressChannel } from '@/lib/cwc-client';
 import { useEffect, useState } from 'react';
 import type { ContactState, ContactAction, OfficialMessage } from './ContactFlow';
 import { Button } from '@/components/ui/Button';
-import { PHONE_TIPS } from '@/lib/phone-tips';
 import { useTurnstile } from '@/components/ui/Turnstile';
 import { buildEnvelope } from '@/lib/envelope';
 import { jurisdictionSource, sanitizeAiJurisdiction, selectLevels, type GovLevel } from '@/lib/issue-jurisdiction';
@@ -14,6 +13,8 @@ import { auditMessageQuality } from '@/lib/message-quality';
 import { salutationTitle } from '@/lib/utils';
 import { transcriptLanguage } from '@/lib/contact-identity';
 import { participateCopy } from '@/lib/copy/participate';
+import { contactSendCopy, type ContactSendCopy } from '@/lib/copy/contact-send';
+import { extraCopy } from '@/lib/copy/participate-extra';
 import { clipAtSentence } from '@/lib/clip-sentence';
 
 interface MessageStepProps {
@@ -25,17 +26,21 @@ interface MessageStepProps {
 /** Recipients grouped by level of government — shown while drafting and on
  * the review banner so the user always sees exactly who is receiving this
  * and at which level. */
-const LEVEL_GROUPS: { level: string; label: string }[] = [
-  { level: 'federal', label: 'Congress' },
-  { level: 'state', label: 'State Legislature' },
-  { level: 'local', label: 'Local' },
-];
+function levelGroups(c: ContactSendCopy): { level: string; label: string }[] {
+  return [
+    { level: 'federal', label: c.levelCongress },
+    { level: 'state', label: c.levelState },
+    { level: 'local', label: c.levelLocal },
+  ];
+}
 
 function RecipientChips({
   reps,
   available,
   onAdd,
+  copy,
 }: {
+  copy: ContactSendCopy;
   reps: ContactState['selectedReps'];
   /** Officials the router left out (never local); each renders as an add chip. */
   available?: ContactState['selectedReps'];
@@ -43,7 +48,7 @@ function RecipientChips({
 }) {
   return (
     <div className="space-y-1.5">
-      {LEVEL_GROUPS.map(({ level, label }) => {
+      {levelGroups(copy).map(({ level, label }) => {
         const group = reps.filter((r) => ((r.level as string) ?? 'federal') === level);
         if (group.length === 0) return null;
         return (
@@ -62,7 +67,7 @@ function RecipientChips({
       })}
       {available && available.length > 0 && onAdd && (
         <div className="pt-1.5 mt-1.5 border-t border-gray-200 dark:border-gray-600 flex flex-wrap items-center justify-center gap-1.5">
-          <span className="text-xs text-gray-500 dark:text-gray-400">Also write to:</span>
+          <span className="text-xs text-gray-500 dark:text-gray-400">{copy.alsoWriteTo}</span>
           {available.map((rep) => (
             <button
               key={rep.id}
@@ -143,6 +148,9 @@ export function MessageStep({ state, dispatch, onBack }: MessageStepProps) {
     contactMethod === 'email' && congressChannel(o, cwcOffices, { prefix: state.userPrefix, email: state.userEmail, street: address?.street, zip: address?.zip }, state.districtResolved) !== null;
   const lang = transcriptLanguage(state.interviewTranscript);
   const pc = participateCopy(lang);
+  const c = contactSendCopy(lang);
+  const x = extraCopy[lang];
+  const phone = contactMethod === 'phone';
   const reasonText = clipAtSentence(state.coreFrame?.jurisdictionReason, 240);
   const [reviewIndex, setReviewIndex] = useState(0);
   const [isGenerating, setIsGenerating] = useState(false);
@@ -208,13 +216,13 @@ export function MessageStep({ state, dispatch, onBack }: MessageStepProps) {
 
       if (!response.ok) {
         // Non-OK response: try to parse JSON error
-        const data = await response.json().catch(() => ({ error: 'We could not draft your letters just now. Press Try Again.' }));
-        throw new Error(data.error || 'We could not draft your letters just now. Press Try Again.');
+        const data = await response.json().catch(() => ({ error: c.draftFailedLetters }));
+        throw new Error(data.error || c.draftFailedLetters);
       }
 
       // SSE stream consumption
       const reader = response.body?.getReader();
-      if (!reader) throw new Error('Something went wrong. Please try again.');
+      if (!reader) throw new Error(c.wentWrong);
 
       const decoder = new TextDecoder();
       let buffer = '';
@@ -267,7 +275,7 @@ export function MessageStep({ state, dispatch, onBack }: MessageStepProps) {
       if (filled) {
         setUsedFallback(true);
       } else {
-        dispatch({ type: 'SET_ERROR', payload: err instanceof Error ? err.message : 'We could not draft your letters just now. Press Try Again.' });
+        dispatch({ type: 'SET_ERROR', payload: err instanceof Error ? err.message : c.draftFailedLetters });
       }
     } finally {
       setIsGenerating(false);
@@ -313,12 +321,12 @@ export function MessageStep({ state, dispatch, onBack }: MessageStepProps) {
       });
 
       if (!response.ok) {
-        const data = await response.json().catch(() => ({ error: 'We could not rewrite this letter just now. Try again in a minute.' }));
-        throw new Error(data.error || 'We could not rewrite this letter just now. Try again in a minute.');
+        const data = await response.json().catch(() => ({ error: c.rewriteFailed }));
+        throw new Error(data.error || c.rewriteFailed);
       }
 
       const reader = response.body?.getReader();
-      if (!reader) throw new Error('Something went wrong. Please try again.');
+      if (!reader) throw new Error(c.wentWrong);
 
       const decoder = new TextDecoder();
       let buffer = '';
@@ -349,7 +357,7 @@ export function MessageStep({ state, dispatch, onBack }: MessageStepProps) {
       }
     } catch (err) {
       console.error('Error regenerating message:', err);
-      dispatch({ type: 'SET_ERROR', payload: err instanceof Error ? err.message : 'We could not rewrite this letter just now. Try again in a minute.' });
+      dispatch({ type: 'SET_ERROR', payload: err instanceof Error ? err.message : c.rewriteFailed });
     } finally {
       dispatch({ type: 'SET_LOADING_ID', payload: { officialId: rep.name, loading: false } });
       // Clear feedback for this rep since the message changed
@@ -405,12 +413,12 @@ export function MessageStep({ state, dispatch, onBack }: MessageStepProps) {
       });
 
       if (!response.ok) {
-        const data = await response.json().catch(() => ({ error: 'We could not make that change just now. Try again, or edit the letter yourself.' }));
-        throw new Error(data.error || 'We could not make that change just now. Try again, or edit the letter yourself.');
+        const data = await response.json().catch(() => ({ error: c.changeFailed }));
+        throw new Error(data.error || c.changeFailed);
       }
 
       const reader = response.body?.getReader();
-      if (!reader) throw new Error('Something went wrong. Please try again.');
+      if (!reader) throw new Error(c.wentWrong);
 
       const decoder = new TextDecoder();
       let buffer = '';
@@ -442,7 +450,7 @@ export function MessageStep({ state, dispatch, onBack }: MessageStepProps) {
       setShowSuggestionInput(false);
     } catch (err) {
       console.error('Error revising message:', err);
-      dispatch({ type: 'SET_ERROR', payload: err instanceof Error ? err.message : 'We could not make that change just now. Try again, or edit the letter yourself.' });
+      dispatch({ type: 'SET_ERROR', payload: err instanceof Error ? err.message : c.changeFailed });
     } finally {
       setIsRevising(false);
     }
@@ -510,7 +518,7 @@ export function MessageStep({ state, dispatch, onBack }: MessageStepProps) {
             }),
           });
           const data = await res.json();
-          if (!res.ok || !data.body) throw new Error(data.error || 'We could not draft your letters just now. Press Try Again.');
+          if (!res.ok || !data.body) throw new Error(data.error || c.draftFailedLetters);
           dispatch({ type: 'SET_CORE', payload: data.body });
           dispatch({
             type: 'SET_CORE_FRAME',
@@ -628,7 +636,7 @@ export function MessageStep({ state, dispatch, onBack }: MessageStepProps) {
       if (!msg?.body?.trim()) {
         dispatch({
           type: 'SET_ERROR',
-          payload: `${contactMethod === 'phone' ? 'The script' : 'The letter'} for ${rep.name} is empty. Write something or go back and rewrite it.`,
+          payload: c.emptyMessage(phone, rep.name),
         });
         setReviewIndex(selectedReps.indexOf(rep));
         return;
@@ -636,12 +644,15 @@ export function MessageStep({ state, dispatch, onBack }: MessageStepProps) {
       const issues = auditMessageQuality(msg.body, { source: 'user' });
       const block = issues.find((i) => i.level === 'block');
       if (block) {
-        dispatch({ type: 'SET_ERROR', payload: `Message for ${rep.name}: ${block.detail}` });
+        dispatch({ type: 'SET_ERROR', payload: c.messageFor(rep.name, c.quality[block.code] ?? block.detail) });
         setReviewIndex(selectedReps.indexOf(rep));
         return;
       }
       for (const w of issues) {
-        if (w.level === 'warn' && !warnings.includes(w.detail)) warnings.push(w.detail);
+        {
+          const detail = c.quality[w.code] ?? w.detail;
+          if (w.level === 'warn' && !warnings.includes(detail)) warnings.push(detail);
+        }
       }
     }
     // Warnings inform but never block — it's their message. Shown once; a
@@ -680,24 +691,24 @@ export function MessageStep({ state, dispatch, onBack }: MessageStepProps) {
           </div>
           <p className="text-gray-600 dark:text-gray-300 mt-4 font-medium">
             {isDraftingCore || waitingForEnvelopes
-              ? 'Writing your letter...'
-              : contactMethod === 'phone'
-              ? `Writing ${selectedReps.length} script${selectedReps.length > 1 ? 's' : ''}...`
-              : `Writing ${selectedReps.length} letter${selectedReps.length > 1 ? 's' : ''}...`}
+              ? c.writingYourLetter
+              : phone
+              ? c.writingScripts(selectedReps.length)
+              : c.writingLetters(selectedReps.length)}
           </p>
           {isDraftingCore || waitingForEnvelopes ? (
             <div className="mt-4 max-w-md">
               <p className="text-gray-500 dark:text-gray-400 text-sm text-center mb-3">
-                Drafting your letter. Each of these officials gets their own:
+                {c.draftingEach}
               </p>
-              <RecipientChips reps={selectedReps} />
+              <RecipientChips reps={selectedReps} copy={c} />
               <p className="text-gray-400 dark:text-gray-500 text-xs text-center mt-3">
-                We only include officials who can act on this issue.
+                {c.onlyOfficials}
               </p>
             </div>
           ) : (
             <p className="text-gray-400 dark:text-gray-500 text-sm mt-1">
-              {loadedCount} of {selectedReps.length} complete
+              {c.completeCount(loadedCount, selectedReps.length)}
             </p>
           )}
         </div>
@@ -710,12 +721,12 @@ export function MessageStep({ state, dispatch, onBack }: MessageStepProps) {
       {/* Header */}
       <div className="text-center mb-6">
         <h3 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-white">
-          {contactMethod === 'phone' ? 'Read Your Scripts' : 'Read Your Letters'}
+          {phone ? c.readScripts : c.readLetters}
         </h3>
         <p className="text-gray-500 dark:text-gray-400 mt-1 text-sm">
           {selectedReps.length > 1
-            ? `${contactMethod === 'phone' ? 'Script' : 'Letter'} ${reviewIndex + 1} of ${selectedReps.length}. Edit anything. Nothing is sent yet.`
-            : 'Edit anything. Nothing is sent yet.'}
+            ? c.reviewProgress(phone, reviewIndex + 1, selectedReps.length)
+            : c.editNothingSent}
         </p>
       </div>
 
@@ -742,16 +753,16 @@ export function MessageStep({ state, dispatch, onBack }: MessageStepProps) {
           (email instead) and the person can fix the address now. */}
       {!state.districtResolved && (
         <div role="alert" className="mb-4 p-3 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700 rounded-xl">
-          <p className="text-sm text-amber-800 dark:text-amber-300">{CWC_COPY.unresolvedAddress}</p>
+          <p className="text-sm text-amber-800 dark:text-amber-300">{x.unresolved}</p>
           <p className="text-xs text-amber-700 dark:text-amber-400 mt-1">
-            Until we can find your address, your letters to Congress open in your email and you send them yourself.
+            {x.unresolvedHelp}
           </p>
           <button
             type="button"
             onClick={onBack}
             className="mt-2 text-xs font-medium text-amber-900 dark:text-amber-200 underline"
           >
-            Re-enter my address
+            {x.changeAddress}
           </button>
         </div>
       )}
@@ -764,10 +775,10 @@ export function MessageStep({ state, dispatch, onBack }: MessageStepProps) {
         return (
           <div className="mb-4 p-3 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-700 rounded-xl">
             <p className="text-sm text-blue-800 dark:text-blue-200 font-medium">
-              This sounds like a problem with a government agency. {cw.level === 'state' ? 'Your state legislator&apos;s office has' : 'Offices in Congress have'} staff who help with that.
+              {c.caseworkLead(cw.level === 'state')}
             </p>
             <p className="text-xs text-blue-700 dark:text-blue-300 mt-1">
-              Ask for &quot;casework help&quot; in your letter. The office will usually send you a form to sign so they can talk to the agency for you.
+              {c.caseworkTip}
             </p>
           </div>
         );
@@ -792,6 +803,7 @@ export function MessageStep({ state, dispatch, onBack }: MessageStepProps) {
               (o) => o.level === 'state' && !selectedReps.some((s) => s.id === o.id),
             )}
             onAdd={(rep) => dispatch({ type: 'TOGGLE_REP', payload: rep })}
+            copy={c}
           />
         </div>
       )}
@@ -801,7 +813,7 @@ export function MessageStep({ state, dispatch, onBack }: MessageStepProps) {
           <div className="flex items-center gap-2">
             <div className="w-4 h-4 border-2 border-purple-200 dark:border-purple-700 rounded-full animate-spin border-t-purple-600" />
             <p className="text-sm text-purple-700 dark:text-purple-300">
-              {loadedCount} of {selectedReps.length} {contactMethod === 'phone' ? 'scripts' : 'letters'} ready
+              {c.readyCount(loadedCount, selectedReps.length, phone)}
             </p>
           </div>
         </div>
@@ -809,14 +821,14 @@ export function MessageStep({ state, dispatch, onBack }: MessageStepProps) {
 
       {qualityWarnings.length > 0 && (
         <div className="mb-4 p-3 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700 rounded-xl">
-          <p className="text-sm text-amber-800 dark:text-amber-300 font-medium">A quick check before you send:</p>
+          <p className="text-sm text-amber-800 dark:text-amber-300 font-medium">{c.checkBeforeSend}</p>
           <ul className="text-xs text-amber-700 dark:text-amber-400 mt-1 space-y-1 list-disc pl-4">
             {qualityWarnings.map((w) => (
               <li key={w}>{w}</li>
             ))}
           </ul>
           <p className="text-xs text-amber-700 dark:text-amber-400 mt-2">
-            These are suggestions. Edit the letter below, or continue as is.
+            {c.suggestionsOnly}
           </p>
         </div>
       )}
@@ -824,10 +836,10 @@ export function MessageStep({ state, dispatch, onBack }: MessageStepProps) {
       {usedFallback && (
         <div className="mb-4 p-3 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700 rounded-xl">
           <p className="text-sm text-amber-800 dark:text-amber-300 font-medium">
-            We could not draft your {contactMethod === 'phone' ? 'script' : 'letter'} just now, so we started each one from your own words.
+            {c.fallbackNote(phone)}
           </p>
           <p className="text-xs text-amber-700 dark:text-amber-400 mt-1">
-            Add a sentence or two in your own words before sending. Offices notice letters that are personal.
+            {pc.makeItYourOwn}
           </p>
         </div>
       )}
@@ -841,7 +853,7 @@ export function MessageStep({ state, dispatch, onBack }: MessageStepProps) {
                 onClick={generateMessages}
                 className="shrink-0 px-3 py-1.5 text-sm font-medium text-red-700 dark:text-red-300 bg-red-100 dark:bg-red-900/50 hover:bg-red-200 dark:hover:bg-red-900/70 rounded-lg transition-colors"
               >
-                Try Again
+                {c.tryAgain}
               </button>
             )}
           </div>
@@ -921,11 +933,11 @@ export function MessageStep({ state, dispatch, onBack }: MessageStepProps) {
           {/* How this one is delivered */}
           {cwcDeliverable(currentRep) ? (
             <p className="mt-2 text-xs text-purple-700 dark:text-purple-300">
-              We deliver this one to the office when you press Send on the next step. Your name and address go with it, so you do not need to sign it.
+              {c.weDeliverThis}
             </p>
           ) : contactMethod === 'email' && currentRep.stafferFirstName ? (
             <p className="mt-2 text-xs text-purple-700 dark:text-purple-300">
-              You send this one yourself from your email. It goes to {currentRep.stafferFirstName}{currentRep.stafferLastName ? ` ${currentRep.stafferLastName}` : ''}, who works for {currentRep.chamber === 'senate' ? 'Sen.' : 'Rep.'} {currentRep.lastName || currentRep.name.split(' ').pop()}.
+              {c.youSendThis(currentRep.stafferFirstName, currentRep.stafferLastName, currentRep.chamber === 'senate' ? 'Sen.' : 'Rep.', currentRep.lastName || currentRep.name.split(' ').pop() || '')}
             </p>
           ) : null}
         </div>
@@ -937,7 +949,7 @@ export function MessageStep({ state, dispatch, onBack }: MessageStepProps) {
           {contactMethod === 'email' && (
             <div className="mb-4">
               <label htmlFor="message-subject" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                Subject
+                {pc.subject}
               </label>
               <input
                 id="message-subject"
@@ -952,10 +964,10 @@ export function MessageStep({ state, dispatch, onBack }: MessageStepProps) {
           <div className="mb-4">
             <div className="flex items-center justify-between mb-2">
               <label htmlFor="message-body" className="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                {contactMethod === 'phone' ? 'Phone Script' : 'Your Letter'}
+                {phone ? c.phoneScript : c.yourLetter}
               </label>
               <span className="text-xs text-gray-400 dark:text-gray-500">
-                {currentMessage.body.trim().split(/\s+/).filter(Boolean).length} words
+                {c.wordCount(currentMessage.body.trim().split(/\s+/).filter(Boolean).length)}
               </span>
             </div>
             <textarea
@@ -970,14 +982,14 @@ export function MessageStep({ state, dispatch, onBack }: MessageStepProps) {
               {/* Feedback */}
               <div className="flex items-center gap-1">
                 {currentRep && feedback[currentRep.name] ? (
-                  <span className="text-xs text-gray-500 dark:text-gray-400">Thanks</span>
+                  <span className="text-xs text-gray-500 dark:text-gray-400">{c.thanks}</span>
                 ) : currentRep ? (
                   <>
-                    <span className="text-xs text-gray-500 dark:text-gray-400 mr-1">Is this draft good?</span>
+                    <span className="text-xs text-gray-500 dark:text-gray-400 mr-1">{c.isDraftGood}</span>
                     <button
                       onClick={() => currentRep && submitFeedback(currentRep, 'positive')}
                       className="p-1 text-gray-400 hover:text-green-600 dark:hover:text-green-400 transition-colors"
-                      title="Yes, helpful"
+                      title={c.yesHelpful}
                     >
                       <svg aria-hidden="true" className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14 10h4.764a2 2 0 011.789 2.894l-3.5 7A2 2 0 0115.263 21h-4.017c-.163 0-.326-.02-.485-.06L7 20m7-10V5a2 2 0 00-2-2h-.095c-.5 0-.905.405-.905.905 0 .714-.211 1.412-.608 2.006L7 11v9m7-10h-2M7 20H5a2 2 0 01-2-2v-6a2 2 0 012-2h2.5" />
@@ -986,7 +998,7 @@ export function MessageStep({ state, dispatch, onBack }: MessageStepProps) {
                     <button
                       onClick={() => currentRep && submitFeedback(currentRep, 'negative')}
                       className="p-1 text-gray-400 hover:text-red-600 dark:hover:text-red-400 transition-colors"
-                      title="No, not helpful"
+                      title={c.noNotHelpful}
                     >
                       <svg aria-hidden="true" className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 14H5.236a2 2 0 01-1.789-2.894l3.5-7A2 2 0 018.736 3h4.018c.163 0 .326.02.485.06L17 4m-7 10v2a3.5 3.5 0 003.5 3.5h.095a.905.905 0 00.905-.905c0-.714.211-1.412.608-2.006L17 13V4m-7 10h2m5-6h2a2 2 0 012 2v6a2 2 0 01-2 2h-2.5" />
@@ -1005,7 +1017,7 @@ export function MessageStep({ state, dispatch, onBack }: MessageStepProps) {
                     <svg aria-hidden="true" className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
                     </svg>
-                    Ask for a change
+                    {c.askForChange}
                   </button>
                 )}
                 {currentRep && (
@@ -1021,7 +1033,7 @@ export function MessageStep({ state, dispatch, onBack }: MessageStepProps) {
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
                       </svg>
                     )}
-                    Rewrite this letter
+                    {c.rewriteThisLetter}
                   </button>
                 )}
               </div>
@@ -1031,7 +1043,7 @@ export function MessageStep({ state, dispatch, onBack }: MessageStepProps) {
             {showSuggestionInput && currentRep && (
               <div className="mt-3 p-3 bg-purple-50 dark:bg-purple-900/20 border border-purple-200 dark:border-purple-700 rounded-xl">
                 <label htmlFor="message-suggestion" className="block text-xs font-medium text-purple-700 dark:text-purple-300 mb-1.5">
-                  What should be different?
+                  {c.whatDifferent}
                 </label>
                 <div className="flex gap-2">
                   <input
@@ -1044,7 +1056,7 @@ export function MessageStep({ state, dispatch, onBack }: MessageStepProps) {
                         reviseMessage(currentRep, suggestionInput);
                       }
                     }}
-                    placeholder={"e.g., \"I'm not a gig worker, I'm a teacher\" or \"Make it shorter\""}
+                    placeholder={c.suggestionPlaceholder}
                     maxLength={500}
                     className="flex-1 px-3 py-2 text-sm border border-purple-200 dark:border-purple-600 rounded-lg bg-surface dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-purple-500"
                   />
@@ -1056,12 +1068,12 @@ export function MessageStep({ state, dispatch, onBack }: MessageStepProps) {
                     {isRevising ? (
                       <div className="w-4 h-4 border-2 border-white/30 rounded-full animate-spin border-t-white" />
                     ) : (
-                      'Revise'
+                      c.revise
                     )}
                   </button>
                 </div>
                 <p className="text-xs text-purple-500 dark:text-purple-400 mt-1.5">
-                  Say what to fix and we rewrite this letter.
+                  {c.sayWhatToFix}
                 </p>
               </div>
             )}
@@ -1072,9 +1084,9 @@ export function MessageStep({ state, dispatch, onBack }: MessageStepProps) {
       {/* Phone tips inline (phone only) */}
       {contactMethod === 'phone' && (
         <div className="mb-4 p-3 bg-purple-50 dark:bg-purple-900/30 border border-purple-200 dark:border-purple-700 rounded-xl">
-          <p className="text-xs font-medium text-purple-700 dark:text-purple-300 mb-2">Phone Call Tips</p>
+          <p className="text-xs font-medium text-purple-700 dark:text-purple-300 mb-2">{c.phoneTipsTitle}</p>
           <ul className="text-xs text-purple-700 dark:text-purple-300 space-y-1">
-            {PHONE_TIPS.map((tip, i) => (
+            {c.phoneTips.map((tip, i) => (
               <li key={i} className="flex gap-2">
                 <span className="flex-shrink-0">&bull;</span>
                 {tip}
@@ -1093,32 +1105,32 @@ export function MessageStep({ state, dispatch, onBack }: MessageStepProps) {
             disabled={reviewIndex === 0}
             className="text-sm font-medium text-purple-600 dark:text-purple-400 hover:text-purple-700 dark:hover:text-purple-300 disabled:text-gray-300 dark:disabled:text-gray-600 disabled:cursor-not-allowed"
           >
-            Previous
+            {c.previous}
           </button>
           <span className="text-sm text-gray-500 dark:text-gray-400">
-            {reviewIndex + 1} of {selectedReps.length}
+            {c.ofCount(reviewIndex + 1, selectedReps.length)}
           </span>
           <button
             onClick={() => setReviewIndex(Math.min(selectedReps.length - 1, reviewIndex + 1))}
             disabled={reviewIndex === selectedReps.length - 1}
             className="text-sm font-medium text-purple-600 dark:text-purple-400 hover:text-purple-700 dark:hover:text-purple-300 disabled:text-gray-300 dark:disabled:text-gray-600 disabled:cursor-not-allowed"
           >
-            Next
+            {c.next}
           </button>
         </div>
       )}
 
       <div className="flex gap-3">
         <Button variant="secondary" onClick={onBack} className="flex-1">
-          Back to Your Details
+          {c.backToDetails}
         </Button>
         {selectedReps.length > 1 && reviewIndex < selectedReps.length - 1 ? (
           <Button onClick={() => setReviewIndex(reviewIndex + 1)} className="flex-1">
-            Next letter: {selectedReps[reviewIndex + 1]?.lastName || selectedReps[reviewIndex + 1]?.name.split(' ').pop()}
+            {c.nextLetter(selectedReps[reviewIndex + 1]?.lastName || selectedReps[reviewIndex + 1]?.name.split(' ').pop() || '')}
           </Button>
         ) : (
           <Button onClick={handleContinue} className="flex-1">
-            {contactMethod === 'phone' ? 'Next: Make the Calls' : 'Next: Choose What to Send'}
+            {phone ? c.nextCalls : c.nextChoose}
           </Button>
         )}
       </div>

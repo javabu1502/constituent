@@ -1,4 +1,5 @@
 import { toCSV } from '@/lib/csv';
+import { campaignPageCopy } from '@/lib/copy/campaign-page';
 
 /**
  * Sign-on letters: many people putting their name to one letter, rather than
@@ -53,9 +54,10 @@ export interface OfficeRoll {
  * knows you live in the district. True, and nobody asked: a line of consent
  * should say what happens to your details and stop.
  */
-export function signonConsentText(orgName?: string | null): string {
-  const who = orgName?.trim() || 'the organization running this letter';
-  return `Your name and address go to your lawmakers with this letter, and to ${who}.`;
+export function signonConsentText(orgName?: string | null, language?: string | null): string {
+  const c = campaignPageCopy(language);
+  const who = orgName?.trim() || c.signConsentOrgFallback;
+  return c.signConsent(who);
 }
 
 const districtFor = (s: Signature, level: OfficeLevel): string | null => {

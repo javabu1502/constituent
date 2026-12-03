@@ -778,6 +778,7 @@ export function StorytellerFlow({ campaign }: { campaign: Campaign }) {
             </p>
             <AddressAutocomplete
               label={t.yourAddress}
+              lang={campaign.language}
               initialAddress={address}
               onAddressChange={setAddress}
             />
@@ -993,13 +994,14 @@ export function StorytellerFlow({ campaign }: { campaign: Campaign }) {
           text={t.shareText(campaign.headline)}
           title={t.shareTitle(campaign.headline)}
           prompt={t.sharePrompt}
+          lang={campaign.language}
         />
         <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-2 text-center">
           {t.sharesLinkOnly}
         </p>
       </div>
 
-      <SupportNudge />
+      <SupportNudge lang={campaign.language} />
     </div>
   );
 }

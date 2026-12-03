@@ -1,8 +1,10 @@
 'use client';
 
 import { useState } from 'react';
+import { campaignPageCopy } from '@/lib/copy/campaign-page';
 
-export function CopyLinkButton({ slug, menuItem = false }: { slug: string; menuItem?: boolean }) {
+export function CopyLinkButton({ slug, menuItem = false, lang }: { slug: string; menuItem?: boolean; lang?: string | null }) {
+  const c = campaignPageCopy(lang);
   // Rendered as a row inside the card's overflow menu rather than a
   // standalone button. Behaviour, including the modal, is unchanged.
   const triggerCls = menuItem
@@ -26,7 +28,7 @@ export function CopyLinkButton({ slug, menuItem = false }: { slug: string; menuI
       onClick={handleCopy}
       className={triggerCls}
     >
-      {copied ? 'Copied' : 'Copy link'}
+      {copied ? c.copiedButton : c.copyLinkButton}
     </button>
   );
 }
