@@ -75,6 +75,15 @@ export async function canActForCampaign(
   return ctx.orgUserId === owner;
 }
 
+/**
+ * PostgREST filter for every campaign an organization owns: the ones it made
+ * itself (creator_id) and the ones a teammate made for it (org_user_id).
+ * Selecting on creator_id alone misses everything a teammate created.
+ */
+export function orgCampaignsFilter(orgUserId: string): string {
+  return `org_user_id.eq.${orgUserId},creator_id.eq.${orgUserId}`;
+}
+
 export interface OrgMember {
   memberUserId: string;
   role: OrgRole;

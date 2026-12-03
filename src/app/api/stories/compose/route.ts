@@ -6,7 +6,7 @@ import { storyComposeSchema, parseBody } from '@/lib/schemas';
 import { chatLimiter, getClientIp } from '@/lib/rate-limit';
 import { enforceDailyQuota, resolveUsageIdentity } from '@/lib/usage-quota';
 import { verifyTurnstile } from '@/lib/turnstile';
-import { draftProblemDetails, draftWordBudget, validPullQuote, pickPullQuote, tellerNotes, type DraftProblem } from '@/lib/story-draft-check';
+import { draftProblemDetails, draftWordBudget, draftWordTarget, hasRhetoricalCadence, tellerNotes, type DraftProblem } from '@/lib/story-draft-check';
 import { detectLanguage } from '@/lib/language';
 import { isRatherNotSay, storyMinWords } from '@/lib/copy/storyteller';
 import { campaignSlugCandidates } from '@/lib/campaign-slug-redirects';
@@ -117,6 +117,7 @@ export async function POST(request: Request) {
   // much they typed. Thin material gives a short story. The cap is 2x their
   // words, 100 to 300.
   const maxWords = draftWordBudget(tellerWords);
+  const target = draftWordTarget(tellerWords);
   const minWords = null;
 
   try {
@@ -126,8 +127,8 @@ export async function POST(request: Request) {
       ? `INTERVIEW TRANSCRIPT (source of truth for facts):\n${transcript}\n\nCURRENT TITLE: ${currentTitle?.trim() || '(none)'}\n\nCURRENT DRAFT:\n${currentBody!.trim()}\n\nSTORYTELLER'S EDIT REQUEST: ${revisionNote!.trim()}`
       : transcript;
     const systemBase = isRevision ? STORY_REVISE_PROMPT : STORY_COMPOSE_PROMPT;
-    const lengthNote = isRevision ? '' : `\n\nThe storyteller wrote ${tellerWords} words in total. Write a complete short story of no more than ${maxWords} words. If their material is thin, write fewer words; never add anything to reach a length.`;
-    type Composed = { title?: string; body?: string; notes?: unknown; summary?: unknown; pull_quote?: unknown };
+    const lengthNote = isRevision ? '' : `\n\nThe storyteller wrote ${tellerWords} words in total. Write a complete short story of about ${target.low} to ${maxWords} words, using every fact they gave. Never add anything to reach a length.`;
+    type Composed = { title?: string; body?: string; notes?: unknown };
     let json = null as Composed | null;
     let correction = '';
     let remaining: DraftProblem[] = [];
@@ -142,7 +143,10 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: copy.offTopic }, { status: 422 });
       }
       if (!json || typeof json.body !== 'string' || json.body.trim().length < 20) break;
-      const problems = draftProblemDetails(json.body, tellerText, isRevision ? null : maxWords, null, { allow });
+      const problems = draftProblemDetails(json.body, tellerText, isRevision ? null : maxWords, isRevision ? null : target.low, { allow, requireNumbers: !isRevision });
+      if (!isRevision && typeof json.title === 'string' && hasRhetoricalCadence(json.title)) {
+        problems.push({ code: 'cadence', detail: '', message: 'the title has a rhetorical shape; make it a plain statement of the issue in their terms' });
+      }
       remaining = problems;
       if (problems.length === 0 || attempt === 1) break;
       correction = `YOUR PREVIOUS DRAFT HAD THESE PROBLEMS: ${problems.map((p) => p.message).join('; ')}. Rewrite it using only what the storyteller said, still as a written story.`;
@@ -169,10 +173,6 @@ export async function POST(request: Request) {
     return NextResponse.json({
       title: deDash((json.title || '').slice(0, 120)),
       body: deDash(json.body.trim().slice(0, 8000)),
-      // For the organization to paste into an email, and a line to quote. The
-      // quote is checked against their own words; the summary has no store yet.
-      summary: !isRevision && typeof json.summary === 'string' ? deDash(json.summary.trim()).slice(0, 500) : null,
-      pull_quote: isRevision ? null : (validPullQuote(json.pull_quote, tellerMsgs) ?? pickPullQuote(tellerMsgs)),
       notes,
     });
   } catch (err) {

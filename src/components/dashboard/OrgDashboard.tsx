@@ -28,7 +28,7 @@ export function OrgDashboard({
   /** Exact counts across every campaign, when they could be taken. */
   portfolio?: { participants: number; messages: number } | null;
   /** Per-campaign counts from getCountsIndex, keyed by campaign id. */
-  counts?: Record<string, { participants: number; messages: number }>;
+  counts?: Record<string, { participants: number; messages: number; stories: number; signatures: number }>;
   /** Where each bill has got to, keyed by campaign id. Resolved by the page. */
   billPositions?: Map<string, CardBillPosition>;
   /** False when the org has no logo or no About yet. */
@@ -80,7 +80,7 @@ export function OrgDashboard({
       stages={stagesByParent.get(campaign.id as string) ?? []}
       isDemo={isDemo}
       bill={billPositions?.get(String(campaign.id)) ?? null}
-      sentMessages={counts?.[String(campaign.id)]?.messages ?? null}
+      counts={counts?.[String(campaign.id)] ?? null}
     />
   );
 
@@ -183,7 +183,7 @@ export function OrgDashboard({
         <div className="bg-surface dark:bg-gray-800 rounded-xl border border-rule dark:border-gray-700 p-4">
           <p className="text-sm text-gray-500 dark:text-gray-400">Campaigns</p>
           <p className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white mt-1">{topLevelCampaigns.length}</p>
-          <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Steps are counted inside their campaign.</p>
+          <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Actions are counted inside their campaign.</p>
         </div>
         <div className="bg-surface dark:bg-gray-800 rounded-xl border border-rule dark:border-gray-700 p-4">
           <p className="text-sm text-gray-500 dark:text-gray-400">{peopleKnown ? 'People who took part' : 'Activity (estimate)'}</p>

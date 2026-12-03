@@ -19,7 +19,7 @@ const PILLARS = [
     title: 'Take Action',
     lead: 'Grassroots action, tied to the legislative calendar.',
     points: [
-      'Add an action for each step: cosponsors, committee, floor votes, a thank-you after a win',
+      'Add an action each time the bill moves: cosponsors, committee, floor votes, a thank-you after a win',
       'Committee actions only message that committee\u2019s members',
       'No two supporters send the same letter, and your talking points are in every one',
       'When the bill moves, past supporters get an email with the next action',
@@ -107,7 +107,7 @@ export default function CampaignsPage() {
         <div className="space-y-4">
           {[
             ['Individually written messages', 'Legacy advocacy platforms rotate a handful of templates, and legislative offices discount identical letters. Here, every supporter’s message is drafted from their own reasons, so it reads and gets counted as genuine constituent mail.'],
-            ['Targeting that follows the bill', 'Most tools blast every office at once. Actions here aim at the people deciding the current step: the committee, one chamber, or the specific members you choose.'],
+            ['Targeting that follows the bill', 'Most tools blast every office at once. Actions here aim at the people deciding the current stage: the committee, one chamber, or the specific members you choose.'],
             ['Whip counts without the enterprise contract', 'Position tracking, meeting notes, and lobbying-hour logs are usually sold separately in enterprise public affairs suites. They are part of the same workspace as your grassroots actions.'],
             ['Launch in a day', 'There are no implementation fees and no per-module pricing. Create a campaign, share the link, and your first constituent messages arrive the same day.'],
           ].map(([title, body]) => (

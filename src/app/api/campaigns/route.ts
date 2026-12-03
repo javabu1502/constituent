@@ -89,7 +89,7 @@ export async function POST(request: NextRequest) {
     ask, story_questions,
     org_name, org_url, org_logo_url, brand_color, custom_domain, redirect_url,
     parent_campaign_id, stage_goal, target_committee, target_committee_state, notify_supporters,
-    target_officials, target_party, extra_recipients,
+    target_officials, target_party, extra_recipients, recipients_mode,
   } = parsed.data;
 
   const isStory = campaign_type === 'storytelling';
@@ -222,7 +222,11 @@ export async function POST(request: NextRequest) {
               : null;
         const extras = (extra_recipients ?? []).filter((r) => r.email);
         if (extras.length === 0) return base;
-        return { ...(base ?? {}), recipients: extras };
+        return {
+          ...(base ?? {}),
+          recipients: extras,
+          ...(target_committee && recipients_mode === 'when_no_member' ? { recipients_mode: 'when_no_member' } : {}),
+        };
       })(),
       story_prompt: isStory ? (story_prompt || null) : null,
       usage_statement: isStory ? usage_statement : null,

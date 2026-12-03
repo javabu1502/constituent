@@ -12,6 +12,7 @@ import { LOCAL_ROSTER_STATES } from '@/lib/local-coverage';
 import { IssuePicker } from '@/components/ui/IssuePicker';
 import { US_STATES } from '@/lib/constants';
 import { detectBillReferences } from '@/lib/bills';
+import { MAX_EXTRA_RECIPIENTS, extraRecipientsPayload, validateExtraRecipients } from '@/lib/extra-recipients';
 import { billLevelAllowed as isBillLevelAllowed, billLevelAfterTargetChange } from '@/lib/campaign-targets';
 import { STORY_USAGE_OPTIONS } from '@/lib/story-usage';
 import { TargetPicker, type TargetMode, type TargetOfficial, type TargetParty } from '@/components/campaign/TargetPicker';
@@ -39,6 +40,7 @@ export interface CampaignEditInitial {
   ask?: string;
   redirectUrl?: string;
   extraRecipients?: Array<{ name: string; title: string; email: string }>;
+  recipientsMode?: 'always' | 'when_no_member';
   storyQuestions?: { id: string; text: string }[];
   talkingPointsCoverage?: 'all' | 'fit';
   storyPrompt: string;
@@ -50,8 +52,11 @@ export interface CampaignEditInitial {
 export function CampaignForm({
   initialType,
   edit,
+  parentBill = null,
 }: {
   initialType?: 'advocacy' | 'storytelling';
+  /** The campaign's bill, "AB 156, Title", shown when adding an action. */
+  parentBill?: string | null;
   edit?: { slug: string; initial: CampaignEditInitial };
 } = {}) {
   const router = useRouter();
@@ -102,10 +107,7 @@ export function CampaignForm({
   const [campaignType] = useState<'advocacy' | 'storytelling'>(
     edit?.initial.campaignType ?? initialType ?? (searchParams.get('type') === 'storytelling' ? 'storytelling' : 'advocacy')
   );
-  const sectionTitles =
-    campaignType === 'storytelling'
-      ? ['The campaign', 'How stories are collected']
-      : ['What the campaign is about', 'Who gets the letters', 'What the letters say'];
+
   // The divider is explicit rather than `first:`. The overview rail below is
   // rendered before section 1, so section 1 was not the first child of the
   // form and `first:border-0 first:pt-0` quietly stopped applying. That drew
@@ -128,6 +130,13 @@ export function CampaignForm({
   // so messages only go to its members.
   const parentCampaignId = searchParams.get('parent') || '';
   const parentName = searchParams.get('parent_name') || '';
+  // An action takes the campaign's bill, language, position and issue. The
+  // form asks about none of them.
+  const isAction = !!parentCampaignId && !edit;
+  const sectionTitles =
+    campaignType === 'storytelling'
+      ? [isAction ? 'What this action asks' : 'The campaign', 'How stories are collected']
+      : [isAction ? 'What this action asks' : 'What the campaign is about', 'Who gets the letters', 'What the letters say'];
   // 2-letter code when the parent is a state-bill campaign: the committee
   // picker then offers that state legislature's committees instead of Congress.
   const stageState = (searchParams.get('state') || '').toUpperCase().slice(0, 2);
@@ -181,6 +190,8 @@ export function CampaignForm({
   // commission's comment address, a clerk who takes testimony. None of the
   // 2,699 state committees or 49 federal ones on file carry an email, and an
   // organization running a campaign about one already knows the address.
+  // A new committee action sends to its member first; every existing campaign keeps 'always'.
+  const [recipientsModeSel, setRecipientsModeSel] = useState<'always' | 'when_no_member'>(edit?.initial.recipientsMode ?? 'when_no_member');
   const [extraRecipients, setExtraRecipients] = useState<Array<{ name: string; title: string; email: string }>>(edit?.initial.extraRecipients ?? []);
   const [localState, setLocalState] = useState(
     edit?.initial.resolvedBill?.state ?? (LOCAL_ROSTER_STATES.length === 1 ? LOCAL_ROSTER_STATES[0] : ''),
@@ -424,11 +435,12 @@ export function CampaignForm({
     // submit shows everything that needs fixing.
     const errs: Record<string, string> = {};
     if (campaignType === 'advocacy' && parentCampaignId && !stageGoal) {
-      errs.stageGoal = 'Choose what this step is trying to achieve';
+      errs.stageGoal = 'Choose what this action is trying to achieve';
     }
     if (campaignType === 'advocacy' && stageGoal === 'committee' && !targetCommittee) {
-      errs.targetCommittee = 'Pick the committee this step targets';
+      errs.targetCommittee = 'Pick the committee this action targets';
     }
+    if (campaignType === 'advocacy') Object.assign(errs, validateExtraRecipients(extraRecipients));
     if (!headline.trim() || headline.trim().length < 3) {
       errs.headline = 'Headline must be at least 3 characters';
     }
@@ -500,9 +512,10 @@ export function CampaignForm({
             ...(edit ? {} : targetingBody),
             // The same list the edit form sends, so an address can be set
             // when the campaign is created and not only afterwards.
-            extra_recipients: extraRecipients
-              .filter((r) => r.email.trim() && r.name.trim())
-              .map((r) => ({ name: r.name.trim(), title: r.title.trim() || undefined, email: r.email.trim() })),
+            extra_recipients: extraRecipientsPayload(extraRecipients),
+            ...(parentCampaignId && stageGoal === 'committee' && !edit && extraRecipientsPayload(extraRecipients).length > 0
+              ? { recipients_mode: recipientsModeSel }
+              : {}),
             ...(parentCampaignId
               ? {
                   parent_campaign_id: parentCampaignId,
@@ -543,9 +556,7 @@ export function CampaignForm({
             ...sharedBody,
             target_level: targetLevel,
             ...(targetLevel === 'local' && localState ? { bill_state: localState } : {}),
-            extra_recipients: extraRecipients
-              .filter((r) => r.email.trim() && r.name.trim())
-              .map((r) => ({ name: r.name.trim(), title: r.title.trim() || undefined, email: r.email.trim() })),
+            extra_recipients: extraRecipientsPayload(extraRecipients),
             ...(direction ? { direction } : {}),
             message_template: messageTemplate.trim() || null,
             ask: ask.trim() || null,
@@ -630,12 +641,12 @@ export function CampaignForm({
       {parentCampaignId && campaignType === 'advocacy' && (
         <div className="p-4 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-700 rounded-xl space-y-3">
           <p className="text-sm text-blue-800 dark:text-blue-300">
-            <span className="font-semibold">Adding a step{parentName ? ` to “${parentName}”` : ''}.</span> Letters
-            from this step go only to the officials you choose below. Its numbers are added to the campaign&apos;s totals.
+            <span className="font-semibold">Adding an action{parentName ? ` to “${parentName}”` : ''}.</span> Letters
+            from this action go only to the officials you choose below. Its numbers are added to the campaign&apos;s totals.
           </p>
           <div data-field="stageGoal">
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-              What is this step trying to achieve? <span className="text-red-500">*</span>
+              What is this action trying to achieve? <span className="text-red-500">*</span>
             </label>
             <select
               value={stageGoal}
@@ -648,7 +659,7 @@ export function CampaignForm({
               <option value="floor_house">House floor vote</option>
               <option value="floor_senate">Senate floor vote</option>
               <option value="thank_you">Thank officials</option>
-              <option value="custom">Other step</option>
+              <option value="custom">Other action</option>
             </select>
             <FieldError field="stageGoal" />
           </div>
@@ -721,7 +732,7 @@ export function CampaignForm({
                 )}
               </select>
               <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                Letters for this step go only to members of this committee. A supporter with no official on the committee is shown other ways to help.
+                Letters for this action go only to members of this committee. A supporter with no official on the committee is shown other ways to help.
               </p>
               <FieldError field="targetCommittee" />
             </div>
@@ -748,7 +759,7 @@ export function CampaignForm({
       {/* Headline */}
       <div data-field="headline">
         <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-          Campaign Headline <span className="text-red-500">*</span>
+          {isAction ? 'Action title' : 'Campaign Headline'} <span className="text-red-500">*</span>
         </label>
         <input
           type="text"
@@ -756,7 +767,9 @@ export function CampaignForm({
           onChange={(e) => { setHeadline(e.target.value); clearFieldError('headline'); }}
           placeholder={campaignType === 'storytelling'
             ? 'e.g., Tell your story: how housing costs hit your family'
-            : 'e.g., Protect our local parks funding'}
+            : isAction
+              ? 'e.g., Ask the Education Committee to pass AB 156'
+              : 'e.g., Protect our local parks funding'}
           maxLength={100}
           className="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-600 focus:border-transparent bg-surface dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500"
         />
@@ -774,7 +787,9 @@ export function CampaignForm({
           onChange={(e) => { setDescription(e.target.value); clearFieldError('description'); }}
           placeholder={campaignType === 'storytelling'
             ? 'e.g., We’re collecting personal stories about how rising housing costs are affecting families in our community, to share with legislators and show why this issue matters.'
-            : 'Explain the issue and why you are asking people to write.'}
+            : isAction
+              ? 'Say what this action asks people to do and why now.'
+              : 'Explain the issue and why you are asking people to write.'}
           rows={4}
           maxLength={500}
           className="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-600 focus:border-transparent resize-none bg-surface dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500"
@@ -792,7 +807,8 @@ export function CampaignForm({
           bilingual letter either way; this switches the buttons, labels, and
           the AI guide to Spanish so they can get through the flow. */}
       {/* An action speaks its campaign's language, set when it is created. */}
-      <div data-field="language" hidden={!!parentCampaignId && !edit}>
+      {!isAction && (
+      <div data-field="language">
         <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
           Language
         </label>
@@ -810,6 +826,7 @@ export function CampaignForm({
             : 'Supporters see the campaign in this language. A letter written in Spanish is sent with an English translation.'}
         </p>
       </div>
+      )}
 
       {campaignType === 'advocacy' && (
         <>
@@ -902,67 +919,13 @@ export function CampaignForm({
       </div>
       )}
 
-      {/* An address the organization supplies, for a body we cannot look up. */}
-      {campaignType === 'advocacy' && (
-        <div>
-          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-            Also send each letter to another email address{' '}
-            <span className="font-normal text-gray-500 dark:text-gray-400">(optional)</span>
-          </label>
-          <p className="text-sm text-gray-500 dark:text-gray-400 mb-3">
-            For example, a committee&apos;s address for public comment. Each letter goes there and to the supporter&apos;s own officials.
-          </p>
-
-          {extraRecipients.map((r, i) => (
-            <div key={i} className="mb-2 grid gap-2 sm:grid-cols-[1fr_1fr_1.2fr_auto]">
-              <input
-                className="rounded-xl border border-gray-300 dark:border-gray-600 bg-surface dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
-                placeholder="Who it is"
-                value={r.name}
-                onChange={(e) => setExtraRecipients((prev) => prev.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))}
-              />
-              <input
-                className="rounded-xl border border-gray-300 dark:border-gray-600 bg-surface dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
-                placeholder="What they do (optional)"
-                value={r.title}
-                onChange={(e) => setExtraRecipients((prev) => prev.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)))}
-              />
-              <input
-                type="email"
-                className="rounded-xl border border-gray-300 dark:border-gray-600 bg-surface dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
-                placeholder="Email address"
-                value={r.email}
-                onChange={(e) => setExtraRecipients((prev) => prev.map((x, j) => (j === i ? { ...x, email: e.target.value } : x)))}
-              />
-              <button
-                type="button"
-                onClick={() => setExtraRecipients((prev) => prev.filter((_, j) => j !== i))}
-                className="px-3 py-2 text-sm text-gray-500 dark:text-gray-400 hover:text-red-600 dark:hover:text-red-400"
-              >
-                Remove
-              </button>
-            </div>
-          ))}
-
-          {extraRecipients.length < 10 && (
-            <button
-              type="button"
-              onClick={() => setExtraRecipients((prev) => [...prev, { name: '', title: '', email: '' }])}
-              className="text-sm font-medium text-purple-700 dark:text-purple-300 hover:underline"
-            >
-              {extraRecipients.length === 0 ? 'Add an email address' : 'Add another'}
-            </button>
-          )}
-        </div>
-      )}
-
       {/* Narrow targeting — hidden in edit mode (targeting is fixed at
           creation) and on committee actions (the committee picker rules).
           In edit mode, say why the picker is missing so an org that targeted
           the wrong officials knows what its options are. */}
       {edit && stageGoal !== 'committee' && (
         <p className="text-xs text-gray-500 dark:text-gray-400">
-          You can still change which level of government this campaign writes to. The list of specific officials or the party cannot be changed after launch. To write to different officials, add a step or create a new campaign.
+          You can still change which level of government this campaign writes to. The list of specific officials or the party cannot be changed after launch. To write to different officials, add an action or create a new campaign.
         </p>
       )}
       {!edit && stageGoal !== 'committee' && (
@@ -977,7 +940,94 @@ export function CampaignForm({
         />
       )}
 
-      {/* Related Bill (optional) */}
+      {/* An address the organization supplies, for a body we cannot look up. */}
+      {campaignType === 'advocacy' && (
+        <div className="p-4 border border-gray-200 dark:border-gray-700 rounded-xl bg-gray-50 dark:bg-gray-900/30" data-field="extraRecipients">
+          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+            Send letters to a committee inbox or another address{' '}
+            <span className="font-normal text-gray-500 dark:text-gray-400">(optional)</span>
+          </label>
+          <p className="text-sm text-gray-500 dark:text-gray-400 mb-3">
+            Each letter also goes to this address, as well as to the officials above. Supporters see its name in the list of who their letter goes to. The letter is addressed to this name.
+          </p>
+
+          {extraRecipients.map((r, i) => {
+            const set = (key: 'name' | 'title' | 'email', value: string) => {
+              setExtraRecipients((prev) => prev.map((x, j) => (j === i ? { ...x, [key]: value } : x)));
+              clearFieldError(`extra-${i}-${key}`);
+            };
+            const input = 'w-full rounded-xl border border-gray-300 dark:border-gray-600 bg-surface dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white';
+            const label = 'block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1';
+            return (
+              <div key={i} className="mb-3 grid gap-3 sm:grid-cols-[1fr_1fr_1.2fr_auto] items-start">
+                <div data-field={`extra-${i}-name`}>
+                  <label htmlFor={`extra-${i}-name`} className={label}>Name on the letter</label>
+                  <input id={`extra-${i}-name`} className={input} placeholder="Assembly Committee on Education" value={r.name} onChange={(e) => set('name', e.target.value)} />
+                  <FieldError field={`extra-${i}-name`} />
+                </div>
+                <div>
+                  <label htmlFor={`extra-${i}-title`} className={label}>Description (optional)</label>
+                  <input id={`extra-${i}-title`} className={input} placeholder="Public comment inbox" value={r.title} onChange={(e) => set('title', e.target.value)} />
+                </div>
+                <div data-field={`extra-${i}-email`}>
+                  <label htmlFor={`extra-${i}-email`} className={label}>Email address</label>
+                  <input id={`extra-${i}-email`} type="email" className={input} placeholder="committee@leg.state.nv.us" value={r.email} onChange={(e) => set('email', e.target.value)} />
+                  <FieldError field={`extra-${i}-email`} />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setExtraRecipients((prev) => prev.filter((_, j) => j !== i))}
+                  className="sm:mt-7 justify-self-start px-3 py-2 text-sm text-gray-500 dark:text-gray-400 hover:text-red-600 dark:hover:text-red-400"
+                >
+                  Remove
+                </button>
+              </div>
+            );
+          })}
+
+          {parentCampaignId && stageGoal === 'committee' && !edit && extraRecipients.some((r) => r.email.trim()) && (
+            <fieldset className="mb-3" data-field="recipientsMode">
+              <legend className="sr-only">When letters go to this address</legend>
+              {([
+                ['when_no_member', 'Send here only when the supporter has no legislator on the committee'],
+                ['always', 'Send every letter here as well'],
+              ] as const).map(([value, label]) => (
+                <label key={value} className="flex items-start gap-2 py-1 text-sm text-gray-700 dark:text-gray-300 cursor-pointer">
+                  <input
+                    type="radio"
+                    name="recipientsMode"
+                    value={value}
+                    checked={recipientsModeSel === value}
+                    onChange={() => setRecipientsModeSel(value)}
+                    className="mt-0.5"
+                  />
+                  <span>{label}</span>
+                </label>
+              ))}
+            </fieldset>
+          )}
+
+          {extraRecipients.length < MAX_EXTRA_RECIPIENTS ? (
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => setExtraRecipients((prev) => [...prev, { name: '', title: '', email: '' }])}
+            >
+              {extraRecipients.length === 0 ? '+ Add an email address' : '+ Add another'}
+            </Button>
+          ) : (
+            <p className="text-sm text-gray-500 dark:text-gray-400">You can add up to {MAX_EXTRA_RECIPIENTS} addresses.</p>
+          )}
+        </div>
+      )}
+
+      {/* Related Bill (optional). An action uses the campaign's bill. */}
+      {isAction && parentBill && (
+        <p data-field="parent-bill" className="text-sm text-gray-600 dark:text-gray-400">
+          This action uses the campaign&apos;s bill: {parentBill}.
+        </p>
+      )}
+      {!isAction && (
       <div>
         <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
           Bill <span className="text-gray-400 dark:text-gray-500 font-normal">(optional)</span>
@@ -1112,6 +1162,8 @@ export function CampaignForm({
         )}
       </div>
 
+      )}
+
       {/* Direction — advocacy campaigns are one-way by design. Stages don't
           ask: a cosponsor push or a thank-you can't "oppose" its own
           initiative — the position carries over from the parent campaign. */}
@@ -1157,7 +1209,7 @@ export function CampaignForm({
             Your request <span className="text-gray-400 dark:text-gray-500 font-normal">(optional)</span>
           </label>
           <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">
-            One sentence that says what you want the official to do. If you leave this empty, we write one from the step or bill you chose.
+            One sentence that says what you want the official to do. If you leave this empty, we write one from the action or bill you chose.
           </p>
           <input
             id="campaign-ask"
@@ -1176,12 +1228,12 @@ export function CampaignForm({
         </div>
 
         <label htmlFor="campaign-talking-points" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-          {parentCampaignId ? 'Talking points for this step' : 'Talking points'}{' '}
+          {parentCampaignId ? 'Talking points for this action' : 'Talking points'}{' '}
           <span className="text-gray-400 dark:text-gray-500 font-normal">(optional)</span>
         </label>
         {parentCampaignId && (
           <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">
-            Each step can have its own talking points. On a committee step, cite the hearing date. On a floor step,
+            Each action can have its own talking points. On a committee action, cite the hearing date. On a floor action,
             cite the committee vote. Leave blank to reuse the main campaign&apos;s points.
           </p>
         )}
@@ -1406,11 +1458,11 @@ export function CampaignForm({
       )}
 
       <Button type="submit" isLoading={isSubmitting} className="w-full" size="lg">
-        {edit ? 'Save Changes' : parentCampaignId ? (campaignType === 'storytelling' ? 'Add This Action' : 'Add This Step') : 'Launch Campaign'}
+        {edit ? 'Save Changes' : parentCampaignId ? (campaignType === 'storytelling' ? 'Add This Action' : 'Add This Action') : 'Launch Campaign'}
       </Button>
       {!edit && (
         <p className="text-xs text-gray-500 dark:text-gray-400 text-center">
-          {parentCampaignId ? `Your ${campaignType === 'storytelling' ? 'action' : 'step'} goes live as soon as you add it.` : 'Your campaign goes live as soon as you launch it.'}
+          {parentCampaignId ? 'Your action goes live as soon as you add it.' : 'Your campaign goes live as soon as you launch it.'}
         </p>
       )}
     </form>

@@ -9,6 +9,8 @@ const mockCampaignSelect = vi.fn(() => ({ eq: mockEq1, in: mockEq1 }));
 const mockSubjectInsert = vi.fn();
 const mockStoryInsert = vi.fn();
 const mockRpc = vi.fn();
+const mockDerive = vi.fn(async (..._a: unknown[]) => ({ summary: null as string | null, pull_quote: null as string | null }));
+vi.mock('@/lib/story-extras', async (orig) => ({ ...(await orig<typeof import('@/lib/story-extras')>()), deriveStoryExtras: (...a: unknown[]) => mockDerive(...a) }));
 // Result of the insert's .select().single(); a test can make it fail.
 const mockInsertResult = vi.fn(async () => ({ data: { id: 'story-1' }, error: null } as { data: { id: string } | null; error: { message: string } | null }));
 // Today's story count for the campaign (per-campaign daily ceiling).
@@ -451,7 +453,6 @@ describe('POST /api/stories', () => {
 });
 
 describe('POST /api/stories: summary and quote for the organization', () => {
-  const withExtras = { ...validBody, summary: 'A Reno parent lost a child care slot in March.', pull_quote: 'We got one week notice.' };
   beforeEach(async () => {
     vi.clearAllMocks();
     callOrder.length = 0;
@@ -464,14 +465,24 @@ describe('POST /api/stories: summary and quote for the organization', () => {
     mockRpc.mockResolvedValue({ error: null });
     mockApply.mockImplementation(async (text: string) => ({ final_body: text, flagged: [] }));
     mockGetUser.mockResolvedValue({ data: { user: null } });
+    mockDerive.mockResolvedValue({ summary: 'A parent describes the story.', pull_quote: 'This is my story and it is definitely long enough' });
   });
 
-  it('stores both when the columns exist', async () => {
+  it('derives both from the final approved body, not from anything the client sends', async () => {
     const { POST } = await import('../stories/route');
-    const res = await POST(makeReq(withExtras));
+    const res = await POST(makeReq({ ...validBody, summary: 'client summary', pull_quote: 'client quote client quote client quote' }));
     expect(res.status).toBe(200);
-    expect(mockStoryInsert).toHaveBeenCalledTimes(1);
-    expect(mockStoryInsert.mock.calls[0][0]).toMatchObject({ summary: 'A Reno parent lost a child care slot in March.', pull_quote: 'We got one week notice.' });
+    expect(mockDerive.mock.calls[0][0]).toBe(validBody.body);
+    expect(mockStoryInsert.mock.calls[0][0]).toMatchObject({ summary: 'A parent describes the story.', pull_quote: 'This is my story and it is definitely long enough' });
+  });
+
+  it('a derivation that timed out (nulls) still saves the story, with no extra columns', async () => {
+    mockDerive.mockResolvedValue({ summary: null, pull_quote: null });
+    const { POST } = await import('../stories/route');
+    const res = await POST(makeReq(validBody));
+    expect(res.status).toBe(200);
+    expect((await res.json()).story_id).toBe('story-1');
+    expect(mockStoryInsert.mock.calls[0][0]).not.toHaveProperty('summary');
   });
 
   it('retries without them before the migration has run (PostgREST PGRST204)', async () => {
@@ -479,7 +490,7 @@ describe('POST /api/stories: summary and quote for the organization', () => {
       .mockResolvedValueOnce({ data: null, error: { code: 'PGRST204', message: "Could not find the 'pull_quote' column of 'stories' in the schema cache" } } as never)
       .mockResolvedValueOnce({ data: { id: 'story-1' }, error: null });
     const { POST } = await import('../stories/route');
-    const res = await POST(makeReq(withExtras));
+    const res = await POST(makeReq(validBody));
     expect(res.status).toBe(200);
     expect(mockStoryInsert).toHaveBeenCalledTimes(2);
     expect(mockStoryInsert.mock.calls[0][0]).toHaveProperty('summary');
@@ -493,46 +504,14 @@ describe('POST /api/stories: summary and quote for the organization', () => {
       .mockResolvedValueOnce({ data: null, error: { code: '42703', message: 'column "summary" of relation "stories" does not exist' } } as never)
       .mockResolvedValueOnce({ data: { id: 'story-1' }, error: null });
     const { POST } = await import('../stories/route');
-    expect((await POST(makeReq(withExtras))).status).toBe(200);
+    expect((await POST(makeReq(validBody))).status).toBe(200);
     expect(mockStoryInsert).toHaveBeenCalledTimes(2);
   });
 
   it('does not retry on an unrelated error', async () => {
     mockInsertResult.mockResolvedValueOnce({ data: null, error: { code: '23505', message: 'duplicate' } } as never);
     const { POST } = await import('../stories/route');
-    expect((await POST(makeReq(withExtras))).status).toBe(500);
+    expect((await POST(makeReq(validBody))).status).toBe(500);
     expect(mockStoryInsert).toHaveBeenCalledTimes(1);
-  });
-
-  it('writes nothing extra when there is no summary or quote', async () => {
-    const { POST } = await import('../stories/route');
-    await POST(makeReq(validBody));
-    expect(mockStoryInsert.mock.calls[0][0]).not.toHaveProperty('summary');
-  });
-
-  it('caps the summary at 400 and the quote at 300 characters', async () => {
-    const { POST } = await import('../stories/route');
-    expect((await POST(makeReq({ ...withExtras, summary: 'x'.repeat(401) }))).status).toBe(400);
-    expect((await POST(makeReq({ ...withExtras, pull_quote: 'x'.repeat(301) }))).status).toBe(400);
-  });
-
-  it('keeps the name out of the summary unless credited by name', async () => {
-    const { POST } = await import('../stories/route');
-    await POST(makeReq({ ...withExtras, attribution_level: 'first_name_only', summary: 'Jane Doe lost her slot.', pull_quote: 'Jane said it.' }));
-    const row = mockStoryInsert.mock.calls[0][0] as { summary: string; pull_quote: string };
-    expect(row.summary).not.toMatch(/Jane|Doe/);
-    expect(row.pull_quote).not.toMatch(/Jane/);
-    mockStoryInsert.mockClear();
-    await POST(makeReq({ ...withExtras, summary: 'Jane Doe lost her slot.' }));
-    expect((mockStoryInsert.mock.calls[0][0] as { summary: string }).summary).toMatch(/Jane Doe/);
-  });
-
-  it('runs the redaction pass over an anonymous summary and drops it if the pass fails', async () => {
-    mockApply.mockImplementation(async (text: string) => (/summary|parent/i.test(text) ? { final_body: '', flagged: [], failed: true } : { final_body: text, flagged: [] }));
-    const { POST } = await import('../stories/route');
-    const res = await POST(makeReq({ ...withExtras, attribution_level: 'anonymous', storyteller_name: null }));
-    expect(res.status).toBe(200);
-    const row = mockStoryInsert.mock.calls.at(-1)![0] as { summary: string | null };
-    expect(row.summary).toBeNull();
   });
 });

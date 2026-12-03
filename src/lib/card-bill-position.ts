@@ -80,7 +80,7 @@ export async function resolveBillPositions(
       const running = newestStageGoal.get(c.id);
       const suggested = status.suggestion?.goal;
       if (running && suggested && stageOrder(running) < stageOrder(suggested)) {
-        behind = `Your newest step is "${
+        behind = `Your newest action is "${
           STAGE_GOAL_LABELS[running] ?? running
         }". The bill is ready for "${STAGE_GOAL_LABELS[suggested] ?? suggested}".`;
       }

@@ -12,7 +12,7 @@ import { storyRevokeToken } from '@/lib/story-revoke';
 import { applyAttribution, type AttributionResult } from '@/lib/story-attribution';
 import { deDash } from '@/lib/claude';
 import { renderStoryEnglish } from '@/lib/language';
-import { attributedExtras } from '@/lib/story-extras';
+import { deriveStoryExtras } from '@/lib/story-extras';
 import { withOptionalColumns } from '@/lib/optional-columns';
 import { campaignSlugCandidates } from '@/lib/campaign-slug-redirects';
 
@@ -129,8 +129,6 @@ export async function POST(request: NextRequest) {
     campaignSlug,
     title,
     body,
-    summary,
-    pull_quote,
     attribution_level,
     storyteller_name,
     granted_uses,
@@ -327,10 +325,10 @@ export async function POST(request: NextRequest) {
     // body itself stays in the storyteller's language.
     const rendered = await renderStoryEnglish(final_body);
 
-    // The summary and the quote are the storyteller's, for the organization.
-    // They get the same attribution as the body: no name unless credited by
-    // name, and an anonymous story's go through the redaction pass.
-    const extras = await attributedExtras(summary, pull_quote, attribution_level, storyteller_name);
+    // The summary and the quote are for the organization, derived here from the
+    // final approved body only (the storyteller is not shown them). A timeout
+    // or error gives nulls and the story is saved all the same.
+    const extras = await deriveStoryExtras(final_body, attribution_level, storyteller_name);
 
     const storyRow = {
       campaign_id: campaign.id,

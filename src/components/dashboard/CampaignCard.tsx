@@ -32,22 +32,24 @@ export function CampaignCard({
   stages,
   isDemo = false,
   bill,
-  sentMessages = null,
+  counts = null,
 }: {
   campaign: CampaignRow;
   stages: CampaignRow[];
   isDemo?: boolean;
   bill?: CardBillPosition | null;
-  /** Messages sent across the campaign and its steps, from campaign-counts. */
-  sentMessages?: number | null;
+  /** People, letters, stories and signatures across the campaign and its actions, from the shared counts index. Null when they could not be read. */
+  counts?: { participants: number; messages: number; stories: number; signatures: number } | null;
 }) {
   const closed = isCampaignClosed(campaign.status as string | null);
   const isStory = campaign.campaign_type === 'storytelling';
-  // Messages sent across the campaign and its steps, counted from the rows
-  // the way every other screen counts them. `action_count` is an engagement
-  // counter, not a message count, so it is never shown as letters. When the
-  // count could not be taken the card says so.
-  const count: number | null = isStory ? Number(campaign.story_count) : sentMessages ?? null;
+  // Every number on the card comes from the shared counts index, the same
+  // loader the hub uses. Stored counters are never shown. When the counts
+  // could not be read the card says so.
+  const hasKind = (type: string) => stages.some((s) => s.campaign_type === type);
+  const showLetters = !isStory || (counts?.messages ?? 0) > 0;
+  const showStories = isStory || (counts?.stories ?? 0) > 0 || hasKind('storytelling');
+  const showSignatures = campaign.campaign_type === 'signon' || (counts?.signatures ?? 0) > 0 || hasKind('signon');
   const slug = String(campaign.slug);
 
   const billRef = typeof campaign.bill_ref === 'string' ? campaign.bill_ref.trim() : '';
@@ -189,20 +191,18 @@ export function CampaignCard({
 
       <div className="mt-auto flex items-center gap-2 pt-3 border-t border-rule dark:border-gray-700 text-sm text-gray-600 dark:text-gray-400">
         <span className="min-w-0 flex-1">
-          {count === null ? (
+          {counts == null ? (
             <span>Counts unavailable</span>
           ) : (
             <>
-              <strong className="font-semibold text-gray-900 dark:text-white">{count}</strong>{' '}
-              {isStory ? `stor${count === 1 ? 'y' : 'ies'}` : `letter${count !== 1 ? 's' : ''} sent`}
+              <Num n={counts.participants} word={counts.participants === 1 ? 'person' : 'people'} />
+              {showLetters && <Num n={counts.messages} word={counts.messages === 1 ? 'letter' : 'letters'} sep />}
+              {showStories && <Num n={counts.stories} word={counts.stories === 1 ? 'story' : 'stories'} sep />}
+              {showSignatures && <Num n={counts.signatures} word={counts.signatures === 1 ? 'signature' : 'signatures'} sep />}
             </>
           )}
           {!isStory && stages.length > 0 && (
-            <>
-              <span className="text-gray-300 dark:text-gray-600"> · </span>
-              <strong className="font-semibold text-gray-900 dark:text-white">{stages.length}</strong>{' '}
-              step{stages.length !== 1 ? 's' : ''}
-            </>
+            <Num n={stages.length} word={stages.length === 1 ? 'action' : 'actions'} sep />
           )}
         </span>
         <Link
@@ -230,5 +230,14 @@ export function CampaignCard({
         </p>
       )}
     </div>
+  );
+}
+
+function Num({ n, word, sep = false }: { n: number; word: string; sep?: boolean }) {
+  return (
+    <>
+      {sep && <span className="text-gray-300 dark:text-gray-600"> · </span>}
+      <strong className="font-semibold text-gray-900 dark:text-white">{n.toLocaleString()}</strong> {word}
+    </>
   );
 }

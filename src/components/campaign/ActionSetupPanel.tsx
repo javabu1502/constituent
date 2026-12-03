@@ -51,7 +51,7 @@ export function ActionSetupPanel({
   parentBillRef?: string | null;
 }) {
   const goal = (campaign.stage_goal ?? '') as StageGoal;
-  const goalLabel = STAGE_GOAL_LABELS[goal] ?? 'Other step';
+  const goalLabel = STAGE_GOAL_LABELS[goal] ?? 'Other action';
   const points = campaign.message_template ? parseTalkingPoints(campaign.message_template) : [];
   const billRef = campaign.bill_ref || parentBillRef || null;
 

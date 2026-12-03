@@ -58,6 +58,7 @@ export default async function EditCampaignPage({
     extraRecipients: (
       ((campaign.target_filter as { recipients?: Array<{ name?: string; title?: string; email?: string }> } | null)?.recipients) ?? []
     ).map((r) => ({ name: r.name ?? '', title: r.title ?? '', email: r.email ?? '' })),
+    recipientsMode: (campaign.target_filter as { recipients_mode?: string } | null)?.recipients_mode === 'when_no_member' ? 'when_no_member' : 'always',
     talkingPointsCoverage: campaign.talking_points_coverage === 'fit' ? 'fit' : 'all',
     storyPrompt: campaign.story_prompt ?? '',
     usageStatement: campaign.usage_statement ?? '',

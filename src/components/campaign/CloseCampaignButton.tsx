@@ -80,7 +80,7 @@ export function CloseCampaignButton({
                   : 'The campaign stops collecting letters.'}{' '}
                 The public page says the campaign is closed. So does the form on your website if you added it there. If you recorded how the bill ended, the page shows that.
                 Nothing is deleted, and you can reopen it.
-                {stepCount > 0 ? ` Closing it also closes its ${actions}, including any letter steps and story collections. Each one stops collecting.` : ''}
+                {stepCount > 0 ? ` Closing it closes all of its ${actions}, including any story collections. Each one stops collecting.` : ''}
               </p>
             )}
             {error && (

@@ -401,6 +401,8 @@ export interface Campaign {
     recipients?: { name: string; title?: string; email: string }[];
     /** Write only to recipients + recipient_email, not to address-matched officials. */
     recipients_only?: boolean;
+    /** Committee actions: 'always' (default) sends to the added addresses as well as to members; 'when_no_member' sends there only when none of the supporter's officials sit on the committee. */
+    recipients_mode?: 'always' | 'when_no_member';
   } | null;
 }
 
