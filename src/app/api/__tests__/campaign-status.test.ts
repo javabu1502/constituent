@@ -144,13 +144,13 @@ describe('POST /api/campaigns/[slug]/status', () => {
     expect((await res.json()).error).toContain('close');
   });
 
-  it('says so when the campaign closed but its steps did not', async () => {
+  it('says so when the campaign closed but its actions did not', async () => {
     stepResult = { data: null, error: { message: 'db down' } };
     const { POST } = await import('../campaigns/[slug]/status/route');
     const res = await POST(post({ status: 'paused' }), { params });
     expect(res.status).toBe(500);
     const body = await res.json();
     expect(body.partial).toBe(true);
-    expect(body.error).toContain('steps are still open');
+    expect(body.error).toContain('actions are still open');
   });
 });

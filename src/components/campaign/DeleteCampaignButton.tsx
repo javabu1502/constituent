@@ -96,13 +96,16 @@ export function DeleteCampaignButton({
               them. It also removes your vote count, meeting notes and partner list. This
               cannot be undone. Download the letters list and the stories list from the
               campaign page first.
+              {stepCount > 0
+                ? ` Its ${stepCount === 1 ? '1 action stays' : `${stepCount} actions stay`} as ${stepCount === 1 ? 'its own campaign' : 'their own campaigns'}. Any story collection under it keeps its stories.`
+                : ''}
             </p>
             {!closed && (
               <div className="mb-6 p-3 rounded-lg bg-gray-50 dark:bg-gray-900/40 border border-rule dark:border-gray-700">
                 <p className="text-sm text-gray-600 dark:text-gray-400 mb-3">
                   Closing it stops the campaign collecting and keeps all of that. The public page
                   and the embed say it is closed.
-                  {stepCount > 0 ? ` Its ${stepCount === 1 ? '1 step' : `${stepCount} steps`} close too.` : ''}
+                  {stepCount > 0 ? ` Its ${stepCount === 1 ? '1 action closes' : `${stepCount} actions close`} too.` : ''}
                 </p>
                 <button
                   type="button"

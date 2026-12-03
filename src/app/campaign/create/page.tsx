@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase';
-import { resolveOrgContext } from '@/lib/org-context';
+import { resolveOrgContext, canActForCampaign } from '@/lib/org-context';
 import { CampaignForm } from '@/components/campaign/CampaignForm';
 
 export const metadata: Metadata = {
@@ -54,14 +54,17 @@ export default async function CreateCampaignPage({
     : parent
     ? {
         ...COPY.advocacy,
-        heading: parent_name ? `Add a step to “${parent_name}”` : 'Add a step to your campaign',
-        subtitle: 'A step is one request inside your campaign. For example, a step can ask a committee to pass the bill. Each step has its own link and its own list of officials.',
+        heading: parent_name ? `Add an action to “${parent_name}”` : 'Add an action to your campaign',
+        subtitle: 'An action is one way to take part in your campaign. For example, an action can ask a committee to pass the bill. Each action has its own link and its own list of officials.',
       }
     : isStory ? COPY.storytelling : COPY.advocacy;
   const createPath = `/campaign/create${isStory ? '?type=storytelling' : '?type=advocacy'}`;
 
   // Campaigns are run by advocacy organizations. Signed-in constituents get a
   // clear explanation + how to get an org account, not a mystery 403.
+  // The campaign's bill, for the line that replaces the bill picker when an
+  // action is added. Read only after the person is checked against the campaign.
+  let parentBill: string | null = null;
   if (user) {
     const admin = createAdminClient();
     // A teammate acts for their organization, so its account type decides.
@@ -97,6 +100,16 @@ export default async function CreateCampaignPage({
           </p>
         </div>
       );
+    }
+    if (parent) {
+      const { data: parentRow } = await admin
+        .from('campaigns')
+        .select('creator_id, org_user_id, bill_ref, bill_title')
+        .eq('id', parent)
+        .maybeSingle();
+      if (parentRow && parentRow.bill_ref && (await canActForCampaign(user.id, parentRow))) {
+        parentBill = parentRow.bill_title ? `${parentRow.bill_ref}, ${parentRow.bill_title}` : String(parentRow.bill_ref);
+      }
     }
   }
 
@@ -202,7 +215,7 @@ export default async function CreateCampaignPage({
       </div>
 
       <div className="bg-surface dark:bg-gray-800 rounded-2xl border border-rule dark:border-gray-700 p-6 sm:p-8">
-        <CampaignForm initialType={isStory ? 'storytelling' : 'advocacy'} />
+        <CampaignForm initialType={isStory ? 'storytelling' : 'advocacy'} parentBill={parentBill} />
       </div>
     </div>
   );

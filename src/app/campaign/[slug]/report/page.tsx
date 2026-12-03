@@ -221,15 +221,15 @@ export default async function CampaignReportPage({ params, searchParams }: PageP
         {/* Legislative journey — per-stage funnel (parent campaigns only) */}
         {report.stages && report.stages.length > 0 && (
           <section>
-            <h2 className="text-base font-semibold mb-1">Participation by step</h2>
+            <h2 className="text-base font-semibold mb-1">Participation by action</h2>
             <p className="text-[11px] text-gray-400 dark:text-gray-500 mb-3">
-              This campaign has several steps. A person who took part in more than one step is counted in each.
+              This campaign has several actions. A person who took part in more than one action is counted in each.
             </p>
             <div className="space-y-1.5">
               {report.stages.map((s) => (
                 <div key={s.slug} className="flex flex-col gap-1 md:flex-row md:justify-between md:gap-3 text-sm border-b border-gray-100 dark:border-gray-700 pb-1.5">
                   <span className="min-w-0">
-                    <span className="font-medium">{STAGE_LABELS[s.goal] ?? 'Step'}</span>
+                    <span className="font-medium">{STAGE_LABELS[s.goal] ?? 'Action'}</span>
                     <span className="text-gray-500 dark:text-gray-400">: {s.headline}</span>
                   </span>
                   <span className="text-gray-500 dark:text-gray-400 md:shrink-0">

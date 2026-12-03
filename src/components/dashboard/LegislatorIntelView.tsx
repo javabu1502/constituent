@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { orgCampaignsFilter } from '@/lib/org-context';
 import { titleWithBill } from '@/lib/bill-title';
 import { createAdminClient } from '@/lib/supabase';
 import { listStateCommittees } from '@/lib/state-committees';
@@ -41,7 +42,7 @@ export async function LegislatorIntelView({
   const { data: campaigns } = await admin
     .from('campaigns')
     .select('id, slug, headline, bill_ref, bill_state, direction, outcome, parent_campaign_id, campaign_type, created_at')
-    .eq('creator_id', orgUserId);
+    .or(orgCampaignsFilter(orgUserId));
   const campaignById = new Map((campaigns ?? []).map((c) => [c.id as string, c]));
   const campaignIds = [...campaignById.keys()];
   // Stage activity rolls up to its parent so each initiative is one row.
@@ -53,16 +54,19 @@ export async function LegislatorIntelView({
     .filter((c) => !c.parent_campaign_id && c.campaign_type !== 'storytelling')
     .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
 
+  // Positions and notes belong to a campaign, so they follow the organization's
+  // campaigns whoever on the team wrote them.
+  const scopedIds = campaignIds.length ? campaignIds : ['00000000-0000-0000-0000-000000000000'];
   const [{ data: positions }, { data: notes }, { data: messages }] = await Promise.all([
     admin
       .from('legislator_positions')
       .select('campaign_id, legislator_name, legislator_party, legislator_chamber, position, updated_at')
-      .eq('creator_id', orgUserId)
+      .in('campaign_id', scopedIds)
       .eq('legislator_id', id),
     admin
       .from('campaign_notes')
       .select('campaign_id, body, hours, created_at')
-      .eq('creator_id', orgUserId)
+      .in('campaign_id', scopedIds)
       .eq('legislator_id', id)
       .order('created_at', { ascending: false })
       .limit(100),

@@ -75,7 +75,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ slu
       // The parent is closed and the steps are not. Say so instead of
       // reporting success; closing again is safe and finishes the job.
       return NextResponse.json(
-        { error: 'This campaign is closed, but its steps are still open. Close it again to finish.', partial: true },
+        { error: 'This campaign is closed, but its actions are still open. Close it again to finish.', partial: true },
         { status: 500 }
       );
     }

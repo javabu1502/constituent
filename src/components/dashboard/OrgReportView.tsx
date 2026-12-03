@@ -1,4 +1,5 @@
 import { getCountsIndex, lettersBreakdownLine } from '@/lib/campaign-counts';
+import { orgCampaignsFilter } from '@/lib/org-context';
 import { fetchAllRowsIn } from '@/lib/paged';
 import { titleWithBill } from '@/lib/bill-title';
 import { outcomeLabel } from '@/lib/campaign-phase';
@@ -51,7 +52,7 @@ export async function OrgReportView({
   const { data: campaigns } = await admin
     .from('campaigns')
     .select('id, slug, headline, bill_ref, direction, outcome, action_count, story_count, parent_campaign_id, campaign_type, org_name, created_at')
-    .eq('creator_id', orgUserId)
+    .or(orgCampaignsFilter(orgUserId))
     .order('created_at', { ascending: true });
   const all = campaigns ?? [];
   const topLevel = all.filter((c) => !c.parent_campaign_id && c.campaign_type !== 'storytelling');

@@ -204,6 +204,17 @@ describe('POST /api/campaigns: an action under a campaign', () => {
     expect(mockInsert.mock.calls[0][0]).toMatchObject({ stage_goal: 'floor_house', language: 'es' });
   });
 
+  it('copies the campaign\'s bill onto an action created without one', async () => {
+    await post({ ...validCampaign, parent_campaign_id: PARENT, stage_goal: 'floor_house' });
+    expect(mockInsert.mock.calls[0][0]).toMatchObject({ bill_level: 'federal', bill_ref: 'HB 1', bill_title: 'A bill', direction: 'support' });
+  });
+
+  it('stores an extra recipient on the action\'s own targeting', async () => {
+    const extra = { name: 'Assembly Committee on Education', title: 'Public comment inbox', email: 'comment@example.org' };
+    await post({ ...validCampaign, parent_campaign_id: PARENT, stage_goal: 'floor_house', extra_recipients: [extra] });
+    expect(mockInsert.mock.calls[0][0].target_filter).toMatchObject({ recipients: [extra] });
+  });
+
   it('rejects an action under an action', async () => {
     mockParent.mockResolvedValue({ data: { ...parentRow, parent_campaign_id: 'grandparent' }, error: null });
     const res = await post(storyChild);
