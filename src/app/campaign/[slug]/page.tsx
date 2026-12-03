@@ -487,7 +487,7 @@ export default async function CampaignPage({ params }: PageProps) {
               href={campaign.bill_url}
               target="_blank"
               rel="noopener noreferrer"
-              className="mt-4 inline-flex items-center gap-2 text-sm text-purple-700 dark:text-purple-300 hover:underline"
+              className="mt-4 block text-sm text-purple-700 dark:text-purple-300 hover:underline"
             >
               📄 The bill: <span className="font-medium">{campaign.bill_title || 'View bill'}</span>
             </a>

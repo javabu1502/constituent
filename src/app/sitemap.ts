@@ -7,6 +7,10 @@ import { LOCAL_ACTIONS } from '@/data/local-actions';
 import { slugsForState } from '@/lib/state-legislator-slug';
 import { sitemapIssueEntries } from '@/lib/weigh-in-seo';
 
+// Rebuilt hourly. Without this the file is generated once at deploy time, so an
+// issue closed afterwards stays out (or in) until the next deploy.
+export const revalidate = 3600;
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = 'https://www.mydemocracy.app';
 

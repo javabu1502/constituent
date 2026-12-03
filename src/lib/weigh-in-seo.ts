@@ -100,9 +100,9 @@ function cutAtWord(text: string, max: number): string {
 
 /**
  * "Should Congress raise the federal minimum wage? (H.R. 4763) | My Democracy".
- * The bill identifier is added only when the headline lacks it. When the whole
- * thing is over the target the site name goes first. Only a headline that is
- * still too long on its own is cut, and the identifier stays.
+ * The headline is never cut. The bill identifier follows it in parentheses when
+ * the headline lacks it, and the site name is added only when the whole title
+ * stays within the target.
  *
  * A closed issue gets no "(decided)": next to a bill identifier it reads as a
  * second parenthesis. The outcome is in the description.
@@ -112,9 +112,8 @@ export function buildIssueTitle(row: Pick<WeighInSeoRow, 'headline'> & Partial<W
   const bill = billFacts(row);
   const tag = bill && !norm(headline).includes(norm(bill.identifier)) ? ` (${bill.identifier})` : '';
   const suffix = ` | ${SITE_NAME}`;
-  if (headline.length + tag.length + suffix.length <= TITLE_TARGET) return `${headline}${tag}${suffix}`;
-  if (headline.length + tag.length <= TITLE_TARGET) return `${headline}${tag}`;
-  return `${cutAtWord(headline, TITLE_TARGET - tag.length)}${tag}`;
+  const full = `${headline}${tag}`;
+  return full.length + suffix.length <= TITLE_TARGET ? `${full}${suffix}` : full;
 }
 
 /** The first sentences of `text` that fit in `max`; cut at a word only when no sentence fits. */
@@ -162,9 +161,11 @@ export function issueRobots(row: {
   visibility?: string | null;
   is_official?: boolean | null;
 }): { index: false; follow: false } | undefined {
-  const closed = (row.status ?? 'active') !== 'active';
+  const status = row.status ?? 'active';
   if (row.visibility === 'unlisted') return { index: false, follow: false };
-  if (closed && !(row.is_official && row.outcome)) return { index: false, follow: false };
+  // Retired ('archived') issues leave the index even with an outcome on record.
+  if (status === 'archived') return { index: false, follow: false };
+  if (status !== 'active' && !(row.is_official && row.outcome)) return { index: false, follow: false };
   return undefined;
 }
 
@@ -275,7 +276,10 @@ export function buildIssuesItemList(items: { slug: string; headline: string }[])
   };
 }
 
-/** "December 2, 2026", from an ISO timestamp, independent of the server's time zone. */
+/** Zone for every date shown on an issue page, so the day does not depend on the server. */
+export const DISPLAY_TIME_ZONE = 'America/New_York';
+
+/** "December 2, 2026", from an ISO timestamp, as the calendar date in US Eastern time. */
 export function formatReviewedDate(iso: string | null | undefined, language?: string | null): string | null {
   if (!iso) return null;
   const d = new Date(iso);
@@ -284,7 +288,7 @@ export function formatReviewedDate(iso: string | null | undefined, language?: st
     month: 'long',
     day: 'numeric',
     year: 'numeric',
-    timeZone: 'UTC',
+    timeZone: DISPLAY_TIME_ZONE,
   });
 }
 

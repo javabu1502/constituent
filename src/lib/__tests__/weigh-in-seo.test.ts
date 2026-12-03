@@ -63,18 +63,17 @@ describe('buildIssueTitle', () => {
     const t = buildIssueTitle({ ...federal, headline: 'Should Congress pass H.R. 4763?' });
     expect(t).toBe('Should Congress pass H.R. 4763? | My Democracy');
   });
-  it('drops the site name before cutting the question', () => {
-    const headline = 'Should Congress raise the federal minimum wage for tipped workers?';
+  it('never cuts the headline, and drops the site name when it will not fit', () => {
+    const headline = 'Should Congress raise the federal minimum wage to $17 an hour for every worker?';
     const t = buildIssueTitle({ ...federal, headline });
-    expect(t).toBe(`${headline} (H.R. 4763)`.length <= 65 ? `${headline} (H.R. 4763)` : t);
-    expect(t).not.toContain('My Democracy');
+    expect(t).toBe(`${headline} (H.R. 4763)`);
+    expect(t).not.toContain('…');
   });
-  it('cuts a very long headline at a word and keeps the identifier', () => {
+  it('keeps a very long headline whole', () => {
     const headline =
-      'Should Congress raise the federal minimum wage for every tipped and non-tipped worker in every state and territory?';
-    const t = buildIssueTitle({ ...federal, headline });
-    expect(t.length).toBeLessThanOrEqual(66);
-    expect(t.endsWith('… (H.R. 4763)')).toBe(true);
+      'Should Nevada write abortion rights into the state constitution for every resident and visitor?';
+    const t = buildIssueTitle({ ...noBill, headline });
+    expect(t).toBe(headline);
   });
   it('uses a state reference as the identifier', () => {
     const t = buildIssueTitle({
@@ -223,6 +222,12 @@ describe('robots and dates', () => {
   it('keeps a decided official issue indexable', () => {
     expect(issueRobots({ status: 'paused', outcome: 'passed', is_official: true, visibility: 'public' })).toBeUndefined();
   });
+  it('keeps an archived issue out even with an outcome', () => {
+    expect(issueRobots({ status: 'archived', outcome: 'passed', is_official: true, visibility: 'public' })).toEqual({
+      index: false,
+      follow: false,
+    });
+  });
   it('keeps closed issues without an outcome, and unlisted ones, out', () => {
     expect(issueRobots({ status: 'paused', outcome: null, is_official: true, visibility: 'public' })).toEqual({
       index: false,
@@ -233,8 +238,10 @@ describe('robots and dates', () => {
       follow: false,
     });
   });
-  it('formats the review date in UTC', () => {
+  it('formats the review date in US Eastern time', () => {
     expect(formatReviewedDate('2026-12-02T23:59:00Z')).toBe('December 2, 2026');
+    expect(formatReviewedDate('2026-12-03T00:30:00Z')).toBe('December 2, 2026');
+    expect(formatReviewedDate('2026-12-03T05:30:00Z')).toBe('December 3, 2026');
     expect(formatReviewedDate(null)).toBeNull();
   });
 });
@@ -244,6 +251,12 @@ describe('sitemap rules', () => {
   it('includes open issues and closed issues with an outcome', () => {
     expect(isSitemapIssue({ ...base, status: 'active' })).toBe(true);
     expect(isSitemapIssue({ ...base, status: 'paused', outcome: 'failed' })).toBe(true);
+  });
+  it('includes a closed ballot question with no federal bill fields', () => {
+    const row = { ...base, status: 'paused', outcome: 'passed', bill_level: 'state', bill_state: 'NV', bill_ref: 'Question 6' };
+    expect(isSitemapIssue(row)).toBe(true);
+    const e = sitemapIssueEntries([{ ...row, slug: 'nevada-question-6-abortion-rights', created_at: '2026-01-01' }]);
+    expect(e.map((x) => x.url)).toEqual(['https://www.mydemocracy.app/campaign/nevada-question-6-abortion-rights']);
   });
   it('excludes closed without outcome, unofficial, unlisted, unapproved, non-advocacy', () => {
     expect(isSitemapIssue({ ...base, status: 'paused', outcome: null })).toBe(false);
