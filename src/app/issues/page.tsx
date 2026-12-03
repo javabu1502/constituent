@@ -2,6 +2,8 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { createAdminClient } from '@/lib/supabase';
 import { CampaignFilters } from '@/components/campaign/CampaignFilters';
+import { JsonLd } from '@/components/seo/JsonLd';
+import { buildIssuesItemList } from '@/lib/weigh-in-seo';
 
 export const metadata: Metadata = {
   title: 'Weigh In | My Democracy',
@@ -47,6 +49,9 @@ export default async function IssuesPage() {
 
   return (
     <div className="max-w-5xl mx-auto px-4 py-8">
+      {issues && issues.length > 0 && (
+        <JsonLd data={buildIssuesItemList(issues as { slug: string; headline: string }[])} />
+      )}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
         <div>
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Weigh In</h1>

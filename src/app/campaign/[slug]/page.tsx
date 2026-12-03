@@ -17,6 +17,17 @@ import { isCampaignClosed } from '@/lib/campaign-close';
 import { participateCopy } from '@/lib/copy/participate';
 import { countCampaignParticipants } from '@/lib/campaign-counts';
 import type { Campaign } from '@/lib/types';
+import { JsonLd } from '@/components/seo/JsonLd';
+import {
+  billFacts,
+  buildIssueBreadcrumbs,
+  buildIssueDescription,
+  buildIssueJsonLd,
+  buildIssueTitle,
+  canonicalIssueUrl,
+  formatReviewedDate,
+  issueRobots,
+} from '@/lib/weigh-in-seo';
 
 // Counts below this stay hidden on the public page (the progress bar's first milestone).
 const SOCIAL_PROOF_MIN = 10;
@@ -34,7 +45,9 @@ export async function generateMetadata({ params, searchParams }: PageProps): Pro
   const admin = createAdminClient();
   const { data: campaign } = await admin
     .from('campaigns')
-    .select('headline, description, visibility, status')
+    .select(
+      'slug, headline, description, visibility, status, is_official, language, outcome, outcome_note, is_bill_specific, bill_congress, bill_type, bill_number, bill_level, bill_state, bill_ref, bill_title, bill_url'
+    )
     .eq('slug', slug)
     .eq('approval_status', 'approved')
     .single();
@@ -51,6 +64,35 @@ export async function generateMetadata({ params, searchParams }: PageProps): Pro
   const imageUrl = pos
     ? `https://www.mydemocracy.app/campaign/${slug}/stance/${pos}`
     : `https://www.mydemocracy.app/campaign/${slug}/opengraph-image`;
+
+  // An official weigh-in is a public record of a question, so it gets a
+  // title with the bill in it, a description cut at a sentence, and stays
+  // indexed after it is decided. Every other campaign is unchanged below.
+  if (campaign.is_official) {
+    const title = buildIssueTitle(campaign);
+    const description = buildIssueDescription(campaign);
+    const url = canonicalIssueUrl(slug);
+    return {
+      title,
+      description,
+      alternates: { canonical: url },
+      robots: issueRobots(campaign),
+      openGraph: {
+        type: 'article',
+        url,
+        siteName: 'My Democracy',
+        title: title.replace(/ \| My Democracy$/, ''),
+        description,
+        ...(pos ? { images: [{ url: imageUrl, width: 1200, height: 630 }] } : {}),
+      },
+      twitter: {
+        card: 'summary_large_image',
+        title: title.replace(/ \| My Democracy$/, ''),
+        description,
+        images: [imageUrl],
+      },
+    };
+  }
 
   return {
     title: `${campaign.headline} | My Democracy`,
@@ -198,8 +240,49 @@ export default async function CampaignPage({ params }: PageProps) {
     }
   }
 
+  // Official weigh-ins only: the dates for the facts line and the structured
+  // data, and up to four other open questions on the same subject.
+  const official = !!campaign.is_official;
+  let updatedAt: string | null = null;
+  let related: { slug: string; headline: string }[] = [];
+  if (official) {
+    const { data: extra } = await admin
+      .from('campaigns')
+      .select('updated_at')
+      .eq('id', campaign.id)
+      .single();
+    updatedAt = (extra?.updated_at as string | null) ?? null;
+    if (campaign.issue_area) {
+      const { data: rel } = await admin
+        .from('campaigns')
+        .select('slug, headline')
+        .eq('issue_area', campaign.issue_area)
+        .eq('status', 'active')
+        .eq('approval_status', 'approved')
+        .eq('visibility', 'public')
+        .eq('campaign_type', 'advocacy')
+        .eq('is_official', true)
+        .neq('id', campaign.id)
+        .order('created_at', { ascending: false })
+        .limit(4);
+      related = (rel ?? []) as { slug: string; headline: string }[];
+    }
+  }
+  const seoRow = official
+    ? { ...campaign, updated_at: updatedAt, outcome: closedOutcome, outcome_note: closedOutcomeNote }
+    : null;
+  const facts = seoRow ? billFacts(seoRow) : null;
+  const reviewed = official ? formatReviewedDate(updatedAt, campaign.language) : null;
+  const es = campaign.language === 'es';
+
   return (
     <div className="max-w-2xl mx-auto px-4 py-8">
+      {seoRow && (
+        <>
+          <JsonLd data={buildIssueJsonLd(seoRow)} />
+          <JsonLd data={buildIssueBreadcrumbs(seoRow)} />
+        </>
+      )}
       {/* Organization branding banner */}
       {branded && (
         <div
@@ -261,6 +344,26 @@ export default async function CampaignPage({ params }: PageProps) {
         <p className="text-gray-600 dark:text-gray-300 leading-relaxed">
           {campaign.description}
         </p>
+
+        {/* What this is about and when it was last looked at. */}
+        {official && (facts || reviewed) && (
+          <p className="mt-3 text-xs text-gray-500 dark:text-gray-400">
+            {facts && (
+              <>
+                {es ? 'Proyecto' : facts.ballotMeasure ? 'Measure' : 'Bill'}:{' '}
+                {facts.url ? (
+                  <a href={facts.url} target="_blank" rel="noopener noreferrer" className="hover:underline">
+                    {facts.identifier}
+                  </a>
+                ) : (
+                  facts.identifier
+                )}
+              </>
+            )}
+            {facts && reviewed && ' · '}
+            {reviewed && `${es ? 'Última revisión' : 'Last reviewed'}: ${reviewed}`}
+          </p>
+        )}
 
         {/* The ask, where the person being asked can read it. It already
             shapes every letter; stating it plainly means nobody has to infer
@@ -520,6 +623,23 @@ export default async function CampaignPage({ params }: PageProps) {
         )}
       </div>
       </>
+      )}
+
+      {related.length > 0 && (
+        <nav aria-label={es ? 'Temas relacionados' : 'Related issues'} className="mt-8">
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-2">
+            {es ? 'Temas relacionados' : 'Related issues'}
+          </h2>
+          <ul className="space-y-1.5">
+            {related.map((r) => (
+              <li key={r.slug}>
+                <Link href={`/campaign/${r.slug}`} className="text-sm text-purple-700 dark:text-purple-300 hover:underline">
+                  {r.headline}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
       )}
     </div>
   );
