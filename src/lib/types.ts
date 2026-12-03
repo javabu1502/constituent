@@ -310,6 +310,7 @@ export interface Campaign {
   /** User/advocacy campaigns are directional (one way); null for neutral official weigh-ins + storytelling. */
   direction?: 'support' | 'oppose' | null;
   message_template: string | null;
+  talking_points_coverage?: 'all' | 'fit' | null;
   status: 'active' | 'paused' | 'archived';
   action_count: number;
   created_at: string;

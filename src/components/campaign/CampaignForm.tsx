@@ -1340,8 +1340,8 @@ export function CampaignForm({
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">How letters use your points</label>
             <div className="space-y-2">
               {([
-                ['all', 'Include every point', 'Each letter makes all of them, in the supporter\u2019s own words and order.'],
-                ['fit', 'Include only the points that match what the supporter wrote', 'Each letter uses the points that connect to what the supporter wrote.'],
+                ['all', 'Include every point', 'Every letter carries every point you wrote, reworded in the supporter\u2019s own voice and combined with their reasons. A point is never left out.'],
+                ['fit', 'Include only the points that match what the supporter wrote', 'A letter leaves out any point that does not fit what the supporter said, so some letters will not include every point. The page tells supporters this.'],
               ] as const).map(([value, label, help]) => (
                 <label key={value} className={`flex items-start gap-3 p-3 rounded-xl border cursor-pointer ${talkingPointsCoverage === value ? 'border-purple-500 bg-purple-50 dark:bg-purple-900/20' : 'border-rule dark:border-gray-700'}`}>
                   <input type="radio" name="talkingPointsCoverage" value={value} checked={talkingPointsCoverage === value} onChange={() => setTalkingPointsCoverage(value)} className="mt-1 h-4 w-4 text-purple-600 focus:ring-purple-500" />

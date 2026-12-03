@@ -211,6 +211,18 @@ describe('POST /api/campaigns: an action under a campaign', () => {
     expect(mockInsert.mock.calls[0][0]).toMatchObject({ bill_level: 'federal', bill_ref: 'HB 1', bill_title: 'A bill', direction: 'support' });
   });
 
+  it('an action with no points of its own reuses the campaign\'s points and its coverage', async () => {
+    mockParent.mockResolvedValue({ data: { ...parentRow, message_template: 'Cars are good\nWe love Cars', talking_points_coverage: 'fit' }, error: null });
+    await post({ ...validCampaign, parent_campaign_id: PARENT, stage_goal: 'floor_house', talking_points_coverage: 'all' });
+    expect(mockInsert.mock.calls[0][0]).toMatchObject({ message_template: 'Cars are good\nWe love Cars', talking_points_coverage: 'fit' });
+  });
+
+  it('an action with its own points uses its own coverage and not the campaign\'s', async () => {
+    mockParent.mockResolvedValue({ data: { ...parentRow, message_template: 'Cars are good\nWe love Cars', talking_points_coverage: 'fit' }, error: null });
+    await post({ ...validCampaign, parent_campaign_id: PARENT, stage_goal: 'floor_house', message_template: 'Vans are fine\nBuses are fun', talking_points_coverage: 'all' });
+    expect(mockInsert.mock.calls[0][0]).toMatchObject({ message_template: 'Vans are fine\nBuses are fun', talking_points_coverage: 'all' });
+  });
+
   it('stores an extra recipient on the action\'s own targeting', async () => {
     const extra = { name: 'Assembly Committee on Education', title: 'Public comment inbox', email: 'comment@example.org' };
     await post({ ...validCampaign, parent_campaign_id: PARENT, stage_goal: 'floor_house', extra_recipients: [extra] });

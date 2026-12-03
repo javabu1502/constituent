@@ -12,6 +12,7 @@ export function CampaignTalkingPoints({
   accent,
   subtitle,
   language,
+  coverage = 'all',
 }: {
   template: string;
   /** Null drops the possessive: used where the byline already names the org. */
@@ -20,6 +21,8 @@ export function CampaignTalkingPoints({
   subtitle?: string;
   /** The campaign's language. Omitted, the text is English. */
   language?: string | null;
+  /** 'fit' when the letter may leave out points that do not fit what the supporter said. */
+  coverage?: 'all' | 'fit';
 }) {
   const c = campaignPageCopy(language);
   const color = accent || '#7C3AED';
@@ -32,7 +35,7 @@ export function CampaignTalkingPoints({
         </h2>
       </div>
       <p className="text-xs text-gray-500 dark:text-gray-400 mb-4">
-        {subtitle ?? c.pointsSubtitle}
+        {subtitle ?? (coverage === 'fit' ? c.pointsSubtitleFit : c.pointsSubtitle)}
       </p>
       <blockquote className="border-l-4 pl-4 py-1 text-sm text-gray-700 dark:text-gray-300 whitespace-pre-line" style={{ borderColor: color }}>
         {template}

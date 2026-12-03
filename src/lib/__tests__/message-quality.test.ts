@@ -269,3 +269,15 @@ describe('detectAiCadence: the shapes that reached three offices (2026-12-02)', 
     expect(detectAiCadence(text)).toEqual([]);
   });
 });
+
+describe('elaboration boundary (letters may connect and explain, not invent specifics)', () => {
+  it('flags a headcount or duration nobody gave and passes the connecting sentences', async () => {
+    const { detectUnsourcedStats } = await import('../message-quality');
+    const said = 'my father works at the department of corrections. they need new vehicles to be safe. Cars are good';
+    expect(detectUnsourcedStats('The current situation puts staff at risk when the equipment they depend on is not up to the job.', said)).toEqual([]);
+    expect(detectUnsourcedStats('AB1 addresses that directly by revising the vehicle provisions for the department.', `${said} AB1`)).toEqual([]);
+    expect(detectUnsourcedStats('Last year 40 officers were injured.', said)).toHaveLength(1);
+    expect(detectUnsourcedStats('My father has worked there for 20 years.', said)).toHaveLength(1);
+    expect(detectUnsourcedStats('My father has worked there for 20 years.', `${said} he has worked there twenty years`)).toEqual([]);
+  });
+});
