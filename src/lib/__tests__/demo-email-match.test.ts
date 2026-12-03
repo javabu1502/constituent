@@ -53,6 +53,32 @@ describe('pairing seeded messages with seeded participations', () => {
   });
 });
 
+describe('realigning a message whose address differs from its participation', () => {
+  const campaigns = [{ id: 'p', slug: 'demo-x' }];
+  const sent = { delivery_status: 'sent', delivery_method: 'email' };
+
+  it('pairs by moment even when the message already carries a different address', () => {
+    const m = { ...msg('m1', 'Ann', T1), advocate_email: 'seed@demo.app' };
+    const r = matchDemoMessageEmails([m], [act('a1', 'real@demo.app', T1)], rootOf);
+    expect(r.emailFor.get('m1')).toBe('real@demo.app');
+  });
+
+  it('turns a doubled person (differing addresses) back into one', () => {
+    const messages: MessageRow[] = [{ ...msg('m1', 'Ann', T1), ...sent, advocate_email: 'seed@demo.app' }];
+    const actions = [act('a1', 'real@demo.app', T1)];
+    expect(buildCountsIndex(campaigns, messages, actions).portfolio.participants).toBe(2);
+    const { emailFor } = matchDemoMessageEmails(messages as never, actions, rootOf);
+    const patched = messages.map((m) => ({ ...m, advocate_email: emailFor.get(m.id as string) }));
+    expect(buildCountsIndex(campaigns, patched, actions).portfolio.participants).toBe(1);
+  });
+
+  it('leaves a mismatched message alone when its moment is ambiguous', () => {
+    const ms = [{ ...msg('m1', 'Ann', T1), advocate_email: 's1@demo.app' }, { ...msg('m2', 'Bob', T1), advocate_email: 's2@demo.app' }];
+    const r = matchDemoMessageEmails(ms, [act('a1', 'x@demo.app', T1)], rootOf);
+    expect(r.emailFor.size).toBe(0);
+  });
+});
+
 describe('real flow: a message and its participation are written from the same address', () => {
   // CampaignParticipate sends `collectEmail && email.trim() ? email.trim() : undefined`
   // to both /participate (line 967) and track-send (line 1009), and both

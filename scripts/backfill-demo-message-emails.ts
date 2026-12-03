@@ -6,9 +6,11 @@
  * tables by email, so every seeded person counted twice (the demo org read 1,104
  * people instead of about 570).
  *
- * Touches ONLY `messages` rows whose campaign slug starts with `demo-` and whose
- * advocate_email is null or empty. Sets advocate_email from the matching
- * `campaign_actions` row (see src/lib/demo-email-match.ts for how a match is made).
+ * Touches ONLY `messages` rows whose campaign slug starts with `demo-`, and only
+ * two kinds: rows whose advocate_email is null or empty, and rows whose non-empty
+ * advocate_email matches no participant_email in their initiative (a mismatch,
+ * which also doubles a person). Both are set from the matching `campaign_actions`
+ * row (see src/lib/demo-email-match.ts for how a match is made).
  *
  * DEFAULT IS A DRY RUN: it reads, prints counts, and writes nothing.
  *   npx tsx scripts/backfill-demo-message-emails.ts
@@ -59,7 +61,17 @@ async function main() {
   ]);
   if (!messages || !actions) throw new Error('Could not read messages or participations');
 
-  const targets = messages.filter((m) => isEmpty(m.advocate_email));
+  const norm = (v: string | null | undefined) => (v ?? '').trim().toLowerCase();
+  // Every address a participation in each initiative carries.
+  const actionEmails = new Map<string, Set<string>>();
+  for (const a of actions) {
+    const e = norm(a.participant_email);
+    if (!e) continue;
+    const root = rootOf(a.campaign_id);
+    actionEmails.set(root, (actionEmails.get(root) ?? new Set<string>()).add(e));
+  }
+  const isMismatched = (m: MessageRow) => !isEmpty(m.advocate_email) && !(actionEmails.get(rootOf(m.campaign_id))?.has(norm(m.advocate_email)));
+  const targets = messages.filter((m) => isEmpty(m.advocate_email) || isMismatched(m));
   const { emailFor } = matchDemoMessageEmails(
     targets.map((m) => ({ id: m.id as string, campaign_id: m.campaign_id, advocate_name: m.advocate_name, advocate_city: m.advocate_city, advocate_state: m.advocate_state, created_at: m.created_at })),
     actions.map((a) => ({ id: a.id as string, campaign_id: a.campaign_id, participant_email: a.participant_email, created_at: a.created_at })),
@@ -72,15 +84,18 @@ async function main() {
   const before = buildCountsIndex(links, messages, actions);
   const after = buildCountsIndex(links, patched, actions);
 
-  console.log('slug | demo messages without an address: matched, unmatched, would update | people now -> after');
+  console.log('slug | demo messages to fix: matched, unmatched | of the matched: empty (would fill), mismatched (would realign) | people now -> after');
   for (const c of demo.filter((c) => !c.parent_campaign_id).sort((a, b) => a.slug.localeCompare(b.slug))) {
     const initiative = new Set([c.id, ...demo.filter((d) => d.parent_campaign_id === c.id).map((d) => d.id)]);
     const mine = targets.filter((m) => initiative.has(m.campaign_id));
-    const matched = mine.filter((m) => emailFor.has(m.id as string)).length;
-    console.log(`${c.slug} | ${matched}, ${mine.length - matched}, ${matched} | ${before.initiative(c.id).participants} -> ${after.initiative(c.id).participants}`);
+    const hit = mine.filter((m) => emailFor.has(m.id as string));
+    const matched = hit.length;
+    const filled = hit.filter((m) => isEmpty(m.advocate_email)).length;
+    console.log(`${c.slug} | ${matched}, ${mine.length - matched} | ${filled}, ${matched - filled} | ${before.initiative(c.id).participants} -> ${after.initiative(c.id).participants}`);
   }
   const matchedAll = targets.filter((m) => emailFor.has(m.id as string)).length;
-  console.log(`DEMO TOTAL | ${matchedAll}, ${targets.length - matchedAll}, ${matchedAll} | people ${before.portfolio.participants} -> ${after.portfolio.participants}`);
+  const filledAll = targets.filter((m) => emailFor.has(m.id as string) && isEmpty(m.advocate_email)).length;
+  console.log(`DEMO TOTAL | ${matchedAll}, ${targets.length - matchedAll} | ${filledAll}, ${matchedAll - filledAll} | people ${before.portfolio.participants} -> ${after.portfolio.participants}`);
   console.log(`match rate: ${targets.length ? Math.round((matchedAll / targets.length) * 1000) / 10 : 100}%`);
 
   if (!APPLY) {
@@ -88,7 +103,8 @@ async function main() {
     return;
   }
 
-  const rows = targets.filter((m) => emailFor.has(m.id as string));
+  // Rows that already carry the matched address need no write.
+  const rows = targets.filter((m) => emailFor.has(m.id as string) && norm(m.advocate_email) !== emailFor.get(m.id as string));
   fs.mkdirSync('backups', { recursive: true });
   const file = path.join('backups', `demo-message-emails-${new Date().toISOString().replace(/[:.]/g, '-')}.json`);
   fs.writeFileSync(file, JSON.stringify(rows.map((m) => ({ id: m.id, advocate_email: m.advocate_email ?? null })), null, 2));
@@ -96,12 +112,14 @@ async function main() {
 
   let done = 0;
   for (const m of rows) {
-    const { error } = await db
+    let q = db
       .from('messages')
       .update({ advocate_email: emailFor.get(m.id as string) })
       .eq('id', m.id as string)
-      .in('campaign_id', ids) // never leave the demo campaigns
-      .or('advocate_email.is.null,advocate_email.eq.'); // only rows still empty
+      .in('campaign_id', ids); // never leave the demo campaigns
+    // Only overwrite what was read: still empty, or still the same old value.
+    q = isEmpty(m.advocate_email) ? q.or('advocate_email.is.null,advocate_email.eq.') : q.eq('advocate_email', m.advocate_email as string);
+    const { error } = await q;
     if (error) throw new Error(`Update failed after ${done} rows: ${error.message}`);
     done++;
   }
