@@ -69,7 +69,7 @@ Rules:
 - If part of the text is already English, keep it as written.
 Return ONLY JSON: {"english": "..."}`;
   try {
-    const raw = await callClaude(system, text, 2500);
+    const raw = await callClaude(system, text, 2500, { feature: 'translate-story' });
     const out = extractJSON(raw) as { english?: unknown } | null;
     const english = typeof out?.english === 'string' ? out.english.trim() : '';
     return english.length >= 3 ? english : null;

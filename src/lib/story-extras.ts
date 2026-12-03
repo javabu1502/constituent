@@ -78,7 +78,7 @@ export const EXTRAS_TIMEOUT_MS = 4000;
 const EXTRAS_MODEL = 'claude-haiku-4-5-20251001';
 
 export type ExtrasComplete = (system: string, user: string, signal: AbortSignal) => Promise<string>;
-const defaultComplete: ExtrasComplete = (system, user, signal) => callClaude(system, user, 500, { model: EXTRAS_MODEL, signal, temperature: 0 });
+const defaultComplete: ExtrasComplete = (system, user, signal) => callClaude(system, user, 500, { model: EXTRAS_MODEL, signal, temperature: 0, feature: 'story-extras' });
 
 const EXTRAS_SYSTEM = `You read a personal story that someone approved, for an advocacy organization. Return ONLY JSON: {"pull_quote": "...", "summary": "..."}.
 "pull_quote": ONE sentence copied EXACTLY, character for character, from the story, 6 to 40 words. Prefer the sentence that says what they want understood or done, else the hardest fact. Never edit it.

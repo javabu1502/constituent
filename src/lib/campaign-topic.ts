@@ -90,7 +90,7 @@ export function validateTopic(raw: unknown): string | null {
 export type TopicCaller = (system: string, user: string, signal: AbortSignal) => Promise<string>;
 
 const defaultCaller: TopicCaller = (system, user, signal) =>
-  callClaude(system, user, 100, { temperature: 0, model: CAMPAIGN_TOPIC_MODEL, signal });
+  callClaude(system, user, 80, { temperature: 0, model: CAMPAIGN_TOPIC_MODEL, signal, feature: 'campaign-topic' });
 
 /** One model call, validated. Never throws; null on any failure. */
 export async function generateCampaignTopic(

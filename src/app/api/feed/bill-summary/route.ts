@@ -90,7 +90,7 @@ export async function POST(request: NextRequest) {
       if (gateResponse) return gateResponse;
       try {
         const relevancePrompt = `BILL: ${bill_number} - ${title}\nSUMMARY: ${cachedSummary.summary}\nUSER CONCERNS: ${userIssues.join(', ')}`;
-        const rawRelevance = await callClaude(RELEVANCE_SYSTEM_PROMPT, relevancePrompt, 200);
+        const rawRelevance = await callClaude(RELEVANCE_SYSTEM_PROMPT, relevancePrompt, 200, { feature: 'bill-relevance' });
         const strippedRelevance = stripTags(rawRelevance);
         const parsed = extractJSON(strippedRelevance) as { personal_relevance?: string } | null;
         if (parsed?.personal_relevance) {
@@ -124,7 +124,7 @@ export async function POST(request: NextRequest) {
 
     const userPrompt = `Analyze this bill and provide a plain-language summary with balanced arguments for and against.\n\n${billDetails}\n\nRespond with JSON: {"summary": "...", "arguments_for": "...", "arguments_against": "..."}`;
 
-    const rawResponse = await callClaude(SUMMARY_SYSTEM_PROMPT, userPrompt, 800);
+    const rawResponse = await callClaude(SUMMARY_SYSTEM_PROMPT, userPrompt, 800, { feature: 'bill-summary' });
     const strippedResponse = stripTags(rawResponse);
     const parsed = extractJSON(strippedResponse) as {
       summary?: string;
@@ -148,7 +148,7 @@ export async function POST(request: NextRequest) {
     if (userIssues && userIssues.length > 0) {
       try {
         const relevancePrompt = `BILL: ${bill_number} - ${title}\nSUMMARY: ${billSummary.summary}\nUSER CONCERNS: ${userIssues.join(', ')}`;
-        const rawRelevance = await callClaude(RELEVANCE_SYSTEM_PROMPT, relevancePrompt, 200);
+        const rawRelevance = await callClaude(RELEVANCE_SYSTEM_PROMPT, relevancePrompt, 200, { feature: 'bill-relevance' });
         const strippedRelevance = stripTags(rawRelevance);
         const parsedRelevance = extractJSON(strippedRelevance) as { personal_relevance?: string } | null;
         if (parsedRelevance?.personal_relevance) {

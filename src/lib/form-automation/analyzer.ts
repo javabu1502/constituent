@@ -5,6 +5,7 @@
  * all form fields, their types, and how to fill them.
  */
 
+import { logUsage } from '../usage-log';
 import type { Page } from 'playwright';
 import type { FormAnalysis, FormField, AnalyzerConfig } from './types';
 import { takeScreenshot, scrollPage } from './browser';
@@ -82,6 +83,7 @@ export async function analyzeForm(
   // browser and a queue lease, and a bare fetch has no deadline of its own: a
   // stalled request hangs the whole job until something outside kills it. A
   // dry run against one Senate form sat here past twenty minutes (2026-10-25).
+  const startedAt = Date.now();
   const response = await fetch('https://api.anthropic.com/v1/messages', {
     signal: AbortSignal.timeout(ANALYZER_TIMEOUT_MS),
     method: 'POST',
@@ -121,6 +123,7 @@ export async function analyzeForm(
   }
 
   const data = await response.json();
+  logUsage({ feature: 'form-analyze', model: config.model || DEFAULT_MODEL, usage: data.usage, durationMs: Date.now() - startedAt });
 
   // Extract text from response
   let responseText = '';

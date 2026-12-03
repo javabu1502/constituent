@@ -6,6 +6,8 @@
  */
 
 import { env } from './env';
+import { toApiSystem, type SystemPrompt } from './system-blocks';
+import { logUsage } from './usage-log';
 
 export function stripTags(text: string): string {
   let cleaned = text.replace(/<[^>]+\/>/g, '');
@@ -91,16 +93,18 @@ export function deDash(text: string): string {
  * Returns the raw text response.
  */
 export async function callClaude(
-  systemPrompt: string,
+  systemPrompt: SystemPrompt,
   userPrompt: string,
   maxTokens = 1200,
   /** Sampling temperature. Omitted means the API default. Pass 0 where the
    *  answer should be the same every time, as the compliance screener needs:
    *  at the default, the same borderline message was held on one run and
    *  refused outright on the next. */
-  options: { temperature?: number; model?: string; signal?: AbortSignal } = {}
+  options: { temperature?: number; model?: string; signal?: AbortSignal; /** Name for the usage log line. */ feature?: string } = {}
 ): Promise<string> {
   const { ANTHROPIC_API_KEY, CLAUDE_MODEL } = env();
+  const model = options.model || CLAUDE_MODEL || 'claude-sonnet-4-6';
+  const started = Date.now();
 
   const response = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
@@ -111,10 +115,10 @@ export async function callClaude(
       'anthropic-version': '2023-06-01',
     },
     body: JSON.stringify({
-      model: options.model || CLAUDE_MODEL || 'claude-sonnet-4-6',
+      model,
       max_tokens: maxTokens,
       ...(options.temperature !== undefined ? { temperature: options.temperature } : {}),
-      system: systemPrompt,
+      system: toApiSystem(systemPrompt, model),
       messages: [{ role: 'user', content: userPrompt }],
     }),
   });
@@ -126,6 +130,7 @@ export async function callClaude(
   }
 
   const data = await response.json();
+  logUsage({ feature: options.feature ?? 'unlabeled', model, usage: data.usage, durationMs: Date.now() - started });
   const textParts: string[] = [];
   for (const block of (data.content || [])) {
     if (block.type === 'text' && block.text) {

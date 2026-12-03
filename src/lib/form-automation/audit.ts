@@ -12,6 +12,7 @@
  *   --resume       Resume from last checkpoint
  */
 
+import { logUsage } from '../usage-log';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as dotenv from 'dotenv';
@@ -61,6 +62,7 @@ async function checkForCaptcha(
   screenshotBase64: string,
   apiKey: string
 ): Promise<{ hasCaptcha: boolean; captchaType?: string; confidence: number }> {
+  const startedAt = Date.now();
   const response = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: {
@@ -99,6 +101,7 @@ async function checkForCaptcha(
   }
 
   const data = await response.json();
+  logUsage({ feature: 'form-audit', model: 'claude-sonnet-4-6', usage: data.usage, durationMs: Date.now() - startedAt });
 
   // Extract text from response
   let responseText = '';

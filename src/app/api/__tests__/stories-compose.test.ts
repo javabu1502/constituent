@@ -1,3 +1,4 @@
+import { systemText } from '@/lib/system-blocks';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 /**
@@ -65,7 +66,7 @@ describe('POST /api/stories/compose', () => {
     const res = await POST(req({ campaignSlug: 'cc', messages: [{ role: 'user', content: teller }] }));
     expect(res.status).toBe(200);
     expect(mockCallClaude).toHaveBeenCalledTimes(2);
-    expect(String(mockCallClaude.mock.calls[1][0])).toMatch(/YOUR PREVIOUS DRAFT HAD THESE PROBLEMS/);
+    expect(systemText(mockCallClaude.mock.calls[1][0])).toMatch(/YOUR PREVIOUS DRAFT HAD THESE PROBLEMS/);
     const data = await res.json();
     expect(data.body).toBe(bad);
     expect(data.notes.join(' ')).toMatch(/Check these numbers; you did not write them in the interview: 1500/);

@@ -62,10 +62,10 @@ export async function POST(request: Request) {
   // five recent bills whatever the topic, and the guide presented them as
   // related (live test, 2026-12-02). The guide now mentions no bill the
   // person did not bring up.
-  const { systemPrompt, prefill } = planInterviewReply(messages);
+  const { system, prefill } = planInterviewReply(messages);
 
   try {
-    const stream = callClaudeStreamFast(systemPrompt, messages, 600, prefill);
+    const stream = callClaudeStreamFast(system, messages, 600, prefill, 'contact-interview');
 
     return new Response(stream, {
       headers: {

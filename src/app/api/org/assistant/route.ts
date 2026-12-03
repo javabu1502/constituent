@@ -5,6 +5,8 @@ import { createAdminClient } from '@/lib/supabase';
 import { env } from '@/lib/env';
 import { chatLimiter, getClientIp } from '@/lib/rate-limit';
 import { enforceDailyQuota } from '@/lib/usage-quota';
+import { orgAssistantModel } from '@/lib/org-assistant/model';
+import { logUsage, type RawUsage } from '@/lib/usage-log';
 import { ORG_ASSISTANT_PROMPT } from '@/lib/org-assistant/prompt';
 import { ORG_TOOLS, runOrgTool } from '@/lib/org-assistant/tools';
 
@@ -38,7 +40,7 @@ const bodySchema = z.object({
     .max(40),
 });
 
-const MODEL = process.env.ORG_ASSISTANT_MODEL || 'claude-opus-5';
+const MODEL = orgAssistantModel();
 const MAX_TOOL_TURNS = 8;
 
 type Block =
@@ -95,6 +97,7 @@ export async function POST(req: NextRequest) {
 
   try {
     for (let turn = 0; turn < MAX_TOOL_TURNS; turn++) {
+      const startedAt = Date.now();
       const res = await fetch('https://api.anthropic.com/v1/messages', {
         method: 'POST',
         signal: AbortSignal.timeout(90_000),
@@ -118,7 +121,8 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: 'The assistant is unavailable right now. Try again shortly.' }, { status: 502 });
       }
 
-      const data = (await res.json()) as { content: Block[]; stop_reason: string };
+      const data = (await res.json()) as { content: Block[]; stop_reason: string; usage?: RawUsage };
+      logUsage({ feature: 'org-assistant', model: MODEL, usage: data.usage, durationMs: Date.now() - startedAt });
       const blocks = data.content ?? [];
       const text = blocks.filter((b): b is Extract<Block, { type: 'text' }> => b.type === 'text').map((b) => b.text).join('\n').trim();
       const calls = blocks.filter((b): b is Extract<Block, { type: 'tool_use' }> => b.type === 'tool_use');

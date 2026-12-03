@@ -28,7 +28,7 @@ Reply with JSON only: {"experience": true|false, "change": true|false, "understa
 export type NeedsCaller = (system: string, user: string, signal: AbortSignal) => Promise<string>;
 
 const defaultCaller: NeedsCaller = (system, user, signal) =>
-  callClaude(system, user, 60, { temperature: 0, model: GUIDE_NEEDS_MODEL, signal });
+  callClaude(system, user, 60, { temperature: 0, model: GUIDE_NEEDS_MODEL, signal, feature: 'campaign-guide-needs' });
 
 /** The three flags, or null when the check fails (the caller falls back to word count). */
 export async function assessGuideNeeds(

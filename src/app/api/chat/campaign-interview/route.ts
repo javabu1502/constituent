@@ -1,5 +1,6 @@
 import { callClaudeStreamFast, fixedTextStream } from '@/lib/claude-stream';
-import { buildCampaignInterviewPrompt, campaignGuideFixedHandoff, campaignGuideMayHandOff, campaignGuideNeedsDecision, campaignGuideProgress, campaignGuideServerReply } from '@/lib/campaign-interview-prompt';
+import { buildCampaignInterviewBlocks, campaignGuideFixedHandoff, campaignGuideMayHandOff, campaignGuideNeedsDecision, campaignGuideProgress, campaignGuideServerReply, CAMPAIGN_GUIDE_MAX_TOKENS } from '@/lib/campaign-interview-prompt';
+import { appendToSystem } from '@/lib/system-blocks';
 import { assessGuideNeeds } from '@/lib/campaign-guide-needs';
 import { guardedGuideReply } from '@/lib/campaign-guide-reply';
 import { looksSpanish } from '@/lib/interview-handoff';
@@ -118,7 +119,7 @@ export async function POST(request: Request) {
   if (campaignGuideNeedsDecision(progress, needs, lastGuide) === 'handoff') {
     return new Response(fixedTextStream(campaignGuideFixedHandoff(language)), { headers });
   }
-  const systemPrompt = buildCampaignInterviewPrompt({ ...campaign, topic }, stance ?? null, messages, needs);
+  const system = buildCampaignInterviewBlocks({ ...campaign, topic }, stance ?? null, messages, needs);
   const earlier = messages.filter((m) => m.role === 'assistant').map((m) => m.content);
 
   const readAll = async (stream: ReadableStream<Uint8Array>) => {
@@ -139,7 +140,7 @@ export async function POST(request: Request) {
       earlier,
       subject,
       language,
-      call: (extra) => readAll(callClaudeStreamFast(extra ? `${systemPrompt}\n\n## CORRECTION\n${extra}` : systemPrompt, messages as { role: 'user' | 'assistant'; content: string }[], 300)),
+      call: (extra) => readAll(callClaudeStreamFast(extra ? appendToSystem(system, `\n\n## CORRECTION\n${extra}`) : system, messages as { role: 'user' | 'assistant'; content: string }[], CAMPAIGN_GUIDE_MAX_TOKENS, undefined, 'campaign-interview')),
     });
     return new Response(fixedTextStream(reply), { headers });
   } catch (err) {

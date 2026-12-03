@@ -77,7 +77,7 @@ export async function POST(request: NextRequest) {
   const userPrompt = `Issue category: ${issueCategory}
 Specific issue: ${issue}${ask ? `\nThe user's ask: ${ask}` : ''}${billContext}${newsBlock}`;
 
-  const stream = callClaudeStream(SYSTEM_PROMPT, [{ role: 'user', content: userPrompt }], 600);
+  const stream = callClaudeStream(SYSTEM_PROMPT, [{ role: 'user', content: userPrompt }], 600, 'research-assist');
 
   return new Response(stream, {
     headers: {

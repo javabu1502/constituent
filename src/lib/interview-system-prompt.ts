@@ -1,3 +1,5 @@
+import { systemText, type SystemBlock } from './system-blocks';
+
 /**
  * System prompt for the guided interview on /contact.
  *
@@ -124,11 +126,21 @@ Reply in the language the person writes in. If they write in Spanish, write in S
 ## STYLE
 Every reply is under 60 words and asks exactly one thing. A question ends with a question mark, and in Spanish it also opens with one. Never put two questions in one reply. Talk like a plain-spoken person. Start with the question, or with one short clause about what they said. Do not open with praise, thanks or sympathy. Never write "Perfect", "Great", "That's powerful", "Thank you for sharing", "I hear you", "I understand", "That makes sense" or "Got it". Do not restate what they said, and if their message was long do not summarize it back. Say nothing about what the website does with their information beyond this: they will read and edit the draft before anything is sent. No markdown: no asterisks, no bold, no links, no lists. No em dashes or en dashes. No exclamation marks.`;
 
-export function buildInterviewSystemPrompt(userTurns: number = 1, revising = false): string {
-  return `${BASE_PROMPT}
+/**
+ * The prompt as blocks for prompt caching (see system-blocks.ts): the rules,
+ * identical for every conversation, then the per-turn directive. Joined, the
+ * text is byte-for-byte the old single prompt. There is no campaign-level
+ * block on this guide.
+ */
+export function buildInterviewSystemBlocks(userTurns: number = 1, revising = false): SystemBlock[] {
+  return [
+    { text: BASE_PROMPT, cache: true },
+    { text: `## THIS REPLY\n${revising ? REVISING_DIRECTIVE : interviewTurnDirective(userTurns)}` },
+  ];
+}
 
-## THIS REPLY
-${revising ? REVISING_DIRECTIVE : interviewTurnDirective(userTurns)}`;
+export function buildInterviewSystemPrompt(userTurns: number = 1, revising = false): string {
+  return systemText(buildInterviewSystemBlocks(userTurns, revising));
 }
 
 const REVISING_DIRECTIVE =
@@ -141,6 +153,8 @@ const REVISING_DIRECTIVE =
  */
 export function planInterviewReply(messages: ReadonlyArray<{ role: string; content: string }>): {
   systemPrompt: string;
+  /** The same prompt as cache-ordered blocks. */
+  system: SystemBlock[];
   prefill: string | undefined;
   userTurns: number;
 } {
@@ -151,6 +165,7 @@ export function planInterviewReply(messages: ReadonlyArray<{ role: string; conte
   const forced = revising || interviewIsFinalTurn(userTurns);
   return {
     systemPrompt: buildInterviewSystemPrompt(userTurns, revising),
+    system: buildInterviewSystemBlocks(userTurns, revising),
     prefill: forced ? INTERVIEW_HANDOFF_PREFILL : undefined,
     userTurns,
   };

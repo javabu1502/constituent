@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { callClaude, extractJSON, deDash } from '@/lib/claude';
 import { createAdminClient } from '@/lib/supabase';
-import { STORY_COMPOSE_PROMPT, STORY_REVISE_PROMPT } from '@/lib/story-interview-prompt';
+import { STORY_COMPOSE_PROMPT, STORY_REVISE_PROMPT, composeSystemBlocks } from '@/lib/story-interview-prompt';
 import { storyComposeSchema, parseBody } from '@/lib/schemas';
 import { chatLimiter, getClientIp } from '@/lib/rate-limit';
 import { enforceDailyQuota, resolveUsageIdentity } from '@/lib/usage-quota';
@@ -133,7 +133,7 @@ export async function POST(request: Request) {
     let correction = '';
     let remaining: DraftProblem[] = [];
     for (let attempt = 0; attempt < 2; attempt++) {
-      const text = await callClaude(`${systemBase}${lengthNote}${correction ? `\n\n${correction}` : ''}`, userContent, 1600);
+      const text = await callClaude(composeSystemBlocks(systemBase, lengthNote, correction), userContent, 1600, { feature: isRevision ? 'story-revise' : 'story-compose' });
       json = extractJSON(text) as Composed | null;
       // An empty body is the composer saying the storyteller wrote nothing
       // about the campaign's topic. That is an answer, not a failure: an
