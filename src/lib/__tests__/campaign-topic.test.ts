@@ -30,10 +30,13 @@ describe('validateTopic', () => {
     for (const bad of [
       null, undefined, 42, '', 'breakfast', 'this issue', 'the issue of school meals', 'this bill about meals',
       '1234 5678', 'what is school breakfast?', 'free school\nbreakfast', 'protecting school breakfast for kids',
-      'one two three four five six seven', 'school meals — all of them', 'x'.repeat(90) + ' y',
+      'one two three four five six seven eight nine', 'school meals — all of them', 'x'.repeat(90) + ' y',
     ]) {
       expect(validateTopic(bad as unknown)).toBeNull();
     }
+  });
+  it('allows up to eight words', () => {
+    expect(validateTopic('the Washoe County Library summer reading program')).toBe('the Washoe County Library summer reading program');
   });
   it('allows plural phrases and names ending in s', () => {
     expect(validateTopic('Medicaid home care hours')).toBe('Medicaid home care hours');
@@ -96,10 +99,10 @@ describe('guideGreeting', () => {
 describe('interview prompt', () => {
   const ctx = { headline: 'h', description: 'd', is_official: false, direction: 'support' as const };
   it('names the policy when there is a topic', () => {
-    const p = buildCampaignInterviewPrompt({ ...ctx, topic: 'free school breakfast' }, null, 1);
-    expect(p).toContain('when it comes to free school breakfast that you want in the letter');
+    const p = buildCampaignInterviewPrompt({ ...ctx, topic: 'free school breakfast' }, null);
+    expect(p).toContain('"free school breakfast"');
   });
   it('is generic without one', () => {
-    expect(buildCampaignInterviewPrompt(ctx, null, 1)).toContain('from your own life or your town that you want in the letter?');
+    expect(buildCampaignInterviewPrompt(ctx, null)).toContain('"h"');
   });
 });
