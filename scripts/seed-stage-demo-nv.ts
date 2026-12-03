@@ -16,6 +16,7 @@
  * Usage: SUPABASE_SERVICE_KEY=... npx tsx scripts/seed-stage-demo-nv.ts
  */
 
+import { demoPersonEmail } from './lib/demo-person-email';
 import { createClient } from '@supabase/supabase-js';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -63,8 +64,11 @@ const CITIES = [
   ...Array(3).fill('North Las Vegas'), ...Array(2).fill('Sparks'), ...Array(2).fill('Spring Valley'),
   'Carson City', 'Elko', 'Boulder City', 'Fernley', 'Mesquite', 'Fallon', 'Winnemucca', 'Pahrump',
 ];
+let personSeq = 0;
 function person() {
-  return { name: `${pick(FIRST)} ${pick(LAST)}`, city: pick(CITIES) };
+  personSeq += 1;
+  const name = `${pick(FIRST)} ${pick(LAST)}`;
+  return { name, city: pick(CITIES), email: demoPersonEmail(name, personSeq) };
 }
 function at(day: string): string {
   const h = 7 + Math.floor(rnd() * 15);
@@ -198,6 +202,7 @@ async function main() {
         actions.push({
           campaign_id: stageId,
           participant_name: p.name,
+          participant_email: p.email,
           participant_city: p.city,
           participant_state: 'NV',
           messages_sent: recipients.length,
@@ -207,6 +212,7 @@ async function main() {
         for (const r of recipients) {
           messages.push({
             advocate_name: p.name,
+            advocate_email: p.email,
             advocate_city: p.city,
             advocate_state: 'NV',
             legislator_name: r.leg.name,
