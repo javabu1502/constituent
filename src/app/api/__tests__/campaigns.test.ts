@@ -259,6 +259,104 @@ describe('POST /api/campaigns: an action under a campaign', () => {
   });
 });
 
+describe('POST /api/campaigns: a campaign made of actions', () => {
+  const topic = {
+    campaign_type: 'topic',
+    headline: 'Fund child care',
+    description: 'Child care costs more than rent for many families here.',
+    issue_area: '',
+    language: 'es',
+    direction: 'support',
+    bill_level: 'state', bill_state: 'NV', bill_ref: 'AB 156', bill_title: 'A bill', bill_url: 'https://example.org/ab156',
+  };
+  const topicParent = {
+    creator_id: 'user-123', org_user_id: 'user-123', parent_campaign_id: null, campaign_type: 'topic', is_official: false,
+    language: 'es', bill_level: 'state', bill_state: 'NV', bill_ref: 'AB 156', bill_title: 'A bill', bill_url: null,
+    issue_area: 'Other', issue_subtopic: null, direction: 'support', message_template: null, slug: 'fund-child-care', headline: 'Fund child care', org_name: 'Org',
+  };
+  const mockParent = vi.fn();
+  const post = async (body: Record<string, unknown>) => {
+    const { POST } = await import('../campaigns/route');
+    return POST(new NextRequest('http://localhost/api/campaigns', { method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' } }));
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockGetUser.mockResolvedValue({ data: { user: { id: 'user-123' } } });
+    mockParent.mockResolvedValue({ data: topicParent, error: null });
+    mockEq.mockReturnValue({ single: mockParent });
+    mockSingle.mockResolvedValue({ data: { id: 'topic-1', slug: 'fund-child-care-abc123' }, error: null });
+    mockSelect.mockReturnValue({ single: mockSingle });
+    mockInsert.mockReturnValue({ select: mockSelect });
+  });
+
+  it('creates a topic with no parent, no flow settings and a level taken from its bill', async () => {
+    const res = await post(topic);
+    expect(res.status).toBe(200);
+    const row = mockInsert.mock.calls[0][0];
+    expect(row).toMatchObject({
+      campaign_type: 'topic', parent_campaign_id: null, stage_goal: null, visibility: 'unlisted',
+      target_level: 'state', direction: 'support', language: 'es', bill_ref: 'AB 156', bill_state: 'NV', issue_area: 'Other',
+      message_template: null, story_prompt: null, usage_tags: null,
+    });
+  });
+
+  it('creates a topic with only a name and a description', async () => {
+    const res = await post({ campaign_type: 'topic', headline: 'Pass AB 156', description: 'Say why this bill matters.', issue_area: '' });
+    expect(res.status).toBe(200);
+    expect(mockInsert.mock.calls[0][0]).toMatchObject({ campaign_type: 'topic', direction: null, bill_ref: null, target_level: 'federal' });
+  });
+
+  it('refuses a topic as a child and any action-only field on a topic', async () => {
+    expect((await post({ ...topic, parent_campaign_id: PARENT })).status).toBe(400);
+    expect((await post({ ...topic, message_template: 'Please support it.' })).status).toBe(400);
+    expect((await post({ ...topic, stage_goal: 'custom' })).status).toBe(400);
+    expect(mockInsert).not.toHaveBeenCalled();
+  });
+
+  it('adds a letter action under a topic and it inherits bill, language, position and issue', async () => {
+    const res = await post({ ...validCampaign, parent_campaign_id: PARENT, stage_goal: 'custom', language: 'en', issue_area: '', direction: undefined });
+    expect(res.status).toBe(200);
+    expect(mockInsert.mock.calls[0][0]).toMatchObject({
+      campaign_type: 'advocacy', parent_campaign_id: PARENT, language: 'es', direction: 'support',
+      bill_level: 'state', bill_state: 'NV', bill_ref: 'AB 156', issue_area: 'Other',
+    });
+  });
+
+  it('adds a story collection under a topic', async () => {
+    const res = await post({
+      campaign_type: 'storytelling', headline: 'Share your story', description: 'Tell us how child care affects your family',
+      usage_statement: 'We may share your story.', usage_tags: ['shared_with_legislators'], issue_area: '', parent_campaign_id: PARENT, language: 'en',
+    });
+    expect(res.status).toBe(200);
+    expect(mockInsert.mock.calls[0][0]).toMatchObject({ campaign_type: 'storytelling', parent_campaign_id: PARENT, stage_goal: null, language: 'es' });
+  });
+
+  it('asks a letter action for a position when the topic has none', async () => {
+    mockParent.mockResolvedValue({ data: { ...topicParent, direction: null }, error: null });
+    const noPosition = { ...validCampaign, parent_campaign_id: PARENT, stage_goal: 'custom', direction: undefined };
+    expect((await post(noPosition)).status).toBe(400);
+    expect(mockInsert).not.toHaveBeenCalled();
+    expect((await post({ ...noPosition, direction: 'oppose' })).status).toBe(200);
+    expect(mockInsert.mock.calls[0][0]).toMatchObject({ direction: 'oppose' });
+  });
+
+  it('says setup is being updated, not a server error, before the migration has run', async () => {
+    mockSingle.mockResolvedValue({
+      data: null,
+      error: { code: '23514', message: 'new row for relation "campaigns" violates check constraint "campaigns_campaign_type_check"' },
+    });
+    const res = await post(topic);
+    expect(res.status).toBe(503);
+    expect((await res.json()).error).toBe('Campaign setup is being updated. Try again in a few minutes.');
+  });
+
+  it('still returns a server error for another check failure', async () => {
+    mockSingle.mockResolvedValue({ data: null, error: { code: '23514', message: 'violates check constraint "storytelling_never_public"' } });
+    expect((await post(topic)).status).toBe(500);
+  });
+});
+
 describe('GET /api/campaigns', () => {
   beforeEach(() => {
     vi.clearAllMocks();

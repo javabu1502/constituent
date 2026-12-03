@@ -93,6 +93,7 @@ export async function POST(request: NextRequest) {
   } = parsed.data;
 
   const isStory = campaign_type === 'storytelling';
+  const isTopic = campaign_type === 'topic';
   const slug = slugify(headline).slice(0, 50) + '-' + randomSuffix();
 
   // Actions under a campaign: verify the parent before anything is written.
@@ -121,8 +122,13 @@ export async function POST(request: NextRequest) {
     if (parentRow.is_official) {
       return NextResponse.json({ error: 'Official weigh-ins cannot have actions added' }, { status: 400 });
     }
-    if (parentRow.campaign_type !== 'advocacy') {
+    if (parentRow.campaign_type !== 'advocacy' && parentRow.campaign_type !== 'topic') {
       return NextResponse.json({ error: 'Actions can only be added to a letter campaign' }, { status: 400 });
+    }
+    // A letter action takes its campaign's position, or brings one when the
+    // campaign has none.
+    if (campaign_type === 'advocacy' && !direction && !parentRow.direction) {
+      return NextResponse.json({ error: 'Choose a position for this letter action' }, { status: 400 });
     }
     if (target_committee) {
       const roster = target_committee_state
@@ -193,7 +199,7 @@ export async function POST(request: NextRequest) {
       // everything else needs a fallback rather than a failed insert.
       issue_area: parent ? parent.issue_area : issue_area || 'Other',
       issue_subtopic: parent ? parent.issue_subtopic : issue_subtopic || null,
-      target_level: isStory ? 'federal' : target_level,
+      target_level: isStory ? 'federal' : isTopic ? (bill_level === 'state' ? 'state' : 'federal') : target_level,
       // Stages inherit position and talking points from the parent unless
       // they bring their own (talking points usually DO change per stage).
       direction: isStory ? null : (direction || parent?.direction || null),
@@ -246,6 +252,10 @@ export async function POST(request: NextRequest) {
     .single();
 
   if (error) {
+    // The database does not know the 'topic' type until its migration has run.
+    if (error.code === '23514' && isTopic && /campaign_type/.test(error.message ?? '')) {
+      return NextResponse.json({ error: 'Campaign setup is being updated. Try again in a few minutes.' }, { status: 503 });
+    }
     if (error.code === '23505' && error.message?.includes('custom_domain')) {
       return NextResponse.json({ error: 'That custom domain is already in use by another campaign' }, { status: 409 });
     }
