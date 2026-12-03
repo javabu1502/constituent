@@ -31,15 +31,18 @@ const RESEND_SECONDS = 60;
 export function EmailCodeForm({
   mode,
   redirectTo = '/dashboard',
+  initialEmail = '',
 }: {
   mode: 'signin' | 'signup';
   redirectTo?: string;
+  /** Already validated by the caller. Only fills the box; sends nothing. */
+  initialEmail?: string;
 }) {
   const { getToken, TurnstileWidget } = useTurnstile();
   const router = useRouter();
 
   const [stage, setStage] = useState<'email' | 'code'>('email');
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(initialEmail);
   const [name, setName] = useState('');
   const [address, setAddress] = useState<ParsedAddress>({ street: '', city: '', state: '', zip: '' });
   const [code, setCode] = useState('');

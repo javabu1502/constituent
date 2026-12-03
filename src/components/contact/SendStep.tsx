@@ -9,6 +9,7 @@ import { CWC_ENABLED } from '@/lib/cwc-prefixes';
 import { useCwcActiveOffices, congressChannel, isNonParticipatingSenator, participatingSenateCount, cwcOfficeCodeFor, submitAdoptionSignature, CWC_SUBMITTED_STATUS, WEBFORM_SUBMITTED_STATUS, CWC_HELD_STATUS, CWC_COPY, WEBFORM_COPY, describeCwcOutcome, deliveryUndecided, isSentStatus, cwcStateFromStatus, cwcAccepted, type SendOutcome, type CwcButtonState } from '@/lib/cwc-client';
 import { CwcAdoptionAsk } from '@/components/ui/CwcAdoptionAsk';
 import Link from 'next/link';
+import { ReturnLine } from '@/components/auth/ReturnLine';
 import { Button } from '@/components/ui/Button';
 import { formatPhone } from '@/lib/utils';
 import {
@@ -589,12 +590,14 @@ export function SendStep({ state, dispatch, onBack }: SendStepProps) {
   const { selectedReps, messages, contactMethod } = state;
   const [completedCalls, setCompletedCalls] = useState<Set<string>>(new Set());
   const [userId, setUserId] = useState<string | null>(null);
+  const [authChecked, setAuthChecked] = useState(false);
   const { getToken, TurnstileWidget } = useTurnstile();
 
   useEffect(() => {
     const supabase = createClient();
     supabase.auth.getUser().then(({ data: { user } }) => {
       if (user) setUserId(user.id);
+      setAuthChecked(true);
     });
   }, []);
 
@@ -900,11 +903,11 @@ export function SendStep({ state, dispatch, onBack }: SendStepProps) {
 
 
       <p className="text-xs text-gray-500 dark:text-gray-400 text-center mb-4">
-        <Link href="/signup" className="text-purple-600 dark:text-purple-400 hover:underline font-medium">Create a free account</Link>{' '}
-        to keep a copy of your letters. See our{' '}
+        See our{' '}
         <Link href="/privacy" className="text-purple-600 dark:text-purple-400 hover:underline">Privacy Policy</Link>{' '}
         for details.
       </p>
+      <ReturnLine signedIn={authChecked ? !!userId : null} email={state.userEmail} />
 
       <div className="flex gap-3">
         <Button variant="secondary" onClick={onBack} className="flex-1">

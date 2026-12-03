@@ -29,6 +29,7 @@ import { useCwcActiveOffices, loadCwcActiveOffices, isCwcDeliverable, congressCh
 import { CwcAdoptionAsk } from '@/components/ui/CwcAdoptionAsk';
 import { readParticipateSession, writeParticipateSession, clearParticipateSession } from '@/hooks/useAutoSave';
 import { capFollowUpQuestions } from '@/lib/follow-up-questions';
+import { ReturnLine } from '@/components/auth/ReturnLine';
 import { sendGroupFor, groupOfficials, selfSendWalkthrough, summarizeDone, doneHeadline, hasStarterPlaceholder, placeholderRange, STARTER_PLACEHOLDER_EN, STARTER_PLACEHOLDER_ES } from '@/lib/send-flow';
 
 type Step = 'stance' | 'compose' | 'form' | 'loading' | 'review' | 'done' | 'noTarget' | 'wrongState';
@@ -232,6 +233,7 @@ export function CampaignParticipate({
   // anonymous: it drops the message body and files the row under no account,
   // so the sender never sees it again in their dashboard.
   const [userId, setUserId] = useState<string | null>(null);
+  const [authChecked, setAuthChecked] = useState(false);
 
   // Form fields
   const [name, setName] = useState('');
@@ -507,6 +509,7 @@ export function CampaignParticipate({
       try {
         const supabase = createClient();
         const { data: { user } } = await supabase.auth.getUser();
+        setAuthChecked(true);
         if (!user) return;
         setUserId(user.id);
 
@@ -1903,6 +1906,15 @@ export function CampaignParticipate({
       })()}
 
       {done.anyActed && <SupportNudge />}
+
+      {done.anyActed && collectEmail && (
+        <ReturnLine
+          signedIn={authChecked ? !!userId : null}
+          email={email}
+          lang={lang}
+          className="mb-6 text-sm text-gray-600 dark:text-gray-300"
+        />
+      )}
 
       {/* Share section: opt-in; shares your position, never your name.
           Not offered until something was sent: the share text says so. */}
