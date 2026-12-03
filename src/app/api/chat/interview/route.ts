@@ -1,10 +1,11 @@
+import { appendToSystem } from '@/lib/system-blocks';
 import { callClaudeStreamFast, fixedTextStream } from '@/lib/claude-stream';
 import { assessContactNeeds, questionAlreadyAnswered } from '@/lib/campaign-guide-needs';
 import { campaignGuideProgress } from '@/lib/campaign-interview-prompt';
 import { guardedContactQuestion, templatedQuestion } from '@/lib/contact-guide-reply';
 import { SAY_LINES, questionIntent, hasRequest, type QuestionIntent } from '@/lib/guide-questions';
 import { looksSpanish } from '@/lib/interview-handoff';
-import { INTERVIEW_HANDOFF_PREFILL, interviewTurnDirective, planInterviewReply } from '@/lib/interview-system-prompt';
+import { INTERVIEW_HANDOFF_PREFILL, interviewTurnDirective, planInterviewReply, contactNeedsCanMatter } from '@/lib/interview-system-prompt';
 import { chatRequestSchema, parseBody } from '@/lib/schemas';
 import { chatLimiter, getClientIp } from '@/lib/rate-limit';
 import { verifyTurnstile } from '@/lib/turnstile';
@@ -71,7 +72,8 @@ export async function POST(request: Request) {
   // transcript and one cheap yes/no check on the person's own words.
   const ownTurns = messages.filter((m) => m.role === 'user').map((m) => m.content);
   const progress = campaignGuideProgress(messages);
-  const needs = progress.words > 0 ? await assessContactNeeds(ownTurns) : null;
+  // Skipped when the person is revising a hand-off already shown: nothing reads the flags then.
+  const needs = progress.words > 0 && contactNeedsCanMatter(messages) ? await assessContactNeeds(ownTurns) : null;
   const headers = {
     'Content-Type': 'text/plain; charset=utf-8',
     'Cache-Control': 'no-cache',
@@ -96,7 +98,7 @@ export async function POST(request: Request) {
     // discarded, its piece is closed, and the next missing piece is asked.
     const discarded: QuestionIntent[] = [];
     for (let attempt = 0; attempt < 3; attempt++) {
-      const { systemPrompt, prefill, decision } = planInterviewReply(messages, needs, discarded);
+      const { systemPrompt, system, prefill, decision } = planInterviewReply(messages, needs, discarded);
       // Nothing but "just write it" so far, or no issue after every question:
       // no hand-off is possible, so the server says what is needed itself.
       if (decision.mode === 'say') {
@@ -105,13 +107,13 @@ export async function POST(request: Request) {
         return new Response(fixedTextStream(SAY_LINES[language][decision.say]), { headers });
       }
       if (decision.mode === 'handoff') {
-        return new Response(callClaudeStreamFast(systemPrompt, typed, 600, prefill), { headers });
+        return new Response(callClaudeStreamFast(system, typed, 600, prefill, 'contact-interview'), { headers });
       }
       const reply = await guardedContactQuestion({
         earlier,
         facts: decision.facts,
         expect: ({ issue: 'topic', ask: 'ask', personal: 'personal', detail: 'detail', unknown: null } as const)[decision.missing ?? 'unknown'],
-        call: (extra) => readAll(callClaudeStreamFast(extra ? `${systemPrompt}\n\n## CORRECTION\n${extra}` : systemPrompt, typed, 300)),
+        call: (extra) => readAll(callClaudeStreamFast(extra ? appendToSystem(system, `\n\n## CORRECTION\n${extra}`) : system, typed, 300, undefined, 'contact-interview')),
         // An ask question counts as answered only when their words literally hold a request.
         isAnswered: async (q) => (questionIntent(q) === 'ask' && !hasRequest(ownTurns.join(' ')) ? false : questionAlreadyAnswered(q, ownTurns)),
       });
@@ -130,7 +132,7 @@ export async function POST(request: Request) {
     if (last.decision.mode === 'ask') {
       return new Response(fixedTextStream(templatedQuestion(last.decision.missing ?? 'unknown', last.decision.topic ?? null, language)), { headers });
     }
-    return new Response(callClaudeStreamFast(last.systemPrompt, typed, 600, last.prefill), { headers });
+    return new Response(callClaudeStreamFast(last.system, typed, 600, last.prefill, 'contact-interview'), { headers });
   } catch (err) {
     console.error('Interview chat API error:', err);
     return new Response('Something went wrong', { status: 500 });

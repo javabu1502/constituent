@@ -63,7 +63,7 @@ export async function POST(request: Request) {
 You have a web_search tool. Use it ONLY when the question depends on current, time-sensitive, or recent information — recent events, the status of a current bill or vote, current prices, or who currently holds an office. For stable civics knowledge, answer directly without searching. When you do search: base every claim on the results, attribute to the source and the date/timeframe, stay strictly nonpartisan, hedge on developing stories, and never fabricate. The cited sources are shown to the user automatically.`;
 
   try {
-    const stream = callClaudeStreamWithSearch(systemPrompt, messages, 1024);
+    const stream = callClaudeStreamWithSearch(systemPrompt, messages, 1024, undefined, 'chat-search');
 
     return new Response(stream, {
       headers: {

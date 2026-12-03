@@ -222,7 +222,7 @@ export async function generateCampaignInsights(campaignId: string, kind: Insight
   try {
     // v2 returns up to 6 verbatim quotes per theme — needs real headroom or
     // the JSON truncates and parsing fails.
-    raw = await callClaude(SYSTEM_PROMPT, `${sources.length} ${noun} for this campaign:\n\n${numbered}\n\nProduce the themed read.`, 4000);
+    raw = await callClaude(SYSTEM_PROMPT, `${sources.length} ${noun} for this campaign:\n\n${numbered}\n\nProduce the themed read.`, 4000, { feature: 'campaign-insights' });
   } catch (err) {
     console.error('[insights] generation failed:', err);
     return null;

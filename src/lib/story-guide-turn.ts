@@ -4,9 +4,10 @@
  * `complete`, so tests and the eval can supply their own.
  */
 import { deDash } from './claude';
+import { appendToSystem, systemText, type SystemBlock, type SystemPrompt } from './system-blocks';
 import { tellerWordCount, storyMinWords, askDeclined, declinedQuestions } from './copy/storyteller';
 import {
-  buildStoryInterviewPrompt,
+  buildStoryInterviewBlocks,
   cleanGuideReply,
   askedMoreThanOne,
   firstQuestionOnly,
@@ -20,9 +21,17 @@ import {
 import { askAnswered, bannedQuestionShape, isRepeatQuestion, questionRetryDirective, earlierGuideQuestions, sameQuestion } from './story-guide-questions';
 
 type Msgs = ReadonlyArray<{ role: string; content: string }>;
-export type Complete = (system: string, messages: { role: 'user' | 'assistant'; content: string }[], maxTokens: number) => Promise<string>;
+/** `system` is the whole prompt as one string. `blocks` is the same prompt as cache-ordered blocks, for a completer that talks to the API. */
+export type Complete = (
+  system: string,
+  messages: { role: 'user' | 'assistant'; content: string }[],
+  maxTokens: number,
+  feature?: string,
+  blocks?: SystemBlock[],
+) => Promise<string>;
 
-export const GUIDE_MAX_TOKENS = 300;
+/** Replies are one question under 60 words (or the 35-word closing): about 100 tokens, so 200 leaves room for Spanish. Was 300. */
+export const GUIDE_MAX_TOKENS = 200;
 const CLOSING_RE = /Turn this into my story|Convertir esto en mi historia/i;
 const ASK_EN = 'What do you want decision-makers to understand or do about this?';
 const ASK_ES = '¿Qué quiere que entiendan o hagan quienes toman decisiones sobre esto?';
@@ -43,7 +52,7 @@ export async function tellerHasAsk(messages: Msgs, complete: Complete): Promise<
   if (cached !== undefined) return cached;
   const system =
     'You read what one person wrote (English or Spanish) while telling a story to an advocacy organization. Answer YES only if they have said what they want a decision-maker, lawmaker, official or the public to do, change, fund, understand or know about the issue, including a plain statement of what they want understood (for example "I want to work but it does not make financial sense",  "fund more slots", "it should be treated like roads", "necesitan financiar más cupos"). A description of their own hardship, or of what they did, is NO. Answer with exactly one word: YES or NO.';
-  const out = await complete(system, [{ role: 'user', content: theirs }], 5);
+  const out = await complete(system, [{ role: 'user', content: theirs }], 5, 'story-ask-check');
   const yes = /^\s*(yes|s[ií])(?![\p{L}])/iu.test(out);
   if (askCache.size > 500) askCache.clear();
   askCache.set(theirs, yes);
@@ -77,17 +86,19 @@ export async function storyGuideReply(
   // The ask piece is closed once its question was asked and answered, whatever
   // the cheap model check says (it answers "understand", not only "do").
   const hasAsk = askAnswered(messages) || (await tellerHasAsk(messages, complete));
-  const system = buildStoryInterviewPrompt(campaign, userTurns, words, messages, hasAsk);
+  const system: SystemPrompt = buildStoryInterviewBlocks(campaign, userTurns, words, messages, hasAsk);
+  const ask = (sys: SystemPrompt, m: { role: 'user' | 'assistant'; content: string }[]) =>
+    complete(systemText(sys), m, GUIDE_MAX_TOKENS, 'story-interview', typeof sys === 'string' ? undefined : sys);
   const spanishNow = campaign.language === 'es' || /[¿¡áéíóúñ]/i.test(messages.filter((m) => m.role === 'user').map((m) => m.content).join(' '));
 
   // A reply is never empty or punctuation only: ask again once, then fall
   // back to the model's own text with just the leaked count sentence removed.
-  let rawText = await complete(system, msgs, GUIDE_MAX_TOKENS);
+  let rawText = await ask(system, msgs);
   let text = clean(rawText);
   let retries = 0;
   if (text === null) {
     retries++;
-    rawText = await complete(system, msgs, GUIDE_MAX_TOKENS);
+    rawText = await ask(system, msgs);
     text = clean(rawText);
   }
   if (text === null) text = deDash(rawText).trim() || (spanishNow ? ASK_ES : ASK_EN);
@@ -98,7 +109,7 @@ export async function storyGuideReply(
   const maxRetries = words < storyMinWords(messages) ? 3 : 2;
   for (let i = 0; i < maxRetries && CLOSING_RE.test(text) && !storyClosingAllowed(messages, hasAsk); i++) {
     retries++;
-    const again = clean(await complete(system + storyRetryDirective(messages, hasAsk), msgs, GUIDE_MAX_TOKENS));
+    const again = clean(await ask(appendToSystem(system, storyRetryDirective(messages, hasAsk)), msgs));
     if (again) text = again;
   }
   if (CLOSING_RE.test(text) && !storyClosingAllowed(messages, hasAsk)) {
@@ -121,7 +132,7 @@ export async function storyGuideReply(
   // model again once, then keep only the first.
   if (!CLOSING_RE.test(text) && askedMoreThanOne(text)) {
     retries++;
-    const again = clean(await complete(system + STORY_ONE_QUESTION_DIRECTIVE, msgs, GUIDE_MAX_TOKENS));
+    const again = clean(await ask(appendToSystem(system, STORY_ONE_QUESTION_DIRECTIVE), msgs));
     text = again && !askedMoreThanOne(again) ? again : firstQuestionOnly(again ?? text);
   }
 
@@ -134,7 +145,7 @@ export async function storyGuideReply(
     const banned = bannedQuestionShape(text, messages);
     if (repeat || banned) {
       retries++;
-      const again = clean(await complete(system + questionRetryDirective(messages, { repeat, banned }), msgs, GUIDE_MAX_TOKENS));
+      const again = clean(await ask(appendToSystem(system, questionRetryDirective(messages, { repeat, banned })), msgs));
       const againOne = again && !CLOSING_RE.test(again) && askedMoreThanOne(again) ? firstQuestionOnly(again) : again;
       if (againOne) text = againOne;
       if (!CLOSING_RE.test(text) && isRepeatQuestion(text, messages)) {

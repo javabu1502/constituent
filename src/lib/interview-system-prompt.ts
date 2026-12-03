@@ -1,3 +1,4 @@
+import { systemText, type SystemBlock } from './system-blocks';
 import { campaignGuideProgress, CAMPAIGN_GUIDE_FLOOR_WORDS, CAMPAIGN_GUIDE_MIN_WORDS } from './campaign-interview-prompt';
 import { classifyAnswer } from './answer-kind';
 import { pieceState, nextSayLine, hasRequest, hasFirstPersonSituation, type QuestionIntent } from './guide-questions';
@@ -141,6 +142,17 @@ export function interviewPieces(
   };
 }
 
+/**
+ * Whether the needs check (one model call) can change this reply. Once the
+ * transcript holds a hand-off the person is revising it: the decision is a
+ * hand-off whatever the flags say, the prompt uses the fixed revising
+ * directive, and the route streams the hand-off straight away. Nothing reads
+ * the flags, so the call is skipped.
+ */
+export function contactNeedsCanMatter(messages: ReadonlyArray<{ role: string; content: string }>): boolean {
+  return !messages.some((m) => m.role === 'assistant' && /"ready"\s*:\s*true/.test(m.content));
+}
+
 export function interviewDecision(
   messages: ReadonlyArray<{ role: string; content: string }>,
   needs: ContactNeeds | null,
@@ -277,11 +289,21 @@ Reply in the language the person writes in. If they write in Spanish, write in S
 ## STYLE
 Every reply is under 60 words and asks exactly one thing. A question ends with a question mark, and in Spanish it also opens with one. Never put two questions in one reply. Talk like a plain-spoken person. Start with the question word itself, or with one short clause about what they said. Do not open with praise, thanks or sympathy. Never write "Perfect", "Great", "Thank you", "Entiendo", "Gracias por", "That's powerful", "Thank you for sharing", "I hear you", "I understand", "That makes sense" or "Got it". Do not restate what they said, and if their message was long do not summarize it back. Say nothing about what the website does with their information beyond this: they will read and edit the draft before anything is sent. No markdown: no asterisks, no bold, no links, no lists. No dashes of any kind, including a hyphen with spaces around it. No exclamation marks.`;
 
-export function buildInterviewSystemPrompt(userTurns: number = 1, revising = false, decision: InterviewDecision | null = null): string {
-  return `${BASE_PROMPT}
+/**
+ * The prompt as blocks for prompt caching (see system-blocks.ts): the rules,
+ * identical for every conversation, then the per-turn directive. Joined, the
+ * text is byte-for-byte the single prompt. There is no campaign-level block
+ * on this guide.
+ */
+export function buildInterviewSystemBlocks(userTurns: number = 1, revising = false, decision: InterviewDecision | null = null): SystemBlock[] {
+  return [
+    { text: BASE_PROMPT, cache: true },
+    { text: `## THIS REPLY\n${revising ? REVISING_DIRECTIVE : interviewTurnDirective(userTurns, decision)}` },
+  ];
+}
 
-## THIS REPLY
-${revising ? REVISING_DIRECTIVE : interviewTurnDirective(userTurns, decision)}`;
+export function buildInterviewSystemPrompt(userTurns: number = 1, revising = false, decision: InterviewDecision | null = null): string {
+  return systemText(buildInterviewSystemBlocks(userTurns, revising, decision));
 }
 
 const REVISING_DIRECTIVE =
@@ -298,6 +320,8 @@ export function planInterviewReply(
   extraClosed: ReadonlyArray<QuestionIntent> = [],
 ): {
   systemPrompt: string;
+  /** The same prompt as cache-ordered blocks. */
+  system: SystemBlock[];
   prefill: string | undefined;
   userTurns: number;
   decision: InterviewDecision;
@@ -307,6 +331,7 @@ export function planInterviewReply(
   const revising = decision.reason === 'revising';
   return {
     systemPrompt: buildInterviewSystemPrompt(userTurns, revising, decision),
+    system: buildInterviewSystemBlocks(userTurns, revising, decision),
     prefill: decision.mode === 'handoff' ? INTERVIEW_HANDOFF_PREFILL : undefined,
     userTurns,
     decision,

@@ -1,3 +1,4 @@
+import { logUsage, mergeStreamUsage, type RawUsage } from '@/lib/usage-log';
 import { NextRequest, NextResponse } from 'next/server';
 import { stripTags, extractJSON, cleanText, deDash } from '@/lib/claude';
 import { getCommitteesForMember, getFederalLegislatorBio } from '@/lib/legislators';
@@ -613,6 +614,8 @@ Respond with ONLY this JSON:
     .filter(Boolean)
     .join(' ');
 
+  const letterStartedAt = Date.now();
+  let letterUsage: RawUsage = {};
   const response = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: {
@@ -656,6 +659,7 @@ Respond with ONLY this JSON:
       if (!payload || payload === '[DONE]') continue;
       try {
         const evt = JSON.parse(payload);
+        letterUsage = mergeStreamUsage(letterUsage, evt);
         if (evt.type === 'content_block_delta' && evt.delta?.type === 'text_delta' && evt.delta.text) {
           rawText += evt.delta.text;
           if (onPartial) {
@@ -676,6 +680,7 @@ Respond with ONLY this JSON:
       }
     }
   }
+  logUsage({ feature: `letter-${contactMethod}`, model: process.env.CLAUDE_MODEL || 'claude-sonnet-4-6', usage: letterUsage, durationMs: Date.now() - letterStartedAt });
   const strippedText = stripTags(rawText);
   const parsed = extractJSON(strippedText) as { subject?: string; body?: string; script?: string } | null;
 
@@ -845,6 +850,7 @@ Apply their feedback and return the revised version as JSON:
 ${contactMethod === 'phone' ? '{"script": "the revised phone script"}' : '{"subject": "the subject line", "body": "the revised message body"}'}`;
 
     try {
+      const revStartedAt = Date.now();
       const revResponse = await fetch('https://api.anthropic.com/v1/messages', {
         method: 'POST',
         headers: {
@@ -867,6 +873,7 @@ ${contactMethod === 'phone' ? '{"script": "the revised phone script"}' : '{"subj
       }
 
       const revData = await revResponse.json();
+      logUsage({ feature: 'letter-revise', model: process.env.CLAUDE_MODEL || 'claude-sonnet-4-6', usage: revData.usage, durationMs: Date.now() - revStartedAt });
       const textParts: string[] = [];
       for (const block of (revData.content || [])) {
         if (block.type === 'text' && block.text) textParts.push(block.text);

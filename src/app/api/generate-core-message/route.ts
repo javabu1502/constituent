@@ -374,7 +374,7 @@ Draft the core message.`;
         rejects.push(`attempt ${attempt}: skipped, not enough time left to finish`);
         break;
       }
-      const rawOut = await callClaude(correction ? `${system}\n\n${correction}` : system, user2, original ? 2200 : 1400);
+      const rawOut = await callClaude(correction ? `${system}\n\n${correction}` : system, user2, original ? 2200 : 1400, { feature: 'core-message' });
       out = extractJSON(rawOut) as CoreOut;
       if (!out) {
         // Prose instead of JSON is almost always the model arguing with the

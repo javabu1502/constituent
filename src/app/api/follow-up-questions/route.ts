@@ -74,7 +74,7 @@ export async function POST(request: Request) {
     .join('\n\n');
 
   try {
-    const text = await callClaude(FOLLOW_UP_QUESTIONS_PROMPT + languageRule, userContent, 400);
+    const text = await callClaude(FOLLOW_UP_QUESTIONS_PROMPT + languageRule, userContent, 400, { feature: 'follow-up-questions' });
     const json = extractJSON(text) as { questions?: unknown } | null;
     const questions = capFollowUpQuestions(json?.questions).map((q) => deDash(q));
     return NextResponse.json({ questions });

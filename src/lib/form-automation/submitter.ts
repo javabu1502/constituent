@@ -12,6 +12,7 @@
  * button the same way and report the selector without clicking it.
  */
 
+import { logUsage } from '../usage-log';
 import type { Page, Locator } from 'playwright';
 import type { FormAnalysis, SubmissionResult, AnalyzerConfig } from './types';
 import { takeScreenshot } from './browser';
@@ -263,7 +264,8 @@ async function verifySubmission(
 
   // Use Claude Vision for more nuanced analysis
   try {
-    const response = await fetch('https://api.anthropic.com/v1/messages', {
+    const startedAt = Date.now();
+  const response = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -300,6 +302,7 @@ async function verifySubmission(
     }
 
     const data = await response.json();
+    logUsage({ feature: 'form-submit', model: config.model || 'claude-sonnet-4-6', usage: data.usage, durationMs: Date.now() - startedAt });
 
     let responseText = '';
     for (const block of data.content || []) {

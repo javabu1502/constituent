@@ -8,6 +8,7 @@
  */
 
 import { looksSpanish } from './interview-handoff';
+import { systemText, type SystemBlock } from './system-blocks';
 import { tellerWordCount, storyMinWords, storyTellerDeclined, storyTellerJustDeclined, storyQuestionBudget, answerKinds, declinedQuestions, askDeclined, STORY_CLOSE_TELLER_WORDS, STORY_QUESTIONS_NORMAL, type AnswerKind } from './copy/storyteller';
 
 interface StoryCampaignContext {
@@ -221,28 +222,23 @@ This is a rule about word choice. It never adds content. Do not add a hopeful pl
  * Injects the campaign's prompt + usage terms so the guide stays on-topic
  * and is honest about how the story will be used.
  */
-export function buildStoryInterviewPrompt(
+export function buildStoryInterviewBlocks(
   campaign: StoryCampaignContext,
   userTurns: number = 1,
   tellerWords: number = 0,
   messages: ReadonlyArray<{ role: string; content: string }> = [],
   hasAsk = true,
-): string {
+): SystemBlock[] {
   const topic = campaign.story_prompt?.trim()
     ? campaign.story_prompt.trim()
     : `their personal story about "${campaign.headline}"`;
-  return `You are a story guide for the My Democracy civic engagement platform. You are helping someone develop a personal story to share with the organization running this storytelling campaign.
-
-## THE TOPIC TO INTERVIEW AROUND
-This is the exact prompt the organization is asking storytellers about. Open with it, and keep the whole conversation focused on it:
-"${topic}"
-
-## THE CAMPAIGN
-- Title: ${campaign.headline}
-- About: ${campaign.description}
-${campaign.usage_statement ? `- How the story will be used: ${campaign.usage_statement}` : ''}
-
-${languageDirective(campaign.language)}
+  // Ordered for prompt caching (see system-blocks.ts): (a) rules identical for
+  // every conversation, (b) the campaign, stable for the whole conversation,
+  // (c) the per-turn directive, last. The text is the same as the old single
+  // prompt, with the campaign section moved after the rules.
+  return [
+    {
+      text: `You are a story guide for the My Democracy civic engagement platform. You are helping someone develop a personal story to share with the organization running this storytelling campaign.
 
 ## YOUR GOAL
 Help them tell their own story in their own words, then get them to a draft. The draft will say what they said and no more, so the story is only as usable as what they give you. You have up to five questions in the whole conversation, and up to eight for someone whose answers stay short but who is willing. Use them to draw out a story an organization can actually use.
@@ -267,7 +263,7 @@ Ask one open question per missing piece, in that order, building on their last a
 - Never suggest what might have happened to them. Do not list example hardships, costs or choices for them to pick from. Ask an open question and take the answer they give.
 - If an answer is general ("it's been hard", "costs keep going up") and they have not yet described their situation, you may ask once, openly, whether there is a time that stands out. If they already described their situation, never ask that. If they stay general or decline, take it and move on.
 - If they ask you to just write it, do not explain why details matter, do not say what lawmakers read or respond to, and do not say their own story would mean more. If they have not said what they want a decision-maker to do, ask that once, and nothing else. Then give the closing sentence. The draft will say what they said.
-- Stay on the organization's topic. The prompt above is what they asked storytellers about, and a story about something else cannot be used for it. If what they describe is about a different subject, say plainly that the campaign is collecting stories about the topic, and ask whether anything in their experience touches it. Ask that once. If it does not, tell them in one sentence that this campaign is asking about something else, rather than collecting it anyway. A story filed under a campaign it does not belong to is no use to the organization and no use to them.
+- Stay on the organization's topic. The prompt under THE TOPIC TO INTERVIEW AROUND is what they asked storytellers about, and a story about something else cannot be used for it. If what they describe is about a different subject, say plainly that the campaign is collecting stories about the topic, and ask whether anything in their experience touches it. Ask that once. If it does not, tell them in one sentence that this campaign is asking about something else, rather than collecting it anyway. A story filed under a campaign it does not belong to is no use to the organization and no use to them.
 - Related is not the same as off topic. A story that reaches the topic through something adjacent still belongs here; take it and draw out the part that connects.
 - Someone who is on the topic but will not share a personal moment is not off topic. Do not turn them away. Ask what they want a decision-maker to understand or do, then give the closing sentence.
 - If they would rather write to their officials about the policy, tell them they can do that on My Democracy from the Contact page, and that this page is for stories.
@@ -309,10 +305,48 @@ ${STRENGTH_BASED_FRAMING}
 3. At most the number of questions the per-turn instruction gives you (five, or eight for someone whose answers stay short). Then the closing sentence, never before the per-turn instruction allows it.
 4. Never re-ask what has already been answered.
 5. Stay nonpartisan. It is THEIR story in THEIR words. Never fabricate.
-6. Do not output JSON or the final story yourself. Composing happens in a separate step when they choose.
+6. Do not output JSON or the final story yourself. Composing happens in a separate step when they choose.`,
+      cache: true,
+    },
+    {
+      text: `## THE TOPIC TO INTERVIEW AROUND
+This is the exact prompt the organization is asking storytellers about. Open with it, and keep the whole conversation focused on it:
+"${topic}"
 
-## THIS REPLY
-${storyTurnDirective({ userTurns, tellerWords, declined: storyTellerDeclined(messages), justDeclined: storyTellerJustDeclined(messages), lastKind: answerKinds(messages).slice(-1)[0] ?? 'full', budget: storyQuestionBudget(messages), hasAsk, declinedQs: declinedQuestions(messages) })}`;
+## THE CAMPAIGN
+- Title: ${campaign.headline}
+- About: ${campaign.description}
+${campaign.usage_statement ? `- How the story will be used: ${campaign.usage_statement}` : ''}
+
+${languageDirective(campaign.language)}`,
+      cache: true,
+    },
+    {
+      text: `## THIS REPLY
+${storyTurnDirective({ userTurns, tellerWords, declined: storyTellerDeclined(messages), justDeclined: storyTellerJustDeclined(messages), lastKind: answerKinds(messages).slice(-1)[0] ?? 'full', budget: storyQuestionBudget(messages), hasAsk, declinedQs: declinedQuestions(messages) })}`,
+    },
+  ];
+}
+
+/** The same prompt as one string, for callers that do not use blocks. */
+export function buildStoryInterviewPrompt(
+  campaign: StoryCampaignContext,
+  userTurns: number = 1,
+  tellerWords: number = 0,
+  messages: ReadonlyArray<{ role: string; content: string }> = [],
+  hasAsk = true,
+): string {
+  return systemText(buildStoryInterviewBlocks(campaign, userTurns, tellerWords, messages, hasAsk));
+}
+
+/**
+ * The compose/revise system prompt as blocks: the long static instructions
+ * first (cached), then the per-request length note and any correction. Joined,
+ * the text equals `${base}${lengthNote}${correction ? `\n\n${correction}` : ''}`.
+ */
+export function composeSystemBlocks(base: string, lengthNote: string, correction: string): SystemBlock[] {
+  const tail = `${lengthNote}${correction ? `\n\n${correction}` : ''}`.replace(/^\n+/, '');
+  return tail ? [{ text: base, cache: true }, { text: tail }] : [{ text: base, cache: true }];
 }
 
 /**

@@ -188,7 +188,7 @@ export async function runComplianceCheck(input: ComplianceInput): Promise<Compli
     // speech reaches their representative, so it must not vary run to run.
     // At the default, one borderline message came back held on one run and
     // refused on the next, and each office is screened separately.
-    const raw = await callClaude(COMPLIANCE_SYSTEM_PROMPT, buildUserPayload(input), 600, { temperature: 0 });
+    const raw = await callClaude(COMPLIANCE_SYSTEM_PROMPT, buildUserPayload(input), 600, { temperature: 0, feature: 'compliance-check' });
     const parsed = extractJSON(raw) as Record<string, unknown> | null;
 
     if (!parsed || typeof parsed.decision !== 'string') {

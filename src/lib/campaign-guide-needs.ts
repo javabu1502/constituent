@@ -27,14 +27,14 @@ Reply with JSON only: {"experience": true|false, "change": true|false, "understa
 
 export type NeedsCaller = (system: string, user: string, signal: AbortSignal) => Promise<string>;
 
-const defaultCaller: NeedsCaller = (system, user, signal) =>
-  callClaude(system, user, 250, { temperature: 0, model: GUIDE_NEEDS_MODEL, signal });
+const callerFor = (feature: string): NeedsCaller => (system, user, signal) =>
+  callClaude(system, user, 250, { temperature: 0, model: GUIDE_NEEDS_MODEL, signal, feature });
 
 /** The three flags, or null when the check fails (the caller falls back to word count). */
 export async function assessGuideNeeds(
   subject: string,
   ownTurns: string[],
-  call: NeedsCaller = defaultCaller,
+  call: NeedsCaller = callerFor('campaign-guide-needs'),
 ): Promise<GuideNeeds | null> {
   try {
     const user = `Policy: ${subject}\n\nTheir lines:\n${ownTurns.map((t) => `- ${t.slice(0, 1500)}`).join('\n')}`;
@@ -51,7 +51,7 @@ const ANSWERED_SYSTEM = `You check a guide's candidate question against what the
 Reply with JSON only: {"already_answered": true|false}`;
 
 /** True when the person's own words already answer the candidate question. Any failure is false. */
-export async function questionAlreadyAnswered(question: string, ownTurns: string[], call: NeedsCaller = defaultCaller): Promise<boolean> {
+export async function questionAlreadyAnswered(question: string, ownTurns: string[], call: NeedsCaller = callerFor('contact-already-answered')): Promise<boolean> {
   try {
     const user = `Candidate question: ${question}\n\nThe person's lines:\n${ownTurns.map((t) => `- ${t.slice(0, 1500)}`).join('\n')}`;
     const out = extractJSON(await call(ANSWERED_SYSTEM, user, AbortSignal.timeout(TIMEOUT_MS))) as { already_answered?: unknown } | null;
@@ -93,7 +93,7 @@ const CONTACT_SYSTEM = `You check what a person has already said, in their own w
 Reply with JSON only: {"issue": true|false, "ask": true|false, "personal": true|false, "specific": true|false, "issues": [string], "same_officials": true|false, "stated": [string]}`;
 
 /** The three flags for /contact, or null when the check fails. */
-export async function assessContactNeeds(ownTurns: string[], call: NeedsCaller = defaultCaller): Promise<ContactNeeds | null> {
+export async function assessContactNeeds(ownTurns: string[], call: NeedsCaller = callerFor('contact-needs')): Promise<ContactNeeds | null> {
   try {
     const user = `Their lines:\n${ownTurns.map((t) => `- ${t.slice(0, 1500)}`).join('\n')}`;
     const out = extractJSON(await call(CONTACT_SYSTEM, user, AbortSignal.timeout(TIMEOUT_MS))) as (Partial<ContactNeeds> & { same_officials?: unknown }) | null;

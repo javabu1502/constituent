@@ -75,7 +75,7 @@ export async function applyAttribution(
 
   // anonymous → model-based redaction
   try {
-    const text = await callClaude(REDACT_PROMPT, trimmed, 1500);
+    const text = await callClaude(REDACT_PROMPT, trimmed, 1500, { feature: 'story-redaction' });
     const json = extractJSON(text) as { redacted?: string; flagged?: string[] } | null;
     if (json && typeof json.redacted === 'string' && json.redacted.trim().length >= 10) {
       return {

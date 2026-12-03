@@ -6,6 +6,8 @@
  */
 
 import { env } from './env';
+import { toApiSystem, type SystemPrompt } from './system-blocks';
+import { logUsage, mergeStreamUsage, type RawUsage } from './usage-log';
 
 interface Message {
   role: 'user' | 'assistant';
@@ -17,15 +19,17 @@ interface Message {
  * ~5x faster and ~10x cheaper than Sonnet.
  */
 export function callClaudeStreamFast(
-  systemPrompt: string,
+  systemPrompt: SystemPrompt,
   messages: Message[],
   maxTokens = 800,
   /** Text the reply is made to begin with. It is sent to the model as the
    *  start of its own turn and emitted first, so the caller's stream is the
    *  whole reply. Used to force a structured reply on a turn that must be one. */
   prefill?: string,
+  /** Name for the usage log line. */
+  feature?: string,
 ): ReadableStream<Uint8Array> {
-  return callClaudeStreamWithModel(systemPrompt, messages, maxTokens, 'claude-haiku-4-5-20251001', prefill);
+  return callClaudeStreamWithModel(systemPrompt, messages, maxTokens, 'claude-haiku-4-5-20251001', prefill, feature);
 }
 
 /**
@@ -77,12 +81,13 @@ export function fixedTextStream(text: string): ReadableStream<Uint8Array> {
 }
 
 export function callClaudeStream(
-  systemPrompt: string,
+  systemPrompt: SystemPrompt,
   messages: Message[],
-  maxTokens = 800
+  maxTokens = 800,
+  feature?: string,
 ): ReadableStream<Uint8Array> {
   const { CLAUDE_MODEL } = env();
-  return callClaudeStreamWithModel(systemPrompt, messages, maxTokens, CLAUDE_MODEL || 'claude-sonnet-4-6');
+  return callClaudeStreamWithModel(systemPrompt, messages, maxTokens, CLAUDE_MODEL || 'claude-sonnet-4-6', undefined, feature);
 }
 
 /**
@@ -93,13 +98,16 @@ export function callClaudeStream(
  * must be shown to end users). Defaults to Haiku for speed.
  */
 export function callClaudeStreamWithSearch(
-  systemPrompt: string,
+  systemPrompt: SystemPrompt,
   messages: Message[],
   maxTokens = 1024,
   model = 'claude-haiku-4-5-20251001',
+  feature = 'chat-search',
 ): ReadableStream<Uint8Array> {
   const { ANTHROPIC_API_KEY } = env();
   const encoder = new TextEncoder();
+  const started = Date.now();
+  let usage: RawUsage = {};
 
   return new ReadableStream({
     async start(controller) {
@@ -116,7 +124,7 @@ export function callClaudeStreamWithSearch(
           body: JSON.stringify({
             model,
             max_tokens: maxTokens,
-            system: systemPrompt,
+            system: toApiSystem(systemPrompt, model),
             messages,
             stream: true,
             tools: [{ type: 'web_search_20250305', name: 'web_search', max_uses: 3 }],
@@ -154,6 +162,7 @@ export function callClaudeStreamWithSearch(
 
             try {
               const event = JSON.parse(data);
+              usage = mergeStreamUsage(usage, event);
               if (event.type === 'content_block_delta') {
                 if (event.delta?.type === 'text_delta' && event.delta.text) {
                   controller.enqueue(encoder.encode(event.delta.text));
@@ -191,6 +200,7 @@ export function callClaudeStreamWithSearch(
           controller.enqueue(encoder.encode(footer));
         }
 
+        logUsage({ feature, model, usage, durationMs: Date.now() - started });
         controller.close();
       } catch (err) {
         controller.error(err);
@@ -200,13 +210,16 @@ export function callClaudeStreamWithSearch(
 }
 
 function callClaudeStreamWithModel(
-  systemPrompt: string,
+  systemPrompt: SystemPrompt,
   messages: Message[],
   maxTokens: number,
   model: string,
   prefill?: string,
+  feature = 'unlabeled-stream',
 ): ReadableStream<Uint8Array> {
   const { ANTHROPIC_API_KEY } = env();
+  const started = Date.now();
+  let usage: RawUsage = {};
 
   const encoder = new TextEncoder();
   // A prefill may not end in whitespace, so any trailing space is held back
@@ -227,7 +240,7 @@ function callClaudeStreamWithModel(
           body: JSON.stringify({
             model,
             max_tokens: maxTokens,
-            system: systemPrompt,
+            system: toApiSystem(systemPrompt, model),
             messages: sent,
             stream: true,
           }),
@@ -266,6 +279,7 @@ function callClaudeStreamWithModel(
 
             try {
               const event = JSON.parse(data);
+              usage = mergeStreamUsage(usage, event);
               if (
                 event.type === 'content_block_delta' &&
                 event.delta?.type === 'text_delta' &&
@@ -281,6 +295,7 @@ function callClaudeStreamWithModel(
           }
         }
 
+        logUsage({ feature, model, usage, durationMs: Date.now() - started });
         controller.close();
       } catch (err) {
         controller.error(err);

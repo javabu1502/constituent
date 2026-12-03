@@ -86,7 +86,7 @@ export async function POST(request: Request) {
   // The budget, the earned closing and the ask are decided in code
   // (storyGuideReply); the model only words the question.
   try {
-    const turn = await storyGuideReply(campaign, messages, (system, msgs, max) => readWhole(callClaudeStreamFast(system, msgs, max)));
+    const turn = await storyGuideReply(campaign, messages, (system, msgs, max, feature, blocks) => readWhole(callClaudeStreamFast(blocks ?? system, msgs, max, undefined, feature)));
     return new Response(fixedTextStream(turn.reply), { headers });
   } catch (err) {
     console.error('Story interview chat API error:', err);
