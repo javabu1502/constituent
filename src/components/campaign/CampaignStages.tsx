@@ -15,8 +15,8 @@ interface StageCampaign {
 }
 
 /**
- * Owner-facing stages panel on campaign analytics. For a parent campaign:
- * lists its stages with per-stage reach and an "Add a stage" entry point.
+ * Owner-facing steps panel on the campaign hub. For a parent campaign:
+ * lists its stages with per-stage reach and an "Add a step" entry point.
  * For a stage: links back to the parent. Server component — owner gating is
  * the page's job.
  */
@@ -48,11 +48,11 @@ export async function CampaignStages({
     if (!parent) return null;
     return (
       <div className="mb-6 p-4 rounded-xl border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-900/20 text-sm text-blue-800 dark:text-blue-300">
-        This campaign is an action within{' '}
+        This is a step in{' '}
         <Link href={`/campaign/${parent.slug}/analytics`} className="font-semibold underline hover:no-underline">
           {parent.headline}
         </Link>
-        . Its results roll up to the parent campaign.
+        . Its results count toward that campaign.
       </div>
     );
   }
@@ -91,7 +91,7 @@ export async function CampaignStages({
   return (
     <div className="mb-8 rounded-xl border border-rule dark:border-gray-700 bg-surface dark:bg-gray-800 p-5">
       <div className="flex items-center justify-between gap-3 mb-1">
-        <h2 className="text-base font-semibold text-gray-900 dark:text-white">Actions</h2>
+        <h2 className="text-base font-semibold text-gray-900 dark:text-white">Steps</h2>
         {!isDemo && (
           <Link
             href={`/campaign/create?type=advocacy&parent=${campaign.id}&parent_slug=${campaign.slug}&parent_name=${encodeURIComponent(campaign.headline)}&target=${campaign.target_level ?? 'federal'}${
@@ -99,16 +99,16 @@ export async function CampaignStages({
             }${reachable > 0 ? `&supporters=${reachable}` : ''}`}
             className="text-sm font-medium px-3 py-1.5 rounded-lg border border-purple-300 dark:border-purple-700 text-purple-700 dark:text-purple-300 hover:bg-purple-50 dark:hover:bg-purple-900/20 transition-colors"
           >
-            + Add an action
+            + Add a step
           </Link>
         )}
       </div>
       <p className="text-xs text-gray-500 dark:text-gray-400 mb-4">
-        Add an action for each point in the bill&apos;s path. Each action only messages the
-        officials involved in that step.
+        Add a step for each point in the bill&apos;s path. Each step only messages the
+        officials it targets.
       </p>
       {ordered.length === 0 ? (
-        <p className="text-sm text-gray-500 dark:text-gray-400">No actions yet.</p>
+        <p className="text-sm text-gray-500 dark:text-gray-400">No steps yet.</p>
       ) : (
         <ul className="divide-y divide-gray-100 dark:divide-gray-700">
           {ordered.map((s) => {
@@ -125,7 +125,7 @@ export async function CampaignStages({
                     {s.headline}
                   </Link>
                   <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-                    {STAGE_GOAL_LABELS[(s.stage_goal ?? 'custom') as StageGoal] ?? 'Custom action'}
+                    {STAGE_GOAL_LABELS[(s.stage_goal ?? 'custom') as StageGoal] ?? 'Custom step'}
                     {committee ? ` · ${committee.name}` : ''}
                     {s.status === 'pending' ? ' · pending approval' : ''}
                   </p>

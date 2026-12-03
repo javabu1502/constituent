@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase';
+import { resolveOrgContext } from '@/lib/org-context';
 import { SupporterList } from '@/components/dashboard/SupporterList';
 import { collectSupporters } from '@/lib/org-supporters';
 import { SupporterMap } from '@/components/org/SupporterMap';
@@ -30,18 +31,20 @@ export default async function DashboardSupportersPage() {
   if (!user) redirect('/login');
 
   const admin = createAdminClient();
+  // A teammate sees their organization's supporters.
+  const orgCtx = await resolveOrgContext(user.id);
   const { data: profile } = await admin
     .from('profiles')
     .select('account_type, org_name, org_slug, name')
-    .eq('user_id', user.id)
+    .eq('user_id', orgCtx.orgUserId)
     .single();
   if (profile?.account_type !== 'organization') redirect('/dashboard');
 
   let slug = (profile?.org_slug as string | null) ?? null;
   if (!slug) {
     // org_slug is unique, so a clash is a real possibility on a common name.
-    for (const candidate of slugCandidates(profile?.org_name as string | null, user.id)) {
-      const { error } = await admin.from('profiles').update({ org_slug: candidate }).eq('user_id', user.id);
+    for (const candidate of slugCandidates(profile?.org_name as string | null, orgCtx.orgUserId)) {
+      const { error } = await admin.from('profiles').update({ org_slug: candidate }).eq('user_id', orgCtx.orgUserId);
       if (!error) {
         slug = candidate;
         break;
@@ -70,7 +73,7 @@ export default async function DashboardSupportersPage() {
 
   // The people themselves. The map and the district counts never said who
   // anybody was, which is the one thing an organizer needs from a list.
-  const rollup = await collectSupporters(admin, user.id);
+  const rollup = await collectSupporters(admin, orgCtx.orgUserId);
 
   return (
     <div className="max-w-5xl mx-auto px-4 py-10">
@@ -79,7 +82,7 @@ export default async function DashboardSupportersPage() {
         Your supporters and where they live
       </h1>
       <p className="text-lg leading-relaxed text-gray-700 dark:text-gray-300 max-w-[62ch] mb-10">
-        People who joined {orgName}, took an action on one of your campaigns, or shared their story with you.
+        People who joined {orgName}, took part in one of your campaigns, or shared their story with you.
       </p>
 
       <section className="mb-14">

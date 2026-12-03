@@ -255,14 +255,14 @@ export async function OrgReportView({
             {topLevel.map((c) => {
               const met = c.outcome ? (c.direction === 'oppose' ? c.outcome !== 'passed' : c.outcome === 'passed') : null;
               return (
-                <div key={c.id as string} className="flex items-center justify-between gap-3 text-sm border-b border-gray-100 dark:border-gray-700 pb-1.5">
+                <div key={c.id as string} className="flex flex-col gap-1 md:flex-row md:items-center md:justify-between md:gap-3 text-sm border-b border-gray-100 dark:border-gray-700 pb-1.5">
                   <span className="min-w-0">
                     <span className="font-medium">{c.bill_ref ? `${c.bill_ref}: ` : ''}{c.headline}</span>
                   </span>
-                  <span className="shrink-0 flex items-center gap-3 text-xs text-gray-500 dark:text-gray-400">
+                  <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500 dark:text-gray-400 md:shrink-0 md:flex-nowrap">
                     <span>{Number(c.action_count).toLocaleString()} constituents</span>
-                    <span>{(msgsByTop.get(c.id as string) ?? 0).toLocaleString()} msgs</span>
-                    <span>{(meetingsByTop.get(c.id as string) ?? 0).toLocaleString()} mtgs</span>
+                    <span>{(msgsByTop.get(c.id as string) ?? 0).toLocaleString()} messages</span>
+                    <span>{(meetingsByTop.get(c.id as string) ?? 0).toLocaleString()} meetings</span>
                     <span className={`px-2 py-0.5 rounded-full font-semibold ${
                       met === null
                         ? 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300'
@@ -278,7 +278,7 @@ export async function OrgReportView({
             })}
           </div>
           <p className="text-[11px] text-gray-400 dark:text-gray-500 mt-3 no-print">
-            Each campaign has its own printable report on its analytics page.
+            Each campaign has its own printable report on its campaign hub.
           </p>
         </section>
         )}

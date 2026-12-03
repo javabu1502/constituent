@@ -205,7 +205,7 @@ export async function PATCH(
   const admin = createAdminClient();
   const { data: campaign } = await admin
     .from('campaigns')
-    .select('id, creator_id, org_user_id, campaign_type, parent_campaign_id, headline, org_url, custom_domain')
+    .select('id, creator_id, org_user_id, campaign_type, parent_campaign_id, headline, org_url, custom_domain, target_filter')
     .eq('slug', slug)
     .single();
 
@@ -216,7 +216,7 @@ export async function PATCH(
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   }
   if (campaign.parent_campaign_id) {
-    return NextResponse.json({ error: 'Stages are not editable. Edit the parent campaign instead.' }, { status: 400 });
+    return NextResponse.json({ error: 'Steps cannot be edited. Edit the main campaign instead.' }, { status: 400 });
   }
 
   let raw: unknown;
@@ -235,6 +235,16 @@ export async function PATCH(
   for (const [key, value] of Object.entries(parsed.data)) {
     if (value !== undefined) updates[key] = value;
   }
+
+  // Extra inboxes live inside target_filter next to the targeting mode.
+  if (Array.isArray(updates.extra_recipients)) {
+    const rest = { ...((campaign.target_filter as Record<string, unknown> | null) ?? {}) };
+    delete rest.recipients;
+    const extras = updates.extra_recipients as unknown[];
+    const next = extras.length > 0 ? { ...rest, recipients: extras } : rest;
+    updates.target_filter = Object.keys(next).length > 0 ? next : null;
+  }
+  delete updates.extra_recipients;
 
   // Fields that belong to the other campaign type are dropped, not errors —
   // the shared form always sends its full field set.

@@ -6,7 +6,7 @@ import { createAdminClient } from '@/lib/supabase';
 import { OrgSettingsForm } from '@/components/dashboard/OrgSettingsForm';
 
 export const metadata: Metadata = {
-  title: 'Organization | My Democracy',
+  title: 'Settings | My Democracy',
   description: 'Manage your organization name, logo, and branding.',
 };
 
@@ -36,7 +36,7 @@ export default async function OrgSettingsPage() {
         <Link href="/dashboard" className="text-sm text-purple-600 dark:text-purple-400 hover:underline">
           &larr; Dashboard
         </Link>
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-white mt-2">Organization</h1>
+        <h1 className="text-2xl font-bold text-gray-900 dark:text-white mt-2">Settings</h1>
         <p className="text-gray-600 dark:text-gray-400 mt-1">
           Every campaign you create carries this name, logo and color.
         </p>

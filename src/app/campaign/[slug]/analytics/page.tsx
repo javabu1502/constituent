@@ -20,6 +20,9 @@ import { usageLabels } from '@/lib/story-usage';
 import { findSenators } from '@/lib/legislators';
 import { US_STATES } from '@/lib/constants';
 import Link from 'next/link';
+import { CampaignHubToolbar } from '@/components/campaign/CampaignHubToolbar';
+import { SignatoryRolls } from '@/components/campaign/SignatoryRolls';
+import { isCampaignClosed } from '@/lib/campaign-close';
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -39,7 +42,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   }
 
   return {
-    title: `Analytics - ${campaign.headline} | My Democracy`,
+    title: `Campaign hub - ${campaign.headline} | My Democracy`,
   };
 }
 
@@ -69,6 +72,20 @@ export default async function CampaignAnalyticsPage({ params }: PageProps) {
     if (!user) redirect('/login');
     redirect(`/campaign/${slug}`);
   }
+
+  const closed = isCampaignClosed(campaign.status);
+  const { data: stepRows } = isOwner
+    ? await admin.from('campaigns').select('id').eq('parent_campaign_id', campaign.id)
+    : { data: [] as { id: string }[] };
+  const stepCount = (stepRows ?? []).length;
+  const closedNotice = closed ? (
+    <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
+      {campaign.campaign_type === 'storytelling'
+        ? 'This campaign is closed. It is no longer collecting stories.'
+        : 'This campaign is closed. It is no longer collecting messages.'}{' '}
+      Everything it collected is still here.
+    </p>
+  ) : null;
 
   // AI-themed insights panel (owner-only). Reads the cached snapshot here;
   // generation happens on demand via the panel's button. Storytelling themes
@@ -235,13 +252,25 @@ export default async function CampaignAnalyticsPage({ params }: PageProps) {
         </div>
         <div className="mb-8 flex items-start justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Campaign Analytics</h1>
+            <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Campaign hub</h1>
             <p className="text-gray-600 dark:text-gray-400 mt-1">{campaign.headline}</p>
           </div>
-          <Link href={`/campaign/${slug}/report`} className="shrink-0 text-sm font-medium px-4 py-2 rounded-lg bg-purple-600 hover:bg-purple-700 text-white transition-colors">
+        </div>
+        {isOwner ? (
+          <CampaignHubToolbar
+            slug={slug}
+            headline={campaign.headline}
+            closed={closed}
+            stepCount={0}
+            isStory
+            isStep={false}
+          />
+        ) : (
+          <Link href={`/campaign/${slug}/report`} className="inline-block mb-6 text-sm font-medium px-4 py-2 rounded-lg bg-purple-600 hover:bg-purple-700 text-white transition-colors">
             Impact report
           </Link>
-        </div>
+        )}
+        {closedNotice}
         {/* No coalition/outcome tracking here: storytelling campaigns collect
             stories, they don't whip a bill to an outcome. */}
         <CampaignAnalytics analytics={storyAnalytics} campaignName={campaign.headline} insightsPanel={insightsPanel} isDemo={isDemo} />
@@ -457,19 +486,39 @@ export default async function CampaignAnalyticsPage({ params }: PageProps) {
               {parentCampaign.bill_ref ? ` · ${parentCampaign.headline}` : ''}
             </Link>
           )}
-          {/* The bill number is the name an organiser knows this by. An action
+          <h1 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-white mt-1">Campaign hub</h1>
+          {/* The bill number is the name an organiser knows this by. A step
               is known by its own headline, under the bill above it. */}
-          <h1 className="text-3xl font-bold tracking-tight text-gray-900 dark:text-white mt-1">
+          <p className="text-lg font-semibold text-gray-900 dark:text-white mt-1">
             {campaign.parent_campaign_id ? campaign.headline : campaign.bill_ref || campaign.headline}
-          </h1>
+          </p>
           {!campaign.parent_campaign_id && campaign.bill_ref && (
             <p className="text-gray-700 dark:text-gray-300 mt-1">{campaign.headline}</p>
           )}
         </div>
-        <Link href={`/campaign/${slug}/report`} className="shrink-0 text-sm font-medium px-4 py-2 rounded-lg bg-purple-600 hover:bg-purple-700 text-white transition-colors">
+      </div>
+
+      {isOwner ? (
+        <CampaignHubToolbar
+          slug={slug}
+          headline={campaign.headline}
+          closed={closed}
+          stepCount={stepCount}
+          isStory={false}
+          isStep={!!campaign.parent_campaign_id}
+          participantsCsv={!campaign.parent_campaign_id && campaign.is_official === false}
+        />
+      ) : (
+        <Link href={`/campaign/${slug}/report`} className="inline-block mb-6 text-sm font-medium px-4 py-2 rounded-lg bg-purple-600 hover:bg-purple-700 text-white transition-colors">
           Impact report
         </Link>
-      </div>
+      )}
+      {closedNotice}
+      {isOwner && campaign.campaign_type === 'signon' && (
+        <div className="mb-6">
+          <SignatoryRolls slug={campaign.slug} />
+        </div>
+      )}
 
       {campaign.parent_campaign_id && (
         <ActionSetupPanel
@@ -490,7 +539,7 @@ export default async function CampaignAnalyticsPage({ params }: PageProps) {
         tabs={[
           {
             id: 'overview',
-            label: hasBill ? 'Overview' : 'Actions',
+            label: hasBill ? 'Overview' : 'Steps',
             panel: (
               <>
       {!campaign.parent_campaign_id && (

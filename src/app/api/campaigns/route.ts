@@ -54,10 +54,12 @@ export async function POST(request: NextRequest) {
   // Campaigns are run by advocacy organizations; constituent accounts use the
   // contact/story flows instead. Org identity fields become the campaign's
   // branding — the form no longer collects branding per campaign.
+  // A teammate acts for their organization, so the organization's profile is
+  // the one that decides this, and the one whose branding the campaign takes.
   const { data: creatorProfile } = await createAdminClient()
     .from('profiles')
     .select('account_type, org_name, org_url, org_logo_url, brand_color')
-    .eq('user_id', user.id)
+    .eq('user_id', (await resolveOrgContext(user.id)).orgUserId)
     .single();
   if (creatorProfile?.account_type !== 'organization') {
     return NextResponse.json(
@@ -106,13 +108,13 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Parent campaign not found' }, { status: 404 });
     }
     if (!(await canActForCampaign(user.id, parentRow))) {
-      return NextResponse.json({ error: 'Only the campaign owner can add stages' }, { status: 403 });
+      return NextResponse.json({ error: 'Only the campaign owner can add steps' }, { status: 403 });
     }
     if (parentRow.parent_campaign_id) {
-      return NextResponse.json({ error: 'Stages cannot have stages of their own' }, { status: 400 });
+      return NextResponse.json({ error: 'A step cannot have steps of its own' }, { status: 400 });
     }
     if (isStory) {
-      return NextResponse.json({ error: 'Stages must be advocacy campaigns' }, { status: 400 });
+      return NextResponse.json({ error: 'Steps can only be added to advocacy campaigns' }, { status: 400 });
     }
     if (target_committee) {
       const roster = target_committee_state

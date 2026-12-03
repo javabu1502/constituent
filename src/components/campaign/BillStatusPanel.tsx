@@ -75,7 +75,7 @@ export async function BillStatusPanel({
             <div className="mb-4 p-3 rounded-lg bg-purple-50 dark:bg-purple-900/20 border border-purple-200 dark:border-purple-700 flex items-start justify-between gap-3">
               <div>
                 <p className="text-sm font-semibold text-purple-800 dark:text-purple-200">
-                  Suggested next move: {STAGE_GOAL_LABELS[suggestion.goal]}
+                  Suggested next step: {STAGE_GOAL_LABELS[suggestion.goal]}
                   {suggestion.committeeName ? `: ${suggestion.committeeName}` : ''}
                 </p>
                 <p className="text-xs text-purple-700 dark:text-purple-300 mt-0.5">{suggestion.reason}</p>
@@ -85,7 +85,7 @@ export async function BillStatusPanel({
                   href={addStageHref}
                   className="shrink-0 text-xs font-medium px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-700 text-white transition-colors"
                 >
-                  Add this action
+                  Add this step
                 </Link>
               )}
             </div>

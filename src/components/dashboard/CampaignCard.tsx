@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { CampaignCardMenu } from '@/components/dashboard/CampaignCardMenu';
 import { isCampaignClosed } from '@/lib/campaign-close';
 import { billTrack } from '@/lib/legislative-process';
+import { clipAtWord } from '@/lib/campaign-groups';
 
 export type CampaignRow = Record<string, string | number | null>;
 
@@ -47,8 +48,8 @@ export function CampaignCard({
   const billRef = typeof campaign.bill_ref === 'string' ? campaign.bill_ref.trim() : '';
   // The bill number is the name an organiser knows the campaign by. Without
   // one, the headline is all there is.
-  const title = billRef || String(campaign.headline ?? '');
-  const subtitle = billRef ? String(campaign.headline ?? '') : String(campaign.description ?? '');
+  const title = clipAtWord(billRef || String(campaign.headline ?? ''), 80);
+  const subtitle = clipAtWord(billRef ? String(campaign.headline ?? '') : String(campaign.description ?? ''), 140);
 
   const approval = String(campaign.approval_status || 'approved');
   const approvalBadge: Record<string, { label: string; cls: string }> = {
@@ -79,16 +80,15 @@ export function CampaignCard({
     ? campaign.outcome !== 'passed'
     : campaign.outcome === 'passed';
 
-  // The hub is the one click. The demo has no owner pages, so it goes to the
-  // read-only analytics view instead.
-  const hubHref = isDemo ? `/campaign/${slug}/analytics` : `/campaign/${slug}/analytics`;
+  // The hub is the one click. The demo opens the same page read-only.
+  const hubHref = `/campaign/${slug}/analytics`;
 
   return (
     <div className="bg-surface dark:bg-gray-800 rounded-xl border border-rule dark:border-gray-700 p-5 flex flex-col">
       <div className="flex items-start gap-3 mb-1">
         <Link
           href={hubHref}
-          className="text-lg font-bold tracking-tight text-gray-900 dark:text-white hover:text-purple-700 dark:hover:text-purple-300 transition-colors line-clamp-1"
+          className="text-lg font-bold tracking-tight text-gray-900 dark:text-white hover:text-purple-700 dark:hover:text-purple-300 transition-colors line-clamp-2 min-w-0 break-words"
         >
           {title}
         </Link>
@@ -130,7 +130,7 @@ export function CampaignCard({
       </Link>
 
       {/* Where the BILL is, from the official record. Never a count of the
-          actions we made: that denominator moves for reasons the organisation
+          actions we made: that denominator moves for reasons the organization
           did not cause. */}
       {track && bill && !outcomeLabel && (
         <div className="mb-4">
@@ -183,14 +183,14 @@ export function CampaignCard({
       )}
 
       <div className="mt-auto flex items-center gap-2 pt-3 border-t border-rule dark:border-gray-700 text-sm text-gray-600 dark:text-gray-400">
-        <span className="min-w-0 flex-1 truncate">
+        <span className="min-w-0 flex-1">
           <strong className="font-semibold text-gray-900 dark:text-white">{count}</strong>{' '}
           {isStory ? `stor${count === 1 ? 'y' : 'ies'}` : `message${count !== 1 ? 's' : ''}`}
           {!isStory && stages.length > 0 && (
             <>
               <span className="text-gray-300 dark:text-gray-600"> · </span>
               <strong className="font-semibold text-gray-900 dark:text-white">{stages.length}</strong>{' '}
-              action{stages.length !== 1 ? 's' : ''}
+              step{stages.length !== 1 ? 's' : ''}
             </>
           )}
         </span>

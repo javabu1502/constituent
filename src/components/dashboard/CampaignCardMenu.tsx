@@ -61,7 +61,7 @@ export function CampaignCardMenu({
         onClick={() => setOpen((v) => !v)}
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label={`More actions for ${headline}`}
+        aria-label={`Options for ${headline}`}
         className="p-1.5 rounded-lg text-gray-500 hover:text-gray-900 hover:bg-gray-100 dark:text-gray-400 dark:hover:text-white dark:hover:bg-gray-700 transition-colors"
       >
         <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -85,11 +85,11 @@ export function CampaignCardMenu({
           </Link>
           {!isStory && (
             <Link
-              href={`/campaign/${slug}/manage`}
+              href={`/campaign/${slug}/analytics`}
               role="menuitem"
               className="block px-3 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 rounded-md transition-colors"
             >
-              {stepCount > 0 ? 'Manage advocacy actions' : 'Add an advocacy action'}
+              {stepCount > 0 ? 'Manage steps' : 'Add a step'}
             </Link>
           )}
           <Link
@@ -99,15 +99,13 @@ export function CampaignCardMenu({
           >
             Edit campaign
           </Link>
-          {!isStory && (
-            <Link
-              href={`/campaign/${slug}/report`}
-              role="menuitem"
-              className="block px-3 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 rounded-md transition-colors"
-            >
-              Impact report
-            </Link>
-          )}
+          <Link
+            href={`/campaign/${slug}/report`}
+            role="menuitem"
+            className="block px-3 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 rounded-md transition-colors"
+          >
+            Impact report
+          </Link>
 
           <div className="my-1.5 h-px bg-rule dark:bg-gray-700" />
 
@@ -125,6 +123,9 @@ export function CampaignCardMenu({
             isStory={isStory}
             menuItem
           />
+
+          <div className="my-1.5 h-px bg-rule dark:bg-gray-700" />
+
           <DeleteCampaignButton
             slug={slug}
             headline={headline}

@@ -17,7 +17,7 @@ interface PageProps {
  *
  * It exists because a social account has one link and many campaigns. Posting
  * a different campaign URL each week and leaving the old one in the bio is
- * how a follower ends up at a closed action.
+ * how a follower ends up at a closed campaign.
  */
 async function getOrg(slug: string) {
   const admin = createAdminClient();
@@ -50,7 +50,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const name = org.org_name ?? 'This organization';
   return {
     title: `${name}: what you can do now | My Democracy`,
-    description: `The actions ${name} is running right now, and how to take part.`,
+    description: `The campaigns ${name} is running now, and how to take part.`,
     alternates: { canonical: `https://www.mydemocracy.app/org/${slug}/actions` },
     openGraph: { title: `${name}: what you can do now` },
   };
@@ -69,7 +69,7 @@ export default async function OrgActionsPage({ params }: PageProps) {
     <div className="max-w-3xl mx-auto px-4 py-10">
       <p className="label mb-3">{name}</p>
       <h1 className="text-4xl sm:text-5xl font-extrabold tracking-tighter leading-[0.98] text-gray-900 dark:text-white mb-5">
-        Open actions
+        Open campaigns
       </h1>
 
       {actions.length === 0 ? (
@@ -129,7 +129,7 @@ export default async function OrgActionsPage({ params }: PageProps) {
           <section className="mt-12">
             <h2 className="label mb-3 border-t border-gray-900 dark:border-gray-600 pt-6">Get updates</h2>
             <p className="text-sm text-gray-700 dark:text-gray-300 mb-4 max-w-[62ch]">
-              Add your name and {name} can reach you when the next action opens, instead of you having to check.
+              Add your name and {name} can reach you when the next campaign opens.
             </p>
             <Link
               href={`/org/${slug}`}

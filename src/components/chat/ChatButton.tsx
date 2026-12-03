@@ -8,7 +8,7 @@ export function ChatButton() {
   return (
     <button
       onClick={() => setIsOpen(!isOpen)}
-      className="fixed bottom-6 right-4 sm:right-6 z-40 w-14 h-14 rounded-full bg-purple-600 text-white shadow-lg hover:bg-purple-700 hover:shadow-xl transition-all flex items-center justify-center focus:outline-none focus:ring-2 focus:ring-purple-500 focus:ring-offset-2"
+      className="fixed bottom-4 sm:bottom-6 right-4 sm:right-6 z-40 w-11 h-11 sm:w-14 sm:h-14 rounded-full bg-purple-600 text-white shadow-lg hover:bg-purple-700 hover:shadow-xl transition-all flex items-center justify-center focus:outline-none focus:ring-2 focus:ring-purple-500 focus:ring-offset-2"
       aria-label={isOpen ? 'Close chat assistant' : 'Open chat assistant'}
     >
       {isOpen ? (

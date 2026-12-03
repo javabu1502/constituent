@@ -247,13 +247,13 @@ export const createCampaignSchema = z.object({
     ctx.addIssue({ code: 'custom', path: ['target_officials'], message: 'Targeting applies to advocacy campaigns' });
   }
   if (data.stage_goal && !data.parent_campaign_id) {
-    ctx.addIssue({ code: 'custom', path: ['stage_goal'], message: 'A stage goal requires a parent campaign' });
+    ctx.addIssue({ code: 'custom', path: ['stage_goal'], message: 'A step goal needs a campaign to belong to' });
   }
   if (data.stage_goal === 'committee' && !data.target_committee) {
-    ctx.addIssue({ code: 'custom', path: ['target_committee'], message: 'Committee stages must name the committee to target' });
+    ctx.addIssue({ code: 'custom', path: ['target_committee'], message: 'Committee steps must name the committee to target' });
   }
   if (data.target_committee && data.stage_goal !== 'committee') {
-    ctx.addIssue({ code: 'custom', path: ['target_committee'], message: 'Committee targeting is only for committee stages' });
+    ctx.addIssue({ code: 'custom', path: ['target_committee'], message: 'Committee targeting is only for committee steps' });
   }
   if (data.target_committee_state && !data.target_committee) {
     ctx.addIssue({ code: 'custom', path: ['target_committee_state'], message: 'A committee state requires a committee' });
@@ -325,6 +325,17 @@ export const updateCampaignSchema = z
       .max(253)
       .regex(/^(?!-)[a-z0-9-]{1,63}(?<!-)(\.(?!-)[a-z0-9-]{1,63}(?<!-))+$/i, 'Enter a bare domain like action.yourorg.org')
       .nullish(),
+    // Extra inboxes ride in target_filter.recipients. An empty list clears them.
+    extra_recipients: z
+      .array(
+        z.object({
+          name: z.string().trim().min(2).max(120),
+          title: z.string().trim().max(120).optional(),
+          email: z.string().trim().email().max(200),
+        }),
+      )
+      .max(10)
+      .optional(),
   })
   .refine((data) => Object.values(data).some((v) => v !== undefined), {
     message: 'At least one field is required',

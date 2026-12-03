@@ -95,7 +95,7 @@ export function SupporterMap({
         </p>
         {anonymous > 0 && (
           <p className="text-sm text-gray-500 dark:text-gray-400 mt-3">
-            {anonymous} {anonymous === 1 ? 'person has' : 'people have'} acted or shared a story without leaving
+            {anonymous} {anonymous === 1 ? 'person has' : 'people have'} taken part or shared a story without leaving
             contact details.
           </p>
         )}
@@ -113,7 +113,7 @@ export function SupporterMap({
 
   const parts = [
     data.sources.joined > 0 ? `${data.sources.joined} joined` : null,
-    data.sources.acted > 0 ? `${data.sources.acted} took an action` : null,
+    data.sources.acted > 0 ? `${data.sources.acted} took part in a campaign` : null,
     data.sources.shared > 0 ? `${data.sources.shared} shared a story` : null,
   ].filter(Boolean) as string[];
 
@@ -125,7 +125,7 @@ export function SupporterMap({
           {parts.length > 0 && <span className="text-gray-500 dark:text-gray-400"> · {parts.join(' · ')}</span>}
         </p>
         <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-          {data.mapped} placed in a district
+          {data.mapped} matched to a district
           {data.unplaced > 0 && <> · {data.unplaced} with no address on file</>}
           {anonymous > 0 && <> · {anonymous} anonymous</>}
         </p>
@@ -163,7 +163,7 @@ export function SupporterMap({
           {data.mapped === 0 ? (
             <div className="p-4 rounded-xl bg-gray-50 dark:bg-gray-800 text-sm text-gray-600 dark:text-gray-300">
               Nobody has a district yet. Only the join form asks for a street address, so supporters who arrived by
-              taking an action or sharing a story are listed by city instead.
+              taking part in a campaign or sharing a story are listed by city instead.
             </div>
           ) : geo ? (
             view === 'tiles' ? (
@@ -231,7 +231,7 @@ export function SupporterMap({
               {(chosen.sources.joined > 0 || chosen.sources.acted > 0 || chosen.sources.shared > 0) && (
                 <ul className="mt-2 space-y-0.5 text-sm text-gray-700 dark:text-gray-300">
                   {chosen.sources.joined > 0 && <li>{chosen.sources.joined} joined</li>}
-                  {chosen.sources.acted > 0 && <li>{chosen.sources.acted} took an action</li>}
+                  {chosen.sources.acted > 0 && <li>{chosen.sources.acted} took part in a campaign</li>}
                   {chosen.sources.shared > 0 && <li>{chosen.sources.shared} shared a story</li>}
                 </ul>
               )}

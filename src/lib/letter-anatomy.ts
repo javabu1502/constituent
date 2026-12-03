@@ -111,7 +111,7 @@ export function letterAnatomy(opts: {
       label: 'The ask',
       source: 'fixed',
       sample: `I respectfully ask you to vote ${oppose ? 'no' : 'yes'} when it comes before your committee.`,
-      note: 'A committee action closes on the committee vote. Your ask still shapes what the supporter writes above this.',
+      note: 'A committee step closes on the committee vote. Your ask still shapes what the supporter writes above this.',
     });
   } else {
     parts.push({
@@ -127,8 +127,8 @@ export function letterAnatomy(opts: {
               : `I respectfully ask you to ${oppose ? 'vote against' : 'vote for'} ${bill}.`
             : `I respectfully ask you to ${oppose ? 'oppose' : 'support'} this.`),
       note: ownAsk
-        ? 'Your wording, in every letter this action sends.'
-        : `Taken from the action${goalLabel ? ` (${goalLabel.toLowerCase()})` : ''}. Set an ask to use your own sentence.`,
+        ? 'Your wording, in every letter this step sends.'
+        : `Taken from the step's goal${goalLabel ? ` (${goalLabel.toLowerCase()})` : ''}. Set an ask to use your own sentence.`,
     });
   }
 

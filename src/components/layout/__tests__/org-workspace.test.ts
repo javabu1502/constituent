@@ -13,6 +13,7 @@ describe('where an organization sees its campaign tools', () => {
       '/dashboard',
       '/dashboard/report',
       '/dashboard/settings',
+      '/dashboard/steps',
       '/dashboard/legislator/N000001',
       '/campaign/create',
       '/campaign/child-care-now/manage',

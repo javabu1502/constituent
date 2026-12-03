@@ -929,7 +929,7 @@ export function CampaignAnalytics({ analytics, campaignName, insightsPanel, hide
       {/* Stats cards row — use, impact, reach */}
       <div className="grid grid-cols-2 lg:grid-cols-6 gap-3">
         <div className="bg-surface dark:bg-gray-800 rounded-xl border border-rule dark:border-gray-700 p-4">
-          <p className="text-xs text-gray-500 dark:text-gray-400">Total Actions</p>
+          <p className="text-xs text-gray-500 dark:text-gray-400">Total participants</p>
           <p className="text-2xl font-bold text-gray-900 dark:text-white mt-1">
             {analytics.total_actions.toLocaleString()}
           </p>
@@ -1019,7 +1019,7 @@ export function CampaignAnalytics({ analytics, campaignName, insightsPanel, hide
       {/* Daily activity chart */}
       <CollapsibleSection title="Daily Activity" defaultOpen={false}>
         <div className="bg-surface dark:bg-gray-800 rounded-xl border border-rule dark:border-gray-700 p-5">
-          <DailyBarChart counts={analytics.daily_counts} unit="action" />
+          <DailyBarChart counts={analytics.daily_counts} unit="participant" />
         </div>
       </CollapsibleSection>
 
@@ -1175,7 +1175,7 @@ export function CampaignAnalytics({ analytics, campaignName, insightsPanel, hide
                   <div className="flex items-center justify-between text-sm mb-1">
                     <span className="font-medium text-gray-700 dark:text-gray-300">{state}</span>
                     <span className="text-gray-500 dark:text-gray-400">
-                      {count} action{count !== 1 ? 's' : ''}
+                      {count} participant{count !== 1 ? 's' : ''}
                     </span>
                   </div>
                   <div className="w-full bg-gray-100 dark:bg-gray-700 rounded-full h-2">
@@ -1205,7 +1205,7 @@ export function CampaignAnalytics({ analytics, campaignName, insightsPanel, hide
                       {city}{state ? `, ${state}` : ''}
                     </span>
                     <span className="text-gray-500 dark:text-gray-400">
-                      {count} action{count !== 1 ? 's' : ''}
+                      {count} participant{count !== 1 ? 's' : ''}
                     </span>
                   </div>
                   <div className="w-full bg-gray-100 dark:bg-gray-700 rounded-full h-2">
@@ -1239,7 +1239,7 @@ export function CampaignAnalytics({ analytics, campaignName, insightsPanel, hide
                   {(a.city || a.state) && (
                     <span className="text-gray-500 dark:text-gray-400"> from {[a.city, a.state].filter(Boolean).join(', ')}</span>
                   )}{' '}
-                  took action{a.messages_sent > 0 ? `, ${a.messages_sent} message${a.messages_sent !== 1 ? 's' : ''}` : ''}
+                  took part{a.messages_sent > 0 ? `, ${a.messages_sent} message${a.messages_sent !== 1 ? 's' : ''}` : ''}
                 </span>
                 <span className="text-xs text-gray-400 dark:text-gray-500 shrink-0">
                   {new Date(a.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}

@@ -104,7 +104,7 @@ export default async function CampaignReportPage({ params }: PageProps) {
 
       <div className="flex items-center justify-between gap-3 mb-6 no-print">
         <Link href={`/campaign/${slug}/analytics`} className="text-sm text-purple-600 dark:text-purple-400 hover:underline">
-          &larr; Back to Analytics
+          &larr; Campaign hub
         </Link>
         <PrintReportButton />
       </div>
@@ -203,17 +203,17 @@ export default async function CampaignReportPage({ params }: PageProps) {
           <section>
             <h2 className="text-base font-semibold mb-1">Bill progress</h2>
             <p className="text-[11px] text-gray-400 dark:text-gray-500 mb-3">
-              This initiative runs a series of actions that follow the bill through Congress. Each one targets the
-              officials who decide that stage of it.
+              This campaign runs a series of steps that follow the bill. Each step targets the officials who decide it
+              at that point.
             </p>
             <div className="space-y-1.5">
               {report.stages.map((s) => (
-                <div key={s.slug} className="flex justify-between gap-3 text-sm border-b border-gray-100 dark:border-gray-700 pb-1.5">
-                  <span>
-                    <span className="font-medium">{STAGE_LABELS[s.goal] ?? 'Action'}</span>
+                <div key={s.slug} className="flex flex-col gap-1 md:flex-row md:justify-between md:gap-3 text-sm border-b border-gray-100 dark:border-gray-700 pb-1.5">
+                  <span className="min-w-0">
+                    <span className="font-medium">{STAGE_LABELS[s.goal] ?? 'Step'}</span>
                     <span className="text-gray-500 dark:text-gray-400">: {s.headline}</span>
                   </span>
-                  <span className="shrink-0 text-gray-500 dark:text-gray-400">
+                  <span className="text-gray-500 dark:text-gray-400 md:shrink-0">
                     {s.constituents.toLocaleString()} participants · {s.messages.toLocaleString()} messages
                   </span>
                 </div>

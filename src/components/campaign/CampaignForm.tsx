@@ -38,6 +38,7 @@ export interface CampaignEditInitial {
   messageTemplate: string;
   ask?: string;
   redirectUrl?: string;
+  extraRecipients?: Array<{ name: string; title: string; email: string }>;
   storyQuestions?: { id: string; text: string }[];
   talkingPointsCoverage?: 'all' | 'fit';
   storyPrompt: string;
@@ -180,7 +181,7 @@ export function CampaignForm({
   // commission's comment address, a clerk who takes testimony. None of the
   // 2,699 state committees or 49 federal ones on file carry an email, and an
   // organization running a campaign about one already knows the address.
-  const [extraRecipients, setExtraRecipients] = useState<Array<{ name: string; title: string; email: string }>>([]);
+  const [extraRecipients, setExtraRecipients] = useState<Array<{ name: string; title: string; email: string }>>(edit?.initial.extraRecipients ?? []);
   const [localState, setLocalState] = useState(
     edit?.initial.resolvedBill?.state ?? (LOCAL_ROSTER_STATES.length === 1 ? LOCAL_ROSTER_STATES[0] : ''),
   );
@@ -197,7 +198,7 @@ export function CampaignForm({
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // Submission navigates straight to the manage page; guards double-saves of
+  // Submission navigates straight to the campaign hub; guards double-saves of
   // the draft while the redirect is in flight.
   const [submitted, setSubmitted] = useState(false);
 
@@ -423,10 +424,10 @@ export function CampaignForm({
     // submit shows everything that needs fixing.
     const errs: Record<string, string> = {};
     if (campaignType === 'advocacy' && parentCampaignId && !stageGoal) {
-      errs.stageGoal = 'Choose what this stage is trying to achieve';
+      errs.stageGoal = 'Choose what this step is trying to achieve';
     }
     if (campaignType === 'advocacy' && stageGoal === 'committee' && !targetCommittee) {
-      errs.targetCommittee = 'Pick the committee this action targets';
+      errs.targetCommittee = 'Pick the committee this step targets';
     }
     if (!headline.trim() || headline.trim().length < 3) {
       errs.headline = 'Headline must be at least 3 characters';
@@ -492,17 +493,9 @@ export function CampaignForm({
             ...sharedBody,
             target_level: targetLevel,
             ...(targetLevel === 'local' && localState ? { bill_state: localState } : {}),
-            ...(extraRecipients.filter((r) => r.email.trim() && r.name.trim()).length
-              ? {
-                  extra_recipients: extraRecipients
-                    .filter((r) => r.email.trim() && r.name.trim())
-                    .map((r) => ({ name: r.name.trim(), title: r.title.trim() || undefined, email: r.email.trim() })),
-                }
-              : {}),
             direction: direction || undefined,
             message_template: messageTemplate.trim() || null,
             ask: ask.trim() || null,
-            redirect_url: redirectUrl.trim() || null,
             talking_points_coverage: talkingPointsCoverage,
             ...(edit ? {} : targetingBody),
             ...(parentCampaignId
@@ -544,13 +537,9 @@ export function CampaignForm({
             ...sharedBody,
             target_level: targetLevel,
             ...(targetLevel === 'local' && localState ? { bill_state: localState } : {}),
-            ...(extraRecipients.filter((r) => r.email.trim() && r.name.trim()).length
-              ? {
-                  extra_recipients: extraRecipients
-                    .filter((r) => r.email.trim() && r.name.trim())
-                    .map((r) => ({ name: r.name.trim(), title: r.title.trim() || undefined, email: r.email.trim() })),
-                }
-              : {}),
+            extra_recipients: extraRecipients
+              .filter((r) => r.email.trim() && r.name.trim())
+              .map((r) => ({ name: r.name.trim(), title: r.title.trim() || undefined, email: r.email.trim() })),
             ...(direction ? { direction } : {}),
             message_template: messageTemplate.trim() || null,
             ask: ask.trim() || null,
@@ -591,9 +580,9 @@ export function CampaignForm({
       trackEvent(edit ? 'campaign_edited' : 'campaign_created', { issue: issueArea });
       setSubmitted(true);
       try { localStorage.removeItem(draftKey); } catch { /* best-effort */ }
-      // Live immediately — straight to the campaign's manage page (a new
-      // action's manage route forwards to its parent's page).
-      router.push(`/campaign/${data.slug}/manage`);
+      // Live immediately. Straight to the campaign hub; a new step lands on
+      // the hub of the campaign it belongs to.
+      router.push(`/campaign/${!edit && parentSlug ? parentSlug : data.slug}/analytics`);
     } catch (err) {
       setError(err instanceof Error ? err.message : (edit ? 'Failed to save changes' : 'Failed to create campaign'));
       setIsSubmitting(false);
@@ -626,11 +615,11 @@ export function CampaignForm({
         <div className="p-4 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-700 rounded-xl space-y-3">
           <p className="text-sm text-blue-800 dark:text-blue-300">
             <span className="font-semibold">Adding a step{parentName ? ` to “${parentName}”` : ''}.</span> This
-            action only messages the officials involved in its step, and its results count toward the campaign total.
+            step only messages the officials it targets. Its results count toward the campaign total.
           </p>
           <div data-field="stageGoal">
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-              What is this action trying to achieve? <span className="text-red-500">*</span>
+              What is this step trying to achieve? <span className="text-red-500">*</span>
             </label>
             <select
               value={stageGoal}
@@ -651,7 +640,7 @@ export function CampaignForm({
             <label className="flex items-start gap-2 text-sm text-gray-700 dark:text-gray-300 cursor-pointer select-none">
               <input type="checkbox" checked={notifySupporters} onChange={(e) => setNotifySupporters(e.target.checked)} className="mt-0.5" />
               <span>
-                Email everyone who already acted on this campaign
+                Email everyone who already took part in this campaign
                 {supportersReachable > 0 ? ` (${supportersReachable.toLocaleString()} reachable)` : ''}
                 <span className="block text-xs text-gray-500 dark:text-gray-400">Skips anyone who unsubscribed. Every email carries a one-click unsubscribe.</span>
               </span>
@@ -716,7 +705,7 @@ export function CampaignForm({
                 )}
               </select>
               <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                Messages for this action only go to members of this committee. Participants whose reps aren&apos;t on it
+                Messages for this step only go to members of this committee. Participants whose reps aren&apos;t on it
                 will be shown other ways to help.
               </p>
               <FieldError field="targetCommittee" />
@@ -898,7 +887,7 @@ export function CampaignForm({
       )}
 
       {/* An address the organization supplies, for a body we cannot look up. */}
-      {campaignType === 'advocacy' && (
+      {campaignType === 'advocacy' && edit && (
         <div>
           <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
             Also send to an inbox{' '}
@@ -1061,7 +1050,7 @@ export function CampaignForm({
                 <select
                   value={billState}
                   onChange={(e) => { setBillState(e.target.value); resetBill(); }}
-                  className="px-3 py-3 border border-gray-300 dark:border-gray-600 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-600 bg-surface dark:bg-gray-700 text-gray-900 dark:text-white"
+                  className="shrink-0 px-3 py-3 border border-gray-300 dark:border-gray-600 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-600 bg-surface dark:bg-gray-700 text-gray-900 dark:text-white"
                 >
                   <option value="">State…</option>
                   {US_STATES.map((s) => (
@@ -1075,9 +1064,9 @@ export function CampaignForm({
                 onChange={(e) => { setBillQuery(e.target.value); resetBill(); }}
                 onBlur={resolveBill}
                 placeholder={billLevel === 'federal' ? 'e.g., H.R. 22 or a congress.gov link' : 'e.g., AB 1234'}
-                className="flex-1 px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-600 bg-surface dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500"
+                className="min-w-0 flex-1 px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-600 bg-surface dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500"
               />
-              <Button type="button" variant="secondary" onClick={resolveBill} isLoading={billStatus === 'resolving'}>
+              <Button type="button" variant="secondary" className="shrink-0" onClick={resolveBill} isLoading={billStatus === 'resolving'}>
                 Look up
               </Button>
             </div>
@@ -1149,46 +1138,12 @@ export function CampaignForm({
 
       {/* Message Template (optional) */}
       <div>
-        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-          {parentCampaignId ? 'Talking points for this step' : 'Talking points'}{' '}
-          <span className="text-gray-400 dark:text-gray-500 font-normal">(optional)</span>
-        </label>
-        {parentCampaignId && (
-          <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">
-            Each action can carry its own talking points. Cite the hearing date on a committee action, the committee
-            vote on a floor action. Leave blank to reuse the parent campaign&apos;s points.
-          </p>
-        )}
-        {/* The format rule goes ABOVE the box. It used to sit underneath, so
-            the instruction arrived after the guessing. The placeholder is a
-            worked example for the same reason: the old one said "talking
-            points or a template", which left it unclear whether to write a
-            list or a letter. It is a list. */}
-        <div className="mb-6">
-          <label htmlFor="campaign-redirect" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-            Send supporters to your own page afterwards <span className="text-gray-400 dark:text-gray-500 font-normal">(optional)</span>
-          </label>
-          <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">
-            Must be a page on your organization&rsquo;s own website. The link is tagged so your analytics can show the
-            visit came from this campaign.
-          </p>
-          <input
-            id="campaign-redirect"
-            type="url"
-            value={redirectUrl}
-            onChange={(e) => setRedirectUrl(e.target.value)}
-            maxLength={500}
-            placeholder="https://yourorg.org/thank-you"
-            className="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-600 focus:border-transparent bg-surface dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500"
-          />
-        </div>
-
         <div className="mb-6">
           <label htmlFor="campaign-ask" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
             The ask <span className="text-gray-400 dark:text-gray-500 font-normal">(optional)</span>
           </label>
           <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">
-            One sentence saying what you want the official to do. Leave it empty and we write it from the action you picked.
+            One sentence saying what you want the official to do. Leave it empty and we write one for you.
           </p>
           <input
             id="campaign-ask"
@@ -1206,10 +1161,21 @@ export function CampaignForm({
           )}
         </div>
 
+        <label htmlFor="campaign-talking-points" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+          {parentCampaignId ? 'Talking points for this step' : 'Talking points'}{' '}
+          <span className="text-gray-400 dark:text-gray-500 font-normal">(optional)</span>
+        </label>
+        {parentCampaignId && (
+          <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">
+            Each step can have its own talking points. On a committee step, cite the hearing date. On a floor step,
+            cite the committee vote. Leave blank to reuse the main campaign&apos;s points.
+          </p>
+        )}
         <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">
           The points you want every letter to make. Write one per line, up to {MAX_REQUIRED_POINTS}.
         </p>
         <textarea
+          id="campaign-talking-points"
           value={messageTemplate}
           onChange={(e) => setMessageTemplate(e.target.value)}
           placeholder={'Child care now costs more than rent for many families here\nProviders are closing faster than new ones open\nPlease fund the state child care assistance program'}
@@ -1221,7 +1187,7 @@ export function CampaignForm({
         </p>
         {messageTemplate.trim() && (
           <div className="mt-3">
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">How letters use these points</label>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">How letters use them</label>
             <div className="space-y-2">
               {([
                 ['all', 'Make every point', 'Each letter makes all of them, in the participant\u2019s own words and order.'],
@@ -1241,6 +1207,27 @@ export function CampaignForm({
                 You have {talkingPointCount} points. Letters that make every point stay readable at {MAX_REQUIRED_POINTS} or fewer; trim the list or switch to the ones that fit.
               </p>
             )}
+          </div>
+        )}
+
+        {edit && (
+          <div className="mt-6">
+            <label htmlFor="campaign-redirect" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+              Send supporters to your own page afterwards <span className="text-gray-400 dark:text-gray-500 font-normal">(optional)</span>
+            </label>
+            <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">
+              Must be a page on your organization&rsquo;s own website. The link is tagged so your analytics can show the
+              visit came from this campaign.
+            </p>
+            <input
+              id="campaign-redirect"
+              type="url"
+              value={redirectUrl}
+              onChange={(e) => setRedirectUrl(e.target.value)}
+              maxLength={500}
+              placeholder="https://yourorg.org/thank-you"
+              className="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-600 focus:border-transparent bg-surface dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500"
+            />
           </div>
         )}
       </div>
@@ -1408,11 +1395,11 @@ export function CampaignForm({
       )}
 
       <Button type="submit" isLoading={isSubmitting} className="w-full" size="lg">
-        {edit ? 'Save Changes' : parentCampaignId ? 'Add This Action' : 'Launch Campaign'}
+        {edit ? 'Save Changes' : parentCampaignId ? 'Add This Step' : 'Launch Campaign'}
       </Button>
       {!edit && (
         <p className="text-xs text-gray-500 dark:text-gray-400 text-center">
-          {parentCampaignId ? 'Your action goes live as soon as you add it.' : 'Your campaign goes live as soon as you launch it.'}
+          {parentCampaignId ? 'Your step goes live as soon as you add it.' : 'Your campaign goes live as soon as you launch it.'}
         </p>
       )}
     </form>

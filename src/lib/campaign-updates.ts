@@ -153,7 +153,7 @@ export function renderStageAdvanceEmail(args: {
         &ldquo;${escapeHtml(args.parentHeadline)}&rdquo;. Thank you. The campaign has a new step.</p>
         <p style="font-size:16px;font-weight:600;margin:16px 0 8px">${escapeHtml(args.stageHeadline)}</p>
         <p style="margin:20px 0">
-          <a href="${args.stageUrl}" style="background:#7C3AED;color:#fff;text-decoration:none;padding:10px 18px;border-radius:8px;font-size:15px;font-weight:600">Take the next action</a>
+          <a href="${args.stageUrl}" style="background:#7C3AED;color:#fff;text-decoration:none;padding:10px 18px;border-radius:8px;font-size:15px;font-weight:600">Take the next step</a>
         </p>
         <p style="font-size:12px;color:#777;line-height:1.5;margin-top:28px">
           You're receiving this because you participated in this campaign on My Democracy.
