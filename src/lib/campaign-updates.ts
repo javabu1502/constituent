@@ -11,6 +11,7 @@
 import { createAdminClient } from '@/lib/supabase';
 import { senderAddress } from '@/lib/resend';
 import { Resend } from 'resend';
+import { signInHref } from '@/lib/return-link';
 import { signingSecret, verifyAgainstAny, hmacHex } from '@/lib/signing-secrets';
 
 export const UPDATES_LIST = 'campaign_updates';
@@ -114,6 +115,7 @@ export async function sendStageAdvanceEmails(args: {
       stageUrl,
       firstName: name ? name.split(' ')[0] : null,
       unsubscribeUrl: unsub,
+      signInUrl: signInHref(email, 'https://www.mydemocracy.app'),
     });
     try {
       const { error } = await resend.emails.send({ from, to: email, subject, html });
@@ -144,6 +146,8 @@ export function renderStageAdvanceEmail(args: {
   /** Null in a preview, where there is no particular recipient. */
   firstName?: string | null;
   unsubscribeUrl: string;
+  /** Sign-in page with the recipient's address filled in. Omitted in a preview. */
+  signInUrl?: string;
 }): string {
   return `
       <div style="font-family:system-ui,sans-serif;max-width:560px;margin:0 auto;padding:24px;color:#111">
@@ -155,6 +159,7 @@ export function renderStageAdvanceEmail(args: {
         <p style="margin:20px 0">
           <a href="${args.stageUrl}" style="background:#7C3AED;color:#fff;text-decoration:none;padding:10px 18px;border-radius:8px;font-size:15px;font-weight:600">Read the update</a>
         </p>
+        ${args.signInUrl ? `<p style="font-size:14px;line-height:1.5">To see your letters, <a href="${escapeHtml(args.signInUrl)}">sign in</a> with this email address.</p>` : ''}
         <p style="font-size:12px;color:#777;line-height:1.5;margin-top:28px">
           You're receiving this because you wrote about this issue on My Democracy.
           <a href="${args.unsubscribeUrl}" style="color:#777">Unsubscribe from campaign updates</a>.

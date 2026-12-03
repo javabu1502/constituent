@@ -15,6 +15,7 @@ import { buildWebformQueueItem, enqueueWebformDelivery } from '@/lib/webform/que
 import { CWC_MESSAGE_STATUS, WEBFORM_MESSAGE_STATUS, setMessageDeliveryStatus } from '@/lib/cwc/message-status';
 import { isStrongerStatus } from '@/lib/delivery-status';
 import { locTopicsForIssueArea } from '@/lib/cwc/topics';
+import { normalizeEmail } from '@/lib/return-link';
 
 // The CWC enqueue path (after()) reaches congressional endpoints through the
 // undici static-IP proxy — Node runtime required.
@@ -126,7 +127,7 @@ export async function POST(request: NextRequest) {
       .from('messages')
       .insert({
         advocate_name: body.advocate_name,
-        advocate_email: body.advocate_email || null,
+        advocate_email: normalizeEmail(body.advocate_email) || null,
         advocate_city: body.advocate_city,
         advocate_state: body.advocate_state,
         advocate_district: body.advocate_district || null,
@@ -300,7 +301,7 @@ export async function POST(request: NextRequest) {
     // Bounded by a week, matching the legislator cooldown: the same person
     // writing to the same office about the same thing a month later is a
     // second message and should look like one.
-    const sameSender = (body.advocate_email || '').trim().toLowerCase();
+    const sameSender = normalizeEmail(body.advocate_email);
     const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
     type ExistingRow = { id: string; delivery_status: string | null };
     let existing: ExistingRow | null = null;
@@ -312,7 +313,7 @@ export async function POST(request: NextRequest) {
         let q = supabase
           .from('messages')
           .select('id, delivery_status')
-          .eq('advocate_email', body.advocate_email)
+          .eq('advocate_email', sameSender)
           .eq('legislator_id', body.legislator_id)
           .gte('created_at', weekAgo)
           .order('created_at', { ascending: false })
@@ -341,7 +342,7 @@ export async function POST(request: NextRequest) {
       ? { data: { id: messageRowId }, error: null }
       : await supabase.from('messages').insert({
       advocate_name: body.advocate_name,
-      advocate_email: body.advocate_email || null,
+      advocate_email: normalizeEmail(body.advocate_email) || null,
       advocate_city: body.advocate_city,
       advocate_state: body.advocate_state,
       advocate_district: body.advocate_district || null,

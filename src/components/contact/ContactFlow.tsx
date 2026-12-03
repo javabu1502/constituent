@@ -3,6 +3,7 @@
 import { useReducer, useCallback, useEffect, useRef, useState, useMemo } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
+import { ReturnLine } from '@/components/auth/ReturnLine';
 import { createClient } from '@/lib/supabase/client';
 import type { Official, Address } from '@/lib/types';
 import { AddressStep } from './AddressStep';
@@ -93,6 +94,7 @@ type ContactAction =
   | { type: 'SUGGEST_TONE'; payload: 'professional' | 'personal' | 'passionate' }
   | { type: 'SET_INTERVIEW'; payload: { role: 'user' | 'assistant'; content: string }[] | null }
   | { type: 'SET_USER_NAME'; payload: string }
+  | { type: 'PREFILL_USER_NAME'; payload: string }
   | { type: 'SET_USER_PREFIX'; payload: string }
   | { type: 'SET_USER_EMAIL'; payload: string }
   | { type: 'SET_ISSUE'; payload: { issue: string; category: string } }
@@ -171,6 +173,9 @@ function contactReducer(state: ContactState, action: ContactAction): ContactStat
       return { ...state, interviewTranscript: action.payload };
     case 'SET_USER_NAME':
       return { ...state, userName: action.payload };
+    case 'PREFILL_USER_NAME':
+      // Only fills an empty box, so nothing the person typed is replaced.
+      return state.userName.trim() ? state : { ...state, userName: action.payload };
     case 'SET_USER_PREFIX':
       return { ...state, userPrefix: action.payload };
     case 'SET_USER_EMAIL':
@@ -407,6 +412,15 @@ export function ContactFlow() {
       // Pre-fill topic fields from deep-link
       applyTopicDeepLink();
 
+      // Details from their most recent letter, only for a signed-in session.
+      // Fills an empty name; the person can still change it.
+      fetch('/api/me/letter-details')
+        .then((res) => (res.ok ? res.json() : null))
+        .then((d: { name?: string | null } | null) => {
+          if (d?.name) dispatch({ type: 'PREFILL_USER_NAME', payload: d.name });
+        })
+        .catch(() => {});
+
       // Try to load profile for address skip
       fetch('/api/profile')
         .then((res) => (res.ok ? res.json() : null))
@@ -546,19 +560,7 @@ export function ContactFlow() {
             >
               Write Another Letter
             </button>
-            {isAuthenticated === false && (
-              <div className="mt-4 p-4 bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-xl">
-                <p className="text-sm text-gray-700 dark:text-gray-300 mb-2">
-                  A free account keeps a copy of your letters.
-                </p>
-                <Link
-                  href="/signup"
-                  className="block w-full py-2.5 text-center border-2 border-purple-600 text-purple-600 dark:text-purple-400 dark:border-purple-400 hover:bg-purple-50 dark:hover:bg-purple-900/30 rounded-lg text-sm font-medium transition-colors"
-                >
-                  Create a Free Account
-                </Link>
-              </div>
-            )}
+            <ReturnLine signedIn={isAuthenticated} email={state.userEmail} className="mt-4 text-sm text-gray-600 dark:text-gray-300" />
           </div>
         </div>
       </div>

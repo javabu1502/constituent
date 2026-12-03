@@ -2,6 +2,7 @@ import { deliveryStatusInfo } from '@/lib/delivery-status';
 import { resolveBillPositions } from '@/lib/card-bill-position';
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { claimLettersForEmail } from '@/lib/my-letters';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase';
@@ -60,13 +61,7 @@ export default async function DashboardPage() {
   // ownership becomes an explicit user_id instead of live email matching
   // (audit: the OR-match ran on every load and never converged), and claimed
   // messages become eligible for the owner-scoped follow-up flow.
-  if (user.email) {
-    await admin
-      .from('messages')
-      .update({ user_id: user.id })
-      .is('user_id', null)
-      .eq('advocate_email', user.email);
-  }
+  await claimLettersForEmail(admin, user.id, user.email);
 
   // Which organization is this person acting for? Their own account when they
   // are not on a team, which is every constituent and every org that has not
