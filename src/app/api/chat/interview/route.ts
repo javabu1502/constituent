@@ -1,5 +1,9 @@
-import { callClaudeStreamFast } from '@/lib/claude-stream';
-import { planInterviewReply } from '@/lib/interview-system-prompt';
+import { callClaudeStreamFast, fixedTextStream } from '@/lib/claude-stream';
+import { assessContactNeeds } from '@/lib/campaign-guide-needs';
+import { campaignGuideProgress } from '@/lib/campaign-interview-prompt';
+import { guardedContactQuestion } from '@/lib/contact-guide-reply';
+import { looksSpanish } from '@/lib/interview-handoff';
+import { INTERVIEW_HANDOFF_PREFILL, interviewTurnDirective, planInterviewReply } from '@/lib/interview-system-prompt';
 import { chatRequestSchema, parseBody } from '@/lib/schemas';
 import { chatLimiter, getClientIp } from '@/lib/rate-limit';
 import { verifyTurnstile } from '@/lib/turnstile';
@@ -53,26 +57,59 @@ export async function POST(request: Request) {
     return new Response('Last message must be from user', { status: 400 });
   }
 
-  // The turn budget is counted here, not judged by the model: at most two
+  // The turn budget is counted here, not judged by the model: at most three
   // follow-up questions after the person's first message. On the turn after
-  // that the reply is seeded with the start of the hand-off block, so it can
+  // that (or when the decision says so) the reply is seeded with the start of the hand-off block, so it can
   // only be the hand-off. A written budget alone was ignored in live tests.
   //
   // No bill research is added to the prompt. The lookup returned the same
   // five recent bills whatever the topic, and the guide presented them as
   // related (live test, 2026-12-02). The guide now mentions no bill the
   // person did not bring up.
-  const { systemPrompt, prefill } = planInterviewReply(messages);
+  // The decision (hand off, or which question) is made here from the
+  // transcript and one cheap yes/no check on the person's own words.
+  const ownTurns = messages.filter((m) => m.role === 'user').map((m) => m.content);
+  const progress = campaignGuideProgress(messages);
+  const needs = progress.words > 0 ? await assessContactNeeds(ownTurns) : null;
+  const { systemPrompt, prefill, decision } = planInterviewReply(messages, needs);
+  const headers = {
+    'Content-Type': 'text/plain; charset=utf-8',
+    'Cache-Control': 'no-cache',
+  };
 
   try {
-    const stream = callClaudeStreamFast(systemPrompt, messages, 600, prefill);
-
-    return new Response(stream, {
-      headers: {
-        'Content-Type': 'text/plain; charset=utf-8',
-        'Cache-Control': 'no-cache',
-      },
+    if (decision.mode === 'handoff') {
+      return new Response(callClaudeStreamFast(systemPrompt, messages, 600, prefill), { headers });
+    }
+    const language: 'en' | 'es' = looksSpanish(ownTurns.join(' ')) ? 'es' : 'en';
+    const readAll = async (stream: ReadableStream<Uint8Array>) => {
+      const reader = stream.getReader();
+      const decoder = new TextDecoder();
+      let out = '';
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        out += decoder.decode(value, { stream: true });
+      }
+      return out;
+    };
+    const earlier = messages.slice(1).filter((m) => m.role === 'assistant').map((m) => m.content);
+    const reply = await guardedContactQuestion({
+      missing: decision.missing ?? 'unknown',
+      language,
+      earlier,
+      call: (extra) => readAll(callClaudeStreamFast(extra ? `${systemPrompt}\n\n## CORRECTION\n${extra}` : systemPrompt, messages as { role: 'user' | 'assistant'; content: string }[], 300)),
     });
+    // Still repeating itself: hand off instead of asking a third way.
+    if (reply === null && progress.words === 0) {
+      // Nothing to hand over yet: say what is needed rather than send an empty block.
+      const need = language === 'es' ? 'Necesito saber sobre qué tema escribir. Con unas pocas palabras basta.' : 'I need to know which issue to write about. A few words is enough.';
+      return new Response(fixedTextStream(need), { headers });
+    }
+    if (reply === null) {
+      return new Response(callClaudeStreamFast(systemPrompt.replace(/## THIS REPLY[\s\S]*$/, `## THIS REPLY\n${interviewTurnDirective(1, { mode: 'handoff', missing: null, reason: 'declined' })}`), messages, 600, INTERVIEW_HANDOFF_PREFILL), { headers });
+    }
+    return new Response(fixedTextStream(reply), { headers });
   } catch (err) {
     console.error('Interview chat API error:', err);
     return new Response('Something went wrong', { status: 500 });

@@ -45,3 +45,33 @@ export async function assessGuideNeeds(
     return null;
   }
 }
+
+/** What the /contact guide needs before it hands off. */
+export interface ContactNeeds {
+  /** The issue, specific enough to route: what about it, not just "housing". */
+  issue: boolean;
+  /** What they want their officials to do. */
+  ask: boolean;
+  /** Their own reason or experience, with something concrete. */
+  personal: boolean;
+}
+
+const CONTACT_SYSTEM = `You check what a person has already said, in their own words, to a guide who helps them write to their elected officials. Answer three yes/no questions about the PERSON'S lines only. Never count what a guide asked.
+
+- issue: did they name a specific issue, meaning what about the topic concerns them, not only a broad word like "housing" or "healthcare"? "rent is too high" counts. "housing" alone does not.
+- ask: did they say what they want their officials to do, however generally, with a direction (support, oppose, pass, stop, fund, fix, protect, cap)? A complaint with no direction ("I am worried about Medicaid") does not.
+- personal: did they give their own reason or experience with something concrete: their rent, their family, their job, something that happened to them? A wish for a law alone does not.
+
+Reply with JSON only: {"issue": true|false, "ask": true|false, "personal": true|false}`;
+
+/** The three flags for /contact, or null when the check fails. */
+export async function assessContactNeeds(ownTurns: string[], call: NeedsCaller = defaultCaller): Promise<ContactNeeds | null> {
+  try {
+    const user = `Their lines:\n${ownTurns.map((t) => `- ${t.slice(0, 1500)}`).join('\n')}`;
+    const out = extractJSON(await call(CONTACT_SYSTEM, user, AbortSignal.timeout(TIMEOUT_MS))) as Partial<ContactNeeds> | null;
+    if (!out || typeof out.issue !== 'boolean' || typeof out.ask !== 'boolean' || typeof out.personal !== 'boolean') return null;
+    return { issue: out.issue, ask: out.ask, personal: out.personal };
+  } catch {
+    return null;
+  }
+}

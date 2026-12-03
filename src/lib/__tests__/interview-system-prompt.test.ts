@@ -4,10 +4,13 @@ import {
   interviewIsFinalTurn,
   interviewTurnDirective,
   planInterviewReply,
+  interviewDecision,
   INTERVIEW_HANDOFF_PREFILL,
   INTERVIEW_MAX_FOLLOW_UPS,
 } from '../interview-system-prompt';
 import { tryParseInterviewResult } from '../interview-handoff';
+import { guardedContactQuestion } from '../contact-guide-reply';
+import { assessContactNeeds } from '../campaign-guide-needs';
 
 /**
  * The /contact interview asks at most two follow-up questions after the
@@ -26,32 +29,16 @@ const convo = (...userTurns: string[]) => {
   return out;
 };
 
+const ALL = { issue: true, ask: true, personal: true };
+const NO_REASON = { issue: true, ask: true, personal: false };
+const ISSUE_ONLY = { issue: true, ask: false, personal: false };
+const LONG = 'My rent went up 300 dollars in January and I work two jobs already, my kids share a room and I have started skipping my own meals so they can eat. I want my representatives to cap how much a landlord can raise rent in one year, because families like mine are one bad month from losing the apartment.';
+
 describe('the turn budget', () => {
-  it('is two follow-up questions', () => {
-    expect(INTERVIEW_MAX_FOLLOW_UPS).toBe(2);
-  });
-
-  it('lets the first two replies be questions and no more', () => {
-    expect(interviewIsFinalTurn(1)).toBe(false);
-    expect(interviewIsFinalTurn(2)).toBe(false);
-    expect(interviewIsFinalTurn(3)).toBe(true);
-    expect(interviewIsFinalTurn(12)).toBe(true);
-  });
-
-  it('sends a first message with everything in it straight to the hand-off', () => {
-    const d = interviewTurnDirective(1);
-    expect(d).toMatch(/you have all three\. Ask nothing\. Your entire reply is the hand-off JSON block/);
-    expect(d).toMatch(/at most 2 questions/);
-  });
-
-  it('spends the remaining question on what is missing, then stops', () => {
-    const d = interviewTurnDirective(2);
-    expect(d).toMatch(/1 question left/);
-    expect(d).toMatch(/whatever they answered is final/);
-  });
-
-  it('asks nothing once the budget is spent', () => {
-    for (const n of [3, 4, 30]) expect(interviewTurnDirective(n)).toMatch(/no questions left\. Ask nothing/);
+  it('is three follow-up questions', () => {
+    expect(INTERVIEW_MAX_FOLLOW_UPS).toBe(3);
+    expect(interviewIsFinalTurn(3)).toBe(false);
+    expect(interviewIsFinalTurn(4)).toBe(true);
   });
 
   it('treats a zero or negative count as the first turn', () => {
@@ -59,20 +46,77 @@ describe('the turn budget', () => {
   });
 });
 
+describe('interviewDecision', () => {
+  it('never hands off a one-liner: asks for the ask', () => {
+    const d = interviewDecision(convo('rent is too high'), ISSUE_ONLY);
+    expect(d).toMatchObject({ mode: 'ask', missing: 'ask' });
+  });
+  it('asks for the personal reason when issue and ask are in hand', () => {
+    expect(interviewDecision(convo('I want rent increases capped'), NO_REASON)).toMatchObject({ mode: 'ask', missing: 'personal' });
+  });
+  it('asks for one detail when the reason is in hand but words are few', () => {
+    expect(interviewDecision(convo('Cap rent increases, my rent went up a lot'), ALL)).toMatchObject({ mode: 'ask', missing: 'detail' });
+  });
+  it('hands off a long first message that has everything', () => {
+    expect(interviewDecision(convo(LONG), ALL)).toMatchObject({ mode: 'handoff', reason: 'complete' });
+  });
+  it('hands off on "just write it" when issue and ask are in hand', () => {
+    expect(interviewDecision(convo('Cap rent increases', 'just write it'), { ...NO_REASON })).toMatchObject({ mode: 'handoff', reason: 'declined' });
+  });
+  it('still asks for a missing ask after "just write it", once', () => {
+    expect(interviewDecision(convo('rent is too high', 'just write it'), ISSUE_ONLY)).toMatchObject({ mode: 'ask', missing: 'ask' });
+    expect(interviewDecision(convo('rent is too high', 'just write it', 'ok something about rent'), ISSUE_ONLY).mode).toBe('handoff');
+  });
+  it('respects a decline of the personal question at once', () => {
+    expect(interviewDecision(convo('Cap rent increases', 'I’d rather not say'), NO_REASON)).toMatchObject({ mode: 'handoff', reason: 'declined' });
+  });
+  it('never re-asks the ask after it was declined', () => {
+    expect(interviewDecision(convo('rent is too high', 'rather not say'), ISSUE_ONLY).mode).toBe('handoff');
+  });
+  it('ends the questions after two declines', () => {
+    expect(interviewDecision(convo('rent is too high', 'rather not say', 'skip'), ISSUE_ONLY)).toMatchObject({ mode: 'handoff', reason: 'declines' });
+  });
+  it('hands off when the budget is spent, however little was said', () => {
+    expect(interviewDecision(convo('a', 'b', 'c', 'd'), ISSUE_ONLY)).toMatchObject({ mode: 'handoff', reason: 'budget' });
+  });
+  it('falls back to words when the check is unavailable', () => {
+    expect(interviewDecision(convo('rent is too high'), null)).toMatchObject({ mode: 'ask', missing: 'unknown' });
+    expect(interviewDecision(convo(LONG), null).mode).toBe('handoff');
+    expect(interviewDecision(convo('just write it'), null)).toMatchObject({ mode: 'ask', missing: 'issue' });
+  });
+  it('treats a change request after a hand-off as a hand-off', () => {
+    const msgs = [GREETING, { role: 'user', content: 'x' }, { role: 'assistant', content: '```json\n{"ready": true}\n```' }, { role: 'user', content: 'say statewide' }];
+    expect(interviewDecision(msgs, ISSUE_ONLY)).toMatchObject({ mode: 'handoff', reason: 'revising' });
+  });
+});
+
+describe('the reply directive', () => {
+  it('names what is missing and keeps the limits', () => {
+    const d = interviewTurnDirective(1, { mode: 'ask', missing: 'ask', reason: 'asking' });
+    expect(d).toMatch(/3 questions left/);
+    expect(d).toMatch(/never ask which level of government/);
+    expect(d).toMatch(/no choices/);
+  });
+  it('is the hand-off block when deciding to hand off', () => {
+    expect(interviewTurnDirective(2, { mode: 'handoff', missing: null, reason: 'complete' })).toMatch(/entire reply is the hand-off JSON block/);
+    expect(interviewTurnDirective(9)).toMatch(/no questions left/);
+  });
+});
+
 describe('planInterviewReply', () => {
-  it('counts only the person and leaves the first two replies to the model', () => {
-    for (const turns of [['rent'], ['rent', 'cap it']]) {
-      const plan = planInterviewReply(convo(...turns));
-      expect(plan.userTurns).toBe(turns.length);
-      expect(plan.prefill).toBeUndefined();
-      expect(plan.systemPrompt).toContain(interviewTurnDirective(turns.length));
-    }
+  it('leaves a question to the model and counts only the person', () => {
+    const plan = planInterviewReply(convo('rent is too high'), ISSUE_ONLY);
+    expect(plan.userTurns).toBe(1);
+    expect(plan.prefill).toBeUndefined();
+    expect(plan.systemPrompt).toContain(interviewTurnDirective(1, plan.decision));
   });
 
-  it('forces the hand-off on the third turn by seeding the reply', () => {
-    const plan = planInterviewReply(convo('rent', 'cap it', 'skip'));
+  it('forces the hand-off by seeding the reply when the decision is to hand off', () => {
+    const plan = planInterviewReply(convo(LONG), ALL);
     expect(plan.prefill).toBe(INTERVIEW_HANDOFF_PREFILL);
-    expect(plan.systemPrompt).toMatch(/no questions left/);
+    const spent = planInterviewReply(convo('a', 'b', 'c', 'd'), null);
+    expect(spent.prefill).toBe(INTERVIEW_HANDOFF_PREFILL);
+    expect(spent.systemPrompt).toMatch(/Ask nothing/);
   });
 
   it('seeds a reply the production parser accepts once the model finishes it', () => {
@@ -88,7 +132,7 @@ describe('planInterviewReply', () => {
       { role: 'assistant', content: 'Tell me what to change.' },
       { role: 'user', content: 'say statewide' },
     ];
-    const plan = planInterviewReply(msgs);
+    const plan = planInterviewReply(msgs, ISSUE_ONLY);
     expect(plan.userTurns).toBe(2);
     expect(plan.prefill).toBe(INTERVIEW_HANDOFF_PREFILL);
     expect(plan.systemPrompt).toMatch(/want something changed/);
@@ -110,7 +154,8 @@ describe('the prompt', () => {
 
   it('makes the personal question skippable with no pushback', () => {
     expect(p).toMatch(/You can skip this/);
-    expect(p).toMatch(/Do not comment on their choice and do not ask again/);
+    expect(p).toMatch(/Accept it at once, do not comment on their choice and never ask for that piece again/);
+    expect(p).toMatch(/Two declines end the questions/);
     expect(p).not.toMatch(/one concrete instance/);
   });
 
@@ -137,5 +182,32 @@ describe('the prompt', () => {
     expect(p).not.toMatch(/land harder|powerful on its own|Be warm/);
     expect(p).not.toMatch(/[—–]/);
     expect(p).not.toMatch(/\*\*/);
+  });
+});
+
+describe('guardedContactQuestion', () => {
+  const base = { missing: 'ask' as const, language: 'en' as const, earlier: [] as string[] };
+  it('passes a question through and strips a filler opener', async () => {
+    expect(await guardedContactQuestion({ ...base, call: async () => 'I understand. What do you want your officials to do about rent?' })).toBe('What do you want your officials to do about rent?');
+  });
+  it('refuses a hand-off block where a question is due, then falls back', async () => {
+    let i = 0;
+    const out = await guardedContactQuestion({ ...base, call: async () => { i++; return '```json\n{"ready": true}\n```'; } });
+    expect(i).toBe(2);
+    expect(out).toBe('What do you want your officials to do about this?');
+    expect(await guardedContactQuestion({ ...base, language: 'es', missing: 'personal', call: async () => '{"ready": true}' })).toMatch(/^¿Hay algo/);
+  });
+  it('retries a near-repeat', async () => {
+    const earlier = ['What do you want your officials to do about rent increases?'];
+    const replies = ['What do you want your officials to do about rent increases here?', 'Is there anything about how this affects you that you want in the letter? You can skip this.'];
+    let i = 0;
+    expect(await guardedContactQuestion({ ...base, earlier, call: async () => replies[i++] })).toMatch(/^Is there anything/);
+  });
+});
+
+describe('assessContactNeeds', () => {
+  it('parses three flags and returns null on failure', async () => {
+    expect(await assessContactNeeds(['rent is too high'], async () => '{"issue":true,"ask":false,"personal":false}')).toEqual({ issue: true, ask: false, personal: false });
+    expect(await assessContactNeeds(['x'], async () => 'nope')).toBeNull();
   });
 });
