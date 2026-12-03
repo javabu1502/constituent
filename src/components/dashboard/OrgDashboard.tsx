@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { counted } from '@/lib/plural';
 import { stageOrder } from '@/lib/stages';
 import { CampaignCard, type CampaignRow, type CardBillPosition } from '@/components/dashboard/CampaignCard';
 
@@ -189,7 +190,7 @@ export function OrgDashboard({
           <p className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white mt-1">{headlineCount.toLocaleString()}</p>
           <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
             {peopleKnown
-              ? `Each person counted once across every campaign. ${portfolio.messages.toLocaleString()} letters sent.`
+              ? `Each person counted once across every campaign. ${counted(portfolio.messages, 'letter')} sent.`
               : 'This is an estimate. Reload the page to see the exact count.'}
           </p>
         </div>

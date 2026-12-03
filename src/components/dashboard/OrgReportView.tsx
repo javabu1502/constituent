@@ -5,6 +5,7 @@ import { outcomeLabel } from '@/lib/campaign-phase';
 import Link from 'next/link';
 import { createAdminClient } from '@/lib/supabase';
 import { PrintReportButton } from '@/components/campaign/PrintReportButton';
+import { counted } from '@/lib/plural';
 import { HowWeCount } from '@/components/campaign/HowWeCount';
 import { ReportPeriodControl } from '@/components/campaign/ReportPeriodControl';
 import { ALL_TIME, createdLine, filterByPeriod, formatReportDay, isAllTime, pacificDay, periodLine, type ReportPeriod } from '@/lib/report-period';
@@ -217,11 +218,11 @@ export async function OrgReportView({
             <Stat
               label="Letters sent"
               value={portfolio.messages.toLocaleString()}
-              sub={[`${portfolio.officials.toLocaleString()} officials written to.`, lettersBreakdownLine(portfolio)].filter(Boolean).join(' ')}
+              sub={[`${counted(portfolio.officials, 'official')} written to.`, lettersBreakdownLine(portfolio)].filter(Boolean).join(' ')}
             />
-            <Stat label="Meetings and conversations recorded" value={totalMeetings.toLocaleString()} sub={totalHours > 0 ? `${totalHours.toLocaleString()} hours recorded` : undefined} />
+            <Stat label="Meetings and conversations recorded" value={totalMeetings.toLocaleString()} sub={totalHours > 0 ? `${counted(totalHours, 'hour')} recorded` : undefined} />
             <Stat label="Yes and leaning-yes positions recorded" value={supportiveRelationships.toLocaleString()} sub={`${whip.yes} yes · ${whip.leaning_yes} leaning yes, across all bills. One official can be counted on several bills. These are the organization's own notes.`} />
-            <Stat label="Supporting organizations listed" value={supporterOrgs.toLocaleString()} sub={`${opponentOrgs} opposing organizations listed. An organization listed on several campaigns is counted each time.`} />
+            <Stat label="Supporting organizations listed" value={supporterOrgs.toLocaleString()} sub={`${counted(opponentOrgs, 'opposing organization')} listed. An organization listed on several campaigns is counted each time.`} />
           </div>
         </section>
         )}
@@ -272,7 +273,7 @@ export async function OrgReportView({
                         disagreed in the same block of the same page: one
                         campaign read 3 against 1 real story, because the
                         counter was bumped before the insert was confirmed. */}
-                    {(storiesByCampaign.get(c.id as string) ?? 0).toLocaleString()} stories collected
+                    {counted(storiesByCampaign.get(c.id as string) ?? 0, 'story', 'stories')} collected
                   </span>
                 </div>
               ))}
@@ -293,9 +294,9 @@ export async function OrgReportView({
                     <span className="font-medium">{titleWithBill(c.bill_ref as string | null, String(c.headline))}</span>
                   </span>
                   <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500 dark:text-gray-400 md:shrink-0 md:flex-nowrap">
-                    <span>{counts.initiative(c.id as string).participants.toLocaleString()} people took part</span>
-                    <span>{counts.initiative(c.id as string).messages.toLocaleString()} letters sent</span>
-                    <span>{(meetingsByTop.get(c.id as string) ?? 0).toLocaleString()} meetings and conversations</span>
+                    <span>{counted(counts.initiative(c.id as string).participants, 'person', 'people')} took part</span>
+                    <span>{counted(counts.initiative(c.id as string).messages, 'letter')} sent</span>
+                    <span>{counted(meetingsByTop.get(c.id as string) ?? 0, 'meeting')} and {(meetingsByTop.get(c.id as string) ?? 0) === 1 ? 'conversation' : 'conversations'}</span>
                     <span className={`px-2 py-0.5 rounded-full font-semibold ${
                       met === null
                         ? 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300'
