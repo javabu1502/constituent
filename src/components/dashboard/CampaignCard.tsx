@@ -31,17 +31,22 @@ export function CampaignCard({
   stages,
   isDemo = false,
   bill,
+  sentMessages = null,
 }: {
   campaign: CampaignRow;
   stages: CampaignRow[];
   isDemo?: boolean;
   bill?: CardBillPosition | null;
+  /** Messages sent across the campaign and its steps, from campaign-counts. */
+  sentMessages?: number | null;
 }) {
   const closed = isCampaignClosed(campaign.status as string | null);
   const isStory = campaign.campaign_type === 'storytelling';
-  // A parent's action_count IS the initiative total (stages included) — never
-  // add stage counts on top of it.
-  const count = isStory ? Number(campaign.story_count) : Number(campaign.action_count);
+  // Messages sent across the campaign and its steps, counted from the rows
+  // the way every other screen counts them. `action_count` is an engagement
+  // counter, not a message count, and is only the fallback when the count
+  // could not be taken.
+  const count = isStory ? Number(campaign.story_count) : sentMessages ?? Number(campaign.action_count);
   const slug = String(campaign.slug);
 
   const billRef = typeof campaign.bill_ref === 'string' ? campaign.bill_ref.trim() : '';

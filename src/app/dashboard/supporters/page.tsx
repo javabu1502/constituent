@@ -24,7 +24,12 @@ export const metadata: Metadata = { title: 'Your supporters | My Democracy', rob
  *
  * The handle is created here, on first visit, from the organization's name.
  */
-export default async function DashboardSupportersPage() {
+export default async function DashboardSupportersPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ page?: string }>;
+}) {
+  const { page: pageParam } = await searchParams;
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect('/login');
@@ -86,15 +91,15 @@ export default async function DashboardSupportersPage() {
         <SupporterMap slug={slug} />
       </section>
 
-      <section className="mb-14">
+      <section id="everyone" className="mb-14 scroll-mt-24">
         <div className="flex flex-wrap items-end justify-between gap-3 border-t border-gray-900 dark:border-gray-600 pt-6 mb-3">
-          <h2 className="label">Everyone, by name</h2>
+          <h2 className="label">Supporters you can email, by name</h2>
           {rollup.supporters.length > 0 && (
             <a
               href="/api/org/supporters/export"
               className="text-sm font-medium text-purple-700 dark:text-purple-300 hover:underline"
             >
-              Download all {rollup.supporters.length.toLocaleString()} as CSV
+              Download all {rollup.supporters.length.toLocaleString()} supporters with an email as CSV
             </a>
           )}
         </div>
@@ -102,6 +107,7 @@ export default async function DashboardSupportersPage() {
           supporters={rollup.supporters}
           anonymousActions={rollup.anonymousActions}
           anonymousStories={rollup.anonymousStories}
+          page={Number(pageParam) || 1}
         />
       </section>
 

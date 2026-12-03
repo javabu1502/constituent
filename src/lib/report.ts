@@ -12,6 +12,7 @@ import { US_STATES } from '@/lib/constants';
 import { createAdminClient } from '@/lib/supabase';
 import { getCachedInsights, type CampaignInsights } from '@/lib/insights';
 import { stageOrder } from '@/lib/stages';
+import { distinctPeople, getCountsIndex, isMessageSent } from '@/lib/campaign-counts';
 import { emptyWhipTally, type WhipPosition } from '@/lib/whip';
 
 export interface ReportOfficial {
@@ -122,6 +123,7 @@ type MessageRow = {
 type ActionRow = {
   participant_city: string | null;
   participant_state: string | null;
+  participant_email?: string | null;
   messages_sent: number | null;
   created_at: string;
 };
@@ -144,6 +146,8 @@ export interface ReportSourceRows {
   stories: StoryRow[] | null; // null = not a storytelling campaign
   socialPosts: SocialPostRow[];
   insights: CampaignInsights | null;
+  /** Exact counts from campaign-counts: messages sent, distinct people. */
+  counts?: { participants: number; messages: number } | null;
   /** Pre-counted child stages in journey order; null = not a parent. */
   stages: { slug: string; headline: string; goal: string; constituents: number; messages: number }[] | null;
   /** Org-side effort (notes + whip), pre-counted by the fetch layer. */
@@ -242,9 +246,12 @@ export function assembleCampaignReport(campaign: CampaignRow, rows: ReportSource
   }
   const weekOverWeekPct = prevWeek > 0 ? Math.round(((thisWeek - prevWeek) / prevWeek) * 100) : null;
 
-  const totalMessages = msgs.length;
+  // Exact counts from the shared module when the fetch layer supplies them;
+  // otherwise derived from the rows with the same definitions (messages sent,
+  // people counted once), which is what tests exercise.
+  const totalMessages = rows.counts?.messages ?? msgs.filter((m) => isMessageSent((m as { delivery_status?: string | null }).delivery_status)).length;
   const deliveryTally = tallyDelivery(msgs.map((m) => (m as { delivery_status?: string | null }).delivery_status));
-  const totalActions = acts.length || totalMessages;
+  const totalActions = rows.counts?.participants ?? (acts.length ? distinctPeople(acts.map((a) => a.participant_email)) : totalMessages);
 
   // Stance: only meaningful when both sides exist (neutral official weigh-ins).
   const support = Number(campaign.support_count) || 0;
@@ -421,7 +428,7 @@ export async function buildCampaignReport(campaign: CampaignRow, nowMs: number):
       .limit(5000),
     admin
       .from('campaign_actions')
-      .select('participant_city, participant_state, messages_sent, created_at')
+      .select('participant_city, participant_state, participant_email, messages_sent, created_at')
       .in('campaign_id', campaignIds)
       .limit(5000),
     isStorytelling
@@ -436,26 +443,28 @@ export async function buildCampaignReport(campaign: CampaignRow, nowMs: number):
     getCachedInsights(campaign.id, isStorytelling ? 'stories' : 'messages'),
   ]);
 
+  // Exact counts, from the module every screen shares.
+  const index = await getCountsIndex(
+    admin,
+    [{ id: campaign.id as string }, ...(children ?? []).map((c) => ({ id: c.id as string, parent_campaign_id: campaign.id as string }))],
+  );
+  const initiative = index ? index.initiative(campaign.id as string) : null;
+
   // Stage roll-up (parent campaigns only): each child stage with its reach,
   // in legislative-journey order.
   let stages: ReportSourceRows['stages'] = null;
   if (children && children.length > 0) {
-    const counted = await Promise.all(
-      children.map(async (c) => {
-        const [{ count: constituents }, { count: msgCount }] = await Promise.all([
-          admin.from('campaign_actions').select('id', { count: 'exact', head: true }).eq('campaign_id', c.id),
-          admin.from('messages').select('id', { count: 'exact', head: true }).eq('campaign_id', c.id),
-        ]);
-        return {
-          slug: c.slug as string,
-          headline: c.headline as string,
-          goal: (c.stage_goal as string) || 'custom',
-          constituents: constituents ?? 0,
-          messages: msgCount ?? 0,
-          created_at: c.created_at as string,
-        };
-      })
-    );
+    const counted = (children ?? []).map((c) => {
+      const own = index?.own(c.id as string) ?? { participants: 0, messages: 0 };
+      return {
+        slug: c.slug as string,
+        headline: c.headline as string,
+        goal: (c.stage_goal as string) || 'custom',
+        constituents: own.participants,
+        messages: own.messages,
+        created_at: c.created_at as string,
+      };
+    });
     stages = counted
       .sort((a, b) => stageOrder(a.goal) - stageOrder(b.goal) || a.created_at.localeCompare(b.created_at))
       .map(({ slug, headline, goal, constituents, messages: m }) => ({ slug, headline, goal, constituents, messages: m }));
@@ -494,6 +503,7 @@ export async function buildCampaignReport(campaign: CampaignRow, nowMs: number):
       socialPosts: (socialPosts ?? []) as SocialPostRow[],
       insights: insightsRes?.insights ?? null,
       stages,
+      counts: initiative,
       orgEffort,
       coalition,
     },

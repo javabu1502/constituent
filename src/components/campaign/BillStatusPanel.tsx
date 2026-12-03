@@ -3,6 +3,7 @@ import { fetchBillStatus } from '@/lib/bill-status';
 import { STAGE_GOAL_LABELS } from '@/lib/stages';
 import { listStateCommittees } from '@/lib/state-committees';
 import { listCommittees } from '@/lib/committees';
+import { billActionIsFinal } from '@/lib/campaign-phase';
 
 /**
  * Org-facing live bill status on the parent campaign's analytics page: the
@@ -12,8 +13,11 @@ import { listCommittees } from '@/lib/committees';
 export async function BillStatusPanel({
   campaign,
   isDemo = false,
+  finished = null,
 }: {
   isDemo?: boolean;
+  /** How the campaign ended ("Passed", "Defeated"), when it has. */
+  finished?: string | null;
   campaign: {
     id: string;
     slug: string;
@@ -37,7 +41,10 @@ export async function BillStatusPanel({
   // Match a committee suggestion to our vendored data so the add-an-action link
   // arrives with the committee preselected.
   let committeeParam = '';
-  const suggestion = status.suggestion;
+  // A finished bill gets its outcome, never a next move. The record can say
+  // so before anyone has logged an outcome ("no further action allowed").
+  const billFinished = !!finished || billActionIsFinal(status.actions[0]?.description);
+  const suggestion = billFinished ? null : status.suggestion;
   if (suggestion?.goal === 'committee' && suggestion.committeeName) {
     const wanted = suggestion.committeeName.toLowerCase();
     const pool =
@@ -70,6 +77,19 @@ export async function BillStatusPanel({
           <p className="text-xs text-gray-500 dark:text-gray-400 mb-4">
             From the official legislative record · refreshed hourly
           </p>
+
+          {billFinished && (
+            <div className="mb-4 p-3 rounded-lg bg-gray-50 dark:bg-gray-900/40 border border-rule dark:border-gray-700">
+              <p className="text-sm font-semibold text-gray-900 dark:text-white">
+                {finished ? `This bill is finished: ${finished}` : 'The record shows this bill is finished'}
+              </p>
+              <p className="text-xs text-gray-600 dark:text-gray-400 mt-0.5">
+                {finished
+                  ? 'There is no next move to suggest. The latest actions on the record are below.'
+                  : 'There is no next move to suggest. Record the outcome so every page shows how it ended.'}
+              </p>
+            </div>
+          )}
 
           {suggestion && (
             <div className="mb-4 p-3 rounded-lg bg-purple-50 dark:bg-purple-900/20 border border-purple-200 dark:border-purple-700 flex items-start justify-between gap-3">

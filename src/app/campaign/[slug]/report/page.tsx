@@ -1,3 +1,4 @@
+import { withCurrentBranding } from '@/lib/campaign-branding';
 import type { Metadata } from 'next';
 import { canActForCampaign } from '@/lib/org-context';
 import { redirect, notFound } from 'next/navigation';
@@ -57,7 +58,7 @@ function deliverySubtitle(reach: { delivered: number; inFlight: number; notDeliv
   const parts: string[] = [];
   if (reach.delivered) parts.push(`${reach.delivered.toLocaleString()} delivered`);
   if (reach.inFlight) parts.push(`${reach.inFlight.toLocaleString()} on the way`);
-  if (reach.notDelivered) parts.push(`${reach.notDelivered.toLocaleString()} not delivered`);
+  if (reach.notDelivered) parts.push(`${reach.notDelivered.toLocaleString()} not delivered, not counted above`);
   if (reach.selfSent) parts.push(`${reach.selfSent.toLocaleString()} sent by the constituent`);
   return parts.length ? parts.join(' · ') : undefined;
 }
@@ -67,12 +68,14 @@ export default async function CampaignReportPage({ params }: PageProps) {
   const { slug } = await params;
 
   const admin = createAdminClient();
-  const { data: campaign } = await admin
+  const { data: storedCampaign } = await admin
     .from('campaigns')
     .select('id, slug, headline, org_name, brand_color, is_official, direction, campaign_type, support_count, oppose_count, created_at, creator_id, org_user_id, outcome, outcome_note')
     .eq('slug', slug)
     .single();
-  if (!campaign) notFound();
+  if (!storedCampaign) notFound();
+  // The organisation's branding as it is now, not as it was at creation.
+  const campaign = await withCurrentBranding(admin, storedCampaign);
 
   // Owner sees the report as usual; anyone else may view demo campaigns only
   // (public org-backend demo).
@@ -142,10 +145,10 @@ export default async function CampaignReportPage({ params }: PageProps) {
         <section>
           <h2 className="text-base font-semibold mb-3">Reach &amp; mobilization</h2>
           <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-            <Stat label={isStorytelling ? 'Stories shared' : 'Constituents mobilized'} value={report.reach.constituents.toLocaleString()} />
+            <Stat label={isStorytelling ? 'Stories shared' : 'People who took part'} value={report.reach.constituents.toLocaleString()} />
             {!isStorytelling && (
               <Stat
-                label="Messages to officials"
+                label="Messages sent"
                 value={report.reach.messages.toLocaleString()}
                 sub={deliverySubtitle(report.reach)}
               />

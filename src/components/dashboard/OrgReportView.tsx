@@ -1,3 +1,5 @@
+import { getCountsIndex, isMessageSent } from '@/lib/campaign-counts';
+import { outcomeLabel } from '@/lib/campaign-phase';
 import Link from 'next/link';
 import { createAdminClient } from '@/lib/supabase';
 import { PrintReportButton } from '@/components/campaign/PrintReportButton';
@@ -48,7 +50,7 @@ export async function OrgReportView({
   const topOf = new Map(all.map((c) => [c.id as string, (c.parent_campaign_id as string | null) ?? (c.id as string)]));
 
   const [{ data: msgRows }, { data: noteRows }, { data: posRows }, { data: stakeRows }, { data: storyRows }] = await Promise.all([
-    allIds.length ? admin.from('messages').select('campaign_id, legislator_id').in('campaign_id', allIds).limit(10000) : Promise.resolve({ data: [] }),
+    allIds.length ? admin.from('messages').select('campaign_id, legislator_id, delivery_status').in('campaign_id', allIds).limit(10000) : Promise.resolve({ data: [] }),
     allIds.length ? admin.from('campaign_notes').select('campaign_id, hours').in('campaign_id', allIds).limit(5000) : Promise.resolve({ data: [] }),
     allIds.length ? admin.from('legislator_positions').select('campaign_id, position').in('campaign_id', allIds).limit(5000) : Promise.resolve({ data: [] }),
     allIds.length ? admin.from('campaign_stakeholders').select('campaign_id, side').in('campaign_id', allIds).limit(2000) : Promise.resolve({ data: [] }),
@@ -104,6 +106,8 @@ export async function OrgReportView({
   const msgsByTop = new Map<string, number>();
   const officials = new Set<string>();
   for (const m of msgRows ?? []) {
+    // A message that never reached anyone is not reach.
+    if (!isMessageSent(m.delivery_status as string | null)) continue;
     const top = topOf.get(m.campaign_id as string) ?? (m.campaign_id as string);
     msgsByTop.set(top, (msgsByTop.get(top) || 0) + 1);
     if (m.legislator_id) officials.add(m.legislator_id as string);
@@ -132,8 +136,15 @@ export async function OrgReportView({
     const met = c.direction === 'oppose' ? c.outcome !== 'passed' : c.outcome === 'passed';
     if (met) wins += 1; else losses += 1;
   }
-  const totalConstituents = topLevel.reduce((n, c) => n + (Number(c.action_count) || 0), 0);
-  const totalMessages = [...msgsByTop.values()].reduce((a, b) => a + b, 0);
+  // People counted once each across every campaign, and messages sent, from
+  // the module every other screen uses. Falls back to the stored counter only
+  // if the rows could not be read.
+  const counts = await getCountsIndex(
+    admin,
+    all.map((c) => ({ id: c.id as string, parent_campaign_id: (c.parent_campaign_id as string | null) ?? null })),
+  );
+  const totalConstituents = counts ? counts.portfolio.participants : topLevel.reduce((n, c) => n + (Number(c.action_count) || 0), 0);
+  const totalMessages = counts ? counts.portfolio.messages : [...msgsByTop.values()].reduce((a, b) => a + b, 0);
   const totalMeetings = (noteRows ?? []).length;
   const totalHours = Math.round((noteRows ?? []).reduce((n, r) => n + (Number(r.hours) || 0), 0) * 4) / 4;
   // A caller-supplied name wins, so the demo cannot borrow a real
@@ -183,8 +194,8 @@ export async function OrgReportView({
         <section>
           <h2 className="text-base font-semibold mb-3">Activity</h2>
           <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-            <Stat label="Constituents mobilized" value={totalConstituents.toLocaleString()} />
-            <Stat label="Messages to legislators" value={totalMessages.toLocaleString()} sub={`${officials.size} distinct officials reached`} />
+            <Stat label="People who took part" value={totalConstituents.toLocaleString()} />
+            <Stat label="Messages sent" value={totalMessages.toLocaleString()} sub={`${officials.size} distinct officials reached`} />
             <Stat label="Lawmaker & stakeholder touchpoints" value={totalMeetings.toLocaleString()} sub={totalHours > 0 ? `${totalHours.toLocaleString()} lobbying hours logged` : undefined} />
             <Stat label="Supportive legislator relationships" value={supportiveRelationships.toLocaleString()} sub={`${whip.yes} yes · ${whip.leaning_yes} leaning yes across all bills`} />
             <Stat label="Coalition partners" value={supporterOrgs.toLocaleString()} sub={`${opponentOrgs} opposing orgs tracked`} />
@@ -260,8 +271,8 @@ export async function OrgReportView({
                     <span className="font-medium">{c.bill_ref ? `${c.bill_ref}: ` : ''}{c.headline}</span>
                   </span>
                   <span className="shrink-0 flex items-center gap-3 text-xs text-gray-500 dark:text-gray-400">
-                    <span>{Number(c.action_count).toLocaleString()} constituents</span>
-                    <span>{(msgsByTop.get(c.id as string) ?? 0).toLocaleString()} msgs</span>
+                    <span>{(counts ? counts.initiative(c.id as string).participants : Number(c.action_count)).toLocaleString()} people</span>
+                    <span>{(counts ? counts.initiative(c.id as string).messages : msgsByTop.get(c.id as string) ?? 0).toLocaleString()} messages sent</span>
                     <span>{(meetingsByTop.get(c.id as string) ?? 0).toLocaleString()} mtgs</span>
                     <span className={`px-2 py-0.5 rounded-full font-semibold ${
                       met === null
@@ -270,7 +281,7 @@ export async function OrgReportView({
                           ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'
                           : 'bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300'
                     }`}>
-                      {c.outcome ? OUTCOME_LABELS[c.outcome as string] ?? c.outcome : 'Ongoing'}
+                      {c.outcome ? outcomeLabel(c.outcome as string, c.direction as string | null) ?? OUTCOME_LABELS[c.outcome as string] ?? c.outcome : 'Ongoing'}
                     </span>
                   </span>
                 </div>

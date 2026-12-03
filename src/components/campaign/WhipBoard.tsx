@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState, useCallback } from 'react';
 import Link from 'next/link';
+import { whipForecast } from '@/lib/campaign-phase';
 import { WHIP_POSITIONS, WHIP_LABELS, WHIP_STYLES, isSupportive, emptyWhipTally } from '@/lib/whip';
 
 /**
@@ -50,7 +51,16 @@ function failureReason(status: number | null): string {
   return 'Check your connection and try again.';
 }
 
-export function WhipBoard({ slug, isDemo = false }: { slug: string; isDemo?: boolean }) {
+export function WhipBoard({
+  slug,
+  isDemo = false,
+  finished = null,
+}: {
+  slug: string;
+  isDemo?: boolean;
+  /** How the campaign ended, when it has. Replaces the forecast. */
+  finished?: string | null;
+}) {
   const [rows, setRows] = useState<Row[]>([]);
   const [notes, setNotes] = useState<Note[]>([]);
   const [committee, setCommittee] = useState<{ id: string; name: string; size: number } | null>(null);
@@ -231,7 +241,7 @@ export function WhipBoard({ slug, isDemo = false }: { slug: string; isDemo?: boo
             : 'bg-amber-50 dark:bg-amber-900/20 border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300'
         }`}>
           <span className="font-semibold">{committee.name}:</span> {committeeTally.supportive} of {committeeTally.size} supportive
-          (need {committeeTally.majority}). {committeeTally.supportive >= committeeTally.majority ? 'passes if the whip holds.' : `${committeeTally.majority - committeeTally.supportive} more to a majority.`}
+          (need {committeeTally.majority}). {whipForecast(committeeTally, finished)}
         </div>
       )}
 

@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { createAdminClient } from '@/lib/supabase';
+import { isCampaignOpen } from '@/lib/campaign-phase';
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -34,13 +35,16 @@ async function getActions(userId: string) {
   const admin = createAdminClient();
   const { data } = await admin
     .from('campaigns')
-    .select('slug, headline, description, action_count, story_count, campaign_type, created_at, target_level')
+    .select('slug, headline, description, action_count, story_count, campaign_type, created_at, target_level, status, outcome')
     .eq('org_user_id', userId)
     .eq('status', 'active')
     .eq('approval_status', 'approved')
     .is('parent_campaign_id', null)
     .order('created_at', { ascending: false });
-  return data ?? [];
+  // A passed, defeated or withdrawn bill is not something to do now, even
+  // though its row is still 'active'. There is no place on this page for
+  // finished campaigns, so they are left out.
+  return (data ?? []).filter((c) => isCampaignOpen({ status: c.status as string | null, outcome: c.outcome as string | null }));
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {

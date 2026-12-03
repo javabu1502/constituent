@@ -16,6 +16,7 @@ export function OrgDashboard({
   campaigns,
   isDemo = false,
   portfolio = null,
+  counts,
   billPositions,
   identityComplete = true,
 }: {
@@ -24,6 +25,8 @@ export function OrgDashboard({
   isDemo?: boolean;
   /** Exact counts across every campaign, when they could be taken. */
   portfolio?: { participants: number; messages: number } | null;
+  /** Per-campaign counts from getCountsIndex, keyed by campaign id. */
+  counts?: Record<string, { participants: number; messages: number }>;
   /** Where each bill has got to, keyed by campaign id. Resolved by the page. */
   billPositions?: Map<string, CardBillPosition>;
   /** False when the org has no logo or no About yet. */
@@ -99,6 +102,7 @@ export function OrgDashboard({
       stages={stagesByParent.get(campaign.id as string) ?? []}
       isDemo={isDemo}
       bill={billPositions?.get(String(campaign.id)) ?? null}
+      sentMessages={counts?.[String(campaign.id)]?.messages ?? null}
     />
   );
 
@@ -153,11 +157,11 @@ export function OrgDashboard({
           <p className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white mt-1">{topLevelCampaigns.length}</p>
         </div>
         <div className="bg-surface dark:bg-gray-800 rounded-xl border border-rule dark:border-gray-700 p-4">
-          <p className="text-sm text-gray-500 dark:text-gray-400">{peopleKnown ? 'Supporters mobilized' : 'Actions taken'}</p>
+          <p className="text-sm text-gray-500 dark:text-gray-400">{peopleKnown ? 'People who took part' : 'Actions taken'}</p>
           <p className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white mt-1">{headlineCount.toLocaleString()}</p>
           <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
             {peopleKnown
-              ? `People who took part${portfolio.messages > portfolio.participants ? `, who sent ${portfolio.messages.toLocaleString()} messages between them` : ''}.`
+              ? `Each person counted once across every campaign. ${portfolio.messages.toLocaleString()} messages sent.`
               : 'One person may count more than once here.'}
           </p>
         </div>

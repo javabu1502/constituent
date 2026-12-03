@@ -14,6 +14,8 @@ import { QrCodeButton } from '@/components/campaign/QrCodeButton';
 import { DeleteCampaignButton } from '@/components/campaign/DeleteCampaignButton';
 import { CloseCampaignButton } from '@/components/campaign/CloseCampaignButton';
 import { isCampaignClosed } from '@/lib/campaign-close';
+import { getInitiativeCounts, getCountsIndex } from '@/lib/campaign-counts';
+import { decidedLabel } from '@/lib/campaign-phase';
 
 export const metadata: Metadata = {
   title: 'Manage Campaign | My Democracy',
@@ -41,6 +43,12 @@ function approvalBadge(approval: string) {
     return { label: 'Needs changes', cls: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300' };
   }
   return { label: 'Live', cls: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300' };
+}
+
+/** "211 people took part · 344 messages sent": the same two numbers every screen shows. */
+function participationLine(counts: { participants: number; messages: number }): string {
+  const { participants: p, messages: m } = counts;
+  return `${p.toLocaleString()} ${p === 1 ? 'person' : 'people'} took part · ${m.toLocaleString()} message${m === 1 ? '' : 's'} sent`;
 }
 
 export default async function ManageCampaignPage({
@@ -93,9 +101,20 @@ export default async function ManageCampaignPage({
     (a, b) => stageOrder(a.stage_goal) - stageOrder(b.stage_goal) || a.created_at.localeCompare(b.created_at)
   );
 
-  const badge = approvalBadge(String(campaign.approval_status || 'approved'));
+  // An approved campaign whose bill has passed or died is not "Live". The
+  // outcome replaces the badge; a pending or rejected review still shows.
+  const approval = String(campaign.approval_status || 'approved');
+  const finished = approval === 'approved' ? decidedLabel(campaign) : null;
+  const badge = finished
+    ? { label: finished, cls: 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-200' }
+    : approvalBadge(approval);
   const closed = isCampaignClosed(campaign.status);
-  const count = isStory ? Number(campaign.story_count) || 0 : Number(campaign.action_count) || 0;
+  const count = isStory ? Number(campaign.story_count) || 0 : 0;
+  const counts = isStory ? null : await getInitiativeCounts(admin, campaign.id);
+  const stepCounts = await getCountsIndex(
+    admin,
+    actions.map((a) => ({ id: a.id })),
+  );
   const directionLabel =
     campaign.direction === 'support' ? 'Supporting' : campaign.direction === 'oppose' ? 'Opposing' : null;
 
@@ -126,7 +145,7 @@ export default async function ManageCampaignPage({
         <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
           {isStory
             ? `${count.toLocaleString()} stor${count === 1 ? 'y' : 'ies'} collected`
-            : `${count.toLocaleString()} constituent action${count !== 1 ? 's' : ''}`}
+            : participationLine({ participants: counts?.participants ?? 0, messages: counts?.messages ?? 0 })}
           {directionLabel && campaign.bill_ref
             ? ` · ${directionLabel} ${campaign.bill_ref}`
             : directionLabel
@@ -259,7 +278,7 @@ export default async function ManageCampaignPage({
                     : getCommittee(a.target_filter.committee_id)
                   : null;
               const childBadge = approvalBadge(String(a.approval_status || 'approved'));
-              const childCount = Number(a.action_count) || 0;
+              const childCounts = stepCounts?.own(a.id) ?? { participants: 0, messages: 0 };
               const childClosed = isCampaignClosed(a.status);
               return (
                 <div
@@ -281,7 +300,7 @@ export default async function ManageCampaignPage({
                   </div>
                   <h3 className="font-semibold text-gray-900 dark:text-white mb-1 line-clamp-2">{a.headline}</h3>
                   <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">
-                    {childCount.toLocaleString()} constituent action{childCount !== 1 ? 's' : ''}
+                    {participationLine(childCounts)}
                   </p>
                   <div className="flex flex-wrap items-center gap-2">
                     <Link
