@@ -74,6 +74,9 @@ interface StoryListItem {
   body: string;
   /** English rendering when the story was written in Spanish. */
   body_en?: string | null;
+  /** For the organization, written with the storyteller and edited by them. */
+  summary?: string | null;
+  pull_quote?: string | null;
   language?: string;
   granted_uses: string[]; // human-readable labels
   granted_use_values: string[]; // raw values, for filtering
@@ -258,7 +261,7 @@ function StorytellingAnalytics({ analytics, campaignName, insightsPanel, isDemo 
       if (useFilter && !s.granted_use_values.includes(useFilter)) return false;
       if (officialFilter && !s.officials.includes(officialFilter)) return false;
       if (needle) {
-        const haystack = [s.display_name, s.title ?? '', s.body, s.body_en ?? '', s.city ?? '', s.state ?? '', s.email ?? '', ...s.officials]
+        const haystack = [s.display_name, s.title ?? '', s.body, s.body_en ?? '', s.summary ?? '', s.pull_quote ?? '', s.city ?? '', s.state ?? '', s.email ?? '', ...s.officials]
           .join(' ')
           .toLowerCase();
         if (!haystack.includes(needle)) return false;
@@ -614,6 +617,8 @@ function StorytellingAnalytics({ analytics, campaignName, insightsPanel, isDemo 
                       </p>
                     )}
                     {s.title && <p className="text-sm font-medium text-gray-800 dark:text-gray-200">{s.title}</p>}
+                    {s.summary && <p className="text-sm text-gray-700 dark:text-gray-200 mt-0.5"><span className="font-medium">Summary:</span> {s.summary}</p>}
+                    {s.pull_quote && <p className="text-sm text-gray-700 dark:text-gray-200 mt-0.5"><span className="font-medium">Quote:</span> &ldquo;{s.pull_quote}&rdquo;</p>}
                     {s.body_en ? (
                       <>
                         <p className="text-sm text-gray-600 dark:text-gray-300 mt-0.5 whitespace-pre-line">{s.body_en}</p>

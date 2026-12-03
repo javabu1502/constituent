@@ -1,8 +1,6 @@
-import { callClaudeStreamFast, fixedTextStream, mapWholeStream } from '@/lib/claude-stream';
-import { buildStoryInterviewPrompt, storyGuideServerReply, storyGuideCheckedReply } from '@/lib/story-interview-prompt';
-import { STORY_MIN_TELLER_WORDS } from '@/lib/copy/storyteller';
+import { callClaudeStreamFast, fixedTextStream, readWhole } from '@/lib/claude-stream';
+import { storyGuideReply } from '@/lib/story-guide-turn';
 import { storyChatSchema, parseBody } from '@/lib/schemas';
-import { tellerWordCount } from '@/lib/copy/storyteller';
 import { chatLimiter, getClientIp } from '@/lib/rate-limit';
 import { verifyTurnstile } from '@/lib/turnstile';
 import { enforceDailyQuota, resolveUsageIdentity } from '@/lib/usage-quota';
@@ -85,21 +83,11 @@ export async function POST(request: Request) {
     'Content-Type': 'text/plain; charset=utf-8',
     'Cache-Control': 'no-cache',
   };
-  // The question budget is counted here, not judged by the model. Once it
-  // is spent the reply is fixed and the model is not called.
-  const fixed = storyGuideServerReply(campaign, messages);
-  if (fixed) return new Response(fixedTextStream(fixed), { headers });
-
-  const userTurns = messages.filter((m) => m.role === 'user').length;
-  const systemPrompt = buildStoryInterviewPrompt(campaign, userTurns, tellerWordCount(messages));
-
+  // The budget, the earned closing and the ask are decided in code
+  // (storyGuideReply); the model only words the question.
   try {
-    const raw = callClaudeStreamFast(systemPrompt, messages, 300);
-    // While there is too little to draft from, the reply is read to the end
-    // before it is shown, so a closing sentence that points at a disabled
-    // button never reaches the storyteller.
-    const stream = tellerWordCount(messages) < STORY_MIN_TELLER_WORDS ? mapWholeStream(raw, (text) => storyGuideCheckedReply(text, messages)) : raw;
-    return new Response(stream, { headers });
+    const turn = await storyGuideReply(campaign, messages, (system, msgs, max) => readWhole(callClaudeStreamFast(system, msgs, max)));
+    return new Response(fixedTextStream(turn.reply), { headers });
   } catch (err) {
     console.error('Story interview chat API error:', err);
     return new Response('Something went wrong', { status: 500 });

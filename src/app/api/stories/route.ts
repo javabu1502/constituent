@@ -12,6 +12,8 @@ import { storyRevokeToken } from '@/lib/story-revoke';
 import { applyAttribution, type AttributionResult } from '@/lib/story-attribution';
 import { deDash } from '@/lib/claude';
 import { renderStoryEnglish } from '@/lib/language';
+import { attributedExtras } from '@/lib/story-extras';
+import { withOptionalColumns } from '@/lib/optional-columns';
 import { campaignSlugCandidates } from '@/lib/campaign-slug-redirects';
 
 // Redaction plus translation can run past the default function limit.
@@ -127,6 +129,8 @@ export async function POST(request: NextRequest) {
     campaignSlug,
     title,
     body,
+    summary,
+    pull_quote,
     attribution_level,
     storyteller_name,
     granted_uses,
@@ -323,7 +327,12 @@ export async function POST(request: NextRequest) {
     // body itself stays in the storyteller's language.
     const rendered = await renderStoryEnglish(final_body);
 
-    const { data: inserted, error: storyError } = await admin.from('stories').insert({
+    // The summary and the quote are the storyteller's, for the organization.
+    // They get the same attribution as the body: no name unless credited by
+    // name, and an anonymous story's go through the redaction pass.
+    const extras = await attributedExtras(summary, pull_quote, attribution_level, storyteller_name);
+
+    const storyRow = {
       campaign_id: campaign.id,
       user_id: userId,
       ip_hash: ipHash,
@@ -347,7 +356,12 @@ export async function POST(request: NextRequest) {
         consented_at: new Date().toISOString(),
       },
       status: 'active',
-    }).select('id').single();
+    };
+    // Before the migration the two columns do not exist: write without them.
+    const hasExtras = !!(extras.summary || extras.pull_quote);
+    const { data: inserted, error: storyError } = await withOptionalColumns((withExtra) =>
+      admin.from('stories').insert(withExtra && hasExtras ? { ...storyRow, summary: extras.summary, pull_quote: extras.pull_quote } : storyRow).select('id').single(),
+    );
     if (storyError) {
       console.error('[stories] story insert error:', storyError);
       return NextResponse.json({ error: 'Could not save your story. Please try again.' }, { status: 500 });
