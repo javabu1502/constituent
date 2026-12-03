@@ -264,8 +264,7 @@ export default async function CampaignAnalyticsPage({ params }: PageProps) {
         </div>
         <div className="mb-8 flex items-start justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Campaign hub</h1>
-            <p className="text-gray-600 dark:text-gray-400 mt-1">{campaign.headline}</p>
+            <h1 className="text-2xl font-bold text-gray-900 dark:text-white">{campaign.headline}</h1>
           </div>
         </div>
         {isOwner ? (
@@ -470,12 +469,11 @@ export default async function CampaignAnalyticsPage({ params }: PageProps) {
               {parentCampaign.bill_ref ? ` · ${parentCampaign.headline}` : ''}
             </Link>
           )}
-          <h1 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-white mt-1">Campaign hub</h1>
           {/* The bill number is the name an organiser knows this by. A step
               is known by its own headline, under the bill above it. */}
-          <p className="text-lg font-semibold text-gray-900 dark:text-white mt-1">
+          <h1 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-white mt-1">
             {campaign.parent_campaign_id ? campaign.headline : campaign.bill_ref || campaign.headline}
-          </p>
+          </h1>
           {!campaign.parent_campaign_id && campaign.bill_ref && (
             <p className="text-gray-700 dark:text-gray-300 mt-1">{campaign.headline}</p>
           )}

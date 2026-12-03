@@ -182,6 +182,7 @@ export function OrgDashboard({
         <div className="bg-surface dark:bg-gray-800 rounded-xl border border-rule dark:border-gray-700 p-4">
           <p className="text-sm text-gray-500 dark:text-gray-400">Campaigns</p>
           <p className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white mt-1">{topLevelCampaigns.length}</p>
+          <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Steps are counted inside their campaign.</p>
         </div>
         <div className="bg-surface dark:bg-gray-800 rounded-xl border border-rule dark:border-gray-700 p-4">
           <p className="text-sm text-gray-500 dark:text-gray-400">{peopleKnown ? 'People who took part' : 'Activity (estimate)'}</p>
