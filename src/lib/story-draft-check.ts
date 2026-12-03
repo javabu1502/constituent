@@ -12,7 +12,7 @@
  */
 import { addedFrequencyWords } from './message-quality';
 
-export type DraftProblemCode = 'numbers' | 'too_long' | 'too_short' | 'dashes' | 'frequency' | 'gender' | 'names' | 'copied';
+export type DraftProblemCode = 'numbers' | 'too_long' | 'too_short' | 'dashes' | 'frequency' | 'gender' | 'names' | 'copied' | 'omitted_numbers' | 'cadence';
 
 export interface DraftProblem {
   code: DraftProblemCode;
@@ -26,6 +26,8 @@ export interface DraftCheckOptions {
   /** Proper nouns that may appear even if the storyteller did not write them
    *  (the organization's name, the campaign headline). */
   allow?: string[];
+  /** A first draft must carry every number the storyteller gave. Off for a revision. */
+  requireNumbers?: boolean;
 }
 
 const sixGrams = (text: string): string[] => {
@@ -72,6 +74,8 @@ const UNITS_RE = new RegExp(`\\b(${Object.keys(UNITS).join('|')})\\b`, 'giu');
  *  "twenty-five" come out as "1375" and "25". */
 export function numbersIn(text: string): Set<string> {
   const out = new Set<string>();
+  // "10k" and "$2.5k" are 10000 and 2500, however the draft writes them.
+  text = text.replace(/\$?(\d[\d,]*(?:\.\d+)?)\s?k\b/gi, (_m, d: string) => ` ${Math.round(parseFloat(d.replace(/,/g, '')) * 1000)} `);
   for (const n of text.match(NUM) ?? []) {
     const v = norm(n);
     if (v) out.add(v);
@@ -168,6 +172,25 @@ export function addedPeopleWords(draft: string, tellerText: string): string[] {
   return PEOPLE_WORDS.filter((w) => has(draft, w) && !has(tellerText, w));
 }
 
+const CADENCE_RES: RegExp[] = [
+  /\b(that'?s|that is|it'?s|it is|this is) not (the|about|a|an|what)\b/i,
+  /\bthe (real )?question is\b/i,
+  /\bexactly that\b/i,
+  /:\s+(i|we|my)\b/i,
+  /\b(isn'?t|is not|aren'?t|are not) (really |just )?about\b/i,
+  /\bnot (a|an|the|just|only)\b[^.!?]{0,50}\bbut\b/i,
+  /\bwhat i want (decision-?makers?|lawmakers?|them|officials?)[^.!?]{0,40}\bis\b/i,
+  /\bat least that way\b/i,
+  /\bthat is the (trade-?off|choice|question)\b|\bthat'?s the (trade-?off|choice|question)\b/i,
+  /\bhard to (argue|see) (with|the point)\b/i,
+  /\bat the end of the day\b/i,
+];
+
+/** The commonest rhetorical shapes: setup then reveal, colon reveals, "not X but Y". */
+export function hasRhetoricalCadence(text: string): boolean {
+  return CADENCE_RES.some((re) => re.test(text));
+}
+
 export function draftProblemDetails(
   body: string,
   tellerText: string,
@@ -181,6 +204,15 @@ export function draftProblemDetails(
   if (unknown.length) {
     const detail = unknown.slice(0, 5).join(', ');
     problems.push({ code: 'numbers', detail, message: `numbers the storyteller never wrote: ${detail}` });
+  }
+  const bodyNums = numbersIn(body);
+  const omitted = [...known].filter((n) => n && !bodyNums.has(n));
+  if (opts.requireNumbers && omitted.length) {
+    const detail = omitted.slice(0, 5).join(', ');
+    problems.push({ code: 'omitted_numbers', detail, message: `numbers the storyteller gave that the story leaves out: ${detail} (every number, amount, duration and count they stated goes in, with their own "about")` });
+  }
+  if (hasRhetoricalCadence(body)) {
+    problems.push({ code: 'cadence', detail: '', message: 'rhetorical shapes ("That is not the question", "The question is", "exactly that", a colon before a reveal, "not X but Y", "What I want decision-makers to understand is"): write plain first-person sentences instead' });
   }
   const words = body.split(/\s+/).filter(Boolean).length;
   if (maxWords && words > Math.round(maxWords * 1.15)) {
@@ -267,49 +299,16 @@ export function draftWordFloor(tellerWords: number): number {
   return Math.min(400, Math.round(tellerWords * 0.6));
 }
 
+/** Aim for a draft: about 1.5x to 2x the storyteller's own words, capped near
+ *  300. A little fuller than their raw answers, from their facts only. */
+export function draftWordTarget(tellerWords: number): { low: number; high: number } {
+  const high = draftWordBudget(tellerWords);
+  return { low: Math.min(high, Math.max(60, Math.round(tellerWords * 1.5))), high };
+}
+
 /** Length cap for a draft: about 2x the storyteller's own words, 100 to 300.
  *  The story is written, not pasted together, so it may run longer than the
  *  chat answers, but thin material gives a short story and is never padded. */
 export function draftWordBudget(tellerWords: number): number {
   return Math.min(300, Math.max(100, Math.round(tellerWords * 2)));
-}
-
-const squash = (t: string) => t.replace(/\s+/g, ' ').trim();
-
-const sentencesOf = (t: string): string[] => squash(t).match(/[^.!?]+[.!?]+(?=\s|$)|[^.!?]+$/g)?.map((x) => x.trim()).filter(Boolean) ?? [];
-const nWords = (t: string) => t.split(' ').filter(Boolean).length;
-
-/** The pull quote, only if it is a word-for-word piece of ONE message the
- *  storyteller wrote (one sentence, or two adjacent ones) and runs 6 to 40
- *  words. Anything else is null: a quote that is not theirs must never be
- *  shown as theirs. */
-export function validPullQuote(quote: unknown, tellerMessages: string | string[]): string | null {
-  if (typeof quote !== 'string') return null;
-  const q = squash(quote).replace(/^["“”']+|["“”']+$/g, '').trim();
-  const n = nWords(q);
-  if (n < 6 || n > 40) return null;
-  const msgs = Array.isArray(tellerMessages) ? tellerMessages : [tellerMessages];
-  return msgs.some((m) => squash(m).includes(q)) ? q : null;
-}
-
-const ASK_WORDS = /\b(want|need|should|must|fund|cap|help|please|quiero|necesit\w*|deber\w*|financ\w*)\b/i;
-
-/** When the model gives no usable quote, choose one in code from their own
- *  messages: a sentence (or two adjacent) of 6 to 40 words, preferring the one
- *  that states the ask, then the hardest fact (a number), then the longest. */
-export function pickPullQuote(tellerMessages: string[]): string | null {
-  const cands: { text: string; score: number }[] = [];
-  for (const m of tellerMessages) {
-    const ss = sentencesOf(m);
-    for (let i = 0; i < ss.length; i++) {
-      for (const text of [ss[i], ss[i + 1] ? `${ss[i]} ${ss[i + 1]}` : '']) {
-        if (!text) continue;
-        const n = nWords(text);
-        if (n < 6 || n > 40) continue;
-        cands.push({ text, score: (ASK_WORDS.test(text) ? 100 : 0) + (/\d|\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|forty|fifty|half)\b/i.test(text) ? 50 : 0) + Math.min(n, 30) - (text === ss[i + 1] ? 0 : 0) - (n > 30 ? 10 : 0) });
-      }
-    }
-  }
-  cands.sort((a, b) => b.score - a.score);
-  return cands[0]?.text ?? null;
 }

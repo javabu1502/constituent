@@ -118,3 +118,22 @@ describe('a written story is not a paste of the answers', () => {
     expect(draftProblemDetails(copy, teller, null).some((p) => p.code === 'copied')).toBe(true);
   });
 });
+
+describe('plain cadence and every stated number (2026-12-03 child care draft)', () => {
+  const teller = "We're paying about 10k a year. I want to work but it doesn't make financial sense";
+  it('catches the shapes from the real draft', async () => {
+    const { hasRhetoricalCadence } = await import('../story-draft-check');
+    expect(hasRhetoricalCadence("I want to work. That's not the question. The question is whether it makes financial sense.")).toBe(true);
+    expect(hasRhetoricalCadence('What I want decision-makers to understand is exactly that: I want to work.')).toBe(true);
+    expect(hasRhetoricalCadence("At least that way I'd be with them.")).toBe(true);
+    expect(hasRhetoricalCadence("It isn't about the money.")).toBe(true);
+    expect(hasRhetoricalCadence('We pay about $10,000 a year. I want to work, and it does not make financial sense for us.')).toBe(false);
+  });
+  it('treats 10k and $10,000 as the same number, and flags a story that leaves it out', async () => {
+    const { draftProblemDetails } = await import('../story-draft-check');
+    expect(draftProblemDetails('We pay about $10,000 a year for child care.', teller, 200, null, { requireNumbers: true }).map((p) => p.code)).not.toContain('numbers');
+    expect(draftProblemDetails('We pay about $10,000 a year for child care.', teller, 200, null, { requireNumbers: true }).map((p) => p.code)).not.toContain('omitted_numbers');
+    expect(draftProblemDetails('Child care costs us a lot of money each year.', teller, 200, null, { requireNumbers: true }).map((p) => p.code)).toContain('omitted_numbers');
+    expect(draftProblemDetails('Child care costs us a lot of money each year.', teller, 200).map((p) => p.code)).not.toContain('omitted_numbers');
+  });
+});
