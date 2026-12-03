@@ -79,7 +79,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 
   if (new URL(request.url).searchParams.get('format') === 'csv') {
     const csv = toCSV(
-      ['Name', 'Email', 'City', 'State', 'Messages sent', 'First took part'],
+      ['Name', 'Email', 'City', 'State', 'Letters sent', 'First took part'],
       people.map((p) => [p.name, p.email, p.city, p.state, p.messages, p.first]),
     );
     return new NextResponse(csv, {

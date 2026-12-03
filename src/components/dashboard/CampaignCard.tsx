@@ -190,7 +190,7 @@ export function CampaignCard({
       <div className="mt-auto flex items-center gap-2 pt-3 border-t border-rule dark:border-gray-700 text-sm text-gray-600 dark:text-gray-400">
         <span className="min-w-0 flex-1">
           <strong className="font-semibold text-gray-900 dark:text-white">{count}</strong>{' '}
-          {isStory ? `stor${count === 1 ? 'y' : 'ies'}` : `message${count !== 1 ? 's' : ''}`}
+          {isStory ? `stor${count === 1 ? 'y' : 'ies'}` : `letter${count !== 1 ? 's' : ''}`}
           {!isStory && stages.length > 0 && (
             <>
               <span className="text-gray-300 dark:text-gray-600"> · </span>
@@ -220,7 +220,7 @@ export function CampaignCard({
         <p className="mt-3 text-xs text-gray-500 dark:text-gray-400">
           {isStory
             ? 'Closed. Not collecting stories.'
-            : 'Closed. Not collecting messages.'}
+            : 'Closed. Not collecting letters.'}
         </p>
       )}
     </div>

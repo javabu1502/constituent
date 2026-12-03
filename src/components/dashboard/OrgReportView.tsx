@@ -1,4 +1,5 @@
 import { getCountsIndex, isMessageSent } from '@/lib/campaign-counts';
+import { titleWithBill } from '@/lib/bill-title';
 import { outcomeLabel } from '@/lib/campaign-phase';
 import Link from 'next/link';
 import { createAdminClient } from '@/lib/supabase';
@@ -195,7 +196,7 @@ export async function OrgReportView({
           <h2 className="text-base font-semibold mb-3">Activity</h2>
           <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
             <Stat label="People who took part" value={totalConstituents.toLocaleString()} />
-            <Stat label="Messages sent" value={totalMessages.toLocaleString()} sub={`${officials.size} distinct officials reached`} />
+            <Stat label="Letters sent" value={totalMessages.toLocaleString()} sub={`${officials.size} distinct officials reached`} />
             <Stat label="Lawmaker & stakeholder touchpoints" value={totalMeetings.toLocaleString()} sub={totalHours > 0 ? `${totalHours.toLocaleString()} lobbying hours logged` : undefined} />
             <Stat label="Supportive legislator relationships" value={supportiveRelationships.toLocaleString()} sub={`${whip.yes} yes · ${whip.leaning_yes} leaning yes across all bills`} />
             <Stat label="Coalition partners" value={supporterOrgs.toLocaleString()} sub={`${opponentOrgs} opposing orgs tracked`} />
@@ -268,11 +269,11 @@ export async function OrgReportView({
               return (
                 <div key={c.id as string} className="flex flex-col gap-1 md:flex-row md:items-center md:justify-between md:gap-3 text-sm border-b border-gray-100 dark:border-gray-700 pb-1.5">
                   <span className="min-w-0">
-                    <span className="font-medium">{c.bill_ref ? `${c.bill_ref}: ` : ''}{c.headline}</span>
+                    <span className="font-medium">{titleWithBill(c.bill_ref as string | null, String(c.headline))}</span>
                   </span>
                   <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500 dark:text-gray-400 md:shrink-0 md:flex-nowrap">
                     <span>{(counts ? counts.initiative(c.id as string).participants : Number(c.action_count)).toLocaleString()} people</span>
-                    <span>{(counts ? counts.initiative(c.id as string).messages : msgsByTop.get(c.id as string) ?? 0).toLocaleString()} messages sent</span>
+                    <span>{(counts ? counts.initiative(c.id as string).messages : msgsByTop.get(c.id as string) ?? 0).toLocaleString()} letters sent</span>
                     <span>{(meetingsByTop.get(c.id as string) ?? 0).toLocaleString()} meetings</span>
                     <span className={`px-2 py-0.5 rounded-full font-semibold ${
                       met === null

@@ -78,7 +78,8 @@ async function stateActions(state: string, ref: string): Promise<BillAction[]> {
     include: 'actions',
     per_page: '1',
   });
-  if (!res.ok) return [];
+  if (res.status === 404) return [];
+  if (!res.ok) throw new Error(`Open States ${res.status}`);
   const data = await res.json();
   const bill = data?.results?.[0];
   if (!bill) return [];
@@ -96,11 +97,12 @@ async function stateActions(state: string, ref: string): Promise<BillAction[]> {
 
 async function federalActions(congress: string, type: string, number: string): Promise<BillAction[]> {
   const apiKey = process.env.CONGRESS_API_KEY;
-  if (!apiKey) return [];
+  if (!apiKey) throw new Error('CONGRESS_API_KEY is not set');
   const res = await congressFetch(
     `https://api.congress.gov/v3/bill/${congress}/${type}/${number}/actions?limit=8&api_key=${apiKey}`
   );
-  if (!res.ok) return [];
+  if (res.status === 404) return [];
+  if (!res.ok) throw new Error(`Congress.gov ${res.status}`);
   const data = await res.json();
   type CgAction = { actionDate?: string; text?: string; chamber?: string };
   return ((data?.actions ?? []) as CgAction[])
@@ -115,7 +117,7 @@ async function federalActions(congress: string, type: string, number: string): P
 /**
  * Fetch + classify the real status of a campaign's bill. Cached 1h including
  * misses (a demo/fictional bill costs one lookup an hour, then renders as
- * not-found). Never throws — org tooling should degrade, not break the page.
+ * not-found). Never throws. Returns null when the lookup itself fails, so a transient error is never reported as a missing bill.
  */
 export async function fetchBillStatus(campaign: {
   bill_level: string | null;
@@ -149,7 +151,9 @@ export async function fetchBillStatus(campaign: {
       if (congress && type && number) actions = await federalActions(congress, type, number);
     }
   } catch (err) {
+    // A failed lookup says nothing about the bill. Show nothing, and retry next load.
     console.warn('[bill-status] lookup failed:', err);
+    return null;
   }
 
   const status: BillStatus = {

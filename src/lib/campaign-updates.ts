@@ -8,6 +8,7 @@
  * unsubscribe link (HMAC-signed, no account needed). Demo/test data
  * (@example.com and demo- campaigns) is never actually mailed.
  */
+import { titleWithBill } from '@/lib/bill-title';
 import { createAdminClient } from '@/lib/supabase';
 import { senderAddress } from '@/lib/resend';
 import { Resend } from 'resend';
@@ -164,7 +165,7 @@ export function renderStageAdvanceEmail(args: {
 
 /** The subject line, shared for the same reason. */
 export function stageAdvanceSubject(billRef: string | null, stageHeadline: string): string {
-  return `${billRef ? `${billRef}: ` : ''}${stageHeadline}`;
+  return titleWithBill(billRef, stageHeadline);
 }
 
 function escapeHtml(str: string): string {

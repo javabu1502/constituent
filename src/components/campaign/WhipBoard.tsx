@@ -305,7 +305,7 @@ export function WhipBoard({
               </div>
               <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
                 {r.messages > 0 && (
-                  <span className="text-xs text-gray-500 dark:text-gray-400" title="Constituent messages across this campaign">
+                  <span className="text-xs text-gray-500 dark:text-gray-400" title="Constituent letters across this campaign">
                     ✉ {r.messages}
                   </span>
                 )}

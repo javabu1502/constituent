@@ -87,7 +87,7 @@ export default async function CampaignAnalyticsPage({ params }: PageProps) {
     <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
       {campaign.campaign_type === 'storytelling'
         ? 'This campaign is closed. It is no longer collecting stories.'
-        : 'This campaign is closed. It is no longer collecting messages.'}{' '}
+        : 'This campaign is closed. It is no longer collecting letters.'}{' '}
       Everything it collected is still here.
     </p>
   ) : null;
@@ -515,7 +515,7 @@ export default async function CampaignAnalyticsPage({ params }: PageProps) {
             <p className="text-gray-700 dark:text-gray-300 mt-1">{campaign.headline}</p>
           )}
           <p className="text-sm text-gray-600 dark:text-gray-400 mt-2">
-            {totalActions.toLocaleString()} {totalActions === 1 ? 'person' : 'people'} took part · {totalMessages.toLocaleString()} message{totalMessages === 1 ? '' : 's'} sent
+            {totalActions.toLocaleString()} {totalActions === 1 ? 'person' : 'people'} took part · {totalMessages.toLocaleString()} letter{totalMessages === 1 ? '' : 's'} sent
             {finished && (
               <span className="ml-2 px-2.5 py-1 text-xs font-medium rounded-full bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-200">
                 {finished}
@@ -569,7 +569,7 @@ export default async function CampaignAnalyticsPage({ params }: PageProps) {
             label: hasBill ? 'Overview' : 'Steps',
             panel: (
               <>
-      {!campaign.parent_campaign_id && (
+      {!campaign.parent_campaign_id && !finished && (
                   <BillStatusPanel
                     isDemo={isDemo}
                     finished={finished}
@@ -616,7 +616,7 @@ export default async function CampaignAnalyticsPage({ params }: PageProps) {
           },
           {
             id: 'messages',
-            label: 'Messages and stories',
+            label: 'Letters and stories',
             panel: (
               <>
       {/* Storytelling campaigns do not write to officials, and this tab is

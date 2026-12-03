@@ -104,7 +104,7 @@ export async function CampaignStages({
         )}
       </div>
       <p className="text-xs text-gray-500 dark:text-gray-400 mb-4">
-        Add a step for each point in the bill&apos;s path. Each step only messages the
+        Add a step for each point in the bill&apos;s path. Each step only sends letters to the
         officials it targets.
       </p>
       {ordered.length === 0 ? (
@@ -119,7 +119,7 @@ export async function CampaignStages({
                   : getCommittee(s.target_filter.committee_id)
                 : null;
             return (
-              <li key={s.id} className="py-3 flex items-center justify-between gap-3">
+              <li key={s.id} className="py-3 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
                 <div className="min-w-0">
                   <Link href={`/campaign/${s.slug}/analytics`} className="text-sm font-medium text-gray-900 dark:text-white hover:underline">
                     {s.headline}
@@ -130,10 +130,10 @@ export async function CampaignStages({
                     {s.status === 'pending' ? ' · pending approval' : ''}
                   </p>
                 </div>
-                <div className="shrink-0 text-right text-xs text-gray-500 dark:text-gray-400">
+                <div className="sm:shrink-0 sm:text-right text-xs text-gray-500 dark:text-gray-400">
                   <span className="font-semibold text-gray-900 dark:text-white">{s.actions.toLocaleString()}</span> participants
                   <span className="mx-1">·</span>
-                  <span className="font-semibold text-gray-900 dark:text-white">{s.messages.toLocaleString()}</span> messages
+                  <span className="font-semibold text-gray-900 dark:text-white">{s.messages.toLocaleString()}</span> letters
                 </div>
               </li>
             );

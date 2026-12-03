@@ -27,7 +27,7 @@ export function CampaignInsightsPanel({
   const [loading, setLoading] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const noun = kind === 'stories' ? 'stories' : 'messages';
+  const noun = kind === 'stories' ? 'stories' : 'letters';
 
   async function generate() {
     setLoading(true);

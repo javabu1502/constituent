@@ -148,7 +148,7 @@ export default async function CampaignReportPage({ params }: PageProps) {
             <Stat label={isStorytelling ? 'Stories shared' : 'People who took part'} value={report.reach.constituents.toLocaleString()} />
             {!isStorytelling && (
               <Stat
-                label="Messages sent"
+                label="Letters sent"
                 value={report.reach.messages.toLocaleString()}
                 sub={deliverySubtitle(report.reach)}
               />
@@ -217,7 +217,7 @@ export default async function CampaignReportPage({ params }: PageProps) {
                     <span className="text-gray-500 dark:text-gray-400">: {s.headline}</span>
                   </span>
                   <span className="text-gray-500 dark:text-gray-400 md:shrink-0">
-                    {s.constituents.toLocaleString()} participants · {s.messages.toLocaleString()} messages
+                    {s.constituents.toLocaleString()} participants · {s.messages.toLocaleString()} letters
                   </span>
                 </div>
               ))}
@@ -298,12 +298,12 @@ export default async function CampaignReportPage({ params }: PageProps) {
         {/* Pressure map */}
         {report.topOfficials.length > 0 && (
           <section>
-            <h2 className="text-base font-semibold mb-3">Officials who received the most messages</h2>
+            <h2 className="text-base font-semibold mb-3">Officials who received the most letters</h2>
             <div className="space-y-1.5">
               {report.topOfficials.map((o) => (
                 <div key={o.name} className="flex justify-between text-sm border-b border-gray-100 dark:border-gray-700 pb-1.5">
                   <span className="font-medium">{o.name}{o.party ? ` (${o.party})` : ''}</span>
-                  <span className="text-gray-500 dark:text-gray-400">{o.messages.toLocaleString()} messages</span>
+                  <span className="text-gray-500 dark:text-gray-400">{o.messages.toLocaleString()} letters</span>
                 </div>
               ))}
             </div>
@@ -327,7 +327,7 @@ export default async function CampaignReportPage({ params }: PageProps) {
         {/* Delivery channels */}
         {report.delivery.length > 0 && (
           <section>
-            <h2 className="text-base font-semibold mb-3">How messages were delivered</h2>
+            <h2 className="text-base font-semibold mb-3">How letters were delivered</h2>
             <div className="flex flex-wrap gap-2">
               {report.delivery.map((d) => (
                 <span key={d.method} className="text-sm px-2.5 py-1 rounded-full border border-rule dark:border-gray-700">

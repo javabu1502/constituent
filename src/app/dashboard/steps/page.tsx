@@ -135,7 +135,7 @@ export default async function DashboardStepsPage() {
         <p className={`text-base font-bold ${dim ? 'text-gray-500 dark:text-gray-400' : 'text-gray-900 dark:text-white'}`}>
           {r.messages.toLocaleString()}
         </p>
-        <p className="text-xs text-gray-500 dark:text-gray-400">message{r.messages === 1 ? '' : 's'}</p>
+        <p className="text-xs text-gray-500 dark:text-gray-400">letter{r.messages === 1 ? '' : 's'}</p>
       </div>
     </div>
   );
