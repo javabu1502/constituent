@@ -89,22 +89,26 @@ export async function POST(request: NextRequest) {
     ask, story_questions,
     org_name, org_url, org_logo_url, brand_color, custom_domain, redirect_url,
     parent_campaign_id, stage_goal, target_committee, target_committee_state, notify_supporters,
-    target_officials, target_party, extra_recipients, recipients_mode,
+    target_officials, target_party, extra_recipients, recipients_mode, letter_body,
   } = parsed.data;
 
   const isStory = campaign_type === 'storytelling';
+  const isSignon = campaign_type === 'signon';
+  // Only a letter action writes to officials, so only it has a place on the
+  // bill's journey, a goal, or the advance email.
+  const isLetterAction = !isStory && !isSignon;
   const isTopic = campaign_type === 'topic';
   const slug = slugify(headline).slice(0, 50) + '-' + randomSuffix();
 
   // Actions under a campaign: verify the parent before anything is written.
   // Only the parent's organization can add actions, and nesting is one level
-  // deep: an action cannot grow actions of its own. For now a parent is a
-  // letter campaign that is not an official weigh-in.
-  let parent: { language: string | null; bill_level: string | null; bill_state: string | null; bill_ref: string | null; bill_title: string | null; bill_url: string | null; issue_area: string | null; issue_subtopic: string | null; direction: string | null; message_template: string | null; slug: string; headline: string; org_name: string | null } | null = null;
+  // deep: an action cannot grow actions of its own. A parent is a letter
+  // campaign or a campaign made of actions, and is not an official weigh-in.
+  let parent: { target_level: string | null; language: string | null; bill_level: string | null; bill_state: string | null; bill_ref: string | null; bill_title: string | null; bill_url: string | null; issue_area: string | null; issue_subtopic: string | null; direction: string | null; message_template: string | null; slug: string; headline: string; org_name: string | null } | null = null;
   if (parent_campaign_id) {
     const { data: parentRow } = await createAdminClient()
       .from('campaigns')
-      .select('creator_id, org_user_id, parent_campaign_id, campaign_type, is_official, language, bill_level, bill_state, bill_ref, bill_title, bill_url, issue_area, issue_subtopic, direction, message_template, slug, headline, org_name')
+      .select('creator_id, org_user_id, parent_campaign_id, campaign_type, is_official, target_level, language, bill_level, bill_state, bill_ref, bill_title, bill_url, issue_area, issue_subtopic, direction, message_template, slug, headline, org_name')
       .eq('id', parent_campaign_id)
       .single();
     if (!parentRow) {
@@ -115,9 +119,6 @@ export async function POST(request: NextRequest) {
     }
     if (parentRow.parent_campaign_id) {
       return NextResponse.json({ error: 'An action cannot have actions of its own' }, { status: 400 });
-    }
-    if (campaign_type === 'signon') {
-      return NextResponse.json({ error: 'A sign-on letter cannot be added as an action yet' }, { status: 400 });
     }
     if (parentRow.is_official) {
       return NextResponse.json({ error: 'Official weigh-ins cannot have actions added' }, { status: 400 });
@@ -199,13 +200,20 @@ export async function POST(request: NextRequest) {
       // everything else needs a fallback rather than a failed insert.
       issue_area: parent ? parent.issue_area : issue_area || 'Other',
       issue_subtopic: parent ? parent.issue_subtopic : issue_subtopic || null,
-      target_level: isStory ? 'federal' : isTopic ? (bill_level === 'state' ? 'state' : 'federal') : target_level,
+      // A sign-on action lists its signers by the same chambers as its campaign.
+      target_level: isStory
+        ? 'federal'
+        : isTopic
+          ? (bill_level === 'state' ? 'state' : 'federal')
+          : isSignon
+            ? (parent?.target_level || target_level || (bill_level === 'state' ? 'state' : 'federal'))
+            : target_level,
       // Stages inherit position and talking points from the parent unless
       // they bring their own (talking points usually DO change per stage).
       direction: isStory ? null : (direction || parent?.direction || null),
-      message_template: isStory ? null : (message_template || parent?.message_template || null),
+      message_template: isStory || isSignon ? null : (message_template || parent?.message_template || null),
       talking_points_coverage: isStory ? 'all' : (talking_points_coverage || 'all'),
-      distribution_plan: isStory ? null : distribution_plan,
+      distribution_plan: isStory || isSignon ? null : distribution_plan,
       // Stages inherit the parent's bill unless they set their own.
       bill_level: isStory ? null : (bill_level || parent?.bill_level || null),
       bill_state: !isStory && (bill_level || parent?.bill_level) === 'state' ? (bill_state || parent?.bill_state || null) : null,
@@ -214,11 +222,13 @@ export async function POST(request: NextRequest) {
       bill_url: isStory ? null : (bill_url || parent?.bill_url || null),
       parent_campaign_id: parent_campaign_id || null,
       // Only a letter action has a place on the bill's journey.
-      stage_goal: parent_campaign_id && !isStory ? (stage_goal || 'custom') : null,
+      stage_goal: parent_campaign_id && isLetterAction ? (stage_goal || 'custom') : null,
+      // The letter signers put their name to. Null for every other type.
+      letter_body: isSignon ? letter_body : null,
       // Addresses the organization named itself ride alongside whichever
       // targeting mode was chosen, rather than being a mode of their own: a
       // campaign can write to a committee's members AND to its inbox.
-      target_filter: (() => {
+      target_filter: isSignon ? null : (() => {
         const base = target_committee
           ? { type: 'committee', committee_id: target_committee, ...(target_committee_state ? { state: target_committee_state.toUpperCase() } : {}) }
           : target_officials
@@ -236,7 +246,7 @@ export async function POST(request: NextRequest) {
       })(),
       // A letter campaign keeps the organization's opening question in the
       // same column a story campaign keeps its prompt in (see opening-question.ts).
-      story_prompt: isStory ? (story_prompt || null) : isTopic ? null : (opening_question || null),
+      story_prompt: isStory ? (story_prompt || null) : isTopic || isSignon ? null : (opening_question || null),
       usage_statement: isStory ? usage_statement : null,
       usage_tags: isStory ? (usage_tags || []) : null,
       attribution_options: isStory ? attribution_options : null,
@@ -269,8 +279,8 @@ export async function POST(request: NextRequest) {
   // on the initiative. Awaited so serverless doesn't kill the batch; failures
   // never break creation.
   let supporterNotify: { eligible: number; sent: number } | null = null;
-  // A story action does not advance a bill, so it never sends the advance email.
-  if (parent && parent_campaign_id && notify_supporters && !isStory) {
+  // Only a letter action advances a bill, so only it sends the advance email.
+  if (parent && parent_campaign_id && notify_supporters && isLetterAction) {
     try {
       const r = await sendStageAdvanceEmails({
         parentId: parent_campaign_id,

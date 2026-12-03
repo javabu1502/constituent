@@ -436,7 +436,13 @@ export default async function CampaignAnalyticsPage({ params }: PageProps) {
   const totalMessages = summary.messages;
   const totalActions = summary.participants;
   // The stories segment shows once the campaign has a story action or a story.
-  const showLetters = !topic || summary.messages > 0 || (childCampaigns ?? []).some((c) => c.campaign_type === 'advocacy');
+  // A sign-on letter is signed, not written to officials, so its header leads
+  // with signatures and shows letters only when some were sent.
+  const isSignon = campaign.campaign_type === 'signon';
+  const showLetters = isSignon
+    ? summary.messages > 0
+    : !topic || summary.messages > 0 || (childCampaigns ?? []).some((c) => c.campaign_type === 'advocacy');
+  const showSignatures = summary.signatures > 0 || isSignon || (childCampaigns ?? []).some((c) => c.campaign_type === 'signon');
   const showStories = summary.stories > 0 || (childCampaigns ?? []).some((c) => c.campaign_type === 'storytelling');
 
   const analytics = {
@@ -526,7 +532,7 @@ export default async function CampaignAnalyticsPage({ params }: PageProps) {
             {totalActions.toLocaleString()} {totalActions === 1 ? 'person' : 'people'} took part
             {showLetters && <> · {totalMessages.toLocaleString()} letter{totalMessages === 1 ? '' : 's'} sent</>}
             {showStories && <> · {summary.stories.toLocaleString()} {summary.stories === 1 ? 'story' : 'stories'} collected</>}
-            {summary.signatures > 0 && <> · {summary.signatures.toLocaleString()} {summary.signatures === 1 ? 'signature' : 'signatures'}</>}
+            {showSignatures && <> · {summary.signatures.toLocaleString()} {summary.signatures === 1 ? 'signature' : 'signatures'}</>}
             {finished && (
               <span className="ml-2 px-2.5 py-1 text-xs font-medium rounded-full bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-200">
                 {finished}
@@ -544,6 +550,7 @@ export default async function CampaignAnalyticsPage({ params }: PageProps) {
           stepCount={stepCount}
           isStory={false}
           isStep={!!campaign.parent_campaign_id}
+          canEditAction={isSignon}
           participantsCsv={!campaign.parent_campaign_id && campaign.is_official === false}
         />
       ) : (
@@ -552,13 +559,13 @@ export default async function CampaignAnalyticsPage({ params }: PageProps) {
         </Link>
       )}
       {closedNotice}
-      {isOwner && campaign.campaign_type === 'signon' && (
+      {isOwner && isSignon && (
         <div className="mb-6">
           <SignatoryRolls slug={campaign.slug} targetLevel={campaign.target_level ?? campaign.bill_level ?? null} />
         </div>
       )}
 
-      {campaign.parent_campaign_id && (
+      {campaign.parent_campaign_id && !isSignon && (
         <ActionSetupPanel
           campaign={{
             headline: campaign.headline,
@@ -631,11 +638,12 @@ export default async function CampaignAnalyticsPage({ params }: PageProps) {
           {
             id: 'messages',
             label: 'Letters',
-            panel: (
+            // A sign-on letter with nothing sent has no letters to show.
+            panel: isSignon && summary.messages === 0 ? null : (
               <>
       {/* Storytelling campaigns do not write to officials, and this tab is
           already narrowed to advocacy by the time it renders. */}
-      {!topic && (
+      {!topic && !isSignon && (
       <LetterAnatomyPanel
                     campaign={{
                       headline: campaign.headline,

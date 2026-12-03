@@ -194,7 +194,7 @@ export async function PATCH(
   if (!(await canActForCampaign(user.id, campaign))) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   }
-  if (campaign.parent_campaign_id && campaign.campaign_type !== 'storytelling') {
+  if (campaign.parent_campaign_id && campaign.campaign_type !== 'storytelling' && campaign.campaign_type !== 'signon') {
     return NextResponse.json({ error: 'Letter actions cannot be edited. Edit the main campaign instead.' }, { status: 400 });
   }
 
@@ -238,6 +238,7 @@ export async function PATCH(
   // Fields that belong to the other campaign type are dropped, not errors —
   // the shared form always sends its full field set.
   const isStory = campaign.campaign_type === 'storytelling';
+  const isSignon = campaign.campaign_type === 'signon';
   // A campaign made of actions has details only: its name, description,
   // position, bill, language and branding. The flow settings belong to its
   // actions.
@@ -256,9 +257,19 @@ export async function PATCH(
   for (const key of campaign.campaign_type === 'topic' ? [] : isStory ? advocacyOnly : storyOnly) {
     delete updates[key];
   }
+  // The letter text belongs to a sign-on action alone. A sign-on action has no
+  // talking points or position of its own to set.
+  if (!isSignon) delete updates.letter_body;
+  if (isSignon) {
+    for (const key of ['message_template', 'talking_points_coverage', 'distribution_plan', 'direction']) delete updates[key];
+    // An action under a campaign keeps the campaign's level and bill.
+    if (campaign.parent_campaign_id) {
+      for (const key of ['target_level', 'bill_level', 'bill_state', 'bill_ref', 'bill_title', 'bill_url']) delete updates[key];
+    }
+  }
   // A letter campaign's opening question lives in story_prompt; a story
   // campaign never takes one, so its prompt is untouched.
-  if (!isStory && campaign.campaign_type !== 'topic' && 'opening_question' in updates) {
+  if (!isStory && !isSignon && campaign.campaign_type !== 'topic' && 'opening_question' in updates) {
     updates.story_prompt = updates.opening_question || null;
   }
   delete updates.opening_question;
