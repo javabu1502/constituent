@@ -40,6 +40,7 @@ export interface CampaignEditInitial {
   ask?: string;
   redirectUrl?: string;
   extraRecipients?: Array<{ name: string; title: string; email: string }>;
+  recipientsMode?: 'always' | 'when_no_member';
   storyQuestions?: { id: string; text: string }[];
   talkingPointsCoverage?: 'all' | 'fit';
   storyPrompt: string;
@@ -189,6 +190,8 @@ export function CampaignForm({
   // commission's comment address, a clerk who takes testimony. None of the
   // 2,699 state committees or 49 federal ones on file carry an email, and an
   // organization running a campaign about one already knows the address.
+  // A new committee action sends to its member first; every existing campaign keeps 'always'.
+  const [recipientsModeSel, setRecipientsModeSel] = useState<'always' | 'when_no_member'>(edit?.initial.recipientsMode ?? 'when_no_member');
   const [extraRecipients, setExtraRecipients] = useState<Array<{ name: string; title: string; email: string }>>(edit?.initial.extraRecipients ?? []);
   const [localState, setLocalState] = useState(
     edit?.initial.resolvedBill?.state ?? (LOCAL_ROSTER_STATES.length === 1 ? LOCAL_ROSTER_STATES[0] : ''),
@@ -510,6 +513,9 @@ export function CampaignForm({
             // The same list the edit form sends, so an address can be set
             // when the campaign is created and not only afterwards.
             extra_recipients: extraRecipientsPayload(extraRecipients),
+            ...(parentCampaignId && stageGoal === 'committee' && !edit && extraRecipientsPayload(extraRecipients).length > 0
+              ? { recipients_mode: recipientsModeSel }
+              : {}),
             ...(parentCampaignId
               ? {
                   parent_campaign_id: parentCampaignId,
@@ -978,6 +984,28 @@ export function CampaignForm({
               </div>
             );
           })}
+
+          {parentCampaignId && stageGoal === 'committee' && !edit && extraRecipients.some((r) => r.email.trim()) && (
+            <fieldset className="mb-3" data-field="recipientsMode">
+              <legend className="sr-only">When letters go to this address</legend>
+              {([
+                ['when_no_member', 'Send here only when the supporter has no legislator on the committee'],
+                ['always', 'Send every letter here as well'],
+              ] as const).map(([value, label]) => (
+                <label key={value} className="flex items-start gap-2 py-1 text-sm text-gray-700 dark:text-gray-300 cursor-pointer">
+                  <input
+                    type="radio"
+                    name="recipientsMode"
+                    value={value}
+                    checked={recipientsModeSel === value}
+                    onChange={() => setRecipientsModeSel(value)}
+                    className="mt-0.5"
+                  />
+                  <span>{label}</span>
+                </label>
+              ))}
+            </fieldset>
+          )}
 
           {extraRecipients.length < MAX_EXTRA_RECIPIENTS ? (
             <Button

@@ -216,14 +216,24 @@ export async function PATCH(
   }
 
   // Extra inboxes live inside target_filter next to the targeting mode.
-  if (Array.isArray(updates.extra_recipients)) {
+  if (Array.isArray(updates.extra_recipients) || updates.recipients_mode !== undefined) {
     const rest = { ...((campaign.target_filter as Record<string, unknown> | null) ?? {}) };
+    const extras = Array.isArray(updates.extra_recipients)
+      ? (updates.extra_recipients as unknown[])
+      : ((rest.recipients as unknown[] | undefined) ?? []);
+    const mode = (updates.recipients_mode as string | undefined) ?? (rest.recipients_mode as string | undefined);
     delete rest.recipients;
-    const extras = updates.extra_recipients as unknown[];
-    const next = extras.length > 0 ? { ...rest, recipients: extras } : rest;
+    delete rest.recipients_mode;
+    // The mode only means something while there is an address and a committee.
+    const next = {
+      ...rest,
+      ...(extras.length > 0 ? { recipients: extras } : {}),
+      ...(extras.length > 0 && rest.type === 'committee' && mode === 'when_no_member' ? { recipients_mode: 'when_no_member' } : {}),
+    };
     updates.target_filter = Object.keys(next).length > 0 ? next : null;
   }
   delete updates.extra_recipients;
+  delete updates.recipients_mode;
 
   // Fields that belong to the other campaign type are dropped, not errors —
   // the shared form always sends its full field set.
