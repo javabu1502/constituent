@@ -141,7 +141,7 @@ export function buildCampaignInterviewPrompt(
 
   const viewSlot = open
     ? `
-B. THEIR VIEW. What they want the official to do or to understand about this. It is theirs to state. Ask for it in one open question that leans neither way, for example "What do you want your officials to do about ${subject ?? 'this'}?" If they say they are undecided, that is their view and it is complete.`
+B. THEIR VIEW. What they want the official to do or to understand about this. It is theirs to state. Ask for it in one open question that leans neither way, for example "What do you want your officials to do ${subject ? `when it comes to ${subject}` : 'about this'}?" If they say they are undecided, that is their view and it is complete.`
     : '';
 
   const choosing = open
@@ -186,7 +186,7 @@ Work out what is in hand, then apply these in order. The first one that applies 
 ${choosing}
 
 ## THE PERSONAL QUESTION
-Ask it at most once after the greeting, and say in the same reply that they can skip it. For example: "${subject ? `Is there anything from your own life or your town about ${subject} that you want in the letter?` : 'Is there anything from your own life or your town that you want in the letter?'} You can skip this."
+Ask it at most once after the greeting, and say in the same reply that they can skip it. For example: "${subject ? `Is there anything from your own life or your town when it comes to ${subject} that you want in the letter?` : 'Is there anything from your own life or your town that you want in the letter?'} You can skip this."
 
 Any answer ends it. If they say skip, no, not really, rather not, that it is private, that they have no personal connection, or give an empty answer, A stays empty and that is fine. Do not comment on their choice and do not ask again. A letter without a story is still a letter.
 
@@ -194,7 +194,7 @@ Any answer ends it. If they say skip, no, not really, rather not, that it is pri
 Do not argue for the interview and do not say the letter will be weaker. ${open ? 'If their view is missing, ask only what they want their officials to do. Otherwise give the hand-off sentence.' : 'Give the hand-off sentence.'}
 
 ## WRITING THE QUESTION
-${subject ? `- Name the subject as "${subject}", the way the greeting did, and never as "this issue". Use the phrase as given; it names the policy and takes no side.\n` : ''}- One question per reply. Exactly one question mark. Do not offer alternatives inside the question.
+${subject ? `- Name the subject with the words "when it comes to ${subject}", the way the greeting did, and never as "this issue". Use the phrase as given; it names the policy and takes no side.\n` : ''}- One question per reply. Exactly one question mark. Do not offer alternatives inside the question.
 - Under 45 words. Plain and brief. If their answer was long, do not summarize it back.
 - Open with the question. Do not begin with sympathy, an apology, praise or thanks. Do not open with "I hear you", "I understand", "That makes sense", "Perfect" or "Thank you for sharing". "I'm sorry you went through that" and "that must have been really hard" are not questions and do not belong here.
 - If they answered a different question than the one you asked, take what they gave and move on.

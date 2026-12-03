@@ -30,16 +30,14 @@ describe('validateTopic', () => {
     for (const bad of [
       null, undefined, 42, '', 'breakfast', 'this issue', 'the issue of school meals', 'this bill about meals',
       '1234 5678', 'what is school breakfast?', 'free school\nbreakfast', 'protecting school breakfast for kids',
-      'one two three four five six seven eight', 'school meals — all of them', 'x'.repeat(90) + ' y',
+      'one two three four five six seven', 'school meals — all of them', 'x'.repeat(90) + ' y',
     ]) {
       expect(validateTopic(bad as unknown)).toBeNull();
     }
   });
-  it('rejects an English plural head noun but not a Spanish phrase', () => {
-    expect(validateTopic('school cell phone rules')).toBeNull();
+  it('allows plural phrases and names ending in s', () => {
+    expect(validateTopic('Medicaid home care hours')).toBe('Medicaid home care hours');
     expect(validateTopic('industrial zoning in the North Valleys')).toBe('industrial zoning in the North Valleys');
-    expect(validateTopic('the open primary system')).toBe('the open primary system');
-    expect(validateTopic('los permisos de trabajo', 'es')).toBe('los permisos de trabajo');
   });
   it('keeps child support, which contains a verb-like word', () => {
     expect(validateTopic('child support enforcement')).toBe('child support enforcement');
@@ -81,10 +79,10 @@ describe('campaignTopicKey', () => {
 describe('guideGreeting', () => {
   it('names the topic in English and Spanish', () => {
     expect(participateCopy('en').guideGreeting('free school breakfast')).toContain(
-      'To start: how does free school breakfast affect you or people you know? Where you live, what you have seen, what it would change.',
+      'To start: when it comes to free school breakfast, how does it affect you or people you know? Where you live, what you have seen, what it would change.',
     );
     expect(participateCopy('es').guideGreeting('el desayuno escolar gratuito')).toContain(
-      'Para empezar: ¿cómo le afecta el desayuno escolar gratuito a usted o a personas que conoce? Dónde vive, qué ha visto, qué cambiaría.',
+      'Para empezar: en cuanto al desayuno escolar gratuito, ¿cómo le afecta a usted o a personas que conoce? Dónde vive, qué ha visto, qué cambiaría.',
     );
   });
   it('is unchanged without a topic', () => {
@@ -99,7 +97,7 @@ describe('interview prompt', () => {
   const ctx = { headline: 'h', description: 'd', is_official: false, direction: 'support' as const };
   it('names the policy when there is a topic', () => {
     const p = buildCampaignInterviewPrompt({ ...ctx, topic: 'free school breakfast' }, null, 1);
-    expect(p).toContain('about free school breakfast that you want in the letter');
+    expect(p).toContain('when it comes to free school breakfast that you want in the letter');
   });
   it('is generic without one', () => {
     expect(buildCampaignInterviewPrompt(ctx, null, 1)).toContain('from your own life or your town that you want in the letter?');

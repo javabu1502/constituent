@@ -33,19 +33,20 @@ export interface CampaignTopicInput {
 
 export const TOPIC_SYSTEM_PROMPT = `You name the policy a civic campaign is about, in a short phrase.
 
-The phrase will be dropped into the sentence "How does ___ affect you or people you know?", so it must read naturally there.
+The phrase will be dropped into the sentence "When it comes to ___, how does it affect you or people you know?", so it must read naturally there.
 
 Rules:
-- 2 to 7 words, lower case except proper nouns, no trailing punctuation.
+- 2 to 6 words, lower case except proper nouns, no trailing punctuation.
 - Describe what the policy is or does, in everyday words a parent would use. "free school breakfast", not "universal nutrition access".
 - No bill number, no verb like "pass", "stop", "support" or "oppose", and no word that takes a side, such as "protecting", "attacking", "fighting", "ending" or "saving". Name the subject, not the position. The phrase must read the same whether the campaign is for it or against it.
 - Never use the words "issue", "bill" or "this".
-- The verb is "affect" after "does", so the phrase must be grammatically singular, with a singular head noun or a mass noun. Good: "the child tax credit", "rent control", "school cell phone rules", "Medicaid home care coverage", "the open primary system", "early intervention". Bad: "tax credits", "home care hours", "open primaries", "services for toddlers", "school cell phone rules". The last word must not be a plural. If the natural name is plural, rephrase with a singular noun such as "program", "coverage", "policy", "system", "funding" or "rule": "the school cell phone policy", "the early intervention program", "Medicaid home care coverage".
+- The phrase will follow "when it comes to", so singular or plural both work: "rent control", "tax credits for child care", "Medicaid home care hours".
+- Keep it as short as it can be while still naming the policy. Drop a trailing word such as "funding", "policy", "system" or "program" when the phrase reads fine without it. In English, do not start with "the" unless the phrase needs it. In Spanish always keep the article ("el crédito fiscal por cuidado infantil").
 - Do not start with an -ing verb ("banning", "requiring"). Name the thing, not the act.
 - Capitalize proper nouns (Nevada, Reno, Medicaid, Washoe County).
 - Keep it short and general, not a full title. Leave out "for all students" style qualifiers unless they are the point.
 - If the campaign is a yes/no question, name what the question is about, not the question.
-- Use the campaign's language. In Spanish, start with the article ("el desayuno escolar gratuito") and keep it singular so it works with "¿cómo le afecta ___ a usted?".
+- Use the campaign's language. In Spanish, with the article, the phrase follows "en cuanto a", so start with the article where one is needed ("el desayuno escolar gratuito", "los permisos de trabajo").
 - If you cannot name the policy confidently from the details, return null. Do not guess.
 
 Reply with JSON only: {"topic": string|null}`;
@@ -71,7 +72,7 @@ export function buildTopicPrompt(c: CampaignTopicInput): string {
 const BANNED = /\b(issues?|this bill|this)\b|\b(protecting|attacking)\b/i;
 
 /** Returns a clean phrase or null. Pure. */
-export function validateTopic(raw: unknown, language: 'en' | 'es' | null = null): string | null {
+export function validateTopic(raw: unknown): string | null {
   if (typeof raw !== 'string') return null;
   let t = raw.trim();
   if (/[\r\n]/.test(t)) return null;
@@ -81,10 +82,8 @@ export function validateTopic(raw: unknown, language: 'en' | 'es' | null = null)
   if (/[—–]/.test(t)) return null;
   if (BANNED.test(t)) return null;
   const words = t.split(/\s+/).length;
-  if (words < 2 || words > 7) return null;
+  if (words < 2 || words > 6) return null;
   if (t.length > 80) return null;
-  // "how does ___ affect" needs a singular phrase. Catch an English plural head noun (a capitalized last word is a name).
-  if (language !== 'es' && /(^|\s)[a-z]+s$/.test(t) && !/(ss|us|is|as)$/.test(t)) return null;
   return t;
 }
 
@@ -102,7 +101,7 @@ export async function generateCampaignTopic(
   try {
     const text = await call(TOPIC_SYSTEM_PROMPT, buildTopicPrompt(c), AbortSignal.timeout(timeoutMs));
     const parsed = extractJSON(text) as { topic?: unknown } | null;
-    return validateTopic(parsed?.topic, c.language === 'es' ? 'es' : 'en');
+    return validateTopic(parsed?.topic);
   } catch {
     return null;
   }
