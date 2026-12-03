@@ -101,6 +101,8 @@ export function InterviewPanel({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ messages: next.slice(-30), turnstileToken: turnstileToken || undefined }),
       });
+      // Nothing new to say (the person keeps sending empty requests): no new message.
+      if (res.status === 204) return;
       if (!res.ok || !res.body) {
         const detail = (await res.text().catch(() => '')).trim();
         // Only a full sentence from the server is fit to show.

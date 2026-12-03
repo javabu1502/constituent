@@ -63,10 +63,14 @@ const DECLINE = [
   /^\s*(saltar|omitir|paso|no|no gracias|nada|nada m[aá]s)\s*[.!]*\s*$/,
 ];
 
+// A reply that opens with a refusal is one, however much follows it.
+const OPENS_WITH_REFUSAL = /^\s*((i'?d|i would|i'?m going to) (rather|prefer to) not|rather not|prefer not|no thanks|prefiero no)\b/;
+
 export function classifyAnswer(text: string): AnswerKind {
   const t = text.toLowerCase().replace(/[’‘]/g, "'").trim();
   if (!t) return 'decline';
   if (JUST_WRITE.some((r) => r.test(t))) return 'just_write';
+  if (OPENS_WITH_REFUSAL.test(t)) return 'decline';
   const n = wordCount(t);
   if (n <= DECLINE_MAX_WORDS && DECLINE.some((r) => r.test(t))) return 'decline';
   if (n <= STRONG_DECLINE_MAX_WORDS && STRONG_DECLINE.some((r) => r.test(t))) return 'decline';

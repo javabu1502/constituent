@@ -83,10 +83,11 @@ async function main() {
     console.log(`\n=== ${p.id} ===`);
     let payload: unknown = null;
     let questions = 0;
-    for (let turn = 1; turn <= 6; turn++) {
-      const text = turn === 1 ? p.first : p.literal?.[turn] ?? await persona(p.brief, messages);
+    for (let turn = 1; turn <= (p.id === '4-just-write' ? 7 : 6); turn++) {
+      const text = turn === 1 ? p.first : p.literal?.[turn] ?? (p.id === '4-just-write' ? 'just write it' : await persona(p.brief, messages));
       messages.push({ role: 'user', content: text });
       const res = await chat(new NextRequest('http://localhost/api/chat/interview', { method: 'POST', headers: hdr, body: JSON.stringify({ messages }) }));
+      if (res.status === 204) { console.log(`  P: ${text}\n  G: [no new message]`); continue; }
       const reply = (await res.text()).trim();
       if (!res.ok) { console.log(`  [${res.status}] ${reply}`); break; }
       messages.push({ role: 'assistant', content: reply });

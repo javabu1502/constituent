@@ -1,5 +1,6 @@
 import { campaignGuideProgress, CAMPAIGN_GUIDE_FLOOR_WORDS, CAMPAIGN_GUIDE_MIN_WORDS } from './campaign-interview-prompt';
 import { classifyAnswer } from './answer-kind';
+import { pieceState, nextSayLine } from './guide-questions';
 import type { ContactNeeds } from './campaign-guide-needs';
 
 /**
@@ -50,8 +51,14 @@ export interface InterviewDecision {
   reason: 'revising' | 'budget' | 'declines' | 'declined' | 'complete' | 'asking' | 'no_issue';
   /** Two issues for different officials: the one this letter is about. */
   focus?: string | null;
+  /** Two issues for different officials: the one left for its own letter. */
+  other?: string | null;
   /** The guide has not yet said the other issue can be its own letter. */
   sayOther?: boolean;
+  /** Concrete facts they already gave: never asked for again. */
+  facts?: string[];
+  /** For mode 'say': which fixed line, or null to send nothing. */
+  say?: 'topic_question' | 'few_words' | 'final' | null;
 }
 
 const HANDOFF_TAIL = 'In "ask", restate only what they said they want done, in their words: never add a policy, a bill or a remedy they did not name. If they never said what they want done, use the fallback wording for "ask".';
@@ -71,45 +78,58 @@ export function interviewDecision(
   needs: ContactNeeds | null,
 ): InterviewDecision {
   const p = campaignGuideProgress(messages);
+  const st = pieceState(messages);
   // Two issues for different officials: this letter takes the first. Say once
   // that the other can be its own letter.
   const split = needs && needs.issues.length >= 2 && !needs.sameOfficials;
   const focus = split ? needs!.issues[0] : null;
   const alreadySaid = messages.some((m) => m.role === 'assistant' && /its own letter|otra carta|su propia carta/i.test(m.content));
-  const extra = split ? { focus, sayOther: !alreadySaid } : {};
-  // A "just write it" before any issue was said is answered with the server's
-  // own question about the topic; that question does not use up the one
-  // different question a decline allows.
-  const leading = messages.filter((m) => m.role === 'user').findIndex((m) => classifyAnswer(m.content) === 'answer');
-  const leadingDeclines = leading > 0 ? leading : 0;
-  const afterDecline = Math.max(0, p.turnsAfterDecline - (leadingDeclines > 0 ? 1 : 0));
+  const facts = needs?.stated ?? [];
+  const extra = { ...(split ? { focus, other: needs!.issues[1], sayOther: !alreadySaid } : {}), facts };
   const handoff = (reason: InterviewDecision['reason']): InterviewDecision => ({ mode: 'handoff', missing: null, reason, ...extra });
   const ask = (missing: InterviewMissing): InterviewDecision => ({ mode: 'ask', missing, reason: 'asking', ...extra });
   if (messages.some((m) => m.role === 'assistant' && /"ready"\s*:\s*true/.test(m.content))) return handoff('revising');
   // Nothing but declines so far: there is no issue to hand over, however many
-  // turns. Ask once, plainly, which issue; after that say a few words is all
-  // that is needed. The server sends both, and never an empty hand-off.
-  if (p.words === 0) return { mode: 'say', missing: p.declines <= 1 ? 'issue' : null, reason: 'no_issue' };
+  // turns. The server says a short fixed line each time (see nextSayLine) and
+  // never an empty hand-off.
+  if (p.words === 0) return { mode: 'say', missing: null, reason: 'no_issue', say: nextSayLine(messages) };
+  // A piece is closed once its question was asked and replied to, whatever
+  // the check says; the check only finds pieces volunteered unasked.
+  const eff = {
+    issue: Boolean(needs?.issue) || st.closed.has('topic') || (!needs && p.words >= CAMPAIGN_GUIDE_FLOOR_WORDS),
+    ask: Boolean(needs?.ask) || st.closed.has('ask'),
+    personal: Boolean(needs?.personal) || st.closed.has('personal') || st.closed.has('detail'),
+    specific: Boolean(needs?.specific) || st.closed.has('detail') || st.declined.has('personal'),
+  };
   if (p.userTurns > INTERVIEW_MAX_FOLLOW_UPS) {
-    return needs && !needs.issue ? { mode: 'say', missing: null, reason: 'no_issue' } : handoff('budget');
+    return needs && !eff.issue ? { mode: 'say', missing: null, reason: 'no_issue', say: nextSayLine(messages) } : handoff('budget');
   }
   if (p.declines >= 2) return handoff('declines');
-  if (!needs) {
+  // They declined the personal piece (or its follow-up): with the issue and
+  // the ask in hand, hand off at once.
+  if ((st.declined.has('personal') || st.declined.has('detail')) && eff.issue && eff.ask) return handoff('declined');
+  if (!needs && st.closed.size === 0) {
     // The check failed: fall back to words.
     if (p.declined && p.words >= CAMPAIGN_GUIDE_FLOOR_WORDS) return handoff('declined');
     if (p.words >= CAMPAIGN_GUIDE_MIN_WORDS) return handoff('complete');
     return ask('unknown');
   }
-  if (!needs.issue || !needs.ask) {
+  if (!eff.issue || !eff.ask) {
     // They declined what we asked, or the one different question is spent.
     if (p.lastKind === 'decline') return handoff('declined');
-    if (p.declined && afterDecline >= 1) return handoff('declined');
-    return ask(!needs.issue ? 'issue' : 'ask');
+    // A "just write it" before the issue was said is answered by the
+    // server's own topic question, which does not use up the one different
+    // question a decline allows.
+    const leading = messages.filter((m) => m.role === 'user').findIndex((m) => classifyAnswer(m.content) === 'answer');
+    const after = Math.max(0, p.turnsAfterDecline - (leading > 0 ? 1 : 0));
+    if (p.declined && after >= 1) return handoff('declined');
+    return ask(!eff.issue ? 'issue' : 'ask');
   }
   if (p.declined) return handoff('declined');
   // A reason with a specific in it is enough; one without is asked for once more.
-  if (needs.personal && (needs.specific || p.words >= CAMPAIGN_GUIDE_MIN_WORDS) && p.words >= CAMPAIGN_GUIDE_FLOOR_WORDS) return handoff('complete');
-  return ask(needs.personal ? 'detail' : 'personal');
+  if (eff.personal && (eff.specific || p.words >= CAMPAIGN_GUIDE_MIN_WORDS) && p.words >= CAMPAIGN_GUIDE_FLOOR_WORDS) return handoff('complete');
+  if (eff.personal && st.closed.has('detail')) return handoff('complete');
+  return ask(eff.personal ? 'detail' : 'personal');
 }
 
 /**
@@ -132,9 +152,9 @@ export function interviewTurnDirective(userTurns: number, decision?: InterviewDe
   }
   const left = Math.max(1, INTERVIEW_MAX_FOLLOW_UPS - n + 1);
   const split = decision?.focus
-    ? ` They named two issues that different officials handle. This letter is about "${decision.focus}" only; ask only about it.${decision.sayOther ? ' In this reply, before the question, say in one short sentence that the other issue can be its own letter afterwards.' : ''} Never ask which one to start with ("Which one would you like to write about first?" is wrong).`
+    ? ` They named two issues that different officials handle. This letter is about "${decision.focus}" only; ask only about it.${decision.sayOther ? ` In this reply, before the question, say in one short sentence that "${decision.other ?? 'the other issue'}" (not "${decision.focus}") can be its own letter afterwards.` : ''} Never ask which one to start with ("Which one would you like to write about first?" is wrong).`
     : '';
-  const budget = `You have ${left} question${left === 1 ? '' : 's'} left in the whole conversation, including this one. Your reply is exactly one question, under 60 words, built on what they just said, in their words. Never suggest an answer, never offer alternatives or choices (no "is it X, or Y?"), never propose a policy or position, never ask which level of government. Do not add "You can skip this": the greeting already said they can skip anything.${split}`;
+  const budget = `You have ${left} question${left === 1 ? '' : 's'} left in the whole conversation, including this one. Your reply is exactly one question, under 60 words, built on what they just said, in their words. Never suggest an answer, never offer alternatives or choices (no "is it X, or Y?"), never propose a policy or position, never ask which level of government. Do not add "You can skip this": the greeting already said they can skip anything. Never ask for a fact they already stated: if they said a claim has been stuck for 14 months, do not ask how long it has been. Do not mention this rule in your reply.${decision?.facts?.length ? ` Facts already given, never ask for them: ${decision.facts.join('; ')}.` : ''}${split}`;
   switch (decision?.missing) {
     case 'issue':
       return `${budget} The issue is not clear enough to route. Ask in one short sentence what about it concerns them, naming their topic in their own words.`;

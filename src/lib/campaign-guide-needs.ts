@@ -60,6 +60,8 @@ export interface ContactNeeds {
   issues: string[];
   /** When there are two or more: could the same elected officials act on all of them? */
   sameOfficials: boolean;
+  /** Concrete facts they already gave (amounts, durations, dates, places), short. */
+  stated: string[];
 }
 
 const CONTACT_SYSTEM = `You check what a person has already said, in their own words, to a guide who helps them write to their elected officials. Answer three yes/no questions about the PERSON'S lines only. Never count what a guide asked.
@@ -70,9 +72,10 @@ const CONTACT_SYSTEM = `You check what a person has already said, in their own w
 
 - specific: does the reason name a specific, such as an amount, a length of time, a date, a place or an event? "my rent went up 20% this year" does. "it is hard" does not.
 - issues: the distinct issues they named, as short phrases in their words. "rent is too high" is one issue. "school funding and the price of gas" is two.
+- stated: the concrete facts they already gave, as short phrases ("stuck for 14 months", "rent up 20%"). An empty list if none.
 - same_officials: when there are two or more issues, could the same elected officials act on all of them? Rent and eviction rules: yes. School funding and gas prices: no. Use true when there is only one issue.
 
-Reply with JSON only: {"issue": true|false, "ask": true|false, "personal": true|false, "specific": true|false, "issues": [string], "same_officials": true|false}`;
+Reply with JSON only: {"issue": true|false, "ask": true|false, "personal": true|false, "specific": true|false, "issues": [string], "same_officials": true|false, "stated": [string]}`;
 
 /** The three flags for /contact, or null when the check fails. */
 export async function assessContactNeeds(ownTurns: string[], call: NeedsCaller = defaultCaller): Promise<ContactNeeds | null> {
@@ -87,6 +90,7 @@ export async function assessContactNeeds(ownTurns: string[], call: NeedsCaller =
       specific: out.specific === true,
       issues: Array.isArray(out.issues) ? out.issues.filter((i): i is string => typeof i === 'string').slice(0, 4) : [],
       sameOfficials: out.same_officials !== false,
+      stated: Array.isArray((out as { stated?: unknown }).stated) ? ((out as { stated: unknown[] }).stated.filter((x): x is string => typeof x === 'string').slice(0, 6)) : [],
     };
   } catch {
     return null;
