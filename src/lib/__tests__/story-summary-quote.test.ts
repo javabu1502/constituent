@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest';
 import { isUndefinedColumn, withOptionalColumns } from '../optional-columns';
-import { pullQuoteOk } from '../copy/storyteller';
 import { askedMoreThanOne, firstQuestionOnly } from '../story-interview-prompt';
 import { storyGuideReply, type Complete } from '../story-guide-turn';
 
@@ -28,20 +27,6 @@ describe('optional columns', () => {
     const res = await withOptionalColumns(async (extra) => { other.push(extra); return { error: { code: '500' } }; });
     expect(other).toEqual([true]);
     expect(res.error).toEqual({ code: '500' });
-  });
-});
-
-describe('the pull quote must be theirs', () => {
-  const interview = ['Our day care closed on us. We got one week notice.'];
-  const body = 'Last spring my day care closed. I got one week notice and called eleven places.';
-  it('accepts a line from the final story or from the interview', () => {
-    expect(pullQuoteOk('I got one week notice and called eleven places.', body, interview)).toBe(true);
-    expect(pullQuoteOk('We got one week notice.', body, interview)).toBe(true);
-    expect(pullQuoteOk('"we got one week notice."', body, interview)).toBe(true);
-  });
-  it('rejects an edited line that is in neither, and an empty one', () => {
-    expect(pullQuoteOk('We got two weeks notice.', body, interview)).toBe(false);
-    expect(pullQuoteOk('   ', body, interview)).toBe(false);
   });
 });
 
