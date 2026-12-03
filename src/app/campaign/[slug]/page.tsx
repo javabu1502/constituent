@@ -20,6 +20,8 @@ import { participateCopy } from '@/lib/copy/participate';
 import { campaignPageCopy } from '@/lib/copy/campaign-page';
 import { US_STATES } from '@/lib/constants';
 import { countCampaignParticipants } from '@/lib/campaign-counts';
+import { isTopic } from '@/lib/campaign-actions';
+import { fetchOpenActions, kindLabel } from '@/lib/topic-open-actions';
 import { proofFigures, publicCampaignCounts } from '@/lib/public-counts';
 import type { Campaign } from '@/lib/types';
 import { JsonLd } from '@/components/seo/JsonLd';
@@ -143,6 +145,10 @@ export default async function CampaignPage({ params }: PageProps) {
   // The organisation's branding as it is now, not as it was at creation.
   const campaign = (await withCurrentBranding(admin, data as Campaign)) as Campaign;
   const isStory = campaign.campaign_type === 'storytelling';
+  // A campaign that only holds actions: the page lists them, and every action
+  // has its own page.
+  const topicPage = isTopic(campaign.campaign_type) && !campaign.is_official;
+  const openActions = topicPage ? await fetchOpenActions(admin, campaign.id) : [];
 
   // Two different numbers, both true. `action_count` is officials engaged:
   // one person writing to three of them moves it by three. This is people,
@@ -195,7 +201,7 @@ export default async function CampaignPage({ params }: PageProps) {
   // What the campaign is about, in a few words, for the letter guide's first
   // question. Cached per campaign; null falls back to the generic greeting.
   const topic =
-    isStory || (campaign.campaign_type === 'signon' && !campaign.message_template)
+    isStory || topicPage || (campaign.campaign_type === 'signon' && !campaign.message_template)
       ? null
       : await getCampaignTopic({ ...campaign, parentHeadline: parentCampaign?.headline ?? null });
 
@@ -353,7 +359,7 @@ export default async function CampaignPage({ params }: PageProps) {
             <span className="px-3 py-1 text-xs font-medium rounded-full bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300">
               {es ? 'Comparta su historia' : 'Share your story'}
             </span>
-          ) : (
+          ) : topicPage ? null : (
             <span className="px-3 py-1 text-xs font-medium rounded-full bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-400 capitalize">
               {campaign.target_level === 'both'
                 ? (es ? 'El Congreso y su estado' : 'Congress and your state')
@@ -521,7 +527,7 @@ export default async function CampaignPage({ params }: PageProps) {
         )}
         {/* Social proof bar. A small count works against the campaign, so
             nothing is shown until it reaches the first milestone. */}
-        {closed ? null : (isStory ? storiesCount : isSignOn ? signatureCount : lettersCount) < SOCIAL_PROOF_MIN ? (
+        {closed ? null : (isStory ? storiesCount : isSignOn ? signatureCount : topicPage ? participantCount : lettersCount) < SOCIAL_PROOF_MIN ? (
           <div className="mt-4 flex justify-end">
             <CopyLinkButton slug={campaign.slug} lang={campaign.language} />
           </div>
@@ -541,6 +547,11 @@ export default async function CampaignPage({ params }: PageProps) {
                     {pg.personHasShared(storytellers)}
                   </span>
                 </>
+              ) : topicPage ? (
+                <span className="text-sm text-purple-600 dark:text-purple-400">
+                  <span className="text-lg font-bold text-purple-700 dark:text-purple-300">{participantCount}</span>
+                  {` ${pg.peopleWord(participantCount)}`}
+                </span>
               ) : (
                 <span className="text-sm text-purple-600 dark:text-purple-400">
                   <span className="text-lg font-bold text-purple-700 dark:text-purple-300">{participantCount}</span>
@@ -566,7 +577,7 @@ export default async function CampaignPage({ params }: PageProps) {
                   <div className="h-2 rounded-full bg-purple-600 dark:bg-purple-400 transition-all" style={{ width: `${pct}%` }} />
                 </div>
                 <p className="text-xs text-purple-500 dark:text-purple-400 mt-1 text-right">
-                  {isStory ? pg.progressStories(count) : pg.progressLetters(count)}
+                  {isStory ? pg.progressStories(count) : topicPage ? pg.progressPeople(count) : pg.progressLetters(count)}
                 </p>
               </div>
             );
@@ -613,7 +624,7 @@ export default async function CampaignPage({ params }: PageProps) {
       )}
 
       {/* The campaign's contributed language, in the open (two-block model) */}
-      {!isStory && !isSignOn && campaign.message_template && (
+      {!isStory && !isSignOn && !topicPage && campaign.message_template && (
         <CampaignTalkingPoints
           template={campaign.message_template}
           {...(LOCAL_ACTIONS.some((a) => a.campaignSlug === campaign.slug)
@@ -638,7 +649,29 @@ export default async function CampaignPage({ params }: PageProps) {
         />
       )}
 
-      {/* Participation form */}
+      {/* A campaign made of actions has no form of its own: it lists them. */}
+      {topicPage ? (
+        <section className="bg-surface dark:bg-gray-800 rounded-2xl border border-rule dark:border-gray-700 p-6 sm:p-8">
+          <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">{pg.actionsTitle}</h2>
+          {openActions.length === 0 ? (
+            <p className="text-gray-600 dark:text-gray-300">{pg.actionsNone}</p>
+          ) : (
+            <ul className="space-y-3">
+              {openActions.map((a) => (
+                <li key={a.slug}>
+                  <Link
+                    href={`/campaign/${a.slug}`}
+                    className="block rounded-xl border border-rule dark:border-gray-700 p-4 hover:border-purple-400 dark:hover:border-purple-500"
+                  >
+                    <span className="block text-base font-semibold text-gray-900 dark:text-white">{a.headline}</span>
+                    <span className="block text-sm text-gray-600 dark:text-gray-400 mt-0.5">{kindLabel(a.kind, pg)}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      ) : (
       <div className="bg-surface dark:bg-gray-800 rounded-2xl border border-rule dark:border-gray-700 p-6 sm:p-8">
         <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-6">
           {isStory ? (es ? 'Comparta su historia' : 'Share Your Story') : isSignOn ? (campaign.message_template ? (es ? 'Escriba a sus funcionarios' : 'Write to your officials') : pg.signTheLetter) : (es ? 'Escriba a sus funcionarios' : 'Write to your officials')}
@@ -651,6 +684,7 @@ export default async function CampaignPage({ params }: PageProps) {
           <CampaignParticipate campaign={campaign} parentCampaign={parentCampaign} topic={topic} />
         )}
       </div>
+      )}
       </>
       )}
 

@@ -105,7 +105,7 @@ export default async function OrgActionsPage({ params }: PageProps) {
               {current.description}
             </p>
             <p className="mt-4 text-sm text-purple-700 dark:text-purple-300">
-              {current.campaign_type === 'storytelling' ? 'Share your story' : 'Write your message'} &rarr;
+              {current.campaign_type === 'storytelling' ? 'Share your story' : current.campaign_type === 'topic' ? 'See how to take part' : 'Write your message'} &rarr;
             </p>
           </Link>
 

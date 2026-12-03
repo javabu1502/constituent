@@ -47,7 +47,10 @@ export function CampaignCard({
   // loader the hub uses. Stored counters are never shown. When the counts
   // could not be read the card says so.
   const hasKind = (type: string) => stages.some((s) => s.campaign_type === type);
-  const showLetters = !isStory || (counts?.messages ?? 0) > 0;
+  const isTopic = campaign.campaign_type === 'topic';
+  const showLetters = isTopic
+    ? (counts?.messages ?? 0) > 0 || hasKind('advocacy')
+    : !isStory || (counts?.messages ?? 0) > 0;
   const showStories = isStory || (counts?.stories ?? 0) > 0 || hasKind('storytelling');
   const showSignatures = campaign.campaign_type === 'signon' || (counts?.signatures ?? 0) > 0 || hasKind('signon');
   const slug = String(campaign.slug);
@@ -226,7 +229,9 @@ export function CampaignCard({
         <p className="mt-3 text-xs text-gray-500 dark:text-gray-400">
           {isStory
             ? 'Closed. Not collecting stories.'
-            : 'Closed. Not collecting letters.'}
+            : isTopic
+              ? 'Closed. Its actions are closed too.'
+              : 'Closed. Not collecting letters.'}
         </p>
       )}
     </div>

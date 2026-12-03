@@ -51,12 +51,13 @@ export async function POST(
   // Look up campaign by slug
   const { data: campaign, error: campaignError } = await admin
     .from('campaigns')
-    .select('id')
+    .select('id, campaign_type')
     .eq('slug', slug)
     .eq('status', 'active')
     .single();
 
-  if (campaignError || !campaign) {
+  // A campaign that only holds actions has no flow of its own to take part in.
+  if (campaignError || !campaign || campaign.campaign_type === 'topic') {
     return NextResponse.json({ error: 'Campaign not found' }, { status: 404 });
   }
 

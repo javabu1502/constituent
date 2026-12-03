@@ -5,7 +5,7 @@ import { getCommittee } from '@/lib/committees';
 import { getStateCommittee } from '@/lib/state-committees';
 import { getCountsIndex } from '@/lib/campaign-counts';
 import { fetchAllRowsIn } from '@/lib/paged';
-import { actionKind, actionCountLine, ACTION_KIND_LABELS } from '@/lib/campaign-actions';
+import { actionKind, actionCountLine, ownAction, ACTION_KIND_LABELS } from '@/lib/campaign-actions';
 
 interface StageCampaign {
   id: string;
@@ -42,6 +42,8 @@ export async function CampaignStages({
     target_level?: string | null;
     bill_level?: string | null;
     bill_state?: string | null;
+    /** A campaign with no position asks each letter action for one. */
+    direction?: string | null;
   };
 }) {
   const admin = createAdminClient();
@@ -100,6 +102,8 @@ export async function CampaignStages({
 
   // The campaign's own flow is its first action: same link as the campaign,
   // its own rows only, so the rows add up to the header totals.
+  // A campaign made of actions has no flow of its own, so it has no row here.
+  const hasOwnAction = ownAction({ campaign_type: campaign.campaign_type ?? null }) !== null;
   const ownKind = actionKind(campaign.campaign_type);
   const ownCounts = index?.own(campaign.id);
   const ownRow = {
@@ -118,7 +122,9 @@ export async function CampaignStages({
   const parentQuery = `parent=${campaign.id}&parent_slug=${campaign.slug}&parent_name=${encodeURIComponent(campaign.headline)}`;
   const letterHref = `/campaign/create?type=advocacy&${parentQuery}&target=${campaign.target_level ?? 'federal'}${
     campaign.bill_level === 'state' && campaign.bill_state ? `&state=${campaign.bill_state}` : ''
-  }${reachable > 0 ? `&supporters=${reachable}` : ''}`;
+  }${reachable > 0 ? `&supporters=${reachable}` : ''}${
+    campaign.campaign_type === 'topic' && !campaign.direction ? '&needs_direction=1' : ''
+  }`;
   const storyHref = `/campaign/create?type=storytelling&${parentQuery}`;
 
   return (
@@ -155,7 +161,13 @@ export async function CampaignStages({
           </div>
         </details>
       )}
+      {!hasOwnAction && ordered.length === 0 && (
+        <p className="text-sm text-gray-700 dark:text-gray-300">
+          This campaign has no actions yet. Add one to give supporters something to do.
+        </p>
+      )}
       <ul className="divide-y divide-gray-100 dark:divide-gray-700">
+          {hasOwnAction && (
           <li className="py-3 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
             <div className="min-w-0">
               <Link href={`/campaign/${campaign.slug}`} className="text-sm font-medium text-gray-900 dark:text-white hover:underline">
@@ -175,6 +187,7 @@ export async function CampaignStages({
               )}
             </div>
           </li>
+          )}
           {ordered.map((s) => {
             const committee =
               s.target_filter?.type === 'committee' && s.target_filter.committee_id
