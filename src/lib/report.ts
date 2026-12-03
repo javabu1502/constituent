@@ -10,7 +10,7 @@
 import { US_STATES } from '@/lib/constants';
 import { createAdminClient } from '@/lib/supabase';
 import { getCachedInsights, type CampaignInsights } from '@/lib/insights';
-import { isLetterAction } from '@/lib/campaign-actions';
+import { actionKind, ownAction, type ActionKind } from '@/lib/campaign-actions';
 import { stageOrder } from '@/lib/stages';
 import {
   buildCountsIndex,
@@ -21,7 +21,8 @@ import {
   type CampaignLink,
   type CountedRow,
 } from '@/lib/campaign-counts';
-import { fetchAllRows } from '@/lib/paged';
+import { fetchAllRows, fetchAllRowsIn } from '@/lib/paged';
+import { STORY_EXTRA_COLUMNS } from '@/lib/optional-columns';
 import { ALL_TIME, filterByPeriod, periodWindow, type PeriodWindow, type ReportPeriod } from '@/lib/report-period';
 import { emptyWhipTally, type WhipPosition } from '@/lib/whip';
 
@@ -31,6 +32,34 @@ export interface ReportOfficial {
   level: string | null;
   chamber: string | null;
   messages: number;
+}
+
+/** One action of the campaign, with the counts that are its own. */
+export interface ReportAction {
+  slug: string;
+  headline: string;
+  kind: ActionKind;
+  /** A letter action's goal, when it has one. */
+  goal: string | null;
+  people: number;
+  letters: number;
+  stories: number;
+  signatures: number;
+}
+
+/** A story that may be quoted in this report, credited as its storyteller chose. */
+export interface ReportStory {
+  title: string | null;
+  /** The story as the storyteller wrote it. */
+  text: string;
+  /** The English rendering of a story written in another language. */
+  textEn: string | null;
+  summary: string | null;
+  pullQuote: string | null;
+  attribution: 'named' | 'first_name_only' | 'anonymous';
+  /** Who to credit: the full name, the first name, or null for anonymous. */
+  credit: string | null;
+  createdAt: string;
 }
 
 export interface CampaignReport {
@@ -53,6 +82,10 @@ export interface CampaignReport {
     inFlight: number;
     /** Opened by the person in their own email app. */
     selfSent: number;
+    /** Live stories in the period, across every action. */
+    stories: number;
+    /** Signatures not withdrawn in the period, across every action. */
+    signatures: number;
     /** Not letters. */
     calls: number;
     copiedOrFormOpened: number;
@@ -83,6 +116,8 @@ export interface CampaignReport {
   delivery: { method: string; count: number }[];
   /** Message mapping split (stage campaigns). null when untracked. */
   intents: { persuade: number; thank: number } | null;
+  /** Which kinds of action the campaign has, so a report shows only the figures that apply. */
+  kinds: { letters: boolean; stories: boolean; signatures: boolean };
   /** Storytelling campaigns only: consented-use + attribution rollup. */
   storyImpact: {
     total: number;
@@ -95,8 +130,10 @@ export interface CampaignReport {
   } | null;
   /** Our own Social Desk posts amplifying this campaign. null = none. */
   social: { posts: number; likes: number; reposts: number; replies: number } | null;
-  /** Parent campaigns only: per-stage funnel down the legislative journey. */
-  stages: { slug: string; headline: string; goal: string; constituents: number; messages: number }[] | null;
+  /** The stories whose storytellers allowed use in reports, and how many were left out. Null with no stories. */
+  storyList: { shown: ReportStory[]; notShown: number } | null;
+  /** Campaigns with more than one action: one row per action, with its own counts. */
+  actions: ReportAction[] | null;
   /** The org's own advocacy work: touchpoints, lobbying hours, whip standing. */
   orgEffort: {
     meetings: number;
@@ -130,9 +167,18 @@ type CampaignRow = {
 };
 
 type StoryRow = {
+  id?: string;
   attribution_level: string | null;
+  storyteller_name?: string | null;
   storyteller_email: string | null;
   state: string | null;
+  title?: string | null;
+  body?: string | null;
+  body_en?: string | null;
+  summary?: string | null;
+  pull_quote?: string | null;
+  status?: string | null;
+  revoked_at?: string | null;
   consent_usage_snapshot: { granted_uses?: string[] } | null;
   created_at: string;
 };
@@ -144,11 +190,12 @@ type SocialPostRow = {
 export interface ReportSourceRows {
   /** Counted rows only, from countableRows: no drafts, no operator or test sends. */
   messages: CountedRow[];
-  stories: StoryRow[] | null; // null = not a storytelling campaign
+  /** Live stories across the campaign's actions; null = it has no story action. */
+  stories: StoryRow[] | null;
   socialPosts: SocialPostRow[];
   insights: CampaignInsights | null;
-  /** Pre-counted child stages in journey order; null = not a parent. */
-  stages: { slug: string; headline: string; goal: string; constituents: number; messages: number }[] | null;
+  /** Pre-counted actions, the campaign's own first; null = it has one action. */
+  actions: ReportAction[] | null;
   /** Org-side effort (notes + whip), pre-counted by the fetch layer. */
   orgEffort: CampaignReport['orgEffort'];
   coalition: CampaignReport['coalition'];
@@ -157,6 +204,52 @@ export interface ReportSourceRows {
 const DAY_MS = 24 * 60 * 60 * 1000;
 const PRESS_USE = 'shared_with_media';
 const CONTACT_USE = 'contact_me_followup';
+/** The use a storyteller grants so a story can be printed in a report. */
+export const REPORT_USE = 'included_in_reports';
+
+/** A story that has not been revoked or withdrawn. */
+function isLiveStory(s: Pick<StoryRow, 'status' | 'revoked_at'>): boolean {
+  return (s.status ?? 'active') === 'active' && !s.revoked_at;
+}
+
+/** A story's text may be printed in a report only when its storyteller granted that use. */
+export function allowsReports(story: Pick<StoryRow, 'consent_usage_snapshot'>): boolean {
+  const uses = story.consent_usage_snapshot?.granted_uses;
+  return Array.isArray(uses) && uses.includes(REPORT_USE);
+}
+
+/** The credit a storyteller chose: full name, first name only, or none. */
+export function storyCredit(story: Pick<StoryRow, 'attribution_level' | 'storyteller_name'>): { attribution: ReportStory['attribution']; credit: string | null } {
+  const name = (story.storyteller_name ?? '').trim();
+  if (story.attribution_level === 'named' && name) return { attribution: 'named', credit: name };
+  if (story.attribution_level === 'first_name_only' && name) return { attribution: 'first_name_only', credit: name.split(/\s+/)[0] };
+  return { attribution: 'anonymous', credit: null };
+}
+
+/**
+ * The stories a report may print. Revoked or withdrawn stories are never in
+ * it, and a live story appears only when its storyteller allowed use in
+ * reports. The others are counted and left out, and the report says how many.
+ */
+function buildStoryList(stories: StoryRow[] | null): CampaignReport['storyList'] {
+  if (!stories) return null;
+  const live = stories.filter(isLiveStory);
+  if (live.length === 0) return null;
+  const shown = live
+    .filter(allowsReports)
+    .filter((s) => (s.body ?? '').trim().length > 0)
+    .sort((a, b) => b.created_at.localeCompare(a.created_at))
+    .map((s): ReportStory => ({
+      title: s.title?.trim() || null,
+      text: (s.body ?? '').trim(),
+      textEn: s.body_en && s.body_en.trim() && s.body_en.trim() !== (s.body ?? '').trim() ? s.body_en.trim() : null,
+      summary: s.summary?.trim() || null,
+      pullQuote: s.pull_quote?.trim() || null,
+      ...storyCredit(s),
+      createdAt: s.created_at,
+    }));
+  return { shown, notShown: live.length - shown.length };
+}
 
 function dayKey(iso: string): string {
   return new Date(iso).toISOString().slice(0, 10);
@@ -173,6 +266,8 @@ export function assembleCampaignReport(
   period: ReportPeriod = ALL_TIME,
 ): CampaignReport {
   const win: PeriodWindow = periodWindow(period);
+  // A revoked or withdrawn story is in no figure and no list.
+  const liveStories = rows.stories ? rows.stories.filter(isLiveStory) : null;
   const msgs = rows.messages;
   // Every number below comes from this one summary, so the letters, the
   // people, the officials, the parties, the states and the delivery parts
@@ -180,14 +275,25 @@ export function assembleCampaignReport(
   const summary = summarizeRows(msgs);
   const people = personActivity(msgs);
 
-  const isStorytellingReport = campaign.campaign_type === 'storytelling' && rows.stories !== null;
+  // Which kinds of action the campaign has. A figure is shown for a kind the
+  // campaign has, or when there is something to count.
+  const kindSet = new Set<ActionKind>(
+    rows.actions ? rows.actions.map((a) => a.kind) : ownAction(campaign) ? [actionKind(campaign.campaign_type)] : [],
+  );
+  const kinds = {
+    letters: kindSet.has('letter') || summary.messages > 0,
+    stories: kindSet.has('story') || summary.stories > 0,
+    signatures: kindSet.has('signon') || summary.signatures > 0,
+  };
+  // A campaign that only collects stories is described by its stories.
+  const isStorytellingReport = kinds.stories && !kinds.letters && !kinds.signatures && liveStories !== null;
 
   // States and cities where the people who took part are. Storytelling: the
   // states the stories came from.
   const stateAgg = new Map<string, number>();
   let cityCount = summary.cities.length;
   if (isStorytellingReport) {
-    for (const st of rows.stories ?? []) {
+    for (const st of liveStories ?? []) {
       const code = normalizeStateCode(st.state);
       if (code) stateAgg.set(code, (stateAgg.get(code) || 0) + 1);
     }
@@ -203,7 +309,7 @@ export function assembleCampaignReport(
   // open, so the last point equals "People who took part". Storytelling
   // campaigns count STORIES, their unit of participation.
   const growthSource: Array<{ created_at: string }> = isStorytellingReport
-    ? (rows.stories ?? []).map((st) => ({ created_at: st.created_at }))
+    ? (liveStories ?? []).map((st) => ({ created_at: st.created_at }))
     : people.map((p) => ({ created_at: new Date(p.firstMs).toISOString() }));
   // The chart runs from launch (or the start of the period) to now (or the
   // end of the period).
@@ -231,7 +337,7 @@ export function assembleCampaignReport(
   const weekMs = 7 * DAY_MS;
   const inWindow = (fromMs: number, toMs: number) =>
     isStorytellingReport
-      ? (rows.stories ?? []).filter((st) => { const t = new Date(st.created_at).getTime(); return t >= fromMs && t < toMs; }).length
+      ? (liveStories ?? []).filter((st) => { const t = new Date(st.created_at).getTime(); return t >= fromMs && t < toMs; }).length
       : peopleInWindow(msgs, fromMs, toMs);
   // With a period, "last 30 days" means the last 30 days of the period.
   const endMs = endAt + 1;
@@ -256,14 +362,14 @@ export function assembleCampaignReport(
 
   // Story impact (active stories only; callers pass null for non-storytelling).
   let storyImpact: CampaignReport['storyImpact'] = null;
-  if (rows.stories) {
+  if (liveStories) {
     const storyStates = new Set<string>();
     let named = 0;
     let firstNameOnly = 0;
     let anonymous = 0;
     let pressReady = 0;
     let contactable = 0;
-    for (const s of rows.stories) {
+    for (const s of liveStories) {
       if (s.attribution_level === 'named') named += 1;
       else if (s.attribution_level === 'first_name_only') firstNameOnly += 1;
       else anonymous += 1;
@@ -275,7 +381,7 @@ export function assembleCampaignReport(
       if (s.state) { const c = normalizeStateCode(s.state); if (c) storyStates.add(c); }
     }
     storyImpact = {
-      total: rows.stories.length,
+      total: liveStories.length,
       named,
       firstNameOnly,
       anonymous,
@@ -309,8 +415,10 @@ export function assembleCampaignReport(
       startDate: campaign.created_at,
     },
     reach: {
-      constituents: isStorytellingReport ? (rows.stories ?? []).length : summary.participants,
+      constituents: isStorytellingReport ? (liveStories ?? []).length : summary.participants,
       messages: summary.messages,
+      stories: summary.stories,
+      signatures: summary.signatures,
       delivered: summary.delivered,
       inFlight: summary.inFlight,
       selfSent: summary.selfSent,
@@ -338,9 +446,11 @@ export function assembleCampaignReport(
     officialLevels,
     delivery,
     intents,
+    kinds,
     storyImpact,
+    storyList: buildStoryList(rows.stories),
     social,
-    stages: rows.stages,
+    actions: rows.actions,
     orgEffort: rows.orgEffort,
     // Outcome is judged against the campaign's GOAL: an oppose campaign that
     // kills a bill has WON.
@@ -368,7 +478,6 @@ export async function buildCampaignReport(
   period: ReportPeriod = ALL_TIME,
 ): Promise<CampaignReport> {
   const admin = createAdminClient();
-  const isStorytelling = campaign.campaign_type === 'storytelling';
 
   // A parent campaign's report covers the whole initiative: its own activity
   // plus every stage's. Children are fetched first so the reach/momentum
@@ -383,29 +492,42 @@ export async function buildCampaignReport(
     ...(children ?? []).map((c) => ({ id: c.id as string, slug: c.slug as string, parent_campaign_id: campaign.id })),
   ];
   const campaignIds = links.map((l) => l.id);
+  // Stories are read from every action that collects them, the campaign's own
+  // included.
+  const storyCampaignIds = [
+    ...(campaign.campaign_type === 'storytelling' ? [campaign.id] : []),
+    ...(children ?? []).filter((c) => c.campaign_type === 'storytelling').map((c) => c.id as string),
+  ];
+  const hasStories = storyCampaignIds.length > 0;
+  // The insights panel themes the stories of a campaign that only collects them.
+  const storiesOnly = campaign.campaign_type === 'storytelling' && (children ?? []).every((c) => c.campaign_type === 'storytelling');
+
+  const readStories = (withExtra: boolean) =>
+    fetchAllRowsIn<StoryRow>(storyCampaignIds, (slice, from, to) =>
+      admin
+        .from('stories')
+        .select(`id, attribution_level, storyteller_name, storyteller_email, state, title, body, body_en, consent_usage_snapshot, status, revoked_at, created_at${withExtra ? ', ' + STORY_EXTRA_COLUMNS : ''}`)
+        .in('campaign_id', slice)
+        .eq('status', 'active')
+        .is('revoked_at', null)
+        .order('id')
+        .range(from, to),
+    );
 
   const [sources, storyRows, { data: socialPosts }, insightsRes] = await Promise.all([
     // Every row, a page at a time. A single select stops at 1,000 rows.
     // Participations, stories and signatures also make people (see
     // campaign-counts.ts).
     fetchInitiativeSources(admin, campaignIds),
-    isStorytelling
-      ? fetchAllRows<StoryRow>((from, to) =>
-          admin
-            .from('stories')
-            .select('id, attribution_level, storyteller_email, state, consent_usage_snapshot, created_at')
-            .eq('campaign_id', campaign.id)
-            .eq('status', 'active')
-            .order('id')
-            .range(from, to),
-        )
-      : Promise.resolve(null),
+    // The summary and quote columns arrive with a migration; read without
+    // them until it has run.
+    hasStories ? readStories(true).then((rows) => rows ?? readStories(false)) : Promise.resolve(null),
     admin.from('social_posts').select('metrics').eq('campaign_slug', campaign.slug).eq('status', 'posted').limit(500),
-    getCachedInsights(campaign.id, isStorytelling ? 'stories' : 'messages'),
+    getCachedInsights(campaign.id, storiesOnly ? 'stories' : 'messages'),
   ]);
   // A funder report with the letters left out is worse than no report.
   if (!sources) throw new Error('Could not read the letters for this report.');
-  if (isStorytelling && !storyRows) throw new Error('Could not read the stories for this report.');
+  if (hasStories && !storyRows) throw new Error('Could not read the stories for this report.');
 
   // One index over the initiative: the same rows, the same definitions as
   // the dashboard, the campaign page and the all-campaign report.
@@ -419,28 +541,31 @@ export async function buildCampaignReport(
     filterByPeriod(sources.signatures, period),
   );
   const counted = index.initiativeRows(campaign.id);
+  const countedStoryIds = new Set(counted.filter((r) => r.bucket === 'story').map((r) => r.id));
 
-  // Stage roll-up (parent campaigns only): each child stage with its own
-  // people and letters, in legislative-journey order. Only letter steps have a
-  // place on the journey; story and sign-on actions stay out of the funnel
-  // until the report lists every action.
-  let stages: ReportSourceRows['stages'] = null;
-  const letterChildren = (children ?? []).filter((c) => isLetterAction(c.campaign_type as string | null));
-  if (letterChildren.length > 0) {
-    const tallied = letterChildren.map((c) => {
-      const own = index.own(c.id as string);
-      return {
-        slug: c.slug as string,
-        headline: c.headline as string,
-        goal: (c.stage_goal as string) || 'custom',
-        constituents: own.participants,
-        messages: own.messages,
-        created_at: c.created_at as string,
-      };
-    });
-    stages = tallied
-      .sort((a, b) => stageOrder(a.goal) - stageOrder(b.goal) || a.created_at.localeCompare(b.created_at))
-      .map(({ slug, headline, goal, constituents, messages: m }) => ({ slug, headline, goal, constituents, messages: m }));
+  // One row per action: the campaign's own first (a campaign made of actions
+  // has none), then letter actions in journey order, then the rest as they
+  // were added. Each row carries its own counts, so a person who took part in
+  // two actions is in both rows and once in the totals.
+  let actions: ReportSourceRows['actions'] = null;
+  if ((children ?? []).length > 0) {
+    const toRow = (id: string, slug: string, headline: string, type: string | null, goal: string | null): ReportAction => {
+      const own = index.own(id);
+      return { slug, headline, kind: actionKind(type), goal, people: own.participants, letters: own.messages, stories: own.stories, signatures: own.signatures };
+    };
+    const kids = (children ?? [])
+      .map((c) => ({ ...c, kind: actionKind(c.campaign_type as string | null) }))
+      .sort((a, b) => {
+        const la = a.kind === 'letter' ? 0 : 1;
+        const lb = b.kind === 'letter' ? 0 : 1;
+        if (la !== lb) return la - lb;
+        if (la === 0) return stageOrder((a.stage_goal as string) || 'custom') - stageOrder((b.stage_goal as string) || 'custom') || String(a.created_at).localeCompare(String(b.created_at));
+        return String(a.created_at).localeCompare(String(b.created_at));
+      });
+    actions = [
+      ...(ownAction(campaign) ? [toRow(campaign.id, campaign.slug, campaign.headline, campaign.campaign_type, null)] : []),
+      ...kids.map((c) => toRow(c.id as string, c.slug as string, c.headline as string, c.campaign_type as string | null, c.kind === 'letter' ? ((c.stage_goal as string) || 'custom') : null)),
+    ];
   }
 
   // Org-side effort: meeting notes + whip standing (kept on the parent).
@@ -473,10 +598,14 @@ export async function buildCampaignReport(
     campaign,
     {
       messages: counted,
-      stories: isStorytelling ? filterByPeriod(storyRows ?? [], period) : null,
+      // The stories behind the story figure: the same rows, so the list and
+      // the count cannot differ.
+      stories: hasStories
+        ? filterByPeriod(storyRows ?? [], period).filter((st) => countedStoryIds.has(`story:${st.id}`))
+        : null,
       socialPosts: (socialPosts ?? []) as SocialPostRow[],
       insights: insightsRes?.insights ?? null,
-      stages,
+      actions,
       orgEffort,
       coalition,
     },

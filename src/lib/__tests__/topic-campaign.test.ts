@@ -126,7 +126,8 @@ describe('one topic fixture through every loader', () => {
     const report = await buildCampaignReport(TOPIC_ROW() as never, NOW);
     expect(report.reach.constituents).toBe(EXPECTED.people);
     expect(report.reach.messages).toBe(EXPECTED.letters);
-    expect(report.stages?.map((s) => s.slug)).toEqual(['child-care-letters', 'child-care-old']);
+    // No row for the campaign itself: it has no action of its own.
+    expect(report.actions?.map((a) => a.slug)).toEqual(['child-care-letters', 'child-care-old', 'child-care-stories', 'child-care-sign']);
   });
 
   it('the all-campaign report treats the topic as the top-level campaign', async () => {
