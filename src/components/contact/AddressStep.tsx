@@ -7,10 +7,12 @@ import { chooseLocalOfficials } from '@/lib/local-routing';
 import type { Official } from '@/lib/types';
 import { Button } from '@/components/ui/Button';
 import { AddressAutocomplete, type ParsedAddress } from '@/components/ui/AddressAutocomplete';
-import { CWC_COPY, districtResolvedFrom, streetLooksUndeliverable } from '@/lib/cwc-client';
+import { districtResolvedFrom, streetLooksUndeliverable } from '@/lib/cwc-client';
 import { CWC_PREFIXES, CWC_ENABLED } from '@/lib/cwc-prefixes';
 import { identityError, transcriptLanguage } from '@/lib/contact-identity';
 import { participateCopy } from '@/lib/copy/participate';
+import { extraCopy } from '@/lib/copy/participate-extra';
+import { contactSendCopy } from '@/lib/copy/contact-send';
 
 // Spanish for the strings this step adds. The labels reuse the campaign
 // copy; the language follows what the person wrote in the interview.
@@ -77,6 +79,8 @@ export function AddressStep({ state, dispatch }: AddressStepProps) {
   const lang = transcriptLanguage(state.interviewTranscript);
   const d = DETAILS_COPY[lang];
   const pc = participateCopy(lang);
+  const x = extraCopy[lang];
+  const cs = contactSendCopy(lang);
 
   const lookup = async (acked: boolean) => {
     const idError = identityError(state, cwcRequired, lang);
@@ -120,11 +124,11 @@ export function AddressStep({ state, dispatch }: AddressStepProps) {
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.error || 'We could not look up your officials just now. Try again in a minute.');
+        throw new Error(data.error || x.lookupFailed);
       }
 
       if (!data.officials || data.officials.length === 0) {
-        throw new Error('We found no officials for this address. Check the street number and ZIP code.');
+        throw new Error(x.noOfficialsFound);
       }
 
       dispatch({ type: 'SET_OFFICIALS', payload: data.officials });
@@ -185,7 +189,7 @@ export function AddressStep({ state, dispatch }: AddressStepProps) {
     } catch (err) {
       dispatch({
         type: 'SET_ERROR',
-        payload: err instanceof Error ? err.message : 'Something went wrong. Please try again.',
+        payload: err instanceof Error ? err.message : cs.wentWrong,
       });
     } finally {
       dispatch({ type: 'SET_LOADING', payload: false });
@@ -233,7 +237,7 @@ export function AddressStep({ state, dispatch }: AddressStepProps) {
       {/* Came back from the review step after a failed geocode: say why. */}
       {state.address && !state.districtResolved && !unresolvedPrompt && (
         <div role="alert" className="mb-4 p-3 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700 rounded-xl">
-          <p className="text-sm text-amber-800 dark:text-amber-300">{CWC_COPY.unresolvedAddress}</p>
+          <p className="text-sm text-amber-800 dark:text-amber-300">{x.unresolved}</p>
         </div>
       )}
 
@@ -303,11 +307,12 @@ export function AddressStep({ state, dispatch }: AddressStepProps) {
           initialAddress={state.address || undefined}
           onAddressChange={onAddressChange}
           label={d.addressLabel}
+          lang={lang}
         />
 
         {unresolvedPrompt && (
           <div role="alert" className="p-4 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700 rounded-xl space-y-3">
-            <p className="text-sm text-amber-800 dark:text-amber-300">{CWC_COPY.unresolvedAddress}</p>
+            <p className="text-sm text-amber-800 dark:text-amber-300">{x.unresolved}</p>
             <div className="flex flex-col sm:flex-row gap-2">
               <button
                 type="button"
@@ -335,7 +340,7 @@ export function AddressStep({ state, dispatch }: AddressStepProps) {
 
         {streetWarning && (
           <div role="alert" className="p-4 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700 rounded-xl space-y-3">
-            <p className="text-sm text-amber-800 dark:text-amber-300">{CWC_COPY.streetWarning}</p>
+            <p className="text-sm text-amber-800 dark:text-amber-300">{x.streetWarning}</p>
             <div className="flex flex-col sm:flex-row gap-2">
               <button
                 type="button"
@@ -345,7 +350,7 @@ export function AddressStep({ state, dispatch }: AddressStepProps) {
                 }}
                 className="flex-1 py-2 px-3 text-sm font-medium bg-purple-600 hover:bg-purple-700 text-white rounded-lg transition-colors"
               >
-                Edit my address
+                {x.editAddress}
               </button>
               <button
                 type="button"
@@ -357,7 +362,7 @@ export function AddressStep({ state, dispatch }: AddressStepProps) {
                 }}
                 className="flex-1 py-2 px-3 text-sm font-medium border border-amber-300 dark:border-amber-600 text-amber-800 dark:text-amber-200 rounded-lg hover:bg-amber-100 dark:hover:bg-amber-900/40 transition-colors disabled:opacity-50"
               >
-                Use this address anyway
+                {x.useAnyway}
               </button>
             </div>
           </div>

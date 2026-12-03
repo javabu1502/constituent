@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { campaignPageCopy } from '@/lib/copy/campaign-page';
 
 const DISMISS_KEY = 'md_support_nudge_dismissed';
 
@@ -9,7 +10,8 @@ const DISMISS_KEY = 'md_support_nudge_dismissed';
  * action (sending a message, submitting a story). Inline and non-blocking —
  * never a modal. Remembers dismissal in localStorage so it shows at most once.
  */
-export function SupportNudge() {
+export function SupportNudge({ lang }: { lang?: string | null } = {}) {
+  const c = campaignPageCopy(lang);
   const [show, setShow] = useState(false);
 
   useEffect(() => {
@@ -38,7 +40,7 @@ export function SupportNudge() {
       </svg>
       <div className="flex-1">
         <p className="text-sm text-amber-900 dark:text-amber-200">
-          My Democracy is funded by the people who use it. You can donate here.
+          {c.nudgeText}
         </p>
         <div className="mt-2 flex items-center gap-3">
           <a
@@ -48,16 +50,16 @@ export function SupportNudge() {
             onClick={dismiss}
             className="text-xs font-semibold px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-white rounded-md transition-colors"
           >
-            Donate
+            {c.nudgeDonate}
           </a>
           <button onClick={dismiss} className="text-xs text-amber-700 dark:text-amber-300 hover:underline">
-            Maybe later
+            {c.nudgeLater}
           </button>
         </div>
       </div>
       <button
         onClick={dismiss}
-        aria-label="Dismiss"
+        aria-label={c.nudgeDismiss}
         className="text-amber-500 hover:text-amber-700 dark:hover:text-amber-300 transition-colors"
       >
         <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">

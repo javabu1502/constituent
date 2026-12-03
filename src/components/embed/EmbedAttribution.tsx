@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { campaignPageCopy } from '@/lib/copy/campaign-page';
 
 /**
  * The line under an embedded widget that says where it came from.
@@ -22,11 +23,14 @@ import Link from 'next/link';
 export function EmbedAttribution({
   href = 'https://www.mydemocracy.app',
   source,
+  lang,
 }: {
   /** Where the line points. Defaults to the site root. */
   href?: string;
   /** Which embed sent them, e.g. 'campaign', 'org-join', 'org-map'. */
   source: string;
+  /** The campaign's language. Omitted, English. */
+  lang?: string | null;
 }) {
   const url = new URL(href);
   url.searchParams.set('utm_source', 'embed');
@@ -41,7 +45,7 @@ export function EmbedAttribution({
         rel="noopener noreferrer"
         className="hover:text-purple-600 dark:hover:text-purple-400 hover:underline"
       >
-        Powered by My Democracy
+        {campaignPageCopy(lang).embedPowered}
       </Link>
     </p>
   );

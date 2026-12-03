@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { SignOnFlow } from '@/components/campaign/SignOnFlow';
 import { CampaignParticipate } from '@/components/campaign/CampaignParticipate';
 import { CampaignTalkingPoints } from '@/components/campaign/CampaignTalkingPoints';
+import { campaignPageCopy } from '@/lib/copy/campaign-page';
 import type { Campaign } from '@/lib/types';
 
 /**
@@ -35,6 +36,7 @@ export function SignOnChoice({
 }) {
   const [mode, setMode] = useState<'sign' | 'write'>('sign');
   const hasTalkingPoints = !!campaign.message_template;
+  const c = campaignPageCopy(campaign.language);
 
   if (!hasTalkingPoints) return <SignOnFlow campaign={campaign} />;
 
@@ -60,8 +62,8 @@ export function SignOnChoice({
   return (
     <div>
       <div className="flex flex-col sm:flex-row gap-3">
-        {tab('sign', 'Add your name', 'Sign the letter as it is written.')}
-        {tab('write', 'Write your own', 'Start from the talking points and write your own.')}
+        {tab('sign', c.chooseSignTitle, c.chooseSignBlurb)}
+        {tab('write', c.chooseWriteTitle, c.chooseWriteBlurb)}
       </div>
 
       <div className="mt-6">
@@ -72,7 +74,8 @@ export function SignOnChoice({
             <CampaignTalkingPoints
               template={campaign.message_template as string}
               orgName={campaign.org_name ?? null}
-              subtitle="What this organization is asking people to raise."
+              subtitle={c.pointsSubtitleChoice}
+              language={campaign.language}
             />
             <div className="mt-6">
               <CampaignParticipate campaign={campaign} parentCampaign={parentCampaign} topic={topic} />

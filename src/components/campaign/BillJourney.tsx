@@ -1,6 +1,7 @@
 import { createAdminClient } from '@/lib/supabase';
 import Link from 'next/link';
 import { stageOrder, type StageGoal } from '@/lib/stages';
+import { campaignPageCopy, type CampaignPageCopy } from '@/lib/copy/campaign-page';
 
 /**
  * "Where the bill stands" — the parent campaign's public journey tracker.
@@ -21,6 +22,8 @@ interface JourneyProps {
     bill_state: string | null;
     bill_title: string | null;
   };
+  /** The campaign's language; Spanish campaigns get the tracker in Spanish. */
+  language?: string | null;
 }
 
 type StageRow = {
@@ -34,35 +37,30 @@ type StageRow = {
 
 // Plain-language step names + a "right now" sentence per stage, written for
 // someone who has never followed a bill before.
-function publicLabel(goal: StageGoal, isState: boolean): string {
+function publicLabel(goal: StageGoal, isState: boolean, c: CampaignPageCopy): string {
   switch (goal) {
-    case 'cosponsor': return 'Building support among lawmakers';
-    case 'committee': return 'A small committee decides if it moves forward';
-    case 'floor_house': return isState ? 'The full state House or Assembly votes' : 'The full House votes';
-    case 'floor_senate': return 'The full Senate votes';
-    case 'thank_you': return 'It passed';
-    default: return 'Taking action';
+    case 'cosponsor': return c.stepCosponsor;
+    case 'committee': return c.stepCommittee;
+    case 'floor_house': return isState ? c.stepHouseState : c.stepHouse;
+    case 'floor_senate': return c.stepSenate;
+    case 'thank_you': return c.stepPassed;
+    default: return c.stepDefault;
   }
 }
 
-function happeningNow(goal: StageGoal): string {
+function happeningNow(goal: StageGoal, c: CampaignPageCopy): string {
   switch (goal) {
-    case 'cosponsor':
-      return 'Right now, supporters are asking lawmakers to publicly back the bill. The more names on it, the better its chances.';
-    case 'committee':
-      return 'Right now, a small group of lawmakers is deciding whether this bill moves forward. If your representative is one of them, your voice counts extra.';
-    case 'floor_house':
-      return 'Next, every member votes on the bill. That includes yours.';
-    case 'floor_senate':
-      return 'Right now, the bill needs one last vote in the Senate. Every senator gets a say, including yours.';
-    case 'thank_you':
-      return 'The bill passed. You can thank your officials below.';
-    default:
-      return 'You can write to your officials below.';
+    case 'cosponsor': return c.nowCosponsor;
+    case 'committee': return c.nowCommittee;
+    case 'floor_house': return c.nowHouse;
+    case 'floor_senate': return c.nowSenate;
+    case 'thank_you': return c.nowPassed;
+    default: return c.nowDefault;
   }
 }
 
-export async function BillJourney({ campaign }: JourneyProps) {
+export async function BillJourney({ campaign, language }: JourneyProps) {
+  const c = campaignPageCopy(language);
   const admin = createAdminClient();
   const { data } = await admin
     .from('campaigns')
@@ -84,18 +82,18 @@ export async function BillJourney({ campaign }: JourneyProps) {
     <div className="bg-surface dark:bg-gray-800 rounded-2xl border border-rule dark:border-gray-700 p-6 sm:p-8 mb-6">
       <div className="flex items-center justify-between gap-3 mb-1">
         <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
-          Where {campaign.bill_ref ?? 'the bill'} stands
+          {c.journeyTitle(campaign.bill_ref)}
         </h2>
         {passed && (
           <span className="px-2.5 py-1 text-xs font-semibold rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">
-            Passed
+            {c.journeyPassed}
           </span>
         )}
       </div>
       {campaign.bill_title && <p className="text-sm text-gray-500 dark:text-gray-400 mb-3">{campaign.bill_title}</p>}
 
       <p className="text-sm text-gray-700 dark:text-gray-300 mb-5 p-3 rounded-lg bg-purple-50 dark:bg-purple-900/20 border border-purple-100 dark:border-purple-800">
-        {happeningNow(currentGoal)}
+        {happeningNow(currentGoal, c)}
       </p>
 
       <ol className="space-y-0">
@@ -120,13 +118,13 @@ export async function BillJourney({ campaign }: JourneyProps) {
               </span>
               <div className="min-w-0 pt-0.5">
                 <p className={`text-sm font-medium ${current ? 'text-purple-700 dark:text-purple-300' : 'text-gray-900 dark:text-white'}`}>
-                  {publicLabel(((s.stage_goal as string) || 'custom') as StageGoal, isState)}
-                  {current && <span className="ml-2 text-xs font-semibold uppercase tracking-wide">← the bill is here</span>}
+                  {publicLabel(((s.stage_goal as string) || 'custom') as StageGoal, isState, c)}
+                  {current && <span className="ml-2 text-xs font-semibold uppercase tracking-wide">{c.journeyHere}</span>}
                 </p>
                 {current && (
                   <p className="text-xs text-gray-500 dark:text-gray-400 truncate">
                     <Link href={`/campaign/${s.slug}`} className="text-purple-600 dark:text-purple-400 hover:underline">
-                      {s.headline}: take action
+                      {c.journeyTakeAction(s.headline)}
                     </Link>
                   </p>
                 )}

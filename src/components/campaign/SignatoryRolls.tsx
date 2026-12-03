@@ -16,8 +16,28 @@ interface Office { office: string; state: string; district: string | null; signe
  * being folded into a neighbouring district. The organization decides what to
  * do with them; guessing is what makes an office stop trusting the list.
  */
-export function SignatoryRolls({ slug }: { slug: string }) {
-  const [level, setLevel] = useState<'federal' | 'state_upper' | 'state_lower'>('federal');
+type RollLevel = 'federal' | 'state_upper' | 'state_lower';
+
+/**
+ * Which chambers to offer. A state campaign's letter goes to state offices,
+ * so it never shows US House, and a federal one never shows the state
+ * chambers. Anything else keeps all three.
+ */
+export function rollLevelsFor(targetLevel: string | null | undefined): RollLevel[] {
+  if (targetLevel === 'state') return ['state_upper', 'state_lower'];
+  if (targetLevel === 'federal') return ['federal'];
+  return ['federal', 'state_upper', 'state_lower'];
+}
+
+const ROLL_LABEL: Record<RollLevel, string> = {
+  federal: 'US House',
+  state_upper: 'State Senate',
+  state_lower: 'State House or Assembly',
+};
+
+export function SignatoryRolls({ slug, targetLevel }: { slug: string; targetLevel?: string | null }) {
+  const levels = rollLevelsFor(targetLevel);
+  const [level, setLevel] = useState<RollLevel>(levels[0]);
   const [data, setData] = useState<{ total: number; offices: Office[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -55,9 +75,7 @@ export function SignatoryRolls({ slug }: { slug: string }) {
       </p>
 
       <div className="mt-4 flex gap-2">
-        {tab('federal', 'US House')}
-        {tab('state_upper', 'State Senate')}
-        {tab('state_lower', 'State House or Assembly')}
+        {levels.map((l) => tab(l, ROLL_LABEL[l]))}
       </div>
 
       {error && <p className="mt-4 text-sm text-red-600 dark:text-red-400">{error}</p>}
