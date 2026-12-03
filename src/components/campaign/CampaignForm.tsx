@@ -498,6 +498,11 @@ export function CampaignForm({
             ask: ask.trim() || null,
             talking_points_coverage: talkingPointsCoverage,
             ...(edit ? {} : targetingBody),
+            // The same list the edit form sends, so an address can be set
+            // when the campaign is created and not only afterwards.
+            extra_recipients: extraRecipients
+              .filter((r) => r.email.trim() && r.name.trim())
+              .map((r) => ({ name: r.name.trim(), title: r.title.trim() || undefined, email: r.email.trim() })),
             ...(parentCampaignId
               ? {
                   parent_campaign_id: parentCampaignId,
@@ -886,7 +891,7 @@ export function CampaignForm({
       )}
 
       {/* An address the organization supplies, for a body we cannot look up. */}
-      {campaignType === 'advocacy' && edit && (
+      {campaignType === 'advocacy' && (
         <div>
           <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
             Also send each letter to another email address{' '}
