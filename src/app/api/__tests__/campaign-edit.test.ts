@@ -126,6 +126,18 @@ describe('PATCH /api/campaigns/[slug]', () => {
     expect(mockUpdatePayload.value).not.toHaveProperty('usage_tags');
   });
 
+  it('saves the details of a campaign made of actions and drops the rest', async () => {
+    mockSelectSingle.mockResolvedValue({ data: { ...ownedCampaign, campaign_type: 'topic' }, error: null });
+    const res = await callPatch({
+      headline: 'New headline', description: 'A description that is long enough', direction: null, language: 'es',
+      bill_level: 'state', bill_state: 'NV', bill_ref: 'AB 156', bill_title: 'A bill',
+      message_template: 'sneaky', ask: 'sneaky', redirect_url: 'https://childrenscabinet.org/x', target_level: 'state',
+    });
+    expect(res.status).toBe(200);
+    expect(mockUpdatePayload.value).toMatchObject({ headline: 'New headline', direction: null, language: 'es', bill_ref: 'AB 156', bill_state: 'NV' });
+    for (const k of ['message_template', 'ask', 'redirect_url', 'target_level']) expect(mockUpdatePayload.value).not.toHaveProperty(k);
+  });
+
   it('drops advocacy-only fields on storytelling campaigns', async () => {
     mockSelectSingle.mockResolvedValue({
       data: { ...ownedCampaign, campaign_type: 'storytelling' },

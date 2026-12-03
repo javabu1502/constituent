@@ -34,3 +34,22 @@ export function actionCountLine(
   if (kind === 'signon') return { value: counts.signatures, unit: counts.signatures === 1 ? 'signature' : 'signatures' };
   return { value: counts.messages, unit: counts.messages === 1 ? 'letter sent' : 'letters sent' };
 }
+
+/** A campaign that only holds actions. It has no letter, story or signing flow of its own. */
+export function isTopic(campaignType: string | null | undefined): boolean {
+  return campaignType === 'topic';
+}
+
+/**
+ * The action a top-level campaign row is itself. A topic is only a container,
+ * so it has none; every other row is its own first action.
+ */
+export function ownAction<T extends { campaign_type: string | null | undefined }>(row: T): T | null {
+  return isTopic(row.campaign_type) ? null : row;
+}
+
+/** All the actions of a campaign: its own (when it has one) followed by its children. */
+export function actionsOf<T extends { campaign_type: string | null | undefined }>(campaign: T, children: T[]): T[] {
+  const own = ownAction(campaign);
+  return own ? [own, ...children] : [...children];
+}

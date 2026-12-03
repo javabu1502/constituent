@@ -238,9 +238,22 @@ export async function PATCH(
   // Fields that belong to the other campaign type are dropped, not errors —
   // the shared form always sends its full field set.
   const isStory = campaign.campaign_type === 'storytelling';
+  // A campaign made of actions has details only: its name, description,
+  // position, bill, language and branding. The flow settings belong to its
+  // actions.
+  if (campaign.campaign_type === 'topic') {
+    const kept = new Set([
+      'headline', 'description', 'language', 'direction',
+      'bill_level', 'bill_state', 'bill_ref', 'bill_title', 'bill_url',
+      'org_name', 'org_url', 'org_logo_url', 'brand_color', 'custom_domain',
+    ]);
+    for (const key of Object.keys(updates)) {
+      if (!kept.has(key)) delete updates[key];
+    }
+  }
   const advocacyOnly = ['target_level', 'direction', 'message_template', 'talking_points_coverage', 'distribution_plan', 'bill_level', 'bill_state', 'bill_ref', 'bill_title', 'bill_url'];
   const storyOnly = ['story_prompt', 'usage_statement', 'usage_tags'];
-  for (const key of isStory ? advocacyOnly : storyOnly) {
+  for (const key of campaign.campaign_type === 'topic' ? [] : isStory ? advocacyOnly : storyOnly) {
     delete updates[key];
   }
 

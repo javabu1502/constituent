@@ -295,7 +295,8 @@ export const updateCampaignSchema = z
     issue_area: z.string().max(200).optional(),
     issue_subtopic: z.string().max(200).nullish(),
     target_level: z.enum(['federal', 'state', 'both']).optional(),
-    direction: z.enum(['support', 'oppose']).optional(),
+    // null clears the position (a campaign that takes none).
+    direction: z.enum(['support', 'oppose']).nullish(),
     message_template: z.string().max(2000).nullish(),
   talking_points_coverage: z.enum(['all', 'fit']).optional(),
     distribution_plan: z.string().min(10).max(1000).optional(),

@@ -27,6 +27,7 @@ const en = {
   lettersWord: (n: number): string => (n === 1 ? 'letter to an official' : 'letters to officials'),
   progressStories: (n: number) => `${n} ${n === 1 ? 'person has' : 'people have'} shared their story so far`,
   progressLetters: (n: number) => `${n} ${n === 1 ? 'person has' : 'people have'} written so far`,
+  progressPeople: (n: number) => `${n} ${n === 1 ? 'person has' : 'people have'} taken part so far`,
   readTheLetter: 'Read the letter',
   signedCount: (n: number) => `${n} ${n === 1 ? 'person has' : 'people have'} signed.`,
   signTheLetter: 'Sign the letter',
@@ -35,6 +36,13 @@ const en = {
   caseAgainst: 'The case against',
   embedActions: (n: number): string => `${n} ${n === 1 ? 'action' : 'actions'} taken`,
   embedPowered: 'Powered by My Democracy',
+
+  // A campaign made of actions: the list of things a visitor can do
+  actionsTitle: 'Ways to take part',
+  actionsNone: 'There is nothing to do here yet. Check back soon.',
+  kindLetter: 'Write to your officials',
+  kindStory: 'Share your story',
+  kindSignon: 'Sign the letter',
 
   // Bill journey
   journeyTitle: (ref: string | null | undefined) => `Where ${ref ?? 'the bill'} stands`,
@@ -144,6 +152,7 @@ const es: CampaignPageCopy = {
   lettersWord: (n) => (n === 1 ? 'carta a un funcionario' : 'cartas a funcionarios'),
   progressStories: (n) => `${n} ${n === 1 ? 'persona ha compartido' : 'personas han compartido'} su historia hasta ahora`,
   progressLetters: (n) => `${n} ${n === 1 ? 'persona ha escrito' : 'personas han escrito'} hasta ahora`,
+  progressPeople: (n) => `${n} ${n === 1 ? 'persona ha participado' : 'personas han participado'} hasta ahora`,
   readTheLetter: 'Lea la carta',
   signedCount: (n) => `${n} ${n === 1 ? 'persona ha firmado' : 'personas han firmado'}.`,
   signTheLetter: 'Firme la carta',
@@ -153,6 +162,11 @@ const es: CampaignPageCopy = {
   embedActions: (n) => `${n} ${n === 1 ? 'acción realizada' : 'acciones realizadas'}`,
   embedPowered: 'Con tecnología de My Democracy',
 
+  actionsTitle: 'Formas de participar',
+  actionsNone: 'Todavía no hay nada que hacer aquí. Vuelva pronto.',
+  kindLetter: 'Escriba a sus funcionarios',
+  kindStory: 'Comparta su historia',
+  kindSignon: 'Firme la carta',
   journeyTitle: (ref) => `En qué etapa está ${ref ?? 'el proyecto de ley'}`,
   journeyPassed: 'Aprobado',
   journeyHere: '← el proyecto está aquí',

@@ -322,7 +322,8 @@ export interface Campaign {
   bill_url: string | null;
   // Campaign type + moderation/visibility (storytelling vs advocacy)
   /** 'signon' is a letter many people put their name to; see src/lib/signon.ts. */
-  campaign_type: 'advocacy' | 'storytelling' | 'signon';
+  /** 'topic' is a campaign that only holds actions; every action is a child row. */
+  campaign_type: 'advocacy' | 'storytelling' | 'signon' | 'topic';
   /** Sign-on letters only: the single letter signatories put their name to. */
   letter_body?: string | null;
   /** Language the participant-facing flows speak. Default 'en'. */

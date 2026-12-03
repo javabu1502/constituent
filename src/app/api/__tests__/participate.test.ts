@@ -208,4 +208,17 @@ describe('POST /api/campaigns/[slug]/participate', () => {
     const res = await POST(req, params);
     expect(res.status).toBe(500);
   });
+
+  it('returns 404 for a campaign that only holds actions', async () => {
+    mockSingle.mockResolvedValue({ data: { id: 'topic-uuid', campaign_type: 'topic' }, error: null });
+    const { POST } = await import('../campaigns/[slug]/participate/route');
+    const req = new NextRequest('http://localhost/api/campaigns/a-topic/participate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(validBody),
+    });
+    const res = await POST(req, { params: Promise.resolve({ slug: 'a-topic' }) });
+    expect(res.status).toBe(404);
+    expect(mockInsert).not.toHaveBeenCalled();
+  });
 });

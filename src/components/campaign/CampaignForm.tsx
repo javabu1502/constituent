@@ -28,7 +28,7 @@ interface ResolvedBill {
 }
 
 export interface CampaignEditInitial {
-  campaignType: 'advocacy' | 'storytelling';
+  campaignType: 'advocacy' | 'storytelling' | 'topic';
   language?: 'en' | 'es';
   headline: string;
   description: string;
@@ -54,7 +54,7 @@ export function CampaignForm({
   edit,
   parentBill = null,
 }: {
-  initialType?: 'advocacy' | 'storytelling';
+  initialType?: 'advocacy' | 'storytelling' | 'topic';
   /** The campaign's bill, "AB 156, Title", shown when adding an action. */
   parentBill?: string | null;
   edit?: { slug: string; initial: CampaignEditInitial };
@@ -104,9 +104,12 @@ export function CampaignForm({
   // each type has its own track below. Advocacy campaigns are always public.
   // Fixed by the entry point. Prefer the server-provided prop (reliable on SSR);
   // fall back to the URL param so the component still works if used standalone.
-  const [campaignType] = useState<'advocacy' | 'storytelling'>(
-    edit?.initial.campaignType ?? initialType ?? (searchParams.get('type') === 'storytelling' ? 'storytelling' : 'advocacy')
+  const [campaignType] = useState<'advocacy' | 'storytelling' | 'topic'>(
+    edit?.initial.campaignType ?? initialType ?? (searchParams.get('type') === 'storytelling' ? 'storytelling' : searchParams.get('type') === 'topic' ? 'topic' : 'advocacy')
   );
+  // A campaign that holds actions: name, description, position, bill and
+  // language. Everything about letters and stories belongs to its actions.
+  const isTopic = campaignType === 'topic';
 
   // The divider is explicit rather than `first:`. The overview rail below is
   // rendered before section 1, so section 1 was not the first child of the
@@ -134,7 +137,9 @@ export function CampaignForm({
   // form asks about none of them.
   const isAction = !!parentCampaignId && !edit;
   const sectionTitles =
-    campaignType === 'storytelling'
+    isTopic
+      ? ['The campaign']
+      : campaignType === 'storytelling'
       ? [isAction ? 'What this action asks' : 'The campaign', 'How stories are collected']
       : [isAction ? 'What this action asks' : 'What the campaign is about', 'Who gets the letters', 'What the letters say'];
   // 2-letter code when the parent is a state-bill campaign: the committee
@@ -143,6 +148,9 @@ export function CampaignForm({
   const [stageGoal, setStageGoal] = useState<string>(searchParams.get('goal') || '');
   const supportersReachable = Number(searchParams.get('supporters') || '0') || 0;
   const parentSlug = searchParams.get('parent_slug') || '';
+  // A letter action takes the campaign's position. When the campaign has none,
+  // the action asks for one.
+  const needsOwnDirection = !!parentCampaignId && campaignType === 'advocacy' && searchParams.get('needs_direction') === '1';
   const [notifySupporters, setNotifySupporters] = useState(true);
   // Preselected by the live-bill-status "Add this stage" suggestion.
   const [targetCommittee, setTargetCommittee] = useState(searchParams.get('committee') || '');
@@ -169,9 +177,11 @@ export function CampaignForm({
 
   // Does this campaign reach Congress? Only then does the issue area carry a
   // Library of Congress topic through CWC; otherwise it is display only.
-  const needsLocTopic = targetLevel === 'federal' || targetLevel === 'both' || billLevel === 'federal';
+  const needsLocTopic = isTopic ? billLevel === 'federal' : targetLevel === 'federal' || targetLevel === 'both' || billLevel === 'federal';
 
-  const billLevelAllowed = (level: BillLevel): boolean => isBillLevelAllowed(targetLevel, level);
+  // A campaign made of actions can link a bill at either level; its letter
+  // actions pick who they write to.
+  const billLevelAllowed = (level: BillLevel): boolean => isTopic || isBillLevelAllowed(targetLevel, level);
 
   /** Changing who we write to drops a bill that no longer belongs to them. */
   const chooseTargetLevel = (level: 'federal' | 'state' | 'both' | 'local') => {
@@ -447,7 +457,11 @@ export function CampaignForm({
     if (!description.trim() || description.trim().length < 10) {
       errs.description = 'Description must be at least 10 characters';
     }
-    if (campaignType === 'advocacy') {
+    if (isTopic) {
+      if (needsLocTopic && !issueArea.trim()) {
+        errs.issueArea = 'Choose a topic. Offices in Congress sort mail by topic.';
+      }
+    } else if (campaignType === 'advocacy') {
       // Only a message bound for Congress needs it. CWC's schema demands at
       // least one Library of Congress topic, and without an issue area we
       // guess from the headline: across the campaigns on the site today that
@@ -462,10 +476,10 @@ export function CampaignForm({
         errs.issueArea = 'Choose a topic. Offices in Congress sort mail by topic.';
       }
       // Stages inherit the parent's position — only standalone campaigns pick.
-      if (!direction && !parentCampaignId) {
+      if (!direction && (!parentCampaignId || needsOwnDirection)) {
         errs.direction = 'Choose whether this campaign asks people to support or oppose';
       }
-    } else {
+    } else if (campaignType === 'storytelling') {
       if (usageTags.length < 1) {
         errs.usageTags = 'Select at least one way you’d like to use these stories';
       }
@@ -500,7 +514,22 @@ export function CampaignForm({
             : targetMode === 'party'
               ? { target_party: targetParty }
               : {};
-      const body = campaignType === 'advocacy'
+      const topicBill = resolvedBill
+        ? {
+            bill_level: resolvedBill.level,
+            bill_state: resolvedBill.level === 'state' ? resolvedBill.state : undefined,
+            bill_ref: resolvedBill.ref,
+            bill_title: resolvedBill.title,
+            bill_url: resolvedBill.url,
+          }
+        : {};
+      const body = isTopic
+        ? {
+            ...sharedBody,
+            ...(direction ? { direction } : {}),
+            ...topicBill,
+          }
+        : campaignType === 'advocacy'
         ? {
             ...sharedBody,
             target_level: targetLevel,
@@ -551,7 +580,20 @@ export function CampaignForm({
 
       // Edits go to PATCH on the existing campaign; stage/parent structure,
       // campaign type, and story policy fields are fixed at creation.
-      const editBody = campaignType === 'advocacy'
+      const editBody = isTopic
+        ? {
+            language,
+            headline: headline.trim(),
+            description: description.trim(),
+            direction: direction || null,
+            // Explicit nulls clear a previously linked bill.
+            bill_level: resolvedBill?.level ?? null,
+            bill_state: resolvedBill?.level === 'state' ? (resolvedBill.state ?? null) : null,
+            bill_ref: resolvedBill?.ref ?? null,
+            bill_title: resolvedBill?.title ?? null,
+            bill_url: resolvedBill?.url ?? null,
+          }
+        : campaignType === 'advocacy'
         ? {
             ...sharedBody,
             target_level: targetLevel,
@@ -759,13 +801,15 @@ export function CampaignForm({
       {/* Headline */}
       <div data-field="headline">
         <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-          {isAction ? 'Action title' : 'Campaign Headline'} <span className="text-red-500">*</span>
+          {isTopic ? 'Campaign name' : isAction ? 'Action title' : 'Campaign Headline'} <span className="text-red-500">*</span>
         </label>
         <input
           type="text"
           value={headline}
           onChange={(e) => { setHeadline(e.target.value); clearFieldError('headline'); }}
-          placeholder={campaignType === 'storytelling'
+          placeholder={isTopic
+            ? 'e.g., Fund child care, or Pass AB 156'
+            : campaignType === 'storytelling'
             ? 'e.g., Tell your story: how housing costs hit your family'
             : isAction
               ? 'e.g., Ask the Education Committee to pass AB 156'
@@ -780,12 +824,14 @@ export function CampaignForm({
       {/* Description */}
       <div data-field="description">
         <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-          Description <span className="text-red-500">*</span>
+          {isTopic ? 'Short description' : 'Description'} <span className="text-red-500">*</span>
         </label>
         <textarea
           value={description}
           onChange={(e) => { setDescription(e.target.value); clearFieldError('description'); }}
-          placeholder={campaignType === 'storytelling'
+          placeholder={isTopic
+            ? 'Say what this campaign is about and what you hope to change.'
+            : campaignType === 'storytelling'
             ? 'e.g., We’re collecting personal stories about how rising housing costs are affecting families in our community, to share with legislators and show why this issue matters.'
             : isAction
               ? 'Say what this action asks people to do and why now.'
@@ -828,11 +874,11 @@ export function CampaignForm({
       </div>
       )}
 
-      {campaignType === 'advocacy' && (
+      {(campaignType === 'advocacy' || isTopic) && (
         <>
       {/* Issue Area (advocacy only — storytelling uses the story prompt for
           its topic; actions inherit the parent campaign's issue) */}
-      {!parentCampaignId && (
+      {!parentCampaignId && (!isTopic || billLevel === 'federal') && (
       <div data-field="issueArea">
         <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
           Topic{' '}
@@ -863,7 +909,7 @@ export function CampaignForm({
       {campaignType === 'advocacy' && <SectionHeading n={2} title={sectionTitles[1]} />}
 
       {/* Target Level. Hidden on a step, which inherits the parent's. */}
-      {!parentCampaignId && (
+      {!parentCampaignId && !isTopic && (
       <div data-field="targetLevel">
         <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
           Target Representatives <span className="text-red-500">*</span>
@@ -923,12 +969,12 @@ export function CampaignForm({
           creation) and on committee actions (the committee picker rules).
           In edit mode, say why the picker is missing so an org that targeted
           the wrong officials knows what its options are. */}
-      {edit && stageGoal !== 'committee' && (
+      {edit && !isTopic && stageGoal !== 'committee' && (
         <p className="text-xs text-gray-500 dark:text-gray-400">
           You can still change which level of government this campaign writes to. The list of specific officials or the party cannot be changed after launch. To write to different officials, add an action or create a new campaign.
         </p>
       )}
-      {!edit && stageGoal !== 'committee' && (
+      {!edit && !isTopic && stageGoal !== 'committee' && (
         <TargetPicker
           mode={targetMode}
           officials={targetOfficials}
@@ -941,7 +987,7 @@ export function CampaignForm({
       )}
 
       {/* An address the organization supplies, for a body we cannot look up. */}
-      {campaignType === 'advocacy' && (
+      {campaignType === 'advocacy' && !isTopic && (
         <div className="p-4 border border-gray-200 dark:border-gray-700 rounded-xl bg-gray-50 dark:bg-gray-900/30" data-field="extraRecipients">
           <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
             Send letters to a committee inbox or another address{' '}
@@ -1099,7 +1145,7 @@ export function CampaignForm({
             );
           })}
         </div>
-        {targetLevel !== 'both' && (
+        {targetLevel !== 'both' && !isTopic && (
           <p className="text-xs text-gray-500 dark:text-gray-400 -mt-2 mb-3">
             {targetLevel === 'federal'
               ? 'This campaign writes to Congress, so it can only link a bill in Congress.'
@@ -1167,7 +1213,38 @@ export function CampaignForm({
       {/* Direction — advocacy campaigns are one-way by design. Stages don't
           ask: a cosponsor push or a thank-you can't "oppose" its own
           initiative — the position carries over from the parent campaign. */}
-      {!parentCampaignId && (
+      {isTopic && (
+      <div data-field="direction">
+        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+          Where you stand <span className="text-gray-400 dark:text-gray-500 font-normal">(optional)</span>
+        </label>
+        <div className="grid grid-cols-3 gap-3">
+          {([['support', 'Support'], ['oppose', 'Oppose'], ['', 'Neutral']] as const).map(([d, lbl]) => (
+            <button
+              key={d || 'neutral'}
+              type="button"
+              aria-pressed={direction === d}
+              onClick={() => { setDirection(d); clearFieldError('direction'); }}
+              className={`px-4 py-3 rounded-xl border-2 text-left transition-colors ${
+                direction === d
+                  ? d === 'support'
+                    ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-900/20'
+                    : d === 'oppose'
+                      ? 'border-rose-500 bg-rose-50 dark:bg-rose-900/20'
+                      : 'border-purple-500 bg-purple-50 dark:bg-purple-900/20'
+                  : 'border-gray-200 dark:border-gray-600 hover:border-gray-300 dark:hover:border-gray-500'
+              }`}
+            >
+              <span className="block text-base font-semibold text-gray-900 dark:text-white">{lbl}</span>
+            </button>
+          ))}
+        </div>
+        <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+          A letter action asks officials to take this position. With no position, you choose one when you add a letter action.
+        </p>
+      </div>
+      )}
+      {(needsOwnDirection || (!parentCampaignId && !isTopic)) && (
       <div data-field="direction">
         <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
           What position is this campaign taking? <span className="text-red-500">*</span>
@@ -1200,6 +1277,8 @@ export function CampaignForm({
       </div>
       )}
 
+      {!isTopic && (
+      <>
       {campaignType === 'advocacy' && <SectionHeading n={3} title={sectionTitles[2]} />}
 
       {/* Message Template (optional) */}
@@ -1308,6 +1387,8 @@ export function CampaignForm({
       </div>
 
         </>
+      )}
+      </>
       )}
 
       {campaignType === 'storytelling' && <SectionHeading n={2} title={sectionTitles[1]} />}
@@ -1458,11 +1539,13 @@ export function CampaignForm({
       )}
 
       <Button type="submit" isLoading={isSubmitting} className="w-full" size="lg">
-        {edit ? 'Save Changes' : parentCampaignId ? (campaignType === 'storytelling' ? 'Add This Action' : 'Add This Action') : 'Launch Campaign'}
+        {edit ? 'Save Changes' : isTopic ? 'Create campaign' : parentCampaignId ? (campaignType === 'storytelling' ? 'Add This Action' : 'Add This Action') : 'Launch Campaign'}
       </Button>
       {!edit && (
         <p className="text-xs text-gray-500 dark:text-gray-400 text-center">
-          {parentCampaignId ? 'Your action goes live as soon as you add it.' : 'Your campaign goes live as soon as you launch it.'}
+          {isTopic
+            ? 'Next you add the actions people can take.'
+            : parentCampaignId ? 'Your action goes live as soon as you add it.' : 'Your campaign goes live as soon as you launch it.'}
         </p>
       )}
     </form>
