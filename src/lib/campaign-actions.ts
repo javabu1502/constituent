@@ -22,7 +22,7 @@ export function isLetterAction(campaignType: string | null | undefined): boolean
 export const ACTION_KIND_LABELS: Record<ActionKind, string> = {
   letter: 'Write to your officials',
   story: 'Share your story',
-  signon: 'Sign the letter',
+  signon: 'Sign-on letter',
 };
 
 /** The number an action shows, with its unit: letters sent, stories or signatures. */

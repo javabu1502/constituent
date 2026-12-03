@@ -152,7 +152,7 @@ describe('the hub of a sign-on action', () => {
 describe('the Actions panel with a sign-on action', () => {
   const topic = { id: 'tp', slug: 'fund-child-care', headline: 'Fund child care', parent_campaign_id: null, campaign_type: 'topic', is_official: false, direction: 'support', target_level: 'state', bill_level: 'state', bill_state: 'NV' };
 
-  it('offers three actions to add, and the third is Sign the letter', async () => {
+  it('offers three actions to add, and the third is Sign-on letter', async () => {
     const { CampaignStages } = await import('@/components/campaign/CampaignStages');
     const html = renderToStaticMarkup((await CampaignStages({ campaign: topic })) as never);
     expect(html).toContain('type=signon');
@@ -160,7 +160,7 @@ describe('the Actions panel with a sign-on action', () => {
     expect(html).toContain('state=NV');
     const plain = text(await CampaignStages({ campaign: topic }));
     expect(plain.indexOf('Write to your officials')).toBeLessThan(plain.indexOf('Share your story'));
-    expect(plain.indexOf('Share your story')).toBeLessThan(plain.lastIndexOf('Sign the letter'));
+    expect(plain.indexOf('Share your story')).toBeLessThan(plain.lastIndexOf('Sign-on letter'));
   });
 
   it('shows the action row with its own signatures, singular then plural', async () => {
