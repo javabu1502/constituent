@@ -10,7 +10,7 @@ import { SocialShare } from '@/components/ui/SocialShare';
 import { MicButton } from '@/components/chat/MicButton';
 import { AddressAutocomplete, type ParsedAddress } from '@/components/ui/AddressAutocomplete';
 import { STORY_USAGE_OPTIONS } from '@/lib/story-usage';
-import { storytellerCopy, tellerWordCount, storyMinWords, pullQuoteOk, isRatherNotSay, type StorytellerCopy } from '@/lib/copy/storyteller';
+import { storytellerCopy, tellerWordCount, storyMinWords, isRatherNotSay, type StorytellerCopy } from '@/lib/copy/storyteller';
 import { cleanChatText } from '@/lib/interview-handoff';
 import type { Campaign, AttributionLevel, Official } from '@/lib/types';
 
@@ -106,8 +106,6 @@ export function StorytellerFlow({ campaign }: { campaign: Campaign }) {
   // What the draft left out or changed, in the writer's words to the storyteller.
   const [draftNotes, setDraftNotes] = useState<string[]>([]);
   // For the organization. Shown under the story, editable or removable.
-  const [summary, setSummary] = useState('');
-  const [pullQuote, setPullQuote] = useState('');
 
   // AI edit on the review step: a plain-language request applied to the draft.
   const [reviseNote, setReviseNote] = useState('');
@@ -315,8 +313,6 @@ export function StorytellerFlow({ campaign }: { campaign: Campaign }) {
       setTitle(typeof data.title === 'string' ? data.title : '');
       setBody(data.body);
       setDraftNotes(Array.isArray(data.notes) ? data.notes.filter((n): n is string => typeof n === 'string') : []);
-      setSummary(typeof data.summary === 'string' ? data.summary : '');
-      setPullQuote(typeof data.pull_quote === 'string' ? data.pull_quote : '');
       setStep('review');
     } catch (err) {
       setError(err instanceof Error ? err.message : t.composeFailed);
@@ -396,9 +392,6 @@ export function StorytellerFlow({ campaign }: { campaign: Campaign }) {
     return reps.slice(0, 30);
   };
 
-  const tellerMessages = messages.filter((m) => m.role === 'user' && !isRatherNotSay(m.content)).map((m) => m.content);
-  const quoteIsTheirs = pullQuote.trim() === '' || pullQuoteOk(pullQuote, body, tellerMessages);
-
   const buildPayload = (opts: { preview: boolean; sharedReps: SharedRep[]; turnstileToken: string; bodyText: string; previewConfirmed: boolean; previewToken?: string | null; previewedBody?: string | null }) => {
     const anon = attribution === 'anonymous';
     const shareLoc = shareLocation && !anon;
@@ -406,9 +399,6 @@ export function StorytellerFlow({ campaign }: { campaign: Campaign }) {
       campaignSlug: campaign.slug,
       title: title.trim() || null,
       body: opts.bodyText.trim(),
-      // Only what the storyteller saw and kept. A quote that is not theirs is not sent.
-      summary: summary.trim() || null,
-      pull_quote: pullQuote.trim() && quoteIsTheirs ? pullQuote.trim() : null,
       // Only answers they actually gave. A blank is a skip, not an empty row.
       question_answers: storyQuestions
         .filter((q) => (questionAnswers[q.id] ?? '').trim())
@@ -665,44 +655,6 @@ export function StorytellerFlow({ campaign }: { campaign: Campaign }) {
             className="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-600 resize-y bg-surface dark:bg-gray-700 text-gray-900 dark:text-white text-sm leading-relaxed"
           />
         </div>
-
-        {(summary || pullQuote) && (
-          <div className="space-y-3">
-            {summary && (
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label htmlFor="story-summary" className="block text-sm font-medium text-gray-700 dark:text-gray-300">{t.summaryLabel}</label>
-                  <button type="button" onClick={() => setSummary('')} className="text-xs text-gray-500 dark:text-gray-400 underline">{t.removeExtra}</button>
-                </div>
-                <textarea
-                  id="story-summary"
-                  value={summary}
-                  onChange={(e) => setSummary(e.target.value)}
-                  rows={2}
-                  maxLength={400}
-                  className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-600 resize-y bg-surface dark:bg-gray-700 text-gray-900 dark:text-white text-sm"
-                />
-              </div>
-            )}
-            {pullQuote && (
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label htmlFor="story-quote" className="block text-sm font-medium text-gray-700 dark:text-gray-300">{t.quoteLabel}</label>
-                  <button type="button" onClick={() => setPullQuote('')} className="text-xs text-gray-500 dark:text-gray-400 underline">{t.removeExtra}</button>
-                </div>
-                <textarea
-                  id="story-quote"
-                  value={pullQuote}
-                  onChange={(e) => setPullQuote(e.target.value)}
-                  rows={2}
-                  maxLength={300}
-                  className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-600 resize-y bg-surface dark:bg-gray-700 text-gray-900 dark:text-white text-sm"
-                />
-                {!quoteIsTheirs && <p className="mt-1 text-xs text-amber-700 dark:text-amber-400">{t.quoteNotYours}</p>}
-              </div>
-            )}
-          </div>
-        )}
 
         {/* AI edit: type a request instead of editing by hand */}
         <div className="p-3 bg-gray-50 dark:bg-gray-700/40 border border-gray-200 dark:border-gray-600 rounded-xl">
