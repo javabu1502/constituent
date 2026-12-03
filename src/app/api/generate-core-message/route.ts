@@ -166,7 +166,10 @@ export async function POST(request: NextRequest) {
     inputIssue = issueEn || inIssue;
     inputGoal = askEn || inGoal;
     // Their own words, verbatim, are what the official reads in Spanish.
-    if (inWhy) original = { language: 'es', text: inWhy };
+    // From the interview that is every one of their own turns, the same text
+    // the letter is drafted from; the guide's short version is not theirs.
+    const theirWords = fromInterview ? ownTurns : inWhy;
+    if (theirWords) original = { language: 'es', text: theirWords };
   }
 
   // Routing hint for the classifier: what the deterministic rules say about

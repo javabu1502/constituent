@@ -11,7 +11,7 @@ import { ADVOCACY_ORGS, SUBTOPIC_ORGS } from '@/data/advocacy-orgs';
 import { STORY_PROMPTS, DEFAULT_STORY_PROMPTS } from '@/data/story-prompts';
 import { useChatContext } from '@/components/chat/ChatProvider';
 import { InterviewPanel } from './InterviewPanel';
-import { CWC_PREFIXES, CWC_ENABLED } from '@/lib/cwc-prefixes';
+import { initialComposeMode } from '@/lib/contact-handoff';
 
 interface TopicStepProps {
   state: ContactState;
@@ -337,12 +337,12 @@ function ResearchResults({
 }
 
 export function TopicStep({ state, dispatch, onBack }: TopicStepProps) {
-  const { selectedReps, userName, issue, ask, personalWhy, contactMethod, tone } = state;
+  const { selectedReps, issue, ask, personalWhy, contactMethod, tone } = state;
   const [showStoryHelp, setShowStoryHelp] = useState(false);
   // The guided interview is the default way in; the chips and boxes remain
   // behind "write it myself" (Jared, 2026-10-13). A deep link that already
   // carries an issue or ask opens the form directly.
-  const [composeMode, setComposeMode] = useState<'interview' | 'write'>(() => (state.issue || state.ask ? 'write' : 'interview'));
+  const [composeMode, setComposeMode] = useState<'interview' | 'write'>(() => initialComposeMode(state));
   const { interviewResult, clearInterviewResult } = useChatContext();
 
   // Apply interview results when they come in
@@ -417,29 +417,7 @@ export function TopicStep({ state, dispatch, onBack }: TopicStepProps) {
     }
   };
 
-  // Congressional delivery needs a title + email. Every US address has
-  // federal officials and this step runs BEFORE the address step, so the
-  // rule is simply: CWC on + email path. (Gating on selectedReps left the
-  // email "(optional)" for everyone and made CWC unreachable, audit 09-28.)
-  const cwcRequired = CWC_ENABLED && contactMethod === 'email';
-
   const handleContinue = () => {
-    if (!userName.trim()) {
-      dispatch({ type: 'SET_ERROR', payload: 'Please enter your name' });
-      return;
-    }
-    if (cwcRequired && userName.trim().split(/\s+/).length < 2) {
-      dispatch({ type: 'SET_ERROR', payload: 'Please enter your first and last name. Congressional offices require both.' });
-      return;
-    }
-    if (cwcRequired && !state.userPrefix) {
-      dispatch({ type: 'SET_ERROR', payload: 'Please select a title. Congressional offices require one to accept your message.' });
-      return;
-    }
-    if (cwcRequired && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(state.userEmail.trim())) {
-      dispatch({ type: 'SET_ERROR', payload: 'Please enter your email. Congressional offices require it to accept your message.' });
-      return;
-    }
     if (!issue.trim()) {
       dispatch({ type: 'SET_ERROR', payload: 'Please describe the issue' });
       return;
@@ -451,68 +429,6 @@ export function TopicStep({ state, dispatch, onBack }: TopicStepProps) {
     dispatch({ type: 'SET_ERROR', payload: null });
     dispatch({ type: 'GO_TO_STEP', payload: 'address' });
   };
-
-  // Name, title, and email. In the interview they are asked last, once the
-  // person has said what they want; on a phone they were the first thing on
-  // screen and buried the conversation (Jared, 2026-10-13).
-  const identityFields = (
-    <>
-        {/* Your Name (+ CWC title when congressional delivery is enabled) */}
-        <div className={`mb-5 ${cwcRequired ? 'grid grid-cols-[6rem_1fr] gap-3' : ''}`}>
-          {cwcRequired && (
-            <div>
-              <label htmlFor="contact-prefix" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                Title <span className="text-red-500">*</span>
-              </label>
-              <select
-                id="contact-prefix"
-                value={state.userPrefix}
-                onChange={(e) => dispatch({ type: 'SET_USER_PREFIX', payload: e.target.value })}
-                className="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-600 focus:border-transparent bg-surface dark:bg-gray-700 text-gray-900 dark:text-white"
-              >
-                <option value="" disabled>Choose</option>
-                {CWC_PREFIXES.map((p) => (
-                  <option key={p} value={p}>{p}</option>
-                ))}
-              </select>
-            </div>
-          )}
-          <div>
-            <label htmlFor="contact-name" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-              Your Name <span className="text-red-500">*</span>
-            </label>
-            <input
-              id="contact-name"
-              type="text"
-              value={userName}
-              onChange={(e) => dispatch({ type: 'SET_USER_NAME', payload: e.target.value })}
-              placeholder="Your full name"
-              className="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-600 focus:border-transparent bg-surface dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500"
-            />
-          </div>
-        </div>
-  
-        {/* Your Email */}
-        <div className="mb-5">
-          <label htmlFor="contact-email" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-            Your Email{' '}
-            {cwcRequired ? <span className="text-red-500">*</span> : <span className="text-gray-400 dark:text-gray-500 font-normal">(optional)</span>}
-          </label>
-          <input
-            id="contact-email"
-            type="email"
-            value={state.userEmail}
-            onChange={(e) => dispatch({ type: 'SET_USER_EMAIL', payload: e.target.value })}
-            placeholder="you@example.com"
-            className="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-600 focus:border-transparent bg-surface dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500"
-          />
-          <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-            {cwcRequired ? 'Congressional offices require an email address to accept and reply to your message. Shared only with the office you write to.' : 'So legislators can reply to you. Shared only with the office you write to.'}
-          </p>
-        </div>
-  
-      </>
-  );
 
   return (
     <div className="p-6 sm:p-8">
@@ -609,11 +525,9 @@ export function TopicStep({ state, dispatch, onBack }: TopicStepProps) {
         </div>
       )}
 
-      {composeMode === 'write' && identityFields}
-
       {composeMode === 'interview' ? (
         <>
-          <InterviewPanel dispatch={dispatch} onContinue={handleContinue} identityFields={identityFields} />
+          <InterviewPanel dispatch={dispatch} previous={state.interviewTranscript} />
           <button
             type="button"
             onClick={() => setComposeMode('write')}

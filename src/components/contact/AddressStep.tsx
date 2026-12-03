@@ -8,6 +8,28 @@ import type { Official } from '@/lib/types';
 import { Button } from '@/components/ui/Button';
 import { AddressAutocomplete, type ParsedAddress } from '@/components/ui/AddressAutocomplete';
 import { CWC_COPY, districtResolvedFrom, streetLooksUndeliverable } from '@/lib/cwc-client';
+import { CWC_PREFIXES, CWC_ENABLED } from '@/lib/cwc-prefixes';
+import { identityError, transcriptLanguage } from '@/lib/contact-identity';
+import { participateCopy } from '@/lib/copy/participate';
+
+// Spanish for the strings this step adds. The labels reuse the campaign
+// copy; the language follows what the person wrote in the interview.
+const DETAILS_COPY = {
+  en: {
+    heading: 'Your details',
+    line: 'Offices need your name, email and address to accept your message.',
+    optional: '(optional)',
+    emailNote: 'Congressional offices require an email address to accept and reply to your message. Shared only with the office you write to.',
+    emailNoteOptional: 'So legislators can reply to you. Shared only with the office you write to.',
+  },
+  es: {
+    heading: 'Sus datos',
+    line: 'Las oficinas necesitan su nombre, correo electrónico y dirección para aceptar su mensaje.',
+    optional: '(opcional)',
+    emailNote: 'Las oficinas del Congreso requieren un correo electrónico para aceptar y responder su mensaje. Se comparte solo con la oficina a la que escribe.',
+    emailNoteOptional: 'Para que los legisladores puedan responderle. Se comparte solo con la oficina a la que escribe.',
+  },
+} as const;
 
 interface AddressStepProps {
   state: ContactState;
@@ -42,21 +64,32 @@ export function AddressStep({ state, dispatch }: AddressStepProps) {
     setUnresolvedPrompt(false);
   }, []);
 
+  // Congressional delivery needs a title and an email on the email path.
+  const cwcRequired = CWC_ENABLED && state.contactMethod === 'email';
+  const lang = transcriptLanguage(state.interviewTranscript);
+  const d = DETAILS_COPY[lang];
+  const pc = participateCopy(lang);
+
   const lookup = async (acked: boolean) => {
+    const idError = identityError(state, cwcRequired, lang);
+    if (idError) {
+      dispatch({ type: 'SET_ERROR', payload: idError });
+      return;
+    }
     if (!address.street.trim() || address.street.trim().length < 3) {
-      dispatch({ type: 'SET_ERROR', payload: 'Please enter a valid street address' });
+      dispatch({ type: 'SET_ERROR', payload: pc.errStreet });
       return;
     }
     if (address.city.trim().length < 3) {
-      dispatch({ type: 'SET_ERROR', payload: 'Please enter your city' });
+      dispatch({ type: 'SET_ERROR', payload: pc.errCity });
       return;
     }
     if (!address.state) {
-      dispatch({ type: 'SET_ERROR', payload: 'Please select a state' });
+      dispatch({ type: 'SET_ERROR', payload: pc.errState });
       return;
     }
     if (!/^\d{5}(-\d{4})?$/.test(address.zip.trim())) {
-      dispatch({ type: 'SET_ERROR', payload: 'Please enter your 5-digit ZIP code. ZIP+4 is welcome.' });
+      dispatch({ type: 'SET_ERROR', payload: pc.errZip });
       return;
     }
     if (!acked && streetLooksUndeliverable(address.street)) {
@@ -182,10 +215,10 @@ export function AddressStep({ state, dispatch }: AddressStepProps) {
           </svg>
         </div>
         <h3 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-white">
-          Enter Your Home Address
+          {d.heading}
         </h3>
         <p className="text-gray-500 dark:text-gray-400 mt-2 text-sm max-w-sm mx-auto">
-          We&apos;ll find the people who represent you, from Congress down to your city or county.
+          {d.line}
         </p>
       </div>
 
@@ -204,6 +237,60 @@ export function AddressStep({ state, dispatch }: AddressStepProps) {
       )}
 
       <form onSubmit={handleSubmit} className="space-y-4">
+        <div>
+          <div className={`mb-5 ${cwcRequired ? 'grid grid-cols-[6rem_1fr] gap-3' : ''}`}>
+            {cwcRequired && (
+              <div>
+                <label htmlFor="contact-prefix" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                  {pc.title} <span className="text-red-500">*</span>
+                </label>
+                <select
+                  id="contact-prefix"
+                  value={state.userPrefix}
+                  onChange={(e) => dispatch({ type: 'SET_USER_PREFIX', payload: e.target.value })}
+                  className="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-600 focus:border-transparent bg-surface dark:bg-gray-700 text-gray-900 dark:text-white"
+                >
+                  <option value="" disabled>{pc.choose}</option>
+                  {CWC_PREFIXES.map((p) => (
+                    <option key={p} value={p}>{p}</option>
+                  ))}
+                </select>
+              </div>
+            )}
+            <div>
+              <label htmlFor="contact-name" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                {lang === 'es' ? pc.yourName : 'Your Name'} <span className="text-red-500">*</span>
+              </label>
+              <input
+                id="contact-name"
+                type="text"
+                value={state.userName}
+                onChange={(e) => dispatch({ type: 'SET_USER_NAME', payload: e.target.value })}
+                placeholder={lang === 'es' ? pc.yourNamePlaceholder : 'Your full name'}
+                className="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-600 focus:border-transparent bg-surface dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label htmlFor="contact-email" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+              {lang === 'es' ? pc.email : 'Your Email'}{' '}
+              {cwcRequired ? <span className="text-red-500">*</span> : <span className="text-gray-400 dark:text-gray-500 font-normal">{d.optional}</span>}
+            </label>
+            <input
+              id="contact-email"
+              type="email"
+              value={state.userEmail}
+              onChange={(e) => dispatch({ type: 'SET_USER_EMAIL', payload: e.target.value })}
+              placeholder="you@example.com"
+              className="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-600 focus:border-transparent bg-surface dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500"
+            />
+            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+              {cwcRequired ? d.emailNote : d.emailNoteOptional}
+            </p>
+          </div>
+        </div>
+
         <AddressAutocomplete
           initialAddress={state.address || undefined}
           onAddressChange={onAddressChange}

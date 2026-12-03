@@ -248,7 +248,7 @@ function contactReducer(state: ContactState, action: ContactAction): ContactStat
 const STEPS = ['topic', 'address', 'message', 'send'] as const;
 const STEP_LABELS: Record<string, string> = {
   topic: 'Your Story',
-  address: 'Your Address',
+  address: 'Your Details',
   message: 'Review',
   send: 'Send',
   success: 'Done',
@@ -256,7 +256,6 @@ const STEP_LABELS: Record<string, string> = {
 
 const STEP_DESCRIPTIONS: Record<string, string> = {
   topic: 'Tell us what matters to you and why.',
-  address: 'Your address tells us which officials represent you.',
   message: 'Your message, addressed to your officials. Edit anything before it goes.',
   send: 'Send your messages.',
 };

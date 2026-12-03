@@ -1,6 +1,6 @@
 'use client';
 
-import { useCwcActiveOffices, isCwcDeliverable, CWC_COPY } from '@/lib/cwc-client';
+import { useCwcActiveOffices, congressChannel, CWC_COPY } from '@/lib/cwc-client';
 import { useEffect, useState } from 'react';
 import type { ContactState, ContactAction, OfficialMessage } from './ContactFlow';
 import { Button } from '@/components/ui/Button';
@@ -137,7 +137,7 @@ export function MessageStep({ state, dispatch, onBack }: MessageStepProps) {
   // staffer email for a message that goes through the congressional system).
   const cwcOffices = useCwcActiveOffices();
   const cwcDeliverable = (o: ContactState['selectedReps'][number]) =>
-    contactMethod === 'email' && state.districtResolved && isCwcDeliverable(o, cwcOffices, { prefix: state.userPrefix, email: state.userEmail, street: address?.street, zip: address?.zip });
+    contactMethod === 'email' && congressChannel(o, cwcOffices, { prefix: state.userPrefix, email: state.userEmail, street: address?.street, zip: address?.zip }, state.districtResolved) !== null;
   const [reviewIndex, setReviewIndex] = useState(0);
   const [isGenerating, setIsGenerating] = useState(false);
   // Message-first path: true while the ONE core message is being drafted,
@@ -712,6 +712,25 @@ export function MessageStep({ state, dispatch, onBack }: MessageStepProps) {
             : 'Edit as needed, then continue'}
         </p>
       </div>
+
+      {state.coreFrame?.original && state.coreFrame.bodyEs && (
+        <div className="mb-4 p-3 bg-gray-50 dark:bg-gray-700/40 border border-gray-200 dark:border-gray-600 rounded-xl space-y-2">
+          <p className="text-sm font-medium text-gray-700 dark:text-gray-300">
+            Su mensaje se enviará en inglés junto con sus propias palabras en español.
+          </p>
+          <details>
+            <summary className="text-sm text-purple-700 dark:text-purple-300 cursor-pointer select-none">
+              Leer el mensaje en español
+            </summary>
+            <p className="mt-2 text-sm text-gray-600 dark:text-gray-400 whitespace-pre-line border-l-2 border-purple-400 pl-3">
+              {state.coreFrame.bodyEs}
+            </p>
+            <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
+              Esta es una traducción para que usted la revise. Si edita el texto en inglés, esta copia no cambia.
+            </p>
+          </details>
+        </div>
+      )}
 
       {/* The street could not be placed: congressional delivery is withheld
           (email instead) and the person can fix the address now. */}
