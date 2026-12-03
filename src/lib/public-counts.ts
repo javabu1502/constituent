@@ -1,6 +1,7 @@
 import { unstable_cache } from 'next/cache';
 import { createAdminClient } from '@/lib/supabase';
 import { getInitiativeCounts } from '@/lib/campaign-counts';
+import { CAMPAIGN_COUNTS_TAG } from '@/lib/revalidate-campaign';
 
 /**
  * The numbers a public campaign page shows as social proof: the same counts the
@@ -26,7 +27,7 @@ const cached = unstable_cache(
     }
   },
   ['public-campaign-counts'],
-  { revalidate: 60 },
+  { revalidate: 60, tags: [CAMPAIGN_COUNTS_TAG] },
 );
 
 export function publicCampaignCounts(campaignId: string): Promise<PublicCounts | null> {
