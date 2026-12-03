@@ -4,6 +4,7 @@ import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase';
 import { toCSV } from '@/lib/csv';
 import { buildCountsIndex, fetchMessageRows, initiativeLinks } from '@/lib/campaign-counts';
+import { filterByPeriod, periodFileSuffix, periodFromSearchParams } from '@/lib/report-period';
 import { deliveryMethodLabel, deliveryStatusLabel, officialChamberLabel, officialLevelLabel } from '@/lib/delivery-status';
 
 /**
@@ -17,6 +18,8 @@ import { deliveryMethodLabel, deliveryStatusLabel, officialChamberLabel, officia
  *   state    two-letter state code
  *   official official (legislator) name
  *   status   delivery_status (the stored value, as the page filter sends it)
+ *   from, to YYYY-MM-DD, inclusive, in US Pacific days (see report-period.ts).
+ *            Anything invalid means all time. The file name carries the period.
  *
  * The file holds every counted row: letters, calls, copied text, opened forms
  * and failed deliveries, each with its own plain "What happened". Drafts and
@@ -43,7 +46,8 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const links = await initiativeLinks(admin, campaign.id as string);
   const raw = await fetchMessageRows(admin, links.map((l) => l.id));
   if (!raw) return NextResponse.json({ error: 'Could not read the letters' }, { status: 500 });
-  const messages = buildCountsIndex(links, raw).initiativeRows(campaign.id as string)
+  const period = periodFromSearchParams(request.nextUrl.searchParams);
+  const messages = buildCountsIndex(links, filterByPeriod(raw, period)).initiativeRows(campaign.id as string)
     .filter((m) => m.bucket !== 'participation')
     .sort((a, b) => String(b.created_at ?? '').localeCompare(String(a.created_at ?? '')));
 
@@ -87,7 +91,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     status: 200,
     headers: {
       'Content-Type': 'text/csv; charset=utf-8',
-      'Content-Disposition': `attachment; filename="${slug}-letters.csv"`,
+      'Content-Disposition': `attachment; filename="${slug}-letters-${periodFileSuffix(period)}.csv"`,
     },
   });
 }

@@ -4,6 +4,7 @@ import { isOperatorOrTestSender, senderKey } from '@/lib/trends-filters';
 import { normalizeEmail } from '@/lib/return-link';
 import { collectSupporters } from '@/lib/org-supporters';
 import { fetchAllRowsIn } from '@/lib/paged';
+import { ALL_TIME, filterByPeriod, type ReportPeriod } from '@/lib/report-period';
 
 /**
  * One count of an initiative, for every screen an organization reads.
@@ -523,12 +524,18 @@ export async function fetchActionRows(db: DbClient, campaignIds: string[]): Prom
  * Counts for a set of campaigns, in one paged read. Null when the read failed,
  * so the caller can say so rather than render a zero.
  */
-export async function getCountsIndex(db: DbClient, campaigns: CampaignLink[]): Promise<CountsIndex | null> {
+export async function getCountsIndex(
+  db: DbClient,
+  campaigns: CampaignLink[],
+  period: ReportPeriod = ALL_TIME,
+): Promise<CountsIndex | null> {
   if (campaigns.length === 0) return buildCountsIndex([], []);
   const ids = campaigns.map((c) => c.id);
   const [rows, actions] = await Promise.all([fetchMessageRows(db, ids), fetchActionRows(db, ids)]);
   if (!rows || !actions) return null;
-  return buildCountsIndex(campaigns, rows, actions);
+  // The period limits the rows before they are counted, so every figure still
+  // comes from `summarizeRows` and nothing is adjusted afterwards.
+  return buildCountsIndex(campaigns, filterByPeriod(rows, period), filterByPeriod(actions, period));
 }
 
 /** The campaign and its steps, with the slugs the demo rule needs. */

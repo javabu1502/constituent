@@ -6,6 +6,7 @@ import { toCSV } from '@/lib/csv';
 import { usageLabels } from '@/lib/story-usage';
 import { findSenators } from '@/lib/legislators';
 import { US_STATES } from '@/lib/constants';
+import { filterByPeriod, periodFileSuffix, periodFromSearchParams } from '@/lib/report-period';
 
 /** Normalize "NV" / "Nevada" (any case) to a two-letter code. */
 function stateCodeOf(raw: string | null): string | null {
@@ -30,6 +31,8 @@ function stateCodeOf(raw: string | null): string | null {
  *   attribution named | first_name_only | anonymous
  *   use         raw granted-use value (e.g. shared_with_media)
  *   official    official name (from shared reps, or senators inferred by state)
+ *   from, to    YYYY-MM-DD, inclusive, in US Pacific days (see report-period.ts).
+ *               Anything invalid means all time. The file name carries the period.
  */
 export async function GET(
   request: NextRequest,
@@ -93,7 +96,8 @@ export async function GET(
     return cached;
   };
 
-  const filtered = (stories ?? []).filter((s) => {
+  const period = periodFromSearchParams(sp);
+  const filtered = filterByPeriod(stories ?? [], period).filter((s) => {
     const isAnon = s.attribution_level === 'anonymous';
     const snapshot = (s.consent_usage_snapshot ?? {}) as { granted_uses?: string[] };
     const grantedValues = snapshot.granted_uses ?? [];
@@ -187,7 +191,7 @@ export async function GET(
     status: 200,
     headers: {
       'Content-Type': 'text/csv; charset=utf-8',
-      'Content-Disposition': `attachment; filename="${slug}-stories.csv"`,
+      'Content-Disposition': `attachment; filename="${slug}-stories-${periodFileSuffix(period)}.csv"`,
     },
   });
 }
