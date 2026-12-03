@@ -16,7 +16,8 @@ import { participateCopy, type ParticipateCopy } from '@/lib/copy/participate';
 import { extraCopy, type ExtraStrings } from '@/lib/copy/participate-extra';
 import { campaignPageCopy } from '@/lib/copy/campaign-page';
 import { MicButton } from '@/components/chat/MicButton';
-import { CAMPAIGN_GUIDE_HANDOFF } from '@/lib/campaign-interview-prompt';
+import { canDraftFromGuide } from '@/lib/campaign-guide-state';
+import { openingQuestion } from '@/lib/opening-question';
 import { cleanChatText } from '@/lib/interview-handoff';
 import { detectBillReferences, CURRENT_CONGRESS } from '@/lib/bills';
 import {
@@ -196,7 +197,7 @@ export function CampaignParticipate({
   // "why", so nothing we asked can be mistaken for something they said.
   const [composeMode, setComposeMode] = useState<'chat' | 'write'>('chat');
   const [chatMessages, setChatMessages] = useState<{ role: 'user' | 'assistant'; content: string }[]>(() => [
-    { role: 'assistant', content: t.guideGreeting(topic) },
+    { role: 'assistant', content: t.guideGreeting(topic, { openingQuestion: openingQuestion(campaign), billRef: campaign.bill_ref }) },
   ]);
   const [chatInput, setChatInput] = useState('');
   const [chatStreaming, setChatStreaming] = useState(false);
@@ -216,6 +217,8 @@ export function CampaignParticipate({
   // Why the AI draft failed, kept as an amber note next to the starter draft.
   const [draftNote, setDraftNote] = useState<string | null>(null);
   const [profileLoaded, setProfileLoaded] = useState(false);
+  // Whether the account had an address to fill. The banner says so either way.
+  const [profileHasAddress, setProfileHasAddress] = useState(false);
   // False when the representatives lookup could not place the street. No
   // "Send to Congress" then: the office would refuse it after the fact.
   const [districtResolved, setDistrictResolved] = useState(true);
@@ -381,13 +384,10 @@ export function CampaignParticipate({
   // The participant's own chat turns become their "why". Substance, not turn
   // count: about 40 of their words, or the guide's explicit hand-off.
   const chatAnswers = chatMessages.filter((m) => m.role === 'user').map((m) => m.content.trim()).filter(Boolean);
-  const chatWords = chatAnswers.reduce((n, a) => n + a.split(/\s+/).filter(Boolean).length, 0);
-  const lastGuide = [...chatMessages].reverse().find((m) => m.role === 'assistant')?.content ?? '';
-  const guideHandedOff = CAMPAIGN_GUIDE_HANDOFF.test(lastGuide);
   // Once the guide has handed off, the button works whatever the length. The
   // hand-off is decided by the server after at most two questions, so a floor
   // here left a terse person told to press a button that stayed disabled.
-  const canDraftFromChat = chatWords >= 40 || (guideHandedOff && chatWords >= 1);
+  const canDraftFromChat = canDraftFromGuide(chatMessages);
   const draftFromChat = () => {
     const why = chatAnswers.join('\n\n').slice(0, 4000);
     setPersonalWhy(why);
@@ -458,6 +458,10 @@ export function CampaignParticipate({
           setName(user.user_metadata.full_name);
         }
 
+        // The email they signed in with. It was never filled, while the
+        // banner said their info had been.
+        if (user.email && !email) setEmail(user.email);
+
         // Fetch saved address from profile
         const res = await fetch('/api/profile');
         if (!res.ok) return;
@@ -467,6 +471,7 @@ export function CampaignParticipate({
         if (profile.city && !city) setCity(profile.city);
         if (profile.state && !state) setState(toStateCode(profile.state));
         if (profile.zip && !zip) setZip(profile.zip);
+        setProfileHasAddress(Boolean(profile.street && profile.zip));
         setProfileLoaded(true);
       } catch {
         // Not logged in or profile fetch failed - no problem
@@ -1372,7 +1377,7 @@ export function CampaignParticipate({
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
               </svg>
-              {t.prefilled}
+              {profileHasAddress ? t.prefilled : t.prefilledNoAddress}
             </p>
           </div>
         )}

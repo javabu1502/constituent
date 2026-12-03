@@ -6,7 +6,7 @@ import { storyComposeSchema, parseBody } from '@/lib/schemas';
 import { chatLimiter, getClientIp } from '@/lib/rate-limit';
 import { enforceDailyQuota, resolveUsageIdentity } from '@/lib/usage-quota';
 import { verifyTurnstile } from '@/lib/turnstile';
-import { draftProblemDetails, draftWordBudget, draftWordTarget, hasRhetoricalCadence, tellerNotes, type DraftProblem } from '@/lib/story-draft-check';
+import { draftProblemDetails, draftWordBudget, draftWordTarget, hasRhetoricalCadence, repairDraft, tellerNotes, type DraftProblem } from '@/lib/story-draft-check';
 import { detectLanguage } from '@/lib/language';
 import { isRatherNotSay, storyMinWords } from '@/lib/copy/storyteller';
 import { campaignSlugCandidates } from '@/lib/campaign-slug-redirects';
@@ -143,7 +143,7 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: copy.offTopic }, { status: 422 });
       }
       if (!json || typeof json.body !== 'string' || json.body.trim().length < 20) break;
-      const problems = draftProblemDetails(json.body, tellerText, isRevision ? null : maxWords, isRevision ? null : target.low, { allow, requireNumbers: !isRevision });
+      const problems = draftProblemDetails(json.body, tellerText, isRevision ? null : maxWords, isRevision ? null : target.low, { allow, requireNumbers: !isRevision, title: isRevision ? undefined : json.title, addedStatus: !isRevision });
       if (!isRevision && typeof json.title === 'string' && hasRhetoricalCadence(json.title)) {
         problems.push({ code: 'cadence', detail: '', message: 'the title has a rhetorical shape; make it a plain statement of the issue in their terms' });
       }
@@ -157,6 +157,19 @@ export async function POST(request: Request) {
         { error: isRevision ? copy.editFailed : copy.needMore },
         { status: 422 }
       );
+    }
+
+    // An added status phrase or banned shape that survived the retry: drop the
+    // sentence, or fall back to a plain title in the teller's own words.
+    if (!isRevision && remaining.some((p) => p.code === 'added_status' || p.code === 'cadence')) {
+      const fixed = repairDraft(typeof json.title === 'string' ? json.title : '', json.body, tellerMsgs);
+      if ((fixed.removed.length || fixed.titleReplaced) && fixed.body.trim().length >= 20) {
+        json.title = fixed.title;
+        json.body = fixed.body;
+        remaining = remaining.filter((p) => p.code !== 'added_status' && p.code !== 'cadence');
+        const again = draftProblemDetails(json.body, tellerText, maxWords, null, { allow, requireNumbers: true, title: json.title });
+        remaining = [...remaining, ...again.filter((p) => p.code === 'added_status' || p.code === 'cadence')];
+      }
     }
 
     // A problem that survived the retry ships with the draft, but the

@@ -9,7 +9,6 @@ import {
   campaignGuideFixedHandoff,
   campaignGuideProgress,
   campaignGuideMayHandOff,
-  campaignGuideNeedsDecision,
   campaignGuideFallbackQuestion,
 } from '../campaign-interview-prompt';
 
@@ -37,34 +36,36 @@ describe('progress', () => {
     expect(p.declined).toBe(true);
     expect(p.turnsAfterDecline).toBe(0);
   });
-  it('allows a model hand-off only on a decline, or 40 words when the check is unavailable', () => {
+  it('allows a model hand-off only on a decline: the server hands off itself otherwise', () => {
     expect(campaignGuideMayHandOff(campaignGuideProgress(msgs('I was a child that was hungry')))).toBe(false);
-    expect(campaignGuideMayHandOff(campaignGuideProgress(msgs(LONG)))).toBe(true);
+    expect(campaignGuideMayHandOff(campaignGuideProgress(msgs(LONG)))).toBe(false);
     expect(campaignGuideMayHandOff(campaignGuideProgress(msgs('skip')))).toBe(true);
-    expect(campaignGuideMayHandOff(campaignGuideProgress(msgs(LONG)), { experience: false, change: false, understand: false })).toBe(false);
   });
 });
 
 describe('the question budget', () => {
-  it('is three follow-ups', () => {
-    expect(CAMPAIGN_GUIDE_MAX_QUESTIONS).toBe(3);
-    expect(campaignGuideMaxQuestions(RENO, null)).toBe(3);
-    expect(campaignGuideMaxQuestions(OFFICIAL, 'undecided')).toBe(3);
+  it('is five follow-ups', () => {
+    expect(CAMPAIGN_GUIDE_MAX_QUESTIONS).toBe(5);
+    expect(campaignGuideMaxQuestions(RENO, null)).toBe(5);
+    expect(campaignGuideMaxQuestions(OFFICIAL, 'undecided')).toBe(5);
   });
 });
 
 describe('campaignGuideTurnDirective', () => {
   const p = (...c: string[]) => campaignGuideProgress(msgs(...c));
   it('blocks the hand-off under 40 words with questions left', () => {
-    const d = campaignGuideTurnDirective(p('I was a child that was hungry'), 'free school breakfast');
-    expect(d).toMatch(/may not give the hand-off sentence/);
-    expect(d).toMatch(/free school breakfast/);
-    expect(d).toMatch(/3 questions left/);
+    const d = campaignGuideTurnDirective(p('I was a child that was hungry'), 'free school breakfast', { piece: 'connection' });
+    expect(d).toMatch(/not allowed in this reply/);
+    expect(d).toMatch(/THEIR CONNECTION/);
+    expect(d).toMatch(/5 questions left/);
   });
-  it('lets the model hand off after 40 words, only when something concrete and a change are in hand', () => {
-    const d = campaignGuideTurnDirective(p(LONG), 'free school breakfast');
-    expect(d).toMatch(/exactly the hand-off sentence/);
-    expect(d).toMatch(/AND what/);
+  it('names the one due piece, and what is already covered', () => {
+    const d = campaignGuideTurnDirective(p('a', 'b'), 'free school breakfast', { piece: 'change' }, ['connection', 'detail']);
+    expect(d).toMatch(/WOULD CHANGE/);
+    expect(d).toMatch(/never ask again in any wording: connection, detail/);
+  });
+  it('is the hand-off when no piece is due', () => {
+    expect(campaignGuideTurnDirective(p(LONG), 'free school breakfast', null)).toMatch(/exactly the hand-off sentence/);
   });
   it('accepts a decline and allows one different question', () => {
     const d = campaignGuideTurnDirective(p('hungry as a kid', 'rather not say'), 'free school breakfast');
@@ -72,10 +73,10 @@ describe('campaignGuideTurnDirective', () => {
     expect(d).toMatch(/one different question/);
   });
   it('says last question on the last turn', () => {
-    expect(campaignGuideTurnDirective(p('a', 'b', 'c'), 'x')).toMatch(/last question/);
+    expect(campaignGuideTurnDirective(p('a', 'b', 'c', 'd', 'e'), 'x', { piece: 'ask' })).toMatch(/last question/);
   });
   it('asks nothing once the budget is spent', () => {
-    const d = campaignGuideTurnDirective(p('a', 'b', 'c', 'd'));
+    const d = campaignGuideTurnDirective(p('a', 'b', 'c', 'd', 'e', 'f'));
     expect(d).toMatch(/Ask nothing/);
     expect(d).toMatch(CAMPAIGN_GUIDE_HANDOFF);
   });
@@ -85,10 +86,10 @@ describe('campaignGuideServerReply', () => {
   it('lets the model answer while questions remain and nothing was declined', () => {
     expect(campaignGuideServerReply(RENO, null, msgs('I live next to it'))).toBeNull();
     expect(campaignGuideServerReply(OFFICIAL, 'undecided', msgs('not sure', 'I guess more study'))).toBeNull();
-    expect(campaignGuideServerReply(RENO, null, msgs('a', 'b', 'c'))).toBeNull();
+    expect(campaignGuideServerReply(RENO, null, msgs('a', 'b', 'c', 'd', 'e'))).toBeNull();
   });
   it('sends the hand-off once the budget is spent, however few words', () => {
-    const fixed = campaignGuideServerReply(RENO, null, msgs('a', 'b', 'c', 'd'));
+    const fixed = campaignGuideServerReply(RENO, null, msgs('a', 'b', 'c', 'd', 'e', 'f'));
     expect(fixed).toMatch(/Draft my letter/);
     expect(fixed).not.toMatch(/\?/);
   });
@@ -111,8 +112,8 @@ describe('campaignGuideServerReply', () => {
     expect(CAMPAIGN_GUIDE_HANDOFF.test(fixed!)).toBe(true);
   });
   it('follows the campaign language, and an English writer on it', () => {
-    expect(campaignGuideServerReply({ ...RENO, language: 'es' }, null, msgs('sí', 'no', 'x', 'y'))).toMatch(/Redactar mi carta/);
-    expect(campaignGuideServerReply({ ...RENO, language: 'es' }, null, msgs('I support this', 'that is all', 'the', 'end'))).toMatch(/Draft my letter/);
+    expect(campaignGuideServerReply({ ...RENO, language: 'es' }, null, msgs('sí', 'no', 'x', 'y', 'z', 'w'))).toMatch(/Redactar mi carta/);
+    expect(campaignGuideServerReply({ ...RENO, language: 'es' }, null, msgs('I support this', 'that is all', 'the', 'end', 'of', 'it'))).toMatch(/Draft my letter/);
   });
 });
 
@@ -170,27 +171,6 @@ describe('guardedGuideReply', () => {
 });
 
 describe('the needs check', () => {
-  const p = (...c: string[]) => campaignGuideProgress(msgs(...c));
-  const both = { experience: true, change: true, understand: false };
-  it('hands off at once when everything is in a long first message', () => {
-    expect(campaignGuideNeedsDecision(p(LONG), both, '')).toBe('handoff');
-  });
-  it('asks only what officials should understand when experience and change are in hand but words are few', () => {
-    expect(campaignGuideNeedsDecision(p('I was hungry as a child and it would have meant I could learn'), both, '')).toBe('ask_officials');
-  });
-  it('hands off after the officials question was asked', () => {
-    expect(campaignGuideNeedsDecision(p('I was hungry as a child and it would have meant I could learn'), both, 'What would you want your officials to know?')).toBe('handoff');
-  });
-  it('asks for what is missing, and defers when the check failed, under 12 words, or declined', () => {
-    expect(campaignGuideNeedsDecision(p(LONG), { experience: true, change: false, understand: false }, '')).toBe('ask_missing');
-    expect(campaignGuideNeedsDecision(p(LONG), null, '')).toBeNull();
-    expect(campaignGuideNeedsDecision(p('I was a child that was hungry'), both, '')).toBeNull();
-    expect(campaignGuideNeedsDecision(p(LONG, 'rather not say'), both, '')).toBeNull();
-  });
-  it('the directive follows the flags', () => {
-    expect(campaignGuideTurnDirective(p('I was hungry as a child and it would have meant I could learn'), 'x', both)).toMatch(/only question left is what they want their officials/);
-    expect(campaignGuideTurnDirective(p(LONG), 'x', { experience: true, change: false, understand: false })).toMatch(/Still missing: C/);
-  });
   it('assessGuideNeeds parses the flags and returns null on failure', async () => {
     expect(await assessGuideNeeds('x', ['a'], async () => '```json\n{"experience":true,"change":false,"understand":true}\n```')).toEqual({ experience: true, change: false, understand: true });
     expect(await assessGuideNeeds('x', ['a'], async () => 'nope')).toBeNull();
@@ -201,12 +181,18 @@ describe('the needs check', () => {
 describe('buildCampaignInterviewPrompt', () => {
   const first = msgs('I was a child that was hungry');
   it('carries the turn directive into the prompt', () => {
-    expect(buildCampaignInterviewPrompt(RENO, null, first)).toContain(campaignGuideTurnDirective(campaignGuideProgress(first), RENO.headline));
+    expect(buildCampaignInterviewPrompt(RENO, null, first)).toContain(campaignGuideTurnDirective(campaignGuideProgress(first), 'this', { piece: 'connection' }, []));
   });
-  it('names the policy by the topic, else the bill title, else the headline', () => {
+  it('names the policy by the topic, else the short bill reference, else "this", never the bill title', () => {
     expect(buildCampaignInterviewPrompt({ ...RENO, topic: 'free school breakfast' }, null, first)).toContain('"free school breakfast"');
-    expect(buildCampaignInterviewPrompt({ ...RENO, bill_title: 'Breakfast bill' }, null, first)).toContain('"Breakfast bill"');
-    expect(buildCampaignInterviewPrompt(RENO, null, first)).toContain(`"${RENO.headline}"`);
+    const withRef = buildCampaignInterviewPrompt({ ...RENO, bill_ref: 'AB1', bill_title: 'Revises provisions relating to certain vehicles. (BDR 43-156)' }, null, first);
+    expect(withRef).toContain('AB 1');
+    expect(withRef).not.toMatch(/Revises provisions|BDR/);
+  });
+  it('tells the guide what the supporter was first asked', () => {
+    const p = buildCampaignInterviewPrompt({ ...RENO, opening_question: 'How would free school breakfast change things for your family?' }, null, first);
+    expect(p).toContain('The supporter was first asked: How would free school breakfast change things for your family?');
+    expect(buildCampaignInterviewPrompt(RENO, null, first)).not.toContain('first asked');
   });
   it('never asks the writer to invent an ask the campaign already sets', () => {
     const p = buildCampaignInterviewPrompt({ ...RENO, bill_ref: 'AB 123', stage_goal: 'cosponsor' }, null, first);

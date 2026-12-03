@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation';
 import { createAdminClient } from '@/lib/supabase';
 import { CAMPAIGN_PAGE_COLUMNS } from '@/lib/campaign-columns';
 import { CampaignParticipate } from '@/components/campaign/CampaignParticipate';
-import { getCampaignTopic } from '@/lib/campaign-topic';
+import { getCampaignTopicWithParent, type ParentTopicInput } from '@/lib/campaign-topic';
 import { SignOnChoice } from '@/components/campaign/SignOnChoice';
 import { StorytellerFlow } from '@/components/campaign/StorytellerFlow';
 import { EmbedAttribution } from '@/components/embed/EmbedAttribution';
@@ -61,14 +61,16 @@ export default async function CampaignEmbedPage({ params }: PageProps) {
   const openActions = topicEmbed ? await fetchOpenActions(admin, campaign.id) : [];
 
   let parentCampaign: { slug: string; headline: string } | null = null;
+  let parentTopicInput: ParentTopicInput | null = null;
   if (campaign.parent_campaign_id) {
     const { data: parentRow } = await admin
       .from('campaigns')
-      .select('slug, headline')
+      .select('id, slug, headline, description, bill_title, issue_area, issue_subtopic, ask, language')
       .eq('id', campaign.parent_campaign_id)
       .eq('approval_status', 'approved')
       .single();
-    parentCampaign = parentRow ?? null;
+    parentCampaign = parentRow ? { slug: parentRow.slug, headline: parentRow.headline } : null;
+    parentTopicInput = parentRow ?? null;
   }
 
   // What the campaign is about, in a few words, for the letter guide's first
@@ -76,7 +78,7 @@ export default async function CampaignEmbedPage({ params }: PageProps) {
   const topic =
     isStory || topicEmbed || (campaign.campaign_type === 'signon' && !campaign.message_template)
       ? null
-      : await getCampaignTopic({ ...campaign, parentHeadline: parentCampaign?.headline ?? null });
+      : await getCampaignTopicWithParent({ ...campaign, parentHeadline: parentCampaign?.headline ?? null }, parentTopicInput);
 
   // The embed filtered on approval_status and never on status, so a closed
   // campaign kept rendering a form whose submit failed with a generic error
