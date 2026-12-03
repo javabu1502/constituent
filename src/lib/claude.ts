@@ -98,19 +98,20 @@ export async function callClaude(
    *  answer should be the same every time, as the compliance screener needs:
    *  at the default, the same borderline message was held on one run and
    *  refused outright on the next. */
-  options: { temperature?: number } = {}
+  options: { temperature?: number; model?: string; signal?: AbortSignal } = {}
 ): Promise<string> {
   const { ANTHROPIC_API_KEY, CLAUDE_MODEL } = env();
 
   const response = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
+    signal: options.signal,
     headers: {
       'Content-Type': 'application/json',
       'x-api-key': ANTHROPIC_API_KEY,
       'anthropic-version': '2023-06-01',
     },
     body: JSON.stringify({
-      model: CLAUDE_MODEL || 'claude-sonnet-4-6',
+      model: options.model || CLAUDE_MODEL || 'claude-sonnet-4-6',
       max_tokens: maxTokens,
       ...(options.temperature !== undefined ? { temperature: options.temperature } : {}),
       system: systemPrompt,

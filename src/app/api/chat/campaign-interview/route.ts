@@ -5,6 +5,7 @@ import { chatLimiter, getClientIp } from '@/lib/rate-limit';
 import { verifyTurnstile } from '@/lib/turnstile';
 import { captchaStrictFor } from '@/lib/campaign-captcha';
 import { enforceDailyQuota, resolveUsageIdentity } from '@/lib/usage-quota';
+import { getCampaignTopic } from '@/lib/campaign-topic';
 import { createAdminClient } from '@/lib/supabase';
 import { campaignSlugCandidates } from '@/lib/campaign-slug-redirects';
 
@@ -68,7 +69,7 @@ export async function POST(request: Request) {
   const admin = createAdminClient();
   const { data: campaign } = await admin
     .from('campaigns')
-    .select('headline, description, is_official, direction, language, campaign_type, approval_status, bill_ref, stage_goal')
+    .select('id, headline, description, is_official, issue_area, issue_subtopic, bill_title, ask, parent_campaign_id, direction, language, campaign_type, approval_status, bill_ref, stage_goal')
     .in('slug', campaignSlugCandidates(campaignSlug))
     .eq('approval_status', 'approved')
     .neq('campaign_type', 'storytelling')
@@ -90,7 +91,19 @@ export async function POST(request: Request) {
   const fixed = campaignGuideServerReply(campaign, stance ?? null, messages);
   if (fixed) return new Response(fixedTextStream(fixed), { headers });
 
-  const systemPrompt = buildCampaignInterviewPrompt(campaign, stance ?? null, userTurns);
+  let parentHeadline: string | null = null;
+  if (campaign.parent_campaign_id) {
+    const { data: parent } = await admin
+      .from('campaigns')
+      .select('headline')
+      .eq('id', campaign.parent_campaign_id)
+      .single();
+    parentHeadline = parent?.headline ?? null;
+  }
+  // Cached per campaign, so this is a lookup after the page has loaded once.
+  const topic = await getCampaignTopic({ ...campaign, parentHeadline });
+
+  const systemPrompt = buildCampaignInterviewPrompt({ ...campaign, topic }, stance ?? null, userTurns);
 
   try {
     const stream = callClaudeStreamFast(systemPrompt, messages, 300);

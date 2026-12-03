@@ -44,7 +44,7 @@ const en = {
   // Asks for something that happened, not for a feeling. "Why do you care"
   // invites "because it's important", which is the one answer a letter cannot
   // use.
-  guideGreeting: () => 'Hi. I’m here to help you put your own experience into this letter. There is no rush, and you can skip anything.\n\nTo start: how does this issue affect you or people you know? Where you live, what you have seen, what it would change.',
+  guideGreeting: (topic?: string | null) => `Hi. I’m here to help you put your own experience into this letter. There is no rush, and you can skip anything.\n\nTo start: how does ${topic || 'this issue'} affect you or people you know? Where you live, what you have seen, what it would change.`,
   chatPlaceholder: 'Share as much or as little as you like…',
   send: 'Reply',
   ratherNotSay: 'Rather not say',
@@ -217,7 +217,7 @@ const es: ParticipateCopy = {
   redraft: 'Escribirla de nuevo',
   draftFailed: 'No pudimos redactar su carta. Puede escribirlo usted mismo abajo o intentarlo de nuevo.',
 
-  guideGreeting: () => 'Hola. Estoy aquí para ayudarle a poner su propia experiencia en esta carta. No hay prisa, y puede saltarse lo que quiera.\n\nPara empezar: ¿cómo le afecta este tema a usted o a personas que conoce? Dónde vive, qué ha visto, qué cambiaría.',
+  guideGreeting: (topic?: string | null) => `Hola. Estoy aquí para ayudarle a poner su propia experiencia en esta carta. No hay prisa, y puede saltarse lo que quiera.\n\nPara empezar: ¿cómo le afecta ${topic || 'este tema'} a usted o a personas que conoce? Dónde vive, qué ha visto, qué cambiaría.`,
   chatPlaceholder: 'Comparta tanto o tan poco como quiera…',
   send: 'Responder',
   ratherNotSay: 'Prefiero no decirlo',

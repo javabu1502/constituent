@@ -27,9 +27,11 @@ import type { Campaign } from '@/lib/types';
 export function SignOnChoice({
   campaign,
   parentCampaign,
+  topic = null,
 }: {
   campaign: Campaign;
   parentCampaign: { slug: string; headline: string } | null;
+  topic?: string | null;
 }) {
   const [mode, setMode] = useState<'sign' | 'write'>('sign');
   const hasTalkingPoints = !!campaign.message_template;
@@ -73,7 +75,7 @@ export function SignOnChoice({
               subtitle="What this organization is asking people to raise."
             />
             <div className="mt-6">
-              <CampaignParticipate campaign={campaign} parentCampaign={parentCampaign} />
+              <CampaignParticipate campaign={campaign} parentCampaign={parentCampaign} topic={topic} />
             </div>
           </>
         )}

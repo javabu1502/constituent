@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { createAdminClient } from '@/lib/supabase';
 import { CAMPAIGN_PAGE_COLUMNS } from '@/lib/campaign-columns';
 import { CampaignParticipate } from '@/components/campaign/CampaignParticipate';
+import { getCampaignTopic } from '@/lib/campaign-topic';
 import { StorytellerFlow } from '@/components/campaign/StorytellerFlow';
 import { EmbedAttribution } from '@/components/embed/EmbedAttribution';
 import { EmbedAutoHeight } from '@/components/embed/EmbedAutoHeight';
@@ -61,6 +62,13 @@ export default async function CampaignEmbedPage({ params }: PageProps) {
       .single();
     parentCampaign = parentRow ?? null;
   }
+
+  // What the campaign is about, in a few words, for the letter guide's first
+  // question. Cached per campaign; null falls back to the generic greeting.
+  const topic =
+    isStory || (campaign.campaign_type === 'signon' && !campaign.message_template)
+      ? null
+      : await getCampaignTopic({ ...campaign, parentHeadline: parentCampaign?.headline ?? null });
 
   // The embed filtered on approval_status and never on status, so a closed
   // campaign kept rendering a form whose submit failed with a generic error
@@ -171,7 +179,7 @@ export default async function CampaignEmbedPage({ params }: PageProps) {
             {isStory ? (
               <StorytellerFlow campaign={campaign} />
             ) : (
-              <CampaignParticipate campaign={campaign} parentCampaign={parentCampaign} />
+              <CampaignParticipate campaign={campaign} parentCampaign={parentCampaign} topic={topic} />
             )}
           </div>
         )}
