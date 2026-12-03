@@ -8,7 +8,7 @@ import { enforceDailyQuota, resolveUsageIdentity } from '@/lib/usage-quota';
 import { verifyTurnstile } from '@/lib/turnstile';
 import { draftProblemDetails, draftWordBudget, draftWordFloor, tellerNotes, type DraftProblem } from '@/lib/story-draft-check';
 import { detectLanguage } from '@/lib/language';
-import { isRatherNotSay, STORY_MIN_TELLER_WORDS } from '@/lib/copy/storyteller';
+import { isRatherNotSay, storyMinWords } from '@/lib/copy/storyteller';
 import { campaignSlugCandidates } from '@/lib/campaign-slug-redirects';
 
 // Two drafting passes plus parsing can run past the default function limit.
@@ -107,10 +107,9 @@ export async function POST(request: Request) {
   }
   const copy = COPY[language];
 
-  // Matches the client's lowest hand-off path (guide said ready + 15 words).
-  // It was 30 here and on the button while the guide could hand off at 21,
-  // which told the storyteller to press a button that stayed disabled.
-  if (!isRevision && tellerWords < STORY_MIN_TELLER_WORDS) {
+  // The same rule the button uses (storyMinWords): 40 of their own words, or
+  // 15 when they have said they would rather not say more.
+  if (!isRevision && tellerWords < storyMinWords(messages)) {
     return NextResponse.json({ error: copy.needMore }, { status: 422 });
   }
   const maxWords = Math.max(draftWordBudget(tellerWords), draftWordFloor(tellerWords) + 60);

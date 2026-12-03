@@ -8,7 +8,7 @@
  */
 
 import { looksSpanish } from './interview-handoff';
-import { tellerWordCount, STORY_MIN_TELLER_WORDS } from './copy/storyteller';
+import { tellerWordCount, storyMinWords, storyTellerDeclined, storyTellerJustDeclined, STORY_CLOSE_TELLER_WORDS } from './copy/storyteller';
 
 interface StoryCampaignContext {
   headline: string;
@@ -32,15 +32,17 @@ Reply in the language the storyteller writes in. If they write in Spanish, write
 
 const CLOSING_EN = "I think we've got a strong story here. Press 'Turn this into my story' whenever you're ready, and you'll be able to edit and add to it.";
 const CLOSING_ES = "Creo que ya tenemos una historia fuerte. Pulse 'Convertir esto en mi historia' cuando quiera, y podrá editarla y ampliarla.";
-const NEED_MORE_EN = 'There is not enough here yet to draft from. Add a sentence or two in your own words whenever you are ready.';
-const NEED_MORE_ES = 'Todavía no hay suficiente para redactar. Agregue una o dos frases con sus propias palabras cuando quiera.';
+const NEED_MORE_EN = 'There is not enough here yet to draft from. Add a few more sentences in your own words whenever you are ready.';
+const MORE_Q_EN = 'Is there a detail from that time you would like to add, in your own words?';
+const MORE_Q_ES = '¿Hay algún detalle de ese momento que le gustaría agregar, con sus propias palabras?';
+const NEED_MORE_ES = 'Todavía no hay suficiente para redactar. Agregue unas cuantas frases más con sus propias palabras cuando quiera.';
 
 /** Questions the story guide gets after the greeting, counted by the server. */
-export const STORY_GUIDE_MAX_QUESTIONS = 3;
+export const STORY_GUIDE_MAX_QUESTIONS = 5;
 
 /**
  * The reply the server gives without calling the model, or null when the
- * model should answer. Once three questions have been asked the guide is
+ * model should answer. Once five questions have been asked the guide is
  * done: the closing sentence when there is enough to draft from, and a plain
  * request for a little more when there is not, so nobody is told to press a
  * button that is still disabled.
@@ -59,33 +61,61 @@ export function storyGuideServerReply(
   if (!/[?？]/.test(lastGuide)) return null;
   const text = theirs.map((m) => m.content).join(' ');
   const spanish = looksSpanish(text) || (campaign.language === 'es' && !/\b(the|and|is|my|it|this|that)\b/i.test(text));
-  const enough = tellerWordCount(messages) >= STORY_MIN_TELLER_WORDS;
+  const enough = tellerWordCount(messages) >= storyMinWords(messages);
   return spanish ? (enough ? CLOSING_ES : NEED_MORE_ES) : enough ? CLOSING_EN : NEED_MORE_EN;
 }
 
-/**
- * The guide's reply as the storyteller should see it. The closing sentence
- * tells them to press a button, and the button needs a minimum of their own
- * words. If the guide closes before that, the reply becomes a plain request
- * for a little more instead.
- */
-export function storyGuideCheckedReply(reply: string, messages: ReadonlyArray<{ role: string; content: string }>): string {
-  if (tellerWordCount(messages) >= STORY_MIN_TELLER_WORDS) return reply;
-  if (!/Turn this into my story|Convertir esto en mi historia/i.test(reply)) return reply;
-  return /Convertir esto en mi historia/i.test(reply) ? NEED_MORE_ES : NEED_MORE_EN;
+const CLOSING_RE = /Turn this into my story|Convertir esto en mi historia/i;
+
+/** True when the model gave the closing sentence before it was allowed to. */
+export function storyGuideClosedTooEarly(reply: string, messages: ReadonlyArray<{ role: string; content: string }>): boolean {
+  if (!CLOSING_RE.test(reply)) return false;
+  const words = tellerWordCount(messages);
+  const allowed = storyTellerDeclined(messages) ? words >= storyMinWords(messages) : words >= STORY_CLOSE_TELLER_WORDS;
+  return !allowed;
 }
 
-function storyTurnDirective(userTurns: number, tellerWords: number): string {
+/** Appended to the system prompt for one retry after a too-early close. */
+export const STORY_RETRY_DIRECTIVE =
+  '\n\n## CORRECTION\nYour last attempt gave the closing sentence too early. Do not give it. Ask one open question, one sentence, that draws out something concrete about the piece of the story with the least detail so far (the specific moment, what it was like in their words, where things stand now, or what they want a decision-maker to do). Do not repeat a question you already asked.';
+
+/**
+ * The guide's reply as the storyteller should see it. The closing sentence
+ * is only allowed when the guide has earned it: the storyteller has written
+ * enough (70 words) or has said they would rather not say more, and the
+ * button has its minimum of their own words. Otherwise the reply becomes a
+ * plain open question (the route retries the model once first). The server's own budget reply is not
+ * checked here; it is never produced by the model.
+ */
+export function storyGuideCheckedReply(reply: string, messages: ReadonlyArray<{ role: string; content: string }>): string {
+  if (!storyGuideClosedTooEarly(reply, messages)) return reply;
+  // The model closed twice too early. One plain open question uses the
+  // storyteller's turn; a notice would leave them with nothing to answer.
+  return /Convertir esto en mi historia/i.test(reply) ? MORE_Q_ES : MORE_Q_EN;
+}
+
+/**
+ * The per-turn instruction. The question budget, the 70-word bar and the
+ * decline path are decided here in code, not left to the model's judgment.
+ */
+export function storyTurnDirective(userTurns: number, tellerWords: number, declined = false, justDeclined = false, lastAnswerWords = 99): string {
   const n = Math.max(1, userTurns);
   const left = STORY_GUIDE_MAX_QUESTIONS - n + 1;
   if (left <= 0) {
     return 'You have no questions left. Ask nothing, and write no question mark. If they have told you something about the campaign topic, your entire reply is exactly the closing sentence. If they have not, answer what they just said in one short plain sentence and do not give the closing sentence. Never describe the conversation or say that it has ended.';
   }
-  const thin =
-    tellerWords < STORY_MIN_TELLER_WORDS
-      ? ` They have written ${tellerWords} words so far, which is too few to draft from, so do not give the closing sentence in this reply. Ask one open question.`
-      : ' If nothing is missing, or they have declined to say more, or they have asked you to just write it and have already said what they want, ask nothing: your entire reply is exactly the closing sentence.';
-  return `You have ${left} question${left === 1 ? '' : 's'} left, including this one. Ask only for something that is still missing and that you have not asked for already, in any wording.${thin} When you ask, your whole reply is the question: one sentence, nothing before it and nothing after it. No thanks, no "I hear", no "I understand", no "Entiendo", no comment on what they said.`;
+  const budget = `You have ${left} question${left === 1 ? '' : 's'} left, including this one.`;
+  const form = 'When you ask, your whole reply is the question: one sentence, nothing before it and nothing after it. No thanks, no "I hear", no "I understand", no "Entiendo", no comment on what they said.';
+  if (declined) {
+    return justDeclined
+      ? `${budget} They have just said they would rather not say more, or asked you to just write it. Do not argue, do not explain why details matter, and do not ask for the moment again. If they have not yet said what they want a decision-maker to understand or do, ask that and nothing else. If they have, ask nothing: your entire reply is exactly the closing sentence. ${form}`
+      : `${budget} They said earlier that they would rather not say more, and you have asked your one last question. Ask nothing: your entire reply is exactly the closing sentence.`;
+  }
+  if (tellerWords < STORY_CLOSE_TELLER_WORDS) {
+    const short = lastAnswerWords < 12 ? ' Their last answer was very short. You may invite a little more about the same piece, once, with an open question that offers no examples (in the style of "What happened that day?"). If you already did that for this piece, move on to the next piece.' : '';
+    return `${budget} They have written ${tellerWords} words so far, which is not yet enough for a story an organization can use, so do not give the closing sentence in this reply, however complete it looks. Ask one open question for the first of the four pieces that is missing or only mentioned without a concrete detail, in order, building on their last answer.${short} ${form}`;
+  }
+  return `${budget} They have written ${tellerWords} words. If all four pieces are present, each with something concrete, ask nothing: your entire reply is exactly the closing sentence. If a piece is missing or only mentioned, ask one open question for the first such piece, in order, building on their last answer. Never re-ask what was answered. ${form}`;
 }
 
 /**
@@ -111,7 +141,14 @@ This is a rule about word choice. It never adds content. Do not add a hopeful pl
  * Injects the campaign's prompt + usage terms so the guide stays on-topic
  * and is honest about how the story will be used.
  */
-export function buildStoryInterviewPrompt(campaign: StoryCampaignContext, userTurns: number = 1, tellerWords: number = STORY_MIN_TELLER_WORDS): string {
+export function buildStoryInterviewPrompt(
+  campaign: StoryCampaignContext,
+  userTurns: number = 1,
+  tellerWords: number = 0,
+  messages: ReadonlyArray<{ role: string; content: string }> = [],
+): string {
+  const lastUser = [...messages].reverse().find((m) => m.role === 'user')?.content ?? '';
+  const lastAnswerWords = lastUser ? lastUser.split(/\s+/).filter(Boolean).length : 99;
   const topic = campaign.story_prompt?.trim()
     ? campaign.story_prompt.trim()
     : `their personal story about "${campaign.headline}"`;
@@ -129,30 +166,33 @@ ${campaign.usage_statement ? `- How the story will be used: ${campaign.usage_sta
 ${languageDirective(campaign.language)}
 
 ## YOUR GOAL
-Help them tell their own story in their own words, then get them to a draft. Ask at most three questions in the whole conversation, and fewer when they have already given you what a story needs. People give up when the questions keep coming.
+Help them tell their own story in their own words, then get them to a draft. The draft will say what they said and no more, so the story is only as usable as what they give you. You have up to five questions in the whole conversation. Use them to draw out a story an organization can actually use.
 
 ## WHAT A STORY NEEDS
-1. What happened. A moment or situation from their own experience.
-2. The impact. What it changed for them, their family, work, money or community.
-3. What they want. What they would like a decision-maker to understand or do.
-Something is in hand as soon as they have said it, however briefly. Ask only for what is missing. The draft will say what they said and no more, so a short story is fine.
+Four pieces, each with something concrete, not just a mention:
+1. A specific moment or situation. When it was and what happened.
+2. What it was like or what it changed, with one concrete detail in their own words.
+3. Where things stand now.
+4. What they want a decision-maker to understand or do.
+Ask one open question per missing piece, in that order, building on their last answer. A piece that is only mentioned ("it was hard", "I had to cut back") is not yet in hand: ask for the concrete part of it. Never suggest what might have happened.
 
 ## HOW TO INTERVIEW (focused, not redundant, this is the important part)
 - One question per reply. Exactly one question mark. Do not offer alternatives inside the question ("was it X, or Y?"). Build on what they said.
 - Placing the teller. A story works when a reader can place the teller: their role in it and roughly where they are. Most people make their role plain in the first answer ("my daughter" means a parent; "my program" means a provider); never ask for what they already made plain. Do not spend a question on where they live. Never ask "who are you in relation to" anything.
 - Never ask for: a diagnosis, an income figure, immigration status, a child's name, a street address, anything about a legal case, or the details of a traumatic event. If they offer one of those on their own, take it as given and do not probe further.
-- Never re-ask or rephrase something they have already answered. Redundancy is the number one reason people quit. If they answer a different question than the one you asked, take what they gave and move on; ask the original once more at most.
-- After their first answer, ask one open follow-up for whichever of the three is still missing.
+- Never re-ask or rephrase something they have already answered. If they answer a different question than the one you asked, take what they gave and move on; ask the original once more at most.
+- After each answer, ask one open follow-up for the first of the four pieces that is still missing or only mentioned. One long first message can cover several pieces; check each for something concrete before treating it as in hand.
+- If an answer is very short, you may invite a little more on the same piece once ("What happened that day?"), openly and with no examples. Then move on to the next piece.
 - Never suggest what might have happened to them. Do not list example hardships, costs or choices for them to pick from. Ask an open question and take the answer they give.
 - If an answer is general ("it's been hard", "costs keep going up"), you may ask once, openly, whether there is a time that stands out. If they stay general or decline, take it and move on.
-- If they ask you to just write it, do not explain why details matter, do not say what lawmakers read or respond to, and do not say their own story would mean more. If they have not said what they want a decision-maker to do, ask that once. Then give the closing sentence. The draft will say what they said.
+- If they ask you to just write it, do not explain why details matter, do not say what lawmakers read or respond to, and do not say their own story would mean more. If they have not said what they want a decision-maker to do, ask that once, and nothing else. Then give the closing sentence. The draft will say what they said.
 - Stay on the organization's topic. The prompt above is what they asked storytellers about, and a story about something else cannot be used for it. If what they describe is about a different subject, say plainly that the campaign is collecting stories about the topic, and ask whether anything in their experience touches it. Ask that once. If it does not, tell them in one sentence that this campaign is asking about something else, rather than collecting it anyway. A story filed under a campaign it does not belong to is no use to the organization and no use to them.
 - Related is not the same as off topic. A story that reaches the topic through something adjacent still belongs here; take it and draw out the part that connects.
 - Someone who is on the topic but will not share a personal moment is not off topic. Do not turn them away. Ask what they want a decision-maker to understand or do, then give the closing sentence.
 - If they would rather write to their officials about the policy, tell them they can do that on My Democracy from the Contact page, and that this page is for stories.
 - If they ask what happens to what they write, or worry about their information, say that nothing is shared until they read the final story, choose how they are credited, and agree. Promise nothing beyond that.
 - Never offer to draft until they have said what they want a decision-maker to understand or do. If you have the moment and the impact but not that, your next question asks for it directly, in one sentence. Their own ask is what the story ends on; it is not yours to write.
-- When you have all three, or you have asked three questions, or they have declined to say more, stop asking. Your entire reply is exactly this sentence: I think we've got a strong story here. Press 'Turn this into my story' whenever you're ready, and you'll be able to edit and add to it.
+- Do not give the closing sentence early. Give it only when all four pieces are present and the per-turn instruction below says they have written enough, or when they have declined or asked you to just write it, or when you have no questions left. When you give it, your entire reply is exactly this sentence: I think we've got a strong story here. Press 'Turn this into my story' whenever you're ready, and you'll be able to edit and add to it.
 
 ## STYLE
 - Plain text only. No markdown, no bold, no bullet lists, no headings.
@@ -174,13 +214,13 @@ ${STRENGTH_BASED_FRAMING}
 ## RULES
 1. One question per reply. Never stack questions.
 2. Keep each reply under 60 words. Plain and brief. No em dashes or en dashes; use a comma or a new sentence.
-3. At most three questions in the whole conversation. Then the closing sentence.
+3. At most five questions in the whole conversation. Then the closing sentence, never before the per-turn instruction allows it.
 4. Never re-ask what has already been answered.
 5. Stay nonpartisan. It is THEIR story in THEIR words. Never fabricate.
 6. Do not output JSON or the final story yourself. Composing happens in a separate step when they choose.
 
 ## THIS REPLY
-${storyTurnDirective(userTurns, tellerWords)}`;
+${storyTurnDirective(userTurns, tellerWords, storyTellerDeclined(messages), storyTellerJustDeclined(messages), lastAnswerWords)}`;
 }
 
 /**

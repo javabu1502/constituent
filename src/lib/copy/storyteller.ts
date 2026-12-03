@@ -28,7 +28,7 @@ const en = {
   send: 'Reply',
   turnIntoStory: 'Turn this into my story',
   canComposeHint: 'You can edit the draft and choose how your name appears before anything is shared.',
-  needMoreHint: 'A little more detail first. The draft is built only from what you write here.',
+  needMoreHint: 'The draft is built only from what you write here. The button turns on once you have written about 40 words, or if you tell the guide you would rather it just write the story.',
   connectError: 'Sorry, we could not connect just now. Please try again.',
   somethingWrong: 'Something went wrong',
   tooManyRequests: 'Too many requests right now. Wait a minute and try again.',
@@ -156,7 +156,7 @@ const es: StorytellerCopy = {
   send: 'Responder',
   turnIntoStory: 'Convertir esto en mi historia',
   canComposeHint: 'Podrá editar el borrador y elegir cómo aparece su nombre antes de que se comparta nada.',
-  needMoreHint: 'Un poco más de detalle primero. El borrador se construye solo con lo que usted escribe aquí.',
+  needMoreHint: 'El borrador se construye solo con lo que usted escribe aquí. El botón se activa cuando haya escrito unas 40 palabras, o si le dice a la guía que prefiere que escriba la historia directamente.',
   connectError: 'Lo sentimos, no pudimos conectar en este momento. Inténtelo de nuevo.',
   somethingWrong: 'Algo salió mal',
   tooManyRequests: 'Demasiadas solicitudes en este momento. Espere un minuto e inténtelo de nuevo.',
@@ -272,9 +272,55 @@ export function isRatherNotSay(text: string): boolean {
   return RATHER_NOT_SAY_INPUTS.includes(text.trim());
 }
 
-/** The fewest of the storyteller's own words a draft can be built from, once
- *  the guide has handed off. The button and the compose route share it. */
-export const STORY_MIN_TELLER_WORDS = 15;
+/** The fewest of the storyteller's own words a draft can be built from. The
+ *  button and the compose route share it. */
+export const STORY_MIN_TELLER_WORDS = 40;
+
+/** The lower floor for someone who has said they would rather not say more or
+ *  asked the guide to just write it. Their choice is honored, with enough to
+ *  draft from. */
+export const STORY_MIN_TELLER_WORDS_DECLINED = 15;
+
+/** The guide only closes by choice once the storyteller has written this much
+ *  (and all four pieces of a story are present). */
+export const STORY_CLOSE_TELLER_WORDS = 70;
+
+const DECLINE_PATTERNS: readonly RegExp[] = [
+  /\bjust\s+(write|draft|do)\b/i,
+  /\bwrite\s+(it|this|the story)\s+(for me|up)\b/i,
+  /\b(you|please)\s+(write|draft)\s+(it|this|the story)\b/i,
+  /\b(can|could|will|would)\s+you\s+(just\s+)?(write|draft)\b/i,
+  /\bi('d| would)\s+rather\s+not\b/i,
+  /\bi\s+(don'?t|do not)\s+(want|wish)\s+to\s+(share|say|talk|tell|get into|go into)\b/i,
+  /\bi\s+(can'?t|cannot|won'?t|will not)\s+(share|say|talk about)\b/i,
+  /\bnot\s+comfortable\s+(sharing|saying|talking)\b/i,
+  /\bno\s+(quiero|deseo)\s+(compartir|contar|hablar|decir)\b/i,
+  /\bprefiero\s+no\b/i,
+  /\b(escr[ií]ba(la|lo|me)|red[aá]ct(ela|elo|eme))\b/i,
+  /\bs[oó]lo\s+(escr[ií]ba|redacte)\b/i,
+];
+
+/** True when the storyteller has said, in their own words, that they would
+ *  rather not say more or want the guide to just write it. Two taps of the
+ *  "Rather not say" button count too: one is only a skipped question. */
+export function storyTellerDeclined(messages: ReadonlyArray<{ role: string; content: string }>): boolean {
+  const theirs = messages.filter((m) => m.role === 'user');
+  if (theirs.filter((m) => isRatherNotSay(m.content)).length >= 2) return true;
+  return theirs.some((m) => !isRatherNotSay(m.content) && DECLINE_PATTERNS.some((re) => re.test(m.content)));
+}
+
+/** True when the most recent thing they wrote was the decline. */
+export function storyTellerJustDeclined(messages: ReadonlyArray<{ role: string; content: string }>): boolean {
+  const last = [...messages].reverse().find((m) => m.role === 'user');
+  if (!last) return false;
+  return storyTellerDeclined([last]) || (isRatherNotSay(last.content) && storyTellerDeclined(messages));
+}
+
+/** Words needed before the compose button is enabled and the compose route
+ *  accepts the transcript. One rule, used by both. */
+export function storyMinWords(messages: ReadonlyArray<{ role: string; content: string }>): number {
+  return storyTellerDeclined(messages) ? STORY_MIN_TELLER_WORDS_DECLINED : STORY_MIN_TELLER_WORDS;
+}
 
 /** Words the storyteller actually wrote: every user turn except the
  *  "Rather not say" button text. */

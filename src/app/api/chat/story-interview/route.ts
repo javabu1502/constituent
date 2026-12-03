@@ -1,6 +1,6 @@
-import { callClaudeStreamFast, fixedTextStream, mapWholeStream } from '@/lib/claude-stream';
-import { buildStoryInterviewPrompt, storyGuideServerReply, storyGuideCheckedReply } from '@/lib/story-interview-prompt';
-import { STORY_MIN_TELLER_WORDS } from '@/lib/copy/storyteller';
+import { callClaudeStreamFast, fixedTextStream, mapWholeStream, readWhole } from '@/lib/claude-stream';
+import { buildStoryInterviewPrompt, storyGuideServerReply, storyGuideCheckedReply, storyGuideClosedTooEarly, STORY_RETRY_DIRECTIVE } from '@/lib/story-interview-prompt';
+import { deDash } from '@/lib/claude';
 import { storyChatSchema, parseBody } from '@/lib/schemas';
 import { tellerWordCount } from '@/lib/copy/storyteller';
 import { chatLimiter, getClientIp } from '@/lib/rate-limit';
@@ -91,14 +91,20 @@ export async function POST(request: Request) {
   if (fixed) return new Response(fixedTextStream(fixed), { headers });
 
   const userTurns = messages.filter((m) => m.role === 'user').length;
-  const systemPrompt = buildStoryInterviewPrompt(campaign, userTurns, tellerWordCount(messages));
+  const systemPrompt = buildStoryInterviewPrompt(campaign, userTurns, tellerWordCount(messages), messages);
 
   try {
     const raw = callClaudeStreamFast(systemPrompt, messages, 300);
-    // While there is too little to draft from, the reply is read to the end
-    // before it is shown, so a closing sentence that points at a disabled
-    // button never reaches the storyteller.
-    const stream = tellerWordCount(messages) < STORY_MIN_TELLER_WORDS ? mapWholeStream(raw, (text) => storyGuideCheckedReply(text, messages)) : raw;
+    // Every reply is read to the end before it is shown, so a closing
+    // sentence the storyteller has not earned yet never reaches them.
+    const stream = mapWholeStream(raw, async (text) => {
+      text = deDash(text);
+      if (!storyGuideClosedTooEarly(text, messages)) return text;
+      // One retry with a correction, so the storyteller gets a question and
+      // not a dead-end notice. The checked reply is the fallback.
+      const again = await readWhole(callClaudeStreamFast(systemPrompt + STORY_RETRY_DIRECTIVE, messages, 300));
+      return storyGuideCheckedReply(deDash(again), messages);
+    });
     return new Response(stream, { headers });
   } catch (err) {
     console.error('Story interview chat API error:', err);

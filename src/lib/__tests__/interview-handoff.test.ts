@@ -94,10 +94,26 @@ describe('looksSpanish', () => {
   });
 });
 
-import { storyGuideServerReply, storyGuideCheckedReply, STORY_GUIDE_MAX_QUESTIONS } from '../story-interview-prompt';
+import {
+  storyGuideServerReply,
+  storyGuideCheckedReply,
+  storyGuideClosedTooEarly,
+  storyTurnDirective,
+  STORY_GUIDE_MAX_QUESTIONS,
+} from '../story-interview-prompt';
+import {
+  STORY_MIN_TELLER_WORDS,
+  STORY_MIN_TELLER_WORDS_DECLINED,
+  STORY_CLOSE_TELLER_WORDS,
+  storyMinWords,
+  storyTellerDeclined,
+} from '../copy/storyteller';
+
+const words = (n: number) => Array.from({ length: n }, (_, i) => `w${i}`).join(' ');
+const CLOSING = "I think we've got a strong story here. Press 'Turn this into my story' whenever you're ready, and you'll be able to edit and add to it.";
 
 describe('the story guide budget', () => {
-  const turns = (n: number, answer = 'child care in Reno costs more than my rent and I had to cut my hours') => {
+  const turns = (n: number, answer = words(20)) => {
     const out: { role: string; content: string }[] = [{ role: 'assistant', content: 'Greeting. What has your experience been?' }];
     for (let i = 0; i < n; i++) {
       out.push({ role: 'user', content: answer });
@@ -106,29 +122,117 @@ describe('the story guide budget', () => {
     return out;
   };
 
-  it('leaves the first three replies to the model', () => {
+  it('gives the guide five questions', () => {
+    expect(STORY_GUIDE_MAX_QUESTIONS).toBe(5);
+  });
+
+  it('leaves the first five replies to the model', () => {
     for (let n = 1; n <= STORY_GUIDE_MAX_QUESTIONS; n++) expect(storyGuideServerReply({ language: 'en' }, turns(n))).toBeNull();
   });
 
-  it('closes by itself after three questions when there is enough to draft from', () => {
-    expect(storyGuideServerReply({ language: 'en' }, turns(4))).toMatch(/Turn this into my story/);
+  it('closes by itself once the budget is spent and there is enough to draft from', () => {
+    expect(storyGuideServerReply({ language: 'en' }, turns(6))).toMatch(/Turn this into my story/);
+    expect(storyGuideServerReply({ language: 'es' }, turns(6, 'La guardería cerró y no pude ir a trabajar ' + words(20)))).toMatch(/Convertir esto/);
   });
 
-  it('asks for a little more instead when the button would still be disabled', () => {
-    const reply = storyGuideServerReply({ language: 'en' }, turns(4, 'too expensive'));
+  it('asks for more instead when the budget is spent but the button would be disabled', () => {
+    const reply = storyGuideServerReply({ language: 'en' }, turns(6, 'too expensive'));
     expect(reply).not.toMatch(/Turn this into my story/);
-    expect(reply).toMatch(/sentence or two/);
+    expect(reply).toMatch(/few more sentences/);
   });
 
   it('does not close on someone the guide already stopped asking', () => {
-    const msgs = [...turns(3), { role: 'assistant', content: 'This campaign is asking about something else.' }, { role: 'user', content: 'ok thanks' }];
+    const msgs = [...turns(5), { role: 'assistant', content: 'This campaign is asking about something else.' }, { role: 'user', content: 'ok thanks' }];
     expect(storyGuideServerReply({ language: 'en' }, msgs)).toBeNull();
   });
+});
 
-  it('never lets a closing sentence through while there is too little to draft from', () => {
-    const closing = "I think we've got a strong story here. Press 'Turn this into my story' whenever you're ready.";
-    expect(storyGuideCheckedReply(closing, turns(2, 'too expensive'))).toMatch(/sentence or two/);
-    expect(storyGuideCheckedReply(closing, turns(2))).toBe(closing);
-    expect(storyGuideCheckedReply('What happened?', turns(1, 'too expensive'))).toBe('What happened?');
+describe('closing too early', () => {
+  const convo = (userWords: number[], extra: string[] = []) => {
+    const out: { role: string; content: string }[] = [{ role: 'assistant', content: 'Greeting?' }];
+    userWords.forEach((n, i) => {
+      out.push({ role: 'user', content: (extra[i] ?? '') + ' ' + words(n) });
+      out.push({ role: 'assistant', content: 'Q?' });
+    });
+    return out;
+  };
+
+  it('blocks the closing under 70 words with questions left', () => {
+    const msgs = convo([30, 25]);
+    expect(storyGuideClosedTooEarly(CLOSING, msgs)).toBe(true);
+    expect(storyGuideCheckedReply(CLOSING, msgs)).toMatch(/detail from that time/);
+    expect(storyGuideCheckedReply('What happened that day?', msgs)).toBe('What happened that day?');
+  });
+
+  it('allows the closing at 70 words', () => {
+    const msgs = convo([40, 35]);
+    expect(storyGuideClosedTooEarly(CLOSING, msgs)).toBe(false);
+    expect(storyGuideCheckedReply(CLOSING, msgs)).toBe(CLOSING);
+  });
+
+  it('allows the closing under 70 words once they have asked to just write it', () => {
+    const msgs = convo([25, 5], ['', 'Can you just write it for me?']);
+    expect(storyTellerDeclined(msgs)).toBe(true);
+    expect(storyGuideCheckedReply(CLOSING, msgs)).toBe(CLOSING);
+  });
+
+  it('still needs the lower floor even when they declined', () => {
+    const msgs = convo([4, 4], ['', 'I would rather not say.']);
+    expect(storyGuideClosedTooEarly(CLOSING, msgs)).toBe(true);
+  });
+
+  it('treats one tap of "Rather not say" as a skipped question, two as a decline', () => {
+    const skip = { role: 'user', content: 'I’d rather not say.' };
+    const base = convo([30]);
+    expect(storyTellerDeclined([...base, skip])).toBe(false);
+    expect(storyTellerDeclined([...base, skip, { role: 'assistant', content: 'Q?' }, skip])).toBe(true);
+  });
+});
+
+describe('the per-turn directive', () => {
+  it('forbids closing under 70 words and names the four pieces in order', () => {
+    const d = storyTurnDirective(2, 40);
+    expect(d).toMatch(/do not give the closing sentence/);
+    expect(d).toMatch(/4 questions left/);
+  });
+
+  it('allows the closing at 70 words only when every piece is present', () => {
+    const d = storyTurnDirective(3, STORY_CLOSE_TELLER_WORDS);
+    expect(d).toMatch(/all four pieces are present/);
+    expect(d).toMatch(/exactly the closing sentence/);
+  });
+
+  it('invites a little more once when the last answer was very short', () => {
+    expect(storyTurnDirective(2, 20, false, false, 6)).toMatch(/very short/);
+    expect(storyTurnDirective(2, 20, false, false, 30)).not.toMatch(/very short/);
+  });
+
+  it('asks only for the missing ask, then closes, when they just declined', () => {
+    const d = storyTurnDirective(2, 20, true, true);
+    expect(d).toMatch(/what they want a decision-maker/);
+    expect(d).toMatch(/exactly the closing sentence/);
+    expect(storyTurnDirective(3, 20, true, false)).toMatch(/Ask nothing/);
+  });
+
+  it('closes with nothing left to ask when the budget is spent', () => {
+    expect(storyTurnDirective(STORY_GUIDE_MAX_QUESTIONS + 1, 10)).toMatch(/no questions left/);
+  });
+});
+
+describe('the compose button and the compose route agree', () => {
+  it('uses 40 words, or 15 for someone who declined', () => {
+    expect(STORY_MIN_TELLER_WORDS).toBe(40);
+    const plain = [{ role: 'user', content: words(30) }];
+    const declined = [{ role: 'user', content: 'Just write it for me. ' + words(15) }];
+    expect(storyMinWords(plain)).toBe(STORY_MIN_TELLER_WORDS);
+    expect(storyMinWords(declined)).toBe(STORY_MIN_TELLER_WORDS_DECLINED);
+  });
+
+  it('is the one rule both the client and the route import', async () => {
+    const fs = await import('node:fs');
+    const route = fs.readFileSync('src/app/api/stories/compose/route.ts', 'utf8');
+    const client = fs.readFileSync('src/components/campaign/StorytellerFlow.tsx', 'utf8');
+    expect(route).toMatch(/storyMinWords\(messages\)/);
+    expect(client).toMatch(/storyMinWords\(messages\)/);
   });
 });
