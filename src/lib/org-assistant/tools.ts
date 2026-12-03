@@ -1,4 +1,5 @@
 import { createAdminClient } from '@/lib/supabase';
+import { canActForCampaign, orgCampaignsFilter, resolveOrgContext } from '@/lib/org-context';
 import { getInitiativeCounts } from '@/lib/campaign-counts';
 import { findSenators, findRepresentative, getAllFederalLegislators } from '@/lib/legislators';
 
@@ -43,7 +44,7 @@ export const ORG_TOOLS: ToolDefinition[] = [
     input_schema: {
       type: 'object',
       properties: {
-        include_steps: { type: 'boolean', description: 'Include the steps inside each campaign. Defaults to false.' },
+        include_actions: { type: 'boolean', description: 'Include the actions inside each campaign. Defaults to false.' },
       },
       required: [],
       additionalProperties: false,
@@ -151,7 +152,7 @@ export async function runOrgTool(
 ): Promise<unknown> {
   switch (name) {
     case 'list_campaigns':
-      return listCampaigns(ctx, input.include_steps === true);
+      return listCampaigns(ctx, input.include_actions === true);
     case 'campaign_detail':
       return campaignDetail(ctx, String(input.slug ?? ''));
     case 'story_themes':
@@ -170,23 +171,23 @@ async function ownedCampaign(ctx: ToolContext, slug: string) {
   if (!slug) return null;
   const { data } = await ctx.db
     .from('campaigns')
-    .select('id, slug, creator_id, headline, description, campaign_type, status, approval_status, issue_area, target_level, direction, message_template, bill_ref, bill_title, bill_level, bill_state, outcome, outcome_note, language, story_prompt, created_at, parent_campaign_id')
+    .select('id, slug, creator_id, org_user_id, headline, description, campaign_type, status, approval_status, issue_area, target_level, direction, message_template, bill_ref, bill_title, bill_level, bill_state, outcome, outcome_note, language, story_prompt, created_at, parent_campaign_id')
     .eq('slug', slug)
     .single();
-  if (!data || data.creator_id !== ctx.userId) return null;
+  if (!data || !(await canActForCampaign(ctx.userId, data))) return null;
   return data;
 }
 
 const COUNTS_UNAVAILABLE = 'I could not read the counts for this campaign right now. Do not state any number for it. Tell the person the counts are unavailable and to try again.';
 
-async function listCampaigns(ctx: ToolContext, includeSteps: boolean) {
+async function listCampaigns(ctx: ToolContext, includeActions: boolean) {
   const { data } = await ctx.db
     .from('campaigns')
     .select('id, slug, headline, campaign_type, status, outcome, created_at, parent_campaign_id, story_count')
-    .eq('creator_id', ctx.userId)
+    .or(orgCampaignsFilter((await resolveOrgContext(ctx.userId)).orgUserId))
     .order('created_at', { ascending: false })
     .limit(100);
-  const rows = (data ?? []).filter((c) => includeSteps || !c.parent_campaign_id);
+  const rows = (data ?? []).filter((c) => includeActions || !c.parent_campaign_id);
   const out = [];
   for (const c of rows.slice(0, 25)) {
     let counts;
@@ -203,7 +204,7 @@ async function listCampaigns(ctx: ToolContext, includeSteps: boolean) {
       type: c.campaign_type,
       status: c.status,
       outcome: c.outcome ?? null,
-      is_step: !!c.parent_campaign_id,
+      is_action: !!c.parent_campaign_id,
       participants: counts.participants,
       messages: counts.messages,
       delivered: counts.delivered,

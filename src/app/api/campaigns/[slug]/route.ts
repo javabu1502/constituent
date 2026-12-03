@@ -195,7 +195,7 @@ export async function PATCH(
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   }
   if (campaign.parent_campaign_id && campaign.campaign_type !== 'storytelling') {
-    return NextResponse.json({ error: 'Steps cannot be edited. Edit the main campaign instead.' }, { status: 400 });
+    return NextResponse.json({ error: 'Letter actions cannot be edited. Edit the main campaign instead.' }, { status: 400 });
   }
 
   let raw: unknown;

@@ -248,13 +248,13 @@ export const createCampaignSchema = z.object({
     ctx.addIssue({ code: 'custom', path: ['target_officials'], message: 'Targeting applies to advocacy campaigns' });
   }
   if (data.stage_goal && !data.parent_campaign_id) {
-    ctx.addIssue({ code: 'custom', path: ['stage_goal'], message: 'A step goal needs a campaign to belong to' });
+    ctx.addIssue({ code: 'custom', path: ['stage_goal'], message: 'An action goal needs a campaign to belong to' });
   }
   if (data.stage_goal === 'committee' && !data.target_committee) {
-    ctx.addIssue({ code: 'custom', path: ['target_committee'], message: 'Committee steps must name the committee to target' });
+    ctx.addIssue({ code: 'custom', path: ['target_committee'], message: 'Committee actions must name the committee to target' });
   }
   if (data.target_committee && data.stage_goal !== 'committee') {
-    ctx.addIssue({ code: 'custom', path: ['target_committee'], message: 'Committee targeting is only for committee steps' });
+    ctx.addIssue({ code: 'custom', path: ['target_committee'], message: 'Committee targeting is only for committee actions' });
   }
   if (data.target_committee_state && !data.target_committee) {
     ctx.addIssue({ code: 'custom', path: ['target_committee_state'], message: 'A committee state requires a committee' });

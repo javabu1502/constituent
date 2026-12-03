@@ -13,6 +13,7 @@
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { fetchAllRowsIn } from '@/lib/paged';
+import { orgCampaignsFilter } from '@/lib/org-context';
 
 /** Where a supporter came to us from. One person can have several. */
 export type SupporterSource = 'joined' | 'acted' | 'shared';
@@ -125,7 +126,7 @@ export async function collectSupporters(
   const { data: campaigns } = await admin
     .from('campaigns')
     .select('id')
-    .or(`org_user_id.eq.${orgUserId},creator_id.eq.${orgUserId}`);
+    .or(orgCampaignsFilter(orgUserId));
   const campaignIds = (campaigns ?? []).map((c) => c.id as string);
 
   let anonymousActions = 0;
