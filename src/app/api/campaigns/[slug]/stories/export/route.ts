@@ -37,7 +37,8 @@ function stateCodeOf(raw: string | null): string | null {
 
 /**
  * GET /api/campaigns/[slug]/stories/export
- * Download active stories for a storytelling campaign as CSV. Campaign owner
+ * Download active stories as CSV: a story action's own, or every story collected by
+ * all the actions of a top-level campaign. Campaign owner
  * only. Anonymous stories are stored without identity, so their Name / City /
  * State / Contact cells come out blank automatically.
  *
@@ -67,7 +68,7 @@ export async function GET(
   const admin = createAdminClient();
   const { data: campaign, error: campaignError } = await admin
     .from('campaigns')
-    .select('id, slug, creator_id, org_user_id, campaign_type')
+    .select('id, slug, creator_id, org_user_id, campaign_type, parent_campaign_id')
     .eq('slug', slug)
     .single();
 
@@ -78,9 +79,9 @@ export async function GET(
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   }
 
-  // A campaign made of actions has no stories of its own: the file covers the
-  // stories collected by all of its actions.
-  const storyCampaignIds = campaign.campaign_type === 'topic' ? await initiativeCampaignIds(admin, campaign.id as string) : null;
+  // A top-level campaign covers the stories collected by all of its actions,
+  // its own included. An action covers only its own.
+  const storyCampaignIds = campaign.parent_campaign_id ? null : await initiativeCampaignIds(admin, campaign.id as string);
 
   // The summary and quote columns arrive with a migration; read without them
   // until it has run.

@@ -235,9 +235,16 @@ body {
     break-after: avoid;
   }
   .report-print section div,
+  .report-print section article,
+  .report-print section blockquote,
+  .report-print section tr,
   .report-print dl > div,
   .report-print p {
     break-inside: avoid;
+  }
+  /* A table that runs onto a second page repeats its column heads. */
+  .report-print thead {
+    display: table-header-group;
   }
   .report-print p {
     orphans: 3;
