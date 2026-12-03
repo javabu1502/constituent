@@ -256,6 +256,12 @@ export async function PATCH(
   for (const key of campaign.campaign_type === 'topic' ? [] : isStory ? advocacyOnly : storyOnly) {
     delete updates[key];
   }
+  // A letter campaign's opening question lives in story_prompt; a story
+  // campaign never takes one, so its prompt is untouched.
+  if (!isStory && campaign.campaign_type !== 'topic' && 'opening_question' in updates) {
+    updates.story_prompt = updates.opening_question || null;
+  }
+  delete updates.opening_question;
 
   // An action's issue belongs to its campaign and is set once there.
   if (campaign.parent_campaign_id) {

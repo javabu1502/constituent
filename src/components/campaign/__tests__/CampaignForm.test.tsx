@@ -81,3 +81,28 @@ describe('CampaignForm, committee action address mode', () => {
     expect(html).not.toContain('Send here only when the supporter has no legislator on the committee');
   });
 });
+
+describe('CampaignForm, the first question supporters are asked', () => {
+  const label = 'First question supporters are asked';
+  it('shows on create and on add-action, with the bill-based placeholder when a bill is known', async () => {
+    const create = await render('type=advocacy');
+    expect(create).toContain(label);
+    expect(create).toContain('Leave blank and we ask how the bill or topic affects them.');
+    expect(create).toContain('How would free school breakfast change things for your family?');
+    const action = await render('type=advocacy&parent=p1&parent_name=Pass%20AB1', { parentBill: 'AB1, Revises provisions relating to certain vehicles. (BDR 43-156)' });
+    expect(action).toContain(label);
+    expect(action).toContain('How would AB 1 affect you or people you know?');
+    expect(action).not.toContain('placeholder="How would AB 1 affect you or people you know? (BDR');
+  });
+  it('shows on edit with the saved value, and not on a story campaign or a campaign of actions', async () => {
+    const { CampaignForm } = await import('../CampaignForm');
+    params = new URLSearchParams('');
+    const initial = { campaignType: 'advocacy' as const, headline: 'h', description: 'd'.repeat(12), issueArea: 'Health', issueCategory: '', targetLevel: 'state' as const, direction: 'support' as const, messageTemplate: '', storyPrompt: '', openingQuestion: 'How has the clinic helped?', usageStatement: '', usageTags: [], resolvedBill: null };
+    const edit = renderToStaticMarkup(<CampaignForm edit={{ slug: 's', initial }} />);
+    expect(edit).toContain('How has the clinic helped?');
+    const story = await render('type=storytelling', { initialType: 'storytelling' });
+    expect(story).not.toContain(label);
+    const topic = await render('type=topic', { initialType: 'topic' });
+    expect(topic).not.toContain(label);
+  });
+});

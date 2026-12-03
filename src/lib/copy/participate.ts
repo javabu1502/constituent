@@ -5,6 +5,7 @@
  * keeps the two in step.
  */
 import { deliveryStatusLabel } from '@/lib/delivery-status';
+import { shortBillRef } from '@/lib/opening-question';
 
 export type CampaignLanguage = 'en' | 'es';
 
@@ -44,13 +45,22 @@ const en = {
   // Asks for something that happened, not for a feeling. "Why do you care"
   // invites "because it's important", which is the one answer a letter cannot
   // use.
-  guideGreeting: (topic?: string | null) => `Hi. I’m here to help you put your own experience into this letter. There is no rush, and you can skip anything.\n\nTo start: ${topic ? `when it comes to ${topic}, how does it affect you or people you know?` : 'how does this issue affect you or people you know?'} Where you live, what you have seen, what it would change.`,
+  guideGreeting: (topic?: string | null, ctx: { openingQuestion?: string | null; billRef?: string | null } = {}) => {
+    const lead = 'Hi. I’m here to help you put your own experience into this letter. There is no rush, and you can skip anything.\n\nTo start: ';
+    const q = ctx.openingQuestion?.trim();
+    if (q) return `${lead}${q}`;
+    const tail = ' Where you live, what you have seen, what it would change.';
+    if (topic) return `${lead}when it comes to ${topic}, how does it affect you or people you know?${tail}`;
+    const ref = shortBillRef(ctx.billRef);
+    if (ref) return `${lead}how would ${ref} affect you or people you know?${tail}`;
+    return `${lead}how does this issue affect you or people you know?${tail}`;
+  },
   chatPlaceholder: 'Share as much or as little as you like…',
   send: 'Reply',
   ratherNotSay: 'Rather not say',
   ratherNotSayInput: 'I’d rather not say.',
   guideReadyHint: 'You read and edit the letter before anything is sent.',
-  guideMoreHint: 'Say a little more first. The letter uses only what you write here.',
+  guideMoreHint: 'Answer one or two more questions, or skip them and write it yourself. The letter uses only what you write here.',
   writeItMyself: 'Skip the questions and write it myself',
   back: 'Back',
   recipientsNote: (n: number) => `This letter goes to ${n === 1 ? 'the official' : `the ${n} officials`} who can act on this issue:`,
@@ -217,13 +227,22 @@ const es: ParticipateCopy = {
   redraft: 'Escribirla de nuevo',
   draftFailed: 'No pudimos redactar su carta. Puede escribirla usted mismo abajo o intentarlo de nuevo.',
 
-  guideGreeting: (topic?: string | null) => `Hola. Estoy aquí para ayudarle a poner su propia experiencia en esta carta. No hay prisa, y puede saltarse lo que quiera.\n\nPara empezar: ${topic ? `en cuanto ${/^el /i.test(topic) ? 'al ' + topic.slice(3) : 'a ' + topic}, ¿cómo le afecta a usted o a personas que conoce?` : '¿cómo le afecta este tema a usted o a personas que conoce?'} Dónde vive, qué ha visto, qué cambiaría.`,
+  guideGreeting: (topic?: string | null, ctx: { openingQuestion?: string | null; billRef?: string | null } = {}) => {
+    const lead = 'Hola. Estoy aquí para ayudarle a poner su propia experiencia en esta carta. No hay prisa, y puede saltarse lo que quiera.\n\nPara empezar: ';
+    const q = ctx.openingQuestion?.trim();
+    if (q) return `${lead}${q}`;
+    const tail = ' Dónde vive, qué ha visto, qué cambiaría.';
+    if (topic) return `${lead}en cuanto ${/^el /i.test(topic) ? 'al ' + topic.slice(3) : 'a ' + topic}, ¿cómo le afecta a usted o a personas que conoce?${tail}`;
+    const ref = shortBillRef(ctx.billRef);
+    if (ref) return `${lead}¿cómo le afectaría ${ref} a usted o a personas que conoce?${tail}`;
+    return `${lead}¿cómo le afecta este tema a usted o a personas que conoce?${tail}`;
+  },
   chatPlaceholder: 'Comparta tanto o tan poco como quiera…',
   send: 'Responder',
   ratherNotSay: 'Prefiero no decirlo',
   ratherNotSayInput: 'Prefiero no decirlo.',
   guideReadyHint: 'Usted lee y edita la carta antes de que se envíe nada.',
-  guideMoreHint: 'Diga un poco más primero. La carta usa solo lo que usted escribe aquí.',
+  guideMoreHint: 'Responda una o dos preguntas más, o sáltelas y escríbala usted. La carta usa solo lo que usted escribe aquí.',
   writeItMyself: 'Saltar las preguntas y escribirla yo mismo',
   back: 'Atrás',
   recipientsNote: (n: number) => `Esta carta va ${n === 1 ? 'al funcionario' : `a los ${n} funcionarios`} que pueden actuar sobre este tema:`,
