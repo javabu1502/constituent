@@ -4,10 +4,13 @@
  * `complete`, so tests and the eval can supply their own.
  */
 import { deDash } from './claude';
-import { tellerWordCount, storyMinWords, askDeclined } from './copy/storyteller';
+import { tellerWordCount, storyMinWords, askDeclined, declinedQuestions } from './copy/storyteller';
 import {
   buildStoryInterviewPrompt,
   cleanGuideReply,
+  askedMoreThanOne,
+  firstQuestionOnly,
+  STORY_ONE_QUESTION_DIRECTIVE,
   storyClosingAllowed,
   storyGuideServerReply,
   storyRetryDirective,
@@ -21,6 +24,8 @@ const CLOSING_RE = /Turn this into my story|Convertir esto en mi historia/i;
 const ASK_EN = 'What do you want decision-makers to understand or do about this?';
 const ASK_ES = '¿Qué quiere que entiendan o hagan quienes toman decisiones sobre esto?';
 const NEED_MORE_EN = 'There is not enough here yet to draft from. Add a few more sentences in your own words whenever you are ready.';
+const ELSE_EN = 'Is there anything else about this that you would like to add, in your own words?';
+const ELSE_ES = '¿Hay algo más sobre esto que le gustaría agregar, con sus propias palabras?';
 const NEED_MORE_ES = 'Todavía no hay suficiente para redactar. Agregue unas cuantas frases más con sus propias palabras cuando quiera.';
 
 const askCache = new Map<string, boolean>();
@@ -95,11 +100,24 @@ export async function storyGuideReply(
     if (storyClosingAllowed(messages, hasAsk, true)) {
       // 40+ words with the ask in hand: the closing stands. The 8-question
       // budget is a ceiling, not a quota.
-    } else if (!hasAsk && !askDeclined(messages)) {
-      text = spanishNow ? ASK_ES : ASK_EN;
-    } else if (words < storyMinWords(messages)) {
-      text = spanishNow ? NEED_MORE_ES : NEED_MORE_EN;
+    } else {
+      // Under the minimum and the model still wants to close: the reply is a
+      // question, never "not enough yet" while questions are left. The ask if
+      // it is missing, else an open one the guide has not asked, and never a
+      // question they declined.
+      const asked = new Set([...messages.filter((m) => m.role === 'assistant').map((m) => m.content.trim()), ...declinedQuestions(messages)]);
+      const options = [...(!hasAsk && !askDeclined(messages) ? [spanishNow ? ASK_ES : ASK_EN] : []), spanishNow ? ELSE_ES : ELSE_EN];
+      const pick = options.find((q) => !asked.has(q));
+      text = pick ?? (spanishNow ? NEED_MORE_ES : NEED_MORE_EN);
     }
+  }
+
+  // One question, exactly. Two questions or two joined in a sentence: ask the
+  // model again once, then keep only the first.
+  if (!CLOSING_RE.test(text) && askedMoreThanOne(text)) {
+    retries++;
+    const again = clean(await complete(system + STORY_ONE_QUESTION_DIRECTIVE, msgs, GUIDE_MAX_TOKENS));
+    text = again && !askedMoreThanOne(again) ? again : firstQuestionOnly(again ?? text);
   }
   return { reply: text, source: 'model', first: first === text ? null : first, retries };
 }
