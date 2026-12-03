@@ -5,6 +5,10 @@ import { outcomeLabel } from '@/lib/campaign-phase';
 import Link from 'next/link';
 import { createAdminClient } from '@/lib/supabase';
 import { PrintReportButton } from '@/components/campaign/PrintReportButton';
+import { counted } from '@/lib/plural';
+import { HowWeCount } from '@/components/campaign/HowWeCount';
+import { ReportPeriodControl } from '@/components/campaign/ReportPeriodControl';
+import { ALL_TIME, createdLine, filterByPeriod, formatReportDay, isAllTime, pacificDay, periodLine, type ReportPeriod } from '@/lib/report-period';
 import { emptyWhipTally, isSupportive, type WhipPosition } from '@/lib/whip';
 
 /**
@@ -33,11 +37,15 @@ export async function OrgReportView({
   orgUserId,
   fallbackOrgName,
   backHref = '/dashboard',
+  period = ALL_TIME,
 }: {
   orgUserId: string;
   fallbackOrgName: string | null;
   backHref?: string;
+  period?: ReportPeriod;
 }) {
+  const now = Date.now();
+  const limited = !isAllTime(period);
   const admin = createAdminClient();
 
   const { data: campaigns } = await admin
@@ -68,7 +76,7 @@ export async function OrgReportView({
     pageOf<{ campaign_id: string; hours: number | null }>('campaign_notes', 'campaign_id, hours'),
     pageOf<{ campaign_id: string; position: string }>('legislator_positions', 'campaign_id, position'),
     pageOf<{ campaign_id: string; side: string }>('campaign_stakeholders', 'campaign_id, side'),
-    pageOf<Record<string, unknown>>('stories', 'campaign_id, attribution_level, consent_usage_snapshot, state, language, storyteller_email', (q) => q.eq('status', 'active')),
+    pageOf<Record<string, unknown>>('stories', 'campaign_id, attribution_level, consent_usage_snapshot, state, language, storyteller_email, created_at', (q) => q.eq('status', 'active')),
   ]);
 
   // A storytelling organization's portfolio is its stories. Counting only
@@ -76,14 +84,15 @@ export async function OrgReportView({
   // campaign opened their funder report and read "0 campaigns" with zeros
   // across every tile, with their eight stories listed in two lines at the
   // bottom. These are the figures that describe that work.
-  const stories = storyRows as Array<{
+  const stories = filterByPeriod(storyRows as Array<{
+    created_at?: string | null;
     campaign_id?: string | null;
     attribution_level?: string | null;
     consent_usage_snapshot?: { granted_uses?: string[] } | null;
     state?: string | null;
     language?: string | null;
     storyteller_email?: string | null;
-  }>;
+  }>, period);
   const grantedOf = (s: { consent_usage_snapshot?: { granted_uses?: string[] } | null }) =>
     s.consent_usage_snapshot?.granted_uses ?? [];
   // Real rows per initiative, so the per-campaign line and the totals above
@@ -145,6 +154,7 @@ export async function OrgReportView({
   const counts = await getCountsIndex(
     admin,
     all.map((c) => ({ id: c.id as string, slug: c.slug as string, parent_campaign_id: (c.parent_campaign_id as string | null) ?? null })),
+    period,
   );
   if (!counts) throw new Error('Could not read the letters for this report.');
   const portfolio = counts.portfolio;
@@ -161,29 +171,35 @@ export async function OrgReportView({
   // An organization that only collects stories has no bills to win or lose,
   // so the record and the legislative tiles would be five zeros.
   const hasLegislative = topLevel.length > 0;
-  const generated = new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+  const today = pacificDay(now);
+  const WHOLE = 'These figures are for the whole campaigns. They do not change with the period.';
 
   return (
-    <div className="max-w-4xl mx-auto px-4 py-8 print:py-0 print:max-w-none">
-      <style>{`@media print { nav, header.sticky, .no-print { display: none !important; } body { background: #fff !important; } }`}</style>
+    <div className="report-print max-w-4xl mx-auto px-4 py-8 print:py-0 print:max-w-none">
       <div className="flex items-center justify-between gap-3 mb-6 no-print">
         <Link href={backHref} className="text-sm text-purple-600 dark:text-purple-400 hover:underline">&larr; Campaigns</Link>
         <PrintReportButton />
       </div>
+
+      <ReportPeriodControl period={period} today={today} />
 
       <div className="bg-surface dark:bg-gray-800 print:bg-white rounded-xl border border-rule dark:border-gray-700 print:border-0 print:shadow-none p-8 print:p-0 space-y-8 text-gray-900 dark:text-white print:text-black">
         <div className="border-b border-rule dark:border-gray-700 pb-5">
           <p className="text-sm font-semibold text-purple-700 dark:text-purple-400">{orgName}</p>
           <h1 className="text-2xl font-bold mt-1">All-campaign report</h1>
           <p className="text-sm text-gray-500 dark:text-gray-400 mt-2">
-            {portfolioLabel} · All activity through {generated}
+            {portfolioLabel}
           </p>
+          <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">{periodLine(period, now)}</p>
+          <p className="text-sm text-gray-500 dark:text-gray-400">{createdLine(now)}</p>
         </div>
 
         {/* The record */}
         {hasLegislative && (
         <section>
-          <h2 className="text-base font-semibold mb-3">How the bills ended</h2>
+          <h2 className="text-base font-semibold mb-1">How the bills ended</h2>
+          <p className="text-[11px] text-gray-500 dark:text-gray-400 mb-3">Outcomes show how each bill ended. Many things affect a bill, and this report does not measure them.</p>
+          {limited && <p className="text-[11px] text-gray-500 dark:text-gray-400 -mt-2 mb-3">{WHOLE}</p>}
           <div className="grid grid-cols-3 gap-3">
             <Stat label="Ended as the organization asked" value={wins} sub="bills it supported that passed, and bills it opposed that did not" />
             <Stat label="Did not" value={losses} />
@@ -196,16 +212,17 @@ export async function OrgReportView({
         {hasLegislative && (
         <section>
           <h2 className="text-base font-semibold mb-3">Activity</h2>
+          {limited && <p className="text-[11px] text-gray-500 dark:text-gray-400 -mt-2 mb-3">People and letters are counted in the period. The three figures after them are recorded by {orgName} for the whole campaigns.</p>}
           <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
             <Stat label="People who took part" value={portfolio.participants.toLocaleString()} sub="Each person is counted once, even if they took part in several campaigns." />
             <Stat
               label="Letters sent"
               value={portfolio.messages.toLocaleString()}
-              sub={[`${portfolio.officials.toLocaleString()} officials written to.`, lettersBreakdownLine(portfolio)].filter(Boolean).join(' ')}
+              sub={[`${counted(portfolio.officials, 'official')} written to.`, lettersBreakdownLine(portfolio)].filter(Boolean).join(' ')}
             />
-            <Stat label="Meetings and conversations recorded" value={totalMeetings.toLocaleString()} sub={totalHours > 0 ? `${totalHours.toLocaleString()} hours recorded` : undefined} />
+            <Stat label="Meetings and conversations recorded" value={totalMeetings.toLocaleString()} sub={totalHours > 0 ? `${counted(totalHours, 'hour')} recorded` : undefined} />
             <Stat label="Yes and leaning-yes positions recorded" value={supportiveRelationships.toLocaleString()} sub={`${whip.yes} yes · ${whip.leaning_yes} leaning yes, across all bills. One official can be counted on several bills. These are the organization's own notes.`} />
-            <Stat label="Supporting organizations listed" value={supporterOrgs.toLocaleString()} sub={`${opponentOrgs} opposing organizations listed. An organization listed on several campaigns is counted each time.`} />
+            <Stat label="Supporting organizations listed" value={supporterOrgs.toLocaleString()} sub={`${counted(opponentOrgs, 'opposing organization')} listed. An organization listed on several campaigns is counted each time.`} />
           </div>
         </section>
         )}
@@ -256,7 +273,7 @@ export async function OrgReportView({
                         disagreed in the same block of the same page: one
                         campaign read 3 against 1 real story, because the
                         counter was bumped before the insert was confirmed. */}
-                    {(storiesByCampaign.get(c.id as string) ?? 0).toLocaleString()} stories collected
+                    {counted(storiesByCampaign.get(c.id as string) ?? 0, 'story', 'stories')} collected
                   </span>
                 </div>
               ))}
@@ -277,9 +294,9 @@ export async function OrgReportView({
                     <span className="font-medium">{titleWithBill(c.bill_ref as string | null, String(c.headline))}</span>
                   </span>
                   <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500 dark:text-gray-400 md:shrink-0 md:flex-nowrap">
-                    <span>{counts.initiative(c.id as string).participants.toLocaleString()} people took part</span>
-                    <span>{counts.initiative(c.id as string).messages.toLocaleString()} letters sent</span>
-                    <span>{(meetingsByTop.get(c.id as string) ?? 0).toLocaleString()} meetings and conversations</span>
+                    <span>{counted(counts.initiative(c.id as string).participants, 'person', 'people')} took part</span>
+                    <span>{counted(counts.initiative(c.id as string).messages, 'letter')} sent</span>
+                    <span>{counted(meetingsByTop.get(c.id as string) ?? 0, 'meeting')} and {(meetingsByTop.get(c.id as string) ?? 0) === 1 ? 'conversation' : 'conversations'}</span>
                     <span className={`px-2 py-0.5 rounded-full font-semibold ${
                       met === null
                         ? 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300'
@@ -294,14 +311,17 @@ export async function OrgReportView({
               );
             })}
           </div>
+          {limited && <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-3">People and letters are counted in the period. Meetings and outcomes are for the whole campaign.</p>}
           <p className="text-[11px] text-gray-400 dark:text-gray-500 mt-3 no-print">
             To print a report for one campaign, go to Campaigns, open the campaign, and choose &quot;Campaign report&quot;.
           </p>
         </section>
         )}
 
+        <HowWeCount limited={limited} stories={storyStats.total > 0 || storytelling.length > 0} />
+
         <p className="text-[11px] text-gray-400 dark:text-gray-500 border-t border-rule dark:border-gray-700 pt-4">
-          Generated by My Democracy on {generated}. People and letter counts come from My Democracy&apos;s records. Positions, meetings and listed organizations were recorded by {orgName}.
+          Generated by My Democracy on {formatReportDay(now)}. People and letter counts come from My Democracy&apos;s records. Positions, meetings and listed organizations were recorded by {orgName}.
         </p>
       </div>
     </div>
