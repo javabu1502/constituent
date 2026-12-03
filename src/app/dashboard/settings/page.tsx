@@ -35,11 +35,11 @@ export default async function OrgSettingsPage() {
     <div className="max-w-2xl mx-auto px-4 py-8">
       <div className="mb-6">
         <Link href="/dashboard" className="text-sm text-purple-600 dark:text-purple-400 hover:underline">
-          &larr; Dashboard
+          &larr; Campaigns
         </Link>
         <h1 className="text-2xl font-bold text-gray-900 dark:text-white mt-2">Settings</h1>
         <p className="text-gray-600 dark:text-gray-400 mt-1">
-          Every campaign you create carries this name, logo and color.
+          Your name, logo and color appear on every campaign.
         </p>
       </div>
 

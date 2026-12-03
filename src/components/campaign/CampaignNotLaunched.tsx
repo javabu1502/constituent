@@ -51,7 +51,7 @@ export function CampaignNotLaunched({
         <p className="text-sm font-medium text-gray-900 dark:text-white mb-2">Where organizations usually start</p>
         <ul className="space-y-1.5 text-sm text-gray-600 dark:text-gray-400">
           <li>Send the link to your existing list.</li>
-          <li>Embed the form on the page where you already explain this issue.</li>
+          <li>Put the form on the page of your website that explains this issue.</li>
           <li>Use the QR code on a flyer, a slide, or at an event.</li>
         </ul>
       </div>

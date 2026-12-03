@@ -101,7 +101,7 @@ export function StoryUseLog({
           disabled={disabled}
           className="inline-flex items-center px-2.5 py-1 text-xs font-medium rounded-lg border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-50 transition-colors"
         >
-          Record a use
+          Record how you used this story
         </button>
       ) : (
         <div className="rounded-lg border border-rule dark:border-gray-700 p-3 space-y-2 bg-gray-50 dark:bg-gray-800/60">
@@ -147,7 +147,7 @@ export function StoryUseLog({
               disabled={!canSubmit}
               className="px-3 py-1.5 text-xs font-medium rounded-lg bg-purple-600 hover:bg-purple-700 text-white disabled:opacity-50"
             >
-              {busy ? 'Saving' : granted ? 'Log this use' : 'Ask the storyteller'}
+              {busy ? 'Saving' : granted ? 'Save' : 'Ask the storyteller for permission'}
             </button>
             <button onClick={() => { setOpen(false); setError(null); }} disabled={busy} className="text-xs text-gray-500 hover:underline">
               Cancel

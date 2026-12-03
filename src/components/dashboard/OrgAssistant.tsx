@@ -88,7 +88,7 @@ export function OrgAssistant() {
       setProposal(null);
       setSaved(
         data.saved === 'campaign'
-          ? 'Campaign saved as a draft. Open it to review and launch it.'
+          ? 'The campaign is saved as a draft on your Campaigns page. Open it there to review and launch it.'
           : data.positionSaved
             ? 'Meeting saved, and the whip board updated.'
             : 'Meeting saved.',
@@ -115,7 +115,7 @@ export function OrgAssistant() {
         <span>
           <span className="block font-semibold text-gray-900 dark:text-white">Ask about your campaigns</span>
           <span className="block text-sm text-gray-600 dark:text-gray-400">
-            Look up your numbers or draft campaign language.
+            Look up your numbers or get help writing a campaign.
           </span>
         </span>
       </button>
@@ -183,7 +183,7 @@ export function OrgAssistant() {
             <p className="text-xs text-gray-600 dark:text-gray-400 mb-3">
               {proposal.kind === 'propose_campaign'
                 ? 'It will be created as a draft. Nothing goes out until you launch it yourself.'
-                : 'This goes into your campaign record and your funder report.'}
+                : 'This is saved to the campaign. It counts in the meetings number on your reports.'}
             </p>
             <div className="flex gap-2">
               <button

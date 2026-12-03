@@ -313,21 +313,21 @@ function StorytellingAnalytics({ analytics, campaignName, insightsPanel, isDemo 
       {/* Use / impact / reach at a glance */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-surface dark:bg-gray-800 rounded-xl border border-rule dark:border-gray-700 p-5">
-          <p className="text-sm text-gray-500 dark:text-gray-400">Stories Shared</p>
+          <p className="text-sm text-gray-500 dark:text-gray-400">Stories shared</p>
           <p className="text-3xl font-bold text-gray-900 dark:text-white mt-1">{analytics.total_stories.toLocaleString()}</p>
           <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">Including anonymous</p>
         </div>
         <div className="bg-surface dark:bg-gray-800 rounded-xl border border-rule dark:border-gray-700 p-5">
-          <p className="text-sm text-gray-500 dark:text-gray-400">States Reached</p>
+          <p className="text-sm text-gray-500 dark:text-gray-400">States stories came from</p>
           <p className="text-3xl font-bold text-gray-900 dark:text-white mt-1">{stateOptions.length}</p>
           <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">
             {cityOptions.length} cit{cityOptions.length === 1 ? 'y' : 'ies'}
           </p>
         </div>
         <div className="bg-surface dark:bg-gray-800 rounded-xl border border-rule dark:border-gray-700 p-5">
-          <p className="text-sm text-gray-500 dark:text-gray-400">Press-Ready</p>
+          <p className="text-sm text-gray-500 dark:text-gray-400">Can be shared with the press</p>
           <p className="text-3xl font-bold text-gray-900 dark:text-white mt-1">{pressReady}</p>
-          <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">OK to share with media</p>
+          <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">The storyteller allowed this</p>
         </div>
         <button
           type="button"
@@ -339,7 +339,7 @@ function StorytellingAnalytics({ analytics, campaignName, insightsPanel, isDemo 
               : 'border-rule dark:border-gray-700'
           } ${contactable > 0 ? 'hover:border-purple-400 dark:hover:border-purple-500 cursor-pointer' : ''}`}
         >
-          <p className="text-sm text-gray-500 dark:text-gray-400">Reachable</p>
+          <p className="text-sm text-gray-500 dark:text-gray-400">Agreed to be contacted</p>
           <p className="text-3xl font-bold text-gray-900 dark:text-white mt-1">{contactable}</p>
           <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">
             {/* The demo is readable by anyone with no sign-in, so it never
@@ -347,7 +347,7 @@ function StorytellingAnalytics({ analytics, campaignName, insightsPanel, isDemo 
             {isDemo
               ? 'Agreed to follow-up contact'
               : contactable > 0
-                ? (showReachable ? 'Agreed to follow-up. Hide emails' : 'Agreed to follow-up. See emails')
+                ? (showReachable ? 'Hide their email addresses' : 'Show their email addresses')
                 : 'Agreed to follow-up contact'}
           </p>
         </button>
@@ -358,7 +358,7 @@ function StorytellingAnalytics({ analytics, campaignName, insightsPanel, isDemo 
       {showReachable && contactable > 0 && !isDemo && (
         <div className="bg-surface dark:bg-gray-800 rounded-xl border border-rule dark:border-gray-700 p-5">
           <div className="flex items-center justify-between gap-3 mb-3">
-            <h3 className="text-base font-semibold text-gray-900 dark:text-white">Reachable storytellers</h3>
+            <h3 className="text-base font-semibold text-gray-900 dark:text-white">Storytellers who agreed to be contacted</h3>
             <button
               type="button"
               onClick={async () => {
@@ -397,7 +397,7 @@ function StorytellingAnalytics({ analytics, campaignName, insightsPanel, isDemo 
       {/* The middle sections collapse so the stories are one scroll away —
           reading stories is the page's main job. */}
       {insightsPanel && (
-        <CollapsibleSection title="What Constituents Are Saying" defaultOpen={false}>
+        <CollapsibleSection title="Summary of what people wrote" defaultOpen={false}>
           {insightsPanel}
         </CollapsibleSection>
       )}
@@ -409,12 +409,10 @@ function StorytellingAnalytics({ analytics, campaignName, insightsPanel, isDemo 
       </CollapsibleSection>
 
       {analytics.officials.length > 0 && (
-        <CollapsibleSection title="By Elected Official" badge={`${analytics.officials.length}`} defaultOpen={false}>
+        <CollapsibleSection title="Stories by official" badge={`${analytics.officials.length}`} defaultOpen={false}>
         <div className="bg-surface dark:bg-gray-800 rounded-xl border border-rule dark:border-gray-700 p-5">
           <p className="text-xs text-gray-500 dark:text-gray-400 mb-4">
-            Every official (federal, state, and local) matched from your storytellers&rsquo; addresses, with how many
-            storytellers each represents. Click one to see their constituents&rsquo; stories. &ldquo;State match&rdquo; officials are US senators
-            matched from the storyteller&rsquo;s state alone.
+            The officials who represent your storytellers, with the number of stories from people they represent. Where we only know a storyteller&rsquo;s state, we list that state&rsquo;s two U.S. Senators.
           </p>
           {(['federal', 'state', 'local'] as const).map((lvl) => {
             const group = analytics.officials.filter((o) => o.level === lvl).slice(0, 20);
@@ -476,14 +474,13 @@ function StorytellingAnalytics({ analytics, campaignName, insightsPanel, isDemo 
               href={exportHref}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-purple-600 hover:bg-purple-700 text-white text-sm font-medium rounded-lg transition-colors shrink-0"
             >
-              Download CSV{anyFilter ? ' (filtered)' : ''}
+              Download these stories (CSV){anyFilter ? ' (filtered)' : ''}
             </a>
           )}
         </div>
         <p className="text-xs text-gray-500 dark:text-gray-400 mb-4">
           Stories storytellers shared with your campaign. Anonymous stories show no name or contact details.
-          Storytellers can change or revoke their story at any time. Changes are flagged, and revoked stories are
-          hidden and excluded from the CSV.
+          A storyteller can change or withdraw their story at any time. A changed story is marked &quot;edited&quot;. A withdrawn story is hidden here and left out of the download.
         </p>
 
         {analytics.stories.length > 0 && (
@@ -509,13 +506,13 @@ function StorytellingAnalytics({ analytics, campaignName, insightsPanel, isDemo 
                 ))}
               </select>
               <select value={attributionFilter} onChange={(e) => setAttributionFilter(e.target.value)} className={selectClass} aria-label="Filter by attribution">
-                <option value="">Any attribution</option>
+                <option value="">Any name choice</option>
                 <option value="named">Named</option>
                 <option value="first_name_only">First name only</option>
                 <option value="anonymous">Anonymous</option>
               </select>
               <select value={useFilter} onChange={(e) => setUseFilter(e.target.value)} className={selectClass} aria-label="Filter by permitted use">
-                <option value="">Any permitted use</option>
+                <option value="">Any permission</option>
                 {STORY_USAGE_OPTIONS.filter((o) => usedUseValues.has(o.value)).map((o) => (
                   <option key={o.value} value={o.value}>{o.label}</option>
                 ))}
@@ -530,7 +527,7 @@ function StorytellingAnalytics({ analytics, campaignName, insightsPanel, isDemo 
                     : 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300 hover:bg-purple-200 dark:hover:bg-purple-900/50'
                 }`}
               >
-                Press-ready
+                Can be shared with the press
               </button>
               <button
                 onClick={() => setUseFilter(useFilter === CONTACT_USE ? '' : CONTACT_USE)}
@@ -540,7 +537,7 @@ function StorytellingAnalytics({ analytics, campaignName, insightsPanel, isDemo 
                     : 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300 hover:bg-purple-200 dark:hover:bg-purple-900/50'
                 }`}
               >
-                OK to contact
+                Agreed to be contacted
               </button>
               <span className="text-gray-500 dark:text-gray-400 ml-auto">
                 {filtered.length} of {analytics.stories.length} stor{analytics.stories.length === 1 ? 'y' : 'ies'}
@@ -587,7 +584,7 @@ function StorytellingAnalytics({ analytics, campaignName, insightsPanel, isDemo 
                 </div>
                 {s.revoked ? (
                   <p className="text-xs text-red-600 dark:text-red-400 italic">
-                    The storyteller revoked this story. Please do not use it.
+                    The storyteller withdrew this story. Do not use it.
                   </p>
                 ) : (
                   <>
@@ -727,7 +724,7 @@ function AdvocateOverview({
         }}
         className="text-xs font-medium px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-700 text-white transition-colors"
       >
-        {copied ? 'Copied' : 'Copy a shout-out to recognize them'}
+        {copied ? 'Copied' : 'Copy a thank-you note'}
       </button>
     </div>
   );
@@ -782,12 +779,12 @@ function MessageBrowser({ messages, slug, isDemo = false }: { messages: NonNulla
             href={exportHref}
             className="shrink-0 text-sm font-medium px-3 py-1.5 rounded-lg border border-purple-300 dark:border-purple-700 text-purple-700 dark:text-purple-300 hover:bg-purple-50 dark:hover:bg-purple-900/20 transition-colors"
           >
-            Download CSV
+            Download this list (CSV)
           </a>
         )}
       </div>
       <p className="text-xs text-gray-500 dark:text-gray-400 mb-3">
-        Who wrote, to which official, and what happened to it. Showing {filtered.length.toLocaleString()} of {messages.length.toLocaleString()}.
+        Who wrote, to which official, and what happened to the letter. The text of each letter is private to the person who wrote it. Showing {filtered.length.toLocaleString()} of {messages.length.toLocaleString()}.
       </p>
       <div className="flex flex-wrap gap-2 mb-4">
         <input
@@ -827,12 +824,12 @@ function MessageBrowser({ messages, slug, isDemo = false }: { messages: NonNulla
                     type="button"
                     onClick={(e) => { e.preventDefault(); setAdvocate({ name: m.name!, city: m.city ?? null }); }}
                     className="font-medium text-purple-700 dark:text-purple-300 hover:underline"
-                    title="See this advocate's activity"
+                    title="See everything this person sent"
                   >
                     {m.name}
                   </button>
                 ) : (
-                  <span className="font-medium">Constituent</span>
+                  <span className="font-medium">Name not given</span>
                 )}
                 {(m.city || m.state) && <span className="text-gray-500 dark:text-gray-400"> · {[m.city, m.state].filter(Boolean).join(', ')}</span>}
                 {m.official && <span className="text-gray-500 dark:text-gray-400"> → {m.official}</span>}
@@ -940,34 +937,34 @@ export function CampaignAnalytics({ analytics, campaignName, insightsPanel, hide
             {analytics.total_messages.toLocaleString()}
           </p>
           <p className="text-[11px] text-gray-400 dark:text-gray-500 mt-0.5">
-            {analytics.avg_messages_per_action}/participant
+            {analytics.avg_messages_per_action} letters per person on average
           </p>
         </div>
         <div className="bg-surface dark:bg-gray-800 rounded-xl border border-rule dark:border-gray-700 p-4">
-          <p className="text-xs text-gray-500 dark:text-gray-400">This Week</p>
+          <p className="text-xs text-gray-500 dark:text-gray-400">Took part in the last 7 days</p>
           <p className="text-2xl font-bold text-gray-900 dark:text-white mt-1">
             {analytics.this_week.toLocaleString()}
           </p>
           {weekDelta !== null && (
             <p className={`text-[11px] mt-0.5 font-medium ${weekDelta >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-500 dark:text-red-400'}`}>
-              {weekDelta >= 0 ? '+' : ''}{weekDelta}% vs last week
+              {weekDelta >= 0 ? '+' : ''}{weekDelta}% compared with the 7 days before
             </p>
           )}
         </div>
         <div className="bg-surface dark:bg-gray-800 rounded-xl border border-rule dark:border-gray-700 p-4">
-          <p className="text-xs text-gray-500 dark:text-gray-400">Officials Contacted</p>
+          <p className="text-xs text-gray-500 dark:text-gray-400">Officials written to</p>
           <p className="text-2xl font-bold text-gray-900 dark:text-white mt-1">
             {analytics.officials_contacted.length}
           </p>
         </div>
         <div className="bg-surface dark:bg-gray-800 rounded-xl border border-rule dark:border-gray-700 p-4">
-          <p className="text-xs text-gray-500 dark:text-gray-400">States Reached</p>
+          <p className="text-xs text-gray-500 dark:text-gray-400">States people wrote from</p>
           <p className="text-2xl font-bold text-gray-900 dark:text-white mt-1">
             {analytics.states_represented.length}
           </p>
         </div>
         <div className="bg-surface dark:bg-gray-800 rounded-xl border border-rule dark:border-gray-700 p-4">
-          <p className="text-xs text-gray-500 dark:text-gray-400">Cities</p>
+          <p className="text-xs text-gray-500 dark:text-gray-400">Cities people wrote from</p>
           <p className="text-2xl font-bold text-gray-900 dark:text-white mt-1">
             {analytics.cities_count}
           </p>
@@ -977,7 +974,7 @@ export function CampaignAnalytics({ analytics, campaignName, insightsPanel, hide
       {/* Middle sections collapse so the messages are one scroll away —
           reading what constituents sent is the page's main job. */}
       {insightsPanel && (
-        <CollapsibleSection title="What Constituents Are Saying" defaultOpen={false}>
+        <CollapsibleSection title="Summary of what people wrote" defaultOpen={false}>
           {insightsPanel}
         </CollapsibleSection>
       )}
@@ -992,9 +989,9 @@ export function CampaignAnalytics({ analytics, campaignName, insightsPanel, hide
         const opposePct = 100 - supportPct;
         return (
           <div className="bg-surface dark:bg-gray-800 rounded-xl border border-rule dark:border-gray-700 p-5">
-            <h3 className="text-base font-semibold text-gray-900 dark:text-white mb-1">Where participants stand</h3>
+            <h3 className="text-base font-semibold text-gray-900 dark:text-white mb-1">Support and oppose</h3>
             <p className="text-xs text-gray-500 dark:text-gray-400 mb-4">
-              The position each participant chose before their letter was written. {total.toLocaleString()} took a position.
+              The position each person chose before writing. {total.toLocaleString()} people chose one.
             </p>
             <div className="flex h-3 w-full overflow-hidden rounded-full">
               <div className="bg-emerald-500" style={{ width: `${supportPct}%` }} />
@@ -1017,7 +1014,7 @@ export function CampaignAnalytics({ analytics, campaignName, insightsPanel, hide
       })()}
 
       {/* Daily activity chart */}
-      <CollapsibleSection title="Daily Activity" defaultOpen={false}>
+      <CollapsibleSection title="People taking part each day (last 30 days)" defaultOpen={false}>
         <div className="bg-surface dark:bg-gray-800 rounded-xl border border-rule dark:border-gray-700 p-5">
           <DailyBarChart counts={analytics.daily_counts} unit="participant" />
         </div>
@@ -1026,11 +1023,10 @@ export function CampaignAnalytics({ analytics, campaignName, insightsPanel, hide
       {/* Officials contacted — where this campaign's pressure is landing.
           Hidden on parents: the whip board is the one legislators section. */}
       {!hideOfficialsPanel && analytics.officials_contacted.length > 0 && (
-        <CollapsibleSection title="Officials Contacted" badge={`${analytics.officials_contacted.length}`} defaultOpen={false}>
+        <CollapsibleSection title="Officials written to" badge={`${analytics.officials_contacted.length}`} defaultOpen={false}>
         <div className="bg-surface dark:bg-gray-800 rounded-xl border border-rule dark:border-gray-700 p-5">
           <p className="text-xs text-gray-500 dark:text-gray-400 mb-3">
-            Which lawmakers your campaign&rsquo;s letters went to. Use this to see where pressure is landing and
-            which offices to target next.
+            The officials your supporters wrote to, with the number of letters addressed to each.
           </p>
           {partyTotal > 0 && partyEntries.length > 1 && (
             <div className="mb-4">
@@ -1091,16 +1087,16 @@ export function CampaignAnalytics({ analytics, campaignName, insightsPanel, hide
       )}
 
       {/* Outcomes and Delivery methods side by side */}
-      <CollapsibleSection title="Outcomes and Delivery" defaultOpen={false}>
+      <CollapsibleSection title="What happened to each letter" defaultOpen={false}>
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {/* Message outcomes — how far each letter got */}
         <div className="bg-surface dark:bg-gray-800 rounded-xl border border-rule dark:border-gray-700 p-5">
-          <h3 className="text-base font-semibold text-gray-900 dark:text-white mb-1">Letter Outcomes</h3>
+          <h3 className="text-base font-semibold text-gray-900 dark:text-white mb-1">Letter status</h3>
           <p className="text-xs text-gray-500 dark:text-gray-400 mb-4">
-            How far letters got, from opening a contact form to confirmed delivery.
+            How far each letter got. Some were delivered by us. Others were handed to the person to send, and we cannot confirm those arrived.
           </p>
           {statusEntries.length === 0 ? (
-            <p className="text-sm text-gray-500 dark:text-gray-400">No data yet</p>
+            <p className="text-sm text-gray-500 dark:text-gray-400">Nothing to show yet. This fills in after people take part.</p>
           ) : (
             <div className="space-y-3">
               {statusEntries.map(([status, count]) => (
@@ -1127,12 +1123,12 @@ export function CampaignAnalytics({ analytics, campaignName, insightsPanel, hide
 
         {/* Delivery breakdown */}
         <div className="bg-surface dark:bg-gray-800 rounded-xl border border-rule dark:border-gray-700 p-5">
-          <h3 className="text-base font-semibold text-gray-900 dark:text-white mb-1">Delivery Methods</h3>
+          <h3 className="text-base font-semibold text-gray-900 dark:text-white mb-1">How letters were sent</h3>
           <p className="text-xs text-gray-500 dark:text-gray-400 mb-4">
-            How participants chose to reach out.
+            The way each letter was sent.
           </p>
           {deliveryEntries.length === 0 ? (
-            <p className="text-sm text-gray-500 dark:text-gray-400">No data yet</p>
+            <p className="text-sm text-gray-500 dark:text-gray-400">Nothing to show yet. This fills in after people take part.</p>
           ) : (
             <div className="space-y-3">
               {deliveryEntries.map(([method, count]) => (
@@ -1167,7 +1163,7 @@ export function CampaignAnalytics({ analytics, campaignName, insightsPanel, hide
             Top States
           </h3>
           {analytics.top_states.length === 0 ? (
-            <p className="text-sm text-gray-500 dark:text-gray-400">No data yet</p>
+            <p className="text-sm text-gray-500 dark:text-gray-400">Nothing to show yet. This fills in after people take part.</p>
           ) : (
             <div className="space-y-3">
               {analytics.top_states.map(({ state, count }) => (
@@ -1195,7 +1191,7 @@ export function CampaignAnalytics({ analytics, campaignName, insightsPanel, hide
             Top Cities
           </h3>
           {analytics.top_cities.length === 0 ? (
-            <p className="text-sm text-gray-500 dark:text-gray-400">No data yet</p>
+            <p className="text-sm text-gray-500 dark:text-gray-400">Nothing to show yet. This fills in after people take part.</p>
           ) : (
             <div className="space-y-3">
               {analytics.top_cities.map(({ city, state, count }) => (

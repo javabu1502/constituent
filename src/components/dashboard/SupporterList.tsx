@@ -47,7 +47,7 @@ export function SupporterList({
   if (supporters.length === 0) {
     return (
       <p className="text-sm text-gray-600 dark:text-gray-400">
-        Nobody yet. Share your join page, or run a campaign.
+        Nobody yet. Share your sign-up page or run a campaign.
       </p>
     );
   }
@@ -60,16 +60,16 @@ export function SupporterList({
             <tr className="text-gray-600 dark:text-gray-400">
               <th className="px-4 py-2 font-medium">Name</th>
               <th className="px-4 py-2 font-medium">Email</th>
-              <th className="px-4 py-2 font-medium">Where</th>
+              <th className="px-4 py-2 font-medium">City and state</th>
               <th className="px-4 py-2 font-medium">District</th>
-              <th className="px-4 py-2 font-medium">How</th>
+              <th className="px-4 py-2 font-medium">How they joined</th>
             </tr>
           </thead>
           <tbody className="block md:table-row-group divide-y divide-gray-100 dark:divide-gray-700">
             {shown.map((s) => {
               const districts = [
-                s.upperDistrict ? `Senate ${s.upperDistrict}` : null,
-                s.lowerDistrict ? `Assembly ${s.lowerDistrict}` : null,
+                s.upperDistrict ? `State Senate ${s.upperDistrict}` : null,
+                s.lowerDistrict ? `State House or Assembly ${s.lowerDistrict}` : null,
               ].filter(Boolean);
               return (
                 <tr key={s.email} className="block md:table-row px-4 py-3 md:p-0 text-gray-900 dark:text-gray-100">
@@ -80,15 +80,15 @@ export function SupporterList({
                     </a>
                   </td>
                   <td className="block md:table-cell md:px-4 md:py-2 text-gray-600 dark:text-gray-400">
-                    <span className="md:hidden">Where: </span>
-                    {[s.city, s.state].filter(Boolean).join(', ') || 'No address'}
+                    <span className="md:hidden">City and state: </span>
+                    {[s.city, s.state].filter(Boolean).join(', ') || 'No city on file'}
                   </td>
                   <td className="block md:table-cell md:px-4 md:py-2 text-gray-600 dark:text-gray-400">
                     <span className="md:hidden">District: </span>
-                    {districts.length ? districts.join(' · ') : 'No district'}
+                    {districts.length ? districts.join(' · ') : 'District not known'}
                   </td>
                   <td className="block md:table-cell md:px-4 md:py-2 text-gray-600 dark:text-gray-400">
-                    <span className="md:hidden">How: </span>
+                    <span className="md:hidden">How they joined: </span>
                     {[...s.sources].map((src) => SOURCE_LABEL[src] ?? src).join(', ')}
                   </td>
                 </tr>

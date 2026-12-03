@@ -5,7 +5,7 @@ import { createAdminClient } from '@/lib/supabase';
 import { resolveOrgContext } from '@/lib/org-context';
 import { LegislatorIntelView } from '@/components/dashboard/LegislatorIntelView';
 
-export const metadata: Metadata = { title: 'Legislator Intel | My Democracy', robots: { index: false } };
+export const metadata: Metadata = { title: 'Official record | My Democracy', robots: { index: false } };
 
 /**
  * Auth + org gate for the legislator intel page; the view itself lives in

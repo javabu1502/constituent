@@ -30,7 +30,7 @@ describe('grouping signers into the rolls an org sends', () => {
   it('keeps unplaced signers in their own roll, last', () => {
     const rolls = groupByOffice([...signatures, sig({ name: 'Rural', email: 'r@example.com', congressional_district: null })], 'federal');
     expect(rolls[rolls.length - 1].district).toBeNull();
-    expect(rollLabel(rolls[rolls.length - 1])).toContain('not placed');
+    expect(rollLabel(rolls[rolls.length - 1])).toContain('district not found');
   });
 
   it('treats an empty district as unplaced rather than as a district', () => {

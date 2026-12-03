@@ -96,13 +96,13 @@ export default async function DashboardSupportersPage({
 
       <section id="everyone" className="mb-14 scroll-mt-24">
         <div className="flex flex-wrap items-end justify-between gap-3 border-t border-gray-900 dark:border-gray-600 pt-6 mb-3">
-          <h2 className="label">Supporters you can email, by name</h2>
+          <h2 className="label">Supporters with an email address</h2>
           {rollup.supporters.length > 0 && (
             <a
               href="/api/org/supporters/export"
               className="text-sm font-medium text-purple-700 dark:text-purple-300 hover:underline"
             >
-              Download all {rollup.supporters.length.toLocaleString()} supporters with an email as CSV
+              Download all {rollup.supporters.length.toLocaleString()} supporters (CSV). The file shows who has unsubscribed.
             </a>
           )}
         </div>
@@ -115,9 +115,9 @@ export default async function DashboardSupportersPage({
       </section>
 
       <section className="mb-14">
-        <h2 className="label mb-3 border-t border-gray-900 dark:border-gray-600 pt-6">Your join page</h2>
+        <h2 className="label mb-3 border-t border-gray-900 dark:border-gray-600 pt-6">Your sign-up page</h2>
         <p className="text-sm text-gray-700 dark:text-gray-300 mb-3 max-w-[62ch]">
-          Share this link anywhere. Anyone who fills it in lands on the map above.
+          Share this link anywhere. Anyone who fills it in is added to your supporters.
         </p>
         <Link
           href={`/org/${slug}`}
@@ -138,8 +138,7 @@ export default async function DashboardSupportersPage({
       <section>
         <h2 className="label mb-3 border-t border-gray-900 dark:border-gray-600 pt-6">Put the map on your own site</h2>
         <p className="text-sm text-gray-700 dark:text-gray-300 mb-4 max-w-[62ch]">
-          The same map as above, for a supporters or campaign page. It shows district and city counts, with no
-          names or addresses. Only people who have the link can open it.
+          The same map as above, for a supporters or campaign page. It shows district and city counts. It never shows names or addresses.
         </p>
         <EmbedSnippet slug={slug} path={mapPath} title={`${orgName} supporters`} minHeight={520} />
       </section>

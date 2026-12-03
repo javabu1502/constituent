@@ -12,7 +12,7 @@ type Stakeholder = { id: string; name: string; side: 'support' | 'oppose' | 'neu
 type SNote = { id: string; stakeholder_id: string | null; body: string; created_at: string };
 
 const OUTCOMES: { value: string; label: string }[] = [
-  { value: '', label: 'Ongoing' },
+  { value: '', label: 'Not decided yet' },
   { value: 'passed', label: 'Passed' },
   { value: 'failed', label: 'Failed' },
   { value: 'died_committee', label: 'Died in committee' },
@@ -111,7 +111,7 @@ export function CoalitionPanel({ slug, initialOutcome, isDemo = false }: { slug:
                       {n.body}
                     </p>
                   ))}
-                  {convos.length === 0 && <p className="text-xs text-gray-400 dark:text-gray-500 italic">No conversations logged yet.</p>}
+                  {convos.length === 0 && <p className="text-xs text-gray-400 dark:text-gray-500 italic">No conversations yet. Type one below.</p>}
                   {!isDemo && <div className="flex gap-1.5 pt-1">
                     <input
                       value={noteDraft}
@@ -127,7 +127,7 @@ export function CoalitionPanel({ slug, initialOutcome, isDemo = false }: { slug:
             </div>
           );
         })}
-        {list.length === 0 && <p className="text-xs text-gray-400 dark:text-gray-500 italic">None tracked yet.</p>}
+        {list.length === 0 && <p className="text-xs text-gray-400 dark:text-gray-500 italic">None added yet.</p>}
       </div>
     </div>
   );
@@ -135,12 +135,12 @@ export function CoalitionPanel({ slug, initialOutcome, isDemo = false }: { slug:
   return (
     <div className="mb-8 rounded-xl border border-rule dark:border-gray-700 bg-surface dark:bg-gray-800 p-5">
       <div className="flex flex-wrap items-center justify-between gap-3 mb-1">
-        <h2 className="text-base font-semibold text-gray-900 dark:text-white">Coalition &amp; outcome</h2>
+        <h2 className="text-base font-semibold text-gray-900 dark:text-white">Partners and bill outcome</h2>
         <label className="flex items-center gap-2 text-xs text-gray-600 dark:text-gray-400">
-          Legislation outcome:
+          Bill outcome (shown on your reports and public page):
           {isDemo ? (
             <span className="text-xs font-medium rounded-lg border border-gray-200 dark:border-gray-600 px-2 py-1 text-gray-900 dark:text-white">
-              {OUTCOMES.find((o) => o.value === outcome)?.label ?? 'Ongoing'}
+              {OUTCOMES.find((o) => o.value === outcome)?.label ?? 'Not decided yet'}
             </span>
           ) : (
             <select
@@ -156,7 +156,7 @@ export function CoalitionPanel({ slug, initialOutcome, isDemo = false }: { slug:
         </label>
       </div>
       <p className="text-xs text-gray-500 dark:text-gray-400 mb-4">
-        Organizations for and against this bill, with their public statements and your conversation notes.
+        Organizations for and against this bill. Their names and statements appear on your campaign report. Your conversation notes do not.
       </p>
 
       <div className="flex flex-wrap gap-5">
@@ -177,7 +177,7 @@ export function CoalitionPanel({ slug, initialOutcome, isDemo = false }: { slug:
         </div>
       ) : (
         <button type="button" onClick={() => setAdding(true)} className="mt-4 text-xs font-medium text-purple-600 dark:text-purple-400 hover:underline">
-          + Track an organization
+          + Add an organization
         </button>
       )}
     </div>

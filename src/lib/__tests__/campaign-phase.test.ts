@@ -32,9 +32,9 @@ describe('campaignPhase', () => {
 
 describe('labels', () => {
   it('reads an opposed bill that failed as a win, not a loss', () => {
-    expect(outcomeLabel('failed', 'oppose')).toBe('Defeated');
+    expect(outcomeLabel('failed', 'oppose')).toBe('Failed. You opposed it.');
     expect(outcomeLabel('failed', 'support')).toBe('Failed');
-    expect(outcomeLabel('passed', 'oppose')).toBe('Passed (lost)');
+    expect(outcomeLabel('passed', 'oppose')).toBe('Passed. You opposed it.');
   });
 
   it('gives a decided campaign its outcome and an open one nothing', () => {
@@ -46,8 +46,8 @@ describe('labels', () => {
 
 describe('whipForecast', () => {
   it('forecasts an open bill', () => {
-    expect(whipForecast({ supportive: 9, majority: 7 }, null)).toBe('Passes if the whip holds.');
-    expect(whipForecast({ supportive: 5, majority: 7 }, null)).toBe('2 more to a majority.');
+    expect(whipForecast({ supportive: 9, majority: 7 }, null)).toBe('');
+    expect(whipForecast({ supportive: 5, majority: 7 }, null)).toBe('2 more are needed for a majority.');
   });
   it('shows the outcome instead of a forecast for a finished bill', () => {
     expect(whipForecast({ supportive: 9, majority: 7 }, 'Passed')).toBe('Final result: Passed.');

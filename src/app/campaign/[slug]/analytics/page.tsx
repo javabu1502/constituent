@@ -45,7 +45,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   }
 
   return {
-    title: `Campaign hub - ${campaign.headline} | My Democracy`,
+    title: `Campaign page - ${campaign.headline} | My Democracy`,
   };
 }
 
@@ -252,7 +252,7 @@ export default async function CampaignAnalyticsPage({ params }: PageProps) {
         {isDemo && <DemoBanner />}
         <div className="mb-6">
           <Link href={isDemo ? '/demo/dashboard' : '/dashboard'} className="text-sm text-purple-600 dark:text-purple-400 hover:underline">
-            &larr; Back to Dashboard
+            &larr; Campaigns
           </Link>
         </div>
         <div className="mb-8 flex items-start justify-between gap-3">
@@ -272,7 +272,7 @@ export default async function CampaignAnalyticsPage({ params }: PageProps) {
           />
         ) : (
           <Link href={`/campaign/${slug}/report`} className="inline-block mb-6 text-sm font-medium px-4 py-2 rounded-lg bg-purple-600 hover:bg-purple-700 text-white transition-colors">
-            Impact report
+            Campaign report
           </Link>
         )}
         {closedNotice}
@@ -490,7 +490,7 @@ export default async function CampaignAnalyticsPage({ params }: PageProps) {
           href={isDemo ? '/demo/dashboard' : '/dashboard'}
           className="text-sm text-purple-600 dark:text-purple-400 hover:underline"
         >
-          &larr; Back to Dashboard
+          &larr; Campaigns
         </Link>
       </div>
 
@@ -537,7 +537,7 @@ export default async function CampaignAnalyticsPage({ params }: PageProps) {
         />
       ) : (
         <Link href={`/campaign/${slug}/report`} className="inline-block mb-6 text-sm font-medium px-4 py-2 rounded-lg bg-purple-600 hover:bg-purple-700 text-white transition-colors">
-          Impact report
+          Campaign report
         </Link>
       )}
       {closedNotice}
@@ -566,7 +566,7 @@ export default async function CampaignAnalyticsPage({ params }: PageProps) {
         tabs={[
           {
             id: 'overview',
-            label: hasBill ? 'Overview' : 'Steps',
+            label: hasBill ? 'Bill and steps' : 'Steps',
             panel: (
               <>
       {!campaign.parent_campaign_id && !finished && (
@@ -611,12 +611,12 @@ export default async function CampaignAnalyticsPage({ params }: PageProps) {
           },
           {
             id: 'whip',
-            label: 'Whip count',
+            label: 'Vote count',
             panel: hasWhipBoard ? <WhipBoard slug={slug} isDemo={isDemo} finished={finished} /> : null,
           },
           {
             id: 'messages',
-            label: 'Letters and stories',
+            label: 'Letters',
             panel: (
               <>
       {/* Storytelling campaigns do not write to officials, and this tab is
@@ -642,7 +642,7 @@ export default async function CampaignAnalyticsPage({ params }: PageProps) {
                     orgName={campaign.org_name ?? null}
                     accent={campaign.brand_color ?? null}
                     subtitle={
-                      'Compare these against what constituents are actually writing, below.'
+                      'These are the points your campaign gives supporters.'
                     }
                   />
                 )}

@@ -112,7 +112,7 @@ export function SupporterEmailPreview({
                       )}
                     </ul>
                     <p className="mt-3 text-xs text-gray-500 dark:text-gray-400 leading-relaxed">
-                      Sent from a My Democracy address, so replies come to us. Each email has a one-click unsubscribe
+                      Sent from a My Democracy address. If a supporter replies, the reply comes to My Democracy and does not reach you. Each email has a one-click unsubscribe
                       that covers updates from all of your campaigns.
                     </p>
                   </div>

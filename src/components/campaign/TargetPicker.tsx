@@ -36,7 +36,7 @@ interface RosterRow {
 }
 
 /**
- * Who should messages go to? Defaults to everyone at the campaign's level;
+ * Who should the letters go to? Defaults to everyone at the campaign's level;
  * orgs can narrow to hand-picked officials (with saved, reusable lists) or a
  * party slice. Committee targeting stays on committee actions.
  */
@@ -134,10 +134,10 @@ export function TargetPicker({
   return (
     <div>
       <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-        Who should messages go to?
+        Who should the letters go to?
       </label>
       <div className="flex gap-2 mb-3">
-        {([['all', 'Everyone at the level above'], ['officials', 'Specific officials'], ['party', 'A party']] as const).map(([val, lbl]) => (
+        {([['all', 'Each supporter\'s own officials'], ['officials', 'Specific officials'], ['party', 'One party']] as const).map(([val, lbl]) => (
           <label
             key={val}
             className={`flex-1 text-center px-3 py-2 rounded-lg border-2 cursor-pointer text-sm font-medium transition-colors ${
@@ -272,7 +272,7 @@ export function TargetPicker({
               </div>
               {listError && <p className="text-xs text-red-600 dark:text-red-400">{listError}</p>}
               <p className="text-xs text-gray-500 dark:text-gray-400">
-                Supporters write to whichever of these officials represent them. If none do, they can still share the campaign.
+                A supporter can write only to the officials on this list who represent them. A supporter with none is invited to share the campaign.
               </p>
             </>
           )}
@@ -304,7 +304,7 @@ export function TargetPicker({
             </select>
           </div>
           <p className="text-xs text-gray-500 dark:text-gray-400">
-            Supporters write to their own representatives who match this. If none match, they can still share the campaign.
+            Supporters write only to their own officials who match this. A supporter with none is invited to share the campaign.
           </p>
         </div>
       )}

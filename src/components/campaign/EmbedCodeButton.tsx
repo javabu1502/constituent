@@ -48,10 +48,10 @@ export function EmbedCodeButton({ slug, menuItem = false }: { slug: string; menu
             onClick={(e) => e.stopPropagation()}
             role="dialog"
             aria-modal="true"
-            aria-label="Embed this campaign"
+            aria-label="Put this campaign on your website"
           >
             <div className="flex items-start justify-between mb-4">
-              <h3 className="text-lg font-semibold text-gray-900 dark:text-white">Embed this campaign</h3>
+              <h3 className="text-lg font-semibold text-gray-900 dark:text-white">Put this campaign on your website</h3>
               <button
                 onClick={() => setOpen(false)}
                 aria-label="Close"
@@ -62,7 +62,7 @@ export function EmbedCodeButton({ slug, menuItem = false }: { slug: string; menu
             </div>
 
             <p className="text-sm text-gray-600 dark:text-gray-400 mb-2">
-              Paste this where you want the campaign to appear on your site. It sizes itself to fit.
+              Copy this code and paste it into your website where the campaign should appear. If you are not sure where, send it to whoever manages your website.
             </p>
             <pre className="p-3 bg-gray-50 dark:bg-gray-900 rounded-lg border border-rule dark:border-gray-700 text-xs text-gray-800 dark:text-gray-200 overflow-x-auto whitespace-pre-wrap break-all">
               {scriptSnippet}
@@ -75,7 +75,7 @@ export function EmbedCodeButton({ slug, menuItem = false }: { slug: string; menu
             </button>
 
             <p className="text-sm text-gray-600 dark:text-gray-400 mt-5 mb-2">
-              If your site builder strips script tags, use the plain iframe instead:
+              If the form does not appear, use this version instead:
             </p>
             <pre className="p-3 bg-gray-50 dark:bg-gray-900 rounded-lg border border-rule dark:border-gray-700 text-xs text-gray-800 dark:text-gray-200 overflow-x-auto whitespace-pre-wrap break-all">
               {iframeSnippet}
@@ -84,7 +84,7 @@ export function EmbedCodeButton({ slug, menuItem = false }: { slug: string; menu
               onClick={() => handleCopy('iframe', iframeSnippet)}
               className="mt-2 px-3 py-1.5 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 text-sm font-medium rounded-lg transition-colors"
             >
-              {copied === 'iframe' ? 'Copied' : 'Copy iframe'}
+              {copied === 'iframe' ? 'Copied' : 'Copy this version'}
             </button>
           </div>
         </div>

@@ -69,7 +69,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   // campaign is one. Nothing at the point of collection tells a participant
   // their letter will be read by the campaign, so the file carries who took
   // part and what happened to their message, not what they wrote.
-  const headers = ['Date', 'Name', 'City', 'State', 'Official', 'Party', 'Level', 'Chamber', 'Delivery Method', 'Status'];
+  const headers = ['Date sent', 'Supporter name', 'Supporter city', 'Supporter state', 'Official', 'Official\'s party', 'Level of government', 'Chamber', 'How it was sent', 'What happened'];
   const rows = filtered.map((m) => [
     m.created_at ? new Date(m.created_at).toISOString().slice(0, 10) : '',
     m.advocate_name ?? '',
@@ -87,7 +87,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     status: 200,
     headers: {
       'Content-Type': 'text/csv; charset=utf-8',
-      'Content-Disposition': `attachment; filename="${slug}-messages.csv"`,
+      'Content-Disposition': `attachment; filename="${slug}-letters.csv"`,
     },
   });
 }
