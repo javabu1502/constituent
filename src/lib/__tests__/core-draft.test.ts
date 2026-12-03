@@ -38,7 +38,7 @@ const campaign = (over: Partial<CoreCampaign> = {}): CoreCampaign => ({
   ask: 'Cosponsor AB1',
   is_official: false,
   bill_ref: 'AB1',
-  bill_title: 'Department of Corrections vehicles',
+  bill_title: 'Revises provisions relating to certain vehicles used by the Department of Corrections. (BDR 43-156)',
   stage_goal: null,
   bill_level: 'state',
   target_level: 'state',
@@ -238,5 +238,38 @@ describe('the boundary on elaboration: connecting sentences pass, invented speci
     drafts = [reply(withStat)];
     const { json } = await run(campaign(), { personalWhy: `${said}. my father has worked there for 20 years` });
     expect(json.body).toContain('20 years');
+  });
+});
+
+describe('non-answers are not the supporter\'s words', () => {
+  it('removes declines and "just write it" before drafting and tells the model there is no story', async () => {
+    drafts = [reply(BAD_LETTER)];
+    await run(campaign(), {
+      personalWhy: 'just write it. I would rather not say',
+      interview: [
+        { role: 'assistant', content: 'What brings you to this?' },
+        { role: 'user', content: 'just write it' },
+        { role: 'assistant', content: 'Anything personal?' },
+        { role: 'user', content: "I'd rather not say" },
+      ],
+    });
+    const first = calls.find((c) => c.feature === 'core-message')!;
+    expect(first.user).not.toContain('just write it');
+    expect(first.user).not.toMatch(/rather not say/i);
+    expect(first.user).toContain('did not share a personal story');
+    expect(first.system).toContain('invent no story for them');
+  });
+  it('keeps real answers next to a decline', async () => {
+    drafts = [reply(BAD_LETTER)];
+    await run(campaign(), {
+      personalWhy: 'my father works at the department of corrections. skip',
+      interview: [
+        { role: 'user', content: 'my father works at the department of corrections.' },
+        { role: 'user', content: 'skip' },
+      ],
+    });
+    const first = calls.find((c) => c.feature === 'core-message')!;
+    expect(first.user).toContain('my father works at the department of corrections');
+    expect(first.user).not.toMatch(/Constituent: skip/);
   });
 });

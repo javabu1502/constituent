@@ -6,6 +6,8 @@ import { callClaude, deDash, extractJSON } from '@/lib/claude';
 import { sanitizeAiJurisdiction, getJurisdiction, jurisdictionSource } from '@/lib/issue-jurisdiction';
 import { validateCampaignAsk } from '@/lib/envelope';
 import { detectLanguage, translateToEnglish, type SupportedLanguage } from '@/lib/language';
+import { cleanBillTitle, answerTurns, letterProblems, stripLetterProblems, stripCadence, restoreSupporterFigures, type LetterContext } from '@/lib/letter-fidelity';
+import { classifyAnswer } from '@/lib/answer-kind';
 import { parseTalkingPoints, effectiveCoverage, missingPoints, appendMissingPoints, type PointJudge } from '@/lib/talking-points';
 import {
   askAddressesOfficial,
@@ -95,13 +97,22 @@ export async function draftCoreMessage(data: CoreInput, campaign: CoreCampaign |
   // Spanish appended by the envelope, plus a Spanish reading copy of the
   // English core so they can review what goes out in their name. The
   // pipeline and every gate below stay English.
-  const inWhy = data.personalWhy?.trim() || '';
   const inIssue = data.issue?.trim() || '';
   const inGoal = data.ask?.trim() || '';
   // The interview transcript, when there was one. Guide lines are OUR
   // questions and are never facts about the constituent; an unanswered
   // question is not information.
-  const interview = (data.interview ?? []).filter((m) => m.content.trim());
+  // Only answers are their words. A decline ("skip", "I'd rather not say") or
+  // "just write it" is not a fact about them, so it is removed here and the
+  // letter never has to account for it. With nothing usable left the letter
+  // is written from the organization's points and the ask alone.
+  const allTurns = (data.interview ?? []).filter((m) => m.content.trim());
+  const interview = answerTurns(allTurns);
+  const declined = allTurns.filter((m) => m.role === 'user' && classifyAnswer(m.content) !== 'answer').map((m) => m.content.trim());
+  let inWhy = data.personalWhy?.trim() || '';
+  for (const d of declined) inWhy = inWhy.split(d).join(' ');
+  inWhy = inWhy.replace(/\s+/g, ' ').trim();
+  if (inWhy && classifyAnswer(inWhy) !== 'answer') inWhy = '';
   // The general contact flow's interview hands over a short version of what
   // the person said (issue, ask, personal detail) written by the guide. The
   // letter is drafted from their own turns instead, so nothing the guide
@@ -207,6 +218,7 @@ export async function draftCoreMessage(data: CoreInput, campaign: CoreCampaign |
   const points = campaign?.message_template ? parseTalkingPoints(campaign.message_template) : [];
   // Thank-you steps are not argued; forcing every talking point into a
   // thank-you put campaign strategy language in the constituent's mouth.
+  const billTitleClean = cleanBillTitle(campaign?.bill_title);
   const city = data.city?.trim().replace(/[\r\n"]+/g, ' ') || '';
   const requireAllPoints = !!campaign && effectiveCoverage(campaign) === 'all' && points.length > 0;
   const talkingPointsRule = requireAllPoints
@@ -235,9 +247,9 @@ export async function draftCoreMessage(data: CoreInput, campaign: CoreCampaign |
 - ONE issue only — the one given. Do not drift into other topics.
 ${talkingPointsRule}
 - If the constituent shared a personal story, it follows the position sentence and it is the part no other letter has. Tell it in their words and keep their meaning exactly. Quote their own phrases where they fit. Say what they said and stop: do not set a scene, do not describe a feeling they did not name, and do not add stakes they did not state. Do not add ages, incomes, jobs, family members, diagnoses, insurance status, dollar amounts, dates, distances, durations, events, outcomes, or what other people said or intended. Then connect their experience to the issue in one or two plain sentences. Connecting and explaining sentences are welcome: a letter should read as a complete short letter, not a list of fragments.
-- If the constituent shared no personal story, argue from their goal and general reasoning with real substance: why the issue matters, who is affected, what is at stake. Speak about people in general ("homeowners in wildfire zones"), never about the constituent's own town, family, work, or experiences. Do not describe local conditions or events as fact.
+${campaign ? "- If the constituent shared no personal story, build the letter from the campaign's position, its talking points, and what the bill is about as the campaign states it. Speak about people in general, never about the constituent's own town, family, work, or experiences, and invent no story for them." : "- If the constituent shared no personal story, argue from their goal and general reasoning with real substance: why the issue matters, who is affected, what is at stake. Speak about people in general, never about the constituent's own town, family, work, or experiences. Do not describe local conditions or events as fact."}
 - Never change who people are: keep every person's gender, number, relationship, and age exactly as the constituent gave them (a daughter stays a daughter; one child stays one child). Never add frequency or duration words the constituent did not say ("every day", "always", "for years", "constantly").
-- Never invent a name for a bill. Refer to a bill by the number given; use its title only if the campaign gave one. Use a bill number only when the campaign or the constituent supplied it. Never bring in a bill from memory.
+- Never invent a name for a bill. Refer to a bill by the number given and never copy its official title or any drafting number into the letter; use the title only to understand what the bill is about. Use a bill number only when the campaign or the constituent supplied it. Never bring in a bill from memory.
 - LIMITS ON ELABORATION. You may add connecting sentences that explain what the constituent said, what the organization's talking points say, and what the bill is about as its title, the campaign description or the talking points state it. You may not add invented specifics: no numbers, statistics, dollar amounts, dates, named people or places, quotes, studies, or events in the constituent's life; no personal details the constituent did not give; no claim about what the bill does beyond its title, the description and the talking points; no claim about the official's record or position.
 - Invent nothing about the constituent, and invent no statistics, studies, or figures. If the campaign talking points supply a number you may use it; otherwise argue from the constituent's experience and plain reasoning — never "studies show".
 - NEVER claim an identity, profession, or lived experience for the constituent that their own words do not state. Caring about veterans does not make them a veteran; caring about schools does not give them children. If they shared no personal stake, write as a concerned constituent about the people affected ("veterans in my community"), never in a borrowed first person ("I served", "my kids"). And never assert that specific harms or events have happened in their own community ("families here are burying their children") unless they said so — concern is theirs to feel; events are theirs to report.
@@ -288,7 +300,7 @@ Return ONLY JSON. Never explain, refuse, or add notes: {"body": "...", "subject"
 
   const user = campaign
     ? `CAMPAIGN: ${campaign.headline}
-${campaign.bill_ref ? `BILL: ${campaign.bill_ref}${campaign.bill_title ? ` — ${campaign.bill_title}` : ''}` : ''}
+${campaign.bill_ref ? `BILL: ${campaign.bill_ref}${billTitleClean ? ` (what it is about, for your understanding only: ${billTitleClean})` : ''}` : ''}
 ABOUT: ${campaign.description}
 ${campaign.message_template ? (requireAllPoints ? `CAMPAIGN TALKING POINTS (make every one):\n${points.map((pt, i) => `${i + 1}. ${pt}`).join('\n')}` : `CAMPAIGN TALKING POINTS: ${campaign.message_template}`) : ''}
 POSITION: ${position}
@@ -318,8 +330,18 @@ Draft the core message.`;
     // own material and the constituent's own words.
     const statSource = [
       campaign?.headline, campaign?.description, campaign?.message_template,
-      campaign?.bill_ref, campaign?.bill_title, userOwnWords,
+      campaign?.bill_ref, billTitleClean, userOwnWords,
     ].filter(Boolean).join(' ');
+
+    const supporterTurns = interview.filter((m) => m.role === 'user').map((m) => m.content.trim());
+    const letterCtx: LetterContext = {
+      supporter: [userOwnWords, inOwn, inWhy, ...supporterTurns, original?.text ?? ''].filter(Boolean).join(' '),
+      material: [campaign?.headline, campaign?.description, billTitleClean, campaign?.message_template].filter(Boolean).join(' '),
+      billRef: campaign?.bill_ref ?? null,
+      billTitle: billTitleClean,
+      noGoal: !campaign && !inputGoal,
+    };
+    let lettersRetried = false;
 
     const suppliedBills = new Set(billNumbers(`${statSource} ${inOwn} ${inIssue} ${inGoal}`));
 
@@ -487,6 +509,17 @@ Draft the core message.`;
           continue;
         }
       }
+      if (!lettersRetried) {
+        const problems = letterProblems(body, letterCtx);
+        if (problems.length > 0) {
+          lettersRetried = true;
+          correction = `YOUR PREVIOUS DRAFT said things nobody gave you. Remove ${problems.length === 1 ? 'this sentence' : 'these sentences'} and do not replace ${problems.length === 1 ? 'it' : 'them'} with other claims: ${problems.slice(0, 4).map((x) => `"${x.sentence}" (${x.why})`).join(' ')} Connecting sentences that explain what the constituent said, the talking points, or what the bill is about as the campaign states it are fine. Invented numbers, dates, quotes, relatives, jobs, events, claims about what the bill does beyond the campaign material, and claims about the official are not.`;
+          rejects.push(`attempt ${attempt}: ${correction.slice(0, 120)}`);
+          keepSoft(body, out);
+          body = '';
+          continue;
+        }
+      }
       // Frame checks (retry once with a pointed correction; the body itself
       // is fine, so a second miss just drops the frame field to the pools).
       const askText = String(out?.ask ?? '').trim();
@@ -527,6 +560,16 @@ Draft the core message.`;
       return NextResponse.json({ error: 'Could not draft a message. Please try again' }, { status: 502 });
     }
     if (rejects.length) console.info('[generate-core] retried:', rejects);
+    // Backstops after the retries, in order: sentences that say things nobody
+    // gave, machine-writing shapes, figures the supporter gave that were lost,
+    // and then the organization's points.
+    body = stripLetterProblems(body, letterCtx);
+    body = stripCadence(body);
+    body = restoreSupporterFigures(body, supporterTurns.length ? supporterTurns : [inOwn].filter(Boolean));
+    if (body.trim().length < 15) {
+      console.warn('[generate-core] refused: nothing left after the fidelity checks');
+      return NextResponse.json({ error: 'Could not draft a message. Please try again' }, { status: 502 });
+    }
     // The guarantee behind "every point": whatever the model did, a point that
     // is still missing is added as a plain sentence in a last paragraph, which
     // sits before the closing ask.
@@ -553,7 +596,9 @@ Draft the core message.`;
     // Campaign asks must name the bill and match the direction exactly —
     // anything off falls back to the deterministic closers.
     const ask =
-      rawAsk.length >= 10 && rawAsk.length <= 400 && !/^dear\b/i.test(rawAsk) && detectUnsourcedStats(rawAsk, statSource).length === 0 && askAddressesOfficial(rawAsk)
+      !campaign && !inputGoal
+        ? null
+        : rawAsk.length >= 10 && rawAsk.length <= 400 && !/^dear\b/i.test(rawAsk) && detectUnsourcedStats(rawAsk, statSource).length === 0 && askAddressesOfficial(rawAsk)
         ? campaign?.bill_ref
           ? validateCampaignAsk(rawAsk, campaign.bill_ref, stanceVerb, campaign.stage_goal) ? rawAsk : null
           : campaign && !campaign.is_official && askContradictsStance(rawAsk, stanceVerb)
