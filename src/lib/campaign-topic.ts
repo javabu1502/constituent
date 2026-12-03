@@ -41,7 +41,7 @@ Rules:
 - No bill number, no verb like "pass", "stop", "support" or "oppose", and no word that takes a side, such as "protecting", "attacking", "fighting", "ending" or "saving". Name the subject, not the position. The phrase must read the same whether the campaign is for it or against it.
 - Never use the words "issue", "bill" or "this".
 - The phrase will follow "when it comes to", so singular or plural both work: "rent control", "tax credits for child care", "Medicaid home care hours".
-- Keep it as short as it can be while still naming the policy. Drop a trailing word such as "funding", "policy", "system" or "program" when the phrase reads fine without it. In English, do not start with "the" unless the phrase needs it. In Spanish always keep the article ("el crédito fiscal por cuidado infantil").
+- Keep it as short as it can be while still naming the policy. Drop a trailing word such as "funding", "policy", "system" or "program" when the phrase reads fine without it. The phrase must read naturally after "when it comes to". Keep "the" where English needs it and leave it out where it does not. Good: "the child tax credit", "the Washoe County Library summer reading program", "free school breakfast", "open primaries", "rent control". In Spanish always keep the article ("el crédito fiscal por cuidado infantil").
 - Do not start with an -ing verb ("banning", "requiring"). Name the thing, not the act.
 - Capitalize proper nouns (Nevada, Reno, Medicaid, Washoe County).
 - Keep it short and general, not a full title. Leave out "for all students" style qualifiers unless they are the point.
