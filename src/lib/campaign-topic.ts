@@ -44,6 +44,7 @@ Rules:
 - Keep it as short as it can be while still naming the policy. Drop a trailing word such as "funding", "policy", "system" or "program" when the phrase reads fine without it. The phrase must read naturally after "when it comes to". Keep "the" where English needs it and leave it out where it does not. Good: "the child tax credit", "the Washoe County Library summer reading program", "free school breakfast", "open primaries", "rent control". In Spanish always keep the article ("el crédito fiscal por cuidado infantil").
 - Do not start with an -ing verb ("banning", "requiring"). Name the thing, not the act.
 - Capitalize proper nouns (Nevada, Reno, Medicaid, Washoe County).
+- A procedural or administrative title still has a subject. "Revises provisions relating to certain vehicles used by the Department of Corrections" becomes "Department of Corrections vehicles". Name what the bill is about in everyday words and drop the legal verb ("revises", "provides for", "relating to"). Return null only when no subject can be named at all.
 - Keep it short and general, not a full title. Leave out "for all students" style qualifiers unless they are the point.
 - If the campaign is a yes/no question, name what the question is about, not the question.
 - Use the campaign's language. In Spanish, with the article, the phrase follows "en cuanto a", so start with the article where one is needed ("el desayuno escolar gratuito", "los permisos de trabajo").
@@ -61,7 +62,7 @@ export function buildTopicPrompt(c: CampaignTopicInput): string {
     `Headline: ${clean(c.headline, 300)}`,
     c.parentHeadline ? `Part of a larger campaign titled: ${clean(c.parentHeadline, 300)}` : '',
     `Description: ${clean(c.description, 900)}`,
-    c.bill_title ? `Bill title: ${clean(c.bill_title, 300)}` : '',
+    c.bill_title ? `Bill title: ${clean(c.bill_title.replace(/\([^)]*\)/g, ' '), 300)}` : '',
     c.issue_area ? `Issue area: ${clean(c.issue_area, 80)}` : '',
     c.issue_subtopic ? `Subtopic: ${clean(c.issue_subtopic, 120)}` : '',
     c.ask ? `The ask: ${clean(c.ask, 300)}` : '',
@@ -140,4 +141,21 @@ export async function getCampaignTopic(c: CampaignTopicInput): Promise<string | 
   } catch {
     return null;
   }
+}
+
+export type ParentTopicInput = Omit<CampaignTopicInput, 'parentHeadline'>;
+
+/**
+ * An action's own phrase, else its parent campaign's. An action often says
+ * only "write to the committee", while the campaign above it names the
+ * policy. `get` is injectable for tests.
+ */
+export async function getCampaignTopicWithParent(
+  c: CampaignTopicInput,
+  parent: ParentTopicInput | null,
+  get: (c: CampaignTopicInput) => Promise<string | null> = getCampaignTopic,
+): Promise<string | null> {
+  const own = await get(c);
+  if (own || !parent) return own;
+  return get({ ...parent, parentHeadline: null });
 }

@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { redirect, notFound } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase';
+import { openingQuestion } from '@/lib/opening-question';
 import { CampaignForm, type CampaignEditInitial } from '@/components/campaign/CampaignForm';
 
 export const metadata: Metadata = {
@@ -60,7 +61,8 @@ export default async function EditCampaignPage({
     ).map((r) => ({ name: r.name ?? '', title: r.title ?? '', email: r.email ?? '' })),
     recipientsMode: (campaign.target_filter as { recipients_mode?: string } | null)?.recipients_mode === 'when_no_member' ? 'when_no_member' : 'always',
     talkingPointsCoverage: campaign.talking_points_coverage === 'fit' ? 'fit' : 'all',
-    storyPrompt: campaign.story_prompt ?? '',
+    storyPrompt: campaign.campaign_type === 'storytelling' ? campaign.story_prompt ?? '' : '',
+    openingQuestion: openingQuestion(campaign) ?? '',
     usageStatement: campaign.usage_statement ?? '',
     usageTags: campaign.usage_tags ?? [],
     resolvedBill: campaign.bill_ref
