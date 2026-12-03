@@ -17,6 +17,7 @@ export function query(table: string) {
       return q;
     },
     eq(col: string, val: unknown) { rows = rows.filter((r) => r[col] === val); return q; },
+    neq(col: string, val: unknown) { rows = rows.filter((r) => r[col] !== val); return q; },
     in(col: string, vals: unknown[]) { rows = rows.filter((r) => vals.includes(r[col])); return q; },
     is(col: string, val: unknown) { rows = rows.filter((r) => (val === null ? r[col] == null : r[col] === val)); return q; },
     not() { return q; },

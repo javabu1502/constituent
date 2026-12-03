@@ -41,6 +41,8 @@ const en = {
 
   // A campaign made of actions: the list of things a visitor can do
   actionsTitle: 'Ways to take part',
+  otherWaysTitle: 'Other ways to take part',
+  partOf: 'Part of',
   actionsNone: 'There is nothing to do here yet. Check back soon.',
   kindLetter: 'Write to your officials',
   kindStory: 'Share your story',
@@ -167,6 +169,8 @@ const es: CampaignPageCopy = {
   embedPowered: 'Con tecnología de My Democracy',
 
   actionsTitle: 'Formas de participar',
+  otherWaysTitle: 'Otras formas de participar',
+  partOf: 'Parte de',
   actionsNone: 'Todavía no hay nada que hacer aquí. Vuelva pronto.',
   kindLetter: 'Escriba a sus funcionarios',
   kindStory: 'Comparta su historia',
