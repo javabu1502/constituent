@@ -12,9 +12,14 @@ import { isDemoCampaign } from '@/lib/demo';
 import { DemoBanner } from '@/components/demo/DemoBanner';
 import { PrintReportButton } from '@/components/campaign/PrintReportButton';
 import { STAGE_GOAL_LABELS } from '@/lib/stages';
+import { counted, noun } from '@/lib/plural';
+import { HowWeCount } from '@/components/campaign/HowWeCount';
+import { ReportPeriodControl } from '@/components/campaign/ReportPeriodControl';
+import { createdLine, formatReportDate, formatReportDay, isAllTime, pacificDay, parsePeriod, periodLine, periodQuery } from '@/lib/report-period';
 
 interface PageProps {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<{ from?: string | string[]; to?: string | string[] }>;
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
@@ -23,6 +28,9 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const { data } = await admin.from('campaigns').select('headline').eq('slug', slug).single();
   return { title: data ? `Campaign report: ${data.headline}` : 'Campaign report', robots: { index: false } };
 }
+
+/** Shown under figures that are recorded for the whole campaign and cannot be limited to a period. */
+const WHOLE_CAMPAIGN = 'This figure is for the whole campaign. It does not change with the period.';
 
 const STAGE_LABELS: Record<string, string> = STAGE_GOAL_LABELS;
 
@@ -44,8 +52,11 @@ function Stat({ label, value, sub }: { label: string; value: string | number; su
   );
 }
 
-export default async function CampaignReportPage({ params }: PageProps) {
+export default async function CampaignReportPage({ params, searchParams }: PageProps) {
   const { slug } = await params;
+  const sp = await searchParams;
+  const period = parsePeriod(sp.from, sp.to);
+  const limited = !isAllTime(period);
 
   const admin = createAdminClient();
   const { data: storedCampaign } = await admin
@@ -70,18 +81,20 @@ export default async function CampaignReportPage({ params }: PageProps) {
     redirect(`/campaign/${slug}`);
   }
 
-  const report = await buildCampaignReport(campaign, Date.now());
+  const now = Date.now();
+  const report = await buildCampaignReport(campaign, now, period);
   const isStorytelling = campaign.campaign_type === 'storytelling';
   const accent = (campaign.brand_color as string) || '#7C3AED';
-  const started = new Date(report.campaign.startDate).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
-  const generated = new Date(report.generatedAt).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+  const growthStart = formatReportDate(report.growthStart);
+  const generated = formatReportDay(now);
+  const today = pacificDay(now);
+  const exportQuery = periodQuery(period);
+  const csvQuery = periodQuery(period, { format: 'csv' });
   const totalGrowth = report.growth.length ? report.growth[report.growth.length - 1].cumulative : 0;
   const stanceTotal = report.stance ? report.stance.support + report.stance.oppose : 0;
 
   return (
-    <div className="max-w-4xl mx-auto px-4 py-8 print:py-0 print:max-w-none">
-      {/* Print rules: drop site chrome + the toolbar, force light. */}
-      <style>{`@media print { nav, header.sticky, .no-print { display: none !important; } body { background: #fff !important; } }`}</style>
+    <div className="report-print max-w-4xl mx-auto px-4 py-8 print:py-0 print:max-w-none">
 
       {isDemo && <div className="no-print"><DemoBanner /></div>}
 
@@ -91,6 +104,8 @@ export default async function CampaignReportPage({ params }: PageProps) {
         </Link>
         <PrintReportButton />
       </div>
+
+      <ReportPeriodControl period={period} today={today} />
 
       <div className="bg-surface dark:bg-gray-800 print:bg-white rounded-xl border border-rule dark:border-gray-700 print:border-0 print:shadow-none p-8 print:p-0 space-y-8 text-gray-900 dark:text-white print:text-black">
         {/* Header */}
@@ -105,8 +120,22 @@ export default async function CampaignReportPage({ params }: PageProps) {
                 {report.campaign.direction === 'oppose' ? 'Position: opposes the bill' : 'Position: supports the bill'}
               </span>
             )}
-            Covers {started} to {generated}
           </p>
+          <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">{periodLine(period, now)}</p>
+          <p className="text-sm text-gray-500 dark:text-gray-400">{createdLine(now)}</p>
+        </div>
+
+        {/* Download links carry the period, so the file matches the page. */}
+        <div className="no-print print:hidden flex flex-wrap gap-x-4 gap-y-1 text-sm">
+          {!isStorytelling && (
+            <a href={`/api/campaigns/${slug}/messages/export${exportQuery}`} className="text-purple-600 dark:text-purple-400 hover:underline">Download letters (CSV)</a>
+          )}
+          {!isStorytelling && !campaign.is_official && (
+            <a href={`/api/campaigns/${slug}/participants${csvQuery}`} className="text-purple-600 dark:text-purple-400 hover:underline">Download people who took part (CSV)</a>
+          )}
+          {isStorytelling && (
+            <a href={`/api/campaigns/${slug}/stories/export${exportQuery}`} className="text-purple-600 dark:text-purple-400 hover:underline">Download stories (CSV)</a>
+          )}
         </div>
 
         {/* Outcome banner — judged against the campaign's goal */}
@@ -118,6 +147,8 @@ export default async function CampaignReportPage({ params }: PageProps) {
               Outcome: {OUTCOME_LABELS[report.outcome.result] ?? report.outcome.result}. {report.outcome.goalMet ? 'This matches the campaign\'s position.' : 'This does not match the campaign\'s position.'}
             </p>
             {report.outcome.note && <p className="text-sm text-gray-700 dark:text-gray-300 mt-1">{report.outcome.note}</p>}
+            <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-1">Outcomes show how each bill ended. Many things affect a bill, and this report does not measure them.</p>
+            {limited && <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-1">{WHOLE_CAMPAIGN}</p>}
           </div>
         )}
 
@@ -125,7 +156,11 @@ export default async function CampaignReportPage({ params }: PageProps) {
         <section>
           <h2 className="text-base font-semibold mb-3">Participation</h2>
           <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-            <Stat label={isStorytelling ? 'Stories shared' : 'People who took part'} value={report.reach.constituents.toLocaleString()} />
+            <Stat
+              label={isStorytelling ? 'Stories shared' : 'People who took part'}
+              value={report.reach.constituents.toLocaleString()}
+              sub={isStorytelling ? undefined : 'Each person is counted once, matched by email address or, with none, by name and place.'}
+            />
             {!isStorytelling && (
               <Stat
                 label="Letters sent"
@@ -143,9 +178,9 @@ export default async function CampaignReportPage({ params }: PageProps) {
             <Stat label={isStorytelling ? 'States stories came from' : 'States people took part from'} value={report.reach.statesReached.toLocaleString()} />
             {!isStorytelling && <Stat label="Cities people took part from" value={report.reach.citiesReached.toLocaleString()} />}
             <Stat
-              label={isStorytelling ? 'Stories shared, last 30 days' : 'People who took part, last 30 days'}
+              label={`${isStorytelling ? 'Stories shared' : 'People who took part'}, ${limited ? 'last 30 days of the period' : 'last 30 days'}`}
               value={report.reach.last30Days.toLocaleString()}
-              sub={report.reach.weekOverWeekPct !== null ? `Last 7 days: ${report.reach.weekOverWeekPct >= 0 ? '+' : ''}${report.reach.weekOverWeekPct}% compared with the 7 days before` : undefined}
+              sub={report.reach.weekOverWeekPct !== null ? `${limited ? 'Last 7 days of the period' : 'Last 7 days'}: ${report.reach.weekOverWeekPct >= 0 ? '+' : ''}${report.reach.weekOverWeekPct}% compared with the 7 days before` : undefined}
             />
           </div>
         </section>
@@ -153,15 +188,15 @@ export default async function CampaignReportPage({ params }: PageProps) {
         {/* Growth — cumulative since launch, so the trajectory reads at any volume */}
         {totalGrowth > 0 && (
           <section>
-            <h2 className="text-base font-semibold mb-3">{isStorytelling ? 'Story collection growth since launch' : 'Participation over time'}</h2>
+            <h2 className="text-base font-semibold mb-3">{isStorytelling ? (limited ? 'Story collection growth' : 'Story collection growth since launch') : 'Participation over time'}</h2>
             <div className="flex items-end gap-0.5 h-24">
               {report.growth.map((d) => (
                 <div key={d.date} className="flex-1 rounded-t" style={{ height: `${(d.cumulative / totalGrowth) * 100}%`, minHeight: d.cumulative > 0 ? 2 : 0, backgroundColor: accent, opacity: 0.85 }} title={`${d.date}: ${d.cumulative.toLocaleString()} total`} />
               ))}
             </div>
             <div className="mt-1 flex justify-between text-[11px] text-gray-400 dark:text-gray-500">
-              <span>Launch · {started}</span>
-              <span>{totalGrowth.toLocaleString()} {isStorytelling ? 'total stories' : 'people took part'}</span>
+              <span>{limited ? 'Start' : 'Launch'} · {growthStart}</span>
+              <span>{isStorytelling ? `${counted(totalGrowth, 'story', 'stories')} in total` : `${counted(totalGrowth, 'person', 'people')} took part`}</span>
             </div>
           </section>
         )}
@@ -169,7 +204,8 @@ export default async function CampaignReportPage({ params }: PageProps) {
         {/* Stance (neutral campaigns only) */}
         {report.stance && (
           <section>
-            <h2 className="text-base font-semibold mb-3">Support and oppose</h2>
+            <h2 className="text-base font-semibold mb-1">Support and oppose</h2>
+            <p className="text-[11px] text-gray-500 dark:text-gray-400 mb-3">{counted(stanceTotal, 'position')} chosen.</p>
             <div className="flex h-3 w-full overflow-hidden rounded-full">
               <div className="bg-emerald-500" style={{ width: `${Math.round((report.stance.support / stanceTotal) * 100)}%` }} />
               <div className="bg-rose-500" style={{ width: `${100 - Math.round((report.stance.support / stanceTotal) * 100)}%` }} />
@@ -178,6 +214,7 @@ export default async function CampaignReportPage({ params }: PageProps) {
               <span>Support {report.stance.support.toLocaleString()} ({Math.round((report.stance.support / stanceTotal) * 100)}%)</span>
               <span>Oppose {report.stance.oppose.toLocaleString()} ({100 - Math.round((report.stance.support / stanceTotal) * 100)}%)</span>
             </div>
+            {limited && <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-1">{WHOLE_CAMPAIGN}</p>}
           </section>
         )}
 
@@ -196,7 +233,7 @@ export default async function CampaignReportPage({ params }: PageProps) {
                     <span className="text-gray-500 dark:text-gray-400">: {s.headline}</span>
                   </span>
                   <span className="text-gray-500 dark:text-gray-400 md:shrink-0">
-                    {s.constituents.toLocaleString()} people took part · {s.messages.toLocaleString()} letters sent
+                    {counted(s.constituents, 'person', 'people')} took part · {counted(s.messages, 'letter')} sent
                   </span>
                 </div>
               ))}
@@ -219,9 +256,9 @@ export default async function CampaignReportPage({ params }: PageProps) {
                     {report.parties.other > 0 && <div className="bg-gray-400" style={{ width: `${pct(report.parties.other)}%` }} />}
                   </div>
                   <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
-                    <span>To Democratic officials: {report.parties.democratic.toLocaleString()} letters ({pct(report.parties.democratic)}%)</span>
-                    <span>To Republican officials: {report.parties.republican.toLocaleString()} letters ({pct(report.parties.republican)}%)</span>
-                    {report.parties.other > 0 && <span>To independent or other officials: {report.parties.other.toLocaleString()} letters ({pct(report.parties.other)}%)</span>}
+                    <span>To Democratic officials: {counted(report.parties.democratic, 'letter')} ({pct(report.parties.democratic)}%)</span>
+                    <span>To Republican officials: {counted(report.parties.republican, 'letter')} ({pct(report.parties.republican)}%)</span>
+                    {report.parties.other > 0 && <span>To independent or other officials: {counted(report.parties.other, 'letter')} ({pct(report.parties.other)}%)</span>}
                   </div>
                 </>
               );
@@ -250,7 +287,7 @@ export default async function CampaignReportPage({ params }: PageProps) {
         {report.insights && (
           <section>
             <h2 className="text-base font-semibold mb-1">Summary of what people wrote</h2>
-            <p className="text-[11px] text-gray-500 dark:text-gray-400 mb-3">Written by AI from a sample of {report.insights.sourceCount} {isStorytelling ? 'stories' : 'letters'}, with names removed. Theme counts are estimates. A quote appears only when the person allowed it.</p>
+            <p className="text-[11px] text-gray-500 dark:text-gray-400 mb-3">Written by AI from a sample of {report.insights.sourceCount} {isStorytelling ? noun(report.insights.sourceCount, 'story', 'stories') : noun(report.insights.sourceCount, 'letter')}, with names removed. Theme counts are estimates. A quote appears only when the person allowed it.{limited ? ' It covers the whole campaign and does not change with the period.' : ''}</p>
             <p className="text-sm text-gray-700 dark:text-gray-300 mb-3">{report.insights.summary}</p>
             <div className="space-y-2">
               {report.insights.themes.map((t, i) => {
@@ -282,7 +319,7 @@ export default async function CampaignReportPage({ params }: PageProps) {
               {report.topOfficials.map((o) => (
                 <div key={o.name} className="flex justify-between text-sm border-b border-gray-100 dark:border-gray-700 pb-1.5">
                   <span className="font-medium">{o.name}{o.party ? ` (${o.party})` : ''}</span>
-                  <span className="text-gray-500 dark:text-gray-400">{o.messages.toLocaleString()} letters addressed</span>
+                  <span className="text-gray-500 dark:text-gray-400">{counted(o.messages, 'letter')} addressed</span>
                 </div>
               ))}
             </div>
@@ -296,7 +333,7 @@ export default async function CampaignReportPage({ params }: PageProps) {
             <div className="flex flex-wrap gap-2">
               {report.topStates.map((s) => (
                 <span key={s.state} className="text-sm px-2.5 py-1 rounded-full border border-rule dark:border-gray-700">
-                  {s.state} · {s.count.toLocaleString()} {isStorytelling ? (s.count === 1 ? 'story' : 'stories') : (s.count === 1 ? 'person' : 'people')}
+                  {s.state} · {isStorytelling ? counted(s.count, 'story', 'stories') : counted(s.count, 'person', 'people')}
                 </span>
               ))}
             </div>
@@ -313,16 +350,20 @@ export default async function CampaignReportPage({ params }: PageProps) {
                   {deliveryMethodLabel(d.method)} · {d.count.toLocaleString()}
                 </span>
               ))}
-              {report.intents && (
-                <>
-                  <span className="text-sm px-2.5 py-1 rounded-full border border-rule dark:border-gray-700">
-                    Asked for a vote or action · {report.intents.persuade.toLocaleString()}
-                  </span>
-                  <span className="text-sm px-2.5 py-1 rounded-full border border-rule dark:border-gray-700">
-                    Thanked the official · {report.intents.thank.toLocaleString()}
-                  </span>
-                </>
-              )}
+            </div>
+          </section>
+        )}
+
+        {report.intents && (
+          <section>
+            <h2 className="text-base font-semibold mb-3">What the letters asked for</h2>
+            <div className="flex flex-wrap gap-2">
+              <span className="text-sm px-2.5 py-1 rounded-full border border-rule dark:border-gray-700">
+                Asked for a vote or action · {report.intents.persuade.toLocaleString()}
+              </span>
+              <span className="text-sm px-2.5 py-1 rounded-full border border-rule dark:border-gray-700">
+                Thanked the official · {report.intents.thank.toLocaleString()}
+              </span>
             </div>
           </section>
         )}
@@ -331,11 +372,12 @@ export default async function CampaignReportPage({ params }: PageProps) {
         {report.orgEffort && (
           <section>
             <h2 className="text-base font-semibold mb-3">Your organization&apos;s own work</h2>
+            {limited && <p className="text-[11px] text-gray-500 dark:text-gray-400 -mt-2 mb-3">{WHOLE_CAMPAIGN}</p>}
             <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
               <Stat
                 label="Meetings and conversations recorded"
                 value={report.orgEffort.meetings.toLocaleString()}
-                sub={report.orgEffort.hours > 0 ? `${report.orgEffort.hours.toLocaleString()} hours recorded` : 'meetings and conversations logged'}
+                sub={report.orgEffort.hours > 0 ? `${counted(report.orgEffort.hours, 'hour')} recorded` : 'meetings and conversations logged'}
               />
               {report.orgEffort.whip && (
                 <>
@@ -358,7 +400,9 @@ export default async function CampaignReportPage({ params }: PageProps) {
         {/* Coalition — who else was in the fight */}
         {report.coalition && (
           <section>
-            <h2 className="text-base font-semibold mb-3">Other organizations and where they stand</h2>
+            <h2 className="text-base font-semibold mb-1">Other organizations and where they stand</h2>
+            <p className="text-[11px] text-gray-500 dark:text-gray-400 mb-3">Recorded by {report.campaign.orgName || 'the organization'}.</p>
+            {limited && <p className="text-[11px] text-gray-500 dark:text-gray-400 -mt-2 mb-3">{WHOLE_CAMPAIGN}</p>}
             <div className="grid md:grid-cols-2 gap-4">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wide text-emerald-600 dark:text-emerald-400 mb-2">
@@ -390,6 +434,7 @@ export default async function CampaignReportPage({ params }: PageProps) {
         {report.social && (
           <section>
             <h2 className="text-base font-semibold mb-3">Social media</h2>
+            {limited && <p className="text-[11px] text-gray-500 dark:text-gray-400 -mt-2 mb-3">{WHOLE_CAMPAIGN}</p>}
             <p className="text-sm text-gray-700 dark:text-gray-300">
               My Democracy posted about this campaign {report.social.posts.toLocaleString()} {report.social.posts === 1 ? 'time' : 'times'}. Those posts received{' '}
               {report.social.likes.toLocaleString()} likes, {report.social.reposts.toLocaleString()} reposts and {report.social.replies.toLocaleString()}{' '}
@@ -397,6 +442,8 @@ export default async function CampaignReportPage({ params }: PageProps) {
             </p>
           </section>
         )}
+
+        <HowWeCount limited={limited} stories={isStorytelling} />
 
         <p className="text-[11px] text-gray-400 dark:text-gray-500 border-t border-rule dark:border-gray-700 pt-4">
           Generated by My Democracy on {generated}. Counts come from My Democracy&apos;s records. Positions, meetings and partner organizations were recorded by {report.campaign.orgName || 'the organization'}.{report.insights ? ' The summary was written by AI.' : ''}

@@ -12,6 +12,8 @@ import { Button } from '@/components/ui/Button';
 import { formatPhone, salutationTitle } from '@/lib/utils';
 import { buildEnvelope } from '@/lib/envelope';
 import { participateCopy, type ParticipateCopy } from '@/lib/copy/participate';
+import { extraCopy, type ExtraStrings } from '@/lib/copy/participate-extra';
+import { campaignPageCopy } from '@/lib/copy/campaign-page';
 import { MicButton } from '@/components/chat/MicButton';
 import { CAMPAIGN_GUIDE_HANDOFF } from '@/lib/campaign-interview-prompt';
 import { cleanChatText } from '@/lib/interview-handoff';
@@ -39,75 +41,6 @@ type Stance = 'support' | 'oppose' | 'undecided';
  * else (WebKit URL/pattern DOMExceptions, network noise) stays in the
  * console and the user sees actionable guidance instead. */
 class FriendlyError extends Error {}
-
-/** Copy this component needs that the shared participate copy does not carry
- * yet. Same flat register, both languages. */
-const extraCopy = {
-  en: {
-    checking: CWC_COPY.checking,
-    checkingHelp: 'One moment while we check how this office accepts letters.',
-    heldButton: 'Not delivered yet. Being checked.',
-    openedBefore: 'Opened. Now send it from your email.',
-    openedEarlier: 'Opened earlier. Send it from your email.',
-    sendAgain: 'Open it again',
-    lockedNote: CWC_COPY.lockedNote,
-    streetWarning: CWC_COPY.streetWarning,
-    editAddress: 'Edit my address',
-    useAnyway: 'Use this address anyway',
-    unresolved: CWC_COPY.unresolvedAddress,
-    unresolvedHelp: 'Until we can find your address, your letters to Congress open in your email and you send them yourself.',
-    changeAddress: 'Re-enter my address',
-    zipFormat: 'Please enter your 5-digit ZIP code. ZIP+4 is welcome.',
-    draftFallback: 'We started your letter from your own words instead. Edit anything before you continue.',
-    addressUnmatched: 'We could not find that street address, so we could not find your officials. Check the street number and spelling, then try again.',
-    unresolvedStateLevel: 'We could not find this street address, so we cannot tell who represents you in your state. Check the street number and spelling. Use the street where you live.',
-    lookupFailed: 'We could not look up your officials just now. Try again in a minute.',
-    rosterFailed: 'We could not load the list of officials for this issue. Try again in a minute.',
-    noOfficialsForIssue: 'We found no officials for this issue at your address.',
-    lookupFailedCheck: 'We could not look up your officials. Check your street, city and ZIP code and try again.',
-    notOnTitle: (n: string) => `Your officials are not on ${n}`,
-    notOnBody: (n: string) => `Right now only the members of ${n} are deciding this, and they hear only from people they represent.`,
-    broaderLink: 'Write to your own officials about this',
-    wrongStateTitle: (s: string) => `This one is for people who live in ${s}`,
-    wrongStateBody: (s: string) => `It is about a bill in the ${s} legislature. Only ${s} legislators vote on it. You can pass it to someone in ${s}, or find an issue your own officials are deciding.`,
-    pollFootnote: (n: number) => `${n.toLocaleString()} ${n !== 1 ? 'people have' : 'person has'} answered. This is not a scientific survey.`,
-    shareStance: (h: string) => `I just wrote to my officials about "${h}". You can too:`,
-    sharePrompt: 'Share your position. Your name and letter are not shared.',
-    wrongStateShare: (s: string, h: string) => `${s} friends: your legislators are deciding "${h}". You can write to them here.`,
-  },
-  es: {
-    checking: 'Verificando las opciones de envío',
-    checkingHelp: 'Un momento mientras verificamos cómo esta oficina acepta cartas.',
-    heldButton: 'Aún no entregada. En revisión.',
-    openedBefore: 'Abierto. Ahora envíelo desde su correo.',
-    openedEarlier: 'Abierto antes. Envíelo desde su correo.',
-    sendAgain: 'Abrirla de nuevo',
-    lockedNote: 'Enviado. Los cambios aquí ya no modifican lo que recibe la oficina.',
-    streetWarning: 'Esta dirección parece una residencia estudiantil, un edificio de campus, un apartado postal, o no tiene número de casa. Las oficinas del Congreso solo aceptan cartas que traen un domicilio. Escriba la calle donde vive si puede.',
-    editAddress: 'Editar mi dirección',
-    useAnyway: 'Usar esta dirección de todos modos',
-    unresolved: 'No pudimos encontrar esta dirección. Las oficinas del Congreso solo aceptan cartas que traen un domicilio. Si usa una residencia estudiantil o un apartado postal, escriba la calle donde vive.',
-    unresolvedHelp: 'Hasta que podamos encontrar su dirección, sus cartas al Congreso se abren en su correo y usted las envía.',
-    changeAddress: 'Volver a escribir mi dirección',
-    zipFormat: 'Escriba su código postal de 5 dígitos. ZIP+4 también sirve.',
-    draftFallback: 'Iniciamos su carta con sus propias palabras. Edite lo que quiera antes de continuar.',
-    addressUnmatched: 'No pudimos encontrar esa dirección, así que no pudimos encontrar a sus funcionarios. Revise el número y la ortografía de la calle, y vuelva a intentarlo.',
-    unresolvedStateLevel: 'No pudimos encontrar esta dirección, así que no sabemos quién le representa en su estado. Revise el número y la ortografía de la calle. Use la calle donde vive.',
-    lookupFailed: 'No pudimos buscar a sus funcionarios en este momento. Inténtelo de nuevo en un minuto.',
-    rosterFailed: 'No pudimos cargar la lista de funcionarios para este tema. Inténtelo de nuevo en un minuto.',
-    noOfficialsForIssue: 'No encontramos funcionarios para este tema en su dirección.',
-    lookupFailedCheck: 'No pudimos buscar a sus funcionarios. Revise su calle, ciudad y código postal, e inténtelo de nuevo.',
-    notOnTitle: (n: string) => `Sus funcionarios no están en ${n}`,
-    notOnBody: (n: string) => `Por ahora solo los miembros de ${n} deciden esto, y solo escuchan a las personas que representan.`,
-    broaderLink: 'Escriba a sus propios funcionarios sobre esto',
-    wrongStateTitle: (s: string) => `Este tema es para personas que viven en ${s}`,
-    wrongStateBody: (s: string) => `Trata de un proyecto de ley en la legislatura de ${s}. Solo los legisladores de ${s} votan sobre él. Puede compartirlo con alguien en ${s}, o buscar un tema que decidan sus propios funcionarios.`,
-    pollFootnote: (n: number) => `${n.toLocaleString()} ${n !== 1 ? 'personas han respondido' : 'persona ha respondido'}. No es una encuesta científica.`,
-    shareStance: (h: string) => `Acabo de escribir a mis funcionarios sobre "${h}". Usted también puede:`,
-    sharePrompt: 'Comparta su posición. Su nombre y su carta no se comparten.',
-    wrongStateShare: (s: string, h: string) => `Amigos de ${s}: sus legisladores están decidiendo "${h}". Puede escribirles aquí.`,
-  },
-} as const;
 
 /** The constituent's own words as a starter core when the AI writer is
  * unavailable. The envelope adds the greeting, the ask, and the closing;
@@ -211,6 +144,7 @@ export function CampaignParticipate({
   const t = participateCopy(campaign.language);
   const lang: 'en' | 'es' = campaign.language === 'es' ? 'es' : 'en';
   const x = extraCopy[lang];
+  const pg = campaignPageCopy(lang);
   const [step, setStep] = useState<Step>(isOfficial ? 'stance' : 'compose');
   // Message-first: the constituent's approved core message, drafted before we
   // know who their officials are.
@@ -934,7 +868,7 @@ export function CampaignParticipate({
     const map = new Map<string, DeliveryInfo>();
     for (const official of officials) {
       try {
-        map.set(official.id, determineDeliveryMethod(official, 'email'));
+        map.set(official.id, determineDeliveryMethod(official, 'email', undefined, lang));
       } catch (err) {
         console.error('[participate] delivery method failed for', official.name, err);
       }
@@ -1514,7 +1448,7 @@ export function CampaignParticipate({
             never got it, so people retyped a street, a city, a state and a
             ZIP by hand to find their own officials. Falls back to those same
             four fields on its own if Maps does not load. */}
-        <AddressAutocomplete initialAddress={initialAddressForPicker} label={t.streetAddress} onAddressChange={handleAddressChange} />
+        <AddressAutocomplete initialAddress={initialAddressForPicker} label={t.streetAddress} onAddressChange={handleAddressChange} lang={lang} />
 
 
 
@@ -1613,13 +1547,13 @@ export function CampaignParticipate({
           </Link>
         )}
         <div className="mb-6 text-left">
-          <SocialShare url={shareUrl} text={`"${campaign.headline}" is in front of ${noTargetName} right now. If your rep is on the committee, they need to hear from you.`} />
+          <SocialShare url={shareUrl} text={pg.noTargetShare(campaign.headline, noTargetName)} lang={lang} />
         </div>
         <button
           onClick={() => setStep('form')}
           className="text-sm text-purple-600 dark:text-purple-400 hover:underline"
         >
-          &larr; Try a different address
+          &larr; {pg.tryDifferentAddress}
         </button>
       </div>
     );
@@ -1653,14 +1587,14 @@ export function CampaignParticipate({
             href="/issues"
             className="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white text-sm font-medium rounded-lg transition-colors"
           >
-            Find an issue for your state
+            {pg.findIssueForState}
           </Link>
         </div>
         <div className="mb-6 text-left">
-          <SocialShare url={shareUrl} text={x.wrongStateShare(stateName, campaign.headline)} />
+          <SocialShare url={shareUrl} text={x.wrongStateShare(stateName, campaign.headline)} lang={lang} />
         </div>
         <button onClick={() => setStep('form')} className="text-sm text-purple-600 dark:text-purple-400 hover:underline">
-          &larr; I entered the wrong address
+          &larr; {pg.wrongAddress}
         </button>
       </div>
     );
@@ -1738,6 +1672,7 @@ export function CampaignParticipate({
               key={official.id}
               onCardState={(cardState) => reportCardState(official.id, cardState)}
               ui={t}
+              lang={lang}
               official={official}
               message={msg}
               deliveryInfo={deliveryInfo}
@@ -1905,7 +1840,7 @@ export function CampaignParticipate({
         );
       })()}
 
-      {done.anyActed && <SupportNudge />}
+      {done.anyActed && <SupportNudge lang={lang} />}
 
       {done.anyActed && collectEmail && (
         <ReturnLine
@@ -1930,6 +1865,7 @@ export function CampaignParticipate({
           text={x.shareStance(campaign.headline)}
           title={campaign.headline}
           prompt={x.sharePrompt}
+          lang={lang}
           appendUtmSource
         />
       </div>}
@@ -1961,6 +1897,7 @@ function OfficialSendCard({
   onCardState,
   ui,
   extra,
+  lang,
 }: {
   official: Official;
   /** Told the card's state after each send click, so the review step can
@@ -1968,9 +1905,11 @@ function OfficialSendCard({
   onCardState?: (state: CwcButtonState) => void;
   /** Copy in the campaign's language. */
   ui: ParticipateCopy;
+  /** The campaign's language, for the shared pieces that take one. */
+  lang: 'en' | 'es';
   /** Copy this component needs that the shared participate copy lacks.
    *  Widened to string so either language's object fits. */
-  extra: { [K in keyof (typeof extraCopy)['en'] as (typeof extraCopy)['en'][K] extends string ? K : never]: string };
+  extra: ExtraStrings;
   message: OfficialMessage;
   deliveryInfo: DeliveryInfo;
   mailtoLink: string | null;
@@ -2112,7 +2051,7 @@ function OfficialSendCard({
                 setCwcState('sending');
                 setCwcNote(copy.sending);
                 const outcome = await onSend(submitStatus);
-                const d = describeCwcOutcome(outcome ?? undefined);
+                const d = describeCwcOutcome(outcome ?? undefined, lang);
                 setCwcState(d.state);
                 setCwcNote(noteFor(d.state, d.note));
               }}
@@ -2214,6 +2153,7 @@ function OfficialSendCard({
             defaultChecked={adoptionAsk.defaultChecked}
             onCheckedChange={setSignChecked}
             signed={signed}
+            lang={lang}
           />
         )}
 

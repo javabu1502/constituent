@@ -11,6 +11,7 @@
  */
 
 import type { Official } from '@/lib/types';
+import { sendNotes } from '@/lib/copy/send-notes';
 
 /**
  * Delivery method types in priority order
@@ -74,8 +75,10 @@ export function generateMailtoLink(
 export function determineDeliveryMethod(
   official: Official,
   contactMethod: 'email' | 'phone',
-  captchaBlockedBioguideIds?: Set<string>
+  captchaBlockedBioguideIds?: Set<string>,
+  lang?: string | null
 ): DeliveryInfo {
+  const n = sendNotes(lang);
   const captchaBlocked = captchaBlockedBioguideIds?.has(official.id) || false;
 
   // Phone method
@@ -103,7 +106,7 @@ export function determineDeliveryMethod(
     // Federal only: state/local officials' published emails usually reach
     // the official directly, so no explanation is needed there.
     const stafferNote = official.stafferFirstName && official.level === 'federal'
-      ? `Members of Congress don't publish direct email addresses. Their staff receive constituent messages, log each one, and report the tallies to the member. Your message goes to ${official.stafferFirstName} so it is counted.`
+      ? n.stafferNote(official.stafferFirstName)
       : null;
     return {
       method: 'staffer_email',
@@ -118,7 +121,7 @@ export function determineDeliveryMethod(
       stafferName: official.stafferFirstName || null,
       captchaBlocked,
       note: captchaBlocked
-        ? 'Automated form delivery unavailable. Using email instead'
+        ? n.captchaEmail
         : stafferNote,
     };
   }
@@ -136,8 +139,8 @@ export function determineDeliveryMethod(
       stafferName: null,
       captchaBlocked,
       note: captchaBlocked
-        ? 'Automated form delivery unavailable. Please fill it in manually'
-        : official.contactFormNote || 'Copy your message and paste into the contact form',
+        ? n.captchaForm
+        : official.contactFormNote || n.copyIntoForm,
     };
   }
 
@@ -156,7 +159,7 @@ export function determineDeliveryMethod(
       websiteUrl: official.website,
       stafferName: null,
       captchaBlocked,
-      note: 'Look for a contact form on the website',
+      note: n.lookForForm,
     };
   }
 
@@ -171,7 +174,7 @@ export function determineDeliveryMethod(
     websiteUrl: null,
     stafferName: null,
     captchaBlocked: false,
-    note: 'No email or contact form available for this official',
+    note: n.noMethod,
   };
 }
 
@@ -181,14 +184,15 @@ export function determineDeliveryMethod(
 export function getDeliveryInfoForOfficials(
   officials: Official[],
   contactMethod: 'email' | 'phone',
-  captchaBlockedBioguideIds?: Set<string>
+  captchaBlockedBioguideIds?: Set<string>,
+  lang?: string | null
 ): Map<string, DeliveryInfo> {
   const result = new Map<string, DeliveryInfo>();
 
   for (const official of officials) {
     result.set(
       official.id,
-      determineDeliveryMethod(official, contactMethod, captchaBlockedBioguideIds)
+      determineDeliveryMethod(official, contactMethod, captchaBlockedBioguideIds, lang)
     );
   }
 

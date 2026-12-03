@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { campaignPageCopy } from '@/lib/copy/campaign-page';
 
 interface SocialShareProps {
   /** Absolute URL to share. */
@@ -13,6 +14,8 @@ interface SocialShareProps {
   title?: string;
   /** Heading above the buttons. */
   prompt?: string;
+  /** The language of the page around it. Omitted, English. */
+  lang?: string | null;
 }
 
 /**
@@ -21,7 +24,8 @@ interface SocialShareProps {
  * on mobile. Shares always link to the campaign or share page — never to
  * anyone's personal content.
  */
-export function SocialShare({ url, text, title, prompt = 'Spread the word', appendUtmSource = false }: SocialShareProps) {
+export function SocialShare({ url, text, title, prompt, appendUtmSource = false, lang }: SocialShareProps) {
+  const c = campaignPageCopy(lang);
   const urlFor = (platform: string) =>
     appendUtmSource ? `${url}${url.includes('?') ? '&' : '?'}utm_source=${platform}` : url;
   const [copied, setCopied] = useState(false);
@@ -51,7 +55,7 @@ export function SocialShare({ url, text, title, prompt = 'Spread the word', appe
 
   return (
     <div>
-      <p className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-3 text-center">{prompt}</p>
+      <p className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-3 text-center">{prompt ?? c.sharePromptDefault}</p>
       <div className="grid grid-cols-3 gap-2">
         <a
           href={`https://x.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(urlFor('x'))}`}
@@ -104,7 +108,7 @@ export function SocialShare({ url, text, title, prompt = 'Spread the word', appe
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
           </svg>
-          Email
+          {c.shareEmail}
         </a>
         <button onClick={copyLink} className={buttonClass}>
           {copied ? (
@@ -116,7 +120,7 @@ export function SocialShare({ url, text, title, prompt = 'Spread the word', appe
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
             </svg>
           )}
-          {copied ? 'Copied' : 'Copy link'}
+          {copied ? c.shareCopied : c.shareCopyLink}
         </button>
       </div>
       {typeof navigator !== 'undefined' && 'share' in navigator && (
@@ -124,7 +128,7 @@ export function SocialShare({ url, text, title, prompt = 'Spread the word', appe
           onClick={nativeShare}
           className="mt-2 w-full py-2.5 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-sm font-medium transition-colors"
         >
-          Share…
+          {c.shareNative}
         </button>
       )}
     </div>

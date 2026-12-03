@@ -147,3 +147,100 @@ body {
 .focus-ring {
   @apply focus:outline-none focus:ring-2 focus:ring-purple-600 focus:ring-offset-2;
 }
+
+/*
+ * Printing a report (Campaign report, All-campaign report).
+ *
+ * Print only: nothing here changes the screen. These rules sit outside every
+ * layer, so they win over the utility classes without needing !important,
+ * including the dark-mode variants. A browser can print with the person's dark
+ * colour scheme still applied, which is how the numbers and chart labels came
+ * out white on white. The report is forced to light colours, and the colours
+ * that carry meaning (the party bar, the support and oppose bar, the growth
+ * bars, the outcome banner and pills) are printed even when "Background
+ * graphics" is off.
+ */
+@media print {
+  @page {
+    margin: 14mm 12mm;
+  }
+
+  /* Site chrome: header, footer with the Donate ask, chat button and panel,
+     any fixed toast or banner, and everything marked as screen-only. */
+  body:has(.report-print) > header,
+  body:has(.report-print) > footer,
+  body:has(.report-print) .fixed,
+  body:has(.report-print) .no-print,
+  .report-print button,
+  .report-print select,
+  .report-print input {
+    display: none !important;
+  }
+
+  body:has(.report-print) {
+    background: #fff !important;
+    padding-bottom: 0;
+    min-height: 0;
+  }
+
+  .report-print {
+    color-scheme: light;
+    background: #fff;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .report-print * {
+    color: #1a1a18;
+    border-color: #c9c3b5;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .report-print [class*="text-gray-"] {
+    color: #4a4a45;
+  }
+  /* Meaning carried by colour keeps its colour, in light tones. */
+  .report-print [class*="bg-emerald-50"],
+  .report-print [class*="bg-emerald-100"] { background-color: #d1fae5; }
+  .report-print [class*="bg-rose-100"] { background-color: #ffe4e6; }
+  .report-print [class*="bg-gray-50"],
+  .report-print [class*="bg-gray-100"] { background-color: #edeae1; }
+  .report-print [class*="border-emerald-300"] { border-color: #6ee7b7; }
+  .report-print [class*="text-emerald-7"] { color: #065f46; }
+  .report-print [class*="text-rose-7"] { color: #9f1239; }
+  .report-print [class*="text-emerald-6"] { color: #047857; }
+  .report-print [class*="text-rose-6"] { color: #be123c; }
+
+  /* The printed page is narrower than the breakpoint the layout waits for,
+     so ask for the wide layout directly. */
+  .report-print .md\:grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .report-print .md\:grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .report-print .md\:grid-cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .report-print .md\:flex-row { flex-direction: row; }
+  .report-print .md\:justify-between { justify-content: space-between; }
+  .report-print .md\:items-center { align-items: center; }
+  .report-print .md\:shrink-0 { flex-shrink: 0; }
+
+  /* Page breaks: a heading stays with what follows it, and no card, row or
+     list item splits across two pages. */
+  .report-print h1,
+  .report-print h2 {
+    break-after: avoid;
+  }
+  .report-print h2 + p,
+  .report-print h2 + div {
+    break-before: avoid;
+  }
+  /* A heading and its one-line note stay with the list under them. */
+  .report-print h2 + p {
+    break-after: avoid;
+  }
+  .report-print section div,
+  .report-print dl > div,
+  .report-print p {
+    break-inside: avoid;
+  }
+  .report-print p {
+    orphans: 3;
+    widows: 3;
+  }
+}
