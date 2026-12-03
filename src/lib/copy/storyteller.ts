@@ -17,7 +17,7 @@ const en = {
   startMyStory: 'Start my story',
 
   // Guide greeting
-  greetingLead: 'Hi. I’m here to help you put your experience into words. There is no rush, and you can skip anything.',
+  greetingLead: 'Hi. I’m here to help you put your experience into words. Nothing is shared until you read the final story and agree to it. There is no rush, and you can skip anything.',
   toStart: 'To start:',
   toStartDefault: (headline: string) => `what’s your experience with ${headline}, or what happened?`,
 
@@ -144,7 +144,7 @@ const es: StorytellerCopy = {
   nothingSharedUntil: 'Nada se comparte hasta que revise el borrador, elija cómo se le acredita y pulse Enviar.',
   startMyStory: 'Empezar mi historia',
 
-  greetingLead: 'Hola. Estoy aquí para ayudarle a poner su experiencia en palabras. No hay prisa, y puede saltarse lo que quiera.',
+  greetingLead: 'Hola. Estoy aquí para ayudarle a poner su experiencia en palabras. Nada se comparte hasta que usted lea la historia final y esté de acuerdo. No hay prisa, y puede saltarse lo que quiera.',
   toStart: 'Para empezar:',
   toStartDefault: (headline: string) => `¿cuál es su experiencia con ${headline}, o qué pasó?`,
 
@@ -267,6 +267,10 @@ export const RATHER_NOT_SAY_INPUTS: readonly string[] = [en.ratherNotSayInput, e
 export function isRatherNotSay(text: string): boolean {
   return RATHER_NOT_SAY_INPUTS.includes(text.trim());
 }
+
+/** The fewest of the storyteller's own words a draft can be built from, once
+ *  the guide has handed off. The button and the compose route share it. */
+export const STORY_MIN_TELLER_WORDS = 15;
 
 /** Words the storyteller actually wrote: every user turn except the
  *  "Rather not say" button text. */

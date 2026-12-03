@@ -19,9 +19,48 @@ interface Message {
 export function callClaudeStreamFast(
   systemPrompt: string,
   messages: Message[],
-  maxTokens = 800
+  maxTokens = 800,
+  /** Text the reply is made to begin with. It is sent to the model as the
+   *  start of its own turn and emitted first, so the caller's stream is the
+   *  whole reply. Used to force a structured reply on a turn that must be one. */
+  prefill?: string,
 ): ReadableStream<Uint8Array> {
-  return callClaudeStreamWithModel(systemPrompt, messages, maxTokens, 'claude-haiku-4-5-20251001');
+  return callClaudeStreamWithModel(systemPrompt, messages, maxTokens, 'claude-haiku-4-5-20251001', prefill);
+}
+
+/**
+ * Reads a short reply to the end, then emits what `fn` makes of it. For the
+ * rare reply that has to be checked before the person sees any of it.
+ */
+export function mapWholeStream(source: ReadableStream<Uint8Array>, fn: (text: string) => string): ReadableStream<Uint8Array> {
+  return new ReadableStream({
+    async start(controller) {
+      try {
+        const reader = source.getReader();
+        const decoder = new TextDecoder();
+        let text = '';
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          text += decoder.decode(value, { stream: true });
+        }
+        controller.enqueue(new TextEncoder().encode(fn(text)));
+        controller.close();
+      } catch (err) {
+        controller.error(err);
+      }
+    },
+  });
+}
+
+/** A stream that carries one fixed piece of text, for replies that need no model. */
+export function fixedTextStream(text: string): ReadableStream<Uint8Array> {
+  return new ReadableStream({
+    start(controller) {
+      controller.enqueue(new TextEncoder().encode(text));
+      controller.close();
+    },
+  });
 }
 
 export function callClaudeStream(
@@ -152,10 +191,15 @@ function callClaudeStreamWithModel(
   messages: Message[],
   maxTokens: number,
   model: string,
+  prefill?: string,
 ): ReadableStream<Uint8Array> {
   const { ANTHROPIC_API_KEY } = env();
 
   const encoder = new TextEncoder();
+  // A prefill may not end in whitespace, so any trailing space is held back
+  // from the model and still emitted to the caller.
+  const seed = prefill?.trimEnd();
+  const sent: Message[] = seed ? [...messages, { role: 'assistant', content: seed }] : messages;
 
   return new ReadableStream({
     async start(controller) {
@@ -171,7 +215,7 @@ function callClaudeStreamWithModel(
             model,
             max_tokens: maxTokens,
             system: systemPrompt,
-            messages,
+            messages: sent,
             stream: true,
           }),
         });
@@ -182,6 +226,7 @@ function callClaudeStreamWithModel(
           controller.error(new Error(`Claude API error ${response.status}`));
           return;
         }
+        if (seed) controller.enqueue(encoder.encode(seed));
 
         const reader = response.body?.getReader();
         if (!reader) {

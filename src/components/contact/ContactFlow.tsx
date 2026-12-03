@@ -14,6 +14,8 @@ import { SupportNudge } from '@/components/ui/SupportNudge';
 import { ShareActions } from './ShareActions';
 import { useAutoSave, type SavedDraft } from '@/hooks/useAutoSave';
 import { trackEvent } from '@/lib/analytics';
+import { participateCopy } from '@/lib/copy/participate';
+import { summarizeDone, doneHeadline } from '@/lib/send-flow';
 
 // Per-official message
 export interface OfficialMessage {
@@ -38,6 +40,13 @@ export interface ContactState {
   selectedReps: Official[];
   contactMethod: 'email' | 'phone';
   tone: 'professional' | 'personal' | 'passionate';
+  /** True once the person picked a tone themselves. The interview's suggested
+   *  tone then no longer applies. */
+  toneChosen: boolean;
+  /** The guided interview as it happened, when the message came from one.
+   *  Drafting reads the person's own turns from it. Cleared when the issue,
+   *  the ask or the story is edited by hand, since it no longer matches. */
+  interviewTranscript: { role: 'user' | 'assistant'; content: string }[] | null;
   // Topic form fields
   userName: string;
   // CWC-valid title (Mr./Mrs./Miss/Ms./Dr.), only collected when CWC
@@ -81,6 +90,8 @@ type ContactAction =
   | { type: 'SELECT_ALL_REPS' }
   | { type: 'SET_CONTACT_METHOD'; payload: 'email' | 'phone' }
   | { type: 'SET_TONE'; payload: 'professional' | 'personal' | 'passionate' }
+  | { type: 'SUGGEST_TONE'; payload: 'professional' | 'personal' | 'passionate' }
+  | { type: 'SET_INTERVIEW'; payload: { role: 'user' | 'assistant'; content: string }[] | null }
   | { type: 'SET_USER_NAME'; payload: string }
   | { type: 'SET_USER_PREFIX'; payload: string }
   | { type: 'SET_USER_EMAIL'; payload: string }
@@ -109,6 +120,8 @@ const initialState: ContactState = {
   selectedReps: [],
   contactMethod: 'email',
   tone: 'professional',
+  toneChosen: false,
+  interviewTranscript: null,
   userName: '',
   userPrefix: '',
   userEmail: '',
@@ -149,7 +162,13 @@ function contactReducer(state: ContactState, action: ContactAction): ContactStat
     case 'SET_CONTACT_METHOD':
       return { ...state, contactMethod: action.payload, messages: {} };
     case 'SET_TONE':
+      return { ...state, tone: action.payload, toneChosen: true, messages: {} };
+    case 'SUGGEST_TONE':
+      // The interview's guess. It never replaces a tone the person picked.
+      if (state.toneChosen || state.tone === action.payload) return state;
       return { ...state, tone: action.payload, messages: {} };
+    case 'SET_INTERVIEW':
+      return { ...state, interviewTranscript: action.payload };
     case 'SET_USER_NAME':
       return { ...state, userName: action.payload };
     case 'SET_USER_PREFIX':
@@ -157,15 +176,24 @@ function contactReducer(state: ContactState, action: ContactAction): ContactStat
     case 'SET_USER_EMAIL':
       return { ...state, userEmail: action.payload };
     case 'SET_ISSUE':
-      return { ...state, issue: action.payload.issue, issueCategory: action.payload.category };
+      return {
+        ...state,
+        issue: action.payload.issue,
+        issueCategory: action.payload.category,
+        interviewTranscript: action.payload.issue === state.issue ? state.interviewTranscript : null,
+      };
     case 'SET_ASK':
-      return { ...state, ask: action.payload };
+      return { ...state, ask: action.payload, interviewTranscript: action.payload === state.ask ? state.interviewTranscript : null };
     case 'SET_CORE':
       return { ...state, coreMessage: action.payload };
     case 'SET_CORE_FRAME':
       return { ...state, coreFrame: action.payload };
     case 'SET_PERSONAL_WHY':
-      return { ...state, personalWhy: action.payload };
+      return {
+        ...state,
+        personalWhy: action.payload,
+        interviewTranscript: action.payload === state.personalWhy ? state.interviewTranscript : null,
+      };
     case 'SET_MESSAGE':
       return {
         ...state,
@@ -220,7 +248,7 @@ function contactReducer(state: ContactState, action: ContactAction): ContactStat
 const STEPS = ['topic', 'address', 'message', 'send'] as const;
 const STEP_LABELS: Record<string, string> = {
   topic: 'Your Story',
-  address: 'Your Address',
+  address: 'Your Details',
   message: 'Review',
   send: 'Send',
   success: 'Done',
@@ -228,7 +256,6 @@ const STEP_LABELS: Record<string, string> = {
 
 const STEP_DESCRIPTIONS: Record<string, string> = {
   topic: 'Tell us what matters to you and why.',
-  address: 'Your address tells us which officials represent you.',
   message: 'Your message, addressed to your officials. Edit anything before it goes.',
   send: 'Send your messages.',
 };
@@ -461,44 +488,52 @@ export function ContactFlow() {
 
   // Success screen
   if (state.step === 'success') {
-    // Only a send the API accepted gets a status, so this is the number we
-    // can honestly say reached the count.
-    const recordedCount = state.selectedReps.filter((r) => state.sentStatus?.[r.id]).length;
+    // One line per official, saying what actually happened to that message.
+    const t = participateCopy('en');
+    const done = summarizeDone(state.selectedReps.filter((r) => state.messages[r.name]), state.sentStatus ?? {}, t);
+    const phone = state.contactMethod === 'phone';
+    const goBackToCard = (officialId: string) => {
+      wrappedDispatch({ type: 'GO_TO_STEP', payload: 'send' });
+      setTimeout(() => document.getElementById(`send-card-${officialId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60);
+    };
     return (
       <div className="w-full max-w-2xl mx-auto">
         <div className="bg-surface dark:bg-gray-800 rounded-2xl border border-rule dark:border-gray-700 overflow-hidden p-8">
           <div className="text-center">
-            <div className="w-20 h-20 bg-green-100 dark:bg-green-900 rounded-full flex items-center justify-center mx-auto mb-6">
-              <svg className="w-10 h-10 text-green-600 dark:text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-              </svg>
-            </div>
-            <h3 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">Sent</h3>
-            {/* Counted what was selected and claimed it was in the count
-                regardless. A schema bug rejected every state and local record
-                for eight months while this screen said otherwise, so it now
-                reports what was actually written. The message itself goes
-                through the person's own email and is unaffected either way. */}
-            {recordedCount === state.selectedReps.length ? (
-              <p className="text-gray-600 dark:text-gray-300 mb-6">
-                Offices tally constituent messages by issue. Yours is now in the count.
-              </p>
-            ) : recordedCount > 0 ? (
-              <p className="text-gray-600 dark:text-gray-300 mb-6">
-                Your messages are on their way. The totals on this site may show fewer than you sent.
-              </p>
-            ) : (
-              <p className="text-gray-600 dark:text-gray-300 mb-6">
-                Your messages are on their way. They may not appear in the totals on this site.
-              </p>
+            {done.anyActed && (
+              <div className="w-20 h-20 bg-green-100 dark:bg-green-900 rounded-full flex items-center justify-center mx-auto mb-6">
+                <svg className="w-10 h-10 text-green-600 dark:text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                </svg>
+              </div>
             )}
-            <div className="p-4 bg-purple-50 dark:bg-purple-900/30 border border-purple-200 dark:border-purple-700 rounded-xl mb-6">
-              <p className="text-sm text-purple-800 dark:text-purple-200">
-                Contacted <strong>{state.selectedReps.length} official{state.selectedReps.length > 1 ? 's' : ''}</strong> about <strong>{state.issue}</strong>
-              </p>
-            </div>
-            <SupportNudge />
-            {state.shareId && (
+            <h3 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">
+              {doneHeadline(done, t, phone)}
+            </h3>
+            {!done.anyActed && (
+              <p className="text-gray-600 dark:text-gray-300 mb-4">{t.sendWhenReady}</p>
+            )}
+            <ul className="mb-6 space-y-1.5 text-left">
+              {done.lines.map((line) => (
+                <li key={line.id} className="text-sm text-gray-700 dark:text-gray-300">
+                  {line.text}
+                  {line.canGoBack && (
+                    <>
+                      {' '}
+                      <button
+                        type="button"
+                        onClick={() => goBackToCard(line.id)}
+                        className="text-purple-600 dark:text-purple-400 hover:underline font-medium"
+                      >
+                        {t.doneGoBack}
+                      </button>
+                    </>
+                  )}
+                </li>
+              ))}
+            </ul>
+            {done.anyActed && <SupportNudge />}
+            {done.anyActed && state.shareId && (
               <ShareActions
                 shareId={state.shareId}
                 repName={state.selectedReps.length === 1 ? state.selectedReps[0].name : `${state.selectedReps.length} officials`}
@@ -507,18 +542,10 @@ export function ContactFlow() {
             )}
             <button
               onClick={() => wrappedDispatch({ type: 'RESET' })}
-              className="w-full py-3 bg-purple-600 hover:bg-purple-700 text-white rounded-lg font-medium transition-colors"
+              className="w-full mt-6 py-3 bg-purple-600 hover:bg-purple-700 text-white rounded-lg font-medium transition-colors"
             >
               Start Over
             </button>
-            {isAuthenticated && (
-              <Link
-                href={`/campaign/create?issue=${encodeURIComponent(state.issue)}&category=${encodeURIComponent(state.issueCategory)}&ask=${encodeURIComponent(state.ask)}`}
-                className="block w-full mt-3 py-3 text-center border-2 border-purple-600 text-purple-600 dark:text-purple-400 dark:border-purple-400 hover:bg-purple-50 dark:hover:bg-purple-900/30 rounded-lg font-medium transition-colors"
-              >
-                Turn This Into a Campaign
-              </Link>
-            )}
             {isAuthenticated === false && (
               <div className="mt-4 p-4 bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-xl">
                 <p className="text-sm text-gray-700 dark:text-gray-300 mb-2">

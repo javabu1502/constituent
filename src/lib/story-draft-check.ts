@@ -160,7 +160,7 @@ export function draftProblemDetails(
     problems.push({ code: 'too_long', detail: String(words), message: `too long (${words} words, limit ${maxWords})` });
   }
   if (minWords && words < Math.round(minWords * 0.85)) {
-    problems.push({ code: 'too_short', detail: String(words), message: `too short (${words} words, write at least ${minWords}): develop what the storyteller said instead of restating it` });
+    problems.push({ code: 'too_short', detail: String(words), message: `too short (${words} words, write at least ${minWords}): use more of what the storyteller said, and add nothing they did not say` });
   }
   if (/[—–]/.test(body)) problems.push({ code: 'dashes', detail: '', message: 'em or en dashes' });
   const freq = addedFrequencyWords(body, tellerText);
@@ -218,10 +218,16 @@ export function tellerNotes(problems: DraftProblem[], language: 'en' | 'es'): st
   return lines;
 }
 
-/** Floor for a draft: a story is never under 150 words, and a sparse teller
- *  still gets a developed one (about 1.8x their words when that is higher). */
+/** Floor for a draft: about 0.6x the storyteller's own words, 400 at most.
+ *  It exists to catch a draft that dropped most of what they said, and for
+ *  nothing else. It was 1.8x with a fixed 150-word minimum, which asked for
+ *  313 to 400 words from someone who wrote 170 to 250, and the drafts met it
+ *  by inventing ("they heard I had a good program", praying, facing it
+ *  alone). At 1.2x it still asked for more words than the story held, since
+ *  a teller's count includes repeats and refusals, and the retry padded the
+ *  draft with lines they never said (live tests, 2026-12-02). */
 export function draftWordFloor(tellerWords: number): number {
-  return Math.min(400, Math.max(150, Math.round(tellerWords * 1.8)));
+  return Math.min(400, Math.round(tellerWords * 0.6));
 }
 
 /** Length budget for a draft: about 2.5x the storyteller's own words, 120 to 700.

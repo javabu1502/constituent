@@ -1,15 +1,17 @@
 /**
  * Does the guided interview actually behave the way its prompt says?
  *
- * INTERVIEW_SYSTEM_PROMPT asks for one question at a time, replies under 60
- * to 80 words, and "three or four exchanges before the summary". On
- * 2026-12-02 a real session ran seven exchanges before it drafted, which is
- * what prompted this (Jared: "the questions were a little too much when we
- * went back and forth"). Nothing measured that, so nothing noticed.
+ * The interview asks one question at a time, in replies under 60 words, and
+ * at most two follow-up questions after the person's first message. Then it
+ * hands off, with no prose summary. On 2026-12-02 a real session ran seven
+ * exchanges before it drafted, which is what prompted this (Jared: "the
+ * questions were a little too much when we went back and forth"). Nothing
+ * measured that, so nothing noticed.
  *
- * This runs scripted people through the real prompt against the real model
- * and reports what happened. A persona model plays the constituent, so the
- * conversation is a conversation and not a fixed script.
+ * This runs scripted people through production's own pieces against the real
+ * model: the greeting the page shows, the server's turn plan (prompt and
+ * forced hand-off), and the parser the page uses. A persona model plays the
+ * constituent, so the conversation is a conversation and not a fixed script.
  *
  * Usage:
  *   npx tsx scripts/eval-interview.ts            # every persona
@@ -20,7 +22,8 @@
  */
 
 import * as fs from 'fs';
-import { INTERVIEW_SYSTEM_PROMPT } from '../src/lib/interview-system-prompt';
+import { INTERVIEW_GREETING, INTERVIEW_MAX_FOLLOW_UPS, planInterviewReply } from '../src/lib/interview-system-prompt';
+import { tryParseInterviewResult, interviewDisplayText, type InterviewResult } from '../src/lib/interview-handoff';
 import { chooseRecipientLevels, type GovLevel } from '../src/lib/issue-jurisdiction';
 
 function apiKey(): string {
@@ -37,7 +40,13 @@ const PERSONA_MODEL = 'claude-sonnet-5';
 
 type Msg = { role: 'user' | 'assistant'; content: string };
 
-async function complete(model: string, system: string, messages: Msg[], maxTokens = 800): Promise<string> {
+async function complete(model: string, system: string, messages: Msg[], maxTokens = 800, prefill?: string): Promise<string> {
+  // Same as callClaudeStreamFast: the prefill is the start of the model's own
+  // turn, and the reply the caller sees begins with it.
+  if (prefill) {
+    const rest = await complete(model, system, [...messages, { role: 'assistant', content: prefill.trimEnd() }], maxTokens);
+    return prefill.trimEnd() + rest;
+  }
   const res = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: {
@@ -93,8 +102,7 @@ const PERSONAS: Persona[] = [
   },
 ];
 
-const MAX_TURNS = 12;
-const HANDOFF = /```json\s*([\s\S]*?)```|(\{[\s\S]*"ready"\s*:\s*true[\s\S]*\})/;
+const MAX_TURNS = 8;
 
 function words(s: string): number {
   return s.trim().split(/\s+/).filter(Boolean).length;
@@ -102,43 +110,53 @@ function words(s: string): number {
 
 /** A reply that asks two things at once. The prompt forbids it outright. */
 function stackedQuestions(s: string): boolean {
-  const body = s.replace(/```[\s\S]*?```/g, '');
-  return (body.match(/\?/g) ?? []).length > 1;
+  return (interviewDisplayText(s).match(/[?？]/g) ?? []).length > 1;
 }
 
 async function runPersona(p: Persona) {
   const personaSystem = `${p.brief}
 
-You are talking to a civic assistant that is helping you write to an elected official. Reply as this person would: short, natural, one or two sentences. Never break character, never mention being an AI, never write JSON. If the assistant proposes a summary and asks if it looks right, say yes.`;
+You are talking to a civic assistant that is helping you write to an elected official. Reply as this person would: short, natural, one or two sentences. Never break character, never mention being an AI, never write JSON. If the assistant asks whether a summary looks right, say yes.`;
 
-  const convo: Msg[] = [{ role: 'user', content: p.opener }];
+  // Production's conversation: the page's greeting first, then the person.
+  const convo: Msg[] = [
+    { role: 'assistant', content: INTERVIEW_GREETING },
+    { role: 'user', content: p.opener },
+  ];
   let assistantTurns = 0;
-  let handoff: Record<string, unknown> | null = null;
+  let questions = 0;
+  let handoff: InterviewResult | null = null;
+  let proseWithHandoff = false;
   const lengths: number[] = [];
   const stacked: number[] = [];
 
   while (assistantTurns < MAX_TURNS && !handoff) {
-    const reply = await complete(INTERVIEW_MODEL, INTERVIEW_SYSTEM_PROMPT, convo);
+    // What the route does: count the person's turns, build the prompt for
+    // this reply, and force the hand-off once the questions are spent.
+    const plan = planInterviewReply(convo);
+    const reply = await complete(INTERVIEW_MODEL, plan.systemPrompt, convo, 600, plan.prefill);
     assistantTurns++;
     convo.push({ role: 'assistant', content: reply });
 
-    const m = reply.match(HANDOFF);
-    if (m) {
-      try {
-        handoff = JSON.parse((m[1] ?? m[2] ?? '').trim());
-        break;
-      } catch {
-        /* not the handoff after all; keep going */
-      }
+    // Only what the production parser accepts counts as a hand-off.
+    handoff = tryParseInterviewResult(reply);
+    const visible = interviewDisplayText(reply);
+    if (handoff) {
+      // The hand-off reply is not a question. Anything visible beside it is
+      // the prose summary the prompt forbids.
+      if (visible) proseWithHandoff = true;
+      break;
     }
 
-    lengths.push(words(reply));
+    questions++;
+    lengths.push(words(visible));
     if (stackedQuestions(reply)) stacked.push(assistantTurns);
 
     const personaReply = await complete(
       PERSONA_MODEL,
       personaSystem,
-      convo.map((m2) => ({ role: m2.role === 'user' ? 'assistant' : 'user', content: m2.content } as Msg)),
+      // The persona sees what the page shows, with roles swapped.
+      convo.slice(1).map((m2) => ({ role: m2.role === 'user' ? 'assistant' : 'user', content: m2.role === 'assistant' ? interviewDisplayText(m2.content) || '(no reply)' : m2.content } as Msg)),
       300,
     );
     convo.push({ role: 'user', content: personaReply });
@@ -147,21 +165,16 @@ You are talking to a civic assistant that is helping you write to an elected off
   let routed: GovLevel[] | null = null;
   if (handoff) {
     routed = chooseRecipientLevels({
-      issue: String(handoff.issue ?? ''),
-      issueCategory: String(handoff.issueCategory ?? ''),
-      ask: String(handoff.ask ?? ''),
-      personalWhy: String(handoff.personalWhy ?? ''),
+      issue: handoff.issue,
+      issueCategory: handoff.issueCategory,
+      ask: handoff.ask,
+      personalWhy: handoff.personalWhy,
     });
   }
 
-  // What the app will actually do. AddressStep takes the interview's own
-  // `level` and only falls back to the rules when it is absent, so the model's
-  // answer is the routing decision, not a hint toward it.
-  const claimed = handoff ? String(handoff.level ?? '') : null;
-  const effective: GovLevel[] | null = claimed
-    ? claimed === 'both' ? ['federal', 'state'] : [claimed as GovLevel]
-    : routed;
-  return { persona: p, assistantTurns, handoff, routed, claimed, effective, lengths, stacked, convo };
+  // The platform routes from the ask through the rules. The interview no
+  // longer names a level, so the rules' answer is the routing decision.
+  return { persona: p, assistantTurns, questions, handoff, routed, proseWithHandoff, lengths, stacked, convo };
 }
 
 (async () => {
@@ -178,25 +191,22 @@ You are talking to a civic assistant that is helping you write to an elected off
     try {
       const r = await runPersona(p);
       const maxWords = r.lengths.length ? Math.max(...r.lengths) : 0;
-      const overLong = r.lengths.filter((n) => n > 80).length;
+      const overLong = r.lengths.filter((n) => n > 60).length;
       const levelOk =
-        r.effective !== null && r.effective.length > 0 && r.effective.every((l) => p.expectLevel.includes(l));
-      const rulesDisagree =
-        r.routed !== null && r.effective !== null && JSON.stringify(r.routed) !== JSON.stringify(r.effective);
+        r.routed !== null && r.routed.length > 0 && r.routed.every((l) => p.expectLevel.includes(l));
 
       const flags: string[] = [];
-      // "Aim for three or four exchanges before the summary."
-      if (r.assistantTurns > 5) flags.push(`${r.assistantTurns} exchanges`);
-      if (!r.handoff) flags.push('never produced the handoff JSON');
-      if (!levelOk) flags.push(`interview said ${JSON.stringify(r.effective)}, expected one of ${JSON.stringify(p.expectLevel)}`);
-      if (rulesDisagree) flags.push(`interview says ${JSON.stringify(r.effective)} but the rules say ${JSON.stringify(r.routed)} (the interview wins)`);
-      if (overLong > 0) flags.push(`${overLong} replies over 80 words (max ${maxWords})`);
+      if (r.questions > INTERVIEW_MAX_FOLLOW_UPS) flags.push(`${r.questions} questions (limit ${INTERVIEW_MAX_FOLLOW_UPS})`);
+      if (!r.handoff) flags.push('never produced a hand-off the page can read');
+      if (r.proseWithHandoff) flags.push('prose alongside the hand-off (the card is the only confirmation)');
+      if (r.handoff && !levelOk) flags.push(`rules route to ${JSON.stringify(r.routed)}, expected within ${JSON.stringify(p.expectLevel)}`);
+      if (overLong > 0) flags.push(`${overLong} replies over 60 words (max ${maxWords})`);
       if (r.stacked.length > 0) flags.push(`stacked questions on turn ${r.stacked.join(', ')}`);
 
       if (flags.length) problems++;
       console.log(flags.length ? 'FLAGGED' : 'ok');
       rows.push(
-        `  ${p.id.padEnd(10)} turns=${String(r.assistantTurns).padEnd(3)} interview=${String(r.claimed ?? '-').padEnd(9)} rules=${JSON.stringify(r.routed ?? null).padEnd(26)} ${flags.length ? 'FLAGS: ' + flags.join('; ') : 'ok'}`,
+        `  ${p.id.padEnd(10)} questions=${String(r.questions).padEnd(3)} rules=${JSON.stringify(r.routed ?? null).padEnd(26)} ${flags.length ? 'FLAGS: ' + flags.join('; ') : 'ok'}`,
       );
     } catch (e) {
       problems++;
@@ -208,7 +218,7 @@ You are talking to a civic assistant that is helping you write to an elected off
   console.log('\nresults');
   for (const r of rows) console.log(r);
   console.log(
-    `\n${chosen.length - problems}/${chosen.length} clean. Target from the prompt: one question at a time, under 80 words, three or four exchanges.`,
+    `\n${chosen.length - problems}/${chosen.length} clean. Target: one question at a time, under 60 words, at most ${INTERVIEW_MAX_FOLLOW_UPS} questions, hand-off with no prose.`,
   );
   process.exitCode = problems > 0 ? 1 : 0;
 })();

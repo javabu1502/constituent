@@ -44,12 +44,17 @@ export function ChatPanel() {
 
   const handleSend = useCallback(() => {
     if (!input.trim() || isLoading) return;
-    sendMessage(input);
+    const text = input;
     setInput('');
     // Reset textarea height
     if (textareaRef.current) {
       textareaRef.current.style.height = 'auto';
     }
+    // A send that got nothing back puts the text back in the box, unless the
+    // person has already started typing something else.
+    void sendMessage(text).then((ok) => {
+      if (!ok) setInput((current) => current || text);
+    });
   }, [input, isLoading, sendMessage]);
 
   const handleKeyDown = useCallback(
@@ -188,7 +193,7 @@ export function ChatPanel() {
             onKeyDown={handleKeyDown}
             placeholder={mode === 'interview' ? 'Share what\'s on your mind...' : 'Ask a question...'}
             rows={1}
-            maxLength={2000}
+            maxLength={4000}
             className="flex-1 resize-none rounded-xl border border-gray-300 dark:border-gray-600 bg-surface dark:bg-gray-700 text-gray-900 dark:text-white text-sm px-3 py-2 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent placeholder:text-gray-400 dark:placeholder:text-gray-500"
           />
           <MicButton text={input} setText={setInput} disabled={isLoading} />

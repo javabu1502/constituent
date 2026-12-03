@@ -215,6 +215,45 @@ describe('POST /api/track-send', () => {
     expect(inserted.delivery_method).toBe('cwc');
   });
 
+  // The starter draft leaves a bracketed line where the person's words go.
+  // A delivery that still carries it is refused before anything is stored.
+  it.each([
+    ['cwc_submitted', 'cwc', '[Add a sentence or two about why this matters to you and what you would like them to do.]'],
+    ['webform_submitted', 'webform', '[Agregue una o dos oraciones sobre por qué esto le importa y qué le gustaría que hicieran.]'],
+  ])('refuses a %s send whose text still has the starter placeholder', async (status, method, placeholder) => {
+    const { POST } = await import('../track-send/route');
+    const req = new NextRequest('http://localhost/api/track-send', {
+      method: 'POST',
+      body: JSON.stringify({
+        ...validBody,
+        message_body: `Dear Senator,\n\nI support this.\n\n${placeholder}\n\nPlease vote yes.`,
+        delivery_method: method,
+        delivery_status: status,
+        cwc: { prefix: 'Mr.', street: '1 Main St', zip: '95814', email: 'john@example.com', subject: 'Please act on climate', senate_class: 1 },
+      }),
+      headers: { 'Content-Type': 'application/json', 'x-forwarded-for': '10.9.1.1' },
+    });
+    const res = await POST(req);
+    expect(res.status).toBe(422);
+    expect((await res.json()).error).toMatch(/bracketed line/);
+    expect(mockInsert).not.toHaveBeenCalled();
+  });
+
+  it('does not apply the placeholder check to a send the person makes themselves', async () => {
+    const { POST } = await import('../track-send/route');
+    const req = new NextRequest('http://localhost/api/track-send', {
+      method: 'POST',
+      body: JSON.stringify({
+        ...validBody,
+        message_body: 'I support this. [Add a sentence or two about why this matters to you and what you would like them to do.]',
+        delivery_status: 'email_opened',
+      }),
+      headers: { 'Content-Type': 'application/json', 'x-forwarded-for': '10.9.1.2' },
+    });
+    const res = await POST(req);
+    expect(res.status).toBe(200);
+  });
+
   it('caps anonymous deliveries that arrive with no CAPTCHA token', async () => {
     mockDailyQuota.mockResolvedValueOnce({ allowed: false, remaining: 0 });
     const { POST } = await import('../track-send/route');

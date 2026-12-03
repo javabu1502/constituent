@@ -12,9 +12,9 @@ describe('draftProblems (a story may only contain what the teller wrote)', () =>
     expect(p.join(' ')).toMatch(/dashes/);
     expect(draftProblems(new Array(80).fill('word').join(' '), teller, 40).join(' ')).toMatch(/too long/);
   });
-  it('word floor is at least 150, 1.8x the teller when higher, capped 400', () => {
-    expect(draftWordFloor(40)).toBe(150);
-    expect(draftWordFloor(100)).toBe(180);
+  it('word floor is 0.6x the teller with no fixed minimum, capped 400', () => {
+    expect(draftWordFloor(40)).toBe(24);
+    expect(draftWordFloor(100)).toBe(60);
     expect(draftWordFloor(1000)).toBe(400);
   });
   it('flags a draft that is too short for its floor', () => {

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCwcActiveOffices, isCwcDeliverable, CWC_COPY } from '@/lib/cwc-client';
+import { useCwcActiveOffices, congressChannel, CWC_COPY } from '@/lib/cwc-client';
 import { useEffect, useState } from 'react';
 import type { ContactState, ContactAction, OfficialMessage } from './ContactFlow';
 import { Button } from '@/components/ui/Button';
@@ -12,6 +12,9 @@ import { chooseLocalOfficials } from '@/lib/local-routing';
 import { detectCasework } from '@/lib/casework';
 import { auditMessageQuality } from '@/lib/message-quality';
 import { salutationTitle } from '@/lib/utils';
+import { transcriptLanguage } from '@/lib/contact-identity';
+import { participateCopy } from '@/lib/copy/participate';
+import { clipAtSentence } from '@/lib/clip-sentence';
 
 interface MessageStepProps {
   state: ContactState;
@@ -137,7 +140,10 @@ export function MessageStep({ state, dispatch, onBack }: MessageStepProps) {
   // staffer email for a message that goes through the congressional system).
   const cwcOffices = useCwcActiveOffices();
   const cwcDeliverable = (o: ContactState['selectedReps'][number]) =>
-    contactMethod === 'email' && state.districtResolved && isCwcDeliverable(o, cwcOffices, { prefix: state.userPrefix, email: state.userEmail, street: address?.street, zip: address?.zip });
+    contactMethod === 'email' && congressChannel(o, cwcOffices, { prefix: state.userPrefix, email: state.userEmail, street: address?.street, zip: address?.zip }, state.districtResolved) !== null;
+  const lang = transcriptLanguage(state.interviewTranscript);
+  const pc = participateCopy(lang);
+  const reasonText = clipAtSentence(state.coreFrame?.jurisdictionReason, 240);
   const [reviewIndex, setReviewIndex] = useState(0);
   const [isGenerating, setIsGenerating] = useState(false);
   // Message-first path: true while the ONE core message is being drafted,
@@ -492,6 +498,14 @@ export function MessageStep({ state, dispatch, onBack }: MessageStepProps) {
               issue: state.issue || state.issueCategory || 'an issue that matters to me',
               ask: state.ask || undefined,
               personalWhy: state.personalWhy?.trim() || undefined,
+              // When the message came from the guided interview, the letter
+              // is drafted from the person's own turns in it. The fields
+              // above are the guide's short version: they still route the
+              // message and say whether a personal detail was shared, and
+              // the server does not also draft from them.
+              interview: state.interviewTranscript && state.interviewTranscript.length > 1 ? state.interviewTranscript.slice(-30) : undefined,
+              // So the opening can say where the writer lives.
+              city: address?.city?.trim() || undefined,
               turnstileToken: turnstileToken || undefined,
             }),
           });
@@ -705,6 +719,25 @@ export function MessageStep({ state, dispatch, onBack }: MessageStepProps) {
         </p>
       </div>
 
+      {state.coreFrame?.original && state.coreFrame.bodyEs && (
+        <div className="mb-4 p-3 bg-gray-50 dark:bg-gray-700/40 border border-gray-200 dark:border-gray-600 rounded-xl space-y-2">
+          <p className="text-sm font-medium text-gray-700 dark:text-gray-300">
+            Su mensaje se enviará en inglés junto con sus propias palabras en español.
+          </p>
+          <details>
+            <summary className="text-sm text-purple-700 dark:text-purple-300 cursor-pointer select-none">
+              Leer el mensaje en español
+            </summary>
+            <p className="mt-2 text-sm text-gray-600 dark:text-gray-400 whitespace-pre-line border-l-2 border-purple-400 pl-3">
+              {state.coreFrame.bodyEs}
+            </p>
+            <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
+              Esta es una traducción para que usted la revise. Si edita el texto en inglés, esta copia no cambia.
+            </p>
+          </details>
+        </div>
+      )}
+
       {/* The street could not be placed: congressional delivery is withheld
           (email instead) and the person can fix the address now. */}
       {!state.districtResolved && (
@@ -745,11 +778,10 @@ export function MessageStep({ state, dispatch, onBack }: MessageStepProps) {
       {selectedReps.length > 0 && (
         <div className="mb-4 p-3 bg-gray-50 dark:bg-gray-700/40 border border-gray-200 dark:border-gray-600 rounded-xl">
           <p className="text-xs text-gray-600 dark:text-gray-300 mb-2">
-            Congressional offices accept messages only from their own constituents, and each level of government
-            handles different issues. This message goes to {selectedReps.length === 1 ? 'the official' : `the ${selectedReps.length} officials`} who can act on yours:
+            {pc.recipientsNote(selectedReps.length)}
           </p>
-          {state.coreFrame?.jurisdictionReason && (
-            <p className="text-xs text-purple-700 dark:text-purple-300 mb-2">{state.coreFrame.jurisdictionReason}</p>
+          {reasonText && (
+            <p className="text-xs text-purple-700 dark:text-purple-300 mb-2">{reasonText}</p>
           )}
           <RecipientChips
             reps={selectedReps}
@@ -1078,7 +1110,7 @@ export function MessageStep({ state, dispatch, onBack }: MessageStepProps) {
 
       <div className="flex gap-3">
         <Button variant="secondary" onClick={onBack} className="flex-1">
-          Back
+          {pc.back}
         </Button>
         {selectedReps.length > 1 && reviewIndex < selectedReps.length - 1 ? (
           <Button onClick={() => setReviewIndex(reviewIndex + 1)} className="flex-1">

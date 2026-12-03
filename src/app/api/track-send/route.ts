@@ -3,6 +3,7 @@ import { createAdminClient } from '@/lib/supabase';
 import { isCampaignClosed } from '@/lib/campaign-close';
 import { createClient } from '@/lib/supabase/server';
 import { trackSendSchema, parseBody } from '@/lib/schemas';
+import { hasStarterPlaceholder } from '@/lib/send-flow';
 import { writeLimiter, getClientIp } from '@/lib/rate-limit';
 import { resolveUsageIdentity, enforceOfficeSendQuota, enforceDailyQuota, hashIp } from '@/lib/usage-quota';
 import { recordSendRefusal } from '@/lib/send-refusals';
@@ -74,6 +75,26 @@ export async function POST(request: NextRequest) {
   }
 
   const body = parsed.data;
+
+  // A letter we deliver must not carry the bracketed prompt a starter draft
+  // leaves where the person's own words go. The page already stops this; the
+  // check is repeated here because this is the last point before an office
+  // receives it. Sends the person makes from their own mail app are theirs.
+  if (
+    (body.delivery_status === 'cwc_submitted' || body.delivery_status === 'webform_submitted') &&
+    hasStarterPlaceholder(body.message_body)
+  ) {
+    await recordSendRefusal('placeholder_body', {
+      status: 422,
+      campaignId: body.campaign_id || null,
+      ipHash: hashIp(ip),
+      legislatorId: body.legislator_id,
+    });
+    return NextResponse.json(
+      { error: 'Your message still has a bracketed line to fill in. Replace it with your own words, or delete it, and send again.' },
+      { status: 422 },
+    );
+  }
 
   // A scheduled canary walks this path every day so a payload shape we have
   // stopped accepting is found by us rather than by a constituent. The state

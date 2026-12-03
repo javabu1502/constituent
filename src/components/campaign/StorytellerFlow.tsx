@@ -10,7 +10,8 @@ import { SocialShare } from '@/components/ui/SocialShare';
 import { MicButton } from '@/components/chat/MicButton';
 import { AddressAutocomplete, type ParsedAddress } from '@/components/ui/AddressAutocomplete';
 import { STORY_USAGE_OPTIONS } from '@/lib/story-usage';
-import { storytellerCopy, tellerWordCount, type StorytellerCopy } from '@/lib/copy/storyteller';
+import { storytellerCopy, tellerWordCount, STORY_MIN_TELLER_WORDS, type StorytellerCopy } from '@/lib/copy/storyteller';
+import { cleanChatText } from '@/lib/interview-handoff';
 import type { Campaign, AttributionLevel, Official } from '@/lib/types';
 
 type Step = 'intro' | 'interview' | 'review' | 'consent' | 'preview' | 'done';
@@ -272,7 +273,7 @@ export function StorytellerFlow({ campaign }: { campaign: Campaign }) {
         const { done, value } = await reader.read();
         if (done) break;
         acc += decoder.decode(value, { stream: true });
-        const shown = acc.replace(/\s*[—–]\s*/g, ', ').replace(/\*\*/g, '');
+        const shown = cleanChatText(acc);
         if (shown.trim()) gotReply = true;
         setMessages((prev) => {
           const copy = [...prev];
@@ -554,7 +555,7 @@ export function StorytellerFlow({ campaign }: { campaign: Campaign }) {
     const guideSaidReady = /Turn this into my story|Convertir esto en mi historia/i.test(lastGuide);
     // Substance, not turn count: a real draft needs about 60 of their own words,
     // or the guide's explicit hand-off.
-    const canCompose = answerWords >= 60 || (guideSaidReady && answerWords >= 30);
+    const canCompose = answerWords >= 60 || (guideSaidReady && answerWords >= STORY_MIN_TELLER_WORDS);
     const declineAnswer = () => { setInput(t.ratherNotSayInput); };
     return (
       <div className="space-y-4">

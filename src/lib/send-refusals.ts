@@ -17,6 +17,7 @@ export type SendRefusalReason =
   | 'rate_limited' // writeLimiter: too many writes from one IP
   | 'invalid_json'
   | 'schema_rejected' // body failed trackSendSchema
+  | 'placeholder_body' // a delivery whose text still carries the starter placeholder
   | 'captcha_failed' // strict Turnstile check, no/!valid token
   // Retired 2026-12-02 with the 7-day per-legislator cooldown. Nothing writes
   // it any more; the value stays in the union so old rows still type-check.

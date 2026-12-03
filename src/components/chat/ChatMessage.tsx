@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
+import { hideHandoff } from '@/lib/interview-handoff';
 
 interface ChatMessageProps {
   role: 'user' | 'assistant';
@@ -9,27 +10,36 @@ interface ChatMessageProps {
   isStreaming?: boolean;
 }
 
+const LINK_CLASS = 'underline font-medium text-purple-600 dark:text-purple-400 hover:text-purple-800 dark:hover:text-purple-300';
+
 /**
- * Parse markdown-style links [text](/path) into Next.js Link components.
- * Also handles **bold** text.
+ * Parse markdown-style links into links, and **bold** into bold. A site path
+ * ([text](/path)) becomes a Next.js Link; an https address opens in a new
+ * tab. Anything else in the brackets-and-parentheses shape (http, javascript,
+ * mailto) is shown as its text only.
  */
 function renderContent(content: string) {
-  // Split on [text](/path) links and **bold**
-  const parts = content.split(/(\[.+?\]\(\/.+?\)|\*\*.+?\*\*)/g);
+  const parts = content.split(/(\[[^\]\n]+?\]\([^)\s]+?\)|\*\*.+?\*\*)/g);
 
   return parts.map((part, i) => {
-    // Match [text](/path)
-    const linkMatch = part.match(/^\[(.+?)\]\((\/[^\s)]+)\)$/);
+    const linkMatch = part.match(/^\[([^\]\n]+?)\]\(([^)\s]+?)\)$/);
     if (linkMatch) {
-      return (
-        <Link
-          key={i}
-          href={linkMatch[2]}
-          className="underline font-medium text-purple-600 dark:text-purple-400 hover:text-purple-800 dark:hover:text-purple-300"
-        >
-          {linkMatch[1]}
-        </Link>
-      );
+      const [, text, href] = linkMatch;
+      if (href.startsWith('/') && !href.startsWith('//')) {
+        return (
+          <Link key={i} href={href} className={LINK_CLASS}>
+            {text}
+          </Link>
+        );
+      }
+      if (/^https:\/\//i.test(href)) {
+        return (
+          <a key={i} href={href} target="_blank" rel="noopener noreferrer" className={LINK_CLASS}>
+            {text}
+          </a>
+        );
+      }
+      return <span key={i}>{text}</span>;
     }
 
     // Match **bold**
@@ -45,8 +55,9 @@ function renderContent(content: string) {
 export function ChatMessage({ role, content, isStreaming }: ChatMessageProps) {
   const isUser = role === 'user';
 
-  // Hide JSON code blocks from interview results — the UI handles the handoff
-  const displayContent = content.replace(/```json\s*[\s\S]*?```/g, '').trim();
+  // The interview's hand-off is never shown, finished or still arriving,
+  // fenced or not. The banner below the chat is what the person acts on.
+  const displayContent = isUser ? content : hideHandoff(content);
 
   // If the entire message was just JSON, don't render an empty bubble
   if (!isUser && !displayContent && !isStreaming) return null;
