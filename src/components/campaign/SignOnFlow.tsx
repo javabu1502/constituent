@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useTurnstile } from '@/components/ui/Turnstile';
 import { signonConsentText } from '@/lib/signon';
+import { campaignPageCopy } from '@/lib/copy/campaign-page';
 import type { Campaign } from '@/lib/types';
 
 /**
@@ -25,6 +26,7 @@ import type { Campaign } from '@/lib/types';
  */
 export function SignOnFlow({ campaign }: { campaign: Campaign & { letter_body?: string | null } }) {
   const { getToken, TurnstileWidget } = useTurnstile();
+  const c = campaignPageCopy(campaign.language);
   const [done, setDone] = useState<{ districtResolved: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -32,7 +34,7 @@ export function SignOnFlow({ campaign }: { campaign: Campaign & { letter_body?: 
     name: '', email: '', street: '', city: '', state: '', zip: '', showNamePublicly: false,
   });
 
-  const consent = signonConsentText(campaign.org_name);
+  const consent = signonConsentText(campaign.org_name, campaign.language);
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) =>
     setForm((f) => ({ ...f, [k]: e.target.type === 'checkbox' ? (e.target as HTMLInputElement).checked : e.target.value }));
 
@@ -48,10 +50,10 @@ export function SignOnFlow({ campaign }: { campaign: Campaign & { letter_body?: 
         body: JSON.stringify({ ...form, consentText: consent, turnstileToken }),
       });
       const json = (await res.json()) as { error?: string; districtResolved?: boolean };
-      if (!res.ok) throw new Error(json.error || 'We could not add your name just now.');
+      if (!res.ok) throw new Error(json.error || c.signFailed);
       setDone({ districtResolved: !!json.districtResolved });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'We could not add your name just now.');
+      setError(err instanceof Error ? err.message : c.signFailed);
     } finally {
       setBusy(false);
     }
@@ -60,11 +62,11 @@ export function SignOnFlow({ campaign }: { campaign: Campaign & { letter_body?: 
   if (done) {
     return (
       <div className="rounded-2xl border border-green-200 dark:border-green-800 bg-green-50 dark:bg-green-900/20 p-6">
-        <h3 className="font-semibold text-gray-900 dark:text-white">Your name is on the letter.</h3>
+        <h3 className="font-semibold text-gray-900 dark:text-white">{c.signDoneTitle}</h3>
         <p className="mt-2 text-sm text-gray-700 dark:text-gray-300">
           {done.districtResolved
-            ? `${campaign.org_name ?? 'The organization'} will send it to the legislators who represent you.`
-            : `We could not tell who represents you from that address, so ${campaign.org_name ?? 'the organization'} will check it before the letter is sent.`}
+            ? c.signDoneResolved(campaign.org_name ?? c.signOrgFallback)
+            : c.signDoneUnresolved(campaign.org_name ?? c.signOrgFallbackLower)}
         </p>
       </div>
     );
@@ -74,16 +76,16 @@ export function SignOnFlow({ campaign }: { campaign: Campaign & { letter_body?: 
 
   return (
     <form onSubmit={submit} className="rounded-2xl border border-gray-200 dark:border-gray-700 p-6">
-      <h3 className="font-semibold text-gray-900 dark:text-white">Add your name</h3>
+      <h3 className="font-semibold text-gray-900 dark:text-white">{c.signAddName}</h3>
 
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
-        <input required className={field} placeholder="Full name" value={form.name} onChange={set('name')} autoComplete="name" />
-        <input required type="email" className={field} placeholder="Email" value={form.email} onChange={set('email')} autoComplete="email" />
-        <input required className={`${field} sm:col-span-2`} placeholder="Street address" value={form.street} onChange={set('street')} autoComplete="street-address" />
-        <input required className={field} placeholder="City" value={form.city} onChange={set('city')} autoComplete="address-level2" />
+        <input required className={field} placeholder={c.signFullName} value={form.name} onChange={set('name')} autoComplete="name" />
+        <input required type="email" className={field} placeholder={c.signEmail} value={form.email} onChange={set('email')} autoComplete="email" />
+        <input required className={`${field} sm:col-span-2`} placeholder={c.signStreet} value={form.street} onChange={set('street')} autoComplete="street-address" />
+        <input required className={field} placeholder={c.signCity} value={form.city} onChange={set('city')} autoComplete="address-level2" />
         <div className="grid grid-cols-2 gap-3">
-          <input required maxLength={2} className={field} placeholder="State" value={form.state} onChange={set('state')} autoComplete="address-level1" />
-          <input required className={field} placeholder="ZIP" value={form.zip} onChange={set('zip')} autoComplete="postal-code" />
+          <input required maxLength={2} className={field} placeholder={c.signState} value={form.state} onChange={set('state')} autoComplete="address-level1" />
+          <input required className={field} placeholder={c.signZip} value={form.zip} onChange={set('zip')} autoComplete="postal-code" />
         </div>
       </div>
 
@@ -91,7 +93,7 @@ export function SignOnFlow({ campaign }: { campaign: Campaign & { letter_body?: 
 
       <label className="mt-3 flex items-start gap-2 text-sm text-gray-600 dark:text-gray-300">
         <input type="checkbox" className="mt-0.5" checked={form.showNamePublicly} onChange={set('showNamePublicly')} />
-        <span>Show my name on this page. Your address is never shown here.</span>
+        <span>{c.signShowName}</span>
       </label>
 
       <TurnstileWidget />
@@ -103,7 +105,7 @@ export function SignOnFlow({ campaign }: { campaign: Campaign & { letter_body?: 
         disabled={busy}
         className="mt-4 w-full rounded-xl bg-purple-600 px-6 py-3 font-semibold text-white hover:bg-purple-700 disabled:opacity-60 transition-colors"
       >
-        {busy ? 'Adding your name...' : 'Add my name to the letter'}
+        {busy ? c.signAdding : c.signSubmit}
       </button>
     </form>
   );

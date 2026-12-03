@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react';
 import type { Official } from '@/lib/types';
 import { CWC_ENABLED } from '@/lib/cwc-prefixes';
 import { resolveOfficeCode } from '@/lib/cwc/offices';
+import { sendNotes } from '@/lib/copy/send-notes';
+import { participateCopy } from '@/lib/copy/participate';
 
 /**
  * Client-side knowledge of which congressional offices accept CWC delivery.
@@ -283,36 +285,38 @@ export const CWC_COPY = {
  * Plain copy for the raw strings /api/track-send can return. Anything not
  * recognised falls back to the generic hand-off failure.
  */
-export function describeSendError(error: string | undefined): { state: CwcButtonState; note: string } {
+export function describeSendError(error: string | undefined, lang: string | null | undefined = 'en'): { state: CwcButtonState; note: string } {
   const e = error ?? '';
+  const n = sendNotes(lang);
+  const generic = `${n.fallbackPrefix} ${n.openInEmail}`;
   if (/already contacted/i.test(e)) {
-    return { state: 'cooldown', note: `${e.replace(/\s*Please wait.*$/i, '')} Offices count one letter per person each week, so a second one now would not add anything.` };
+    return {
+      state: 'cooldown',
+      note: lang === 'es' ? n.cooldownWhole(e) : `${e.replace(/\s*Please wait.*$/i, '')} ${n.cooldownTail}`,
+    };
   }
-  if (/captcha/i.test(e)) {
-    return { state: 'failed', note: 'We could not confirm you are a person. Reload the page and try again, or press Open in my email below to send it yourself.' };
-  }
-  if (/subject/i.test(e)) {
-    return { state: 'failed', note: 'The subject line needs at least six characters. Edit the letter and try again, or press Open in my email below to send it yourself.' };
-  }
-  if (/too many requests/i.test(e)) {
-    return { state: 'failed', note: 'Too many sends in a short time. Wait a minute and try again, or press Open in my email below to send it yourself.' };
-  }
-  return { state: 'failed', note: `${CWC_COPY.fallbackPrefix} Press Open in my email below to send it yourself.` };
+  if (/captcha/i.test(e)) return { state: 'failed', note: n.captcha };
+  if (/subject/i.test(e)) return { state: 'failed', note: n.subject };
+  if (/too many requests/i.test(e)) return { state: 'failed', note: n.tooMany };
+  return { state: 'failed', note: generic };
 }
 
 /** Turn a send outcome into the card state + note the constituent sees. */
-export function describeCwcOutcome(outcome: SendOutcome | void): { state: CwcButtonState; note: string } {
-  if (!outcome) return { state: 'failed', note: `${CWC_COPY.fallbackPrefix} Press Open in my email below to send it yourself.` };
-  if (!outcome.ok) return describeSendError(outcome.error);
+export function describeCwcOutcome(outcome: SendOutcome | void, lang: string | null | undefined = 'en'): { state: CwcButtonState; note: string } {
+  const n = sendNotes(lang);
+  const generic = `${n.fallbackPrefix} ${n.openInEmail}`;
+  if (!outcome) return { state: 'failed', note: generic };
+  if (!outcome.ok) return describeSendError(outcome.error, lang);
   const status = outcome.cwc?.status;
-  if (status === 'queued') return { state: 'sent', note: CWC_COPY.sent };
-  if (status === 'held') return { state: 'held', note: CWC_COPY.held };
-  if (status === 'blocked') return { state: 'blocked', note: CWC_COPY.blocked };
+  // The delivery-status notes below are the card's own; the Spanish card
+  // swaps in its table for these three, so the English constants stay put.
+  const c = lang === 'es' ? participateCopy('es') : null;
+  if (status === 'queued') return { state: 'sent', note: c ? c.cwcSent : CWC_COPY.sent };
+  if (status === 'held') return { state: 'held', note: c ? c.cwcHeld : CWC_COPY.held };
+  if (status === 'blocked') return { state: 'blocked', note: c ? c.cwcBlocked : CWC_COPY.blocked };
   const reason = outcome.cwc?.reason ?? '';
-  if (/no last name/i.test(reason)) {
-    return { state: 'failed', note: 'Congressional offices require a first and last name. Go back, add your last name, and try again. Or use the email option below.' };
-  }
-  return { state: 'failed', note: `${CWC_COPY.fallbackPrefix} Press Open in my email below to send it yourself.` };
+  if (/no last name/i.test(reason)) return { state: 'failed', note: n.noLastName };
+  return { state: 'failed', note: generic };
 }
 
 /** Card state to restore from a status recorded earlier in this session. */

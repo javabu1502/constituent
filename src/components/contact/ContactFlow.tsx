@@ -17,6 +17,8 @@ import { useAutoSave, type SavedDraft } from '@/hooks/useAutoSave';
 import { trackEvent } from '@/lib/analytics';
 import { participateCopy } from '@/lib/copy/participate';
 import { summarizeDone, doneHeadline } from '@/lib/send-flow';
+import { transcriptLanguage } from '@/lib/contact-identity';
+import { contactSendCopy } from '@/lib/copy/contact-send';
 
 // Per-official message
 export interface OfficialMessage {
@@ -251,20 +253,6 @@ function contactReducer(state: ContactState, action: ContactAction): ContactStat
 }
 
 const STEPS = ['topic', 'address', 'message', 'send'] as const;
-const STEP_LABELS: Record<string, string> = {
-  topic: 'What You Want to Say',
-  address: 'Your Details',
-  message: 'Read Your Letters',
-  send: 'Send',
-  success: 'Done',
-};
-
-const STEP_DESCRIPTIONS: Record<string, string> = {
-  topic: 'A few questions, then you see a draft.',
-  message: 'One letter for each official. Edit anything. Nothing is sent on this step.',
-  send: 'Nothing is sent until you press a button below.',
-};
-
 export function ContactFlow() {
   const [state, dispatch] = useReducer(contactReducer, initialState);
   const searchParams = useSearchParams();
@@ -488,6 +476,10 @@ export function ContactFlow() {
   }, []);
 
   const currentStepIndex = STEPS.indexOf(state.step as typeof STEPS[number]);
+  // The chrome follows the language the person wrote the interview in, as
+  // the review and send steps do. Before an interview it is English.
+  const lang = transcriptLanguage(state.interviewTranscript);
+  const cs = contactSendCopy(lang);
 
   const goToStep = useCallback((step: ContactState['step']) => {
     dispatch({ type: 'GO_TO_STEP', payload: step });
@@ -503,7 +495,7 @@ export function ContactFlow() {
   // Success screen
   if (state.step === 'success') {
     // One line per official, saying what actually happened to that message.
-    const t = participateCopy('en');
+    const t = participateCopy(lang);
     const done = summarizeDone(state.selectedReps.filter((r) => state.messages[r.name]), state.sentStatus ?? {}, t);
     const phone = state.contactMethod === 'phone';
     const goBackToCard = (officialId: string) => {
@@ -546,21 +538,22 @@ export function ContactFlow() {
                 </li>
               ))}
             </ul>
-            {done.anyActed && <SupportNudge />}
+            {done.anyActed && <SupportNudge lang={lang} />}
             {done.anyActed && state.shareId && (
               <ShareActions
                 shareId={state.shareId}
-                repName={state.selectedReps.length === 1 ? state.selectedReps[0].name : `${state.selectedReps.length} officials`}
+                repName={state.selectedReps.length === 1 ? state.selectedReps[0].name : cs.officialsCount(state.selectedReps.length)}
                 issue={state.issue}
+                lang={lang}
               />
             )}
             <button
               onClick={() => wrappedDispatch({ type: 'RESET' })}
               className="w-full mt-6 py-3 bg-purple-600 hover:bg-purple-700 text-white rounded-lg font-medium transition-colors"
             >
-              Write Another Letter
+              {cs.writeAnother}
             </button>
-            <ReturnLine signedIn={isAuthenticated} email={state.userEmail} className="mt-4 text-sm text-gray-600 dark:text-gray-300" />
+            <ReturnLine signedIn={isAuthenticated} email={state.userEmail} lang={lang} className="mt-4 text-sm text-gray-600 dark:text-gray-300" />
           </div>
         </div>
       </div>
@@ -602,14 +595,14 @@ export function ContactFlow() {
         {/* Step counter */}
         <div className="text-center mb-4">
           <span className="text-sm font-medium text-purple-600 dark:text-purple-400">
-            Step {currentStepIndex + 1} of {STEPS.length}
+            {cs.stepOf(currentStepIndex + 1, STEPS.length)}
           </span>
           <h2 className="text-lg font-semibold text-gray-900 dark:text-white mt-1">
-            {STEP_LABELS[state.step]}
+            {cs.stepLabels[state.step]}
           </h2>
-          {STEP_DESCRIPTIONS[state.step] && (
+          {cs.stepDescriptions[state.step] && (
             <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-              {STEP_DESCRIPTIONS[state.step]}
+              {cs.stepDescriptions[state.step]}
             </p>
           )}
           {justSaved && (
@@ -617,7 +610,7 @@ export function ContactFlow() {
               <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
               </svg>
-              Draft saved
+              {cs.draftSaved}
             </p>
           )}
         </div>
@@ -658,7 +651,7 @@ export function ContactFlow() {
                 }`}
               />
               <span className="text-xs mt-1 hidden sm:block">
-                {STEP_LABELS[step]}
+                {cs.stepLabels[step]}
               </span>
             </div>
           ))}
@@ -701,10 +694,10 @@ export function ContactFlow() {
             />
           </svg>
           <div>
-            <h4 className="text-sm font-medium text-gray-900 dark:text-white">Your privacy</h4>
+            <h4 className="text-sm font-medium text-gray-900 dark:text-white">{cs.privacyTitle}</h4>
             <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-              We never sell your data. See the{' '}
-              <Link href="/privacy" className="underline">Privacy Policy</Link>.
+              {cs.privacyLead}{' '}
+              <Link href="/privacy" className="underline">{cs.privacyLink}</Link>.
             </p>
           </div>
         </div>

@@ -6,7 +6,10 @@ import { trackEvent } from '@/lib/analytics';
 import type { ContactState, ContactAction } from './ContactFlow';
 import type { Official } from '@/lib/types';
 import { CWC_ENABLED } from '@/lib/cwc-prefixes';
-import { useCwcActiveOffices, congressChannel, isNonParticipatingSenator, participatingSenateCount, cwcOfficeCodeFor, submitAdoptionSignature, CWC_SUBMITTED_STATUS, WEBFORM_SUBMITTED_STATUS, CWC_HELD_STATUS, CWC_COPY, WEBFORM_COPY, describeCwcOutcome, deliveryUndecided, isSentStatus, cwcStateFromStatus, cwcAccepted, type SendOutcome, type CwcButtonState } from '@/lib/cwc-client';
+import { transcriptLanguage } from '@/lib/contact-identity';
+import { contactSendCopy } from '@/lib/copy/contact-send';
+import { extraCopy } from '@/lib/copy/participate-extra';
+import { useCwcActiveOffices, congressChannel, isNonParticipatingSenator, participatingSenateCount, cwcOfficeCodeFor, submitAdoptionSignature, CWC_SUBMITTED_STATUS, WEBFORM_SUBMITTED_STATUS, CWC_HELD_STATUS, describeCwcOutcome, deliveryUndecided, isSentStatus, cwcStateFromStatus, cwcAccepted, type SendOutcome, type CwcButtonState } from '@/lib/cwc-client';
 import { CwcAdoptionAsk } from '@/components/ui/CwcAdoptionAsk';
 import Link from 'next/link';
 import { ReturnLine } from '@/components/auth/ReturnLine';
@@ -17,7 +20,6 @@ import {
   generateMailtoLink,
   type DeliveryInfo,
 } from '@/lib/delivery';
-import { PHONE_TIPS } from '@/lib/phone-tips';
 import { useTurnstile } from '@/components/ui/Turnstile';
 import { participateCopy } from '@/lib/copy/participate';
 import { isStrongerStatus } from '@/lib/delivery-status';
@@ -25,8 +27,6 @@ import { sendGroupFor, groupOfficials, selfSendWalkthrough, hasStarterPlaceholde
 
 // /contact is English only; the review and done strings are shared with the
 // campaign flow.
-const t = participateCopy('en');
-
 interface SendStepProps {
   state: ContactState;
   dispatch: React.Dispatch<ContactAction>;
@@ -106,6 +106,7 @@ interface OfficialCardProps {
   message: { subject: string; body: string };
   deliveryInfo: DeliveryInfo;
   contactMethod: 'email' | 'phone';
+  lang: 'en' | 'es';
   isCallComplete?: boolean;
   onMarkCallComplete?: () => void;
   onSend?: (deliveryStatus: string) => Promise<SendOutcome | void> | void;
@@ -126,7 +127,10 @@ interface OfficialCardProps {
   onCardState?: (state: CwcButtonState) => void;
 }
 
-function OfficialCard({ official, message, deliveryInfo, contactMethod, isCallComplete, onMarkCallComplete, onSend, cwcDelivery, priorStatus, checkingDelivery, restored, adoptionAsk, onCardState }: OfficialCardProps) {
+function OfficialCard({ official, message, deliveryInfo, contactMethod, lang, isCallComplete, onMarkCallComplete, onSend, cwcDelivery, priorStatus, checkingDelivery, restored, adoptionAsk, onCardState }: OfficialCardProps) {
+  const t = participateCopy(lang);
+  const c = contactSendCopy(lang);
+  const x = extraCopy[lang];
   const [signChecked, setSignChecked] = useState(adoptionAsk?.defaultChecked ?? false);
   // Every email/form/website action: record the adoption signature when the
   // box is checked, then the normal tracking.
@@ -143,7 +147,9 @@ function OfficialCard({ official, message, deliveryInfo, contactMethod, isCallCo
     return onSend?.(status);
   };
   const [messageCopied, setMessageCopied] = useState(false);
-  const copy = cwcDelivery === 'webform' ? WEBFORM_COPY : CWC_COPY;
+  const copy = cwcDelivery === 'webform'
+    ? { idle: t.webformIdle, sending: t.webformSending, sent: t.webformSent, held: t.webformHeld }
+    : { idle: t.cwcIdle, sending: t.cwcSending, sent: t.cwcSent, held: t.cwcHeld };
   const submitStatus = cwcDelivery === 'webform' ? WEBFORM_SUBMITTED_STATUS : CWC_SUBMITTED_STATUS;
   const priorCwcState = cwcStateFromStatus(priorStatus);
   const [cwcState, setCwcState] = useState<CwcButtonState>(priorCwcState);
@@ -214,13 +220,13 @@ function OfficialCard({ official, message, deliveryInfo, contactMethod, isCallCo
             </span>
             {official.level === 'state' && (
               <span className="px-2 py-0.5 text-xs font-medium rounded-full bg-purple-100 text-purple-700">
-                State
+                {t.stateBadge}
               </span>
             )}
             {isCallComplete && (
               <span className="px-2 py-0.5 text-xs font-medium rounded-full bg-green-100 text-green-700 dark:bg-green-800 dark:text-green-300 flex items-center gap-1">
                 <CheckIcon className="w-3 h-3" />
-                Called
+                {c.called}
               </span>
             )}
           </div>
@@ -234,7 +240,7 @@ function OfficialCard({ official, message, deliveryInfo, contactMethod, isCallCo
             <>
               {/* Prominent phone number as tel: link */}
               <div className="p-3 bg-purple-50 dark:bg-purple-900/30 border border-purple-200 dark:border-purple-700 rounded-xl text-center">
-                <p className="text-xs text-purple-600 dark:text-purple-400 mb-1">Tap to call</p>
+                <p className="text-xs text-purple-600 dark:text-purple-400 mb-1">{c.tapToCall}</p>
                 <a
                   href={`tel:${deliveryInfo.phone.replace(/[^\d+]/g, '')}`}
                   onClick={() => send('initiated')}
@@ -253,7 +259,7 @@ function OfficialCard({ official, message, deliveryInfo, contactMethod, isCallCo
                 ) : (
                   <CopyIcon className="w-4 h-4" />
                 )}
-                {phoneCopied ? 'Copied' : 'Copy Number'}
+                {phoneCopied ? t.copied : c.copyNumber}
               </button>
               {/* Mark as complete button */}
               {!isCallComplete ? (
@@ -262,21 +268,21 @@ function OfficialCard({ official, message, deliveryInfo, contactMethod, isCallCo
                   className="w-full flex items-center justify-center gap-2 py-2.5 border-2 border-green-300 dark:border-green-600 text-green-700 dark:text-green-400 hover:bg-green-50 dark:hover:bg-green-900/30 rounded-lg text-sm font-medium transition-colors"
                 >
                   <CheckIcon className="w-4 h-4" />
-                  I Made This Call
+                  {c.iMadeThisCall}
                 </button>
               ) : (
                 <span className="w-full flex items-center justify-center gap-2 py-2.5 bg-green-100 dark:bg-green-800 text-green-700 dark:text-green-300 rounded-lg text-sm font-medium">
                   <CheckIcon className="w-4 h-4" />
-                  Call Complete
+                  {c.callComplete}
                 </span>
               )}
             </>
           ) : (
             <div className="space-y-2">
               <div className="p-3 bg-gray-100 dark:bg-gray-700 rounded-xl text-center">
-                <p className="text-sm text-gray-500 dark:text-gray-400">No phone number available</p>
+                <p className="text-sm text-gray-500 dark:text-gray-400">{c.noPhoneNumber}</p>
                 <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">
-                  Visit their website to find contact information
+                  {c.visitSiteForInfo}
                 </p>
               </div>
             </div>
@@ -287,7 +293,7 @@ function OfficialCard({ official, message, deliveryInfo, contactMethod, isCallCo
         <details className="group">
           <summary className="cursor-pointer text-xs font-medium text-purple-600 dark:text-purple-400 hover:text-purple-700 dark:hover:text-purple-300 flex items-center gap-1">
             <ChevronIcon className="w-3 h-3 transition-transform group-open:rotate-90" />
-            View your script
+            {c.viewScript}
           </summary>
           <div className="mt-2 p-3 bg-gray-50 dark:bg-gray-700 rounded-lg border border-gray-200 dark:border-gray-600 text-xs text-gray-700 dark:text-gray-300 whitespace-pre-line">
             {message.body}
@@ -301,7 +307,7 @@ function OfficialCard({ official, message, deliveryInfo, contactMethod, isCallCo
             ) : (
               <CopyIcon className="w-3.5 h-3.5" />
             )}
-            {messageCopied ? 'Copied' : 'Copy Script'}
+            {messageCopied ? t.copied : c.copyScript}
           </button>
         </details>
       </div>
@@ -319,14 +325,14 @@ function OfficialCard({ official, message, deliveryInfo, contactMethod, isCallCo
           </span>
           {official.level === 'state' && (
             <span className="px-2 py-0.5 text-xs font-medium rounded-full bg-purple-100 text-purple-700">
-              State
+              {t.stateBadge}
             </span>
           )}
         </div>
         <p className="font-semibold text-gray-900 dark:text-white">{official.name}</p>
         <p className="text-sm text-gray-600 dark:text-gray-400">{official.title}</p>
         <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 italic truncate">
-          Subject: {message.subject}
+          {c.subjectLine(message.subject)}
         </p>
       </div>
 
@@ -358,9 +364,9 @@ function OfficialCard({ official, message, deliveryInfo, contactMethod, isCallCo
               className="flex items-center justify-center gap-2 w-full py-2.5 rounded-lg text-sm font-medium bg-gray-200 dark:bg-gray-700 text-gray-500 dark:text-gray-400 cursor-wait"
             >
               <span aria-hidden="true" className="w-4 h-4 border-2 border-gray-300 dark:border-gray-500 rounded-full animate-spin border-t-purple-600" />
-              {CWC_COPY.checking}
+              {x.checking}
             </button>
-            <p className="text-xs text-gray-500 dark:text-gray-400 text-center">One moment while we check how this office accepts letters.</p>
+            <p className="text-xs text-gray-500 dark:text-gray-400 text-center">{x.checkingHelp}</p>
           </>
         ) : placeholderBlocked ? (
           <>
@@ -391,14 +397,14 @@ function OfficialCard({ official, message, deliveryInfo, contactMethod, isCallCo
                 setCwcState('sending');
                 setCwcNote(copy.sending);
                 const outcome = await onSend?.(submitStatus);
-                const d = describeCwcOutcome(outcome ?? undefined);
+                const d = describeCwcOutcome(outcome ?? undefined, lang);
                 setCwcState(d.state);
                 setCwcNote(d.state === 'sent' ? copy.sent : d.state === 'held' ? copy.held : d.note);
               }}
               className={`flex items-center justify-center gap-2 w-full py-2.5 rounded-lg text-sm font-medium transition-colors ${cwcState === 'sent' ? 'bg-green-600 text-white cursor-default' : cwcState === 'held' ? 'bg-amber-500 text-white cursor-default' : cwcState === 'sending' ? 'bg-purple-400 text-white cursor-wait' : 'bg-purple-600 hover:bg-purple-700 text-white'}`}
             >
               {cwcState === 'sent' ? <CheckIcon className="w-4 h-4" /> : cwcState === 'held' ? <WarningIcon className="w-4 h-4" /> : <EmailIcon className="w-4 h-4" />}
-              {cwcState === 'sent' ? 'Sent to Congress' : cwcState === 'held' ? 'Not delivered yet. Being checked.' : cwcState === 'sending' ? 'Sending' : t.deliverSend}
+              {cwcState === 'sent' ? t.sentToCongress : cwcState === 'held' ? x.heldButton : cwcState === 'sending' ? t.sending : t.deliverSend}
             </button>
             <p className="text-xs text-gray-500 dark:text-gray-400 text-center" aria-live="polite">{cwcNote}</p>
           </>
@@ -407,14 +413,14 @@ function OfficialCard({ official, message, deliveryInfo, contactMethod, isCallCo
           <>
             <div className="flex items-center justify-center gap-2 w-full py-2.5 rounded-lg text-sm font-medium bg-green-100 dark:bg-green-900/40 text-green-800 dark:text-green-200">
               <CheckIcon className="w-4 h-4" />
-              {restored ? 'Opened earlier. Send it from your email.' : 'Opened. Now send it from your email.'}
+              {restored ? x.openedEarlier : x.openedBefore}
             </div>
             <button
               type="button"
               onClick={() => setSendAgain(true)}
               className="flex items-center justify-center gap-1.5 w-full py-2 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 rounded-lg text-xs font-medium transition-colors"
             >
-              Open it again
+              {x.sendAgain}
             </button>
           </>
         ) : deliveryInfo.method === 'staffer_email' && deliveryInfo.email ? (
@@ -427,7 +433,7 @@ function OfficialCard({ official, message, deliveryInfo, contactMethod, isCallCo
                 className="flex items-center justify-center gap-2 w-full py-2.5 bg-purple-600 hover:bg-purple-700 disabled:opacity-60 text-white rounded-lg text-sm font-medium transition-colors"
               >
                 <EmailIcon className="w-4 h-4" />
-                Open in my email
+                {t.sendEmail}
               </button>
             ) : (
               <button
@@ -436,18 +442,18 @@ function OfficialCard({ official, message, deliveryInfo, contactMethod, isCallCo
                 className="flex items-center justify-center gap-2 w-full py-2.5 bg-purple-600 hover:bg-purple-700 disabled:opacity-60 text-white rounded-lg text-sm font-medium transition-colors"
               >
                 {emailCopied ? <CheckIcon className="w-4 h-4" /> : <CopyIcon className="w-4 h-4" />}
-                {emailCopied ? 'Copied' : 'Copy Email Address'}
+                {emailCopied ? t.copied : c.copyEmailAddress}
               </button>
             )}
             <p className="text-[10px] text-gray-400 dark:text-gray-500 text-center">
-              Opens your email with the letter already written. Press send there.
+              {c.opensWithLetter}
             </p>
             {!deliveryInfo.captchaBlocked && deliveryInfo.note && (
               <p className="text-xs text-gray-500 dark:text-gray-400">{deliveryInfo.note}</p>
             )}
             {official.level === 'federal' && (
               <p className="text-xs text-gray-500 dark:text-gray-400">
-                Some of these email addresses do not work. If yours comes back, use the contact form on the official&apos;s website.
+                {c.someEmailsFail}
               </p>
             )}
           </>
@@ -463,10 +469,10 @@ function OfficialCard({ official, message, deliveryInfo, contactMethod, isCallCo
               className="flex items-center justify-center gap-2 w-full py-2.5 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-sm font-medium transition-colors"
             >
               <ExternalLinkIcon className="w-4 h-4" />
-              Open Contact Form
+              {t.openContactForm}
             </a>
             <p className="text-[10px] text-gray-400 dark:text-gray-500 text-center">
-              We copied your letter. Paste it into the form.
+              {c.copiedLetterForm}
             </p>
           </>
         ) : deliveryInfo.method === 'website' && deliveryInfo.websiteUrl ? (
@@ -481,10 +487,10 @@ function OfficialCard({ official, message, deliveryInfo, contactMethod, isCallCo
               className="flex items-center justify-center gap-2 w-full py-2.5 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-sm font-medium transition-colors"
             >
               <ExternalLinkIcon className="w-4 h-4" />
-              Visit Website
+              {t.visitWebsite}
             </a>
             <p className="text-[10px] text-gray-400 dark:text-gray-500 text-center">
-              We copied your letter. Paste it on their site.
+              {c.copiedLetterSite}
             </p>
           </>
         ) : (
@@ -502,6 +508,7 @@ function OfficialCard({ official, message, deliveryInfo, contactMethod, isCallCo
             defaultChecked={adoptionAsk.defaultChecked}
             onCheckedChange={setSignChecked}
             signed={signed}
+            lang={lang}
           />
         )}
 
@@ -519,7 +526,7 @@ function OfficialCard({ official, message, deliveryInfo, contactMethod, isCallCo
                 ) : (
                   <CopyIcon className="w-3.5 h-3.5" />
                 )}
-                {emailCopied ? 'Copied' : 'Copy Email Address'}
+                {emailCopied ? t.copied : c.copyEmailAddress}
               </button>
               {/* Copy Message */}
               <button
@@ -531,7 +538,7 @@ function OfficialCard({ official, message, deliveryInfo, contactMethod, isCallCo
                 ) : (
                   <CopyIcon className="w-3.5 h-3.5" />
                 )}
-                {messageCopied ? 'Copied' : 'Copy Letter'}
+                {messageCopied ? t.copied : t.copyMessage}
               </button>
             </>
           ) : (
@@ -547,7 +554,7 @@ function OfficialCard({ official, message, deliveryInfo, contactMethod, isCallCo
                   ) : (
                     <CopyIcon className="w-3.5 h-3.5" />
                   )}
-                  {emailCopied ? 'Copied' : 'Copy Email'}
+                  {emailCopied ? t.copied : c.copyEmail}
                 </button>
               )}
               {/* Copy Message */}
@@ -560,7 +567,7 @@ function OfficialCard({ official, message, deliveryInfo, contactMethod, isCallCo
                 ) : (
                   <CopyIcon className="w-3.5 h-3.5" />
                 )}
-                {messageCopied ? 'Copied' : 'Copy Letter'}
+                {messageCopied ? t.copied : t.copyMessage}
               </button>
             </>
           )}
@@ -576,7 +583,7 @@ function OfficialCard({ official, message, deliveryInfo, contactMethod, isCallCo
       <details className="mt-3 group">
         <summary className="cursor-pointer text-xs font-medium text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 flex items-center gap-1">
           <ChevronIcon className="w-3 h-3 transition-transform group-open:rotate-90" />
-          Read this letter
+          {c.readThisLetter}
         </summary>
         <div className="mt-2 p-3 bg-gray-50 dark:bg-gray-700 rounded-lg border border-gray-200 dark:border-gray-600 text-xs text-gray-600 dark:text-gray-300 whitespace-pre-line max-h-32 overflow-y-auto">
           {message.body}
@@ -588,6 +595,10 @@ function OfficialCard({ official, message, deliveryInfo, contactMethod, isCallCo
 
 export function SendStep({ state, dispatch, onBack }: SendStepProps) {
   const { selectedReps, messages, contactMethod } = state;
+  const lang = transcriptLanguage(state.interviewTranscript);
+  const t = participateCopy(lang);
+  const c = contactSendCopy(lang);
+  const x = extraCopy[lang];
   const [completedCalls, setCompletedCalls] = useState<Set<string>>(new Set());
   const [userId, setUserId] = useState<string | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
@@ -605,10 +616,10 @@ export function SendStep({ state, dispatch, onBack }: SendStepProps) {
   const deliveryInfoMap = useMemo(() => {
     const map = new Map<string, DeliveryInfo>();
     for (const official of selectedReps) {
-      map.set(official.id, determineDeliveryMethod(official, contactMethod));
+      map.set(official.id, determineDeliveryMethod(official, contactMethod, undefined, lang));
     }
     return map;
-  }, [selectedReps, contactMethod]);
+  }, [selectedReps, contactMethod, lang]);
 
   // Which offices accept CWC delivery (live list; empty until loaded → email path).
   const cwcOffices = useCwcActiveOffices();
@@ -768,39 +779,39 @@ export function SendStep({ state, dispatch, onBack }: SendStepProps) {
         <h3 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-white">
           {contactMethod === 'phone'
             ? completedCalls.size === selectedReps.length
-              ? 'All calls complete'
-              : 'Call Your Officials'
+              ? c.allCallsComplete
+              : c.callYourOfficials
             : selectedReps.length === 1
-            ? 'Your letter is ready'
-            : `${selectedReps.length} letters ready`}
+            ? c.letterReady
+            : c.lettersReady(selectedReps.length)}
         </h3>
         <p className="text-gray-500 dark:text-gray-400 mt-1 text-sm">
           {contactMethod === 'phone'
             ? completedCalls.size > 0
-              ? `${completedCalls.size} of ${selectedReps.length} calls complete`
-              : 'Call each official and use your script'
+              ? c.callsComplete(completedCalls.size, selectedReps.length)
+              : c.callEach
             : sendGroups.delivered.length > 0 && sendGroups.self.length > 0
             ? t.reviewMix(sendGroups.delivered.length, sendGroups.self.length)
             : sendGroups.delivered.length > 0
             ? t.reviewAllDelivered
             : deliverySummary.emailCount > 0 && deliverySummary.formCount === 0
             ? t.sendEachBelow
-            : 'Each one opens in your own email or a contact form. You send it from there.'}
+            : c.opensInEmailOrForm}
         </p>
       </div>
 
       {!state.districtResolved && contactMethod === 'email' && (
         <div role="alert" className="mb-4 p-3 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700 rounded-xl">
-          <p className="text-sm text-amber-800 dark:text-amber-300">{CWC_COPY.unresolvedAddress}</p>
+          <p className="text-sm text-amber-800 dark:text-amber-300">{x.unresolved}</p>
           <p className="text-xs text-amber-700 dark:text-amber-400 mt-1">
-            Until we can find your address, your letters to Congress open in your email and you send them yourself.
+            {x.unresolvedHelp}
           </p>
           <button
             type="button"
             onClick={() => dispatch({ type: 'GO_TO_STEP', payload: 'address' })}
             className="mt-2 text-xs font-medium text-amber-900 dark:text-amber-200 underline"
           >
-            Re-enter my address
+            {x.changeAddress}
           </button>
         </div>
       )}
@@ -818,6 +829,7 @@ export function SendStep({ state, dispatch, onBack }: SendStepProps) {
             <OfficialCard
               key={official.id}
               onCardState={(cardState) => reportCardState(official.id, cardState)}
+              lang={lang}
               official={official}
               message={msg}
               deliveryInfo={deliveryInfo}
@@ -889,9 +901,9 @@ export function SendStep({ state, dispatch, onBack }: SendStepProps) {
       {/* Phone tips (phone only) */}
       {contactMethod === 'phone' && (
         <div className="mb-6 p-3 bg-purple-50 dark:bg-purple-900/30 border border-purple-200 dark:border-purple-700 rounded-xl">
-          <p className="text-xs font-medium text-purple-700 dark:text-purple-300 mb-2">Phone Call Tips</p>
+          <p className="text-xs font-medium text-purple-700 dark:text-purple-300 mb-2">{c.phoneTipsTitle}</p>
           <ul className="text-xs text-purple-700 dark:text-purple-300 space-y-1">
-            {PHONE_TIPS.map((tip, i) => (
+            {c.phoneTips.map((tip, i) => (
               <li key={i} className="flex gap-2">
                 <span className="flex-shrink-0">&bull;</span>
                 {tip}
@@ -903,15 +915,15 @@ export function SendStep({ state, dispatch, onBack }: SendStepProps) {
 
 
       <p className="text-xs text-gray-500 dark:text-gray-400 text-center mb-4">
-        See our{' '}
-        <Link href="/privacy" className="text-purple-600 dark:text-purple-400 hover:underline">Privacy Policy</Link>{' '}
-        for details.
+        {c.seeOur}{' '}
+        <Link href="/privacy" className="text-purple-600 dark:text-purple-400 hover:underline">{t.privacyPolicy}</Link>{' '}
+        {c.forDetails}
       </p>
-      <ReturnLine signedIn={authChecked ? !!userId : null} email={state.userEmail} />
+      <ReturnLine signedIn={authChecked ? !!userId : null} email={state.userEmail} lang={lang} />
 
       <div className="flex gap-3">
         <Button variant="secondary" onClick={onBack} className="flex-1">
-          Back to Edit Letters
+          {c.backToEdit}
         </Button>
         <Button onClick={handleDone} className="flex-1">
           {t.done}

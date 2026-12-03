@@ -9,6 +9,7 @@ import { EmbedAttribution } from '@/components/embed/EmbedAttribution';
 import { EmbedAutoHeight } from '@/components/embed/EmbedAutoHeight';
 import { CampaignClosedNotice } from '@/components/campaign/CampaignClosedNotice';
 import { isCampaignClosed } from '@/lib/campaign-close';
+import { campaignPageCopy } from '@/lib/copy/campaign-page';
 import type { Campaign } from '@/lib/types';
 
 interface PageProps {
@@ -117,6 +118,7 @@ export default async function CampaignEmbedPage({ params }: PageProps) {
   }
 
   const count = isStory ? campaign.story_count : campaign.action_count;
+  const pg = campaignPageCopy(campaign.language);
 
   return (
     <EmbedAutoHeight>
@@ -131,8 +133,8 @@ export default async function CampaignEmbedPage({ params }: PageProps) {
           {count > 0 && (
             <p className="mt-2 text-xs font-medium text-purple-600 dark:text-purple-400">
               {isStory
-                ? `${count} ${count === 1 ? 'person has' : 'people have'} shared their story`
-                : `${count} ${count === 1 ? 'action' : 'actions'} taken`}
+                ? `${count} ${pg.personHasShared(count)}`
+                : pg.embedActions(count)}
             </p>
           )}
         </div>
@@ -142,11 +144,11 @@ export default async function CampaignEmbedPage({ params }: PageProps) {
         {campaign.is_official && campaign.case_for && campaign.case_against && (
           <div className="mb-4 grid grid-cols-1 sm:grid-cols-2 gap-2">
             <div className="p-3 bg-surface dark:bg-gray-800 rounded-lg border border-rule dark:border-gray-700">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1">The case for</p>
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1">{pg.caseFor}</p>
               <p className="text-xs text-gray-700 dark:text-gray-300 leading-relaxed">{campaign.case_for}</p>
             </div>
             <div className="p-3 bg-surface dark:bg-gray-800 rounded-lg border border-rule dark:border-gray-700">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1">The case against</p>
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1">{pg.caseAgainst}</p>
               <p className="text-xs text-gray-700 dark:text-gray-300 leading-relaxed">{campaign.case_against}</p>
             </div>
           </div>
@@ -176,7 +178,7 @@ export default async function CampaignEmbedPage({ params }: PageProps) {
           </div>
         )}
 
-        <EmbedAttribution href={`https://www.mydemocracy.app/campaign/${campaign.slug}`} source="campaign" />
+        <EmbedAttribution href={`https://www.mydemocracy.app/campaign/${campaign.slug}`} source="campaign" lang={campaign.language} />
       </div>
     </EmbedAutoHeight>
   );
