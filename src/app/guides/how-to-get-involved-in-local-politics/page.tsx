@@ -33,7 +33,7 @@ export default function LocalPoliticsGuidePage() {
 
         <div className="prose prose-gray dark:prose-invert max-w-none">
           <p className="text-lg text-gray-600 dark:text-gray-300 mb-8">
-            Local government makes the decisions that most directly affect your daily life: roads, schools, police, zoning, parks, water. Yet <a href="https://www.pdx.edu/news/who-votes-local-elections" target="_blank" rel="noopener noreferrer" className="text-purple-600 dark:text-purple-400 hover:underline">fewer than 15% of eligible voters</a> participate in local elections. Here&apos;s how to change that, starting with you.
+            Local government makes the decisions that most directly affect your daily life: roads, schools, police, zoning, parks, water. Yet <a href="https://www.pdx.edu/news/who-votes-local-elections" target="_blank" rel="noopener noreferrer" className="text-purple-600 dark:text-purple-400 hover:underline">fewer than 15% of eligible voters</a> participate in local elections.
           </p>
 
           {/* Why Local Matters */}
@@ -50,7 +50,7 @@ export default function LocalPoliticsGuidePage() {
             <div className="pl-10 text-gray-600 dark:text-gray-300 space-y-3">
               <ul className="list-disc list-inside space-y-2">
                 <li><strong className="text-gray-900 dark:text-white">Direct impact</strong>: Local decisions about zoning, schools, and infrastructure affect you every day. Federal legislation may take years; a city council vote can change your neighborhood next month.</li>
-                <li><strong className="text-gray-900 dark:text-white">Your voice carries more weight</strong>: A city council member might represent 10,000 people instead of 760,000. One phone call or one vote can genuinely swing a decision.</li>
+                <li><strong className="text-gray-900 dark:text-white">Your voice carries more weight</strong>: A city council member might represent 10,000 people instead of 760,000. One phone call or one vote can swing a decision.</li>
                 <li><strong className="text-gray-900 dark:text-white">Less partisanship</strong>: Many local races are nonpartisan. Issues like road repairs, park funding, and school safety cross party lines.</li>
                 <li><strong className="text-gray-900 dark:text-white">Pipeline to higher office</strong>: Most state and federal legislators started in local government. The leaders you support locally may shape state and national policy someday.</li>
               </ul>
@@ -99,21 +99,21 @@ export default function LocalPoliticsGuidePage() {
               <div>
                 <h3 className="font-semibold text-gray-900 dark:text-white mb-2">5. Vote in Every Election</h3>
                 <p className="text-gray-600 dark:text-gray-300">
-                  Local elections often have turnout below 20%. Your vote has dramatically more impact than in national races. Pay special attention to primary elections, bond measures, and ballot initiatives. These often pass or fail by thin margins.
+                  Local elections often have turnout below 20%. Your vote has more impact than in national races. Pay special attention to primary elections, bond measures, and ballot initiatives. These often pass or fail by thin margins.
                 </p>
               </div>
 
               <div>
                 <h3 className="font-semibold text-gray-900 dark:text-white mb-2">6. Join or Start a Neighborhood Association</h3>
                 <p className="text-gray-600 dark:text-gray-300">
-                  Neighborhood associations provide a structured way to organize community concerns and present them to local government. They can be powerful advocates for zoning changes, infrastructure improvements, and public safety.
+                  Neighborhood associations provide a structured way to organize community concerns and present them to local government. They can be effective advocates for zoning changes, infrastructure improvements, and public safety.
                 </p>
               </div>
 
               <div>
                 <h3 className="font-semibold text-gray-900 dark:text-white mb-2">7. Volunteer on a Campaign</h3>
                 <p className="text-gray-600 dark:text-gray-300">
-                  Local campaigns need volunteers for door-knocking, phone banking, and event organizing. This is the fastest way to learn how local politics actually works, and to build relationships with future officeholders.
+                  Local campaigns need volunteers for door-knocking, phone banking, and event organizing. This is the fastest way to learn how local politics works and to build relationships with future officeholders.
                 </p>
               </div>
 
@@ -134,7 +134,7 @@ export default function LocalPoliticsGuidePage() {
               <div>
                 <h3 className="font-semibold text-gray-900 dark:text-white mb-2">10. Run for Office</h3>
                 <p className="text-gray-600 dark:text-gray-300">
-                  Many local offices go uncontested. School board, city council, water board, library trustee. These positions are achievable starting points. Organizations like <a href="https://runforsomething.net/" target="_blank" rel="noopener noreferrer" className="text-purple-600 dark:text-purple-400 hover:underline">Run for Something</a> help first-time candidates from all backgrounds get started.
+                  Many local offices go uncontested, including school board, city council, water board, and library trustee seats. These positions are achievable starting points. Organizations like <a href="https://runforsomething.net/" target="_blank" rel="noopener noreferrer" className="text-purple-600 dark:text-purple-400 hover:underline">Run for Something</a> help first-time candidates from all backgrounds get started.
                 </p>
               </div>
             </div>
@@ -173,7 +173,7 @@ export default function LocalPoliticsGuidePage() {
         </div>
 
         <div className="mt-10 bg-purple-50 dark:bg-purple-900/20 rounded-2xl p-8 text-center">
-          <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-3">Start with one action today.</h2>
+          <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-3">Start with one action</h2>
           <p className="text-gray-600 dark:text-gray-300 mb-6">Contact your state or federal representatives in minutes.</p>
           <Link href="/contact" className="inline-flex items-center gap-2 px-6 py-3 bg-purple-600 hover:bg-purple-700 text-white font-semibold rounded-lg transition-colors">
             Write to Your Officials

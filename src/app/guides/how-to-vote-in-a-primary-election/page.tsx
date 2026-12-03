@@ -33,7 +33,7 @@ export default function PrimaryElectionGuidePage() {
 
         <div className="prose prose-gray dark:prose-invert max-w-none">
           <p className="text-lg text-gray-600 dark:text-gray-300 mb-8">
-            Primary elections determine which candidates appear on the general election ballot. They&apos;re where parties choose their nominees — and where your vote often has the biggest impact, since many general elections are not competitive. Here&apos;s how to participate.
+            Primary elections determine which candidates appear on the general election ballot. Parties choose their nominees in primaries. Many general elections are not competitive, so the primary is often where your vote has the most effect.
           </p>
 
           {/* What Is a Primary */}
@@ -48,7 +48,7 @@ export default function PrimaryElectionGuidePage() {
             </h2>
             <div className="pl-10 text-gray-600 dark:text-gray-300 space-y-3">
               <p>
-                A primary election is held before the general election to narrow the field of candidates. In most states, each political party holds its own primary so that registered party members (or, in some states, any voter) can choose the party&apos;s nominee. Some states use a different system — like a nonpartisan &quot;jungle primary&quot; where all candidates appear on one ballot and the top finishers advance regardless of party.
+                A primary election is held before the general election to narrow the field of candidates. In most states, each political party holds its own primary so that registered party members (or, in some states, any voter) can choose the party&apos;s nominee. Some states use a different system, such as a nonpartisan &quot;jungle primary&quot; where all candidates appear on one ballot and the top finishers advance regardless of party.
               </p>
               <p>
                 Primaries are run by state and local election officials, not by the parties themselves. Presidential primaries and caucuses follow a separate schedule set by each state and the national parties.
@@ -82,7 +82,7 @@ export default function PrimaryElectionGuidePage() {
               <div>
                 <h3 className="font-semibold text-gray-900 dark:text-white mb-2">Semi-Closed (or Semi-Open) Primary</h3>
                 <p className="text-gray-600 dark:text-gray-300">
-                  Registered party members vote in their party&apos;s primary, while unaffiliated voters can choose which party primary to participate in. Rules vary by state — some allow unaffiliated voters to register with a party on Election Day.
+                  Registered party members vote in their party&apos;s primary, while unaffiliated voters can choose which party primary to participate in. Rules vary by state. Some allow unaffiliated voters to register with a party on Election Day.
                 </p>
               </div>
               <div>
@@ -115,7 +115,7 @@ export default function PrimaryElectionGuidePage() {
                 <li><strong className="text-gray-900 dark:text-white">Check your registration</strong>: Make sure you&apos;re registered to vote and, if your state has a closed primary, that your party affiliation is correct. See our <Link href="/guides/how-to-register-to-vote" className="text-purple-600 dark:text-purple-400 hover:underline">voter registration guide</Link>.</li>
                 <li><strong className="text-gray-900 dark:text-white">Find your primary date</strong>: Primary dates vary by state and year. Check your <Link href="/states" className="text-purple-600 dark:text-purple-400 hover:underline">state&apos;s election info page</Link> or visit <a href="https://www.vote.org/election-reminders/" target="_blank" rel="noopener noreferrer" className="text-purple-600 dark:text-purple-400 hover:underline">Vote.org</a> for reminders.</li>
                 <li><strong className="text-gray-900 dark:text-white">Research the candidates</strong>: Visit <a href="https://ballotpedia.org/" target="_blank" rel="noopener noreferrer" className="text-purple-600 dark:text-purple-400 hover:underline">Ballotpedia</a> for nonpartisan candidate information, endorsements, and policy positions.</li>
-                <li><strong className="text-gray-900 dark:text-white">Know the deadlines</strong>: Party-change and registration deadlines for primaries can be weeks or months before the election — especially in closed-primary states.</li>
+                <li><strong className="text-gray-900 dark:text-white">Know the deadlines</strong>: Party-change and registration deadlines for primaries can be weeks or months before the election, especially in closed-primary states.</li>
                 <li><strong className="text-gray-900 dark:text-white">Vote early if you can</strong>: Many states offer early voting or mail ballots for primaries, just like general elections.</li>
               </ul>
             </div>
@@ -153,7 +153,7 @@ export default function PrimaryElectionGuidePage() {
         </div>
 
         <div className="mt-10 bg-purple-50 dark:bg-purple-900/20 rounded-2xl p-8 text-center">
-          <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-3">Know your primary date?</h2>
+          <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-3">Find your primary date</h2>
           <p className="text-gray-600 dark:text-gray-300 mb-6">Check your state&apos;s election info and find your officials.</p>
           <Link href="/states" className="inline-flex items-center gap-2 px-6 py-3 bg-purple-600 hover:bg-purple-700 text-white font-semibold rounded-lg transition-colors">
             Find Your State

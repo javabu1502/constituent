@@ -4,14 +4,14 @@ import { BreadcrumbJsonLd, FaqJsonLd } from '@/lib/seo';
 
 export const metadata: Metadata = {
   title: 'How Impeachment Works | My Democracy',
-  description: 'Learn how the impeachment process works in the United States — from House investigation and articles of impeachment to the Senate trial and historical examples.',
+  description: 'Learn how the impeachment process works in the United States: the House investigation, articles of impeachment, the Senate trial, and historical examples.',
   keywords: ['impeachment', 'impeachment process', 'how impeachment works', 'articles of impeachment', 'Senate trial', 'high crimes and misdemeanors', 'presidential impeachment'],
   alternates: {
     canonical: 'https://www.mydemocracy.app/guides/how-impeachment-works',
   },
   openGraph: {
     title: 'How Impeachment Works | My Democracy',
-    description: 'Learn how the impeachment process works in the United States — from House investigation and articles of impeachment to the Senate trial and historical examples.',
+    description: 'Learn how the impeachment process works in the United States: the House investigation, articles of impeachment, the Senate trial, and historical examples.',
     type: 'article',
   },
 };
@@ -21,9 +21,9 @@ export default function ImpeachmentGuidePage() {
     <div className="py-12 px-4">
       <BreadcrumbJsonLd items={[{ name: 'Home', href: '/' }, { name: 'Guides', href: '/guides' }, { name: 'How Impeachment Works', href: '/guides/how-impeachment-works' }]} />
       <FaqJsonLd items={[
-        { question: 'Does impeachment mean a president is removed from office?', answer: 'No. Impeachment is only the first step — it is the formal charging of an official by the House of Representatives. Removal requires a separate trial in the Senate, where a two-thirds vote is needed to convict and remove. No US president has ever been removed through impeachment. Andrew Johnson, Bill Clinton, and Donald Trump (twice) were all impeached by the House but acquitted by the Senate.' },
+        { question: 'Does impeachment mean a president is removed from office?', answer: 'No. Impeachment is only the first step. It is the formal charging of an official by the House of Representatives. Removal requires a separate trial in the Senate, where a two-thirds vote is needed to convict and remove. No US president has ever been removed through impeachment. Andrew Johnson, Bill Clinton, and Donald Trump (twice) were all impeached by the House but acquitted by the Senate.' },
         { question: 'How many presidents have been impeached?', answer: 'Three presidents have been impeached: Andrew Johnson in 1868, Bill Clinton in 1998, and Donald Trump in 2019 and 2021 (twice). Richard Nixon faced impeachment proceedings but resigned before the full House voted. None of the impeached presidents were convicted and removed by the Senate.' },
-        { question: 'Can officials other than the president be impeached?', answer: 'Yes. The Constitution allows impeachment of "the President, Vice President and all civil Officers of the United States." This includes federal judges, cabinet secretaries, and other senior officials. In fact, most impeachments in US history have been of federal judges. Fifteen federal judges have been impeached, and eight have been convicted and removed from office.' },
+        { question: 'Can officials other than the president be impeached?', answer: 'Yes. The Constitution allows impeachment of "the President, Vice President and all civil Officers of the United States." This includes federal judges, cabinet secretaries, and other senior officials. Most impeachments in US history have been of federal judges. Fifteen federal judges have been impeached, and eight have been convicted and removed from office.' },
       ]} />
       <div className="max-w-3xl mx-auto">
         <div className="mb-6">
@@ -44,7 +44,7 @@ export default function ImpeachmentGuidePage() {
 
         <div className="prose prose-gray dark:prose-invert max-w-none">
           <p className="text-lg text-gray-600 dark:text-gray-300 mb-8">
-            Impeachment is the Constitution&apos;s mechanism for holding federal officials accountable for serious misconduct. It&apos;s one of the most powerful checks in the American system — and one of the most misunderstood.
+            Impeachment is the Constitution&apos;s mechanism for holding federal officials accountable for serious misconduct.
           </p>
 
           {/* What Is Impeachment? */}
@@ -59,10 +59,10 @@ export default function ImpeachmentGuidePage() {
             </h2>
             <div className="pl-10 text-gray-600 dark:text-gray-300 space-y-4">
               <p>
-                Impeachment is the process by which Congress can charge and potentially remove federal officials — including the president — for serious misconduct. It&apos;s laid out in Article I and Article II of the Constitution.
+                Impeachment is the process by which Congress can charge and potentially remove federal officials, including the president, for serious misconduct. It&apos;s laid out in Article I and Article II of the Constitution.
               </p>
               <p>
-                A critical distinction: <strong className="text-gray-900 dark:text-white">impeachment is not removal</strong>. Impeachment is the formal accusation, similar to an indictment in criminal law. The House of Representatives impeaches (charges), and the Senate holds the trial. Only if the Senate convicts by a two-thirds vote is the official removed from office.
+                <strong className="text-gray-900 dark:text-white">Impeachment is not removal</strong>. Impeachment is the formal accusation, similar to an indictment in criminal law. The House of Representatives impeaches (charges), and the Senate holds the trial. Only if the Senate convicts by a two-thirds vote is the official removed from office.
               </p>
             </div>
           </section>
@@ -108,7 +108,7 @@ export default function ImpeachmentGuidePage() {
               </p>
               <ol className="list-decimal list-inside space-y-2">
                 <li><strong className="text-gray-900 dark:text-white">Investigation</strong>: A House committee (typically Judiciary) investigates the allegations, holds hearings, and gathers evidence. Witnesses may testify and documents may be subpoenaed.</li>
-                <li><strong className="text-gray-900 dark:text-white">Articles of impeachment</strong>: If the committee finds sufficient evidence, it drafts articles of impeachment — formal charges specifying the alleged misconduct.</li>
+                <li><strong className="text-gray-900 dark:text-white">Articles of impeachment</strong>: If the committee finds sufficient evidence, it drafts articles of impeachment, which are formal charges specifying the alleged misconduct.</li>
                 <li><strong className="text-gray-900 dark:text-white">Committee vote</strong>: The Judiciary Committee votes on whether to send the articles to the full House.</li>
                 <li><strong className="text-gray-900 dark:text-white">Full House vote</strong>: The full House debates and votes on each article. A <strong className="text-gray-900 dark:text-white">simple majority</strong> (218 votes) is required to pass each article. If any article passes, the official is impeached.</li>
               </ol>
@@ -194,7 +194,7 @@ export default function ImpeachmentGuidePage() {
               <ul className="list-disc list-inside space-y-2">
                 <li><strong className="text-gray-900 dark:text-white">Contact your representatives during proceedings</strong>: Your House member votes on whether to impeach, and your senators vote on whether to convict. Let them know where you stand. <Link href="/guides/how-to-contact-your-congressman" className="text-purple-600 dark:text-purple-400 hover:underline">Learn how to contact them effectively</Link>.</li>
                 <li><strong className="text-gray-900 dark:text-white">Stay informed with primary sources</strong>: Read the actual articles of impeachment and watch hearings rather than relying solely on commentary. C-SPAN broadcasts proceedings live and archives them.</li>
-                <li><strong className="text-gray-900 dark:text-white">Understand the stakes</strong>: Impeachment is a political process, not a criminal one. Your voice as a constituent matters because members of Congress weigh public opinion in their votes.</li>
+                <li><strong className="text-gray-900 dark:text-white">Understand the stakes</strong>: Impeachment is a political process, not a criminal one. Members of Congress weigh public opinion in their votes.</li>
                 <li><strong className="text-gray-900 dark:text-white">Vote for accountability</strong>: How your representatives handle impeachment proceedings is part of their record. Factor their votes into your decisions at election time.</li>
               </ul>
             </div>
@@ -231,7 +231,7 @@ export default function ImpeachmentGuidePage() {
         {/* CTA Section */}
         <div className="mt-10 bg-purple-50 dark:bg-purple-900/20 rounded-2xl p-8 text-center">
           <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-3">
-            Want to hold your officials accountable?
+            Contact your representative and senators
           </h2>
           <p className="text-gray-600 dark:text-gray-300 mb-6">
             Tell your representatives and senators where you stand.

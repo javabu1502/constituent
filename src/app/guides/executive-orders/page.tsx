@@ -36,7 +36,7 @@ export default function ExecutiveOrdersGuidePage() {
 
         <div className="prose prose-gray dark:prose-invert max-w-none">
           <p className="text-lg text-gray-600 dark:text-gray-300 mb-8">
-            Executive orders are directives issued by the President of the United States that manage operations of the federal government. They carry the force of law but differ from legislation passed by Congress in important ways. Understanding executive orders helps you follow presidential action, know its limits, and recognize when and how they can be challenged.
+            Executive orders are directives issued by the President of the United States that manage operations of the federal government. They carry the force of law but differ from legislation passed by Congress. They have legal limits and can be challenged.
           </p>
 
           {/* What Is an Executive Order? */}
@@ -115,7 +115,7 @@ export default function ExecutiveOrdersGuidePage() {
             </h2>
             <div className="pl-10 text-gray-600 dark:text-gray-300 space-y-4">
               <p>
-                Despite their broad scope, executive orders are not unlimited. The American system of separated powers places several important constraints on what a President can accomplish through executive action alone.
+                Executive orders have limits. The separation of powers constrains what a President can do through executive action alone.
               </p>
               <p>
                 <strong className="text-gray-900 dark:text-white">Constitutional limits:</strong>
@@ -148,7 +148,7 @@ export default function ExecutiveOrdersGuidePage() {
             </h2>
             <div className="pl-10 text-gray-600 dark:text-gray-300 space-y-4">
               <p>
-                The checks and balances built into the American system of government provide several avenues for challenging executive orders that may exceed presidential authority.
+                There are several ways to challenge an executive order that may exceed presidential authority.
               </p>
 
               <div>
@@ -193,7 +193,7 @@ export default function ExecutiveOrdersGuidePage() {
             </h2>
             <div className="pl-10 text-gray-600 dark:text-gray-300 space-y-4">
               <p>
-                Executive orders have shaped American history in profound ways. Some of the most consequential presidential actions were taken not through legislation but through executive directive.
+                Some of the most consequential presidential actions were taken through executive directive.
               </p>
               <ul className="list-disc list-inside space-y-3">
                 <li>
@@ -241,7 +241,7 @@ export default function ExecutiveOrdersGuidePage() {
         {/* CTA Section */}
         <div className="mt-10 bg-purple-50 dark:bg-purple-900/20 rounded-2xl p-8 text-center">
           <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-3">
-            Have Thoughts on Presidential Action?
+            Write to Congress About an Executive Order
           </h2>
           <p className="text-gray-600 dark:text-gray-300 mb-6">
             Your officials in Congress have the power to respond to executive orders through legislation and oversight. Let them know where you stand.

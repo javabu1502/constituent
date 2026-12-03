@@ -36,7 +36,7 @@ export default function StateVsFederalPowerGuidePage() {
 
         <div className="prose prose-gray dark:prose-invert max-w-none">
           <p className="text-lg text-gray-600 dark:text-gray-300 mb-8">
-            The United States operates under a system of <strong className="text-gray-900 dark:text-white">federalism</strong>, meaning governmental power is divided between a national government and state governments. This division shapes nearly every policy that affects your daily life, from the speed limit on your street to the taxes you pay. Understanding how power is shared and where conflicts arise is essential for any engaged citizen.
+            The United States operates under a system of <strong className="text-gray-900 dark:text-white">federalism</strong>, meaning governmental power is divided between a national government and state governments. This division affects policies from the speed limit on your street to the taxes you pay.
           </p>
 
           {/* What Is Federalism? */}
@@ -54,7 +54,7 @@ export default function StateVsFederalPowerGuidePage() {
                 Federalism is the constitutional principle that distributes governing authority between the national (federal) government and the individual state governments. Rather than concentrating all power in one place, the framers of the Constitution designed a system where both levels of government operate independently within their own spheres while also sharing certain responsibilities.
               </p>
               <p className="text-gray-600 dark:text-gray-300">
-                The foundation of this system is the <strong className="text-gray-900 dark:text-white">U.S. Constitution</strong>. Article I grants specific powers to Congress. Article II defines the executive branch. And critically, the <strong className="text-gray-900 dark:text-white">Tenth Amendment</strong> states: &quot;The powers not delegated to the United States by the Constitution, nor prohibited by it to the States, are reserved to the States respectively, or to the people.&quot; This amendment is the cornerstone of state sovereignty within the federal system.
+                The foundation of this system is the <strong className="text-gray-900 dark:text-white">U.S. Constitution</strong>. Article I grants specific powers to Congress. Article II defines the executive branch. The <strong className="text-gray-900 dark:text-white">Tenth Amendment</strong> states: &quot;The powers not delegated to the United States by the Constitution, nor prohibited by it to the States, are reserved to the States respectively, or to the people.&quot; This amendment is the basis of state sovereignty within the federal system.
               </p>
               <p className="text-gray-600 dark:text-gray-300">
                 In practice, federalism means that the federal government and state governments each have their own constitutions, legislatures, executives, and court systems. You live under the authority of both simultaneously, and which level of government has the final say depends on the issue at hand.
@@ -83,12 +83,12 @@ export default function StateVsFederalPowerGuidePage() {
                 Key federal powers outlined in <a href="https://constitution.congress.gov/browse/article-1/section-8/" target="_blank" rel="noopener noreferrer" className="text-purple-600 dark:text-purple-400 hover:underline">Article I, Section 8 of the Constitution</a> include:
               </p>
               <ul className="list-disc list-inside space-y-2 text-gray-600 dark:text-gray-300">
-                <li><strong className="text-gray-900 dark:text-white">Declaring war and maintaining armed forces</strong> -- Only Congress can declare war, and the federal government commands the military.</li>
-                <li><strong className="text-gray-900 dark:text-white">Regulating interstate and foreign commerce</strong> -- The Commerce Clause gives Congress authority over trade that crosses state lines or national borders.</li>
-                <li><strong className="text-gray-900 dark:text-white">Coining money and regulating its value</strong> -- States cannot print their own currency.</li>
-                <li><strong className="text-gray-900 dark:text-white">Establishing immigration and naturalization rules</strong> -- Federal law governs who may enter the country and become a citizen.</li>
-                <li><strong className="text-gray-900 dark:text-white">Making treaties with foreign nations</strong> -- Only the President, with Senate approval, can enter into treaties.</li>
-                <li><strong className="text-gray-900 dark:text-white">Establishing post offices</strong> -- The postal system is a federal function.</li>
+                <li><strong className="text-gray-900 dark:text-white">Declaring war and maintaining armed forces</strong>: Only Congress can declare war, and the federal government commands the military.</li>
+                <li><strong className="text-gray-900 dark:text-white">Regulating interstate and foreign commerce</strong>: The Commerce Clause gives Congress authority over trade that crosses state lines or national borders.</li>
+                <li><strong className="text-gray-900 dark:text-white">Coining money and regulating its value</strong>: States cannot print their own currency.</li>
+                <li><strong className="text-gray-900 dark:text-white">Establishing immigration and naturalization rules</strong>: Federal law governs who may enter the country and become a citizen.</li>
+                <li><strong className="text-gray-900 dark:text-white">Making treaties with foreign nations</strong>: Only the President, with Senate approval, can enter into treaties.</li>
+                <li><strong className="text-gray-900 dark:text-white">Establishing post offices</strong>: The postal system is a federal function.</li>
               </ul>
               <p className="text-gray-600 dark:text-gray-300">
                 Beyond these enumerated powers, the <strong className="text-gray-900 dark:text-white">Necessary and Proper Clause</strong> (also in Article I, Section 8) grants Congress the authority to make laws needed to carry out its enumerated powers. This clause, sometimes called the &quot;elastic clause,&quot; has been the basis for significant expansions of federal authority over time.
@@ -115,15 +115,15 @@ export default function StateVsFederalPowerGuidePage() {
                 Areas where states hold primary authority include:
               </p>
               <ul className="list-disc list-inside space-y-2 text-gray-600 dark:text-gray-300">
-                <li><strong className="text-gray-900 dark:text-white">Education</strong> -- States establish and fund public school systems, set curriculum standards, and govern higher education institutions. There is no federal right to education in the Constitution.</li>
-                <li><strong className="text-gray-900 dark:text-white">Law enforcement and criminal law</strong> -- Most criminal law is state law. State and local police handle the vast majority of law enforcement. Each state defines its own criminal code, penalties, and court procedures.</li>
-                <li><strong className="text-gray-900 dark:text-white">Elections administration</strong> -- While the Constitution sets some baseline requirements, states run their own elections, including setting voter registration rules, designing ballots, and managing polling places.</li>
-                <li><strong className="text-gray-900 dark:text-white">Family law</strong> -- Marriage, divorce, child custody, and adoption are governed by state law.</li>
-                <li><strong className="text-gray-900 dark:text-white">Land use and zoning</strong> -- States and their local governments control how land can be used, including housing, commercial development, and environmental protections at the local level.</li>
-                <li><strong className="text-gray-900 dark:text-white">Licensing and regulation</strong> -- Professional licenses for doctors, lawyers, teachers, and other occupations are issued by states, each with its own requirements.</li>
+                <li><strong className="text-gray-900 dark:text-white">Education</strong>: States establish and fund public school systems, set curriculum standards, and govern higher education institutions. There is no federal right to education in the Constitution.</li>
+                <li><strong className="text-gray-900 dark:text-white">Law enforcement and criminal law</strong>: Most criminal law is state law. State and local police handle the vast majority of law enforcement. Each state defines its own criminal code, penalties, and court procedures.</li>
+                <li><strong className="text-gray-900 dark:text-white">Elections administration</strong>: While the Constitution sets some baseline requirements, states run their own elections, including setting voter registration rules, designing ballots, and managing polling places.</li>
+                <li><strong className="text-gray-900 dark:text-white">Family law</strong>: Marriage, divorce, child custody, and adoption are governed by state law.</li>
+                <li><strong className="text-gray-900 dark:text-white">Land use and zoning</strong>: States and their local governments control how land can be used, including housing, commercial development, and environmental protections at the local level.</li>
+                <li><strong className="text-gray-900 dark:text-white">Licensing and regulation</strong>: Professional licenses for doctors, lawyers, teachers, and other occupations are issued by states, each with its own requirements.</li>
               </ul>
               <p className="text-gray-600 dark:text-gray-300">
-                States also have <strong className="text-gray-900 dark:text-white">concurrent powers</strong> -- authorities shared with the federal government. Both levels of government can levy taxes, build roads, establish courts, and borrow money. When both act in the same area, questions of conflict and preemption arise.
+                States also have <strong className="text-gray-900 dark:text-white">concurrent powers</strong>, which are authorities shared with the federal government. Both levels of government can levy taxes, build roads, establish courts, and borrow money. When both act in the same area, questions of conflict and preemption arise.
               </p>
             </div>
           </section>
@@ -146,9 +146,9 @@ export default function StateVsFederalPowerGuidePage() {
                 This principle is known as <strong className="text-gray-900 dark:text-white">preemption</strong>. There are several ways preemption works:
               </p>
               <ul className="list-disc list-inside space-y-2 text-gray-600 dark:text-gray-300">
-                <li><strong className="text-gray-900 dark:text-white">Express preemption</strong> -- Congress explicitly states in the text of a law that it overrides state law on that subject.</li>
-                <li><strong className="text-gray-900 dark:text-white">Implied preemption</strong> -- Even without explicit language, federal law may preempt state law if Congress has so thoroughly regulated an area that it is clear the federal government intended to occupy the entire field (known as &quot;field preemption&quot;).</li>
-                <li><strong className="text-gray-900 dark:text-white">Conflict preemption</strong> -- A state law is preempted if it is impossible to comply with both the state and federal law simultaneously, or if the state law stands as an obstacle to the objectives of the federal law.</li>
+                <li><strong className="text-gray-900 dark:text-white">Express preemption</strong>: Congress explicitly states in the text of a law that it overrides state law on that subject.</li>
+                <li><strong className="text-gray-900 dark:text-white">Implied preemption</strong>: Even without explicit language, federal law may preempt state law if Congress has so thoroughly regulated an area that it is clear the federal government intended to occupy the entire field (known as &quot;field preemption&quot;).</li>
+                <li><strong className="text-gray-900 dark:text-white">Conflict preemption</strong>: A state law is preempted if it is impossible to comply with both the state and federal law simultaneously, or if the state law stands as an obstacle to the objectives of the federal law.</li>
               </ul>
               <p className="text-gray-600 dark:text-gray-300">
                 However, preemption is not always straightforward. States can sometimes set <strong className="text-gray-900 dark:text-white">stricter standards</strong> than federal law. For example, states may enact environmental regulations that exceed federal minimums, as long as they do not directly contradict federal requirements. Whether a state law is preempted often depends on how the federal law is written and how courts interpret it.
@@ -171,13 +171,13 @@ export default function StateVsFederalPowerGuidePage() {
             </h2>
             <div className="pl-10 space-y-4">
               <p className="text-gray-600 dark:text-gray-300">
-                Understanding the division of power between state and federal government is practical, not just theoretical. It determines <strong className="text-gray-900 dark:text-white">who to contact</strong> when you want to change a policy and <strong className="text-gray-900 dark:text-white">which elections matter most</strong> for the issues you care about.
+                The division of power between state and federal government determines <strong className="text-gray-900 dark:text-white">who to contact</strong> when you want to change a policy and <strong className="text-gray-900 dark:text-white">which elections matter most</strong> for the issues you care about.
               </p>
               <p className="text-gray-600 dark:text-gray-300">
-                If you want to change how schools operate in your community, your state legislature and local school board are the places to start -- not Congress. If you are concerned about immigration policy, that is a federal issue. If you care about criminal justice reform, most criminal law is state law, so your state legislators and governor have the most direct authority.
+                If you want to change how schools operate in your community, your state legislature and local school board are the places to start, not Congress. If you are concerned about immigration policy, that is a federal issue. If you care about criminal justice reform, most criminal law is state law, so your state legislators and governor have the most direct authority.
               </p>
               <p className="text-gray-600 dark:text-gray-300">
-                This also means that <strong className="text-gray-900 dark:text-white">state and local elections</strong> have an enormous impact on your daily life. Governors, state legislators, attorneys general, and local officials make decisions about education funding, policing, infrastructure, business regulations, and much more. Voter turnout in state and local elections is typically much lower than in presidential elections, which means your vote and your voice carry even more weight.
+                This also means that <strong className="text-gray-900 dark:text-white">state and local elections</strong> have a large effect on your daily life. Governors, state legislators, attorneys general, and local officials make decisions about education funding, policing, infrastructure, and business regulations. Voter turnout in state and local elections is typically much lower than in presidential elections, which means your vote carries more weight.
               </p>
               <p className="text-gray-600 dark:text-gray-300">
                 When you are advocating for a policy change, the first step is always to ask: <strong className="text-gray-900 dark:text-white">which level of government has authority over this issue?</strong> Directing your energy to the right officials makes your advocacy more effective. Use our <Link href="/contact" className="text-purple-600 dark:text-purple-400 hover:underline">contact tool</Link> to find both your federal and state officials.
@@ -214,7 +214,7 @@ export default function StateVsFederalPowerGuidePage() {
             Know who represents you at every level
           </h2>
           <p className="text-gray-600 dark:text-gray-300 mb-6">
-            Find your federal and state officials and take your issue to the level that actually decides it.
+            Find your federal and state officials and take your issue to the level that decides it.
           </p>
           <Link
             href="/contact"

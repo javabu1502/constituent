@@ -8,7 +8,7 @@ export const metadata: Metadata = {
   keywords: ['federal budget process', 'budget reconciliation', 'debt ceiling', 'appropriations', 'CBO scoring', 'sequestration', 'budget committees', 'budget calendar'],
   openGraph: {
     title: 'The Federal Budget Process | Step-by-Step Guide | My Democracy',
-    description: 'Understand how the federal budget is created — from the President\'s proposal through appropriations, reconciliation, and the debt ceiling.',
+    description: 'Understand how the federal budget is created, from the President\'s proposal through appropriations, reconciliation, and the debt ceiling.',
     type: 'article',
   },
 };
@@ -33,7 +33,7 @@ export default function FederalBudgetProcessGuidePage() {
 
         <div className="prose prose-gray dark:prose-invert max-w-none">
           <p className="text-lg text-gray-600 dark:text-gray-300 mb-8">
-            The federal budget determines funding for everything from national defense to education to disaster relief. Understanding how it works — and when key decisions happen — lets you weigh in at the moments your voice matters most.
+            The federal budget determines funding for national defense, education, disaster relief, and the rest of the government. Knowing when key decisions happen tells you when to contact your officials.
           </p>
 
           {/* The Budget Calendar */}
@@ -47,27 +47,27 @@ export default function FederalBudgetProcessGuidePage() {
               The Budget Calendar
             </h2>
             <div className="pl-10 text-gray-600 dark:text-gray-300 space-y-3">
-              <p>The federal fiscal year runs from October 1 to September 30. Here&apos;s how the annual budget process unfolds:</p>
+              <p>The federal fiscal year runs from October 1 to September 30. The annual budget process follows these steps:</p>
               <div className="space-y-3">
                 <div className="flex gap-3">
                   <span className="w-6 h-6 bg-purple-100 dark:bg-purple-900 rounded-full flex items-center justify-center text-xs font-bold text-purple-600 dark:text-purple-400 flex-shrink-0 mt-0.5">1</span>
                   <div>
                     <p className="font-semibold text-gray-900 dark:text-white">President&apos;s Budget Request <span className="font-normal text-sm text-gray-500 dark:text-gray-400">(early February)</span></p>
-                    <p className="text-sm">The President submits a detailed budget proposal to Congress. The Office of Management and Budget (OMB) coordinates with every federal agency to develop this request. It&apos;s a wish list and a statement of priorities — Congress is not required to follow it.</p>
+                    <p className="text-sm">The President submits a detailed budget proposal to Congress. The Office of Management and Budget (OMB) coordinates with every federal agency to develop this request. It is a statement of priorities. Congress is not required to follow it.</p>
                   </div>
                 </div>
                 <div className="flex gap-3">
                   <span className="w-6 h-6 bg-purple-100 dark:bg-purple-900 rounded-full flex items-center justify-center text-xs font-bold text-purple-600 dark:text-purple-400 flex-shrink-0 mt-0.5">2</span>
                   <div>
                     <p className="font-semibold text-gray-900 dark:text-white">Congressional Budget Resolution <span className="font-normal text-sm text-gray-500 dark:text-gray-400">(March–April)</span></p>
-                    <p className="text-sm">The House and Senate Budget Committees draft a budget resolution that sets overall spending and revenue targets. This resolution is not signed by the President and has no force of law — it&apos;s Congress&apos;s internal spending framework. It establishes &quot;302(a) allocations&quot; that cap how much each appropriations subcommittee can spend.</p>
+                    <p className="text-sm">The House and Senate Budget Committees draft a budget resolution that sets overall spending and revenue targets. This resolution is not signed by the President and has no force of law. It is Congress&apos;s internal spending framework. It establishes &quot;302(a) allocations&quot; that cap how much each appropriations subcommittee can spend.</p>
                   </div>
                 </div>
                 <div className="flex gap-3">
                   <span className="w-6 h-6 bg-purple-100 dark:bg-purple-900 rounded-full flex items-center justify-center text-xs font-bold text-purple-600 dark:text-purple-400 flex-shrink-0 mt-0.5">3</span>
                   <div>
                     <p className="font-semibold text-gray-900 dark:text-white">Appropriations Markup <span className="font-normal text-sm text-gray-500 dark:text-gray-400">(April–September)</span></p>
-                    <p className="text-sm">Twelve appropriations subcommittees write individual spending bills covering different areas of government — defense, homeland security, education, transportation, and more. This is where line-item funding decisions are made and where detailed advocacy is most effective.</p>
+                    <p className="text-sm">Twelve appropriations subcommittees write individual spending bills covering different areas of government, such as defense, homeland security, education, and transportation. This is where line-item funding decisions are made and where detailed advocacy is most effective.</p>
                   </div>
                 </div>
                 <div className="flex gap-3">
@@ -88,7 +88,7 @@ export default function FederalBudgetProcessGuidePage() {
                   <span className="w-6 h-6 bg-purple-100 dark:bg-purple-900 rounded-full flex items-center justify-center text-xs font-bold text-purple-600 dark:text-purple-400 flex-shrink-0 mt-0.5">6</span>
                   <div>
                     <p className="font-semibold text-gray-900 dark:text-white">Continuing Resolutions</p>
-                    <p className="text-sm">If all 12 bills aren&apos;t signed by October 1, Congress typically passes a continuing resolution (CR) to keep the government funded at prior-year levels. CRs are temporary — they buy time but don&apos;t set new policy. If no CR or full-year bill passes, affected agencies shut down.</p>
+                    <p className="text-sm">If all 12 bills aren&apos;t signed by October 1, Congress typically passes a continuing resolution (CR) to keep the government funded at prior-year levels. CRs are temporary. They buy time and don&apos;t set new policy. If no CR or full-year bill passes, affected agencies shut down.</p>
                   </div>
                 </div>
               </div>
@@ -106,7 +106,7 @@ export default function FederalBudgetProcessGuidePage() {
               Budget Reconciliation
             </h2>
             <div className="pl-10 text-gray-600 dark:text-gray-300 space-y-3">
-              <p>Reconciliation is a special legislative process tied to the budget resolution. It allows Congress to pass certain spending, revenue, and debt-limit changes with a simple majority in the Senate — bypassing the 60-vote filibuster threshold.</p>
+              <p>Reconciliation is a special legislative process tied to the budget resolution. It allows Congress to pass certain spending, revenue, and debt-limit changes with a simple majority in the Senate, bypassing the 60-vote filibuster threshold.</p>
               <div className="space-y-4">
                 <div>
                   <h3 className="font-semibold text-gray-900 dark:text-white mb-1">Why It Matters</h3>
@@ -114,11 +114,11 @@ export default function FederalBudgetProcessGuidePage() {
                 </div>
                 <div>
                   <h3 className="font-semibold text-gray-900 dark:text-white mb-1">The Byrd Rule</h3>
-                  <p className="text-sm">Named after Senator Robert Byrd, this rule limits what can be included in reconciliation bills. Provisions must directly affect spending or revenue — &quot;extraneous&quot; policy changes can be struck by the Senate parliamentarian. This is why you sometimes hear that certain provisions were &quot;Byrded&quot; out of a bill.</p>
+                  <p className="text-sm">Named after Senator Robert Byrd, this rule limits what can be included in reconciliation bills. Provisions must directly affect spending or revenue. &quot;Extraneous&quot; policy changes can be struck by the Senate parliamentarian. This is why you sometimes hear that certain provisions were &quot;Byrded&quot; out of a bill.</p>
                 </div>
                 <div>
                   <h3 className="font-semibold text-gray-900 dark:text-white mb-1">Historical Examples</h3>
-                  <p className="text-sm">Major legislation passed through reconciliation includes the Health Care and Education Reconciliation Act of 2010 (the follow-on amendments to the Affordable Care Act — the main ACA itself passed under regular order with 60 votes), the Tax Cuts and Jobs Act (2017), and the Inflation Reduction Act (2022). Both parties use this tool when they hold the majority and want to advance their fiscal agenda.</p>
+                  <p className="text-sm">Major legislation passed through reconciliation includes the Health Care and Education Reconciliation Act of 2010 (the follow-on amendments to the Affordable Care Act; the main ACA itself passed under regular order with 60 votes), the Tax Cuts and Jobs Act (2017), and the Inflation Reduction Act (2022). Both parties use this tool when they hold the majority and want to advance their fiscal agenda.</p>
                 </div>
               </div>
             </div>
@@ -139,15 +139,15 @@ export default function FederalBudgetProcessGuidePage() {
               <div className="space-y-4">
                 <div>
                   <h3 className="font-semibold text-gray-900 dark:text-white mb-1">What Happens When It&apos;s Reached</h3>
-                  <p className="text-sm">When borrowing hits the ceiling, the Treasury Department uses &quot;extraordinary measures&quot; — accounting maneuvers that free up cash temporarily. If Congress doesn&apos;t raise or suspend the ceiling before those measures run out, the government risks defaulting on its obligations, which could disrupt financial markets and government payments.</p>
+                  <p className="text-sm">When borrowing hits the ceiling, the Treasury Department uses &quot;extraordinary measures,&quot; which are accounting maneuvers that free up cash temporarily. If Congress doesn&apos;t raise or suspend the ceiling before those measures run out, the government risks defaulting on its obligations, which could disrupt financial markets and government payments.</p>
                 </div>
                 <div>
                   <h3 className="font-semibold text-gray-900 dark:text-white mb-1">Historical Context</h3>
-                  <p className="text-sm">Congress has raised or suspended the debt ceiling dozens of times since it was established in 1917. Debt ceiling standoffs have become increasingly common and politically charged, making these moments especially important for constituent engagement.</p>
+                  <p className="text-sm">Congress has raised or suspended the debt ceiling dozens of times since it was established in 1917. Debt ceiling standoffs have become increasingly common and politically charged.</p>
                 </div>
                 <div>
                   <h3 className="font-semibold text-gray-900 dark:text-white mb-1">Why These Moments Count</h3>
-                  <p className="text-sm">Debt ceiling debates are high-stakes and high-visibility. Officials pay close attention to constituent sentiment during these moments. Contacting your senators and representative during a debt ceiling debate can have real impact.</p>
+                  <p className="text-sm">Debt ceiling debates get wide attention, and officials pay close attention to constituent sentiment while they are under way. This is a useful time to contact your senators and representative.</p>
                 </div>
               </div>
             </div>
@@ -179,13 +179,13 @@ export default function FederalBudgetProcessGuidePage() {
               <div>
                 <h3 className="font-semibold text-gray-900 dark:text-white mb-2">CBO Scoring</h3>
                 <p className="text-gray-600 dark:text-gray-300 text-sm">
-                  The Congressional Budget Office (CBO) provides nonpartisan estimates of how much proposed legislation will cost over a 10-year window. These &quot;scores&quot; are enormously influential — a bill&apos;s CBO score can determine whether it gains or loses support. When you hear that a bill &quot;costs $1.5 trillion over 10 years,&quot; that figure typically comes from the CBO.
+                  The Congressional Budget Office (CBO) provides nonpartisan estimates of how much proposed legislation will cost over a 10-year window. These &quot;scores&quot; are influential. A bill&apos;s CBO score can determine whether it gains or loses support. When you hear that a bill &quot;costs $1.5 trillion over 10 years,&quot; that figure typically comes from the CBO.
                 </p>
               </div>
               <div>
                 <h3 className="font-semibold text-gray-900 dark:text-white mb-2">Baseline Budgeting</h3>
                 <p className="text-gray-600 dark:text-gray-300 text-sm">
-                  Federal budgets are projected from a &quot;baseline&quot; — an estimate of what spending would be if current policies continue unchanged. This means a &quot;cut&quot; in Washington sometimes means spending less than the projected increase, not spending less than last year. Understanding the baseline helps you evaluate claims about budget cuts and increases.
+                  Federal budgets are projected from a &quot;baseline,&quot; an estimate of what spending would be if current policies continue unchanged. This means a &quot;cut&quot; in Washington sometimes means spending less than the projected increase, not spending less than last year. Understanding the baseline helps you evaluate claims about budget cuts and increases.
                 </p>
               </div>
             </div>
@@ -208,7 +208,7 @@ export default function FederalBudgetProcessGuidePage() {
               </div>
               <div>
                 <h3 className="font-semibold text-gray-900 dark:text-white mb-1">House &amp; Senate Appropriations Committees</h3>
-                <p className="text-gray-600 dark:text-gray-300 text-sm">Oversee the 12 subcommittees that write individual spending bills. These subcommittees make the specific funding decisions — how much goes to the NIH, how much to the military, how much to housing programs.</p>
+                <p className="text-gray-600 dark:text-gray-300 text-sm">Oversee the 12 subcommittees that write individual spending bills. These subcommittees make the specific funding decisions, such as how much goes to the NIH, the military, and housing programs.</p>
               </div>
               <div>
                 <h3 className="font-semibold text-gray-900 dark:text-white mb-1">House Ways &amp; Means / Senate Finance</h3>
@@ -236,11 +236,11 @@ export default function FederalBudgetProcessGuidePage() {
               <ul className="list-disc list-inside space-y-2 text-sm">
                 <li><strong className="text-gray-900 dark:text-white">February</strong>: Comment on the President&apos;s budget priorities. This is when the national conversation about spending begins.</li>
                 <li><strong className="text-gray-900 dark:text-white">March–April</strong>: Contact Budget Committee members as they draft the budget resolution. This sets the spending ceiling for the year.</li>
-                <li><strong className="text-gray-900 dark:text-white">April–September</strong>: The highest-impact window. Appropriations subcommittees hold hearings and mark up spending bills. Testify, write, or call during this period — subcommittee members and their staff are actively making funding decisions.</li>
+                <li><strong className="text-gray-900 dark:text-white">April–September</strong>: The highest-impact window. Appropriations subcommittees hold hearings and mark up spending bills. Testify, write, or call during this period. Subcommittee members and their staff are making funding decisions.</li>
                 <li><strong className="text-gray-900 dark:text-white">Debt ceiling debates</strong>: When they arise, make your position known to your senators and representative. These are high-visibility moments where constituent voices carry extra weight.</li>
               </ul>
               <p className="text-sm mt-4">
-                Ready to take action? <Link href="/contact" className="text-purple-600 dark:text-purple-400 hover:underline">Write to your officials</Link> or use our <Link href="/guides/how-to-track-legislation" className="text-purple-600 dark:text-purple-400 hover:underline">legislation tracking guide</Link> to follow budget bills through Congress.
+                <Link href="/contact" className="text-purple-600 dark:text-purple-400 hover:underline">Write to your officials</Link> or use our <Link href="/guides/how-to-track-legislation" className="text-purple-600 dark:text-purple-400 hover:underline">legislation tracking guide</Link> to follow budget bills through Congress.
               </p>
             </div>
           </section>
@@ -258,8 +258,8 @@ export default function FederalBudgetProcessGuidePage() {
         </div>
 
         <div className="mt-10 bg-purple-50 dark:bg-purple-900/20 rounded-2xl p-8 text-center">
-          <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-3">Want to weigh in on federal spending?</h2>
-          <p className="text-gray-600 dark:text-gray-300 mb-6">Tell your officials what the budget should fund — and what it shouldn&apos;t.</p>
+          <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-3">Write about federal spending</h2>
+          <p className="text-gray-600 dark:text-gray-300 mb-6">Tell your officials what the budget should and shouldn&apos;t fund.</p>
           <Link href="/contact" className="inline-flex items-center gap-2 px-6 py-3 bg-purple-600 hover:bg-purple-700 text-white font-semibold rounded-lg transition-colors">
             Write to Your Officials
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14 5l7 7m0 0l-7 7m7-7H3" /></svg>

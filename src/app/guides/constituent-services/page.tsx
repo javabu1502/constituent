@@ -33,7 +33,7 @@ export default function ConstituentServicesGuidePage() {
 
         <div className="prose prose-gray dark:prose-invert max-w-none">
           <p className="text-lg text-gray-600 dark:text-gray-300 mb-8">
-            One of the most valuable — and least known — services your congressional office provides is casework: helping people in their district resolve problems with federal agencies. This is called casework (free help from your official&apos;s office), and it&apos;s nonpartisan and available to everyone.
+            Casework is a little-known service your congressional office provides: free help for people in the district who have a problem with a federal agency. It is nonpartisan and available to everyone.
           </p>
 
           {/* What Is Casework */}
@@ -48,7 +48,7 @@ export default function ConstituentServicesGuidePage() {
             </h2>
             <div className="pl-10 text-gray-600 dark:text-gray-300 space-y-3">
               <p>
-                Congressional casework is when a member of Congress&apos;s office acts as a liaison between you and a federal agency. Caseworkers — staff members dedicated to this role — contact the agency on your behalf, request status updates, and help resolve delays or disputes. They cannot change the law or guarantee an outcome, but they can often cut through bureaucratic delays.
+                Congressional casework is when a member of Congress&apos;s office acts as a liaison between you and a federal agency. Caseworkers, the staff members dedicated to this role, contact the agency on your behalf, request status updates, and help resolve delays or disputes. They cannot change the law or guarantee an outcome, but they can often cut through bureaucratic delays.
               </p>
               <p>
                 This service is available from both your US Senators&apos; offices and your US House Representative&apos;s office. You can contact any or all of them for help with the same issue.
@@ -176,7 +176,7 @@ export default function ConstituentServicesGuidePage() {
         </div>
 
         <div className="mt-10 bg-purple-50 dark:bg-purple-900/20 rounded-2xl p-8 text-center">
-          <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-3">Need help with a federal agency?</h2>
+          <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-3">Get help with a federal agency</h2>
           <p className="text-gray-600 dark:text-gray-300 mb-6">Find your officials and reach out to their casework team.</p>
           <Link href="/contact" className="inline-flex items-center gap-2 px-6 py-3 bg-purple-600 hover:bg-purple-700 text-white font-semibold rounded-lg transition-colors">
             Write to Your Officials

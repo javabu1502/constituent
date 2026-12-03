@@ -33,7 +33,7 @@ export default function TrackLegislationGuidePage() {
 
         <div className="prose prose-gray dark:prose-invert max-w-none">
           <p className="text-lg text-gray-600 dark:text-gray-300 mb-8">
-            Thousands of bills are introduced each year in Congress and state legislatures. Knowing how to track the ones that matter to you is essential for effective advocacy. Here are the best free tools and strategies.
+            Thousands of bills are introduced each year in Congress and state legislatures. These free tools help you follow the ones you care about.
           </p>
 
           {/* Federal Bills */}
@@ -71,7 +71,7 @@ export default function TrackLegislationGuidePage() {
               <div>
                 <h3 className="font-semibold text-gray-900 dark:text-white mb-2">Congress.gov API (For Developers)</h3>
                 <p className="text-gray-600 dark:text-gray-300 mb-2">
-                  The official <a href="https://api.congress.gov/" target="_blank" rel="noopener noreferrer" className="text-purple-600 dark:text-purple-400 hover:underline">Congress.gov API</a> provides free, programmatic access to bill data, votes, summaries, and member information directly from the Library of Congress. It&apos;s ideal for building your own trackers, dashboards, or alerts.
+                  The official <a href="https://api.congress.gov/" target="_blank" rel="noopener noreferrer" className="text-purple-600 dark:text-purple-400 hover:underline">Congress.gov API</a> provides free, programmatic access to bill data, votes, summaries, and member information directly from the Library of Congress. You can use it to build your own trackers, dashboards, or alerts.
                 </p>
               </div>
             </div>
@@ -135,7 +135,7 @@ export default function TrackLegislationGuidePage() {
                   <span className="w-6 h-6 bg-purple-100 dark:bg-purple-900 rounded-full flex items-center justify-center text-xs font-bold text-purple-600 dark:text-purple-400 flex-shrink-0 mt-0.5">2</span>
                   <div>
                     <p className="font-semibold text-gray-900 dark:text-white">Committee</p>
-                    <p className="text-sm">Most bills die in committee. If you care about a bill, contacting committee members is critical at this stage. Public hearings may be held.</p>
+                    <p className="text-sm">Most bills die in committee. If you care about a bill, contact committee members at this stage. Public hearings may be held.</p>
                   </div>
                 </div>
                 <div className="flex gap-3">
@@ -196,7 +196,7 @@ export default function TrackLegislationGuidePage() {
         </div>
 
         <div className="mt-10 bg-purple-50 dark:bg-purple-900/20 rounded-2xl p-8 text-center">
-          <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-3">Found a bill you care about?</h2>
+          <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-3">When you find a bill you care about</h2>
           <p className="text-gray-600 dark:text-gray-300 mb-6">Contact your officials and tell them your position.</p>
           <Link href="/contact" className="inline-flex items-center gap-2 px-6 py-3 bg-purple-600 hover:bg-purple-700 text-white font-semibold rounded-lg transition-colors">
             Write to Your Officials

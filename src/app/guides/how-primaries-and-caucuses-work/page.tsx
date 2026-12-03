@@ -44,7 +44,7 @@ export default function PrimariesCaucusesGuidePage() {
 
         <div className="prose prose-gray dark:prose-invert max-w-none">
           <p className="text-lg text-gray-600 dark:text-gray-300 mb-8">
-            Before the general election, each party must choose its candidates. Primaries and caucuses are the two methods used to select nominees — and your participation in them is one of the most powerful ways to shape who appears on the ballot.
+            Before the general election, each party must choose its candidates. Primaries and caucuses are the two methods used to select nominees. Voting in them gives you a say in who appears on the general election ballot.
           </p>
 
           {/* What Are Primaries and Caucuses? */}
@@ -91,7 +91,7 @@ export default function PrimariesCaucusesGuidePage() {
                 <li><strong className="text-gray-900 dark:text-white">Semi-open</strong>: Voters don&apos;t have to publicly declare a party, but their choice may be recorded.</li>
               </ul>
               <p>
-                Your state&apos;s primary type determines whether you need to register with a party to participate. Check your state&apos;s rules well before primary day — some states have registration deadlines weeks in advance.
+                Your state&apos;s primary type determines whether you need to register with a party to participate. Check your state&apos;s rules well before primary day. Some states have registration deadlines weeks in advance.
               </p>
             </div>
           </section>
@@ -108,7 +108,7 @@ export default function PrimariesCaucusesGuidePage() {
             </h2>
             <div className="pl-10 text-gray-600 dark:text-gray-300 space-y-4">
               <p>
-                When you vote in a primary, you&apos;re not directly choosing the nominee — you&apos;re helping allocate <strong className="text-gray-900 dark:text-white">delegates</strong> who will cast votes at the national convention.
+                When you vote in a primary, you help allocate <strong className="text-gray-900 dark:text-white">delegates</strong> who will cast votes at the national convention. You do not choose the nominee directly.
               </p>
               <ul className="list-disc list-inside space-y-2">
                 <li><strong className="text-gray-900 dark:text-white">Proportional allocation</strong>: Delegates are divided among candidates based on vote share. Most Democratic primaries and many Republican ones use this method. Candidates typically need at least 15% of the vote to earn any delegates.</li>
@@ -133,11 +133,11 @@ export default function PrimariesCaucusesGuidePage() {
             </h2>
             <div className="pl-10 text-gray-600 dark:text-gray-300 space-y-4">
               <p>
-                The primary season typically begins in January or February of a presidential election year and stretches through June. The order matters — early states get outsized influence because strong performances create momentum and media attention.
+                The primary season typically begins in January or February of a presidential election year and stretches through June. The order matters. Early states get outsized influence because strong performances create momentum and media attention.
               </p>
               <ul className="list-disc list-inside space-y-2">
                 <li><strong className="text-gray-900 dark:text-white">Early states</strong>: Iowa and New Hampshire have traditionally gone first, though the parties have recently reshuffled the calendar. South Carolina and Nevada also hold early contests.</li>
-                <li><strong className="text-gray-900 dark:text-white">Super Tuesday</strong>: A day in early March when a large number of states vote simultaneously. It&apos;s often decisive — candidates who perform poorly on Super Tuesday frequently drop out.</li>
+                <li><strong className="text-gray-900 dark:text-white">Super Tuesday</strong>: A day in early March when a large number of states vote simultaneously. It is often decisive. Candidates who perform poorly on Super Tuesday frequently drop out.</li>
                 <li><strong className="text-gray-900 dark:text-white">Front-loading</strong>: States have competed to move their primaries earlier, seeking more influence. The parties set rules and penalties to manage the calendar.</li>
               </ul>
               <p>
@@ -183,7 +183,7 @@ export default function PrimariesCaucusesGuidePage() {
               <ul className="list-disc list-inside space-y-2">
                 <li><strong className="text-gray-900 dark:text-white">Register with a party</strong>: If your state has closed primaries, register with the party whose primary you want to vote in. Do this well before the registration deadline.</li>
                 <li><strong className="text-gray-900 dark:text-white">Vote in your primary</strong>: Primary turnout is much lower than general elections, which means your vote carries more weight. Find your primary date and make a plan to vote.</li>
-                <li><strong className="text-gray-900 dark:text-white">Attend a caucus</strong>: If your state holds caucuses, show up. The time commitment is real, but your influence is outsized because so few people participate.</li>
+                <li><strong className="text-gray-900 dark:text-white">Attend a caucus</strong>: If your state holds caucuses, show up. It takes time, but your influence is larger because so few people participate.</li>
                 <li><strong className="text-gray-900 dark:text-white">Become a delegate</strong>: In many states, you can run to be a delegate to your party&apos;s convention. Contact your local party committee to learn how.</li>
                 <li><strong className="text-gray-900 dark:text-white">Research candidates</strong>: Don&apos;t wait until the general election to learn about candidates. <Link href="/guides/how-to-research-candidates" className="text-purple-600 dark:text-purple-400 hover:underline">Use our candidate research guide</Link> to compare their records and positions.</li>
               </ul>
@@ -221,7 +221,7 @@ export default function PrimariesCaucusesGuidePage() {
         {/* CTA Section */}
         <div className="mt-10 bg-purple-50 dark:bg-purple-900/20 rounded-2xl p-8 text-center">
           <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-3">
-            Ready to vote in your primary?
+            Vote in your primary
           </h2>
           <p className="text-gray-600 dark:text-gray-300 mb-6">
             Learn what you need to know to participate in your state&apos;s primary election.

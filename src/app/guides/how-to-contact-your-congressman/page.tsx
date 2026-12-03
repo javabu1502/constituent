@@ -47,7 +47,7 @@ export default function ContactCongressmanGuidePage() {
 
         <div className="prose prose-gray dark:prose-invert max-w-none">
           <p className="text-lg text-gray-600 dark:text-gray-300 mb-8">
-            Every American has three members of Congress: two US Senators representing your state and one US Representative for your district. Here&apos;s how to reach them effectively.
+            Every American has three members of Congress: two US Senators representing your state and one US Representative for your district.
           </p>
 
           {/* Who Represents You */}
@@ -69,7 +69,7 @@ export default function ContactCongressmanGuidePage() {
                 <strong className="text-gray-900 dark:text-white">US Representative (1)</strong>: Represents your congressional district. Serves 2-year terms. Votes on federal legislation. The House originates revenue bills and leads on appropriations, but the federal budget requires both chambers of Congress and the President.
               </p>
               <p>
-                Not sure who represents you? <Link href="/contact" className="text-purple-600 dark:text-purple-400 hover:underline">Enter your address</Link> to find out instantly.
+                If you are not sure who represents you, <Link href="/contact" className="text-purple-600 dark:text-purple-400 hover:underline">enter your address</Link> to find out.
               </p>
             </div>
           </section>
@@ -173,7 +173,7 @@ export default function ContactCongressmanGuidePage() {
                 <li>Compelling stories may be shared directly with the member</li>
               </ol>
               <p>
-                Your message counts even if you don&apos;t get a personalized response. The numbers matter.
+                Your message counts even if you don&apos;t get a personalized response.
               </p>
             </div>
           </section>
@@ -190,7 +190,7 @@ export default function ContactCongressmanGuidePage() {
             </h2>
             <div className="pl-10">
               <p className="text-gray-600 dark:text-gray-300 mb-4">
-                Nervous about calling? That&apos;s normal. Most calls last under two minutes. Here&apos;s a word-for-word script you can follow. A staff member (usually an intern or staff assistant) will answer the phone.
+                It is normal to be nervous about calling. Most calls last under two minutes. You can follow this script word for word. A staff member (usually an intern or staff assistant) will answer the phone.
               </p>
               <div className="bg-gray-50 dark:bg-gray-800 border border-rule dark:border-gray-700 rounded-xl p-6 text-sm text-gray-700 dark:text-gray-300 space-y-4">
                 <p className="font-semibold text-gray-900 dark:text-white">When the staffer answers:</p>
@@ -203,7 +203,7 @@ export default function ContactCongressmanGuidePage() {
                 </p>
                 <p className="font-semibold text-gray-900 dark:text-white">Explain briefly why (1-2 sentences):</p>
                 <p>
-                  &quot;This issue matters to me because <span className="text-purple-600 dark:text-purple-400">[your personal reason - how it affects you, your family, or your community]</span>.&quot;
+                  &quot;This issue matters to me because <span className="text-purple-600 dark:text-purple-400">[your personal reason: how it affects you, your family, or your community]</span>.&quot;
                 </p>
                 <p className="font-semibold text-gray-900 dark:text-white">Make your ask:</p>
                 <p>
@@ -280,7 +280,7 @@ export default function ContactCongressmanGuidePage() {
             </h2>
             <div className="pl-10 text-gray-600 dark:text-gray-300 space-y-4">
               <p>
-                Behind the scenes, every congressional office uses a <strong className="text-gray-900 dark:text-white">Correspondence Management System (CMS)</strong> to handle the thousands of messages they receive each week. Understanding how these systems work can help you ensure your message has maximum impact.
+                Every congressional office uses a <strong className="text-gray-900 dark:text-white">Correspondence Management System (CMS)</strong> to handle the thousands of messages they receive each week. Knowing how these systems work helps you write a message that gets counted.
               </p>
               <div>
                 <h3 className="font-semibold text-gray-900 dark:text-white mb-2">The Software</h3>
@@ -290,7 +290,7 @@ export default function ContactCongressmanGuidePage() {
               </div>
               <div>
                 <h3 className="font-semibold text-gray-900 dark:text-white mb-2">How Your Message Gets Processed</h3>
-                <p>When your phone call, email, or letter arrives, here&apos;s what happens:</p>
+                <p>When your phone call, email, or letter arrives, it goes through these steps:</p>
                 <ol className="list-decimal list-inside space-y-2 mt-2">
                   <li><strong className="text-gray-900 dark:text-white">Address verification</strong>: Staff checks your address against the district or state boundaries. If you don&apos;t live in their area, your message may not be logged at all.</li>
                   <li><strong className="text-gray-900 dark:text-white">Issue categorization</strong>: Your message is tagged with one or more issue codes (e.g., &quot;Healthcare - Prescription Drug Pricing&quot; or &quot;Environment - Climate Change&quot;). This is why stating your issue clearly matters.</li>
@@ -304,7 +304,7 @@ export default function ContactCongressmanGuidePage() {
                   Every week, the legislative director or chief of staff compiles a <strong className="text-gray-900 dark:text-white">mail report</strong>. These reports summarize the top issues by volume and show the breakdown of support versus opposition. Before a major vote, the legislator often reviews these numbers to gauge public sentiment in their district.
                 </p>
                 <p className="mt-2">
-                  A typical report might show: &quot;Healthcare - 847 contacts this week (612 support, 198 oppose, 37 undecided).&quot; This is why every single contact counts. You are literally a data point that influences decisions.
+                  A typical report might show: &quot;Healthcare - 847 contacts this week (612 support, 198 oppose, 37 undecided).&quot; Each contact is counted in these totals.
                 </p>
               </div>
               <div className="bg-purple-50 dark:bg-purple-900/20 border border-purple-200 dark:border-purple-800 rounded-lg p-4 text-sm">
@@ -328,14 +328,14 @@ export default function ContactCongressmanGuidePage() {
             </h2>
             <div className="pl-10 space-y-4">
               <div className="text-gray-600 dark:text-gray-300">
-                <p className="mb-4">Even well-intentioned people sometimes undermine their own advocacy. Here are the most common mistakes and how to avoid them:</p>
+                <p className="mb-4">These are the most common mistakes:</p>
                 <div className="space-y-4">
                   <div className="flex gap-3">
                     <span className="text-red-500 dark:text-red-400 font-bold text-lg leading-6 flex-shrink-0">1.</span>
                     <div>
                       <p className="font-semibold text-gray-900 dark:text-white">Contacting officials who don&apos;t represent you</p>
                       <p className="text-sm mt-1">
-                        Congressional offices only log and respond to contacts from people in their district or state. If you call a senator from another state, your message will be politely noted but will not be tallied in their reports. Focus your energy on your own two senators and one House representative. Not sure who they are? <Link href="/contact" className="text-purple-600 dark:text-purple-400 hover:underline">Look them up here</Link>.
+                        Congressional offices only log and respond to contacts from people in their district or state. If you call a senator from another state, your message will be politely noted but will not be tallied in their reports. Focus your energy on your own two senators and one House representative. If you are not sure who they are, <Link href="/contact" className="text-purple-600 dark:text-purple-400 hover:underline">look them up here</Link>.
                       </p>
                     </div>
                   </div>
@@ -371,7 +371,7 @@ export default function ContactCongressmanGuidePage() {
                     <div>
                       <p className="font-semibold text-gray-900 dark:text-white">Writing too long</p>
                       <p className="text-sm mt-1">
-                        Congressional staff members process hundreds of messages per day. A three-page letter won&apos;t get three times the attention of a one-page letter. In fact, it may get less. Keep written messages to one page or under 300 words. For phone calls, aim for under two minutes. The most effective messages are brief, clear, and personal.
+                        Congressional staff members process hundreds of messages per day. A three-page letter may get less attention than a one-page letter. Keep written messages to one page or under 300 words. For phone calls, aim for under two minutes. The most effective messages are brief, clear, and personal.
                       </p>
                     </div>
                   </div>
@@ -380,7 +380,7 @@ export default function ContactCongressmanGuidePage() {
                     <div>
                       <p className="font-semibold text-gray-900 dark:text-white">Using threatening or abusive language</p>
                       <p className="text-sm mt-1">
-                        Messages containing threats, even vague ones like &quot;you&apos;ll regret this,&quot; are flagged by staff and may be forwarded to the Capitol Police. Beyond the legal implications, hostile language ensures your message is dismissed rather than considered. You can be firm and passionate without being threatening. Expressing disappointment or concern is always more effective than anger.
+                        Messages containing threats, even vague ones like &quot;you&apos;ll regret this,&quot; are flagged by staff and may be forwarded to the Capitol Police. Hostile language also gets your message dismissed. You can be firm without being threatening. Expressing disappointment or concern is more effective than anger.
                       </p>
                     </div>
                   </div>
@@ -403,7 +403,7 @@ export default function ContactCongressmanGuidePage() {
               <div>
                 <h3 className="font-semibold text-gray-900 dark:text-white mb-2">Will my official actually read my message?</h3>
                 <p className="text-gray-600 dark:text-gray-300 text-sm">
-                  In most cases, the legislator personally will not read your individual message. However, that does not mean it doesn&apos;t matter. Staff members read, categorize, and tally every contact. The legislator reviews summary reports showing how many people support or oppose key issues. Exceptionally compelling personal stories may be pulled and shared directly with the member, sometimes even quoted on the floor of Congress. Your message influences the data that shapes their decisions.
+                  In most cases, the legislator will not personally read your individual message. Staff members read, categorize, and tally every contact. The legislator reviews summary reports showing how many people support or oppose key issues. Exceptionally compelling personal stories may be pulled and shared directly with the member, sometimes even quoted on the floor of Congress. Your message influences the data that shapes their decisions.
                 </p>
               </div>
               <div>
@@ -421,13 +421,13 @@ export default function ContactCongressmanGuidePage() {
               <div>
                 <h3 className="font-semibold text-gray-900 dark:text-white mb-2">How long until I get a response?</h3>
                 <p className="text-gray-600 dark:text-gray-300 text-sm">
-                  Response times vary widely. Phone calls typically don&apos;t receive a follow-up response. The conversation is your response. For emails and letters, expect a written reply in 4 to 8 weeks, though during busy legislative periods or crises it may take longer. The response is usually a form letter addressing the issue topic. Don&apos;t be discouraged by delayed or generic responses. The purpose of your contact is to be counted, not to start a correspondence.
+                  Response times vary widely. Phone calls typically don&apos;t receive a follow-up response. For emails and letters, expect a written reply in 4 to 8 weeks, though during busy legislative periods or crises it may take longer. The response is usually a form letter addressing the issue topic. Don&apos;t be discouraged by delayed or generic responses. The purpose of your contact is to be counted.
                 </p>
               </div>
               <div>
                 <h3 className="font-semibold text-gray-900 dark:text-white mb-2">Does contacting Congress actually work?</h3>
                 <p className="text-gray-600 dark:text-gray-300 text-sm">
-                  Yes. There are documented cases where public pressure has changed votes, blocked legislation, and advanced stalled bills. The Affordable Care Act repeal effort in 2017 was derailed in part because of massive phone campaigns. Congressional staff consistently report that high call volume on an issue gets a legislator&apos;s attention. Individual messages add up. When hundreds or thousands of people contact an office on the same issue, it signals political risk, and that is what moves elected officials.
+                  Yes. There are documented cases where public pressure has changed votes, blocked legislation, and advanced stalled bills. The Affordable Care Act repeal effort in 2017 was derailed in part because of massive phone campaigns. Congressional staff consistently report that high call volume on an issue gets a legislator&apos;s attention. When hundreds or thousands of people contact an office on the same issue, it signals political risk.
                 </p>
               </div>
             </div>
@@ -459,7 +459,7 @@ export default function ContactCongressmanGuidePage() {
         {/* CTA Section */}
         <div className="mt-10 bg-purple-50 dark:bg-purple-900/20 rounded-2xl p-8 text-center">
           <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-3">
-            Ready to contact Congress?
+            Contact Congress
           </h2>
           <p className="text-gray-600 dark:text-gray-300 mb-6">
             Find your officials and send a personalized message in minutes.

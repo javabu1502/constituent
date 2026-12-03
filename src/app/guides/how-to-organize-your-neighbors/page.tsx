@@ -33,7 +33,7 @@ export default function OrganizeNeighborsGuidePage() {
 
         <div className="prose prose-gray dark:prose-invert max-w-none">
           <p className="text-lg text-gray-600 dark:text-gray-300 mb-8">
-            Individual voices matter, but collective action amplifies your impact. Whether it&apos;s a local zoning issue, a school board policy, or a state bill, organizing your neighbors turns one person&apos;s concern into a movement that elected officials cannot ignore.
+            Elected officials pay more attention when a group of neighbors raises the same concern. This applies to a local zoning issue, a school board policy, or a state bill.
           </p>
 
           {/* Identify the Issue */}
@@ -52,7 +52,7 @@ export default function OrganizeNeighborsGuidePage() {
               </p>
               <ul className="list-disc list-inside space-y-1">
                 <li>Research the facts: who has authority over this issue? Is it city council, the school board, the state legislature?</li>
-                <li>Understand the decision-making timeline — is a vote coming up? Is public comment open?</li>
+                <li>Understand the decision-making timeline. Is a vote coming up? Is public comment open?</li>
                 <li>Define a clear, achievable goal: &quot;We want the city to install a crosswalk at Main and 5th before the school year starts.&quot;</li>
               </ul>
             </div>
@@ -113,7 +113,7 @@ export default function OrganizeNeighborsGuidePage() {
               Take Action and Escalate
             </h2>
             <div className="pl-10 text-gray-600 dark:text-gray-300 space-y-3">
-              <p>Effective organizing involves a progression of tactics. Start with lower-effort actions and escalate as needed:</p>
+              <p>Start with lower-effort actions and escalate as needed:</p>
               <ul className="list-disc list-inside space-y-2">
                 <li><strong className="text-gray-900 dark:text-white">Write letters and make calls</strong>: Coordinate a day when everyone contacts their representative on the same issue. See our <Link href="/guides/write-effective-letter-to-congress" className="text-purple-600 dark:text-purple-400 hover:underline">letter-writing guide</Link>.</li>
                 <li><strong className="text-gray-900 dark:text-white">Attend public meetings</strong>: Show up to city council, school board, or other meetings as a group. Numbers matter. See our guide to <Link href="/guides/how-to-testify-at-a-public-hearing" className="text-purple-600 dark:text-purple-400 hover:underline">testifying at public hearings</Link>.</li>
@@ -136,8 +136,8 @@ export default function OrganizeNeighborsGuidePage() {
         </div>
 
         <div className="mt-10 bg-purple-50 dark:bg-purple-900/20 rounded-2xl p-8 text-center">
-          <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-3">Ready to rally your neighbors?</h2>
-          <p className="text-gray-600 dark:text-gray-300 mb-6">Start by contacting your officials together.</p>
+          <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-3">Write to your officials as a group</h2>
+          <p className="text-gray-600 dark:text-gray-300 mb-6">Pick a day and have everyone send a message on the same issue.</p>
           <Link href="/contact" className="inline-flex items-center gap-2 px-6 py-3 bg-purple-600 hover:bg-purple-700 text-white font-semibold rounded-lg transition-colors">
             Write to Your Officials
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14 5l7 7m0 0l-7 7m7-7H3" /></svg>

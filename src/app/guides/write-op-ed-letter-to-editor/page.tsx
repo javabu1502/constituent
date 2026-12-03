@@ -33,7 +33,7 @@ export default function OpEdLetterToEditorGuidePage() {
 
         <div className="prose prose-gray dark:prose-invert max-w-none">
           <p className="text-lg text-gray-600 dark:text-gray-300 mb-8">
-            Op-eds and letters to the editor are powerful ways to shape public opinion and put issues on the agenda. They reach readers who may not follow politics closely, they signal to elected officials that constituents care, and they create a public record of community sentiment. You don&apos;t need to be a professional writer to get published — local papers actively seek perspectives from everyday community members.
+            Op-eds and letters to the editor reach readers who may not follow politics closely, and they show elected officials that constituents care about an issue. You don&apos;t need to be a professional writer to get published. Local papers look for pieces from community members.
           </p>
 
           {/* Op-Eds vs. Letters to the Editor */}
@@ -48,14 +48,14 @@ export default function OpEdLetterToEditorGuidePage() {
             </h2>
             <div className="pl-10 text-gray-600 dark:text-gray-300 space-y-3">
               <p>
-                These two formats serve different purposes and have different requirements. Understanding the distinction will help you choose the right approach:
+                The two formats serve different purposes and have different requirements:
               </p>
               <ul className="list-disc list-inside space-y-2">
-                <li><strong className="text-gray-900 dark:text-white">Letters to the editor (LTEs)</strong> are short responses — typically 150 to 300 words — to something the newspaper has already published. They react to a recent article, editorial, or event. Most newspapers publish several letters per day or per issue, so competition is moderate and turnaround can be quick.</li>
-                <li><strong className="text-gray-900 dark:text-white">Op-eds</strong> (short for &quot;opposite the editorial page&quot;) are longer opinion pieces, usually 600 to 800 words. They present an original argument on a timely topic and don&apos;t need to respond to a specific article. Op-eds are more competitive — papers publish fewer of them, and editors look for a clear point of view, strong writing, and relevant expertise or experience.</li>
+                <li><strong className="text-gray-900 dark:text-white">Letters to the editor (LTEs)</strong> are short responses, typically 150 to 300 words, to something the newspaper has already published. They react to a recent article, editorial, or event. Most newspapers publish several letters per day or per issue, so competition is moderate and turnaround can be quick.</li>
+                <li><strong className="text-gray-900 dark:text-white">Op-eds</strong> (short for &quot;opposite the editorial page&quot;) are longer opinion pieces, usually 600 to 800 words. They present an original argument on a timely topic and don&apos;t need to respond to a specific article. Op-eds are more competitive. Papers publish fewer of them, and editors look for a clear point of view, strong writing, and relevant expertise or experience.</li>
               </ul>
               <p>
-                If you&apos;re new to opinion writing, a letter to the editor is a great place to start. It&apos;s shorter, has a faster publication cycle, and gives you experience crafting a concise public argument.
+                If you&apos;re new to opinion writing, a letter to the editor is a good place to start. It is shorter and gets published faster.
               </p>
             </div>
           </section>
@@ -72,7 +72,7 @@ export default function OpEdLetterToEditorGuidePage() {
             </h2>
             <div className="pl-10 text-gray-600 dark:text-gray-300 space-y-3">
               <p>
-                Whether you&apos;re writing an LTE or an op-ed, a clear structure makes your piece more persuasive and easier to read.
+                A clear structure makes either format more persuasive and easier to read.
               </p>
               <p><strong className="text-gray-900 dark:text-white">For a letter to the editor:</strong></p>
               <ul className="list-disc list-inside space-y-1">
@@ -83,11 +83,11 @@ export default function OpEdLetterToEditorGuidePage() {
               </ul>
               <p><strong className="text-gray-900 dark:text-white">For an op-ed:</strong></p>
               <ul className="list-disc list-inside space-y-1">
-                <li><strong className="text-gray-900 dark:text-white">The hook</strong>: Open with a compelling anecdote, surprising fact, or timely reference that draws readers in.</li>
+                <li><strong className="text-gray-900 dark:text-white">The hook</strong>: Open with an anecdote, a surprising fact, or a timely reference.</li>
                 <li><strong className="text-gray-900 dark:text-white">The thesis</strong>: State your argument clearly within the first few paragraphs. Readers should know exactly what you&apos;re arguing and why.</li>
                 <li><strong className="text-gray-900 dark:text-white">The evidence</strong>: Use facts, data, and real-world examples to support your argument. Cite credible sources.</li>
                 <li><strong className="text-gray-900 dark:text-white">The counterargument</strong>: Acknowledge the strongest opposing view and explain why your position is still correct. This builds credibility.</li>
-                <li><strong className="text-gray-900 dark:text-white">The conclusion</strong>: End with a specific call to action — what should readers, officials, or institutions do next?</li>
+                <li><strong className="text-gray-900 dark:text-white">The conclusion</strong>: End with a specific call to action: what readers, officials, or institutions should do next.</li>
               </ul>
             </div>
           </section>
@@ -104,10 +104,10 @@ export default function OpEdLetterToEditorGuidePage() {
             </h2>
             <div className="pl-10 text-gray-600 dark:text-gray-300 space-y-3">
               <p>
-                Editors review many submissions. Here&apos;s how to make yours stand out:
+                Editors review many submissions. To improve your chances:
               </p>
               <ul className="list-disc list-inside space-y-2">
-                <li><strong className="text-gray-900 dark:text-white">Be timely</strong>: Tie your piece to something in the news. An LTE responding to an article published that week is far more likely to run than one reacting to something from last month.</li>
+                <li><strong className="text-gray-900 dark:text-white">Be timely</strong>: Tie your piece to something in the news. An LTE responding to an article published that week is more likely to run than one reacting to something from last month.</li>
                 <li><strong className="text-gray-900 dark:text-white">Write in your own voice</strong>: Editors value authentic perspectives. If you&apos;re a parent, nurse, small business owner, or veteran, let that experience come through.</li>
                 <li><strong className="text-gray-900 dark:text-white">Be specific</strong>: Replace vague claims with concrete details. Instead of &quot;many people are affected,&quot; describe what you&apos;ve seen in your own community.</li>
                 <li><strong className="text-gray-900 dark:text-white">Keep it focused</strong>: Make one argument well rather than trying to cover multiple issues. Resist the urge to include everything you know about a topic.</li>
@@ -140,9 +140,9 @@ export default function OpEdLetterToEditorGuidePage() {
               <p><strong className="text-gray-900 dark:text-white">Op-eds:</strong></p>
               <ul className="list-disc list-inside space-y-1">
                 <li>Check the publication&apos;s opinion page for submission guidelines. Many major papers list their op-ed editor&apos;s email and specific formatting requirements.</li>
-                <li>For op-eds, you may want to send a short pitch email first — two to three sentences describing your argument, why it&apos;s timely, and why you&apos;re the right person to write it.</li>
+                <li>For op-eds, you may want to send a short pitch email first: two to three sentences describing your argument, why it&apos;s timely, and why you&apos;re the right person to write it.</li>
                 <li>Include a brief author bio (one to two sentences) noting your relevant experience or credentials.</li>
-                <li>Op-eds are typically exclusive — do not submit the same piece to multiple publications simultaneously unless the publication&apos;s guidelines say otherwise.</li>
+                <li>Op-eds are typically exclusive. Do not submit the same piece to multiple publications simultaneously unless the publication&apos;s guidelines say otherwise.</li>
               </ul>
               <p>
                 Start local. Community newspapers, weekly papers, and regional online outlets are often eager for local voices and have less competition than major metro dailies.
@@ -162,13 +162,13 @@ export default function OpEdLetterToEditorGuidePage() {
             </h2>
             <div className="pl-10 text-gray-600 dark:text-gray-300 space-y-3">
               <p>
-                Getting published is just the beginning. Maximize the impact of your piece:
+                Once your piece runs:
               </p>
               <ul className="list-disc list-inside space-y-2">
-                <li><strong className="text-gray-900 dark:text-white">Share it widely</strong>: Post the published piece on social media, send it to community groups, and email it to your personal network. The more people who read it, the more influence it has.</li>
+                <li><strong className="text-gray-900 dark:text-white">Share it widely</strong>: Post the published piece on social media, send it to community groups, and email it to your personal network.</li>
                 <li><strong className="text-gray-900 dark:text-white">Send it to your officials</strong>: Email or mail a copy to your elected officials with a brief cover note. Legislators and their staff monitor local media, but a direct share ensures they see it. Use our <Link href="/guides/write-effective-letter-to-congress" className="text-purple-600 dark:text-purple-400 hover:underline">guide to writing effective letters to Congress</Link> for tips on that follow-up.</li>
                 <li><strong className="text-gray-900 dark:text-white">Engage with responses</strong>: If readers comment or write their own letters in response, engage constructively. This extends the conversation and keeps the issue in the public eye.</li>
-                <li><strong className="text-gray-900 dark:text-white">Build on the momentum</strong>: A published opinion piece gives you credibility and visibility. Use it as a springboard for other advocacy — speaking at public meetings, organizing community events, or <Link href="/guides/tell-your-story" className="text-purple-600 dark:text-purple-400 hover:underline">telling your story</Link> in other contexts.</li>
+                <li><strong className="text-gray-900 dark:text-white">Build on the momentum</strong>: A published opinion piece gives you credibility and visibility. Use it to support other advocacy, such as speaking at public meetings, organizing community events, or <Link href="/guides/tell-your-story" className="text-purple-600 dark:text-purple-400 hover:underline">telling your story</Link> in other contexts.</li>
               </ul>
             </div>
           </section>

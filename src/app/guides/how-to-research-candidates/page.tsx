@@ -36,7 +36,7 @@ export default function ResearchCandidatesGuidePage() {
 
         <div className="prose prose-gray dark:prose-invert max-w-none">
           <p className="text-lg text-gray-600 dark:text-gray-300 mb-8">
-            Campaign ads and social media posts tell you what candidates <em>want</em> you to know. Doing your own research reveals what they have actually <strong className="text-gray-900 dark:text-white">done</strong>, who funds their campaigns, and where they truly stand on the issues that matter to you. The good news is that a wealth of reliable, nonpartisan information is freely available online. Here is how to find and use it.
+            Campaign ads and social media posts tell you what candidates <em>want</em> you to know. Your own research shows what they have <strong className="text-gray-900 dark:text-white">done</strong>, who funds their campaigns, and where they stand on the issues you care about. Reliable, nonpartisan information is free online.
           </p>
 
           {/* Why Research Matters */}
@@ -51,13 +51,13 @@ export default function ResearchCandidatesGuidePage() {
             </h2>
             <div className="pl-10 space-y-4">
               <p className="text-gray-600 dark:text-gray-300">
-                In any given election, you may be asked to choose between candidates for dozens of offices -- from president and U.S. senator down to school board member and county commissioner. While high-profile races receive extensive media coverage, many down-ballot races get very little attention, leaving voters to make decisions with limited information.
+                In any given election, you may be asked to choose between candidates for dozens of offices, from president and U.S. senator down to school board member and county commissioner. While high-profile races receive extensive media coverage, many down-ballot races get very little attention, leaving voters to make decisions with limited information.
               </p>
               <p className="text-gray-600 dark:text-gray-300">
                 Researching candidates before you vote helps you move beyond name recognition, party labels, and campaign rhetoric. It allows you to evaluate whether a candidate&apos;s <strong className="text-gray-900 dark:text-white">track record</strong> matches their <strong className="text-gray-900 dark:text-white">promises</strong>, understand who is financially supporting their campaign, and compare candidates on the specific issues you care about.
               </p>
               <p className="text-gray-600 dark:text-gray-300">
-                Taking even 30 minutes to research your ballot before election day can dramatically improve the quality of your choices -- and send a signal to elected officials that voters are paying attention.
+                Even 30 minutes of research before election day can improve your choices.
               </p>
             </div>
           </section>
@@ -74,7 +74,7 @@ export default function ResearchCandidatesGuidePage() {
             </h2>
             <div className="pl-10 space-y-4">
               <p className="text-gray-600 dark:text-gray-300">
-                For incumbents -- candidates who already hold office -- their voting record is the most objective measure of where they stand. Campaign promises are aspirational; votes are facts.
+                For incumbents, who already hold office, the voting record is the most objective measure of where they stand.
               </p>
               <div>
                 <h3 className="font-semibold text-gray-900 dark:text-white mb-2">Federal Candidates</h3>
@@ -155,7 +155,7 @@ export default function ResearchCandidatesGuidePage() {
               <div>
                 <h3 className="font-semibold text-gray-900 dark:text-white mb-2">How to Identify a Truly Nonpartisan Guide</h3>
                 <p className="text-gray-600 dark:text-gray-300">
-                  Not every organization that claims to be nonpartisan truly is. When evaluating a voter guide, check whether the organization endorses candidates (a partisan signal), whether it presents candidates&apos; own words or editorializes, and whether it covers all candidates on the ballot or only selected ones. Reliable nonpartisan guides present factual information and let voters draw their own conclusions.
+                  Some organizations that claim to be nonpartisan are not. When evaluating a voter guide, check whether the organization endorses candidates (a partisan signal), whether it presents candidates&apos; own words or editorializes, and whether it covers all candidates on the ballot or only selected ones. Reliable nonpartisan guides present factual information and let voters draw their own conclusions.
                 </p>
               </div>
             </div>
@@ -173,18 +173,18 @@ export default function ResearchCandidatesGuidePage() {
             </h2>
             <div className="pl-10 space-y-4">
               <p className="text-gray-600 dark:text-gray-300">
-                During campaign season, candidates and their supporters make a wide range of claims -- about their own record, about their opponents, and about policy outcomes. Evaluating these claims critically is one of the most important skills for an informed voter.
+                During campaign season, candidates and their supporters make claims about their own record, their opponents, and policy outcomes. Check these claims before you rely on them.
               </p>
               <div>
                 <h3 className="font-semibold text-gray-900 dark:text-white mb-2">Check the Source</h3>
                 <p className="text-gray-600 dark:text-gray-300">
-                  When a candidate claims credit for a policy outcome, check whether they actually voted for the relevant legislation, sponsored it, or played a meaningful role. Official records on <a href="https://www.congress.gov" target="_blank" rel="noopener noreferrer" className="text-purple-600 dark:text-purple-400 hover:underline">Congress.gov</a> can verify federal claims. For state-level claims, check your state legislature&apos;s official records.
+                  When a candidate claims credit for a policy outcome, check whether they voted for the relevant legislation, sponsored it, or played a meaningful role. Official records on <a href="https://www.congress.gov" target="_blank" rel="noopener noreferrer" className="text-purple-600 dark:text-purple-400 hover:underline">Congress.gov</a> can verify federal claims. For state-level claims, check your state legislature&apos;s official records.
                 </p>
               </div>
               <div>
                 <h3 className="font-semibold text-gray-900 dark:text-white mb-2">Look for Context</h3>
                 <p className="text-gray-600 dark:text-gray-300">
-                  Political claims often cherry-pick data or present facts without context. A candidate might accurately cite a single vote but omit the broader context -- such as voting against a larger bill that contained the provision, or voting for a bill that included many unrelated provisions. When evaluating claims about voting records, look at the full bill and the circumstances surrounding the vote.
+                  Political claims often cherry-pick data or present facts without context. A candidate might accurately cite a single vote but omit the broader context, such as voting against a larger bill that contained the provision, or voting for a bill that included many unrelated provisions. When evaluating claims about voting records, look at the full bill and the circumstances surrounding the vote.
                 </p>
               </div>
               <div>
@@ -196,7 +196,7 @@ export default function ResearchCandidatesGuidePage() {
               <div>
                 <h3 className="font-semibold text-gray-900 dark:text-white mb-2">Build Your Own Research Checklist</h3>
                 <p className="text-gray-600 dark:text-gray-300">
-                  For each candidate on your ballot, try to answer these questions: What is their professional background? If an incumbent, how have they voted on issues important to you? Who are their major donors? What do nonpartisan sources say about them? Do their stated positions match their record? Spending a few minutes per candidate with these questions will give you a much stronger foundation for your vote.
+                  For each candidate on your ballot, try to answer these questions: What is their professional background? If an incumbent, how have they voted on issues important to you? Who are their major donors? What do nonpartisan sources say about them? Do their stated positions match their record?
                 </p>
               </div>
             </div>
@@ -228,7 +228,7 @@ export default function ResearchCandidatesGuidePage() {
         {/* CTA Section */}
         <div className="mt-10 bg-purple-50 dark:bg-purple-900/20 rounded-2xl p-8 text-center">
           <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-3">
-            Ready to hold your officials accountable?
+            Look up your officials
           </h2>
           <p className="text-gray-600 dark:text-gray-300 mb-6">
             Look up your elected officials and see how they are representing you.

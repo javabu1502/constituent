@@ -36,7 +36,7 @@ export default function SupremeCourtGuidePage() {
 
         <div className="prose prose-gray dark:prose-invert max-w-none">
           <p className="text-lg text-gray-600 dark:text-gray-300 mb-8">
-            The Supreme Court of the United States is the highest court in the federal judiciary and the final interpreter of the Constitution. Its decisions shape the law of the land on issues ranging from civil rights to economic regulation to the balance of power between branches of government. Understanding how the Court operates helps you follow its decisions and appreciate how they affect your rights and daily life.
+            The Supreme Court of the United States is the highest court in the federal judiciary and the final interpreter of the Constitution. Its decisions set the law on issues including civil rights, economic regulation, and the balance of power between branches of government.
           </p>
 
           {/* The Role of the Supreme Court */}
@@ -197,9 +197,9 @@ export default function SupremeCourtGuidePage() {
                 <strong className="text-gray-900 dark:text-white">Areas where Court decisions have direct impact:</strong>
               </p>
               <ul className="list-disc list-inside space-y-2">
-                <li><strong className="text-gray-900 dark:text-white">Individual rights</strong>: The Court&apos;s interpretations of the Bill of Rights determine the scope of your freedom of speech, freedom of religion, right to bear arms, protections against unreasonable searches, right to counsel, and many other fundamental liberties.</li>
+                <li><strong className="text-gray-900 dark:text-white">Individual rights</strong>: The Court&apos;s interpretations of the Bill of Rights determine the scope of your freedom of speech, freedom of religion, right to bear arms, protections against unreasonable searches, and right to counsel.</li>
                 <li><strong className="text-gray-900 dark:text-white">Equality and civil rights</strong>: Landmark decisions on equal protection under the Fourteenth Amendment have shaped laws on racial discrimination, gender equality, voting rights, and marriage equality.</li>
-                <li><strong className="text-gray-900 dark:text-white">Government power</strong>: The Court determines the boundaries of federal versus state authority, the limits of executive power, and the scope of Congressional legislation. These decisions affect everything from environmental regulation to healthcare policy.</li>
+                <li><strong className="text-gray-900 dark:text-white">Government power</strong>: The Court determines the boundaries of federal versus state authority, the limits of executive power, and the scope of Congressional legislation. These decisions affect areas such as environmental regulation and healthcare policy.</li>
                 <li><strong className="text-gray-900 dark:text-white">Criminal justice</strong>: Court rulings shape police procedures, trial rights, sentencing, and the conditions of incarceration. Decisions about Miranda rights, search and seizure standards, and the right to a fair trial directly affect how the criminal justice system operates.</li>
                 <li><strong className="text-gray-900 dark:text-white">Economic life</strong>: Decisions on commerce, labor law, intellectual property, and regulatory authority affect businesses, workers, and consumers across every industry.</li>
               </ul>
@@ -238,10 +238,10 @@ export default function SupremeCourtGuidePage() {
         {/* CTA Section */}
         <div className="mt-10 bg-purple-50 dark:bg-purple-900/20 rounded-2xl p-8 text-center">
           <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-3">
-            Want to Weigh In on the Courts?
+            Write to Your Senators About the Court
           </h2>
           <p className="text-gray-600 dark:text-gray-300 mb-6">
-            Your senators vote on Supreme Court nominations. Let them know how you feel about the future of the Court.
+            Your senators vote on Supreme Court nominations. You can tell them your views on a nominee.
           </p>
           <Link
             href="/contact"

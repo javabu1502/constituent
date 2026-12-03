@@ -36,7 +36,7 @@ export default function BillBecomesLawGuidePage() {
 
         <div className="prose prose-gray dark:prose-invert max-w-none">
           <p className="text-lg text-gray-600 dark:text-gray-300 mb-8">
-            Knowing the legislative process tells you when a message still changes minds, and when a bill is already past that point. Here&apos;s how laws are made at both federal and state levels.
+            Knowing the legislative process tells you when a message can still change a vote and when a bill is already past that point.
           </p>
 
           {/* Federal Legislative Process */}
@@ -98,7 +98,7 @@ export default function BillBecomesLawGuidePage() {
               <div>
                 <h3 className="font-semibold text-gray-900 dark:text-white mb-2">7. Veto Override</h3>
                 <p className="text-gray-600 dark:text-gray-300">
-                  Congress can override a veto with a 2/3 majority in both chambers. This is rare but possible.
+                  Congress can override a veto with a 2/3 majority in both chambers. This is rare.
                 </p>
               </div>
             </div>
@@ -138,7 +138,7 @@ export default function BillBecomesLawGuidePage() {
             </h2>
             <div className="pl-10 text-gray-600 dark:text-gray-300 space-y-4">
               <p>
-                State legislatures follow a similar process, but with important differences:
+                State legislatures follow a similar process, with some differences:
               </p>
               <ul className="list-disc list-inside space-y-2">
                 <li><strong className="text-gray-900 dark:text-white">Shorter sessions</strong>: Many state legislatures meet only part of the year. Bills must pass quickly or die.</li>
@@ -286,7 +286,7 @@ export default function BillBecomesLawGuidePage() {
               <div>
                 <h3 className="font-semibold text-gray-900 dark:text-white mb-2">Why the Final Bill Often Looks Very Different</h3>
                 <p className="text-gray-600 dark:text-gray-300">
-                  Between committee markup, floor amendments, and conference negotiations, a bill can change dramatically from its original form. Provisions may be added, removed, or rewritten entirely. Major legislation like spending bills or reform packages often bear little resemblance to the version that was introduced. This is why tracking a bill&apos;s progress, not just its introduction, is essential for engaged citizens.
+                  Between committee markup, floor amendments, and conference negotiations, a bill can change dramatically from its original form. Provisions may be added, removed, or rewritten entirely. Major legislation like spending bills or reform packages often bear little resemblance to the version that was introduced. Keep following a bill after it is introduced, because the text can change.
                 </p>
                 <p className="text-gray-600 dark:text-gray-300 mt-2 text-sm italic">
                   Advocacy tip: Watch for amendments that change a bill&apos;s impact. A bill you supported at introduction may have been altered significantly by the time it reaches a vote. Read the latest version and any amendment summaries before contacting your officials.
@@ -307,12 +307,12 @@ export default function BillBecomesLawGuidePage() {
             </h2>
             <div className="pl-10 space-y-6">
               <p className="text-gray-600 dark:text-gray-300">
-                Staying informed about legislation is easier than ever. Here are the best tools citizens can use to track bills at both the federal and state levels.
+                These tools track bills at the federal and state levels.
               </p>
 
               <div>
                 <h3 className="font-semibold text-gray-900 dark:text-white mb-2">
-                  <a href="https://www.congress.gov" target="_blank" rel="noopener noreferrer" className="text-purple-600 dark:text-purple-400 hover:underline">Congress.gov</a> - Federal Legislation
+                  <a href="https://www.congress.gov" target="_blank" rel="noopener noreferrer" className="text-purple-600 dark:text-purple-400 hover:underline">Congress.gov</a>: Federal Legislation
                 </h3>
                 <p className="text-gray-600 dark:text-gray-300">
                   The official source for all federal legislation, maintained by the Library of Congress. Search by <strong className="text-gray-900 dark:text-white">keyword</strong>, <strong className="text-gray-900 dark:text-white">sponsor name</strong>, <strong className="text-gray-900 dark:text-white">committee</strong>, or <strong className="text-gray-900 dark:text-white">bill number</strong> (e.g., HR 1234 or S 567). You can read the full text of any bill, track its status through each stage of the process, view amendments, see committee reports, and check voting records. Best for: authoritative, detailed federal bill tracking and reading actual bill text.
@@ -321,7 +321,7 @@ export default function BillBecomesLawGuidePage() {
 
               <div>
                 <h3 className="font-semibold text-gray-900 dark:text-white mb-2">
-                  <a href="https://openstates.org" target="_blank" rel="noopener noreferrer" className="text-purple-600 dark:text-purple-400 hover:underline">Open States</a> - State Legislation
+                  <a href="https://openstates.org" target="_blank" rel="noopener noreferrer" className="text-purple-600 dark:text-purple-400 hover:underline">Open States</a>: State Legislation
                 </h3>
                 <p className="text-gray-600 dark:text-gray-300">
                   A free, open-source platform that tracks legislation across <strong className="text-gray-900 dark:text-white">all 50 state legislatures</strong>, plus D.C. and Puerto Rico. Search for bills, see voting records, and find your state legislators. Open States normalizes data across different state systems, making it easy to search consistently no matter which state you&apos;re interested in. Best for: tracking state-level bills and finding your state representatives.
@@ -330,7 +330,7 @@ export default function BillBecomesLawGuidePage() {
 
               <div>
                 <h3 className="font-semibold text-gray-900 dark:text-white mb-2">
-                  <a href="https://www.govtrack.us" target="_blank" rel="noopener noreferrer" className="text-purple-600 dark:text-purple-400 hover:underline">GovTrack.us</a> - Alerts and Predictions
+                  <a href="https://www.govtrack.us" target="_blank" rel="noopener noreferrer" className="text-purple-600 dark:text-purple-400 hover:underline">GovTrack.us</a>: Alerts and Predictions
                 </h3>
                 <p className="text-gray-600 dark:text-gray-300">
                   GovTrack makes federal legislation more accessible with features like <strong className="text-gray-900 dark:text-white">email alerts</strong> when bills you follow are updated, <strong className="text-gray-900 dark:text-white">prognosis scores</strong> that predict whether a bill is likely to pass, and plain-language summaries. It also provides detailed legislator profiles with voting records and report cards. Best for: getting notified about changes and understanding a bill&apos;s likelihood of passage.
@@ -339,7 +339,7 @@ export default function BillBecomesLawGuidePage() {
 
               <div>
                 <h3 className="font-semibold text-gray-900 dark:text-white mb-2">
-                  <a href="https://legiscan.com" target="_blank" rel="noopener noreferrer" className="text-purple-600 dark:text-purple-400 hover:underline">LegiScan</a> - Cross-State Tracking
+                  <a href="https://legiscan.com" target="_blank" rel="noopener noreferrer" className="text-purple-600 dark:text-purple-400 hover:underline">LegiScan</a>: Cross-State Tracking
                 </h3>
                 <p className="text-gray-600 dark:text-gray-300">
                   LegiScan tracks legislation across <strong className="text-gray-900 dark:text-white">all 50 states and Congress</strong> in a single interface. It&apos;s particularly useful for tracking bills on a specific topic across multiple states. For example, you can see how different states are handling education policy or healthcare reform. It offers relevance scoring and keyword-based monitoring. Best for: watching how similar bills move through different states simultaneously.
@@ -367,7 +367,7 @@ export default function BillBecomesLawGuidePage() {
             </h2>
             <div className="pl-10 space-y-6">
               <p className="text-gray-600 dark:text-gray-300">
-                Knowing <em>when</em> to act is just as important as knowing <em>how</em>. Here is a stage-by-stage playbook for making your voice heard at the moments when it matters most.
+                Each stage of a bill calls for a different ask.
               </p>
 
               <div className="bg-gray-50 dark:bg-gray-800 rounded-xl p-6 space-y-6">
@@ -413,13 +413,13 @@ export default function BillBecomesLawGuidePage() {
                     <strong className="text-gray-900 dark:text-white">What&apos;s happening:</strong> After markup, the committee votes on whether to report the bill to the full chamber. This is when amendments have been finalized at the committee level.
                   </p>
                   <p className="text-gray-600 dark:text-gray-300 mb-2">
-                    <strong className="text-gray-900 dark:text-white">Why this moment matters:</strong> A committee vote is the gateway to the floor. Bills that don&apos;t pass committee almost never become law. This is also when you should review any amendments that changed the bill.
+                    <strong className="text-gray-900 dark:text-white">Why this moment matters:</strong> A bill has to pass committee to reach the floor. Bills that don&apos;t pass committee almost never become law. This is also when you should review any amendments that changed the bill.
                   </p>
                   <p className="text-gray-600 dark:text-gray-300 mb-2">
                     <strong className="text-gray-900 dark:text-white">What to ask for:</strong> Ask committee members to vote yes or no. If amendments have changed the bill, reference the specific changes you support or oppose.
                   </p>
                   <p className="text-gray-600 dark:text-gray-300 text-sm italic">
-                    How to be effective: Time is critical. Committee votes can be scheduled quickly. Follow committee calendars on your legislature&apos;s website and act within 24-48 hours of a vote being scheduled. A phone call is faster and more impactful than a letter at this stage.
+                    How to be effective: Committee votes can be scheduled quickly. Follow committee calendars on your legislature&apos;s website and act within 24-48 hours of a vote being scheduled. A phone call is faster and more impactful than a letter at this stage.
                   </p>
                 </div>
 
@@ -467,7 +467,7 @@ export default function BillBecomesLawGuidePage() {
                     <strong className="text-gray-900 dark:text-white">What&apos;s happening:</strong> The bill has passed both chambers and lands on the executive&apos;s desk. The President or Governor can sign it into law, veto it, or (at the state level) in some cases use a line-item veto on specific provisions.
                   </p>
                   <p className="text-gray-600 dark:text-gray-300 mb-2">
-                    <strong className="text-gray-900 dark:text-white">Why this moment matters:</strong> This is the final decision point. Executives weigh public opinion heavily, especially on high-profile legislation. A flood of calls can influence whether a veto is issued.
+                    <strong className="text-gray-900 dark:text-white">Why this moment matters:</strong> This is the final decision point. Executives weigh public opinion heavily, especially on high-profile legislation. A large number of calls can influence whether a veto is issued.
                   </p>
                   <p className="text-gray-600 dark:text-gray-300 mb-2">
                     <strong className="text-gray-900 dark:text-white">What to ask for:</strong> Ask the President or Governor to sign or veto the bill. If a veto occurs, contact your legislators to support or oppose a veto override.
@@ -496,7 +496,7 @@ export default function BillBecomesLawGuidePage() {
             </h2>
             <div className="pl-10 space-y-6">
               <p className="text-gray-600 dark:text-gray-300">
-                Not all legislation is the same. Understanding the different types helps you interpret what you see referenced in the news and know which measures carry the force of law.
+                Legislation comes in several types, and only some carry the force of law.
               </p>
 
               <div>
@@ -537,14 +537,14 @@ export default function BillBecomesLawGuidePage() {
               <div>
                 <h3 className="font-semibold text-gray-900 dark:text-white mb-2">Authorization Bills</h3>
                 <p className="text-gray-600 dark:text-gray-300">
-                  Authorization bills <strong className="text-gray-900 dark:text-white">create or continue</strong> government programs and set policy guidelines, including maximum funding levels. However, they do not actually provide money. That requires a separate appropriations bill. For example, the National Defense Authorization Act (NDAA) sets defense policy and spending limits each year, but the actual defense budget is allocated through appropriations.
+                  Authorization bills <strong className="text-gray-900 dark:text-white">create or continue</strong> government programs and set policy guidelines, including maximum funding levels. They do not provide money. That requires a separate appropriations bill. For example, the National Defense Authorization Act (NDAA) sets defense policy and spending limits each year, but the actual defense budget is allocated through appropriations.
                 </p>
               </div>
 
               <div>
                 <h3 className="font-semibold text-gray-900 dark:text-white mb-2">Budget Reconciliation</h3>
                 <p className="text-gray-600 dark:text-gray-300">
-                  Reconciliation is a special legislative process designed to align spending, revenue, and the debt limit with the goals set in the annual budget resolution. Its significance lies in its procedural advantages: reconciliation bills <strong className="text-gray-900 dark:text-white">cannot be filibustered</strong> in the Senate, meaning they need only a simple majority &mdash; 51 votes, or 50 senators with the Vice President breaking the tie &mdash; instead of the usual 60 to overcome a filibuster. This makes reconciliation a powerful tool for passing major fiscal legislation along party lines. Recent examples include the Inflation Reduction Act and the Tax Cuts and Jobs Act.
+                  Reconciliation is a special legislative process designed to align spending, revenue, and the debt limit with the goals set in the annual budget resolution. Reconciliation bills <strong className="text-gray-900 dark:text-white">cannot be filibustered</strong> in the Senate, so they need only a simple majority (51 votes, or 50 senators with the Vice President breaking the tie) instead of the usual 60 to overcome a filibuster. This makes reconciliation a way to pass major fiscal legislation along party lines. Recent examples include the Inflation Reduction Act and the Tax Cuts and Jobs Act.
                 </p>
               </div>
             </div>
@@ -576,7 +576,7 @@ export default function BillBecomesLawGuidePage() {
         {/* CTA Section */}
         <div className="mt-10 bg-purple-50 dark:bg-purple-900/20 rounded-2xl p-8 text-center">
           <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-3">
-            Ready to influence the process?
+            Write to your officials about a bill
           </h2>
           <p className="text-gray-600 dark:text-gray-300 mb-6">
             Find your officials and let them know where you stand.

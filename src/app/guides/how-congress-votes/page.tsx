@@ -33,7 +33,7 @@ export default function HowCongressVotesPage() {
 
         <div className="prose prose-gray dark:prose-invert max-w-none">
           <p className="text-lg text-gray-600 dark:text-gray-300 mb-8">
-            Congress uses several types of votes to make decisions. Understanding the difference between a voice vote and a roll call vote — and knowing how to find your official&apos;s voting record — is key to holding your elected officials accountable.
+            Congress uses several types of votes to make decisions. Only roll call votes record how each member voted, and you can look those records up.
           </p>
 
           {/* Types of Votes */}
@@ -89,7 +89,7 @@ export default function HowCongressVotesPage() {
                 <li><strong className="text-gray-900 dark:text-white">Simple majority</strong>: Most legislation passes with a majority of those present and voting (not necessarily a majority of all members).</li>
                 <li><strong className="text-gray-900 dark:text-white">Three-fifths (60 votes in the Senate)</strong>: Required to invoke cloture and end a filibuster. This effectively means most Senate legislation needs 60 votes to advance.</li>
                 <li><strong className="text-gray-900 dark:text-white">Two-thirds</strong>: Required to override a presidential veto, propose constitutional amendments, convict in impeachment trials, and expel a member.</li>
-                <li><strong className="text-gray-900 dark:text-white">Quorum</strong>: A majority of members must be present for official business. In the House, that means a majority of sitting members — 218 when all 435 seats are filled, but fewer if there are vacancies; in the Senate, a majority of sitting senators (51 of 100 when every seat is filled).</li>
+                <li><strong className="text-gray-900 dark:text-white">Quorum</strong>: A majority of members must be present for official business. In the House, that means a majority of sitting members: 218 when all 435 seats are filled, fewer if there are vacancies. In the Senate, it is a majority of sitting senators (51 of 100 when every seat is filled).</li>
               </ul>
             </div>
           </section>
@@ -126,10 +126,10 @@ export default function HowCongressVotesPage() {
             </h2>
             <div className="pl-10 text-gray-600 dark:text-gray-300 space-y-3">
               <p>
-                When you see a member listed as &quot;Not Voting,&quot; it can mean several things: they were absent due to illness or travel, they had a conflict of interest, or they chose to abstain. Members can also vote &quot;Present&quot; — which counts for quorum purposes but not as a vote for or against.
+                When you see a member listed as &quot;Not Voting,&quot; it can mean several things: they were absent due to illness or travel, they had a conflict of interest, or they chose to abstain. Members can also vote &quot;Present,&quot; which counts for quorum purposes but not as a vote for or against.
               </p>
               <p>
-                A pattern of missed votes can be significant. If your official has a high rate of missed votes, that may be worth asking about through <Link href="/guides/how-to-contact-your-congressman" className="text-purple-600 dark:text-purple-400 hover:underline">direct contact</Link> or at a <Link href="/guides/how-to-attend-a-town-hall" className="text-purple-600 dark:text-purple-400 hover:underline">town hall</Link>.
+                If your official has a high rate of missed votes, you can ask about it through <Link href="/guides/how-to-contact-your-congressman" className="text-purple-600 dark:text-purple-400 hover:underline">direct contact</Link> or at a <Link href="/guides/how-to-attend-a-town-hall" className="text-purple-600 dark:text-purple-400 hover:underline">town hall</Link>.
               </p>
             </div>
           </section>
