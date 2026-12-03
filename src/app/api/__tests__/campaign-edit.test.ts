@@ -150,6 +150,21 @@ describe('PATCH /api/campaigns/[slug]', () => {
     expect(mockUpdatePayload.value).not.toHaveProperty('usage_tags');
   });
 
+  it('stores a letter campaign\'s opening question in story_prompt, normalised, and can clear it', async () => {
+    await callPatch({ headline: 'New headline', opening_question: ' How does the clinic help you ' });
+    expect(mockUpdatePayload.value).toMatchObject({ story_prompt: 'How does the clinic help you?' });
+    expect(mockUpdatePayload.value).not.toHaveProperty('opening_question');
+    await callPatch({ headline: 'New headline', opening_question: null });
+    expect(mockUpdatePayload.value).toMatchObject({ story_prompt: null });
+  });
+
+  it('never lets an opening question touch a story campaign\'s prompt', async () => {
+    mockSelectSingle.mockResolvedValue({ data: { ...ownedCampaign, campaign_type: 'storytelling' }, error: null });
+    await callPatch({ headline: 'New headline', opening_question: 'Sneaky?' });
+    expect(mockUpdatePayload.value).not.toHaveProperty('story_prompt');
+    expect(mockUpdatePayload.value).not.toHaveProperty('opening_question');
+  });
+
   it('saves the details of a campaign made of actions and drops the rest', async () => {
     mockSelectSingle.mockResolvedValue({ data: { ...ownedCampaign, campaign_type: 'topic' }, error: null });
     const res = await callPatch({

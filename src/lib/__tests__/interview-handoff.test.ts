@@ -316,10 +316,10 @@ describe('the ask is checked in code', () => {
     const complete: Complete = async (system) => {
       if (/Answer with exactly one word/.test(system)) return 'NO';
       calls++;
-      return calls === 1 ? '?' : 'What happened that week?';
+      return calls === 1 ? '?' : 'How many days did you miss?';
     };
     const turn = await storyGuideReply({ headline: 'h', description: 'd', story_prompt: 'p', usage_statement: null, language: 'en' }, msgs, complete);
-    expect(turn.reply).toBe('What happened that week?');
+    expect(turn.reply).toBe('How many days did you miss?');
     expect(turn.retries).toBe(1);
   });
 });
