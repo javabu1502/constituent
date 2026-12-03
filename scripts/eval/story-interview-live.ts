@@ -12,7 +12,7 @@
  * answers follow the questions; the persona text is the only script.
  */
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
-import { buildStoryInterviewPrompt, storyGuideServerReply, storyGuideCheckedReply, storyGuideClosedTooEarly, STORY_RETRY_DIRECTIVE, STORY_GUIDE_MAX_QUESTIONS } from '../../src/lib/story-interview-prompt';
+import { buildStoryInterviewPrompt, storyGuideServerReply, storyGuideCheckedReply, storyGuideClosedTooEarly, stripEchoedCount, STORY_RETRY_DIRECTIVE, STORY_GUIDE_MAX_QUESTIONS } from '../../src/lib/story-interview-prompt';
 import { deDash, extractJSON } from '../../src/lib/claude';
 import { STORY_COMPOSE_PROMPT } from '../../src/lib/story-interview-prompt';
 import { draftProblemDetails, draftWordBudget, verbatimShare, validPullQuote } from '../../src/lib/story-draft-check';
@@ -210,11 +210,11 @@ async function run(p: Persona): Promise<{ md: string; summary: string }> {
       const userTurns = messages.filter((m) => m.role === 'user').length;
       const system = buildStoryInterviewPrompt(camp, userTurns, words, messages);
       raw = (await claude(system, messages, GUIDE_MAX_TOKENS)).trim();
-      raw = deDash(raw);
+      raw = stripEchoedCount(deDash(raw));
       reply = raw;
       if (storyGuideClosedTooEarly(raw, messages)) {
         // Same retry the route makes.
-        reply = storyGuideCheckedReply(deDash((await claude(system + STORY_RETRY_DIRECTIVE, messages, GUIDE_MAX_TOKENS)).trim()), messages);
+        reply = storyGuideCheckedReply(stripEchoedCount(deDash((await claude(system + STORY_RETRY_DIRECTIVE, messages, GUIDE_MAX_TOKENS)).trim())), messages);
       }
       source = 'model';
     }

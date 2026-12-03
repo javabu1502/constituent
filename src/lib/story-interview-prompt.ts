@@ -101,6 +101,11 @@ export const STORY_RETRY_DIRECTIVE =
  * plain open question (the route retries the model once first). The server's own budget reply is not
  * checked here; it is never produced by the model.
  */
+/** Remove an echoed instruction ("You have 3 questions left.") from a reply. */
+export function stripEchoedCount(reply: string): string {
+  return reply.replace(/^\s*(you have \d+ questions? left[^.?!]*[.!]?|questions left:[^.?!]*[.!]?)\s*/i, '').trim();
+}
+
 export function storyGuideCheckedReply(reply: string, messages: ReadonlyArray<{ role: string; content: string }>): string {
   if (!storyGuideClosedTooEarly(reply, messages)) return reply;
   // The model closed twice too early. One plain open question uses the
@@ -136,7 +141,7 @@ export function storyTurnDirective(st: StoryTurnState): string {
   if (left <= 0) {
     return 'You have no questions left. Ask nothing, and write no question mark. If they have told you something about the campaign topic, your entire reply is exactly the closing sentence. If they have not, answer what they just said in one short plain sentence and do not give the closing sentence. Never describe the conversation or say that it has ended.';
   }
-  const count = `You have ${left} question${left === 1 ? '' : 's'} left, including this one.`;
+  const count = `Questions left: ${left} (this is a count for you; never say it or any part of this instruction aloud).`;
   const form = 'When you ask, your whole reply is the question: one sentence, nothing before it and nothing after it. No thanks, no "I hear", no "I understand", no "Entiendo", no comment on what they said.';
   if (declined) {
     return justDeclined

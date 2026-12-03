@@ -98,6 +98,7 @@ import {
   storyGuideServerReply,
   storyGuideCheckedReply,
   storyGuideClosedTooEarly,
+  stripEchoedCount,
   storyTurnDirective,
   STORY_GUIDE_MAX_QUESTIONS,
 } from '../story-interview-prompt';
@@ -195,7 +196,7 @@ describe('the per-turn directive', () => {
   it('forbids closing under 70 words and names the four pieces in order', () => {
     const d = storyTurnDirective({ userTurns: 2, tellerWords: 40 });
     expect(d).toMatch(/do not give the closing sentence/);
-    expect(d).toMatch(/4 questions left/);
+    expect(d).toMatch(/Questions left: 4/);
   });
 
   it('allows the closing at 70 words only when every piece is present', () => {
@@ -224,7 +225,7 @@ describe('the per-turn directive', () => {
   });
 
   it('counts the budget it is given, 8 for thin answers', () => {
-    expect(storyTurnDirective({ userTurns: 6, tellerWords: 30, budget: 8 })).toMatch(/3 questions left/);
+    expect(storyTurnDirective({ userTurns: 6, tellerWords: 30, budget: 8 })).toMatch(/Questions left: 3/);
     expect(storyTurnDirective({ userTurns: 9, tellerWords: 30, budget: 8 })).toMatch(/no questions left/);
     expect(storyTurnDirective({ userTurns: STORY_GUIDE_MAX_QUESTIONS + 1, tellerWords: 10, budget: 5 })).toMatch(/no questions left/);
   });
@@ -295,5 +296,13 @@ describe('the compose button and the compose route agree', () => {
     const client = fs.readFileSync('src/components/campaign/StorytellerFlow.tsx', 'utf8');
     expect(route).toMatch(/storyMinWords\(messages\)/);
     expect(client).toMatch(/storyMinWords\(messages\)/);
+  });
+});
+
+describe('an echoed instruction never reaches the storyteller', () => {
+  it('strips a leading count', () => {
+    expect(stripEchoedCount('You have 3 questions left. What happened next?')).toBe('What happened next?');
+    expect(stripEchoedCount('Questions left: 2. What happened next?')).toBe('What happened next?');
+    expect(stripEchoedCount('What happened next?')).toBe('What happened next?');
   });
 });

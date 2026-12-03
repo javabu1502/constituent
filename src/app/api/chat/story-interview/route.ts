@@ -1,5 +1,5 @@
 import { callClaudeStreamFast, fixedTextStream, mapWholeStream, readWhole } from '@/lib/claude-stream';
-import { buildStoryInterviewPrompt, storyGuideServerReply, storyGuideCheckedReply, storyGuideClosedTooEarly, STORY_RETRY_DIRECTIVE } from '@/lib/story-interview-prompt';
+import { buildStoryInterviewPrompt, storyGuideServerReply, storyGuideCheckedReply, storyGuideClosedTooEarly, stripEchoedCount, STORY_RETRY_DIRECTIVE } from '@/lib/story-interview-prompt';
 import { deDash } from '@/lib/claude';
 import { storyChatSchema, parseBody } from '@/lib/schemas';
 import { tellerWordCount } from '@/lib/copy/storyteller';
@@ -98,12 +98,12 @@ export async function POST(request: Request) {
     // Every reply is read to the end before it is shown, so a closing
     // sentence the storyteller has not earned yet never reaches them.
     const stream = mapWholeStream(raw, async (text) => {
-      text = deDash(text);
+      text = stripEchoedCount(deDash(text));
       if (!storyGuideClosedTooEarly(text, messages)) return text;
       // One retry with a correction, so the storyteller gets a question and
       // not a dead-end notice. The checked reply is the fallback.
       const again = await readWhole(callClaudeStreamFast(systemPrompt + STORY_RETRY_DIRECTIVE, messages, 300));
-      return storyGuideCheckedReply(deDash(again), messages);
+      return storyGuideCheckedReply(stripEchoedCount(deDash(again)), messages);
     });
     return new Response(stream, { headers });
   } catch (err) {
