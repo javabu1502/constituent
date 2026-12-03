@@ -3,14 +3,14 @@ import Link from 'next/link';
 import { FindRepresentativesClient } from '@/components/representatives/FindRepresentativesClient';
 
 export const metadata: Metadata = {
-  title: 'Find My Representatives | My Democracy',
+  title: 'Find My Officials | My Democracy',
   description:
     'Enter your address to find every elected official who represents you: your U.S. senators and House member, your state legislators, and your county, city and school board officials.',
   alternates: {
     canonical: 'https://www.mydemocracy.app/representatives',
   },
   openGraph: {
-    title: 'Find My Representatives | My Democracy',
+    title: 'Find My Officials | My Democracy',
     description:
       'Enter your address to see everyone who represents you, from Congress down to your county and school board.',
     type: 'website',

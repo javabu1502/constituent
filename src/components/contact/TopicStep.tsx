@@ -421,11 +421,11 @@ export function TopicStep({ state, dispatch, onBack }: TopicStepProps) {
 
   const handleContinue = () => {
     if (!issue.trim()) {
-      dispatch({ type: 'SET_ERROR', payload: 'Please describe the issue' });
+      dispatch({ type: 'SET_ERROR', payload: 'Say what this is about.' });
       return;
     }
     if (!ask.trim()) {
-      dispatch({ type: 'SET_ERROR', payload: 'Please describe what you want' });
+      dispatch({ type: 'SET_ERROR', payload: 'Say what you want your officials to do.' });
       return;
     }
     dispatch({ type: 'SET_ERROR', payload: null });
@@ -435,7 +435,7 @@ export function TopicStep({ state, dispatch, onBack }: TopicStepProps) {
   return (
     <div className="p-6 sm:p-8">
       {/* Contact method toggle */}
-      <p className="label mb-2">How to reach out</p>
+      <p className="label mb-2">Write or call</p>
       <div className="flex bg-gray-100 dark:bg-gray-700/50 rounded-lg p-1 mb-6">
         <button
           type="button"
@@ -449,7 +449,7 @@ export function TopicStep({ state, dispatch, onBack }: TopicStepProps) {
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
           </svg>
-          Email
+          Write a letter
         </button>
         <button
           type="button"
@@ -463,12 +463,12 @@ export function TopicStep({ state, dispatch, onBack }: TopicStepProps) {
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
           </svg>
-          Phone
+          Make a phone call
         </button>
       </div>
 
       {/* Tone selector */}
-      <p className="label mb-2">Tone</p>
+      <p className="label mb-2">How the letter should sound</p>
       <div className="flex bg-gray-100 dark:bg-gray-700/50 rounded-lg p-1 mb-1">
         {(['professional', 'personal', 'passionate'] as const).map((t) => (
           <button
@@ -486,20 +486,20 @@ export function TopicStep({ state, dispatch, onBack }: TopicStepProps) {
         ))}
       </div>
       <p className="text-xs text-gray-400 dark:text-gray-500 mb-6">
-        {tone === 'professional' && 'Formal and data-driven'}
-        {tone === 'personal' && 'Lead with your story'}
-        {tone === 'passionate' && 'Urgent and bold'}
+        {tone === 'professional' && 'Formal and factual'}
+        {tone === 'personal' && 'Starts with your own experience'}
+        {tone === 'passionate' && 'Urgent and direct'}
       </p>
 
       {/* Header */}
       <div className="text-center mb-6">
         <h3 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-white">
-          {contactMethod === 'phone' ? 'Describe Your Call' : 'Write Your Message'}
+          {contactMethod === 'phone' ? 'Describe Your Call' : 'Write Your Letter'}
         </h3>
         <p className="text-gray-500 dark:text-gray-400 mt-1 text-sm">
           {contactMethod === 'phone'
             ? 'Your words become a separate phone script for each official.'
-            : 'Your words become a separate letter for each official.'}
+            : 'We turn what you say into a letter for each official.'}
           {' '}
           <a href="/about/ai-tailoring" target="_blank" rel="noopener noreferrer" className="text-purple-600 dark:text-purple-400 hover:underline">
             How does this work?
@@ -546,7 +546,7 @@ export function TopicStep({ state, dispatch, onBack }: TopicStepProps) {
       {/* What issue? */}
       <div className="mb-5">
         <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-          What issue? <span className="text-red-500">*</span>
+          What is this about? <span className="text-red-500">*</span>
         </label>
         <IssuePicker
           value={issue}
@@ -589,7 +589,7 @@ export function TopicStep({ state, dispatch, onBack }: TopicStepProps) {
       {/* What action do you want them to take? */}
       <div className="mb-5">
         <label htmlFor="contact-ask" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-          What action do you want them to take? <span className="text-red-500">*</span>
+          What do you want your officials to do? <span className="text-red-500">*</span>
         </label>
         <textarea
           id="contact-ask"
@@ -605,7 +605,7 @@ export function TopicStep({ state, dispatch, onBack }: TopicStepProps) {
       <div className="mb-5">
         <div className="flex items-center justify-between mb-2">
           <label htmlFor="contact-why" className="block text-sm font-medium text-gray-700 dark:text-gray-300">
-            Your personal why{' '}
+            Why this matters to you{' '}
             <span className="text-gray-400 dark:text-gray-500 font-normal">(optional)</span>
           </label>
           <button
@@ -620,7 +620,7 @@ export function TopicStep({ state, dispatch, onBack }: TopicStepProps) {
         {showStoryHelp && (
           <div className="mb-3 p-3 bg-purple-50 dark:bg-purple-900/20 border border-purple-200 dark:border-purple-700 rounded-xl space-y-3">
             <p className="text-xs font-medium text-purple-800 dark:text-purple-200">
-              Congressional staff say that personal stories stand out. Messages that share a real experience are much more likely to get attention.
+              Congressional staff say that personal stories stand out. Letters that share a real experience are much more likely to get attention.
             </p>
 
             {/* Story starter prompts */}
@@ -658,14 +658,14 @@ export function TopicStep({ state, dispatch, onBack }: TopicStepProps) {
 
             {/* AI Research assistant */}
             <div className="pt-2 border-t border-purple-200 dark:border-purple-700">
-              <p className="text-xs font-medium text-purple-700 dark:text-purple-300 mb-1.5">Research to strengthen your message:</p>
+              <p className="text-xs font-medium text-purple-700 dark:text-purple-300 mb-1.5">Research to strengthen your letter:</p>
               <button
                 type="button"
                 onClick={handleResearch}
                 disabled={!state.issueCategory || !issue || researchLoading}
                 className="px-3 py-2 text-xs font-medium bg-purple-600 text-white rounded-lg hover:bg-purple-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
               >
-                {researchLoading ? 'Researching...' : 'Find talking points & legislation'}
+                {researchLoading ? 'Researching...' : 'Find facts and bills on this issue'}
               </button>
 
               {researchError && (
@@ -692,7 +692,7 @@ export function TopicStep({ state, dispatch, onBack }: TopicStepProps) {
                     />
                   </div>
                   <p className="mt-1 text-xs text-purple-500 dark:text-purple-500">
-                    Hover over a bullet and click + to add it to your message.
+                    Tap + next to a line to add it to your letter.
                   </p>
                   <button
                     type="button"
@@ -755,8 +755,8 @@ export function TopicStep({ state, dispatch, onBack }: TopicStepProps) {
       <div className="mb-6 p-3 bg-purple-50 dark:bg-purple-900/30 border border-purple-200 dark:border-purple-700 rounded-xl">
         <p className="text-xs text-purple-700 dark:text-purple-300">
           {contactMethod === 'phone'
-            ? 'Each official gets a separate script built from your reasons, worded for where that official stands.'
-            : 'Each official gets a separate letter built from your reasons, worded for where that official stands.'}
+            ? 'Each official gets their own script, built from what you write here.'
+            : 'Each official gets their own letter, built from what you write here.'}
           {' '}
           <a href="/about/ai-tailoring" target="_blank" rel="noopener noreferrer" className="underline hover:text-purple-900 dark:hover:text-purple-100">
             How does this work?
@@ -769,7 +769,7 @@ export function TopicStep({ state, dispatch, onBack }: TopicStepProps) {
           Back
         </Button>
         <Button onClick={handleContinue} className="flex-1">
-          {contactMethod === 'phone' ? 'Generate Script' : 'Generate Message'}
+          Next: Your Details
         </Button>
       </div>
 
@@ -777,7 +777,7 @@ export function TopicStep({ state, dispatch, onBack }: TopicStepProps) {
       )}
 
       <p className="text-xs text-gray-400 dark:text-gray-500 text-center mt-3">
-        If you are signed in, this message is saved to your history.{' '}
+        If you are signed in, this letter is saved to your history.{' '}
         <a href="/privacy" target="_blank" rel="noopener noreferrer" className="underline hover:text-gray-600 dark:hover:text-gray-300">
           See our Privacy Policy
         </a>{' '}for details.

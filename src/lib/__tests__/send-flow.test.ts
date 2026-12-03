@@ -127,20 +127,20 @@ describe('done screen status mapping', () => {
 
   it('writes the English lines', () => {
     expect(doneLineFor(senator, 'cwc_delivered', en).text).toBe('Sent to Sen. Jacky Rosen’s office.');
-    expect(doneLineFor(senator, 'cwc_submitted', en).text).toBe('Sending to Sen. Jacky Rosen’s office.');
-    expect(doneLineFor(senator, 'cwc_held', en).text).toBe('Sen. Jacky Rosen: Held for review.');
-    expect(doneLineFor(senator, 'cwc_refused', en).text).toBe('Sen. Jacky Rosen: Address could not be verified.');
+    expect(doneLineFor(senator, 'cwc_submitted', en).text).toBe('On its way to Sen. Jacky Rosen’s office. We will email you when it arrives.');
+    expect(doneLineFor(senator, 'cwc_held', en).text).toBe('Sen. Jacky Rosen: Being checked before delivery.');
+    expect(doneLineFor(senator, 'cwc_refused', en).text).toBe('Sen. Jacky Rosen: Address not found.');
     expect(doneLineFor(senator, 'cwc_failed', en).text).toBe('Sen. Jacky Rosen: Not delivered.');
-    expect(doneLineFor(assembly, 'email_opened', en).text).toBe('Assemblymember Jane Doe: Opened in your email. Press send there to finish.');
+    expect(doneLineFor(assembly, 'email_opened', en).text).toBe('Assemblymember Jane Doe: Opened in your email. It is not sent until you press send there.');
     expect(doneLineFor(assembly, undefined, en).text).toBe('Assemblymember Jane Doe: Not sent yet.');
   });
 
   it('writes the Spanish lines', () => {
     expect(doneLineFor(senator, 'cwc_delivered', es).text).toBe('Enviado a la oficina de Sen. Jacky Rosen.');
-    expect(doneLineFor(senator, 'cwc_submitted', es).text).toBe('Enviando a la oficina de Sen. Jacky Rosen.');
-    expect(doneLineFor(senator, 'cwc_held', es).text).toBe('Sen. Jacky Rosen: En revisión.');
-    expect(doneLineFor(senator, 'cwc_failed', es).text).toBe('Sen. Jacky Rosen: No entregado.');
-    expect(doneLineFor(assembly, 'email_opened', es).text).toBe('Assemblymember Jane Doe: Abierto en su correo. Presione enviar ahí para terminar.');
+    expect(doneLineFor(senator, 'cwc_submitted', es).text).toBe('En camino a la oficina de Sen. Jacky Rosen. Le enviaremos un correo cuando llegue.');
+    expect(doneLineFor(senator, 'cwc_held', es).text).toBe('Sen. Jacky Rosen: En revisión antes de la entrega.');
+    expect(doneLineFor(senator, 'cwc_failed', es).text).toBe('Sen. Jacky Rosen: No entregada.');
+    expect(doneLineFor(assembly, 'email_opened', es).text).toBe('Assemblymember Jane Doe: Abierta en su correo. No se envía hasta que usted presione enviar ahí.');
     expect(doneLineFor(assembly, undefined, es).text).toBe('Assemblymember Jane Doe: Todavía no se ha enviado.');
   });
 
@@ -207,8 +207,8 @@ describe('review and done copy', () => {
     }
   });
   it('the mixed header counts both groups', () => {
-    expect(en.reviewMix(3, 2)).toBe('We deliver 3 of these. The other 2 open in your email for you to send.');
-    expect(en.reviewMix(3, 1)).toBe('We deliver 3 of these. The other one opens in your email for you to send.');
+    expect(en.reviewMix(3, 2)).toBe('Press Send on 3 of these and we deliver them. The other 2 open in your email, and you send them from there.');
+    expect(en.reviewMix(3, 1)).toBe('Press Send on 3 of these and we deliver them. The other one opens in your email, and you send it from there.');
   });
 });
 
@@ -220,8 +220,8 @@ describe('doneHeadline matches the lines under it', () => {
   });
   it('counts when some are sent and some are not', () => {
     const s = summarizeDone(two, { S1: 'sent' }, en);
-    expect(doneHeadline(s, en)).toBe('1 of 2 sent');
-    expect(doneHeadline(s, es)).toBe('1 de 2 enviados');
+    expect(doneHeadline(s, en)).toBe('1 of 2 sent or opened in your email');
+    expect(doneHeadline(s, es)).toBe('1 de 2 enviadas o abiertas en su correo');
   });
   it('counts opened self-sends as sent', () => {
     const s = summarizeDone(two, { S1: 'sent', A1: 'email_copied' }, en);

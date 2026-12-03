@@ -9,6 +9,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as yaml from 'yaml';
 import { applyTermEndOverrides } from '@/lib/federal-term-overrides';
+import { US_STATES } from '@/lib/constants';
 
 // Types for the YAML data structures
 interface FederalLegislatorId {
@@ -466,9 +467,10 @@ function federalToOfficial(
   const name = legislator.name.official_full ||
     `${legislator.name.first} ${legislator.name.last}${legislator.name.suffix ? ` ${legislator.name.suffix}` : ''}`;
 
+  const stateLabel = US_STATES.find((s) => s.code === term.state)?.name ?? term.state;
   const title = term.type === 'sen'
-    ? `U.S. Senator (${term.state_rank || 'Class ' + term.class})`
-    : `U.S. Representative (${term.state}-${term.district})`;
+    ? 'U.S. Senator'
+    : `U.S. Representative, ${stateLabel} District ${term.district}`;
 
   // Look up verified staff email (or fallback to auto-generated)
   const emailInfo = getFederalEmailInfo(legislator, term);

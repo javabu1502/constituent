@@ -24,7 +24,7 @@ export const metadata: Metadata = {
   metadataBase: new URL('https://www.mydemocracy.app'),
   title: 'My Democracy | Find and Write to Your Representatives',
   description:
-    'Find out who represents you, see what they\'re voting on, and send them a message. Free. No account needed.',
+    'Find out who represents you, see what they\'re voting on, and write them a letter. It is free and you don\'t need an account.',
   keywords: ['civic engagement', 'contact representatives', 'democracy', 'AI', 'congress', 'state legislature'],
   icons: {
     icon: '/icon.svg',
@@ -37,7 +37,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: 'My Democracy | Find and Write to Your Representatives',
     description:
-      'Find out who represents you, see what they\'re voting on, and send them a message. Free. No account needed.',
+      'Find out who represents you, see what they\'re voting on, and write them a letter. It is free and you don\'t need an account.',
     type: 'website',
     images: [{ url: '/og-image.png', width: 1200, height: 630 }],
   },

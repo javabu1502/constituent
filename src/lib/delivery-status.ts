@@ -38,12 +38,12 @@ const STATUSES: Record<string, DeliveryStatusInfo> = {
   // Queued for the send worker, so on its way and not yet submitted.
   cwc_queued: { label: 'Sending to Congress', outcome: 'in_flight' },
   webform_queued: { label: 'Sending to the office', outcome: 'in_flight' },
-  cwc_held: { label: 'Held for review', outcome: 'in_flight' },
-  webform_held: { label: 'Held for review', outcome: 'in_flight' },
-  pending_review: { label: 'Held for review', outcome: 'in_flight' },
+  cwc_held: { label: 'Being checked before delivery', outcome: 'in_flight' },
+  webform_held: { label: 'Being checked before delivery', outcome: 'in_flight' },
+  pending_review: { label: 'Being checked before delivery', outcome: 'in_flight' },
 
   // Never reached an office.
-  cwc_refused: { label: 'Address could not be verified', outcome: 'not_delivered' },
+  cwc_refused: { label: 'Address not found', outcome: 'not_delivered' },
   cwc_failed: { label: 'Not delivered', outcome: 'not_delivered' },
   webform_failed: { label: 'Not delivered', outcome: 'not_delivered' },
   cwc_blocked: { label: 'Not sent', outcome: 'not_delivered' },

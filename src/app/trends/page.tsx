@@ -3,13 +3,13 @@ import { Suspense } from 'react';
 import { TrendsContent } from '@/components/trends/TrendsContent';
 
 export const metadata: Metadata = {
-  title: 'Advocacy Trends | My Democracy',
+  title: 'What People Are Writing About | My Democracy',
   description: 'See what issues people across the country are writing to Congress about.',
   alternates: {
     canonical: 'https://www.mydemocracy.app/trends',
   },
   openGraph: {
-    title: 'Advocacy Trends | My Democracy',
+    title: 'What People Are Writing About | My Democracy',
     description: 'See what issues people across the country are writing to Congress about.',
   },
 };

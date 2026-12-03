@@ -64,7 +64,7 @@ export function SignOnFlow({ campaign }: { campaign: Campaign & { letter_body?: 
         <p className="mt-2 text-sm text-gray-700 dark:text-gray-300">
           {done.districtResolved
             ? `${campaign.org_name ?? 'The organization'} will send it to the legislators who represent you.`
-            : `We could not match your address to a district. ${campaign.org_name ?? 'The organization'} will sort that out before the letter goes.`}
+            : `We could not tell who represents you from that address, so ${campaign.org_name ?? 'the organization'} will check it before the letter is sent.`}
         </p>
       </div>
     );
@@ -103,7 +103,7 @@ export function SignOnFlow({ campaign }: { campaign: Campaign & { letter_body?: 
         disabled={busy}
         className="mt-4 w-full rounded-xl bg-purple-600 px-6 py-3 font-semibold text-white hover:bg-purple-700 disabled:opacity-60 transition-colors"
       >
-        {busy ? 'Adding your name...' : 'Sign the letter'}
+        {busy ? 'Adding your name...' : 'Add my name to the letter'}
       </button>
     </form>
   );

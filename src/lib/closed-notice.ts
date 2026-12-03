@@ -45,7 +45,7 @@ export interface ClosedNoticeContent {
   heading: string;
   /** What happened. Shown directly under the heading when decided. */
   statement: string;
-  /** "It is no longer collecting messages." */
+  /** "You can no longer write about it here." */
   body: string;
   /** The separate "How it ended" block, for campaigns that are not weigh-ins. */
   outcomeHeading: string;

@@ -157,26 +157,26 @@ export function constituentEmailCopy(ref: DeliveryRef, outcome: ConstituentOutco
       // waiting on a delivery, so it must not be told one is coming. It is
       // told which government does decide, which is the one useful thing we
       // know at this point.
-      const opening = `<p>We received your message to ${official}.</p>
-<p>A reviewer is checking it before it goes to the office.</p>`;
+      const opening = `<p>You wrote to ${official} on My Democracy.</p>
+<p>We check some letters before they go to the office.</p>`;
       if (ref.heldFor === 'state') {
         return {
-          subject: `Your message to ${official} is under review`,
+          subject: `Your letter to ${official} is being checked before delivery`,
           html: `${opening}
-<p>This looks like a matter for your state legislature. If that is right, you can write to your state legislators at <a href="${site}/contact">${site}/contact</a>.</p>
+<p>Your letter looks like it is about something your state decides, not Congress. We are checking whether to deliver it. You can also write to your state officials at <a href="${site}/contact">${site}/contact</a>.</p>
 ${footer}`,
         };
       }
       if (ref.heldFor === 'local') {
         return {
-          subject: `Your message to ${official} is under review`,
+          subject: `Your letter to ${official} is being checked before delivery`,
           html: `${opening}
-<p>This looks like a matter for your local government, such as a city council, village board or county commission. If your local officials are listed at <a href="${site}/contact">${site}/contact</a>, you can write to them there and send the message from your own email. You can also find your local government at <a href="https://www.usa.gov/local-governments">usa.gov/local-governments</a>.</p>
+<p>Your letter looks like it is about something your city or county decides, not Congress. We are checking whether to deliver it. You can write to your local officials at <a href="${site}/contact">${site}/contact</a>. If they are not listed there, find them at <a href="https://www.usa.gov/local-governments">usa.gov/local-governments</a>.</p>
 ${footer}`,
         };
       }
       return {
-        subject: `Your message to ${official} is under review`,
+        subject: `Your letter to ${official} is being checked before delivery`,
         html: `${opening}
 <p>This usually takes less than a day. You do not need to do anything.</p>
 <p>We will email you when it is delivered.</p>
@@ -185,30 +185,30 @@ ${footer}`,
     }
     case 'refused':
       return {
-        subject: `Your message to ${official} was not delivered`,
-        html: `<p>We could not confirm that your street address is in the area ${official} represents, so the message was not delivered.</p>
-<p>Please check the street address, including the house number, and send the message again at <a href="${site}/contact">${site}/contact</a>.</p>
+        subject: `Your letter to ${official} was not delivered`,
+        html: `<p>You wrote to ${official} on My Democracy. The office could not confirm that your street address is in the area ${official} represents, so the letter was not delivered.</p>
+<p>Please check the street address, including the house number, and send the letter again at <a href="${site}/contact">${site}/contact</a>.</p>
 ${footer}`,
       };
     case 'failed':
       return ref.channel === 'webform'
         ? {
-            subject: `Your message to ${official} was not delivered`,
-            html: `<p>We could not deliver your message to ${official}'s office.</p>
-<p>Please send it yourself${ref.formUrl ? ` at <a href="${escapeHtml(ref.formUrl)}">${escapeHtml(ref.formUrl)}</a>` : ''}, or open <a href="${site}/contact">${site}/contact</a> and choose the email option.</p>
+            subject: `Your letter to ${official} was not delivered`,
+            html: `<p>You wrote to ${official} on My Democracy. We could not deliver the letter.</p>
+<p>Please send it yourself${ref.formUrl ? ` at <a href="${escapeHtml(ref.formUrl)}">${escapeHtml(ref.formUrl)}</a>` : ''}, or start again at <a href="${site}/contact">${site}/contact</a> and press Open in my email on that letter.</p>
 ${footer}`,
           }
         : {
-            subject: `Your message to ${official} was not delivered`,
-            html: `<p>We could not deliver your message to ${official}'s office.</p>
-<p>Please open <a href="${site}/contact">${site}/contact</a>, pick ${official}, and choose the email option to send it from your own email app.</p>
+            subject: `Your letter to ${official} was not delivered`,
+            html: `<p>You wrote to ${official} on My Democracy. We could not deliver the letter.</p>
+<p>To send it yourself, start again at <a href="${site}/contact">${site}/contact</a> and press Open in my email on that letter.</p>
 ${footer}`,
           };
     case 'delivered':
       return {
-        subject: `Your message to ${official} was delivered`,
-        html: `<p>${official}'s office received your message.</p>
-<p>Offices read this mail and may reply to the email address you gave.</p>
+        subject: `Your letter to ${official} was delivered`,
+        html: `<p>The letter you wrote on My Democracy reached ${official}'s office.</p>
+<p>The office may reply to the email address you gave.</p>
 ${footer}`,
       };
   }

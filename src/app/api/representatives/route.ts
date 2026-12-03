@@ -21,7 +21,7 @@ export async function POST(request: NextRequest): Promise<NextResponse<LookupRes
   const ip = getClientIp(request);
   const { success, retryAfter } = lookupLimiter.check(ip);
   if (!success) {
-    return NextResponse.json({ error: 'Too many requests', code: 'RATE_LIMITED' }, { status: 429, headers: { 'Retry-After': String(retryAfter) } });
+    return NextResponse.json({ error: 'Too many tries in a short time. Wait a minute and try again.', code: 'RATE_LIMITED' }, { status: 429, headers: { 'Retry-After': String(retryAfter) } });
   }
 
   // Parse request body
@@ -30,7 +30,7 @@ export async function POST(request: NextRequest): Promise<NextResponse<LookupRes
     body = await request.json();
   } catch {
     return NextResponse.json(
-      { error: 'Invalid JSON in request body', code: 'INVALID_JSON' },
+      { error: 'We could not look up your officials just now. Try again in a minute.', code: 'INVALID_JSON' },
       { status: 400 }
     );
   }
@@ -40,7 +40,7 @@ export async function POST(request: NextRequest): Promise<NextResponse<LookupRes
   // Validate address components
   if (!street || !city || !state) {
     return NextResponse.json(
-      { error: 'Address required (street, city, state)', code: 'INVALID_ADDRESS' },
+      { error: 'Enter your street, city and state.', code: 'INVALID_ADDRESS' },
       { status: 400 }
     );
   }
@@ -64,7 +64,7 @@ export async function POST(request: NextRequest): Promise<NextResponse<LookupRes
       if (!isDataAvailable()) {
         return NextResponse.json(
           {
-            error: 'Legislator data not available',
+            error: 'We do not have officials listed for this address yet.',
             code: 'DATA_UNAVAILABLE'
           },
           { status: 503 }
@@ -92,7 +92,7 @@ export async function POST(request: NextRequest): Promise<NextResponse<LookupRes
           zip: zip || '',
           congressionalDistrict: 'unknown',
         },
-        warning: 'Could not determine district. Only showing senators.',
+        warning: 'We could not place this address in a U.S. House district, so only your two senators are shown.',
       });
     }
 
@@ -120,7 +120,7 @@ export async function POST(request: NextRequest): Promise<NextResponse<LookupRes
         // The district resolved but we have nobody on file for it: a seat
         // filled since the roster was last refreshed, or a vacancy. Say so
         // rather than quietly returning senators only.
-        houseWarning = `We could not find a current House member on file for ${geocodeResult.stateCode}-${geocodeResult.congressionalDistrict}. Your senators are listed below.`;
+        houseWarning = `We have no current U.S. House member listed for your district. The seat may be empty. Your senators are listed below.`;
         console.error(`[representatives] no member on file for ${geocodeResult.stateCode}-${geocodeResult.congressionalDistrict}`);
       }
     } else {
@@ -172,7 +172,7 @@ export async function POST(request: NextRequest): Promise<NextResponse<LookupRes
   } catch (error) {
     console.error('Error looking up representatives:', error);
     return NextResponse.json(
-      { error: 'Failed to look up elected officials', code: 'INTERNAL_ERROR' },
+      { error: 'We could not look up your officials just now. Try again in a minute.', code: 'INTERNAL_ERROR' },
       { status: 500 }
     );
   }

@@ -44,41 +44,67 @@ class FriendlyError extends Error {}
 const extraCopy = {
   en: {
     checking: CWC_COPY.checking,
-    checkingHelp: 'One moment while we check how this office accepts messages.',
-    heldButton: 'Received, held for review',
+    checkingHelp: 'One moment while we check how this office accepts letters.',
+    heldButton: 'Not delivered yet. Being checked.',
     openedBefore: 'Opened. Now send it from your email.',
     openedEarlier: 'Opened earlier. Send it from your email.',
-    sendAgain: 'Send again',
+    sendAgain: 'Open it again',
     lockedNote: CWC_COPY.lockedNote,
     streetWarning: CWC_COPY.streetWarning,
     editAddress: 'Edit my address',
     useAnyway: 'Use this address anyway',
     unresolved: CWC_COPY.unresolvedAddress,
-    unresolvedHelp: 'Federal messages open in your email app for you to send.',
+    unresolvedHelp: 'Until we can find your address, your letters to Congress open in your email and you send them yourself.',
     changeAddress: 'Re-enter my address',
     zipFormat: 'Please enter your 5-digit ZIP code. ZIP+4 is welcome.',
-    draftFallback: 'We started your message from your own words instead. Edit anything before you continue.',
-    addressUnmatched: 'We could not match that street address, so we could not find the officials this campaign is targeting. Check the street number and spelling, then try again.',
-    unresolvedStateLevel: 'We could not match this street address to a legislative district, so we cannot tell which legislators represent you. Check the street number and spelling. A residential street works best.',
+    draftFallback: 'We started your letter from your own words instead. Edit anything before you continue.',
+    addressUnmatched: 'We could not find that street address, so we could not find your officials. Check the street number and spelling, then try again.',
+    unresolvedStateLevel: 'We could not find this street address, so we cannot tell who represents you in your state. Check the street number and spelling. Use the street where you live.',
+    lookupFailed: 'We could not look up your officials just now. Try again in a minute.',
+    rosterFailed: 'We could not load the list of officials for this issue. Try again in a minute.',
+    noOfficialsForIssue: 'We found no officials for this issue at your address.',
+    lookupFailedCheck: 'We could not look up your officials. Check your street, city and ZIP code and try again.',
+    notOnTitle: (n: string) => `Your officials are not on ${n}`,
+    notOnBody: (n: string) => `Right now only the members of ${n} are deciding this, and they hear only from people they represent.`,
+    broaderLink: 'Write to your own officials about this',
+    wrongStateTitle: (s: string) => `This one is for people who live in ${s}`,
+    wrongStateBody: (s: string) => `It is about a bill in the ${s} legislature. Only ${s} legislators vote on it. You can pass it to someone in ${s}, or find an issue your own officials are deciding.`,
+    pollFootnote: (n: number) => `${n.toLocaleString()} ${n !== 1 ? 'people have' : 'person has'} answered. This is not a scientific survey.`,
+    shareStance: (h: string) => `I just wrote to my officials about "${h}". You can too:`,
+    sharePrompt: 'Share your position. Your name and letter are not shared.',
+    wrongStateShare: (s: string, h: string) => `${s} friends: your legislators are deciding "${h}". You can write to them here.`,
   },
   es: {
     checking: 'Verificando las opciones de envío',
-    checkingHelp: 'Un momento mientras verificamos cómo esta oficina acepta mensajes.',
-    heldButton: 'Recibido, en revisión',
+    checkingHelp: 'Un momento mientras verificamos cómo esta oficina acepta cartas.',
+    heldButton: 'Aún no entregada. En revisión.',
     openedBefore: 'Abierto. Ahora envíelo desde su correo.',
     openedEarlier: 'Abierto antes. Envíelo desde su correo.',
-    sendAgain: 'Enviar de nuevo',
+    sendAgain: 'Abrirla de nuevo',
     lockedNote: 'Enviado. Los cambios aquí ya no modifican lo que recibe la oficina.',
-    streetWarning: 'Esta dirección parece una residencia estudiantil, un edificio de campus, un apartado postal, o no tiene número de casa. Las oficinas del Congreso rechazan los mensajes que no pueden vincular a un domicilio. Use una calle residencial si tiene una.',
+    streetWarning: 'Esta dirección parece una residencia estudiantil, un edificio de campus, un apartado postal, o no tiene número de casa. Las oficinas del Congreso solo aceptan cartas que traen un domicilio. Escriba la calle donde vive si puede.',
     editAddress: 'Editar mi dirección',
     useAnyway: 'Usar esta dirección de todos modos',
-    unresolved: 'No pudimos verificar esta dirección. Las oficinas del Congreso rechazan los mensajes que no pueden vincular a un domicilio. Las direcciones de residencias estudiantiles, campus y apartados postales necesitan una calle residencial.',
-    unresolvedHelp: 'Los mensajes federales se abren en su aplicación de correo para que usted los envíe.',
+    unresolved: 'No pudimos encontrar esta dirección. Las oficinas del Congreso solo aceptan cartas que traen un domicilio. Si usa una residencia estudiantil o un apartado postal, escriba la calle donde vive.',
+    unresolvedHelp: 'Hasta que podamos encontrar su dirección, sus cartas al Congreso se abren en su correo y usted las envía.',
     changeAddress: 'Volver a escribir mi dirección',
     zipFormat: 'Escriba su código postal de 5 dígitos. ZIP+4 también sirve.',
-    draftFallback: 'Iniciamos su mensaje con sus propias palabras. Edite lo que quiera antes de continuar.',
-    addressUnmatched: 'No pudimos vincular esa dirección, así que no pudimos encontrar a los funcionarios a los que se dirige esta campaña. Revise el número y la ortografía de la calle, y vuelva a intentarlo.',
-    unresolvedStateLevel: 'No pudimos vincular esta dirección con un distrito legislativo, así que no podemos saber qué legisladores le representan. Revise el número y la ortografía de la calle. Una calle residencial funciona mejor.',
+    draftFallback: 'Iniciamos su carta con sus propias palabras. Edite lo que quiera antes de continuar.',
+    addressUnmatched: 'No pudimos encontrar esa dirección, así que no pudimos encontrar a sus funcionarios. Revise el número y la ortografía de la calle, y vuelva a intentarlo.',
+    unresolvedStateLevel: 'No pudimos encontrar esta dirección, así que no sabemos quién le representa en su estado. Revise el número y la ortografía de la calle. Use la calle donde vive.',
+    lookupFailed: 'No pudimos buscar a sus funcionarios en este momento. Inténtelo de nuevo en un minuto.',
+    rosterFailed: 'No pudimos cargar la lista de funcionarios para este tema. Inténtelo de nuevo en un minuto.',
+    noOfficialsForIssue: 'No encontramos funcionarios para este tema en su dirección.',
+    lookupFailedCheck: 'No pudimos buscar a sus funcionarios. Revise su calle, ciudad y código postal, e inténtelo de nuevo.',
+    notOnTitle: (n: string) => `Sus funcionarios no están en ${n}`,
+    notOnBody: (n: string) => `Por ahora solo los miembros de ${n} deciden esto, y solo escuchan a las personas que representan.`,
+    broaderLink: 'Escriba a sus propios funcionarios sobre esto',
+    wrongStateTitle: (s: string) => `Este tema es para personas que viven en ${s}`,
+    wrongStateBody: (s: string) => `Trata de un proyecto de ley en la legislatura de ${s}. Solo los legisladores de ${s} votan sobre él. Puede compartirlo con alguien en ${s}, o buscar un tema que decidan sus propios funcionarios.`,
+    pollFootnote: (n: number) => `${n.toLocaleString()} ${n !== 1 ? 'personas han respondido' : 'persona ha respondido'}. No es una encuesta científica.`,
+    shareStance: (h: string) => `Acabo de escribir a mis funcionarios sobre "${h}". Usted también puede:`,
+    sharePrompt: 'Comparta su posición. Su nombre y su carta no se comparten.',
+    wrongStateShare: (s: string, h: string) => `Amigos de ${s}: sus legisladores están decidiendo "${h}". Puede escribirles aquí.`,
   },
 } as const;
 
@@ -563,21 +589,21 @@ export function CampaignParticipate({
   const submitForm = async (acked: boolean) => {
     setError(null);
 
-    if (cwcFields && !prefix) { setError('Please select a title. Congressional offices require one to accept your message.'); return; }
-    if (!name.trim()) { setError('Please enter your name'); return; }
-    if (cwcFields && name.trim().split(/\s+/).length < 2) { setError('Please enter your first and last name. Congressional offices require both.'); return; }
+    if (cwcFields && !prefix) { setError(t.errTitle); return; }
+    if (!name.trim()) { setError(t.errName); return; }
+    if (cwcFields && name.trim().split(/\s+/).length < 2) { setError(t.errFullName); return; }
     if (collectEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      setError('Please enter your email so the campaign can update you when the bill moves');
+      setError(lang === 'es' ? 'Escriba su correo electrónico para que la organización pueda avisarle cuando el proyecto avance' : 'Please enter your email so the organization can update you when the bill moves');
       return;
     }
     if (cwcFields && !collectEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      setError('Please enter your email. Congressional offices require it for delivery.');
+      setError(t.errEmail);
       return;
     }
-    if (!street.trim()) { setError('Please enter your street address'); return; }
-    if (!city.trim()) { setError('Please enter your city'); return; }
-    if (!state) { setError('Please select your state'); return; }
-    if (!zip.trim()) { setError('Please enter your ZIP code'); return; }
+    if (!street.trim()) { setError(t.errStreet); return; }
+    if (!city.trim()) { setError(t.errCity); return; }
+    if (!state) { setError(t.errState); return; }
+    if (!zip.trim()) { setError(t.errZip); return; }
     if (!/^\d{5}(-\d{4})?$/.test(zip.trim())) { setError(x.zipFormat); return; }
     if (!acked && streetLooksUndeliverable(street)) { setStreetWarning(true); return; }
     setStreetWarning(false);
@@ -614,7 +640,7 @@ export function CampaignParticipate({
       });
 
       const repData = await repRes.json();
-      if (!repRes.ok) throw new FriendlyError(repData.error || 'Failed to find representatives');
+      if (!repRes.ok) throw new FriendlyError(repData.error || x.lookupFailed);
 
       // The route falls back to senators-only with a warning when the
       // geocoder cannot place the street. A CWC message sent then is
@@ -668,7 +694,7 @@ export function CampaignParticipate({
         );
         const cmteData = await cmteRes.json();
         if (!cmteRes.ok) {
-          throw new FriendlyError('We couldn’t load the committee roster for this campaign. Please try again.');
+          throw new FriendlyError(x.rosterFailed);
         }
         committeeName = cmteData.committee?.name ?? null;
         const roster = new Set<string>(cmteData.memberIds || []);
@@ -768,7 +794,7 @@ export function CampaignParticipate({
         // the person hunting for the wrong mistake: the street is what needs
         // a second look, and the form they land back on is where to fix it.
         throw new FriendlyError(
-          resolved ? 'No representatives found for your address at the targeted level' : x.addressUnmatched,
+          resolved ? x.noOfficialsForIssue : x.addressUnmatched,
         );
       }
 
@@ -886,7 +912,7 @@ export function CampaignParticipate({
       setError(
         err instanceof FriendlyError
           ? err.message
-          : "We couldn't look up your officials. Double-check your address, or try just your 5-digit ZIP."
+          : x.lookupFailedCheck
       );
       setStep('form');
     }
@@ -1444,7 +1470,7 @@ export function CampaignParticipate({
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@example.com"
+              placeholder={lang === 'es' ? 'nombre@ejemplo.com' : 'you@example.com'}
               className="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-600 focus:border-transparent bg-surface dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500"
             />
             <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
@@ -1463,7 +1489,7 @@ export function CampaignParticipate({
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@example.com"
+              placeholder={lang === 'es' ? 'nombre@ejemplo.com' : 'you@example.com'}
               className="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-600 focus:border-transparent bg-surface dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500"
             />
             <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
@@ -1570,18 +1596,17 @@ export function CampaignParticipate({
           </svg>
         </div>
         <h3 className="text-xl font-semibold text-gray-900 dark:text-white mb-2">
-          Your representatives aren&apos;t on {noTargetName}
+          {x.notOnTitle(noTargetName)}
         </h3>
         <p className="text-gray-600 dark:text-gray-300 mb-6">
-          This stage of the campaign targets only the members of {noTargetName}, so their offices hear from the
-          constituents they represent. You can still help.
+          {x.notOnBody(noTargetName)}
         </p>
         {parentCampaign && (
           <Link
             href={`/campaign/${parentCampaign.slug}`}
             className="inline-block mb-4 px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white text-sm font-medium rounded-lg transition-colors"
           >
-            Send a broader message to your own legislators instead
+            {x.broaderLink}
           </Link>
         )}
         <div className="mb-6 text-left">
@@ -1615,12 +1640,10 @@ export function CampaignParticipate({
           </svg>
         </div>
         <h3 className="text-xl font-semibold text-gray-900 dark:text-white mb-2">
-          This campaign is for {stateName} constituents
+          {x.wrongStateTitle(stateName)}
         </h3>
         <p className="text-gray-600 dark:text-gray-300 mb-6">
-          It&apos;s about a bill in the {stateName} legislature, and only {stateName} legislators vote on it. Your
-          own state legislators aren&apos;t part of this decision. The most useful thing you can do is pass it along
-          to people in {stateName}, or find an issue where <em>your</em> officials are the ones deciding.
+          {x.wrongStateBody(stateName)}
         </p>
         <div className="flex flex-col sm:flex-row gap-3 justify-center mb-6">
           <Link
@@ -1631,7 +1654,7 @@ export function CampaignParticipate({
           </Link>
         </div>
         <div className="mb-6 text-left">
-          <SocialShare url={shareUrl} text={`${stateName} friends: your legislators are deciding "${campaign.headline}". You can weigh in here.`} />
+          <SocialShare url={shareUrl} text={x.wrongStateShare(stateName, campaign.headline)} />
         </div>
         <button onClick={() => setStep('form')} className="text-sm text-purple-600 dark:text-purple-400 hover:underline">
           &larr; I entered the wrong address
@@ -1871,7 +1894,7 @@ export function CampaignParticipate({
                   ))}
                 </div>
                 <p className="text-[11px] text-gray-400 dark:text-gray-500 mt-3">
-                  {total.toLocaleString()} reader{total !== 1 ? 's have' : ' has'} weighed in. A reader poll, not a scientific survey.
+                  {x.pollFootnote(total)}
                 </p>
               </>
             )}
@@ -1892,13 +1915,9 @@ export function CampaignParticipate({
                 ? `https://${campaign.custom_domain}/`
                 : `https://www.mydemocracy.app/campaign/${campaign.slug}`
           }
-          text={
-            stance
-              ? `I just weighed in on "${campaign.headline}". You can too:`
-              : `I just took action on "${campaign.headline}". Join me.`
-          }
+          text={x.shareStance(campaign.headline)}
           title={campaign.headline}
-          prompt="Share where you stand. Only your position is shared."
+          prompt={x.sharePrompt}
           appendUtmSource
         />
       </div>}
@@ -1939,7 +1958,7 @@ function OfficialSendCard({
   ui: ParticipateCopy;
   /** Copy this component needs that the shared participate copy lacks.
    *  Widened to string so either language's object fits. */
-  extra: { [K in keyof (typeof extraCopy)['en']]: string };
+  extra: { [K in keyof (typeof extraCopy)['en'] as (typeof extraCopy)['en'][K] extends string ? K : never]: string };
   message: OfficialMessage;
   deliveryInfo: DeliveryInfo;
   mailtoLink: string | null;

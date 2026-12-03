@@ -6,16 +6,16 @@ import { JsonLd } from '@/components/seo/JsonLd';
 import { buildIssuesItemList } from '@/lib/weigh-in-seo';
 
 export const metadata: Metadata = {
-  title: 'Weigh In | My Democracy',
+  title: 'Open Issues | My Democracy',
   description:
-    'Questions in front of Congress and your state. Read both sides and tell your officials where you stand.',
+    'Issues in front of Congress and your state. Read both sides and write to your officials.',
   alternates: {
     canonical: 'https://www.mydemocracy.app/issues',
   },
   openGraph: {
-    title: 'Weigh In | My Democracy',
+    title: 'Open Issues | My Democracy',
     description:
-      'Questions in front of Congress and your state. Read both sides and tell your officials where you stand.',
+      'Issues in front of Congress and your state. Read both sides and write to your officials.',
   },
 };
 
@@ -54,15 +54,15 @@ export default async function IssuesPage() {
       )}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Weigh In</h1>
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Open Issues</h1>
           <p className="text-gray-600 dark:text-gray-400 mt-1">
-            The questions being decided in Washington and the states. Read both sides, pick your position,
-            and send it to the people who represent you. My Democracy does not take a side.
+            Issues being decided in Congress and the states. Read both sides, pick your position,
+            and write to your officials. My Democracy does not take a side.
           </p>
           {totalActions > 0 && (
             <div className="flex flex-wrap items-center gap-2 mt-3">
               <span className="px-3 py-1 text-xs font-medium rounded-full bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300">
-                {totalActions.toLocaleString()} {totalActions !== 1 ? 'people have' : 'person has'} weighed in
+                {totalActions.toLocaleString()} {totalActions !== 1 ? 'people have' : 'person has'} written
               </span>
             </div>
           )}
@@ -77,8 +77,8 @@ export default async function IssuesPage() {
 
       {!issues || issues.length === 0 ? (
         <div className="bg-surface dark:bg-gray-800 rounded-2xl border border-rule dark:border-gray-700 p-12 text-center">
-          <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">No open questions right now</h3>
-          <p className="text-gray-600 dark:text-gray-400">Check back soon. New issues are added as debates move in Washington.</p>
+          <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">No open issues right now</h3>
+          <p className="text-gray-600 dark:text-gray-400">You can still <Link href="/contact" className="underline">write to your officials</Link> about anything.</p>
         </div>
       ) : (
         <CampaignFilters campaigns={issues} />

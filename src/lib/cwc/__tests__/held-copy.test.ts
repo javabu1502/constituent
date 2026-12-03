@@ -15,7 +15,7 @@ const ref = (heldFor?: 'state' | 'local' | null) =>
 describe('what a held message tells the constituent', () => {
   it('names the state legislature, and where to write', () => {
     const { html } = constituentEmailCopy(ref('state'), 'held');
-    expect(html).toContain('state legislature');
+    expect(html).toContain('your state decides');
     expect(html).toContain('/contact');
     expect(html).not.toContain('You do not need to do anything');
     expect(html).not.toContain('when it is delivered');
@@ -23,10 +23,10 @@ describe('what a held message tells the constituent', () => {
 
   it('points a local matter to /contact and to a local government directory', () => {
     const { html } = constituentEmailCopy(ref('local'), 'held');
-    expect(html).toContain('local government');
-    expect(html).toContain('village board');
+    expect(html).toContain('your city or county decides');
+    expect(html).toContain('usa.gov');
     expect(html).toContain('/contact');
-    expect(html).toContain('send the message from your own email');
+    expect(html).toContain('local officials');
     expect(html).not.toContain('do not yet help');
     expect(html).toContain('usa.gov/local-governments');
     expect(html).not.toContain('You do not need to do anything');

@@ -260,23 +260,23 @@ export type CwcButtonState = 'idle' | 'sending' | 'sent' | 'held' | 'failed' | '
 
 /** Copy for the CWC card after a send attempt. Flat sentences, no em dashes. */
 export const WEBFORM_COPY = {
-  idle: 'My Democracy submits your message through this office\'s own contact form for you. No email app needed. Your name and address go with it.',
-  sending: 'Sending your message.',
-  sent: 'Received. My Democracy will file it in the office\'s contact form within about an hour.',
-  held: 'Received. A reviewer checks it before it goes to the office, usually within a day.',
+  idle: 'We deliver this through the office\'s own contact form. Your name and address go with it.',
+  sending: 'Sending your letter.',
+  sent: 'We will deliver it through the office\'s contact form within about an hour.',
+  held: 'We check some letters before they go to the office. This usually takes less than a day. We will email you when it is delivered.',
 } as const;
 
 export const CWC_COPY = {
-  idle: 'Goes straight to the office from this site. No email app needed. Your name and address are sent with it, so the text needs no signature.',
-  sending: 'Sending your message.',
-  sent: 'Sent. It usually reaches the office within minutes. A message sent overnight can arrive the next morning.',
-  held: 'Received. A reviewer checks it before it goes to the office, usually within a day.',
-  blocked: 'This message could not be sent through this site.',
-  fallbackPrefix: 'We could not send this message from this site.',
+  idle: 'We deliver this to the office as soon as you press Send. Your name and address go with it.',
+  sending: 'Sending your letter.',
+  sent: 'Sent. It usually reaches the office within minutes. A letter sent overnight can arrive the next morning.',
+  held: 'We check some letters before they go to the office. This usually takes less than a day. We will email you when it is delivered.',
+  blocked: 'We could not deliver this letter. You can copy it and send it from your own email.',
+  fallbackPrefix: 'We could not deliver this letter.',
   checking: 'Checking delivery options',
   lockedNote: 'Sent. Edits here no longer change what the office receives.',
-  unresolvedAddress: 'We could not verify this street address. Congressional offices reject messages they cannot match to a home address. Dorm, campus, and PO Box addresses need a residential street.',
-  streetWarning: 'This street looks like a dorm, campus building, PO Box, or has no house number. Congressional offices reject messages they cannot match to a home address. Use a residential street if you have one.',
+  unresolvedAddress: 'We could not find this street address. Offices in Congress only accept letters that come with a home address. If you use a dorm or PO Box, enter the street where you live.',
+  streetWarning: 'This looks like a dorm, a campus building or a PO Box, or it has no house number. Offices in Congress only accept letters that come with a home address. Enter the street where you live if you can.',
 } as const;
 
 /**
@@ -286,23 +286,23 @@ export const CWC_COPY = {
 export function describeSendError(error: string | undefined): { state: CwcButtonState; note: string } {
   const e = error ?? '';
   if (/already contacted/i.test(e)) {
-    return { state: 'cooldown', note: `${e.replace(/\s*Please wait.*$/i, '')} Offices group messages by week, so a second message now would not add to the count.` };
+    return { state: 'cooldown', note: `${e.replace(/\s*Please wait.*$/i, '')} Offices count one letter per person each week, so a second one now would not add anything.` };
   }
   if (/captcha/i.test(e)) {
-    return { state: 'failed', note: 'We could not confirm you are a person. Reload the page and try again, or use the email option below.' };
+    return { state: 'failed', note: 'We could not confirm you are a person. Reload the page and try again, or press Open in my email below to send it yourself.' };
   }
   if (/subject/i.test(e)) {
-    return { state: 'failed', note: 'The subject line needs at least six characters. Edit the message and try again, or use the email option below.' };
+    return { state: 'failed', note: 'The subject line needs at least six characters. Edit the letter and try again, or press Open in my email below to send it yourself.' };
   }
   if (/too many requests/i.test(e)) {
-    return { state: 'failed', note: 'Too many sends in a short time. Wait a minute and try again, or use the email option below.' };
+    return { state: 'failed', note: 'Too many sends in a short time. Wait a minute and try again, or press Open in my email below to send it yourself.' };
   }
-  return { state: 'failed', note: `${CWC_COPY.fallbackPrefix} Use the email option below.` };
+  return { state: 'failed', note: `${CWC_COPY.fallbackPrefix} Press Open in my email below to send it yourself.` };
 }
 
 /** Turn a send outcome into the card state + note the constituent sees. */
 export function describeCwcOutcome(outcome: SendOutcome | void): { state: CwcButtonState; note: string } {
-  if (!outcome) return { state: 'failed', note: `${CWC_COPY.fallbackPrefix} Use the email option below.` };
+  if (!outcome) return { state: 'failed', note: `${CWC_COPY.fallbackPrefix} Press Open in my email below to send it yourself.` };
   if (!outcome.ok) return describeSendError(outcome.error);
   const status = outcome.cwc?.status;
   if (status === 'queued') return { state: 'sent', note: CWC_COPY.sent };
@@ -312,7 +312,7 @@ export function describeCwcOutcome(outcome: SendOutcome | void): { state: CwcBut
   if (/no last name/i.test(reason)) {
     return { state: 'failed', note: 'Congressional offices require a first and last name. Go back, add your last name, and try again. Or use the email option below.' };
   }
-  return { state: 'failed', note: `${CWC_COPY.fallbackPrefix} Use the email option below.` };
+  return { state: 'failed', note: `${CWC_COPY.fallbackPrefix} Press Open in my email below to send it yourself.` };
 }
 
 /** Card state to restore from a status recorded earlier in this session. */

@@ -684,10 +684,10 @@ export function StorytellerFlow({ campaign }: { campaign: Campaign }) {
         {storyQuestions.length > 0 && (
           <div className="border-t border-rule dark:border-gray-700 pt-4">
             <p className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-              {campaign.org_name || 'The organization'} also asked
+              {t.alsoAsked(campaign.org_name || (campaign.language === 'es' ? 'La organización' : 'The organization'))}
             </p>
             <p className="text-xs text-gray-500 dark:text-gray-400 mb-3">
-              Answer any of these you want to. You can leave them all blank and still send your story.
+              {t.answerAny}
             </p>
             {storyQuestions.map((q) => (
               <div key={q.id} className="mb-3">

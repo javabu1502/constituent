@@ -13,8 +13,8 @@ export function ShareActions({ shareId, repName, issue }: ShareActionsProps) {
     <div className="mt-6">
       <SocialShare
         url={`https://www.mydemocracy.app/share/${shareId}`}
-        text={`I just contacted ${repName} about ${issue}. Write to yours too:`}
-        title="I contacted my rep"
+        text={`I just wrote to ${repName} about ${issue}. You can write to yours:`}
+        title="I wrote to my officials"
         prompt="Spread the word"
       />
     </div>
