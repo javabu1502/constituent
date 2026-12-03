@@ -5,6 +5,7 @@ import { chatLimiter, getClientIp } from '@/lib/rate-limit';
 import { verifyTurnstile } from '@/lib/turnstile';
 import { enforceDailyQuota, resolveUsageIdentity } from '@/lib/usage-quota';
 import { createAdminClient } from '@/lib/supabase';
+import { campaignSlugCandidates } from '@/lib/campaign-slug-redirects';
 
 /**
  * POST /api/chat/story-interview
@@ -69,7 +70,7 @@ export async function POST(request: Request) {
   const { data: campaign } = await admin
     .from('campaigns')
     .select('headline, description, story_prompt, usage_statement, campaign_type, approval_status, language')
-    .eq('slug', campaignSlug)
+    .in('slug', campaignSlugCandidates(campaignSlug))
     .eq('approval_status', 'approved')
     .eq('campaign_type', 'storytelling')
     .single();

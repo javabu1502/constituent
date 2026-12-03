@@ -5,7 +5,7 @@ const mockSingle = vi.fn();
 const mockEq3 = vi.fn(() => ({ single: mockSingle }));
 const mockEq2 = vi.fn(() => ({ eq: mockEq3 }));
 const mockEq1 = vi.fn(() => ({ eq: mockEq2 }));
-const mockCampaignSelect = vi.fn(() => ({ eq: mockEq1 }));
+const mockCampaignSelect = vi.fn(() => ({ eq: mockEq1, in: mockEq1 }));
 const mockSubjectInsert = vi.fn();
 const mockStoryInsert = vi.fn();
 const mockRpc = vi.fn();

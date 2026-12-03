@@ -1,0 +1,53 @@
+name: Weigh-in freshness
+
+# Once a week, checks every live weigh-in against what has happened since it
+# was written: a bill that became law, was vetoed, failed or moved; a Congress
+# that ended; wording such as "expected" or "this fall" that has passed; and
+# the state and ballot pages nothing can check automatically.
+#
+# Report only. The job fails when anything is flagged, so the finding arrives
+# as GitHub's failure email, and the report is on the run's summary page.
+# Closing a weigh-in is a decision for a person:
+#   npx tsx scripts/audit-weigh-in-freshness.ts --apply
+# is run by hand and is refused here (the script rejects --apply under CI).
+on:
+  schedule:
+    - cron: '23 14 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: weigh-in-freshness
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Audit the live weigh-ins
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          CONGRESS_API_KEY: ${{ secrets.CONGRESS_API_KEY }}
+        run: |
+          set -o pipefail
+          npx tsx scripts/audit-weigh-in-freshness.ts --fail-on-flagged 2>&1 | tee weigh-in-report.txt
+      - name: Write the report to the job summary
+        if: always()
+        run: |
+          {
+            echo '## Weigh-in freshness'
+            echo
+            echo '```text'
+            if [ -s weigh-in-report.txt ]; then cat weigh-in-report.txt; else echo 'The audit produced no report.'; fi
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

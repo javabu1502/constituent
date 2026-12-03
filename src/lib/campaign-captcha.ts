@@ -10,6 +10,7 @@
  * and the CWC compliance gate apply either way.
  */
 import { createAdminClient } from './supabase';
+import { campaignSlugCandidates } from './campaign-slug-redirects';
 
 /**
  * Whether the CAPTCHA check should be strict for this request: true for an
@@ -25,7 +26,7 @@ export async function captchaStrictFor(opts: {
   try {
     const admin = createAdminClient();
     let q = admin.from('campaigns').select('is_official').limit(1);
-    q = opts.campaignId ? q.eq('id', opts.campaignId) : q.eq('slug', opts.campaignSlug as string);
+    q = opts.campaignId ? q.eq('id', opts.campaignId) : q.in('slug', campaignSlugCandidates(opts.campaignSlug as string));
     const { data } = await q.maybeSingle();
     // Unknown campaign: fall back to strict; the route will 404 anyway.
     if (!data) return true;

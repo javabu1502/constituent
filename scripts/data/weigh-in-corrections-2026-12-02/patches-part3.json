@@ -1,0 +1,928 @@
+[
+ {
+  "slug": "police-counter-drone-authority",
+  "action": "close",
+  "set": {},
+  "outcome": "passed",
+  "outcome_note": "Congress gave trained and certified state, local, tribal and territorial police authority to disable threatening drones in the SAFER SKIES Act, part of the fiscal 2026 defense law (P.L. 119-60), signed December 18, 2025. H.R. 5061 was approved by the House Transportation Committee 60-0 on September 3, 2025 and has not advanced since.",
+  "rename_slug": null,
+  "verified": [
+   {
+    "fact": "S. 1071 became P.L. 119-60 on Dec 18, 2025 (Senate agreed 77-20 on Dec 17, 2025).",
+    "source_url": "https://www.govinfo.gov/bulkdata/BILLSTATUS/119/s/BILLSTATUS-119s1071.xml",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Title LXXXVI of the enrolled law is the SAFER SKIES Act. Sec. 8602 amends 6 U.S.C. 124n to let any state, local, tribal or territorial law enforcement or correctional agency mitigate a credible drone threat after DOJ training and certification. That authority ends Dec 31, 2031; federal authority ends Sept 30, 2031.",
+    "source_url": "https://www.govinfo.gov/content/pkg/BILLS-119s1071enr/html/BILLS-119s1071enr.htm",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "H.R. 5061: ordered reported 60-0 on Sept 3, 2025; no later action (status file updated 2026-09-19). Its Sec. 6 is a state and local mitigation pilot that would sunset Oct 1, 2030.",
+    "source_url": "https://www.govinfo.gov/bulkdata/BILLSTATUS/119/hr/BILLSTATUS-119hr5061.xml",
+    "how": "fetched and read on 2026-12-02"
+   }
+  ],
+  "unverified": [
+   "I did not check the DOJ/DHS implementing rule the earlier fact check dated to July 2026. The outcome note does not rely on it.",
+   "The page's claim that a state and local pilot authority 'expires September 30, 2026' has no basis I could find in the enacted law."
+  ],
+  "notes": "Close rather than rewrite. The headline question (should local police get this power) was answered by P.L. 119-60 eight months before the page was written. What H.R. 5061 would still add is a narrower pilot structure, FAA and airport provisions and an earlier 2030 sunset. That is a different and more technical question, the bill has not moved in 15 months, and it dies January 3, 2027. Outcome is 'passed' because the question was enacted, through a different vehicle than the pegged bill; the note says so."
+ },
+ {
+  "slug": "pro-act-union-organizing",
+  "action": "update",
+  "set": {
+   "headline": "Should Congress Pass the PRO Act to Expand Union Organizing Rights and Override State Right-to-Work Laws?",
+   "description": "The Richard L. Trumka Protecting the Right to Organize (PRO) Act (H.R. 20) would expand union-organizing rights, add civil penalties for employers who violate labor law, and override state right-to-work laws. It was introduced in March 2025 with more than 200 cosponsors and has not had a committee vote. Supporters say it strengthens workers' bargaining power; opponents say it burdens employers and limits worker choice. Where do you land?",
+   "case_for": "Unions and the bill's sponsors say current law lets employers interfere with organizing drives at little cost, and that the bill's penalties and bargaining rules would let more workers form unions.",
+   "case_against": "Business groups say the bill would override state right-to-work laws, weaken secret-ballot union elections, and treat many independent contractors as employees.",
+   "source_against_label": "U.S. Chamber of Commerce (2023 letter opposing the same bill)",
+   "source_against_url": "https://www.uschamber.com/employment-law/unions/u-s-chamber-letter-on-h-r-20-s-567-the-richard-l-trumka-protecting-the-right-to-organize-act-of-2023",
+   "bill_title": "Richard L. Trumka Protecting the Right to Organize Act of 2025"
+  },
+  "outcome": null,
+  "outcome_note": null,
+  "rename_slug": null,
+  "verified": [
+   {
+    "fact": "H.R. 20 introduced Mar 5, 2025, referred to House Education and Workforce, 217 cosponsors (215 D, 2 R), no further action. Official short title is the Richard L. Trumka Protecting the Right to Organize Act of 2025.",
+    "source_url": "https://www.govinfo.gov/bulkdata/BILLSTATUS/119/hr/BILLSTATUS-119hr20.xml",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Bill text amends NLRA section 14(b) (the right-to-work provision) and adds civil penalties.",
+    "source_url": "https://www.govinfo.gov/content/pkg/BILLS-119hr20ih/html/BILLS-119hr20ih.htm",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Chamber letter page loads (published May 1, 2023) and opposes H.R. 20 / S. 567 of the prior Congress.",
+    "source_url": "https://www.uschamber.com/employment-law/unions/u-s-chamber-letter-on-h-r-20-s-567-the-richard-l-trumka-protecting-the-right-to-organize-act-of-2023",
+    "how": "fetched and read on 2026-12-02"
+   }
+  ],
+  "unverified": [
+   "The current against link (uschamber.com/employment-law/the-pro-act) returns 404. I found no Chamber page on the 2025 bill, so the replacement is its 2023 letter on the same-numbered bill, and the label says so.",
+   "https://aflcio.org/pro-act (unchanged) returns 403 to automated requests. A person should click it once.",
+   "The Chamber's specific objections (secret ballot, contractor test) come from search summaries of its letters, not a full read of the 2023 letter body."
+  ],
+  "notes": "Headline no longer says the bill 'protects' a right. The 'What it does' card text is machine-written from the title; that is a code issue, not a row issue."
+ },
+ {
+  "slug": "proof-of-citizenship-to-register-save-sv9k4x",
+  "action": "update",
+  "set": {
+   "headline": "Should Congress require proof of citizenship to register and photo ID to vote in federal elections?",
+   "description": "The SAVE America Act would require documentary proof of U.S. citizenship, such as a passport or birth certificate, to register for federal elections and photo identification to vote in them. The House passed it 218-213 on February 11, 2026, as an amendment to S. 1383. The Senate opened debate in March 2026 and has not passed it. Senate votes to advance its voter ID provisions fell short of the 60 needed in March, August and September 2026. The House also added the bill to its 2027 defense bill, which is before the Senate. Supporters say it protects election integrity; critics say it could burden millions of eligible citizens. Where do you stand?",
+   "is_bill_specific": false,
+   "bill_congress": 119,
+   "bill_type": "s",
+   "bill_number": "1383",
+   "bill_level": "federal",
+   "bill_ref": "S. 1383",
+   "bill_title": "SAVE America Act (House amendment to S. 1383)",
+   "bill_url": "https://www.congress.gov/bill/119th-congress/senate-bill/1383"
+  },
+  "outcome": null,
+  "outcome_note": null,
+  "rename_slug": null,
+  "verified": [
+   {
+    "fact": "S. 1383 began as a veterans bill; the House replaced its text with the SAVE America Act and passed it 218-213 on Feb 11, 2026 (Roll 69). CRS summary of the House-passed text: documentary proof of citizenship to register and photo ID to vote in federal elections. Latest action: considered by Senate Mar 26, 2026.",
+    "source_url": "https://www.govinfo.gov/bulkdata/BILLSTATUS/119/s/BILLSTATUS-119s1383.xml",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "House-passed text of S. 1383 (engrossed amendment), including removal of noncitizens from rolls.",
+    "source_url": "https://www.govinfo.gov/content/pkg/BILLS-119s1383eah/html/BILLS-119s1383eah.htm",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Senate 2026 roll calls: Mar 17 motion to proceed to the House message on S. 1383 agreed 51-48 (vote 57); Mar 26 cloture on Husted photo ID amendment rejected 53-47 (vote 73); Jun 4 and Jun 5 citizenship and photo ID amendments to S. 2 failed on budget points of order 48-50 and 50-49 (votes 144, 151); Aug 8 cloture on photo ID bill S. 5271 rejected 52-46 (vote 231); Sep 30 cloture on H.R. 7008 rejected 53-47 (vote 253). No later vote on any of these through vote 287 on Dec 2, 2026.",
+    "source_url": "https://www.senate.gov/legislative/LIS/roll_call_lists/vote_menu_119_2.xml",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "H.R. 22 (SAVE Act, registration only): passed House 220-208 on Apr 10, 2025; received in Senate; nothing since.",
+    "source_url": "https://www.govinfo.gov/bulkdata/BILLSTATUS/119/hr/BILLSTATUS-119hr22.xml",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "H.R. 7296, the standalone SAVE America Act, never left House committee (referred Jan 30, 2026).",
+    "source_url": "https://www.govinfo.gov/bulkdata/BILLSTATUS/119/hr/BILLSTATUS-119hr7296.xml",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "H.R. 8800 (FY2027 NDAA) passed the House 216-212 on July 22, 2026 and was received in the Senate Sept 14, 2026; its engrossed text contains 'Division E, SAVE America Act'.",
+    "source_url": "https://www.govinfo.gov/content/pkg/BILLS-119hr8800eh/html/BILLS-119hr8800eh.htm",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Campaign Legal Center page (updated Sept 28, 2026) covers both bills and says the Sept 30 Senate vote was on the Voter ID Act combined with the Stop Insider Trading Act.",
+    "source_url": "https://campaignlegal.org/update/what-you-need-know-about-save-act",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Rep. Roy's release (Feb 11, 2026) is about the SAVE America Act, S. 1383.",
+    "source_url": "https://roy.house.gov/media/press-releases/rep-roys-save-america-act-passes-house-representatives",
+    "how": "fetched and read on 2026-12-02"
+   }
+  ],
+  "unverified": [
+   "That H.R. 7008 carried the Voter ID Act rests on Campaign Legal Center's account; the Senate vote list shows only the stock-trading title. The description says 'voter ID provisions' and names no bill number for that vote.",
+   "Where the FY2027 defense bill stands in the Senate beyond 'received Sept 14, 2026'. The description says only that it is before the Senate.",
+   "The earlier fact check called the June votes an 'immigration funding package'. The Senate record shows amendments to S. 2; I left June out of the description."
+  ],
+  "notes": "WHICH BILL: peg the question to the SAVE America Act, whose vehicle is the House amendment to S. 1383, not H.R. 22. Reasons: (1) it is the only text that matches the headline, since H.R. 22 has no photo ID requirement; (2) it is the text both chambers acted on in 2026, while H.R. 22 has not moved since April 10, 2025; (3) the page's own 'for' source is the sponsor's release on S. 1383. Why the 2026-08-15 audit likely chose H.R. 22: the page was first pegged to H.R. 7296 (never left committee), then described as 'pending in committee', and H.R. 22 gave a clean card showing a real House passage. That fixed the status but left a headline the bill does not support. WHY is_bill_specific IS SET TO FALSE: the live Congress.gov card for S. 1383 would read 'S. 1383: Veterans Accessibility Advisory Committee Act of 2025, Sponsor: Sen. Rick Scott, Cosponsors: 8' (five of them Democrats who cosponsored the veterans bill). That would misattribute the voter ID bill. With the flag off the page shows no card and the description carries the bill name, vote and status. The identifiers are stored dormant so the flag can be turned on if the card ever supports a title override. If the owner prefers a visible card, the alternative is to keep H.R. 22 and cut 'and show ID to vote' from the headline, but that asks about a superseded bill. case_for, case_against and both sources are unchanged and still fit. The bill also sits in the House-passed defense bill, so this question could be decided there before January 3, 2027; recheck before that date."
+ },
+ {
+  "slug": "protect-fed-independence",
+  "action": "update",
+  "set": {
+   "headline": "Should Congress Order a Full GAO Audit of the Federal Reserve?",
+   "description": "The Federal Reserve Transparency Act (H.R. 24), known as Audit the Fed, would require the Government Accountability Office to audit the Federal Reserve within a year and would remove the current limit that keeps GAO from reviewing interest-rate decisions. It was introduced in January 2025 and has not had a committee vote. A Senate committee held a hearing on the Senate version in December 2025. Supporters say the Fed needs more oversight from elected officials; opponents say the change would expose rate decisions to political pressure. Where do you stand?",
+   "case_for": "Supporters, including sponsor Rep. Thomas Massie, say the Fed sets monetary policy out of public view with large effects on prices and savings, and that a full audit would let Congress and the public see how those decisions are made.",
+   "case_against": "Opponents, including former Fed chair Ben Bernanke, say the Fed's finances are already audited and that the bill's real effect would be to let Congress second-guess individual interest-rate decisions, weakening the independence they credit with keeping inflation in check.",
+   "source_for_label": "Rep. Kat Cammack, cosponsor (supports the audit)",
+   "source_for_url": "https://cammack.house.gov/media/press-releases/rep-cammack-co-sponsors-rep-thomas-massies-hr-24-audit-fed",
+   "source_against_label": "Ben Bernanke, Brookings Institution (opposes the audit, 2016)",
+   "source_against_url": "https://www.brookings.edu/articles/audit-the-fed-is-not-about-auditing-the-fed/",
+   "is_bill_specific": true,
+   "bill_congress": 119,
+   "bill_type": "hr",
+   "bill_number": "24",
+   "bill_level": "federal",
+   "bill_ref": "H.R. 24",
+   "bill_title": "Federal Reserve Transparency Act of 2025",
+   "bill_url": "https://www.congress.gov/bill/119th-congress/house-bill/24"
+  },
+  "outcome": null,
+  "outcome_note": null,
+  "rename_slug": "federal-reserve-gao-audit",
+  "verified": [
+   {
+    "fact": "H.R. 24 introduced Jan 3, 2025 by Rep. Massie, 46 cosponsors (all R), referred to House Oversight, no further action. Senate version S. 2327 (Sen. Paul): hearing held by Senate Homeland Security and Governmental Affairs on Dec 11, 2025.",
+    "source_url": "https://www.govinfo.gov/bulkdata/BILLSTATUS/119/hr/BILLSTATUS-119hr24.xml",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Bill text: GAO must complete an audit of the Board and reserve banks within 12 months; Sec. 2(c) strikes the second sentence of 31 U.S.C. 714(b), the sentence that limits GAO review.",
+    "source_url": "https://www.govinfo.gov/content/pkg/BILLS-119hr24ih/html/BILLS-119hr24ih.htm",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Cammack release (Jan 6, 2025) quotes Massie's case for H.R. 24.",
+    "source_url": "https://cammack.house.gov/media/press-releases/rep-cammack-co-sponsors-rep-thomas-massies-hr-24-audit-fed",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Brookings page loads: Ben Bernanke, 'Audit the Fed is not about auditing the Fed', Jan 11, 2016.",
+    "source_url": "https://www.brookings.edu/articles/audit-the-fed-is-not-about-auditing-the-fed/",
+    "how": "fetched and read on 2026-12-02"
+   }
+  ],
+  "unverified": [
+   "I read only the top of the Bernanke piece. The summary of his argument (already audited; real effect is on rate decisions) matches its title and his well-known position but was not checked line by line.",
+   "That the struck sentence of 31 U.S.C. 714(b) is the monetary-policy exclusion comes from the bill's own heading ('Repeal of Certain Limitations') and general knowledge of the statute, not a read of the U.S. Code today.",
+   "The old against link (cato.org/blog/should-gao-audit-fed-cato-cmfa-forum) serves a JavaScript challenge to automated requests, so I could not read it and replaced it."
+  ],
+  "notes": "The old page asked 'How much say...' with support/oppose buttons and both sources were already about Audit the Fed, so this pegs it to that bill. THE SIDES FLIP: the old 'case for' defended independence; the new 'case for' is for the audit. The page has zero recorded stances, so nothing is inverted, but check for inbound links that describe the old framing. The Bernanke source is from 2016 and about an earlier version; the label gives the year. Slug rename is recommended because 'protect-fed-independence' takes a side; it will break existing links unless redirected. If the owner does not want a new question under an old page, retire this one and create a fresh page with the same text."
+ },
+ {
+  "slug": "protect-healthcare-restore-aca-subsidies",
+  "action": "update",
+  "set": {
+   "description": "Enhanced Affordable Care Act premium subsidies expired on December 31, 2025. The Senate fell short of the 60 votes needed to take up a three-year extension on December 11, 2025, in a 51-48 vote. The House passed a three-year extension 230-196 on January 8, 2026 (H.R. 1834), and the Senate has not voted on it. Some want Congress to restore the subsidies to keep coverage affordable; others point to the cost and question their design. Where do you land?",
+   "source_for_label": "Families USA (supports extending subsidies)",
+   "source_for_url": "https://www.familiesusa.org/press-releases/families-usa-applauds-house-passage-of-three-year-extension-of-aca-tax-credits-after-forced-vote/",
+   "bill_number": "1834",
+   "bill_title": "Three-year extension of enhanced premium tax credits, H.R. 1834 (passed House January 8, 2026)",
+   "bill_url": "https://www.congress.gov/bill/119th-congress/house-bill/1834"
+  },
+  "outcome": null,
+  "outcome_note": null,
+  "rename_slug": "enhanced-aca-subsidies-extension",
+  "verified": [
+   {
+    "fact": "S. 3385: cloture on the motion to proceed not invoked 51-48 on Dec 11, 2025 (vote 644).",
+    "source_url": "https://www.govinfo.gov/bulkdata/BILLSTATUS/119/s/BILLSTATUS-119s3385.xml",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "H.R. 1834 passed the House 230-196 on Jan 8, 2026 (Roll 11); placed on the Senate calendar Feb 10, 2026; no later action (status file updated 2026-09-08).",
+    "source_url": "https://www.govinfo.gov/bulkdata/BILLSTATUS/119/hr/BILLSTATUS-119hr1834.xml",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "No 2026 Senate roll call on H.R. 1834 or on an extension of the credits through vote 287 on Dec 2, 2026.",
+    "source_url": "https://www.senate.gov/legislative/LIS/roll_call_lists/vote_menu_119_2.xml",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Families USA release dated Jan 8, 2026 loads and argues for the extension.",
+    "source_url": "https://www.familiesusa.org/press-releases/families-usa-applauds-house-passage-of-three-year-extension-of-aca-tax-credits-after-forced-vote/",
+    "how": "fetched and read on 2026-12-02"
+   }
+  ],
+  "unverified": [
+   "That no extension was enacted through some other vehicle in 2026. KFF pages returned by search describe the credits as expired with no restoration, and the Senate vote list shows no vote, but I found no source dated after September 2026 that says so in terms. The description states only what the record shows.",
+   "The Heritage link (unchanged) returns 403 to automated requests. A person should click it once.",
+   "'Cost tens of billions a year' in the unchanged case_against is unsourced on the page."
+  ],
+  "notes": "Removed 'premiums are rising sharply' (dated). The page is not bill-specific, so the bill fields are dormant; I pointed them at the House-passed bill instead of H.R. 5145, which never moved. The slug takes a side ('protect healthcare', 'restore'); rename recommended. One person has weighed in."
+ },
+ {
+  "slug": "public-stake-in-big-ai-companies-ai7swf",
+  "action": "update",
+  "set": {
+   "description": "Sen. Bernie Sanders introduced the American A.I. Sovereign Wealth Fund Act (S. 4825) in June 2026. It would tax companies with more than $200 million a year in receipts from AI services, AI data centers, AI computing hardware or advanced robotics. The tax would be paid in newly issued stock, so that a public fund holds 50% of each company, and would apply again when a company issues more stock. The fund would pay out 5% of its value each year for direct payments and public services. The bill is in the Senate Finance Committee. Supporters say it shares AI's gains broadly; critics call it a government takeover that would chill investment. Where do you stand?"
+  },
+  "outcome": null,
+  "outcome_note": null,
+  "rename_slug": null,
+  "verified": [
+   {
+    "fact": "S. 4825 introduced June 18, 2026 by Sen. Sanders, referred to Finance, no cosponsors or further action in the status file (updated 2026-07-14).",
+    "source_url": "https://www.govinfo.gov/bulkdata/BILLSTATUS/119/s/BILLSTATUS-119s4825.xml",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Bill text: tax sized so Treasury holds 50% of outstanding equity, paid in newly issued equity; an additional tax applies to later equity issuances; covers corporations or partnerships with over $200,000,000 in gross receipts from AI data centers, AI computing infrastructure, AI services or advanced robotics; fund distributes 5% of average market value a year for direct payments and services; managed by an Independent Commission for Democratic AI.",
+    "source_url": "https://www.govinfo.gov/content/pkg/BILLS-119s4825is/html/BILLS-119s4825is.htm",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Sanders release (June 18, 2026) calls it a 'one-time 50% tax'.",
+    "source_url": "https://www.sanders.senate.gov/press-releases/news-sanders-introduces-legislation-to-create-7-trillion-ai-sovereign-wealth-fund/",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Existing sources load: Common Dreams and Reason (June 19, 2026).",
+    "source_url": "https://reason.com/2026/06/19/bernie-sanders-proposes-ai-tax-to-give-everyone-1000-a-month-his-bill-would-do-a-lot-more-than-that/",
+    "how": "fetched and read on 2026-12-02"
+   }
+  ],
+  "unverified": [],
+  "notes": "The old text said 'one-time' and 'AI revenue'. The bill taxes later stock issuances too and reaches data-center, chip and robotics businesses by gross receipts. Cases and sources unchanged. The card's 'What it does' line says the fund would 'invest in AI research', which is wrong and comes from the code's title-based fallback; this row change cannot fix it."
+ },
+ {
+  "slug": "raise-federal-minimum-wage",
+  "action": "update",
+  "set": {
+   "headline": "Should Congress Raise the Federal Minimum Wage to $17 Over Five Years?",
+   "description": "The federal minimum wage has been $7.25 since 2009. The Raise the Wage Act (S. 1332) would raise it in yearly steps to $17 five years after the law takes effect, then tie it to median wage growth. It would also phase out the lower minimum wages for tipped workers, workers under 20 and workers with disabilities. It was introduced in April 2025 and has not had a committee vote. Supporters say a raise would lift low-income workers; opponents warn it could raise prices or cut jobs. Where do you land?",
+   "case_for": "Supporters say a higher minimum wage would raise earnings for millions of low-wage workers and lift some families above the poverty line.",
+   "case_against": "Small-business groups say a $17 federal minimum would raise labor costs most in low-cost areas, lead some employers to cut hours or jobs, and push others to automate or close.",
+   "source_against_label": "National Federation of Independent Business (opposes)",
+   "source_against_url": "https://www.nfib.com/wp-content/uploads/2025/10/NFIB-HELP-Labor-Hearing-Part-II.pdf"
+  },
+  "outcome": null,
+  "outcome_note": null,
+  "rename_slug": null,
+  "verified": [
+   {
+    "fact": "S. 1332 introduced Apr 8, 2025 by Sen. Sanders, 34 cosponsors, referred to HELP, no further action.",
+    "source_url": "https://www.govinfo.gov/bulkdata/BILLSTATUS/119/s/BILLSTATUS-119s1332.xml",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Bill text: $9.50 on the effective date rising to $17.00 five years after it, then indexed to median hourly wage; phases out the tipped, under-20 and 14(c) subminimum wages. No calendar year appears.",
+    "source_url": "https://www.govinfo.gov/content/pkg/BILLS-119s1332is/html/BILLS-119s1332is.htm",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "NFIB letter to the Senate HELP Committee dated Oct 22, 2025 names S. 1332 and argues it would raise labor costs, spur automation, cost jobs and impose one wage on low-cost areas.",
+    "source_url": "https://www.nfib.com/wp-content/uploads/2025/10/NFIB-HELP-Labor-Hearing-Part-II.pdf",
+    "how": "fetched and read on 2026-12-02"
+   }
+  ],
+  "unverified": [
+   "https://www.epi.org/publication/raise-the-wage-act-2025/ (unchanged) returns 403 to automated requests. A person should click it once.",
+   "The $7.25 since 2009 figure was not rechecked; it is long-standing public record."
+  ],
+  "notes": "'By 2030' was the sponsors' 2025 schedule and cannot happen now. The old against source was CBO's 2021 score of a different bill ($15), and pairing an advocate with CBO broke the parallel-source rule; NFIB is an advocate that names this bill."
+ },
+ {
+  "slug": "real-guardrails-for-ai-9k2m4x",
+  "action": "update",
+  "set": {
+   "headline": "Should Congress Block States From Regulating AI Development for Three Years?",
+   "description": "In June 2026, Reps. Jay Obernolte and Lori Trahan released a discussion draft, the Great American AI Act, that would set federal rules for AI developers and bar states for three years from enforcing their own laws on how AI models are developed. State laws on how AI is used would stay in place. In 2025 the Senate voted 99-1 to remove a ten-year pause on state AI laws from a budget bill. Supporters say one national standard is better than a patchwork; opponents say it would cancel state protections. Where do you stand?",
+   "case_for": "Supporters of preemption say hundreds of differing state bills let a few states set rules for the whole country, raise costs for developers, and put the United States at a disadvantage against global competitors. They say a temporary pause gives Congress time to write one national framework.",
+   "case_against": "Opponents say states have written most of the AI protections now in force, on privacy, discrimination and safety, and that blocking those laws would leave people with fewer protections. They note Congress has rejected earlier preemption proposals.",
+   "source_for_label": "R Street Institute and coalition (favor federal preemption)",
+   "source_against_label": "ACLU (opposes preempting state laws)",
+   "source_against_url": "https://www.aclu.org/press-releases/aclu-reacts-to-draft-bipartisan-ai-bill-that-would-preempt-state-laws",
+   "bill_title": "Great American AI Act (Obernolte-Trahan discussion draft, June 2026)"
+  },
+  "outcome": null,
+  "outcome_note": null,
+  "rename_slug": "federal-preemption-of-state-ai-laws",
+  "verified": [
+   {
+    "fact": "ACLU release dated June 4, 2026: Obernolte and Trahan released a draft AI framework that would largely bar states from regulating AI developers; notes the 99-1 Senate vote against a ten-year moratorium.",
+    "source_url": "https://www.aclu.org/press-releases/aclu-reacts-to-draft-bipartisan-ai-bill-that-would-preempt-state-laws",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "R Street coalition letter dated Jan 28, 2026 urges temporary federal preemption of certain state AI laws, citing regulatory fragmentation, a few states setting national standards, and competitiveness.",
+    "source_url": "https://www.rstreet.org/outreach/coalition-letter-urging-federal-preemption-of-certain-ai-state-laws-and-regulations/",
+    "how": "fetched and read on 2026-12-02"
+   }
+  ],
+  "unverified": [
+   "The draft's name, its three-year term and the development/use split come from search summaries of DLA Piper, Route Fifty and GovTech coverage from June 2026, not from the draft text.",
+   "Whether the draft has since been introduced as a numbered bill or marked up. I found nothing after June 2026. The description says only that a draft was released, which stays true either way.",
+   "The Center for American Progress link returns 403 to automated requests, so I replaced it with the ACLU release, which loads and addresses this draft."
+  ],
+  "notes": "The old page was not a yes/no question, and its two cases were not opposites: the 'for' text argued for strong federal rules while its source argued for light-touch preemption. Preemption is the one decision in this debate with a clear yes and no. THE SIDES CHANGE MEANING (support now means support preemption); the page has zero recorded stances. There is no numbered bill, so is_bill_specific stays false. If the owner wants only pages tied to a numbered bill, retire this one. Slug rename recommended ('real guardrails' takes a side)."
+ },
+ {
+  "slug": "red-flag-erpo-grants",
+  "action": "update",
+  "set": {
+   "headline": "Should Congress Fund State \"Red Flag\" Gun Laws?",
+   "description": "The Extreme Risk Protection Order Expansion Act (S. 889) would give federal grants to states, tribes and local governments to carry out \"red flag\" laws, under which a court can temporarily bar a person found to be dangerous from having guns. It would also make it a federal crime for a person under such an order to have a gun, and require states to honor each other's orders. It was introduced in March 2025 and has not had a committee vote. Supporters cite suicide and violence prevention; opponents cite due-process concerns. Where do you land?",
+   "case_for": "Gun-safety groups say these orders give families and police a legal way to remove guns from a person in crisis before a suicide or shooting, and that federal money would help states use the laws they pass.",
+   "case_against": "Gun-rights groups say the orders take away a constitutional right through a civil process, often before the person has had a hearing, and that federal grants already go to states whose procedures lack adequate due process.",
+   "source_against_label": "NRA Institute for Legislative Action",
+   "source_against_url": "https://www.nraila.org/articles/20230320/us-taxpayers-funding-red-flag-gun-confiscation-orders"
+  },
+  "outcome": null,
+  "outcome_note": null,
+  "rename_slug": null,
+  "verified": [
+   {
+    "fact": "S. 889 introduced Mar 6, 2025 by Sen. Blumenthal, 17 cosponsors (all D), referred to Judiciary, no further action.",
+    "source_url": "https://www.govinfo.gov/bulkdata/BILLSTATUS/119/s/BILLSTATUS-119s889.xml",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Bill text: Sec. 2 grant program for states, tribes and local governments; Sec. 3 adds people under such orders to the federal firearm prohibition in 18 U.S.C. 922; Sec. 6 full faith and credit for orders across states.",
+    "source_url": "https://www.govinfo.gov/content/pkg/BILLS-119s889is/html/BILLS-119s889is.htm",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "NRA-ILA article (Mar 20, 2023) objects to federal grant money for state red flag laws and to orders issued without adequate due process.",
+    "source_url": "https://www.nraila.org/articles/20230320/us-taxpayers-funding-red-flag-gun-confiscation-orders",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Giffords page (unchanged) loads and is about extreme risk protection orders.",
+    "source_url": "https://giffords.org/lawcenter/gun-laws/policy-areas/who-can-have-a-gun/extreme-risk-protection-orders/",
+    "how": "fetched and read on 2026-12-02"
+   }
+  ],
+  "unverified": [
+   "Neither source names S. 889. Giffords is a policy page on these laws; the NRA-ILA piece is about federal funding under the 2022 law. I found no statement from either on this bill."
+  ],
+  "notes": "The old headline's 'at-risk people' adopted the supporters' description. The old against source was a 2018 ACLU of Rhode Island position on a state bill."
+ },
+ {
+  "slug": "redistricting-reform-commissions",
+  "action": "update",
+  "set": {
+   "headline": "Should Congress Require States to Use Independent Commissions to Draw Congressional Maps?",
+   "description": "The Redistricting Reform Act of 2025 (S. 2885) would require every state to use an independent commission to draw its congressional districts and would ban redrawing maps in the middle of a decade unless a court orders it. It was introduced in September 2025 and has not had a committee vote. Supporters cite fairness; opponents cite states' rights. Where do you land?",
+   "case_for": "Supporters say independent commissions would reduce partisan gerrymandering and produce fairer congressional maps.",
+   "case_against": "Opponents say a federal mandate would override states' traditional authority to draw their own districts, and that commissions answer to voters less directly than elected legislators do.",
+   "source_for_label": "Sen. Alex Padilla, sponsor",
+   "source_for_url": "https://www.padilla.senate.gov/newsroom/press-releases/watch-padilla-lofgren-introduce-legislation-to-establish-independent-redistricting-commissions-end-mid-decade-redistricting-nationwide/",
+   "source_against_label": "Rep. Chris Stewart, Deseret News (2021 op-ed against a federal commission mandate)",
+   "source_against_url": "https://www.deseret.com/opinion/2021/6/1/22456728/for-the-people-act-is-worse-than-gerrymandering-utah-pelosi-voting-rights"
+  },
+  "outcome": null,
+  "outcome_note": null,
+  "rename_slug": null,
+  "verified": [
+   {
+    "fact": "S. 2885 introduced Sept 18, 2025 by Sen. Padilla, 3 cosponsors, referred to Judiciary, no further action. Identical House bill H.R. 5449.",
+    "source_url": "https://www.govinfo.gov/bulkdata/BILLSTATUS/119/s/BILLSTATUS-119s2885.xml",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Padilla release (Sept 18, 2025) loads and describes the commission requirement and the mid-decade ban.",
+    "source_url": "https://www.padilla.senate.gov/newsroom/press-releases/watch-padilla-lofgren-introduce-legislation-to-establish-independent-redistricting-commissions-end-mid-decade-redistricting-nationwide/",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Deseret op-ed (June 1, 2021) by Rep. Chris Stewart and a Utah legislator argues commissions 'don't answer to voters' and opposes the federal mandate in H.R. 1.",
+    "source_url": "https://www.deseret.com/opinion/2021/6/1/22456728/for-the-people-act-is-worse-than-gerrymandering-utah-pelosi-voting-rights",
+    "how": "fetched and read on 2026-12-02"
+   }
+  ],
+  "unverified": [
+   "The court-order exception to the mid-decade ban comes from the sponsors' summary, not my own read of the 100-page bill text.",
+   "I found no published statement opposing S. 2885 itself. The against source addresses the same mandate in a 2021 bill, and the label says so. Heritage's piece on that mandate exists but returns 403 to automated requests."
+  ],
+  "notes": "Headline no longer presumes the bill would 'end partisan gerrymandering'. Fixed the missing apostrophes. Both old sources were topic landing pages. If a current opposing statement on S. 2885 turns up, swap it in."
+ },
+ {
+  "slug": "restore-nursing-home-staffing",
+  "action": "update",
+  "set": {
+   "description": "The Nurses Belong in Nursing Homes Act (S. 3886) would require nursing homes to have a registered nurse on site 24 hours a day and to provide at least 3.48 hours of nursing care per resident per day. Congress barred enforcement of a 2024 federal staffing rule through September 2034 in its July 2025 budget law, and the Department of Health and Human Services repealed the rule's staffing requirements in December 2025. The bill was introduced in February 2026 and has not had a committee vote. Supporters cite resident safety; opponents cite workforce shortages and cost. Where do you land?",
+   "case_for": "AARP and other supporters say minimum staffing standards improve care quality and safety for nursing-home residents.",
+   "case_against": "LeadingAge, which represents nonprofit nursing homes, says there are not enough nurses to meet a 24-hour requirement, that the bill adds a mandate without funding, and that some homes would close or limit admissions.",
+   "source_for_url": "https://www.aarp.org/advocacy/minimum-staffing-nursing-homes-rolled-back/",
+   "source_against_label": "LeadingAge",
+   "source_against_url": "https://leadingage.org/leadingage-statement-the-nurses-belong-in-nursing-homes-act/"
+  },
+  "outcome": null,
+  "outcome_note": null,
+  "rename_slug": null,
+  "verified": [
+   {
+    "fact": "S. 3886 introduced Feb 12, 2026 by Sen. Wyden, 6 cosponsors (all D), referred to Finance, no further action.",
+    "source_url": "https://www.govinfo.gov/bulkdata/BILLSTATUS/119/s/BILLSTATUS-119s3886.xml",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Bill text: registered nurse on site 24 hours a day, 7 days a week; at least 3.48 hours per resident day.",
+    "source_url": "https://www.govinfo.gov/content/pkg/BILLS-119s3886is/html/BILLS-119s3886is.htm",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "P.L. 119-21 sec. 71111 bars HHS from implementing or enforcing the May 10, 2024 staffing rule through Sept 30, 2034.",
+    "source_url": "https://www.govinfo.gov/content/pkg/PLAW-119publ21/html/PLAW-119publ21.htm",
+    "how": "read from the orchestrator's cached copy (cg/plaw21.htm) on 2026-12-02"
+   },
+   {
+    "fact": "HHS interim final rule repealing the staffing provisions, published Dec 3, 2025, effective Feb 2, 2026.",
+    "source_url": "https://www.govinfo.gov/content/pkg/FR-2025-12-03/html/2025-21792.htm",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "AARP page loads, endorses this bill and describes it.",
+    "source_url": "https://www.aarp.org/advocacy/minimum-staffing-nursing-homes-rolled-back/",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "LeadingAge statement dated Feb 12, 2026: 'We do not support it'; cites nurse shortage, cost and closures.",
+    "source_url": "https://leadingage.org/leadingage-statement-the-nurses-belong-in-nursing-homes-act/",
+    "how": "fetched and read on 2026-12-02"
+   }
+  ],
+  "unverified": [
+   "I found no AHCA/NCAL statement on this bill, so the against side now cites LeadingAge, which has one."
+  ],
+  "notes": "'Repealed in 2025' compressed two steps; the text now gives both. Both old links were general pages."
+ },
+ {
+  "slug": "right-to-contraception",
+  "action": "update",
+  "set": {
+   "description": "The Right to Contraception Act (S. 422) would create a statutory right to obtain and use contraceptives. It was introduced in February 2025 and has not had a committee vote. Supporters cite securing access; opponents raise concerns about scope and conscience protections. Where do you land?",
+   "case_for": "Supporters say a federal statute would protect contraceptive access from state-level restrictions.",
+   "case_against": "Critics, including the U.S. Catholic bishops, say it is unnecessary, overly broad, and would override religious-freedom and conscience protections.",
+   "source_for_label": "Sen. Ed Markey, sponsor",
+   "source_for_url": "https://www.markey.senate.gov/news/press-releases/sens-markey-hirono-duckworth-rep-fletcher-reintroduce-right-to-contraception-act",
+   "source_against_label": "U.S. Conference of Catholic Bishops (2022 letter on the House version)",
+   "source_against_url": "https://www.usccb.org/resources/letter-congress-right-contraception-act-and-respect-marriage-act-2022"
+  },
+  "outcome": null,
+  "outcome_note": null,
+  "rename_slug": null,
+  "verified": [
+   {
+    "fact": "S. 422 introduced Feb 5, 2025 by Sen. Markey, 41 cosponsors, referred to HELP, no further action.",
+    "source_url": "https://www.govinfo.gov/bulkdata/BILLSTATUS/119/s/BILLSTATUS-119s422.xml",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Markey release (Feb 5, 2025) loads and is about this bill.",
+    "source_url": "https://www.markey.senate.gov/news/press-releases/sens-markey-hirono-duckworth-rep-fletcher-reintroduce-right-to-contraception-act",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "USCCB page loads and links the July 19, 2022 letter, which objects that the bill would make RFRA inapplicable and invalidate conscience protections.",
+    "source_url": "https://www.usccb.org/resources/letter-congress-right-contraception-act-and-respect-marriage-act-2022",
+    "how": "fetched and read on 2026-12-02"
+   }
+  ],
+  "unverified": [
+   "I did not read the S. 422 bill text; the one-line description is unchanged from the page apart from the bill name and status.",
+   "I found no bishops' letter on the 2025 bill. The cited letter is about the 2022 House version, and the label says so."
+  ],
+  "notes": "The earlier fact check rated this page ok. The only real defect was two homepage links, now replaced with pages about the bill."
+ },
+ {
+  "slug": "russia-sanctions-graham-act",
+  "action": "close",
+  "set": {},
+  "outcome": "passed",
+  "outcome_note": "Congress passed the Lindsey O. Graham Sanctioning Russia and Iran Act of 2026 (H.R. 5334), the Senate 86-11 on August 7, 2026 and the House 262-159 on September 16, 2026. The President signed it on September 18, 2026 as P.L. 119-111. It directs duties of up to 500% on Russian goods and up to 100% on goods from the largest buyers of Russian oil and gas.",
+  "rename_slug": null,
+  "verified": [
+   {
+    "fact": "H.R. 5334: passed Senate with amendment 86-11 on Aug 7, 2026 (vote 224); House agreed to the Senate amendments 262-159 on Sept 16, 2026 (Roll 308); signed Sept 18, 2026; Public Law 119-111.",
+    "source_url": "https://www.govinfo.gov/bulkdata/BILLSTATUS/119/hr/BILLSTATUS-119hr5334.xml",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Enrolled text: sec. 112 directs duties on all goods from Russia 'to a rate of up to 500 percent ad valorem'; sec. 113 directs duties on goods from the five largest importers of Russian crude oil or natural gas, or top facilitators of sanctions evasion, 'to a rate of up to 100 percent ad valorem', with an exception for small gas importers that are cutting purchases.",
+    "source_url": "https://www.govinfo.gov/content/pkg/BILLS-119hr5334enr/html/BILLS-119hr5334enr.htm",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "S. 5025, the bill the page is pegged to, never left the Banking Committee; it lists H.R. 5334 as a related bill.",
+    "source_url": "https://www.govinfo.gov/bulkdata/BILLSTATUS/119/s/BILLSTATUS-119s5025.xml",
+    "how": "fetched and read on 2026-12-02"
+   }
+  ],
+  "unverified": [],
+  "notes": "TARIFF FIGURE: both numbers are in the law. 500% is the ceiling on Russian goods; 100% is the ceiling on goods from the top buyers of Russian energy. The earlier fact check's 'do not carry 500% forward' was half right: the secondary tariff is 100%, the direct one is still 500%. Two people weighed in (one oppose recorded); their entries are kept. 'Sen. Graham, Darline' on the card is correct: she introduced S. 5025 on July 16, 2026."
+ },
+ {
+  "slug": "salt-deduction-cap",
+  "action": "close",
+  "set": {},
+  "outcome": "passed",
+  "outcome_note": "Congress raised the SALT deduction cap from $10,000 to $40,000 for 2025 and $40,400 for 2026 in P.L. 119-21, signed July 4, 2025. The higher cap shrinks for incomes above about $500,000 and returns to $10,000 in 2030. H.R. 246, which would set the cap at $15,000 ($30,000 for joint filers), has not moved since January 2025.",
+  "rename_slug": null,
+  "verified": [
+   {
+    "fact": "P.L. 119-21 sec. 70120: applicable limitation amount $40,000 for 2025, $40,400 for 2026, 101% of the prior year for 2027 to 2029, $10,000 after 2029; reduced by 30% of income over $500,000 (2025) or $505,000 (2026).",
+    "source_url": "https://www.govinfo.gov/content/pkg/PLAW-119publ21/html/PLAW-119publ21.htm",
+    "how": "read from the orchestrator's cached copy (cg/plaw21.htm) on 2026-12-02"
+   },
+   {
+    "fact": "H.R. 246 text: replaces '$10,000 ($5,000 married filing separately)' with '$15,000 (twice such amount in the case of a joint return)'.",
+    "source_url": "https://www.govinfo.gov/content/pkg/BILLS-119hr246ih/html/BILLS-119hr246ih.htm",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "H.R. 246 introduced Jan 9, 2025, one cosponsor, referred to Ways and Means, no further action.",
+    "source_url": "https://www.govinfo.gov/bulkdata/BILLSTATUS/119/hr/BILLSTATUS-119hr246.xml",
+    "how": "fetched and read on 2026-12-02"
+   }
+  ],
+  "unverified": [
+   "The signing date of P.L. 119-21 (July 4, 2025) was not re-fetched; it is cited in the cached law text header and in AARP's page."
+  ],
+  "notes": "Close rather than rewrite. The pegged bill would now LOWER the cap for most filers ($15,000 or $30,000 against $40,400 in current law), so 'should Congress raise the cap' cannot be pegged to it. The live question is what happens in 2030, and no bill on this page addresses that. If the owner wants that question, it should be a new page tied to a current bill. The source links were also broken (NTU redirects to a not-found page)."
+ },
+ {
+  "slug": "should-daylight-saving-time-be-permanent-dst139",
+  "action": "update",
+  "set": {
+   "description": "The House passed the Sunshine Protection Act (H.R. 139) 308-117 on July 14, 2026. It would make daylight saving time permanent and end the twice-yearly clock change, putting the country on the time it now observes from March to November. States that now stay on standard time all year could keep doing so. The Senate sent the bill to its Commerce Committee and has not voted on it. Supporters say more evening daylight and no more switching is worth it; sleep scientists counter that if we stop switching, permanent standard time is the healthier choice. Where do you stand?",
+   "bill_level": "federal"
+  },
+  "outcome": null,
+  "outcome_note": null,
+  "rename_slug": null,
+  "verified": [
+   {
+    "fact": "H.R. 139 passed the House 308-117 on July 14, 2026 (Roll 238); received in the Senate and referred to Commerce on July 15, 2026; no later action.",
+    "source_url": "https://www.govinfo.gov/bulkdata/BILLSTATUS/119/hr/BILLSTATUS-119hr139.xml",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Engrossed text: repeals the temporary DST period and shifts standard time one hour; states or areas that exempted themselves from DST may choose either time.",
+    "source_url": "https://www.govinfo.gov/content/pkg/BILLS-119hr139eh/html/BILLS-119hr139eh.htm",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "No Senate roll call on H.R. 139 through vote 287 on Dec 2, 2026.",
+    "source_url": "https://www.senate.gov/legislative/LIS/roll_call_lists/vote_menu_119_2.xml",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "House Energy and Commerce release (July 14, 2026) loads.",
+    "source_url": "https://energycommerce.house.gov/posts/house-passes-legislation-to-make-daylight-saving-time-permanent",
+    "how": "fetched and read on 2026-12-02"
+   }
+  ],
+  "unverified": [
+   "The American Academy of Sleep Medicine link (unchanged) returns 403 to automated requests. A person should click it once."
+  ],
+  "notes": "Rated ok; this adds the vote and date, the exemption for states already on standard time, and replaces 'It now goes to the Senate' with what the Senate has done. bill_level was null on this row; set to federal to match the others. One person has weighed in."
+ },
+ {
+  "slug": "sports-prediction-markets-gambling",
+  "action": "update",
+  "set": {
+   "headline": "Should Congress ban sports contracts on federally regulated prediction markets?",
+   "description": "Platforms like Kalshi offer \"event contracts\" on sports outcomes as federally regulated commodities products and argue that state gambling laws do not apply to them. The Prediction Markets Are Gambling Act (S. 4160), introduced in March 2026 by Sen. Adam Schiff with Sens. John Curtis and Catherine Cortez Masto, would bar federally regulated exchanges from listing contracts on sports or casino-style games. It has not had a committee vote. Federal appeals courts are split on whether states can enforce their gambling laws against these platforms. The Third Circuit sided with Kalshi in April 2026. The Ninth and Sixth Circuits sided with states in August and September 2026. Supporters say the contracts are sports bets that avoid state consumer protections; opponents say these are legitimate, federally regulated markets with real informational value. Where do you stand?",
+   "case_for": "The gaming industry and state regulators argue sports event contracts are nationwide sports betting under another name, offered without age-21 checks, problem-gambling safeguards, or state and tribal oversight. They say Congress should not let one federal agency displace state gambling law.",
+   "case_against": "Defenders argue prediction markets are legitimate financial instruments regulated by the CFTC, with real price-discovery and informational value, and that one federal framework is a better home for them than fifty state regimes. They note that some federal courts have blocked state bans."
+  },
+  "outcome": null,
+  "outcome_note": null,
+  "rename_slug": null,
+  "verified": [
+   {
+    "fact": "S. 4160 introduced Mar 23, 2026 by Sen. Schiff with Sens. Curtis and Cortez Masto, referred to Agriculture, no further action. Identical House bill H.R. 9856 referred July 22, 2026.",
+    "source_url": "https://www.govinfo.gov/bulkdata/BILLSTATUS/119/s/BILLSTATUS-119s4160.xml",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Bill text: no contract relating to a sporting event or casino-style game may be listed or cleared on a registered entity; does not preempt state law.",
+    "source_url": "https://www.govinfo.gov/content/pkg/BILLS-119s4160is/html/BILLS-119s4160is.htm",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Ninth Circuit, KalshiEX v. Assad, Aug 28, 2026: sports contracts likely not 'swaps', so Nevada can apply its gaming laws. Same alert describes the Third Circuit's April 2026 ruling for Kalshi (2-1) and the resulting split.",
+    "source_url": "https://www.proskauer.com/alert/hedge-or-bet-ninth-circuit-says-states-have-jurisdiction-over-a-fast-growing-segment-of-the-sports-betting-market",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Sixth Circuit, Sept 25, 2026: Ohio and Tennessee regulators may pursue Kalshi.",
+    "source_url": "https://news.bloomberglaw.com/securities-law/kalshi-subject-to-ohio-tennessee-enforcement-after-new-ruling",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Reason article (unchanged against source) loads.",
+    "source_url": "https://reason.com/2026/07/28/federal-judge-halts-minnesotas-prediction-market-ban-signaling-other-states-efforts-might-be-illegal-too/",
+    "how": "fetched and read on 2026-12-02"
+   }
+  ],
+  "unverified": [
+   "Whether the Supreme Court has acted on the petitions reported in September 2026, or the Ninth Circuit on rehearing. The description stops at the three appeals rulings.",
+   "The American Gaming Association link (unchanged) returns 403 to automated requests. A person should click it once.",
+   "I dropped the '44 state attorneys general' and New York lawsuit sentence instead of re-verifying it. One outlet says attorneys general 'from 44 states'; the earlier check says 43 states plus D.C."
+  ],
+  "notes": "The old headline was two questions and led with the bill's own title claim. Removed 'bypassing' and 'loophole' from the page's own voice, 'This summer', and the claim that courts 'repeatedly blocked' states, which the August and September rulings overtook. Sources unchanged: a trade group against a magazine article is not a clean pair; Kalshi and the Coalition for Prediction Markets made statements on this bill but I found no page of theirs to link."
+ },
+ {
+  "slug": "ssi-savings-penalty-elimination",
+  "action": "update",
+  "set": {
+   "description": "The SSI Savings Penalty Elimination Act (H.R. 2540) would raise the SSI asset limit from $2,000 to $10,000 for individuals and from $3,000 to $20,000 for couples, and index both to inflation. It was introduced in April 2025 with cosponsors from both parties and has not had a committee vote. Supporters cite letting recipients save; opponents cite added program cost. Where do you land?",
+   "case_against": "Critics say raising the limits would expand eligibility and add federal cost, and that recipients can already save through ABLE accounts and other excluded resources.",
+   "source_for_url": "https://thearc.org/blog/new-bipartisan-bill-would-advance-economic-security-for-disabled-americans/",
+   "source_against_url": "https://www.aei.org/commentary/reforming-supplemental-security-income-the-sensible-way/"
+  },
+  "outcome": null,
+  "outcome_note": null,
+  "rename_slug": null,
+  "verified": [
+   {
+    "fact": "H.R. 2540 introduced Apr 1, 2025, 41 cosponsors (21 R, 20 D), referred to Ways and Means, no further action.",
+    "source_url": "https://www.govinfo.gov/bulkdata/BILLSTATUS/119/hr/BILLSTATUS-119hr2540.xml",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "The Arc post (Sept 12, 2023) supports the bill and gives the $10,000 and $20,000 limits.",
+    "source_url": "https://thearc.org/blog/new-bipartisan-bill-would-advance-economic-security-for-disabled-americans/",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "AEI piece loads at its current address, describes the bill's limits ($2,000/$3,000 to $10,000/$20,000, indexed) and argues ABLE accounts and other exclusions already allow saving.",
+    "source_url": "https://www.aei.org/commentary/reforming-supplemental-security-income-the-sensible-way/",
+    "how": "fetched and read on 2026-12-02"
+   }
+  ],
+  "unverified": [
+   "The dollar figures come from the earlier fact check's read of the bill text and from the AEI and Arc pages; I did not re-read the bill text.",
+   "The Arc post is from 2023, about the prior Congress's version. The Arc's 2025 sign-on letter page returns 403 to automated requests."
+  ],
+  "notes": "Rated ok. Changes: the Arc link was the homepage; the AEI link redirected; the description now names the bill and the couples' limit."
+ },
+ {
+  "slug": "student-loan-interest-elimination",
+  "action": "update",
+  "set": {
+   "description": "The Student Loan Interest Elimination Act (H.R. 8045) would set the interest rate on federal student loans to zero, for existing loans and new ones, and let borrowers refinance other federal student loans into the program. It was introduced in March 2026 and has not had a committee vote. Its start date of July 1, 2026 has passed. Supporters cite affordability; opponents cite cost to taxpayers. Where do you land?",
+   "case_against": "Critics say forgoing interest would cost taxpayers tens of billions of dollars a year and give the largest benefit to borrowers with the most debt, regardless of income.",
+   "source_against_label": "American Enterprise Institute",
+   "source_against_url": "https://cosm.aei.org/capping-student-loan-interest-would-cost-billions-help-well-off-borrowers/"
+  },
+  "outcome": null,
+  "outcome_note": null,
+  "rename_slug": null,
+  "verified": [
+   {
+    "fact": "H.R. 8045 introduced Mar 24, 2026 by Rep. Courtney, 8 cosponsors, referred to Education and Workforce and Budget, no further action.",
+    "source_url": "https://www.govinfo.gov/bulkdata/BILLSTATUS/119/hr/BILLSTATUS-119hr8045.xml",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Bill text: no interest accrues on eligible Direct Loans beginning July 1, 2026; new loans from that date carry 0 percent; Sec. 102 covers 'refinancing of other Federal student loans'.",
+    "source_url": "https://www.govinfo.gov/content/pkg/BILLS-119hr8045ih/html/BILLS-119hr8045ih.htm",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "AEI post by Preston Cooper (June 25, 2026): the 0 percent payment pause cost about $60 billion a year; argues interest cuts help well-off borrowers.",
+    "source_url": "https://cosm.aei.org/capping-student-loan-interest-would-cost-billions-help-well-off-borrowers/",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "New America page (unchanged for source) loads and argues for eliminating interest.",
+    "source_url": "https://www.newamerica.org/education-policy/edcentral/eliminateinterestrates/",
+    "how": "fetched and read on 2026-12-02"
+   }
+  ],
+  "unverified": [
+   "The AEI post is about a 2 percent cap proposal, not this bill; it uses the zero-interest pause as its cost benchmark. I found no think-tank piece on H.R. 8045 itself.",
+   "The old Cato link serves a JavaScript challenge to automated requests, so I could not read it and replaced it."
+  ],
+  "notes": "Rated ok. The earlier check said the bill lets private loans be refinanced; the bill's own heading says 'other Federal student loans', so the description says that."
+ },
+ {
+  "slug": "supreme-court-term-limits",
+  "action": "update",
+  "set": {
+   "description": "The Supreme Court Term Limits and Regular Appointments Act (H.R. 1074) would establish 18-year active terms for Supreme Court justices, with a new appointment every two years. Senior justices would rotate to a limited role rather than leave the bench, which sponsors argue makes the change possible by statute rather than constitutional amendment. If the Senate did not act on a nominee within 120 days, the nominee would be seated. Justices already on the Court would be exempt. The bill is sponsored only by Democrats and has not had a committee vote. Senate Democrats introduced a separate term-limits bill in July 2026. Supporters say staggered terms would lower the stakes of each confirmation; opponents say the Constitution's grant of tenure \"during good Behaviour\" means life tenure that only a constitutional amendment can change. Where do you stand?"
+  },
+  "outcome": null,
+  "outcome_note": null,
+  "rename_slug": null,
+  "verified": [
+   {
+    "fact": "H.R. 1074 introduced Feb 6, 2025 by Rep. Khanna, 8 cosponsors (all D), referred to Judiciary, no further action.",
+    "source_url": "https://www.govinfo.gov/bulkdata/BILLSTATUS/119/hr/BILLSTATUS-119hr1074.xml",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Bill text: a nomination in the first and third years after a presidential election; justices deemed retired from regular active service after 18 years; Senate deemed to waive advice and consent after 120 days; justices appointed before enactment are not required to retire.",
+    "source_url": "https://www.govinfo.gov/content/pkg/BILLS-119hr1074ih/html/BILLS-119hr1074ih.htm",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Whitehouse release (July 22, 2026): the Senate bill is the Supreme Court Biennial Appointments and Term Limits Act, with its own design; the release names no House companion.",
+    "source_url": "https://www.whitehouse.senate.gov/?p=16840",
+    "how": "fetched and read on 2026-12-02"
+   }
+  ],
+  "unverified": [],
+  "notes": "Only the description changes. 'Companion' was wrong: the Senate bill is a different bill. Added the two provisions a reader would most want to know (the 120-day rule and the exemption for sitting justices). Replaced the spaced hyphens used as dashes. Cases and sources unchanged; the case against is longer than the case for, which the owner may want to trim."
+ },
+ {
+  "slug": "taiwan-conflict-deterrence",
+  "action": "update",
+  "set": {
+   "headline": "Should the Senate Pass a Bill to Expose and Restrict Chinese Leaders' Finances if China Threatens Taiwan?",
+   "description": "The Taiwan Conflict Deterrence Act (H.R. 1716) would take effect if the President tells Congress that China is threatening Taiwan. The Treasury Department would then have to publish a report on the finances of senior Chinese Communist Party officials and bar U.S. banks from significant transactions with those officials and certain family members. The House passed it by voice vote on July 21, 2025. It has been in the Senate Banking Committee since then. Supporters cite deterrence. It passed its House committee 48-0 and drew no recorded opposition on the House floor. Where do you land?",
+   "case_for": "Sponsors say publishing leaders' hidden wealth and cutting off their access to U.S. banks would put a personal cost on a decision to attack Taiwan, without using military force.",
+   "case_against": "We found no member of Congress or U.S. organization on record opposing this bill. It passed the House Financial Services Committee 48-0 and the House by voice vote. The Senate has not taken it up.",
+   "source_for_label": "Rep. Lisa McClain, sponsor",
+   "source_for_url": "https://mcclain.house.gov/2025/7/house-passes-chairwoman-mcclain-s-taiwan-conflict-deterrence-act",
+   "source_against_label": null,
+   "source_against_url": null
+  },
+  "outcome": null,
+  "outcome_note": null,
+  "rename_slug": null,
+  "verified": [
+   {
+    "fact": "H.R. 1716: ordered reported 48-0 on Mar 5, 2025; passed House by voice vote under suspension on July 21, 2025; received in Senate and referred to Banking on July 22, 2025; no later action.",
+    "source_url": "https://www.govinfo.gov/bulkdata/BILLSTATUS/119/hr/BILLSTATUS-119hr1716.xml",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Engrossed text: triggered when the President informs Congress of a threat under section 3(c) of the Taiwan Relations Act; Treasury reports on funds of at least 10 senior officials and publishes the unclassified part; Treasury must prohibit U.S. financial institutions from significant transactions with covered persons and benefiting immediate family; presidential waivers.",
+    "source_url": "https://www.govinfo.gov/content/pkg/BILLS-119hr1716eh/html/BILLS-119hr1716eh.htm",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "McClain release (July 21, 2025) loads.",
+    "source_url": "https://mcclain.house.gov/2025/7/house-passes-chairwoman-mcclain-s-taiwan-conflict-deterrence-act",
+    "how": "fetched and read on 2026-12-02"
+   }
+  ],
+  "unverified": [
+   "I could not confirm any opposition. Search results point to an objection from China's Taiwan Affairs Office, but the page reporting it returns 403. The Cato and USCC links on the page do not address this bill (the Cato address could not be loaded at all)."
+  ],
+  "notes": "RETIRE CANDIDATE. The page's opposing case was invented, and I could not find a real opponent to cite. The patch states that plainly instead of filling the slot, and leaves the against source empty. A page with one real side does not meet the neutrality policy; I would retire it unless the owner is comfortable with the honest 'no opposition found' text. 'Freeze' and 'threaten' are gone from the headline: the bill reports and restricts, and it is triggered by a presidential notice. Only senators can act on it now."
+ },
+ {
+  "slug": "ukraine-support-act",
+  "action": "update",
+  "set": {
+   "headline": "Should the Senate Pass the Ukraine Support Act's Loans, Security Aid and Russia Sanctions?",
+   "description": "The Ukraine Support Act (H.R. 2913) would authorize up to $8 billion in military loans to Ukraine and NATO allies, extend U.S. security assistance to Ukraine at $300 million a year through 2027, and impose new sanctions on Russia. The House passed it 226-195 on June 4, 2026, after a discharge petition forced a vote. It has been on the Senate calendar since July 2026 without a vote. A separate Russia sanctions law was enacted in September 2026. Supporters cite deterring aggression; opponents cite cost and the effect on peace talks. Where do you land?",
+   "case_for": "Supporters say the loans and aid would help Ukraine negotiate from a position of strength and show Russia that U.S. support will continue.",
+   "case_against": "House Republican leaders said the bill was drafted more than a year before the vote, could undercut White House negotiations to end the war, and would authorize less security aid than Congress had already approved.",
+   "source_for_label": "PBS News / Associated Press (news report quoting supporters)",
+   "source_for_url": "https://www.pbs.org/newshour/politics/house-passes-bill-to-provide-more-ukraine-aid-and-impose-new-sanctions-on-russia",
+   "source_against_label": "PBS News / Associated Press (news report quoting opponents)",
+   "source_against_url": "https://www.pbs.org/newshour/politics/house-passes-bill-to-provide-more-ukraine-aid-and-impose-new-sanctions-on-russia"
+  },
+  "outcome": null,
+  "outcome_note": null,
+  "rename_slug": null,
+  "verified": [
+   {
+    "fact": "H.R. 2913 passed the House 226-195 on June 4, 2026 (Roll 207); received in Senate June 8; placed on the Senate calendar (No. 462) July 20, 2026; no later action.",
+    "source_url": "https://www.govinfo.gov/bulkdata/BILLSTATUS/119/hr/BILLSTATUS-119hr2913.xml",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Engrossed text: sec. 202 direct loans for Ukraine and NATO allies not to exceed $8,000,000,000, through fiscal 2026; sec. 204 Ukraine Security Assistance Initiative $300,000,000 for each of fiscal 2026 and 2027, authority extended to Dec 31, 2027; Title III Russia sanctions.",
+    "source_url": "https://www.govinfo.gov/content/pkg/BILLS-119hr2913eh/html/BILLS-119hr2913eh.htm",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "AP report carried by PBS (June 4, 2026): supporters (Meeks, Bacon, Fitzpatrick) and opponents (Scalise on negotiations; Mast calling it outdated; Hill saying it would cut security assistance relative to the defense bill).",
+    "source_url": "https://www.pbs.org/newshour/politics/house-passes-bill-to-provide-more-ukraine-aid-and-impose-new-sanctions-on-russia",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "No Senate roll call on H.R. 2913 through vote 287 on Dec 2, 2026.",
+    "source_url": "https://www.senate.gov/legislative/LIS/roll_call_lists/vote_menu_119_2.xml",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Separate sanctions law: P.L. 119-111, signed Sept 18, 2026.",
+    "source_url": "https://www.govinfo.gov/bulkdata/BILLSTATUS/119/hr/BILLSTATUS-119hr5334.xml",
+    "how": "fetched and read on 2026-12-02"
+   }
+  ],
+  "unverified": [
+   "The earlier fact check's '$1.3 billion in defense aid' did not match the bill text I read ($300 million a year for two years), so the description uses the text.",
+   "The loan authority in sec. 202 runs 'through fiscal year 2026', which ended Sept 30, 2026. The Senate would have to change that date; the description does not go into it.",
+   "I found no advocacy group's statement against this bill. The opposition on record is House Republican leaders, quoted in the AP report, so both sides cite that one neutral report. The old Cato link could not be loaded."
+  ],
+  "notes": "The old headline's '$8 billion in new support' was loans. The Atlantic Council piece was a fair 'for' source, but pairing it with a news report would mix source types; if the owner prefers, restore it for the 'for' side and accept the mix. Only senators can act now."
+ },
+ {
+  "slug": "veteran-suicide-overmedication-review",
+  "action": "update",
+  "set": {
+   "headline": "Should the VA Commission an Independent Review of Suicides Among Veterans It Treated?",
+   "description": "The Veteran Overmedication and Suicide Prevention Act (H.R. 136) would require the VA to ask the National Academies to review the deaths of veterans who died by suicide within five years of receiving VA care, including the medications they were prescribed. The review would also count violent and accidental deaths. The bill was introduced in January 2025 and has not had a committee vote. Supporters cite prevention. The VA opposed an earlier version as redundant. Where do you land?",
+   "case_for": "Sponsors and veterans' advocates say a systematic review could show whether prescribing patterns, such as several psychiatric medications at once, are linked to veteran suicides, and point the VA toward safer treatment.",
+   "case_against": "The VA opposed an earlier version of the bill in 2019 testimony. It said the review would duplicate a National Academies study that was already funded, and that the death data the bill calls for would be incomplete and could give misleading results.",
+   "source_for_label": "Rep. Vern Buchanan, sponsor",
+   "source_for_url": "https://buchanan.house.gov/2025/2/buchanan-leads-legislation-to-strengthen-veterans-physical-and-mental-health",
+   "source_against_label": "Department of Veterans Affairs (2019 testimony on an earlier version)",
+   "source_against_url": "https://docs.house.gov/meetings/VR/VR03/20190430/109385/HHRG-116-VR03-Wstate-FranklinK-20190430.pdf"
+  },
+  "outcome": null,
+  "outcome_note": null,
+  "rename_slug": null,
+  "verified": [
+   {
+    "fact": "H.R. 136 introduced Jan 3, 2025 by Rep. Buchanan, 5 cosponsors, referred to the Health Subcommittee Feb 3, 2025, no further action.",
+    "source_url": "https://www.govinfo.gov/bulkdata/BILLSTATUS/119/hr/BILLSTATUS-119hr136.xml",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Bill text: VA must seek an agreement with the National Academies to review deaths of covered veterans who died by suicide in the prior five years; elements include totals for violent and accidental deaths and prescribed medications; 'covered veteran' means one who received VA care in the five years before death.",
+    "source_url": "https://www.govinfo.gov/content/pkg/BILLS-119hr136ih/html/BILLS-119hr136ih.htm",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "VA testimony of Apr 30, 2019 on H.R. 100, the 2019 version: 'VA does not support this proposed legislation. This bill would be redundant because of the current work occurring with NASEM', and the required data 'would likely provide misleading results'.",
+    "source_url": "https://docs.house.gov/meetings/VR/VR03/20190430/109385/HHRG-116-VR03-Wstate-FranklinK-20190430.pdf",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Buchanan release loads and describes H.R. 136.",
+    "source_url": "https://buchanan.house.gov/2025/2/buchanan-leads-legislation-to-strengthen-veterans-physical-and-mental-health",
+    "how": "fetched and read on 2026-12-02"
+   }
+  ],
+  "unverified": [
+   "The VA has not stated a position on the 2025 bill that I could find; Task and Purpose reported in February 2025 that VA declined to comment. The against text is dated to 2019 for that reason.",
+   "The Buchanan release describes the bill but gives little argument for it; the 'for' text reflects the bill's stated purpose and the Task and Purpose report."
+  ],
+  "notes": "The old opposing case cited a GAO report that does not make the argument. The VA's 2019 testimony is a real, on-the-record objection to the same proposal. The old headline said 'every veteran suicide and overdose death'; the bill covers veterans the VA treated, and does not use the word overdose. If a seven-year-old objection is too thin, this is a retire candidate."
+ },
+ {
+  "slug": "veterans-pfas-va-care",
+  "action": "update",
+  "set": {
+   "headline": "Should Veterans and Families Exposed to \"Forever Chemicals\" (PFAS) on Military Bases Get VA Health Care?",
+   "description": "The VET PFAS Act (H.R. 3639) would make veterans who served at military bases with PFAS contamination eligible for VA health care for listed conditions, including kidney cancer, testicular cancer and thyroid disease. It would cover family members who lived on those bases, and would presume those conditions are service-connected for disability benefits. It was introduced in May 2025 with cosponsors from both parties and has not had a committee vote. Supporters cite toxic-exposure fairness. No organized opposition has emerged, and Congress's budget office has not estimated the cost. Where do you land?",
+   "case_for": "Sponsors say veterans and families exposed to PFAS on bases should get care without having to prove on their own that the exposure caused their illness.",
+   "case_against": "We found no organization on record opposing this bill. The open questions are cost, which has not been estimated, and evidence: the VA said in December 2025 that it is still reviewing the research on PFAS and kidney cancer.",
+   "source_for_label": "Task & Purpose (news report on the bill)",
+   "source_for_url": "https://taskandpurpose.com/military-life/forever-chemicals-pfas-exposure-bill/",
+   "source_against_label": "Department of Veterans Affairs (notice on its PFAS review)",
+   "source_against_url": "https://www.govinfo.gov/content/pkg/FR-2025-12-18/html/2025-23311.htm"
+  },
+  "outcome": null,
+  "outcome_note": null,
+  "rename_slug": null,
+  "verified": [
+   {
+    "fact": "H.R. 3639 introduced May 29, 2025 by Rep. Lawler, 31 cosponsors (29 D, 2 R), referred to the Health Subcommittee June 6, 2025, no further action; the status file lists no CBO cost estimate.",
+    "source_url": "https://www.govinfo.gov/bulkdata/BILLSTATUS/119/hr/BILLSTATUS-119hr3639.xml",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Bill text: VA hospital care and medical services for veterans who served at covered installations, for listed conditions (high cholesterol, ulcerative colitis, thyroid disease, testicular cancer, kidney cancer, pregnancy-induced hypertension); family members including those in utero; new 38 U.S.C. 1116C presumption of service connection.",
+    "source_url": "https://www.govinfo.gov/content/pkg/BILLS-119hr3639ih/html/BILLS-119hr3639ih.htm",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "VA Federal Register notice of Dec 18, 2025 responds to comments on its plan to assess the scientific literature on PFAS exposure and kidney cancer.",
+    "source_url": "https://www.govinfo.gov/content/pkg/FR-2025-12-18/html/2025-23311.htm",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Task and Purpose article (June 4, 2025) describes the bill and reports no opposition.",
+    "source_url": "https://taskandpurpose.com/military-life/forever-chemicals-pfas-exposure-bill/",
+    "how": "fetched and read on 2026-12-02"
+   }
+  ],
+  "unverified": [
+   "I found no opponent and no VA position on this bill. The VA notice is about its own research, not the bill; the against text says only what the notice says.",
+   "The VFW link on the page is a general legislative page; I found no VFW statement on this bill to replace it, so the 'for' source is a news report."
+  ],
+  "notes": "RETIRE CANDIDATE, same reason as the Taiwan page: the old opposing case was invented and attributed to CBO, which has not scored the bill and does not argue against bills. The patch says so plainly. The two sources are not a parallel pair (a news report and an agency notice) because no real pair exists. The old headline said 'guaranteed' and left out families and the disability presumption."
+ }
+]

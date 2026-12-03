@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { updateSession } from '@/lib/supabase/middleware';
+import { retiredSlugHit } from '@/lib/campaign-slug-redirects';
 import { isGatedPath, isUsRequest, isMonitoringProbe, GEO_BLOCKED_BODY } from '@/lib/geo-gate';
 
 /**
@@ -113,11 +114,50 @@ async function resolveCustomDomain(host: string): Promise<string | null> {
   return slug;
 }
 
+const slugExistsCache = new Map<string, { exists: boolean; expires: number }>();
+
+/** Whether a campaign row with this slug exists. A miss is remembered briefly so the rename is noticed soon. */
+async function campaignSlugExists(slug: string): Promise<boolean> {
+  const cached = slugExistsCache.get(slug);
+  if (cached && cached.expires > Date.now()) return cached.exists;
+  let exists = false;
+  try {
+    const base = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const key = process.env.SUPABASE_SECRET_KEY;
+    if (base && key) {
+      const res = await fetch(
+        `${base}/rest/v1/campaigns?slug=eq.${encodeURIComponent(slug)}&select=id&limit=1`,
+        { headers: { apikey: key, Authorization: `Bearer ${key}` } }
+      );
+      if (res.ok) {
+        const rows = (await res.json()) as unknown[];
+        exists = Array.isArray(rows) && rows.length > 0;
+      } else {
+        // Unknown. Serve the old slug and do not cache the failure.
+        return false;
+      }
+    }
+  } catch {
+    return false;
+  }
+  slugExistsCache.set(slug, { exists, expires: Date.now() + (exists ? 10 * 60 * 1000 : 30 * 1000) });
+  return exists;
+}
+
 export async function middleware(request: NextRequest) {
   // Skip session refresh for auth callback — the route handler
   // needs the PKCE code verifier cookie untouched.
   if (request.nextUrl.pathname === '/auth/callback') {
     return applySecurityHeaders(NextResponse.next(), request.nextUrl.pathname);
+  }
+
+  // A renamed campaign: send the old address to the new one, but only once
+  // the new slug exists. Before the database rename the old slug is served.
+  const hit = retiredSlugHit(request.nextUrl.pathname);
+  if (hit && (await campaignSlugExists(hit.newSlug))) {
+    const url = request.nextUrl.clone();
+    url.pathname = hit.destinationPath;
+    return applySecurityHeaders(NextResponse.redirect(url, 308), request.nextUrl.pathname);
   }
 
   // Acting costs money and ends at a congressional office, so it is gated to

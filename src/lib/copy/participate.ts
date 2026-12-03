@@ -131,8 +131,12 @@ const en = {
   closedBodyActions: 'It is no longer collecting messages.',
   closedBodyStories: 'It is no longer collecting stories.',
   closedOutcomeHeading: 'How it ended',
-  closedOutcome: (outcome: string): string =>
-    outcome === 'passed' ? 'The legislation passed.'
+  closedDecidedHeading: 'This question has been decided.',
+  closedBothSides: 'The two sides',
+  closedOutcome: (outcome: string, ballot = false): string =>
+    ballot && outcome === 'passed' ? 'Voters approved the measure.'
+      : ballot && outcome === 'failed' ? 'Voters rejected the measure.'
+      : outcome === 'passed' ? 'The legislation passed.'
       : outcome === 'failed' ? 'The legislation failed.'
       : outcome === 'died_committee' ? 'The legislation died in committee.'
       : outcome === 'vetoed' ? 'The legislation was vetoed.'
@@ -255,8 +259,12 @@ const es: ParticipateCopy = {
   closedBodyActions: 'Ya no está recibiendo mensajes.',
   closedBodyStories: 'Ya no está recibiendo historias.',
   closedOutcomeHeading: 'Cómo terminó',
-  closedOutcome: (outcome: string): string =>
-    outcome === 'passed' ? 'La legislación fue aprobada.'
+  closedDecidedHeading: 'Esta pregunta ya se decidió.',
+  closedBothSides: 'Los dos lados',
+  closedOutcome: (outcome: string, ballot = false): string =>
+    ballot && outcome === 'passed' ? 'Los votantes aprobaron la medida.'
+      : ballot && outcome === 'failed' ? 'Los votantes rechazaron la medida.'
+      : outcome === 'passed' ? 'La legislación fue aprobada.'
       : outcome === 'failed' ? 'La legislación no fue aprobada.'
       : outcome === 'died_committee' ? 'La legislación se quedó en el comité.'
       : outcome === 'vetoed' ? 'La legislación fue vetada.'

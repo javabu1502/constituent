@@ -2,18 +2,20 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { createAdminClient } from '@/lib/supabase';
 import { CampaignFilters } from '@/components/campaign/CampaignFilters';
+import { JsonLd } from '@/components/seo/JsonLd';
+import { buildIssuesItemList } from '@/lib/weigh-in-seo';
 
 export const metadata: Metadata = {
   title: 'Weigh In | My Democracy',
   description:
-    'The questions being decided in Washington and the states right now. Read both sides, pick your position, and send it to the people who represent you.',
+    'Questions in front of Congress and your state. Read both sides and tell your officials where you stand.',
   alternates: {
     canonical: 'https://www.mydemocracy.app/issues',
   },
   openGraph: {
     title: 'Weigh In | My Democracy',
     description:
-      'The questions being decided in Washington and the states right now. Read both sides, pick your position, and send it to the people who represent you.',
+      'Questions in front of Congress and your state. Read both sides and tell your officials where you stand.',
   },
 };
 
@@ -47,11 +49,14 @@ export default async function IssuesPage() {
 
   return (
     <div className="max-w-5xl mx-auto px-4 py-8">
+      {issues && issues.length > 0 && (
+        <JsonLd data={buildIssuesItemList(issues as { slug: string; headline: string }[])} />
+      )}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
         <div>
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Weigh In</h1>
           <p className="text-gray-600 dark:text-gray-400 mt-1">
-            The questions being decided in Washington and the states right now. Read both sides, pick your position,
+            The questions being decided in Washington and the states. Read both sides, pick your position,
             and send it to the people who represent you. My Democracy does not take a side.
           </p>
           {totalActions > 0 && (

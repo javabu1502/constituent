@@ -6,6 +6,7 @@ import { verifyTurnstile } from '@/lib/turnstile';
 import { captchaStrictFor } from '@/lib/campaign-captcha';
 import { enforceDailyQuota, resolveUsageIdentity } from '@/lib/usage-quota';
 import { createAdminClient } from '@/lib/supabase';
+import { campaignSlugCandidates } from '@/lib/campaign-slug-redirects';
 
 /**
  * POST /api/chat/campaign-interview
@@ -68,7 +69,7 @@ export async function POST(request: Request) {
   const { data: campaign } = await admin
     .from('campaigns')
     .select('headline, description, is_official, direction, language, campaign_type, approval_status, bill_ref, stage_goal')
-    .eq('slug', campaignSlug)
+    .in('slug', campaignSlugCandidates(campaignSlug))
     .eq('approval_status', 'approved')
     .neq('campaign_type', 'storytelling')
     .single();
