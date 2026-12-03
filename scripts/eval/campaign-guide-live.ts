@@ -51,6 +51,20 @@ const CAMPAIGNS: Record<string, Record<string, unknown>> = {
     ask: 'Vote yes on AB 156',
     message_template: '- Students who eat breakfast pay better attention and miss less school.\n- Free breakfast for everyone removes the stigma of being singled out.\n- Schools already serve meals, so the program uses what is in place.',
   },
+  'eval-ab1': {
+    ...BASE,
+    slug: 'eval-ab1',
+    language: 'en',
+    headline: 'AB1',
+    description: 'Support AB1 so the Department of Corrections can replace its worn out vehicles.',
+    issue_subtopic: null,
+    issue_area: 'public safety',
+    bill_ref: 'AB1',
+    bill_title: 'Revises provisions relating to certain vehicles used by the Department of Corrections. (BDR 43-156)',
+    ask: 'Ask your legislator to cosponsor AB1',
+    stage_goal: 'cosponsor',
+    message_template: null,
+  },
   'eval-ab-156-es': {
     ...BASE,
     slug: 'eval-ab-156-es',
@@ -91,6 +105,14 @@ stub('../../src/lib/usage-quota', {
   enforceDailyQuota: async () => ({ allowed: true }),
 });
 stub('next/cache', { unstable_cache: (fn: unknown) => fn });
+// A persona with EVAL_NULL_TOPIC=1 has no topic phrase: the topic call is skipped.
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const realTopic = require('../../src/lib/campaign-topic');
+stub('../../src/lib/campaign-topic', {
+  ...realTopic,
+  getCampaignTopicWithParent: (c: unknown, parent: unknown, get?: unknown) =>
+    process.env.EVAL_NULL_TOPIC === '1' ? Promise.resolve(null) : realTopic.getCampaignTopicWithParent(c, parent, get),
+});
 
 // --- personas ---------------------------------------------------------------
 interface Persona {
@@ -102,8 +124,13 @@ interface Persona {
   /** Literal reply to the first follow-up, instead of the model. */
   secondLiteral?: string;
   letter?: boolean;
+  /** The supporter's lines in order, used literally for every turn. */
+  lines?: string[];
+  nullTopic?: boolean;
 }
 const PERSONAS: Persona[] = [
+  { id: 'owner-ab1', slug: 'eval-ab1', first: 'I think we should pass this bill', brief: 'Unused.', nullTopic: true,
+    lines: ['I think we should pass this bill', 'my father works at the department of corrections.', 'they need new vehicles to be safe', 'the vans they use break down a lot', 'he drives inmates to court and medical visits', 'he would feel safer and so would the people he transports'] },
   { id: '1-hungry-child', slug: 'eval-ab-156', first: 'I was a child that was hungry', letter: true,
     brief: 'You are an adult who went hungry as a child in Nevada. You answer in short, honest, plain answers of 5 to 15 words. You never volunteer more than what is asked. You do not name a relative unless asked.' },
   { id: '2-teacher', slug: 'eval-ab-156', first: 'I teach third grade and some kids come in without eating.', letter: true,
@@ -152,15 +179,16 @@ async function main() {
 
   for (const p of PERSONAS.filter((x) => !only || x.id.includes(only))) {
     const c = CAMPAIGNS[p.slug];
-    const topic = await getCampaignTopic({ id: String(c.id), headline: String(c.headline), description: String(c.description), bill_title: String(c.bill_title), issue_area: String(c.issue_area), issue_subtopic: String(c.issue_subtopic), ask: String(c.ask), language: c.language as 'en' | 'es' });
+    process.env.EVAL_NULL_TOPIC = p.nullTopic ? '1' : '0';
+    const topic = p.nullTopic ? null : await getCampaignTopic({ id: String(c.id), headline: String(c.headline), description: String(c.description), bill_title: String(c.bill_title), issue_area: String(c.issue_area), issue_subtopic: String(c.issue_subtopic), ask: String(c.ask), language: c.language as 'en' | 'es' });
     const lang = c.language === 'es' ? 'es' : 'en';
     const messages: { role: 'user' | 'assistant'; content: string }[] = [
-      { role: 'assistant', content: participateCopy(lang).guideGreeting(topic) },
+      { role: 'assistant', content: participateCopy(lang).guideGreeting(topic, { openingQuestion: null, billRef: String(c.bill_ref) }) },
     ];
     console.log(`\n=== ${p.id} (topic: ${topic}) ===`);
     let guideQs = 0;
     for (let turn = 1; turn <= 6; turn++) {
-      const text = turn === 1 ? p.first : turn === 2 && p.secondLiteral ? p.secondLiteral : p.id.startsWith('4') ? 'just write it' : await persona(p.brief, messages);
+      const text = p.lines ? (p.lines[turn - 1] ?? 'that is all I have') : turn === 1 ? p.first : turn === 2 && p.secondLiteral ? p.secondLiteral : p.id.startsWith('4') ? 'just write it' : await persona(p.brief, messages);
       messages.push({ role: 'user', content: text });
       const res = await chat(new NextRequest('http://localhost/api/chat/campaign-interview', {
         method: 'POST', headers: hdr, body: JSON.stringify({ campaignSlug: p.slug, messages }),
@@ -174,7 +202,7 @@ async function main() {
       guideQs++;
     }
     let letter: unknown = null;
-    if (p.letter) {
+    if (p.letter && !p.nullTopic) {
       const own = messages.filter((m) => m.role === 'user').map((m) => m.content.trim());
       const r = await core(new NextRequest('http://localhost/api/generate-core-message', {
         method: 'POST', headers: hdr,

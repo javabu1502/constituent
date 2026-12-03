@@ -103,6 +103,6 @@ describe('interview prompt', () => {
     expect(p).toContain('"free school breakfast"');
   });
   it('is generic without one', () => {
-    expect(buildCampaignInterviewPrompt(ctx, null)).toContain('"h"');
+    expect(buildCampaignInterviewPrompt(ctx, null)).toContain('The policy, in the words the greeting used: this');
   });
 });

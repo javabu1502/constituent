@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation';
 import { createAdminClient } from '@/lib/supabase';
 import { CAMPAIGN_PAGE_COLUMNS } from '@/lib/campaign-columns';
 import { CampaignParticipate } from '@/components/campaign/CampaignParticipate';
-import { getCampaignTopic } from '@/lib/campaign-topic';
+import { getCampaignTopicWithParent, type ParentTopicInput } from '@/lib/campaign-topic';
 import { StorytellerFlow } from '@/components/campaign/StorytellerFlow';
 import { SignOnChoice } from '@/components/campaign/SignOnChoice';
 import { publicSignatories } from '@/lib/signon';
@@ -22,7 +22,8 @@ import { effectiveCoverage } from '@/lib/talking-points';
 import { US_STATES } from '@/lib/constants';
 import { countCampaignParticipants } from '@/lib/campaign-counts';
 import { isTopic } from '@/lib/campaign-actions';
-import { fetchOpenActions, kindLabel } from '@/lib/topic-open-actions';
+import { fetchOpenActions } from '@/lib/topic-open-actions';
+import { OpenActionsList } from '@/components/campaign/OpenActionsList';
 import { proofFigures, publicCampaignCounts } from '@/lib/public-counts';
 import type { Campaign } from '@/lib/types';
 import { JsonLd } from '@/components/seo/JsonLd';
@@ -149,7 +150,11 @@ export default async function CampaignPage({ params }: PageProps) {
   // A campaign that only holds actions: the page lists them, and every action
   // has its own page.
   const topicPage = isTopic(campaign.campaign_type) && !campaign.is_official;
-  const openActions = topicPage ? await fetchOpenActions(admin, campaign.id) : [];
+  // A top-level campaign that is not an official weigh-in lists its open
+  // actions: as the page itself for a campaign made of actions, and under its
+  // own participation card for any other. An action never lists actions.
+  const listsActions = !campaign.is_official && !campaign.parent_campaign_id && !isCampaignClosed(campaign.status);
+  const openActions = listsActions ? await fetchOpenActions(admin, campaign.id) : [];
 
   // Two different numbers, both true. `action_count` is officials engaged:
   // one person writing to three of them moves it by three. This is people,
@@ -189,14 +194,16 @@ export default async function CampaignPage({ params }: PageProps) {
   // broader action to people who can't act on this narrow stage (e.g. their
   // rep isn't on the targeted committee).
   let parentCampaign: { slug: string; headline: string } | null = null;
+  let parentTopicInput: ParentTopicInput | null = null;
   if (campaign.parent_campaign_id) {
     const { data: parentRow } = await admin
       .from('campaigns')
-      .select('slug, headline')
+      .select('id, slug, headline, description, bill_title, issue_area, issue_subtopic, ask, language')
       .eq('id', campaign.parent_campaign_id)
       .eq('approval_status', 'approved')
       .single();
-    parentCampaign = parentRow ?? null;
+    parentCampaign = parentRow ? { slug: parentRow.slug, headline: parentRow.headline } : null;
+    parentTopicInput = parentRow ?? null;
   }
 
   // What the campaign is about, in a few words, for the letter guide's first
@@ -204,7 +211,7 @@ export default async function CampaignPage({ params }: PageProps) {
   const topic =
     isStory || topicPage || (campaign.campaign_type === 'signon' && !campaign.message_template)
       ? null
-      : await getCampaignTopic({ ...campaign, parentHeadline: parentCampaign?.headline ?? null });
+      : await getCampaignTopicWithParent({ ...campaign, parentHeadline: parentCampaign?.headline ?? null }, parentTopicInput);
 
   // A campaign that stopped collecting still renders: the link has been
   // shared and people will keep arriving on it. The participate flow does
@@ -350,6 +357,14 @@ export default async function CampaignPage({ params }: PageProps) {
 
       {/* Campaign header */}
       <div className="mb-8">
+        {parentCampaign && (
+          <p className="mb-3 text-sm text-gray-600 dark:text-gray-400">
+            {pg.partOf}{' '}
+            <Link href={`/campaign/${parentCampaign.slug}`} className="font-medium text-purple-700 dark:text-purple-300 hover:underline">
+              {parentCampaign.headline}
+            </Link>
+          </p>
+        )}
         <div className="flex items-center gap-2 mb-3">
           {campaign.issue_area && (
             <span className="px-3 py-1 text-xs font-medium rounded-full bg-purple-100 text-purple-700 dark:bg-purple-900 dark:text-purple-300">
@@ -548,6 +563,11 @@ export default async function CampaignPage({ params }: PageProps) {
                     {pg.personHasShared(storytellers)}
                   </span>
                 </>
+              ) : isSignOn ? (
+                <span className="text-sm text-purple-600 dark:text-purple-400">
+                  <span className="text-lg font-bold text-purple-700 dark:text-purple-300">{signatureCount}</span>
+                  {` ${pg.signaturesWord(signatureCount)}`}
+                </span>
               ) : topicPage ? (
                 <span className="text-sm text-purple-600 dark:text-purple-400">
                   <span className="text-lg font-bold text-purple-700 dark:text-purple-300">{participantCount}</span>
@@ -568,7 +588,7 @@ export default async function CampaignPage({ params }: PageProps) {
           {/* Progress bar toward next milestone */}
           {(() => {
             // The line under the bar counts people, so the bar does too.
-            const count = figures.progress;
+            const count = isSignOn ? signatureCount : figures.progress;
             const milestones = [10, 25, 50, 100, 250, 500, 1000];
             const next = milestones.find(m => m > count) ?? milestones[milestones.length - 1];
             const pct = Math.min((count / next) * 100, 100);
@@ -578,7 +598,7 @@ export default async function CampaignPage({ params }: PageProps) {
                   <div className="h-2 rounded-full bg-purple-600 dark:bg-purple-400 transition-all" style={{ width: `${pct}%` }} />
                 </div>
                 <p className="text-xs text-purple-500 dark:text-purple-400 mt-1 text-right">
-                  {isStory ? pg.progressStories(count) : topicPage ? pg.progressPeople(count) : pg.progressLetters(count)}
+                  {isStory ? pg.progressStories(count) : isSignOn ? pg.progressSignatures(count) : topicPage ? pg.progressPeople(count) : pg.progressLetters(count)}
                 </p>
               </div>
             );
@@ -658,19 +678,7 @@ export default async function CampaignPage({ params }: PageProps) {
           {openActions.length === 0 ? (
             <p className="text-gray-600 dark:text-gray-300">{pg.actionsNone}</p>
           ) : (
-            <ul className="space-y-3">
-              {openActions.map((a) => (
-                <li key={a.slug}>
-                  <Link
-                    href={`/campaign/${a.slug}`}
-                    className="block rounded-xl border border-rule dark:border-gray-700 p-4 hover:border-purple-400 dark:hover:border-purple-500"
-                  >
-                    <span className="block text-base font-semibold text-gray-900 dark:text-white">{a.headline}</span>
-                    <span className="block text-sm text-gray-600 dark:text-gray-400 mt-0.5">{kindLabel(a.kind, pg)}</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
+            <OpenActionsList actions={openActions} copy={pg} />
           )}
         </section>
       ) : (
@@ -686,6 +694,14 @@ export default async function CampaignPage({ params }: PageProps) {
           <CampaignParticipate campaign={campaign} parentCampaign={parentCampaign} topic={topic} />
         )}
       </div>
+      )}
+
+      {/* The other ways to take part, under the campaign's own card. */}
+      {!topicPage && openActions.length > 0 && (
+        <section className="mt-8">
+          <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-3">{pg.otherWaysTitle}</h2>
+          <OpenActionsList actions={openActions} copy={pg} />
+        </section>
       )}
       </>
       )}

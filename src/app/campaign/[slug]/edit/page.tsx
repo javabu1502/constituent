@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { redirect, notFound } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase';
+import { openingQuestion } from '@/lib/opening-question';
 import { CampaignForm, type CampaignEditInitial } from '@/components/campaign/CampaignForm';
 
 export const metadata: Metadata = {
@@ -36,13 +37,20 @@ export default async function EditCampaignPage({
   }
   // A letter step carries structure (parent, goal, committee) that isn't
   // editable: recreate the step if it needs different targeting. A story
-  // action has none of that and is edited like any story campaign.
-  if (campaign.parent_campaign_id && campaign.campaign_type !== 'storytelling') {
+  // action or a sign-on action has none of that and is edited like any other
+  // campaign of its kind.
+  if (campaign.parent_campaign_id && campaign.campaign_type !== 'storytelling' && campaign.campaign_type !== 'signon') {
     redirect('/dashboard');
   }
 
   const initial: CampaignEditInitial = {
-    campaignType: campaign.campaign_type === 'storytelling' ? 'storytelling' : campaign.campaign_type === 'topic' ? 'topic' : 'advocacy',
+    campaignType:
+      campaign.campaign_type === 'storytelling' ? 'storytelling'
+      : campaign.campaign_type === 'signon' ? 'signon'
+      : campaign.campaign_type === 'topic' ? 'topic'
+      : 'advocacy',
+    letterBody: campaign.letter_body ?? '',
+    isChild: !!campaign.parent_campaign_id,
     language: campaign.language === 'es' ? 'es' : 'en',
     headline: campaign.headline ?? '',
     description: campaign.description ?? '',
@@ -60,7 +68,8 @@ export default async function EditCampaignPage({
     ).map((r) => ({ name: r.name ?? '', title: r.title ?? '', email: r.email ?? '' })),
     recipientsMode: (campaign.target_filter as { recipients_mode?: string } | null)?.recipients_mode === 'when_no_member' ? 'when_no_member' : 'always',
     talkingPointsCoverage: campaign.talking_points_coverage === 'fit' ? 'fit' : 'all',
-    storyPrompt: campaign.story_prompt ?? '',
+    storyPrompt: campaign.campaign_type === 'storytelling' ? campaign.story_prompt ?? '' : '',
+    openingQuestion: openingQuestion(campaign) ?? '',
     usageStatement: campaign.usage_statement ?? '',
     usageTags: campaign.usage_tags ?? [],
     resolvedBill: campaign.bill_ref

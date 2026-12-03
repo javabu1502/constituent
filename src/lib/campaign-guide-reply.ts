@@ -13,6 +13,7 @@ import {
   campaignGuideFallbackQuestion,
   campaignGuideFixedHandoff,
 } from './campaign-interview-prompt';
+import { campaignQuestionKind, type NextQuestion } from './campaign-guide-state';
 
 export const NO_HANDOFF_YET =
   'Your last reply was the hand-off sentence, which is not allowed yet. Reply with exactly one question instead, tied to what they just said, with no hand-off sentence.';
@@ -58,6 +59,29 @@ export function isNearRepeat(question: string, earlier: string[], subject: strin
   });
 }
 
+export const NO_TITLE =
+  'Your last reply contained an official bill title or a BDR number. Name the policy only by the phrase you were given, or leave it out when the question is about their own detail.';
+export const NO_WRONG_PIECE =
+  'Your last reply asked for the wrong thing. Ask only the piece named under THIS REPLY.';
+export const NO_COMPOUND =
+  'Your last reply asked two things or ran past one sentence. Ask exactly one question in one sentence.';
+export const NO_ABSTRACT =
+  'Your last reply was abstract. Ask for something concrete they could know: what they saw, what someone told them, how often, how long, what it costs, what is different now.';
+
+const ABSTRACT = /\b(what does (this|it|that) mean to you|why does (this|it) matter|matters? to you personally|make(s)? a difference|would (this|it|the bill) (help|benefit)|how (does|do) you feel)\b/i;
+
+/** True when the question repeats an earlier one: same piece and target, or a near-repeat in wording. */
+export function repeatsEarlierQuestion(question: string, earlier: string[], subject: string): boolean {
+  const kind = campaignQuestionKind(question);
+  if (kind) {
+    return earlier.some((e) => {
+      const k = campaignQuestionKind(e);
+      return !!k && k.piece === kind.piece && (kind.piece !== 'detail' || k.target === kind.target);
+    });
+  }
+  return isNearRepeat(question, earlier, subject);
+}
+
 export async function guardedGuideReply(opts: {
   /** Whether the hand-off sentence is allowed in this reply. */
   handoffAllowed: boolean;
@@ -65,22 +89,37 @@ export async function guardedGuideReply(opts: {
   language: 'en' | 'es';
   /** The guide's earlier questions, to catch a repeat. */
   earlier?: string[];
+  /** The piece the code says is due. When given, a reply that fails twice is replaced by a templated question for it. */
+  next?: NextQuestion | null;
+  /** The person's own turns, for the templated question's relation ("your father"). */
+  ownTurns?: string[];
+  /** Text a reply may not contain: the long bill title, the BDR number. */
+  forbidden?: RegExp[];
   /** Asks the model; the argument is an extra instruction for a retry. */
   call: (extra?: string) => Promise<string>;
 }): Promise<string> {
-  const { handoffAllowed, subject, language, call, earlier = [] } = opts;
+  const { handoffAllowed, subject, language, call, earlier = [], next, ownTurns = [], forbidden = [] } = opts;
   const problem = (raw: string): { text: string; fix: string | null } => {
     const stripped = stripFiller(raw.trim());
     if (stripped === null) return { text: raw.trim(), fix: NO_FILLER };
     if (CAMPAIGN_GUIDE_HANDOFF.test(stripped)) return { text: stripped, fix: handoffAllowed ? null : NO_HANDOFF_YET };
-    if (isNearRepeat(stripped, earlier, subject)) return { text: stripped, fix: NO_REPEAT };
+    if (forbidden.some((r) => r.test(stripped))) return { text: stripped, fix: NO_TITLE };
+    if (next !== undefined) {
+      if ((stripped.match(/\?/g) ?? []).length !== 1 || /[.!]\s+\S/.test(stripped.replace(/\b(Mr|Mrs|Dr|St)\./g, ''))) return { text: stripped, fix: NO_COMPOUND };
+      if (ABSTRACT.test(stripped)) return { text: stripped, fix: NO_ABSTRACT };
+      const kind = campaignQuestionKind(stripped);
+      if (next && kind && kind.piece !== next.piece) return { text: stripped, fix: NO_WRONG_PIECE };
+    }
+    if (repeatsEarlierQuestion(stripped, earlier, subject)) return { text: stripped, fix: NO_REPEAT };
     return { text: stripped, fix: null };
   };
   const first = problem(await call());
   if (!first.fix) return first.text;
   const second = problem(await call(first.fix));
   if (!second.fix) return second.text;
-  // Still wrong after one retry.
+  // Still wrong after one retry. With the due piece known, the server asks it itself.
+  if (next) return campaignGuideFallbackQuestion(subject, language, next, ownTurns);
+  if (next === null) return campaignGuideFixedHandoff(language);
   if (second.fix === NO_HANDOFF_YET) return campaignGuideFallbackQuestion(subject, language);
   if (second.fix === NO_REPEAT) return campaignGuideFixedHandoff(language);
   return stripFiller(second.text) ?? campaignGuideFallbackQuestion(subject, language);

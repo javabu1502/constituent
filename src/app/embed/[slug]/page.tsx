@@ -4,7 +4,8 @@ import { notFound } from 'next/navigation';
 import { createAdminClient } from '@/lib/supabase';
 import { CAMPAIGN_PAGE_COLUMNS } from '@/lib/campaign-columns';
 import { CampaignParticipate } from '@/components/campaign/CampaignParticipate';
-import { getCampaignTopic } from '@/lib/campaign-topic';
+import { getCampaignTopicWithParent, type ParentTopicInput } from '@/lib/campaign-topic';
+import { SignOnChoice } from '@/components/campaign/SignOnChoice';
 import { StorytellerFlow } from '@/components/campaign/StorytellerFlow';
 import { EmbedAttribution } from '@/components/embed/EmbedAttribution';
 import { EmbedAutoHeight } from '@/components/embed/EmbedAutoHeight';
@@ -54,19 +55,22 @@ export default async function CampaignEmbedPage({ params }: PageProps) {
   // The organisation's branding as it is now, not as it was at creation.
   const campaign = (await withCurrentBranding(admin, data as Campaign)) as Campaign;
   const isStory = campaign.campaign_type === 'storytelling';
+  const isSignOn = campaign.campaign_type === 'signon';
   // A campaign made of actions shows the list of them; each opens in a new tab.
   const topicEmbed = isTopic(campaign.campaign_type) && !campaign.is_official;
   const openActions = topicEmbed ? await fetchOpenActions(admin, campaign.id) : [];
 
   let parentCampaign: { slug: string; headline: string } | null = null;
+  let parentTopicInput: ParentTopicInput | null = null;
   if (campaign.parent_campaign_id) {
     const { data: parentRow } = await admin
       .from('campaigns')
-      .select('slug, headline')
+      .select('id, slug, headline, description, bill_title, issue_area, issue_subtopic, ask, language')
       .eq('id', campaign.parent_campaign_id)
       .eq('approval_status', 'approved')
       .single();
-    parentCampaign = parentRow ?? null;
+    parentCampaign = parentRow ? { slug: parentRow.slug, headline: parentRow.headline } : null;
+    parentTopicInput = parentRow ?? null;
   }
 
   // What the campaign is about, in a few words, for the letter guide's first
@@ -74,7 +78,7 @@ export default async function CampaignEmbedPage({ params }: PageProps) {
   const topic =
     isStory || topicEmbed || (campaign.campaign_type === 'signon' && !campaign.message_template)
       ? null
-      : await getCampaignTopic({ ...campaign, parentHeadline: parentCampaign?.headline ?? null });
+      : await getCampaignTopicWithParent({ ...campaign, parentHeadline: parentCampaign?.headline ?? null }, parentTopicInput);
 
   // The embed filtered on approval_status and never on status, so a closed
   // campaign kept rendering a form whose submit failed with a generic error
@@ -130,7 +134,7 @@ export default async function CampaignEmbedPage({ params }: PageProps) {
     campaign.bill_number = null;
   }
 
-  const count = topicEmbed ? 0 : isStory ? campaign.story_count : campaign.action_count;
+  const count = topicEmbed || isSignOn ? 0 : isStory ? campaign.story_count : campaign.action_count;
   const pg = campaignPageCopy(campaign.language);
 
   return (
@@ -208,6 +212,18 @@ export default async function CampaignEmbedPage({ params }: PageProps) {
               </>
             ) : isStory ? (
               <StorytellerFlow campaign={campaign} />
+            ) : isSignOn ? (
+              <>
+                {campaign.letter_body && (
+                  <div className="mb-4 pb-4 border-b border-rule dark:border-gray-700">
+                    <h2 className="text-base font-semibold text-gray-900 dark:text-white mb-2">{pg.readTheLetter}</h2>
+                    <div className="whitespace-pre-wrap text-sm text-gray-700 dark:text-gray-300 leading-relaxed">
+                      {campaign.letter_body}
+                    </div>
+                  </div>
+                )}
+                <SignOnChoice campaign={campaign} parentCampaign={parentCampaign} topic={topic} />
+              </>
             ) : (
               <CampaignParticipate campaign={campaign} parentCampaign={parentCampaign} topic={topic} />
             )}

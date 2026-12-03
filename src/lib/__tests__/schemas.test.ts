@@ -4,6 +4,7 @@ import {
   chatRequestSchema,
   trackSendSchema,
   createCampaignSchema,
+  updateCampaignSchema,
   generateCommentSchema,
   profileUpdateSchema,
   parseBody,
@@ -411,5 +412,61 @@ describe('parseBody', () => {
       expect(typeof result.error).toBe('string');
       expect(result.error.length).toBeGreaterThan(0);
     }
+  });
+});
+
+describe('createCampaignSchema: a sign-on letter', () => {
+  const letter = 'Dear Chair Smith, we ask you to fund child care this session.';
+  const base = {
+    campaign_type: 'signon' as const,
+    headline: 'Sign our letter on child care',
+    description: 'Add your name to a letter asking for child care funding.',
+    issue_area: '',
+  };
+
+  it('takes a letter and nothing else about officials', () => {
+    const result = createCampaignSchema.safeParse({ ...base, letter_body: letter });
+    expect(result.success).toBe(true);
+  });
+
+  it('needs the letter, in plain words', () => {
+    const result = createCampaignSchema.safeParse(base);
+    expect(result.success).toBe(false);
+    if (!result.success) expect(result.error.issues.map((i) => i.message)).toContain('Write the letter people will sign');
+  });
+
+  it('rejects a letter that is only a few characters', () => {
+    expect(createCampaignSchema.safeParse({ ...base, letter_body: 'Hi' }).success).toBe(false);
+  });
+
+  it('trims the letter and caps its length', () => {
+    const ok = createCampaignSchema.safeParse({ ...base, letter_body: `  ${letter}  ` });
+    expect(ok.success && ok.data.letter_body).toBe(letter);
+    expect(createCampaignSchema.safeParse({ ...base, letter_body: 'x'.repeat(8001) }).success).toBe(false);
+  });
+
+  it('is accepted as an action under a campaign, with no level or position', () => {
+    const result = createCampaignSchema.safeParse({
+      ...base, letter_body: letter, parent_campaign_id: '4c3f0f9e-58a5-4f5e-9f2e-0d5cbe6f7a11',
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it('does not ask a letter action for a letter', () => {
+    const result = createCampaignSchema.safeParse({
+      campaign_type: 'advocacy', headline: 'Save Our Parks', description: 'A campaign to protect local parks.',
+      issue_area: 'Environment', target_level: 'federal', direction: 'support',
+    });
+    expect(result.success).toBe(true);
+  });
+});
+
+describe('updateCampaignSchema: the letter', () => {
+  it('takes a rewritten letter', () => {
+    expect(updateCampaignSchema.safeParse({ letter_body: 'Dear Chair Smith, please fund child care.' }).success).toBe(true);
+  });
+  it('never takes an empty one', () => {
+    expect(updateCampaignSchema.safeParse({ letter_body: '' }).success).toBe(false);
+    expect(updateCampaignSchema.safeParse({ letter_body: null }).success).toBe(false);
   });
 });

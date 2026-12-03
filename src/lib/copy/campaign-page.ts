@@ -27,6 +27,8 @@ const en = {
   lettersWord: (n: number): string => (n === 1 ? 'letter to an official' : 'letters to officials'),
   progressStories: (n: number) => `${n} ${n === 1 ? 'person has' : 'people have'} shared their story so far`,
   progressLetters: (n: number) => `${n} ${n === 1 ? 'person has' : 'people have'} written so far`,
+  signaturesWord: (n: number): string => (n === 1 ? 'signature' : 'signatures'),
+  progressSignatures: (n: number) => `${n} ${n === 1 ? 'person has' : 'people have'} signed so far`,
   progressPeople: (n: number) => `${n} ${n === 1 ? 'person has' : 'people have'} taken part so far`,
   readTheLetter: 'Read the letter',
   signedCount: (n: number) => `${n} ${n === 1 ? 'person has' : 'people have'} signed.`,
@@ -39,6 +41,8 @@ const en = {
 
   // A campaign made of actions: the list of things a visitor can do
   actionsTitle: 'Ways to take part',
+  otherWaysTitle: 'Other ways to take part',
+  partOf: 'Part of',
   actionsNone: 'There is nothing to do here yet. Check back soon.',
   kindLetter: 'Write to your officials',
   kindStory: 'Share your story',
@@ -153,6 +157,8 @@ const es: CampaignPageCopy = {
   lettersWord: (n) => (n === 1 ? 'carta a un funcionario' : 'cartas a funcionarios'),
   progressStories: (n) => `${n} ${n === 1 ? 'persona ha compartido' : 'personas han compartido'} su historia hasta ahora`,
   progressLetters: (n) => `${n} ${n === 1 ? 'persona ha escrito' : 'personas han escrito'} hasta ahora`,
+  signaturesWord: (n) => (n === 1 ? 'firma' : 'firmas'),
+  progressSignatures: (n) => `${n} ${n === 1 ? 'persona ha firmado' : 'personas han firmado'} hasta ahora`,
   progressPeople: (n) => `${n} ${n === 1 ? 'persona ha participado' : 'personas han participado'} hasta ahora`,
   readTheLetter: 'Lea la carta',
   signedCount: (n) => `${n} ${n === 1 ? 'persona ha firmado' : 'personas han firmado'}.`,
@@ -164,6 +170,8 @@ const es: CampaignPageCopy = {
   embedPowered: 'Con tecnología de My Democracy',
 
   actionsTitle: 'Formas de participar',
+  otherWaysTitle: 'Otras formas de participar',
+  partOf: 'Parte de',
   actionsNone: 'Todavía no hay nada que hacer aquí. Vuelva pronto.',
   kindLetter: 'Escriba a sus funcionarios',
   kindStory: 'Comparta su historia',
