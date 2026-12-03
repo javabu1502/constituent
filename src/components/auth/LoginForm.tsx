@@ -4,12 +4,14 @@ import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { GoogleSignInButton } from '@/components/auth/GoogleSignInButton';
 import { EmailCodeForm } from '@/components/auth/EmailCodeForm';
+import { parseEmailParam, safeRedirectPath } from '@/lib/return-link';
 
 export function LoginForm() {
   const searchParams = useSearchParams();
-  const rawRedirect = searchParams.get('redirectTo') || '/dashboard';
-  // Prevent open redirect — only allow relative paths
-  const redirectTo = rawRedirect.startsWith('/') && !rawRedirect.startsWith('//') ? rawRedirect : '/dashboard';
+  // Prevent open redirect: only same-site relative paths.
+  const redirectTo = safeRedirectPath(searchParams.get('redirectTo'));
+  // Fills the email box only. It never sends a code on its own.
+  const initialEmail = parseEmailParam(searchParams.get('email')) ?? '';
 
   return (
     <div className="space-y-4">
@@ -24,7 +26,7 @@ export function LoginForm() {
         </div>
       </div>
 
-      <EmailCodeForm mode="signin" redirectTo={redirectTo} />
+      <EmailCodeForm mode="signin" redirectTo={redirectTo} initialEmail={initialEmail} />
 
       <p className="text-center text-sm text-gray-600 dark:text-gray-400">
         New here? Entering your email signs you up too.{' '}

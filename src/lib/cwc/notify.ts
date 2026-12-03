@@ -13,6 +13,7 @@
  * not change the outcome it reports on.
  */
 import { sendAdminNotification, sendConstituentEmail } from '@/lib/resend';
+import { parseEmailParam, signInHref } from '@/lib/return-link';
 
 export type DeliveryChannel = 'cwc' | 'webform';
 
@@ -146,11 +147,18 @@ export async function notifyAdminAlert(subject: string, html: string): Promise<v
   await sendAdmin(subject, html);
 }
 
+/** Closing line that points the writer back to their letters. Empty without a usable address. */
+export function signInLine(email: string | null | undefined): string {
+  const clean = parseEmailParam(email);
+  if (!clean) return '';
+  return `\n<p>To see your letters, <a href="${escapeHtml(signInHref(clean, siteUrl()))}">sign in</a> with this email address.</p>`;
+}
+
 /** Plain copy for the constituent, per outcome. Exported for tests. */
 export function constituentEmailCopy(ref: DeliveryRef, outcome: ConstituentOutcome): { subject: string; html: string } {
   const official = escapeHtml(ref.officialName?.trim() || 'your official');
   const site = siteUrl();
-  const footer = `<p>Reply to this email if you have a question.</p>`;
+  const footer = `<p>Reply to this email if you have a question.</p>${signInLine(ref.constituentEmail)}`;
   switch (outcome) {
     case 'held': {
       // A message held because Congress does not decide the matter is not
