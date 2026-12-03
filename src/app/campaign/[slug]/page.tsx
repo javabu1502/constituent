@@ -20,6 +20,7 @@ import { participateCopy } from '@/lib/copy/participate';
 import { campaignPageCopy } from '@/lib/copy/campaign-page';
 import { US_STATES } from '@/lib/constants';
 import { countCampaignParticipants } from '@/lib/campaign-counts';
+import { publicCampaignCounts } from '@/lib/public-counts';
 import type { Campaign } from '@/lib/types';
 import { JsonLd } from '@/components/seo/JsonLd';
 import {
@@ -149,7 +150,16 @@ export default async function CampaignPage({ params }: PageProps) {
   // 2026-11-12 the Seneca Hills page said "19 actions taken" for three
   // members of the public.
   const isSignOn = campaign.campaign_type === 'signon';
-  const participantCount = isStory || isSignOn ? 0 : await countCampaignParticipants(admin, campaign.id);
+  // The numbers come from the same counts as the campaign hub, across the
+  // campaign and its actions. Official weigh-ins keep what they showed before.
+  const shared = campaign.is_official ? null : await publicCampaignCounts(campaign.id);
+  const participantCount = shared
+    ? shared.participants
+    : isStory || isSignOn
+      ? 0
+      : await countCampaignParticipants(admin, campaign.id);
+  const lettersCount = shared ? shared.messages : campaign.action_count;
+  const storiesCount = shared ? shared.stories : campaign.story_count;
 
   // A sign-on letter counts signatures, and shows only the names whose owners
   // asked for that. The address every signer gives is evidence for the office,
@@ -509,7 +519,7 @@ export default async function CampaignPage({ params }: PageProps) {
         )}
         {/* Social proof bar. A small count works against the campaign, so
             nothing is shown until it reaches the first milestone. */}
-        {closed ? null : (isStory ? campaign.story_count : isSignOn ? signatureCount : campaign.action_count) < SOCIAL_PROOF_MIN ? (
+        {closed ? null : (isStory ? storiesCount : isSignOn ? signatureCount : lettersCount) < SOCIAL_PROOF_MIN ? (
           <div className="mt-4 flex justify-end">
             <CopyLinkButton slug={campaign.slug} lang={campaign.language} />
           </div>
@@ -523,10 +533,10 @@ export default async function CampaignPage({ params }: PageProps) {
               {isStory ? (
                 <>
                   <span className="text-lg font-bold text-purple-700 dark:text-purple-300">
-                    {campaign.story_count}
+                    {storiesCount}
                   </span>
                   <span className="text-sm text-purple-600 dark:text-purple-400">
-                    {pg.personHasShared(campaign.story_count)}
+                    {pg.personHasShared(storiesCount)}
                   </span>
                 </>
               ) : (
@@ -534,8 +544,8 @@ export default async function CampaignPage({ params }: PageProps) {
                   <span className="text-lg font-bold text-purple-700 dark:text-purple-300">{participantCount}</span>
                   {` ${pg.peopleWord(participantCount)}`}
                   <span className="mx-1.5 text-purple-400">·</span>
-                  <span className="text-lg font-bold text-purple-700 dark:text-purple-300">{campaign.action_count}</span>
-                  {` ${pg.lettersWord(campaign.action_count)}`}
+                  <span className="text-lg font-bold text-purple-700 dark:text-purple-300">{lettersCount}</span>
+                  {` ${pg.lettersWord(lettersCount)}`}
                 </span>
               )}
             </div>
@@ -543,7 +553,7 @@ export default async function CampaignPage({ params }: PageProps) {
           </div>
           {/* Progress bar toward next milestone */}
           {(() => {
-            const count = isStory ? campaign.story_count : campaign.action_count;
+            const count = isStory ? storiesCount : lettersCount;
             const milestones = [10, 25, 50, 100, 250, 500, 1000];
             const next = milestones.find(m => m > count) ?? milestones[milestones.length - 1];
             const pct = Math.min((count / next) * 100, 100);

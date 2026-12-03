@@ -56,7 +56,7 @@ export async function CampaignStages({
     if (!parent) return null;
     return (
       <div className="mb-6 p-4 rounded-xl border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-900/20 text-sm text-blue-800 dark:text-blue-300">
-        {campaign.campaign_type === 'storytelling' ? 'This is an action in' : 'This is a step in'}{' '}
+        This is an action in{' '}
         <Link href={`/campaign/${parent.slug}/analytics`} className="font-semibold underline hover:no-underline">
           {parent.headline}
         </Link>
@@ -98,13 +98,23 @@ export async function CampaignStages({
       : { people: null, count: null };
   });
 
+  // The campaign's own flow is its first action: same link as the campaign,
+  // its own rows only, so the rows add up to the header totals.
+  const ownKind = actionKind(campaign.campaign_type);
+  const ownCounts = index?.own(campaign.id);
+  const ownRow = {
+    kind: ownKind,
+    people: ownCounts ? ownCounts.participants : null,
+    count: ownCounts ? actionCountLine(ownKind, ownCounts) : null,
+  };
+
   const ordered = stages
     .map((s, i) => ({ ...s, ...counts[i] }))
     .sort((a, b) => stageOrder(a.stage_goal) - stageOrder(b.stage_goal) || a.created_at.localeCompare(b.created_at));
 
   // Official weigh-ins and demos never take actions. The API refuses a child
   // under an official weigh-in as well.
-  const canAdd = !isDemo && !campaign.is_official;
+  const canAdd = !isDemo && !campaign.is_official && ownKind === 'letter';
   const parentQuery = `parent=${campaign.id}&parent_slug=${campaign.slug}&parent_name=${encodeURIComponent(campaign.headline)}`;
   const letterHref = `/campaign/create?type=advocacy&${parentQuery}&target=${campaign.target_level ?? 'federal'}${
     campaign.bill_level === 'state' && campaign.bill_state ? `&state=${campaign.bill_state}` : ''
@@ -115,7 +125,8 @@ export async function CampaignStages({
     <div className="mb-8 rounded-xl border border-rule dark:border-gray-700 bg-surface dark:bg-gray-800 p-5">
       <h2 className="text-base font-semibold text-gray-900 dark:text-white mb-1">Actions</h2>
       <p className="text-xs text-gray-500 dark:text-gray-400 mb-4">
-        An action is one way to take part in this campaign, and each has its own link. Add a letter step each time the bill moves, or add a story collection.
+        An action is one way to take part in this campaign, and each has its own link.
+        {canAdd ? ' Add a letter step each time the bill moves, or add a story collection.' : ''}
       </p>
       {canAdd && (
         <details className="mb-4">
@@ -144,10 +155,26 @@ export async function CampaignStages({
           </div>
         </details>
       )}
-      {ordered.length === 0 ? (
-        <p className="text-sm text-gray-500 dark:text-gray-400">No actions yet.</p>
-      ) : (
-        <ul className="divide-y divide-gray-100 dark:divide-gray-700">
+      <ul className="divide-y divide-gray-100 dark:divide-gray-700">
+          <li className="py-3 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+            <div className="min-w-0">
+              <Link href={`/campaign/${campaign.slug}`} className="text-sm font-medium text-gray-900 dark:text-white hover:underline">
+                {campaign.headline}
+              </Link>
+              <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">{ACTION_KIND_LABELS[ownRow.kind]} · this campaign&apos;s own link</p>
+            </div>
+            <div className="sm:shrink-0 sm:text-right text-xs text-gray-500 dark:text-gray-400">
+              {ownRow.people === null || ownRow.count === null ? (
+                <span>Counts unavailable</span>
+              ) : (
+                <>
+                  <span className="font-semibold text-gray-900 dark:text-white">{ownRow.people.toLocaleString()}</span> {ownRow.people === 1 ? 'person' : 'people'} took part
+                  <span className="mx-1">·</span>
+                  <span className="font-semibold text-gray-900 dark:text-white">{ownRow.count.value.toLocaleString()}</span> {ownRow.count.unit}
+                </>
+              )}
+            </div>
+          </li>
           {ordered.map((s) => {
             const committee =
               s.target_filter?.type === 'committee' && s.target_filter.committee_id
@@ -183,8 +210,7 @@ export async function CampaignStages({
               </li>
             );
           })}
-        </ul>
-      )}
+      </ul>
     </div>
   );
 }

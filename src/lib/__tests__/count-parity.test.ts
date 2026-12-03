@@ -18,6 +18,7 @@ vi.mock('@/lib/supabase', () => ({
   createAdminClient: () => ({ from: (t: string) => query(t) }),
 }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: () => {} }), usePathname: () => '/dashboard/report' }));
+vi.mock('next/cache', () => ({ unstable_cache: (fn: unknown) => fn }));
 vi.mock('@/lib/insights', () => ({ getCachedInsights: vi.fn(async () => null) }));
 
 const NOW = new Date('2026-12-03T12:00:00Z').getTime();
@@ -147,5 +148,50 @@ describe('one fixture through every loader', () => {
     const el = await CampaignStages({ campaign: { id: 'p', slug: 'hb-1', headline: 'HB 1', parent_campaign_id: null, campaign_type: 'advocacy', is_official: true } });
     const html = renderToStaticMarkup(el as never).replace(/<[^>]+>/g, ' ');
     expect(html).not.toContain('Add an action');
+  });
+
+  it('the public campaign page reads the same numbers as the hub', async () => {
+    const { publicCampaignCounts } = await import('../public-counts');
+    const { loadInitiative } = await import('../campaign-counts');
+    const pub = await publicCampaignCounts('p');
+    const hub = await loadInitiative(await db(), { id: 'p', slug: 'hb-1' }, [
+      { id: 's1', slug: 'hb-1-committee' }, { id: 'st', slug: 'hb-1-stories' }, { id: 'sg', slug: 'hb-1-sign' },
+    ]);
+    expect(pub).toEqual({ participants: hub.summary.participants, messages: hub.summary.messages, stories: hub.summary.stories, signatures: hub.summary.signatures });
+    expect(pub!.messages).toBe(EXPECTED.letters);
+  });
+
+  it('the Actions list starts with the campaign own flow and its letters add up to the header', async () => {
+    const { CampaignStages } = await import('@/components/campaign/CampaignStages');
+    const { loadDashboardCounts } = await import('../campaign-counts');
+    const el = await CampaignStages({ campaign: { id: 'p', slug: 'hb-1', headline: 'HB 1', parent_campaign_id: null, campaign_type: 'advocacy', is_official: false } });
+    const html = renderToStaticMarkup(el as never).replace(/<!-- -->/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+    expect(html.indexOf('own link')).toBeGreaterThan(-1);
+    expect(html.indexOf('HB 1')).toBeLessThan(html.indexOf('hb-1-committee'));
+    // Own flow 1 letter (Ann) + step 1 letter (Bob) = the header's letters.
+    const total = (await loadDashboardCounts(await db(), links()))!.byInitiative['p'].messages;
+    expect(total).toBe(2);
+    expect((html.match(/1 letter sent/g) ?? []).length).toBe(2);
+  });
+
+  it('a top-level story campaign lists its own flow and offers no Add an action', async () => {
+    tables.campaigns = [camp('only', 'just-stories', 'storytelling', null)];
+    tables.messages = [];
+    tables.stories = [story('x1', 'a@x.org', { campaign_id: 'only' }), story('x2', 'b@x.org', { campaign_id: 'only' })];
+    tables.campaign_signatures = [];
+    const { CampaignStages } = await import('@/components/campaign/CampaignStages');
+    const el = await CampaignStages({ campaign: { id: 'only', slug: 'just-stories', headline: 'Just stories', parent_campaign_id: null, campaign_type: 'storytelling', is_official: false } });
+    const html = renderToStaticMarkup(el as never).replace(/<!-- -->/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+    expect(html).toContain('Share your story');
+    expect(html).toContain('2 stories');
+    expect(html).not.toContain('Add an action');
+  });
+
+  it('an action hub shows only the back-link, with no own-flow row', async () => {
+    const { CampaignStages } = await import('@/components/campaign/CampaignStages');
+    const el = await CampaignStages({ campaign: { id: 'st', slug: 'hb-1-stories', headline: 'Stories', parent_campaign_id: 'p', campaign_type: 'storytelling' } });
+    const html = renderToStaticMarkup(el as never).replace(/<[^>]+>/g, ' ');
+    expect(html).toContain('This is an action in');
+    expect(html).not.toContain('own link');
   });
 });

@@ -263,6 +263,14 @@ export default async function CampaignAnalyticsPage({ params }: PageProps) {
       officials: Array.from(officialAgg.values()).sort((a, b) => b.story_count - a.story_count),
     };
 
+    // A top-level story campaign shows the same totals line as any campaign,
+    // from the same counts. An action under a campaign shows its back-link.
+    let storyTotals: { participants: number; stories: number; messages: number; signatures: number } | null = null;
+    if (!campaign.parent_campaign_id) {
+      const loaded = await loadInitiative(admin, { id: campaign.id as string, slug: campaign.slug as string }, []);
+      storyTotals = loaded.summary;
+    }
+
     return (
       <div className="max-w-5xl mx-auto px-4 py-8">
         {isDemo && <DemoBanner />}
@@ -274,6 +282,13 @@ export default async function CampaignAnalyticsPage({ params }: PageProps) {
         <div className="mb-8 flex items-start justify-between gap-3">
           <div>
             <h1 className="text-2xl font-bold text-gray-900 dark:text-white">{campaign.headline}</h1>
+            {storyTotals && (
+              <p className="text-sm text-gray-600 dark:text-gray-400 mt-2">
+                {storyTotals.participants.toLocaleString()} {storyTotals.participants === 1 ? 'person' : 'people'} took part · {storyTotals.stories.toLocaleString()} {storyTotals.stories === 1 ? 'story' : 'stories'} collected
+                {storyTotals.messages > 0 && <> · {storyTotals.messages.toLocaleString()} letter{storyTotals.messages === 1 ? '' : 's'} sent</>}
+                {storyTotals.signatures > 0 && <> · {storyTotals.signatures.toLocaleString()} {storyTotals.signatures === 1 ? 'signature' : 'signatures'}</>}
+              </p>
+            )}
           </div>
         </div>
         {isOwner ? (
@@ -291,19 +306,18 @@ export default async function CampaignAnalyticsPage({ params }: PageProps) {
           </Link>
         )}
         {closedNotice}
-        {/* A story action links back to its campaign. */}
-        {campaign.parent_campaign_id && (
-          <CampaignStages
-            isDemo={isDemo}
-            campaign={{
-              id: campaign.id,
-              slug,
-              headline: campaign.headline,
-              parent_campaign_id: campaign.parent_campaign_id,
-              campaign_type: 'storytelling',
-            }}
-          />
-        )}
+        {/* An action links back to its campaign; a top-level campaign lists its actions. */}
+        <CampaignStages
+          isDemo={isDemo}
+          campaign={{
+            id: campaign.id,
+            slug,
+            headline: campaign.headline,
+            parent_campaign_id: campaign.parent_campaign_id ?? null,
+            campaign_type: 'storytelling',
+            is_official: campaign.is_official ?? null,
+          }}
+        />
         {/* No coalition/outcome tracking here: storytelling campaigns collect
             stories, they don't whip a bill to an outcome. */}
         <CampaignAnalytics analytics={storyAnalytics} campaignName={campaign.headline} insightsPanel={insightsPanel} isDemo={isDemo} />
@@ -555,7 +569,7 @@ export default async function CampaignAnalyticsPage({ params }: PageProps) {
         tabs={[
           {
             id: 'overview',
-            label: hasBill ? 'Bill and steps' : 'Steps',
+            label: hasBill ? 'Bill and actions' : 'Actions',
             panel: (
               <>
       {!campaign.parent_campaign_id && !finished && (
