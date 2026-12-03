@@ -16,6 +16,7 @@ import { query, tables, type Row } from './fake-db';
 vi.mock('@/lib/supabase', () => ({
   createAdminClient: () => ({ from: (t: string) => query(t) }),
 }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: () => {} }), usePathname: () => '/dashboard/report' }));
 vi.mock('@/lib/insights', () => ({ getCachedInsights: vi.fn(async () => null) }));
 
 const NOW = new Date('2026-12-03T12:00:00Z').getTime();

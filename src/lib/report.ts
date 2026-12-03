@@ -22,6 +22,7 @@ import {
   type CountedRow,
 } from '@/lib/campaign-counts';
 import { fetchAllRows } from '@/lib/paged';
+import { ALL_TIME, filterByPeriod, periodWindow, type PeriodWindow, type ReportPeriod } from '@/lib/report-period';
 import { emptyWhipTally, type WhipPosition } from '@/lib/whip';
 
 export interface ReportOfficial {
@@ -64,7 +65,11 @@ export interface CampaignReport {
     last30Days: number;
     weekOverWeekPct: number | null;
   };
-  /** Cumulative PEOPLE who took part since launch, ≤30 buckets. */
+  /** The period the figures cover. Both null is all time. */
+  period: ReportPeriod;
+  /** First day of the growth chart, YYYY-MM-DD: launch, or the start of the period if later. */
+  growthStart: string;
+  /** Cumulative PEOPLE who took part across the period, ≤30 buckets. */
   growth: { date: string; cumulative: number }[];
   topOfficials: ReportOfficial[];
   /** People who took part, by state. */
@@ -161,7 +166,13 @@ function dayKey(iso: string): string {
  * Pure assembly: rows in, report out. Split from the fetch so tests exercise
  * every aggregation without a Supabase mock and `nowMs` keeps it deterministic.
  */
-export function assembleCampaignReport(campaign: CampaignRow, rows: ReportSourceRows, nowMs: number): CampaignReport {
+export function assembleCampaignReport(
+  campaign: CampaignRow,
+  rows: ReportSourceRows,
+  nowMs: number,
+  period: ReportPeriod = ALL_TIME,
+): CampaignReport {
+  const win: PeriodWindow = periodWindow(period);
   const msgs = rows.messages;
   // Every number below comes from this one summary, so the letters, the
   // people, the officials, the parties, the states and the delivery parts
@@ -194,8 +205,14 @@ export function assembleCampaignReport(campaign: CampaignRow, rows: ReportSource
   const growthSource: Array<{ created_at: string }> = isStorytellingReport
     ? (rows.stories ?? []).map((st) => ({ created_at: st.created_at }))
     : people.map((p) => ({ created_at: new Date(p.firstMs).toISOString() }));
-  const launchMs = Math.min(new Date(campaign.created_at).getTime(), nowMs);
-  const spanDays = Math.max(1, Math.ceil((nowMs - launchMs) / DAY_MS));
+  // The chart runs from launch (or the start of the period) to now (or the
+  // end of the period).
+  const endAt = win.endMs !== null ? Math.min(nowMs, win.endMs - 1) : nowMs;
+  const launchMs = Math.min(
+    Math.max(new Date(campaign.created_at).getTime(), win.startMs ?? -Infinity),
+    endAt,
+  );
+  const spanDays = Math.max(1, Math.ceil((endAt - launchMs) / DAY_MS));
   const bucketDays = Math.max(1, Math.ceil(spanDays / 30));
   const numBuckets = Math.ceil(spanDays / bucketDays);
   const bucketCounts = new Array<number>(numBuckets).fill(0);
@@ -207,7 +224,7 @@ export function assembleCampaignReport(campaign: CampaignRow, rows: ReportSource
   let running = 0;
   const growth = bucketCounts.map((count, i) => {
     running += count;
-    return { date: dayKey(new Date(Math.min(nowMs, launchMs + (i + 1) * bucketDays * DAY_MS)).toISOString()), cumulative: running };
+    return { date: dayKey(new Date(Math.min(endAt, launchMs + (i + 1) * bucketDays * DAY_MS)).toISOString()), cumulative: running };
   });
 
   // Recent activity: distinct people with a counted row in the window.
@@ -216,10 +233,11 @@ export function assembleCampaignReport(campaign: CampaignRow, rows: ReportSource
     isStorytellingReport
       ? (rows.stories ?? []).filter((st) => { const t = new Date(st.created_at).getTime(); return t >= fromMs && t < toMs; }).length
       : peopleInWindow(msgs, fromMs, toMs);
-  const endMs = nowMs + 1;
-  const last30Days = inWindow(nowMs - 30 * DAY_MS, endMs);
-  const thisWeek = inWindow(nowMs - weekMs, endMs);
-  const prevWeek = inWindow(nowMs - 2 * weekMs, nowMs - weekMs);
+  // With a period, "last 30 days" means the last 30 days of the period.
+  const endMs = endAt + 1;
+  const last30Days = inWindow(endAt - 30 * DAY_MS, endMs);
+  const thisWeek = inWindow(endAt - weekMs, endMs);
+  const prevWeek = inWindow(endAt - 2 * weekMs, endAt - weekMs);
   const weekOverWeekPct = prevWeek > 0 ? Math.round(((thisWeek - prevWeek) / prevWeek) * 100) : null;
 
   // Stance: only meaningful when both sides exist (neutral official weigh-ins).
@@ -305,6 +323,8 @@ export function assembleCampaignReport(campaign: CampaignRow, rows: ReportSource
       last30Days,
       weekOverWeekPct,
     },
+    period,
+    growthStart: dayKey(new Date(launchMs).toISOString()),
     growth,
     topOfficials: summary.topOfficials
       .slice(0, 8)
@@ -342,7 +362,11 @@ export function assembleCampaignReport(campaign: CampaignRow, rows: ReportSource
  * caller (route/page); this just assembles the data with the admin client.
  * `nowMs` is injected so the output is deterministic for tests.
  */
-export async function buildCampaignReport(campaign: CampaignRow, nowMs: number): Promise<CampaignReport> {
+export async function buildCampaignReport(
+  campaign: CampaignRow,
+  nowMs: number,
+  period: ReportPeriod = ALL_TIME,
+): Promise<CampaignReport> {
   const admin = createAdminClient();
   const isStorytelling = campaign.campaign_type === 'storytelling';
 
@@ -385,7 +409,9 @@ export async function buildCampaignReport(campaign: CampaignRow, nowMs: number):
 
   // One index over the initiative: the same rows, the same definitions as
   // the dashboard, the campaign page and the all-campaign report.
-  const index = buildCountsIndex(links, messageRows, actionRows);
+  // Letters and participations are limited by when they were created, before
+  // they reach the counts, so every figure comes from the same rows.
+  const index = buildCountsIndex(links, filterByPeriod(messageRows, period), filterByPeriod(actionRows, period));
   const counted = index.initiativeRows(campaign.id);
 
   // Stage roll-up (parent campaigns only): each child stage with its own
@@ -438,14 +464,15 @@ export async function buildCampaignReport(campaign: CampaignRow, nowMs: number):
     campaign,
     {
       messages: counted,
-      stories: isStorytelling ? (storyRows ?? []) : null,
+      stories: isStorytelling ? filterByPeriod(storyRows ?? [], period) : null,
       socialPosts: (socialPosts ?? []) as SocialPostRow[],
       insights: insightsRes?.insights ?? null,
       stages,
       orgEffort,
       coalition,
     },
-    nowMs
+    nowMs,
+    period,
   );
 }
 

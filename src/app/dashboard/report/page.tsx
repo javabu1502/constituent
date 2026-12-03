@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase';
 import { resolveOrgContext } from '@/lib/org-context';
+import { parsePeriod } from '@/lib/report-period';
 import { OrgReportView } from '@/components/dashboard/OrgReportView';
 
 export const metadata: Metadata = { title: 'All-campaign report | My Democracy', robots: { index: false } };
@@ -11,7 +12,8 @@ export const metadata: Metadata = { title: 'All-campaign report | My Democracy',
  * Auth + org gate for the org-wide funder report; the report itself lives in
  * OrgReportView (shared with the public read-only demo).
  */
-export default async function OrgReportPage() {
+export default async function OrgReportPage({ searchParams }: { searchParams: Promise<{ from?: string | string[]; to?: string | string[] }> }) {
+  const sp = await searchParams;
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect('/login');
@@ -26,5 +28,5 @@ export default async function OrgReportPage() {
   // the funder report was headed "Lela Gonzales · Organization Impact Report"
   // for The Children's Cabinet, with that same person named among the
   // storytellers further down the page.
-  return <OrgReportView orgUserId={orgCtx.orgUserId} fallbackOrgName={(profile?.org_name as string) ?? null} />;
+  return <OrgReportView period={parsePeriod(sp.from, sp.to)} orgUserId={orgCtx.orgUserId} fallbackOrgName={(profile?.org_name as string) ?? null} />;
 }

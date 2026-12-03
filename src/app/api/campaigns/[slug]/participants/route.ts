@@ -7,6 +7,7 @@ import { initiativeCampaignIds } from '@/lib/campaign-counts';
 import { fetchAllRowsIn } from '@/lib/paged';
 import { isOperatorOrTestSender } from '@/lib/trends-filters';
 import { isDemoSlug } from '@/lib/campaign-counts';
+import { filterByPeriod, periodFileSuffix, periodFromSearchParams } from '@/lib/report-period';
 
 export const runtime = 'nodejs';
 
@@ -54,7 +55,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   // Paged: a single select stops at 1,000 rows and would drop people from a
   // list the organization is about to write to. Ordered by time, then id, so
   // the first row for each person is still their first visit.
-  const rows = await fetchAllRowsIn<Record<string, unknown>>(campaignIds, (slice, from, to) =>
+  const allRows = await fetchAllRowsIn<Record<string, unknown>>(campaignIds, (slice, from, to) =>
     admin
       .from('campaign_actions')
       .select('id, participant_name, participant_email, participant_city, participant_state, messages_sent, created_at')
@@ -63,7 +64,11 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       .order('id')
       .range(from, to),
   );
-  if (!rows) return NextResponse.json({ error: 'Could not read the participants' }, { status: 500 });
+  if (!allRows) return NextResponse.json({ error: 'Could not read the participants' }, { status: 500 });
+  // Optional ?from=&to= (US Pacific days, inclusive). Only visits in the period are read, so
+  // "First took part" and the letter counts are for the period too.
+  const period = periodFromSearchParams(new URL(request.url).searchParams);
+  const rows = filterByPeriod(allRows as Array<Record<string, unknown> & { created_at?: string | null }>, period);
 
   // One row per person, not per visit. campaign_actions holds a row per visit
   // that acted, so a returning supporter would otherwise be mailed twice.
@@ -100,7 +105,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     return new NextResponse(csv, {
       headers: {
         'Content-Type': 'text/csv; charset=utf-8',
-        'Content-Disposition': `attachment; filename="${slug}-people.csv"`,
+        'Content-Disposition': `attachment; filename="${slug}-people-${periodFileSuffix(period)}.csv"`,
       },
     });
   }
