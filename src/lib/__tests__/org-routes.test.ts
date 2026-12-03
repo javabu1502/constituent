@@ -113,7 +113,7 @@ describe('letters export', () => {
       expect(text).not.toContain(code);
     }
     expect(text).toContain('Delivered to Congress');
-    expect(text).toContain('Address could not be verified');
+    expect(text).toContain('Address not found');
     expect(text).toContain('Opened in their email app');
     expect(text).toContain('Called the office');
     expect(text).toContain('Federal');

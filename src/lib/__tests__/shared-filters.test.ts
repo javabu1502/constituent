@@ -61,7 +61,7 @@ describe('fetchAllRows', () => {
 
 describe('plain words for the letters file', () => {
   it('translates stored codes', () => {
-    expect(deliveryStatusLabel('cwc_refused')).toBe('Address could not be verified');
+    expect(deliveryStatusLabel('cwc_refused')).toBe('Address not found');
     expect(deliveryMethodLabel('cwc')).toBe('Delivered to Congress by My Democracy');
     expect(deliveryMethodLabel('phone')).toBe('By phone');
     expect(officialLevelLabel('federal')).toBe('Federal');
