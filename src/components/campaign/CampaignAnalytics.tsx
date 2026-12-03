@@ -929,13 +929,13 @@ export function CampaignAnalytics({ analytics, campaignName, insightsPanel, hide
       {/* Stats cards row — use, impact, reach */}
       <div className="grid grid-cols-2 lg:grid-cols-6 gap-3">
         <div className="bg-surface dark:bg-gray-800 rounded-xl border border-rule dark:border-gray-700 p-4">
-          <p className="text-xs text-gray-500 dark:text-gray-400">Total participants</p>
+          <p className="text-xs text-gray-500 dark:text-gray-400">People who took part</p>
           <p className="text-2xl font-bold text-gray-900 dark:text-white mt-1">
             {analytics.total_actions.toLocaleString()}
           </p>
         </div>
         <div className="bg-surface dark:bg-gray-800 rounded-xl border border-rule dark:border-gray-700 p-4">
-          <p className="text-xs text-gray-500 dark:text-gray-400">Total Messages</p>
+          <p className="text-xs text-gray-500 dark:text-gray-400">Messages sent</p>
           <p className="text-2xl font-bold text-gray-900 dark:text-white mt-1">
             {analytics.total_messages.toLocaleString()}
           </p>

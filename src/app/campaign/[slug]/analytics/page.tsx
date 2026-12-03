@@ -23,6 +23,9 @@ import Link from 'next/link';
 import { CampaignHubToolbar } from '@/components/campaign/CampaignHubToolbar';
 import { SignatoryRolls } from '@/components/campaign/SignatoryRolls';
 import { isCampaignClosed } from '@/lib/campaign-close';
+import { withCurrentBranding } from '@/lib/campaign-branding';
+import { getInitiativeCounts } from '@/lib/campaign-counts';
+import { decidedLabel } from '@/lib/campaign-phase';
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -52,15 +55,17 @@ export default async function CampaignAnalyticsPage({ params }: PageProps) {
   const admin = createAdminClient();
 
   // Fetch campaign
-  const { data: campaign, error } = await admin
+  const { data: storedCampaign, error } = await admin
     .from('campaigns')
     .select('*')
     .eq('slug', slug)
     .single();
 
-  if (error || !campaign) {
+  if (error || !storedCampaign) {
     notFound();
   }
+  // The organisation's branding as it is now, not as it was at creation.
+  const campaign = await withCurrentBranding(admin, storedCampaign);
 
   // Owner sees the full editable page. Anyone else gets a read-only view of
   // demo campaigns only (public org-backend demo); otherwise auth as before.
@@ -291,7 +296,7 @@ export default async function CampaignAnalyticsPage({ params }: PageProps) {
   const { data: parentCampaign } = campaign.parent_campaign_id
     ? await admin
         .from('campaigns')
-        .select('slug, headline, bill_ref')
+        .select('slug, headline, bill_ref, outcome')
         .eq('id', campaign.parent_campaign_id)
         .maybeSingle()
     : { data: null };
@@ -300,6 +305,14 @@ export default async function CampaignAnalyticsPage({ params }: PageProps) {
   // roster (state campaigns, or a committee-targeted stage). Elsewhere the
   // classic officials panel stays.
   const hasBill = !!(campaign.bill_ref || campaign.bill_number);
+  // How it ended, when it has: the outcome the organisation recorded, or a
+  // closed campaign. Null while the campaign is open. A step with no outcome
+  // of its own takes its parent's, since the bill is the same bill.
+  const finished = decidedLabel({
+    status: campaign.status,
+    outcome: campaign.outcome ?? parentCampaign?.outcome ?? null,
+    direction: campaign.direction,
+  });
   const hasWhipBoard =
     !campaign.parent_campaign_id && campaign.campaign_type !== 'storytelling' && hasBill;
 
@@ -419,8 +432,14 @@ export default async function CampaignAnalyticsPage({ params }: PageProps) {
     };
   });
 
-  const totalMessages = campaignMessages.length;
-  const totalActions = actions.length;
+  // The headline numbers come from the shared counting module so they match
+  // the dashboard, the manage page and the reports: messages sent (not drafts
+  // or failed deliveries) and distinct people, across the campaign and its
+  // steps. The row lists above still feed the breakdowns, which is why the
+  // status breakdown can show failures the headline leaves out.
+  const initiativeCounts = await getInitiativeCounts(admin, campaign.id);
+  const totalMessages = initiativeCounts.messages;
+  const totalActions = initiativeCounts.participants;
 
   const analytics = {
     kind: 'advocacy' as const,
@@ -495,6 +514,14 @@ export default async function CampaignAnalyticsPage({ params }: PageProps) {
           {!campaign.parent_campaign_id && campaign.bill_ref && (
             <p className="text-gray-700 dark:text-gray-300 mt-1">{campaign.headline}</p>
           )}
+          <p className="text-sm text-gray-600 dark:text-gray-400 mt-2">
+            {totalActions.toLocaleString()} {totalActions === 1 ? 'person' : 'people'} took part · {totalMessages.toLocaleString()} message{totalMessages === 1 ? '' : 's'} sent
+            {finished && (
+              <span className="ml-2 px-2.5 py-1 text-xs font-medium rounded-full bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-200">
+                {finished}
+              </span>
+            )}
+          </p>
         </div>
       </div>
 
@@ -545,6 +572,7 @@ export default async function CampaignAnalyticsPage({ params }: PageProps) {
       {!campaign.parent_campaign_id && (
                   <BillStatusPanel
                     isDemo={isDemo}
+                    finished={finished}
                     campaign={{
                       id: campaign.id,
                       slug,
@@ -584,7 +612,7 @@ export default async function CampaignAnalyticsPage({ params }: PageProps) {
           {
             id: 'whip',
             label: 'Whip count',
-            panel: hasWhipBoard ? <WhipBoard slug={slug} isDemo={isDemo} /> : null,
+            panel: hasWhipBoard ? <WhipBoard slug={slug} isDemo={isDemo} finished={finished} /> : null,
           },
           {
             id: 'messages',
@@ -600,6 +628,7 @@ export default async function CampaignAnalyticsPage({ params }: PageProps) {
                       stage_goal: campaign.stage_goal ?? null,
                       bill_ref: campaign.bill_ref ?? null,
                       bill_level: campaign.bill_level ?? null,
+                      bill_state: campaign.bill_state ?? null,
                       target_level: campaign.target_level ?? null,
                       direction: campaign.direction ?? null,
                       target_filter: (campaign.target_filter as { type?: string; committee_id?: string; state?: string } | null) ?? null,

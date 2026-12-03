@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { realOrgUrl } from '@/lib/campaign-branding';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
@@ -46,7 +47,10 @@ export default async function OrgSettingsPage() {
         <OrgSettingsForm
           initial={{
             org_name: profile.org_name ?? null,
-            org_url: profile.org_url ?? null,
+            // A reserved example domain is a seeded placeholder, never the
+            // organisation's real site, so the field shows empty and the
+            // greyed hint instead.
+            org_url: realOrgUrl(profile.org_url as string | null),
             org_about: profile.org_about ?? null,
             org_logo_url: profile.org_logo_url ?? null,
             brand_color: profile.brand_color ?? null,

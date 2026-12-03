@@ -22,6 +22,9 @@ export const NOT_SENT_STATUSES = [
   'drafted', 'initiated',
   'cwc_failed', 'cwc_refused', 'cwc_blocked',
   'webform_failed', 'webform_blocked', 'webform_skipped',
+  // The payload could not be built. Its twin, webform_skipped, was always
+  // here; delivery-status.ts files both as not delivered.
+  'cwc_skipped',
 ];
 
 /** PostgREST `.or()` that drops demo- campaigns, or null when there are none. */

@@ -32,6 +32,7 @@ export function LetterAnatomyPanel({
     stage_goal?: string | null;
     bill_ref?: string | null;
     bill_level?: string | null;
+    bill_state?: string | null;
     target_level?: string | null;
     direction?: string | null;
     target_filter?: { type?: string; committee_id?: string; state?: string } | null;
@@ -57,6 +58,7 @@ export function LetterAnatomyPanel({
     direction: campaign.direction ?? null,
     committeeName: committee?.name ?? null,
     level,
+    billState: campaign.bill_state ?? null,
   });
   const routes = deliveryRoutes(level);
 

@@ -7,6 +7,7 @@ import { createAdminClient } from '@/lib/supabase';
 import { isCampaignClosed } from '@/lib/campaign-close';
 import { STAGE_GOAL_LABELS, stageOrder, type StageGoal } from '@/lib/stages';
 import { resolveBillPositions } from '@/lib/card-bill-position';
+import { getCountsIndex } from '@/lib/campaign-counts';
 
 export const metadata: Metadata = { title: 'Your steps | My Democracy', robots: { index: false } };
 
@@ -52,6 +53,12 @@ export default async function DashboardStepsPage() {
   const parents = new Map(all.filter((c) => !c.parent_campaign_id).map((c) => [String(c.id), c]));
   const actions = all.filter((c) => c.parent_campaign_id);
 
+  // Messages sent on each action, counted from rows like every other screen.
+  const index = await getCountsIndex(
+    admin,
+    all.map((c) => ({ id: String(c.id), parent_campaign_id: (c.parent_campaign_id as string | null) ?? null })),
+  );
+
   const positions = await resolveBillPositions(
     [...parents.values()].map((c) => ({
       id: String(c.id),
@@ -93,7 +100,7 @@ export default async function DashboardStepsPage() {
       slug: String(a.slug),
       headline: String(a.headline ?? ''),
       goalLabel: STAGE_GOAL_LABELS[goal] ?? 'Custom step',
-      messages: Number(a.action_count) || 0,
+      messages: index ? index.own(String(a.id)).messages : Number(a.action_count) || 0,
       closed,
       behind,
       parentSlug: parent ? String(parent.slug) : null,

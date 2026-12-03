@@ -1,3 +1,4 @@
+import { realOrgUrl } from '@/lib/campaign-branding';
 import { NextRequest, NextResponse } from 'next/server';
 import { normalizeAsk } from '@/lib/campaign-ask';
 import { checkRedirectTarget } from '@/lib/redirect-target';
@@ -137,7 +138,7 @@ export async function POST(request: NextRequest) {
   // applies automatically. Profile logo URLs were bucket-checked at save time.
   const branding = {
     org_name: org_name?.trim() || creatorProfile.org_name || null,
-    org_url: org_url || creatorProfile.org_url || null,
+    org_url: realOrgUrl(org_url || creatorProfile.org_url || null),
     org_logo_url: safeLogoUrl || creatorProfile.org_logo_url || null,
     brand_color: brand_color || creatorProfile.brand_color || null,
     custom_domain: custom_domain?.toLowerCase() || null,

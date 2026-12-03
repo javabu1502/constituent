@@ -1,3 +1,4 @@
+import { realOrgUrl } from '@/lib/campaign-branding';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
@@ -58,7 +59,7 @@ export default async function OrgPage({ params }: PageProps) {
         <p className="text-gray-600 dark:text-gray-300 mt-3">
           Add your name so {name} can reach you when a bill moves and there is something concrete to do.
         </p>
-        {org.org_url && (
+        {realOrgUrl(org.org_url) && (
           <a
             href={org.org_url}
             target="_blank"

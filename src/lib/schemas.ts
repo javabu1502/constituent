@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isPlaceholderUrl } from '@/lib/campaign-branding';
 
 // --- Shared sub-schemas ---
 
@@ -512,7 +513,14 @@ export const profileUpdateSchema = z
     local_officials: z.unknown().optional(),
     // Account-level org identity (defaults for campaign branding). Null clears.
     org_name: z.string().trim().max(120).nullable().optional(),
-    org_url: z.string().trim().url().max(300).nullable().optional(),
+    org_url: z
+      .string()
+      .trim()
+      .url()
+      .max(300)
+      .refine((v) => !isPlaceholderUrl(v), 'Enter your organization\'s real website, not an example address.')
+      .nullable()
+      .optional(),
     org_about: z.string().trim().max(1000).nullable().optional(),
     org_logo_url: z.string().max(500).nullable().optional(),
     brand_color: z.string().regex(/^#[0-9a-fA-F]{6}$/).nullable().optional(),

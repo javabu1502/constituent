@@ -1,3 +1,4 @@
+import { withCurrentBranding } from '@/lib/campaign-branding';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { createAdminClient } from '@/lib/supabase';
@@ -135,7 +136,8 @@ export default async function CampaignPage({ params }: PageProps) {
     notFound();
   }
 
-  const campaign = data as Campaign;
+  // The organisation's branding as it is now, not as it was at creation.
+  const campaign = (await withCurrentBranding(admin, data as Campaign)) as Campaign;
   const isStory = campaign.campaign_type === 'storytelling';
 
   // Two different numbers, both true. `action_count` is officials engaged:

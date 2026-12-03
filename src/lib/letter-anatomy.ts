@@ -1,4 +1,5 @@
 import { STAGE_GOAL_LABELS, type StageGoal } from '@/lib/stages';
+import { LOWER_CHAMBER_TITLE, lowerChamberName } from '@/lib/chambers';
 
 /**
  * What a letter from this campaign says, and which parts belong to whom.
@@ -39,7 +40,63 @@ export const PART_SOURCE_LABELS: Record<PartSource, string> = {
   constituent: 'The supporter writes this',
 };
 
+export type SampleChamber = 'upper' | 'lower' | null;
+
+/**
+ * Which chamber the sample letter is written to, from what the campaign
+ * knows. A floor action names its chamber; otherwise the bill's own prefix
+ * does ("AB 156" is an Assembly bill, "SB 264" a Senate bill, "H.R. 1" a
+ * House bill). Unknown stays null, and the sample then uses a neutral
+ * example rather than guessing a person.
+ */
+export function sampleChamber(opts: { billRef?: string | null; stageGoal?: string | null }): SampleChamber {
+  if (opts.stageGoal === 'floor_senate') return 'upper';
+  if (opts.stageGoal === 'floor_house') return 'lower';
+  const ref = (opts.billRef ?? '').trim().toUpperCase().replace(/[.\s]/g, '');
+  if (/^(SB|SJR|SCR|SR|S\d)/.test(ref)) return 'upper';
+  if (/^(AB|AJR|ACR|AR|HB|HJR|HCR|HR|H\d)/.test(ref)) return 'lower';
+  return null;
+}
+
+/**
+ * The greeting the sample shows. It is an example of the form, not a person:
+ * a state campaign gets a state title, a federal one a federal title, and the
+ * name is always a placeholder. It used to be "Dear Senator Rosen," on every
+ * campaign, a real U.S. Senator at the top of a Nevada Assembly bill.
+ */
+export function sampleSalutation(opts: {
+  level?: string | null;
+  billState?: string | null;
+  billRef?: string | null;
+  stageGoal?: string | null;
+}): string {
+  const level = opts.level ?? 'federal';
+  const chamber = sampleChamber(opts);
+  if (level === 'local') return 'Dear Councilmember [Last name],';
+  if (level === 'state') {
+    const st = (opts.billState ?? '').toUpperCase();
+    if (chamber === 'upper') return 'Dear Senator [Last name],';
+    if (chamber === 'lower') return `Dear ${LOWER_CHAMBER_TITLE[st] ?? 'Representative'} [Last name],`;
+    return 'Dear [Title] [Last name],';
+  }
+  return chamber === 'lower' ? 'Dear Representative [Last name],' : 'Dear Senator [Last name],';
+}
+
+/** "Assembly District 24" or "Senate District 8", matching the greeting. */
+export function sampleDistrictLine(opts: {
+  billState?: string | null;
+  billRef?: string | null;
+  stageGoal?: string | null;
+}): string {
+  const chamber = sampleChamber(opts);
+  if (chamber === 'upper') return 'I am a constituent in Senate District 8.';
+  if (chamber === 'lower') return `I am a constituent in ${opts.billState ? lowerChamberName(opts.billState) : 'State House'} District 24.`;
+  return 'I am a constituent in your district.';
+}
+
 export function letterAnatomy(opts: {
+  /** The two-letter state of a state campaign, for the title of its lower chamber. */
+  billState?: string | null;
   billRef?: string | null;
   ask?: string | null;
   headline?: string | null;
@@ -66,7 +123,7 @@ export function letterAnatomy(opts: {
   parts.push({
     label: 'Greeting',
     source: 'fixed',
-    sample: 'Dear Senator Rosen,',
+    sample: sampleSalutation({ level, billState: opts.billState, billRef: opts.billRef, stageGoal: opts.stageGoal }),
     note: 'The office the supporter was matched to, with the title it uses.',
   });
 
@@ -76,7 +133,7 @@ export function letterAnatomy(opts: {
     parts.push({
       label: 'Standing',
       source: 'fixed',
-      sample: 'I am a constituent in Assembly District 24.',
+      sample: sampleDistrictLine({ billState: opts.billState, billRef: opts.billRef, stageGoal: opts.stageGoal }),
       note: 'The district comes from the supporter’s address. Offices check it before anything else, so it is not editable.',
     });
   }

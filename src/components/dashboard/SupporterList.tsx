@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import type { Supporter } from '@/lib/org-supporters';
 
 /**
@@ -17,13 +18,18 @@ const SOURCE_LABEL: Record<string, string> = {
   shared: 'Shared a story',
 };
 
-const CAP = 500;
+export const SUPPORTERS_PER_PAGE = 50;
 
 export function SupporterList({
   supporters,
   anonymousActions,
   anonymousStories,
+  page = 1,
+  basePath = '/dashboard/supporters',
 }: {
+  /** Everyone; this component shows one page of them. */
+  page?: number;
+  basePath?: string;
   supporters: Supporter[];
   anonymousActions: number;
   anonymousStories: number;
@@ -31,7 +37,11 @@ export function SupporterList({
   const sorted = [...supporters].sort((a, b) =>
     (a.name ?? a.email).localeCompare(b.name ?? b.email),
   );
-  const shown = sorted.slice(0, CAP);
+  const pageCount = Math.max(1, Math.ceil(sorted.length / SUPPORTERS_PER_PAGE));
+  const current = Math.min(Math.max(1, Math.floor(page) || 1), pageCount);
+  const start = (current - 1) * SUPPORTERS_PER_PAGE;
+  const shown = sorted.slice(start, start + SUPPORTERS_PER_PAGE);
+  const pageHref = (n: number) => (n <= 1 ? `${basePath}#everyone` : `${basePath}?page=${n}#everyone`);
   const anonymous = anonymousActions + anonymousStories;
 
   if (supporters.length === 0) {
@@ -88,9 +98,23 @@ export function SupporterList({
         </table>
       </div>
 
+      {pageCount > 1 && (
+        <div className="mt-3 flex items-center gap-4 text-sm">
+          {current > 1 ? (
+            <Link href={pageHref(current - 1)} className="text-purple-700 dark:text-purple-300 hover:underline">
+              Previous
+            </Link>
+          ) : null}
+          {current < pageCount ? (
+            <Link href={pageHref(current + 1)} className="text-purple-700 dark:text-purple-300 hover:underline">
+              Next
+            </Link>
+          ) : null}
+        </div>
+      )}
+
       <p className="mt-3 text-sm text-gray-600 dark:text-gray-400">
-        {supporters.length} {supporters.length === 1 ? 'person' : 'people'}
-        {shown.length < sorted.length ? `, showing the first ${shown.length}` : ''}.
+        Showing {(start + 1).toLocaleString()}-{(start + shown.length).toLocaleString()} of {supporters.length.toLocaleString()}.
         {anonymous > 0 && (
           <>
             {' '}

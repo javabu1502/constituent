@@ -6,6 +6,7 @@ import { updateCampaignSchema, parseBody } from '@/lib/schemas';
 import { profileLimiter, getClientIp } from '@/lib/rate-limit';
 import { sendAdminNotification } from '@/lib/resend';
 import { checkRedirectTarget } from '@/lib/redirect-target';
+import { getInitiativeCounts } from '@/lib/campaign-counts';
 
 function publicCampaign(campaign: Record<string, unknown>) {
   return {
@@ -94,15 +95,7 @@ export async function GET(
 
   // If creator, include analytics
   if (isCreator) {
-    const [messagesResult, actionsResult, statesResult, recentActionsResult, dailyCountsResult, deliveryBreakdownResult] = await Promise.all([
-      admin
-        .from('messages')
-        .select('id', { count: 'exact', head: true })
-        .eq('campaign_id', campaign.id),
-      admin
-        .from('campaign_actions')
-        .select('id', { count: 'exact', head: true })
-        .eq('campaign_id', campaign.id),
+    const [statesResult, recentActionsResult, dailyCountsResult, deliveryBreakdownResult] = await Promise.all([
       admin
         .from('campaign_actions')
         .select('participant_state')
@@ -155,8 +148,11 @@ export async function GET(
       (statesResult.data || []).map((a: { participant_state: string }) => a.participant_state)
     );
 
-    const totalMessages = messagesResult.count || 0;
-    const totalActions = actionsResult.count || 0;
+    // The same two numbers every organisation screen shows: messages sent and
+    // distinct people, across the campaign and its steps.
+    const counts = await getInitiativeCounts(admin, campaign.id);
+    const totalMessages = counts.messages;
+    const totalActions = counts.participants;
 
     return NextResponse.json({
       ...campaign,
