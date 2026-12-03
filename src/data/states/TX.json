@@ -401,6 +401,7 @@
     "photoUrl": "https://senate.texas.gov/members/d04/img/Ligon_Brett_Headshot_web.jpg",
     "website": "https://senate.texas.gov/member.php?d=4",
     "office": "P.O. Box 12068 Capitol Station, Austin, TX 78711",
+    "districtOffice": "101 Simonton St. Suite C, Conroe, TX 77301",
     "wikipediaUrl": "https://en.wikipedia.org/wiki/Brett_Ligon",
     "ballotpediaUrl": "https://ballotpedia.org/Brett_Ligon"
   },
@@ -2065,7 +2066,7 @@
     "photoUrl": "https://house.texas.gov/images/members/4345.jpg?v=1",
     "website": "https://house.texas.gov/members/70",
     "office": "Room E2.210, P.O. Box 12910, Austin, TX 78711",
-    "districtOffice": "900 E. Park Blvd. Suite 140-C, Plano, TX 75074",
+    "districtOffice": "900 E. Park Blvd. Suite 130, Plano, TX 75074",
     "districtPhone": "972-423-1227",
     "wikipediaUrl": "https://en.wikipedia.org/wiki/Mihaela_Plesa",
     "ballotpediaUrl": "https://ballotpedia.org/Mihaela_Plesa"
@@ -2440,6 +2441,8 @@
     "photoUrl": "https://house.texas.gov/images/members/4215.jpg?v=1",
     "website": "https://house.texas.gov/members/4215",
     "office": "Room 1W.2, P.O. Box 12910, Austin, TX 78711",
+    "districtOffice": "7220 Bob Bullock Loop 1-A Suite 310, Laredo, TX 78041",
+    "districtPhone": "956-753-7722",
     "wikipediaUrl": "https://en.wikipedia.org/wiki/Richard_Raymond_(Texas_politician)",
     "ballotpediaUrl": "https://ballotpedia.org/Richard_Raymond"
   },
