@@ -45,6 +45,10 @@ const en = {
   titleLabel: 'Title',
   optional: '(optional)',
   yourStory: 'Your story',
+  summaryLabel: 'Short summary for the organization',
+  quoteLabel: 'A line in your own words',
+  removeExtra: 'Remove',
+  quoteNotYours: 'This line is not in your story or in what you wrote, so it will not be sent. Change it to match your words, or remove it.',
   draftNote: 'We wrote this draft from your answers and kept your words where we could. Nothing here comes from anywhere else. Change anything you want.',
   wantChange: 'Want a change made for you?',
   describeEdit: 'Describe the edit and it happens, using only what you shared. Nothing gets made up.',
@@ -172,6 +176,10 @@ const es: StorytellerCopy = {
   titleLabel: 'Título',
   optional: '(opcional)',
   yourStory: 'Su historia',
+  summaryLabel: 'Resumen breve para la organización',
+  quoteLabel: 'Una frase con sus propias palabras',
+  removeExtra: 'Quitar',
+  quoteNotYours: 'Esta frase no está en su historia ni en lo que usted escribió, así que no se enviará. Cámbiela para que coincida con sus palabras, o quítela.',
   draftNote: 'Escribimos este borrador con sus respuestas y conservamos sus palabras donde pudimos. Nada de esto viene de otro lugar. Cambie lo que quiera.',
   wantChange: '¿Quiere que hagamos un cambio por usted?',
   describeEdit: 'Describa el cambio y se hace, usando solo lo que usted compartió. No se inventa nada.',
@@ -398,4 +406,16 @@ export function tellerWordCount(messages: ReadonlyArray<{ role: string; content:
   return messages
     .filter((m) => m.role === 'user' && !isRatherNotSay(m.content))
     .reduce((n, m) => n + m.content.split(/\s+/).filter(Boolean).length, 0);
+}
+
+const squash = (t: string) => t.replace(/\s+/g, ' ').trim().toLowerCase();
+const stripQuotes = (t: string) => t.replace(/^["\u201c\u201d'\s]+|["\u201c\u201d'\s]+$/g, '');
+
+/** The pull quote may go to the organization only if it is word for word a
+ *  piece of the final story they approved, or of what they wrote in the
+ *  interview. Anything else is dropped, so nothing is sent that is not theirs. */
+export function pullQuoteOk(quote: string, body: string, tellerMessages: ReadonlyArray<string>): boolean {
+  const q = squash(stripQuotes(quote));
+  if (!q) return false;
+  return squash(body).includes(q) || tellerMessages.some((m) => squash(m).includes(q));
 }

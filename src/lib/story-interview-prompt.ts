@@ -95,6 +95,9 @@ const oneLine = (t: string) => {
 
 /** Appended to the system prompt for a retry after a too-early close. It shows
  *  the model what was already asked and said, so the new question is new. */
+/** Appended for a retry when the reply asked more than one question. */
+export const STORY_ONE_QUESTION_DIRECTIVE = '\n\n## CORRECTION\nYour last reply asked more than one question, or joined two in one sentence. Ask exactly one question about exactly one thing: one sentence, one question mark, no "and what" or "and how".';
+
 export function storyRetryDirective(messages: Msgs, hasAsk: boolean): string {
   const asked = messages.filter((m) => m.role === 'assistant' && /[?？]/.test(m.content)).map((m) => `- ${m.content.trim()}`);
   const said = messages.filter((m) => m.role === 'user').map((m) => `- ${oneLine(m.content)}`);
@@ -105,6 +108,30 @@ ${asked.join('\n') || '- none'}
 What the storyteller has already said:
 ${said.join('\n')}
 ${declined.length ? `Questions they declined (never ask for these, or anything close):\n${declined.join('\n')}\n` : ''}${hasAsk ? 'Ask for one new specific about something they already mentioned but did not pin down (for example how many, how long, what it cost, why it happened, how they found a solution, or what would have helped at the time). Never ask about something already answered.' : 'They have not yet said what they want a decision-maker to understand or do. Ask that, naming the campaign\'s subject in plain words.'}`;
+}
+
+// Only an explicit "and what" join. "When X happened, what was it like?" is one question.
+const JOIN_RE = /(\band|\by)\s+(what|how|why|who|qu[eé]|c[oó]mo|por qu[eé]|qui[eé]n)(?![\p{L}])/iu;
+
+/** True when a question reply is more than one question: two question marks,
+ *  or two questions joined in one sentence ("..., and what ...", ", how ..."). */
+// A question that opens with an interrogative and then asks another after a comma.
+const COMMA_JOIN_RE = /^\W*(what|how|why|who|qu[eé]|c[oó]mo|por qu[eé])[^,?]*,\s*(what|how|why|who|qu[eé]|c[oó]mo|por qu[eé])(?![\p{L}])/iu;
+
+export function askedMoreThanOne(reply: string): boolean {
+  if (CLOSING_RE.test(reply)) return false;
+  return (reply.match(/[?\uff1f]/g) ?? []).length > 1 || JOIN_RE.test(reply) || COMMA_JOIN_RE.test(reply);
+}
+
+/** The first question only: cut at the join or the first question mark. */
+export function firstQuestionOnly(reply: string): string {
+  let t = reply.trim();
+  const q = t.search(/[?\uff1f]/);
+  if (q >= 0 && t.slice(q + 1).trim()) t = t.slice(0, q + 1);
+  const cj = COMMA_JOIN_RE.test(t) ? t.search(/,\s*(what|how|why|who|qu[eé]|c[oó]mo|por qu[eé])/i) : -1;
+  const j = cj > 0 ? cj : t.search(JOIN_RE);
+  if (j > 0) t = t.slice(0, j).replace(/[\s,;]+$/, '') + '?';
+  return t.endsWith('?') ? t : t.replace(/[.!\s]+$/, '') + '?';
 }
 
 /** A reply from the model with any echoed instruction ("You have 3 questions

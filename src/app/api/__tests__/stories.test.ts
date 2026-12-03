@@ -449,3 +449,90 @@ describe('POST /api/stories', () => {
     expect(ok.status).toBe(200);
   });
 });
+
+describe('POST /api/stories: summary and quote for the organization', () => {
+  const withExtras = { ...validBody, summary: 'A Reno parent lost a child care slot in March.', pull_quote: 'We got one week notice.' };
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    callOrder.length = 0;
+    mockInsertResult.mockResolvedValue({ data: { id: 'story-1' }, error: null });
+    mockTodayCount.mockResolvedValue({ count: 0, error: null });
+    mockEnforceDailyQuota.mockResolvedValue({ allowed: true, remaining: 59 });
+    mockWriteLimiter.check.mockReturnValue({ success: true });
+    mockSingle.mockResolvedValue({ data: APPROVED_CAMPAIGN, error: null });
+    mockSubjectInsert.mockResolvedValue({ error: null });
+    mockRpc.mockResolvedValue({ error: null });
+    mockApply.mockImplementation(async (text: string) => ({ final_body: text, flagged: [] }));
+    mockGetUser.mockResolvedValue({ data: { user: null } });
+  });
+
+  it('stores both when the columns exist', async () => {
+    const { POST } = await import('../stories/route');
+    const res = await POST(makeReq(withExtras));
+    expect(res.status).toBe(200);
+    expect(mockStoryInsert).toHaveBeenCalledTimes(1);
+    expect(mockStoryInsert.mock.calls[0][0]).toMatchObject({ summary: 'A Reno parent lost a child care slot in March.', pull_quote: 'We got one week notice.' });
+  });
+
+  it('retries without them before the migration has run (PostgREST PGRST204)', async () => {
+    mockInsertResult
+      .mockResolvedValueOnce({ data: null, error: { code: 'PGRST204', message: "Could not find the 'pull_quote' column of 'stories' in the schema cache" } } as never)
+      .mockResolvedValueOnce({ data: { id: 'story-1' }, error: null });
+    const { POST } = await import('../stories/route');
+    const res = await POST(makeReq(withExtras));
+    expect(res.status).toBe(200);
+    expect(mockStoryInsert).toHaveBeenCalledTimes(2);
+    expect(mockStoryInsert.mock.calls[0][0]).toHaveProperty('summary');
+    expect(mockStoryInsert.mock.calls[1][0]).not.toHaveProperty('summary');
+    expect(mockStoryInsert.mock.calls[1][0]).not.toHaveProperty('pull_quote');
+    expect((await res.json()).story_id).toBe('story-1');
+  });
+
+  it('retries without them on a Postgres 42703', async () => {
+    mockInsertResult
+      .mockResolvedValueOnce({ data: null, error: { code: '42703', message: 'column "summary" of relation "stories" does not exist' } } as never)
+      .mockResolvedValueOnce({ data: { id: 'story-1' }, error: null });
+    const { POST } = await import('../stories/route');
+    expect((await POST(makeReq(withExtras))).status).toBe(200);
+    expect(mockStoryInsert).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not retry on an unrelated error', async () => {
+    mockInsertResult.mockResolvedValueOnce({ data: null, error: { code: '23505', message: 'duplicate' } } as never);
+    const { POST } = await import('../stories/route');
+    expect((await POST(makeReq(withExtras))).status).toBe(500);
+    expect(mockStoryInsert).toHaveBeenCalledTimes(1);
+  });
+
+  it('writes nothing extra when there is no summary or quote', async () => {
+    const { POST } = await import('../stories/route');
+    await POST(makeReq(validBody));
+    expect(mockStoryInsert.mock.calls[0][0]).not.toHaveProperty('summary');
+  });
+
+  it('caps the summary at 400 and the quote at 300 characters', async () => {
+    const { POST } = await import('../stories/route');
+    expect((await POST(makeReq({ ...withExtras, summary: 'x'.repeat(401) }))).status).toBe(400);
+    expect((await POST(makeReq({ ...withExtras, pull_quote: 'x'.repeat(301) }))).status).toBe(400);
+  });
+
+  it('keeps the name out of the summary unless credited by name', async () => {
+    const { POST } = await import('../stories/route');
+    await POST(makeReq({ ...withExtras, attribution_level: 'first_name_only', summary: 'Jane Doe lost her slot.', pull_quote: 'Jane said it.' }));
+    const row = mockStoryInsert.mock.calls[0][0] as { summary: string; pull_quote: string };
+    expect(row.summary).not.toMatch(/Jane|Doe/);
+    expect(row.pull_quote).not.toMatch(/Jane/);
+    mockStoryInsert.mockClear();
+    await POST(makeReq({ ...withExtras, summary: 'Jane Doe lost her slot.' }));
+    expect((mockStoryInsert.mock.calls[0][0] as { summary: string }).summary).toMatch(/Jane Doe/);
+  });
+
+  it('runs the redaction pass over an anonymous summary and drops it if the pass fails', async () => {
+    mockApply.mockImplementation(async (text: string) => (/summary|parent/i.test(text) ? { final_body: '', flagged: [], failed: true } : { final_body: text, flagged: [] }));
+    const { POST } = await import('../stories/route');
+    const res = await POST(makeReq({ ...withExtras, attribution_level: 'anonymous', storyteller_name: null }));
+    expect(res.status).toBe(200);
+    const row = mockStoryInsert.mock.calls.at(-1)![0] as { summary: string | null };
+    expect(row.summary).toBeNull();
+  });
+});

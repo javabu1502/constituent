@@ -1,3 +1,4 @@
+import { withOptionalColumns, STORY_EXTRA_COLUMNS } from '@/lib/optional-columns';
 import type { Metadata } from 'next';
 import { canActForCampaign } from '@/lib/org-context';
 import { ActionSetupPanel } from '@/components/campaign/ActionSetupPanel';
@@ -116,22 +117,27 @@ export default async function CampaignAnalyticsPage({ params }: PageProps) {
 
   // ----- Storytelling campaigns: running count + non-identifying subjects -----
   if (campaign.campaign_type === 'storytelling') {
-    const [{ data: subjectRows }, { data: storyRows }] = await Promise.all([
+    const [{ data: subjectRows }, { data: storyRowsRaw }] = await Promise.all([
       admin
         .from('story_subjects')
         .select('title, created_at')
         .eq('campaign_id', campaign.id)
         .order('created_at', { ascending: false })
         .limit(100),
-      admin
-        .from('stories')
-        // Include revoked so the collector is flagged (content hidden below).
-        .select('id, created_at, attribution_level, storyteller_name, storyteller_email, city, state, title, body, body_en, language, status, edited_at, consent_usage_snapshot, shared_reps')
-        .eq('campaign_id', campaign.id)
-        .in('status', ['active', 'revoked'])
-        .order('created_at', { ascending: false })
-        .limit(200),
+      // The summary and quote columns arrive with a migration; read without
+      // them until it has run.
+      withOptionalColumns((withExtra) =>
+        admin
+          .from('stories')
+          // Include revoked so the collector is flagged (content hidden below).
+          .select<string, Record<string, unknown>>(`id, created_at, attribution_level, storyteller_name, storyteller_email, city, state, title, body, body_en, language, status, edited_at, consent_usage_snapshot, shared_reps${withExtra ? ', ' + STORY_EXTRA_COLUMNS : ''}`)
+          .eq('campaign_id', campaign.id)
+          .in('status', ['active', 'revoked'])
+          .order('created_at', { ascending: false })
+          .limit(200),
+      ),
     ]);
+    const storyRows = storyRowsRaw as Array<Record<string, unknown>> | null;
 
     // Normalize "NV" / "Nevada" to a two-letter code.
     const stateCodeOf = (raw: string | null): string | null => {
@@ -234,6 +240,8 @@ export default async function CampaignAnalyticsPage({ params }: PageProps) {
         title: revoked ? null : ((s.title as string | null) ?? null),
         body: revoked ? '' : ((s.body as string | null) ?? ''),
         body_en: revoked ? null : ((s.body_en as string | null) ?? null),
+        summary: revoked ? null : ((s.summary as string | null | undefined) ?? null),
+        pull_quote: revoked ? null : ((s.pull_quote as string | null | undefined) ?? null),
         language: ((s.language as string | null) ?? 'en'),
         granted_uses: revoked ? [] : usageLabels(grantedValues),
         granted_use_values: revoked ? [] : grantedValues,
