@@ -107,7 +107,7 @@ export default async function HomePage() {
           </h1>
           <p className="text-lg sm:text-xl text-gray-600 dark:text-gray-300 mb-10 max-w-2xl mx-auto leading-relaxed">
             Say what you think in your own words. We find your officials
-            and get your letter to them. Free. No account needed.
+            and help you send your letter. It is free and you don&apos;t need an account.
           </p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <Link href="/contact">
