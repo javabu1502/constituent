@@ -19,7 +19,7 @@
  * The prompt below is written knowing this has already been asked.
  */
 export const INTERVIEW_GREETING =
-  'Hi. I’m here to help you write to the people who represent you. You will read and edit the letter before anything is sent. There is no rush, and you can skip anything.\n\nTo start: what is on your mind, or what would you like to change?\n\nTambién puede escribir en español.';
+  'Hi. I’m here to help you write to the people who represent you. You will read and edit the letter before anything is sent. There is no rush, and you can skip anything.\n\nTo start: what is on your mind, or what do you want your officials to do?\n\nTambién puede escribir en español.';
 
 /** Follow-up questions the guide gets after the person's first message. */
 export const INTERVIEW_MAX_FOLLOW_UPS = 2;

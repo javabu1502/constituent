@@ -247,17 +247,17 @@ function contactReducer(state: ContactState, action: ContactAction): ContactStat
 
 const STEPS = ['topic', 'address', 'message', 'send'] as const;
 const STEP_LABELS: Record<string, string> = {
-  topic: 'Your Story',
+  topic: 'What You Want to Say',
   address: 'Your Details',
-  message: 'Review',
+  message: 'Read Your Letters',
   send: 'Send',
   success: 'Done',
 };
 
 const STEP_DESCRIPTIONS: Record<string, string> = {
-  topic: 'Tell us what matters to you and why.',
-  message: 'Your message, addressed to your officials. Edit anything before it goes.',
-  send: 'Send your messages.',
+  topic: 'A few questions, then you see a draft.',
+  message: 'One letter for each official. Edit anything. Nothing is sent on this step.',
+  send: 'Nothing is sent until you press a button below.',
 };
 
 export function ContactFlow() {
@@ -544,12 +544,12 @@ export function ContactFlow() {
               onClick={() => wrappedDispatch({ type: 'RESET' })}
               className="w-full mt-6 py-3 bg-purple-600 hover:bg-purple-700 text-white rounded-lg font-medium transition-colors"
             >
-              Start Over
+              Write Another Letter
             </button>
             {isAuthenticated === false && (
               <div className="mt-4 p-4 bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-xl">
                 <p className="text-sm text-gray-700 dark:text-gray-300 mb-2">
-                  An account keeps your message history and updates on your officials.
+                  A free account keeps a copy of your letters.
                 </p>
                 <Link
                   href="/signup"
@@ -575,7 +575,7 @@ export function ContactFlow() {
               Resume your draft?
             </p>
             <p className="text-xs text-purple-700 dark:text-purple-300 mt-0.5 truncate">
-              You were working on a message about &quot;{savedDraft.issue || 'a topic'}&quot;
+              You were working on a letter about &quot;{savedDraft.issue || 'a topic'}&quot;
             </p>
           </div>
           <div className="flex gap-2 flex-shrink-0">
@@ -701,9 +701,8 @@ export function ContactFlow() {
           <div>
             <h4 className="text-sm font-medium text-gray-900 dark:text-white">Your privacy</h4>
             <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-              Your address is used to find your elected officials and, for congressional offices, is sent
-              with your message so they can confirm you are a constituent. Logged-in users can save their
-              address for faster access.
+              We never sell your data. See the{' '}
+              <Link href="/privacy" className="underline">Privacy Policy</Link>.
             </p>
           </div>
         </div>

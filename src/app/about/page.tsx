@@ -76,7 +76,7 @@ export default function AboutPage() {
                 <h3 className="font-semibold text-gray-900 dark:text-white mb-2">Civic Tools</h3>
                 <ul className="list-disc list-inside space-y-2">
                   <li>
-                    <strong className="text-gray-900 dark:text-white">Campaigns</strong>: create shareable issue campaigns to rally others
+                    <strong className="text-gray-900 dark:text-white">Open issues</strong>: read both sides of an issue being decided and write to your officials about it
                   </li>
                   <li>
                     <strong className="text-gray-900 dark:text-white">Voter information</strong>: find your polling place and registration status
@@ -113,10 +113,10 @@ export default function AboutPage() {
                   <strong className="text-gray-900 dark:text-white">Tell us what you care about</strong>: you get a draft letter for each representative, in your words
                 </li>
                 <li>
-                  <strong className="text-gray-900 dark:text-white">Reach out</strong>: send an email or make a call
+                  <strong className="text-gray-900 dark:text-white">Write or call</strong>: send a letter or make a call
                 </li>
                 <li>
-                  <strong className="text-gray-900 dark:text-white">Or we deliver it to Congress for you</strong>: My Democracy is an approved vendor on Communicating with Congress, the message system the House and Senate run themselves. For offices that take messages that way, your letter goes straight into the office&apos;s queue. No email app, and your name and address travel in their own fields so the office can confirm you are a constituent.
+                  <strong className="text-gray-900 dark:text-white">We deliver letters to Congress for you</strong>: the House and Senate have approved My Democracy to deliver letters to their offices. You press Send here and the office receives it.
                 </li>
               </ol>
             </div>

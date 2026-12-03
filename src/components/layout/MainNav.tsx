@@ -33,12 +33,12 @@ export function MainNav({ user, isOrg }: { user: User | null; isOrg: boolean }) 
             Write to Your Officials
           </Link>
           <NavDropdown
-            label="Take Action"
+            label="Issues and Voting"
             emphasis
             menuWidthClass="w-60"
             items={[
-              { href: '/issues', label: 'Weigh In' },
-              { href: '/vote', label: 'Vote' },
+              { href: '/issues', label: 'Open Issues' },
+              { href: '/vote', label: 'Voting in Your State' },
               // Regulations (public comment) temporarily hidden, restore to bring it back.
               // { href: '/regulations', label: 'Regulations' },
             ]}
@@ -60,9 +60,9 @@ export function MainNav({ user, isOrg }: { user: User | null; isOrg: boolean }) 
           <NavDropdown
             label="Explore"
             items={[
-              { href: '/representatives', label: 'Find My Representatives' },
+              { href: '/representatives', label: 'Find My Officials' },
               { href: '/states', label: 'States' },
-              { href: '/legislators', label: 'Legislators' },
+              { href: '/legislators', label: 'Browse State Legislatures' },
               { href: '/trends', label: 'Trends' },
             ]}
           />

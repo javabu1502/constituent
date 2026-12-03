@@ -221,9 +221,9 @@ export function TrendsContent() {
     <div className="space-y-8">
       {/* Header */}
       <div>
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Advocacy Trends</h1>
+        <h1 className="text-2xl font-bold text-gray-900 dark:text-white">What People Are Writing About</h1>
         <p className="text-gray-600 dark:text-gray-400 mt-1">
-          See what issues people across the country are writing to their representatives about. When many people write about the same issue, it signals to lawmakers that their constituents care.
+          The issues people across the country are writing to their officials about.
         </p>
       </div>
 
@@ -251,7 +251,7 @@ export function TrendsContent() {
           <div className="text-2xl font-bold text-purple-600 dark:text-purple-400">
             {data?.stats.statesRepresented ?? '-'}
           </div>
-          <div className="text-xs text-gray-600 dark:text-gray-400 mt-1">States Active</div>
+          <div className="text-xs text-gray-600 dark:text-gray-400 mt-1">States people wrote from</div>
         </div>
         <div className="bg-surface dark:bg-gray-800 rounded-xl border border-rule dark:border-gray-700 p-4 text-center">
           <div className="text-2xl font-bold text-purple-600 dark:text-purple-400">
@@ -327,7 +327,7 @@ export function TrendsContent() {
       <div>
         <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-1">Top Issues</h2>
         <p className="text-xs text-gray-500 dark:text-gray-400 mb-4">
-          Rising and cooling compare the last 7 days to the 7 before.
+          Rising and cooling compare the last 7 days with the 7 days before.
         </p>
         {loading ? (
           <div className="space-y-3 animate-pulse">
@@ -412,7 +412,7 @@ export function TrendsContent() {
       {/* Most Contacted Representatives */}
       {topReps && (topReps.senate.length > 0 || topReps.house.length > 0) && (
         <div className="space-y-6">
-          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Most Contacted Representatives</h2>
+          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Officials people wrote to most</h2>
 
           {topReps.senate.length > 0 && (
             <div>

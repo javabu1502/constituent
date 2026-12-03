@@ -22,7 +22,7 @@ const organizationJsonLd = {
   url: 'https://www.mydemocracy.app',
   logo: 'https://www.mydemocracy.app/icon.svg',
   description:
-    'Find out who represents you, see what they\'re voting on, and send them a message in minutes.',
+    'Find out who represents you, see what they\'re voting on, and send them a letter in minutes.',
   sameAs: ['https://x.com/mydemocracyapp'],
 };
 
@@ -30,17 +30,17 @@ const faqItems = [
   {
     question: 'How do I contact my representative?',
     answer:
-      'Go to our Contact page and say what is on your mind. Add your details, then read and edit your letter. We deliver messages to Congress. State and local messages open in your email for you to send.',
+      'Go to Write to Your Officials and say what is on your mind. Add your details, then read and edit your letter. We deliver letters to Congress. State and local letters open in your email, and you press send there.',
   },
   {
     question: 'Is My Democracy free?',
     answer:
-      'Yes. My Democracy is free, and you do not need an account to look up your officials or send them a message.',
+      'Yes. My Democracy is free, and you do not need an account to look up your officials or send them a letter.',
   },
   {
     question: 'How does My Democracy work?',
     answer:
-      'Say what is on your mind and add your details. You get a draft letter for each official, which you read and edit. We deliver messages to Congress. State and local messages open in your email for you to send.',
+      'Say what is on your mind and add your details. You get a draft letter for each official, which you read and edit. We deliver letters to Congress. State and local letters open in your email, and you press send there.',
   },
 ];
 
@@ -106,8 +106,8 @@ export default async function HomePage() {
             <span className="text-purple-600 dark:text-purple-400">who represent you.</span>
           </h1>
           <p className="text-lg sm:text-xl text-gray-600 dark:text-gray-300 mb-10 max-w-2xl mx-auto leading-relaxed">
-            See the big questions your representatives are deciding,
-            hear both sides, and tell them where you stand.
+            Say what you think in your own words. We find your officials
+            and get your letter to them. Free. No account needed.
           </p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <Link href="/contact">
@@ -117,7 +117,7 @@ export default async function HomePage() {
             </Link>
             <Link href="/issues">
               <Button variant="secondary" size="lg" className="text-lg px-8 py-4">
-                Weigh In on the Issues
+                Pick an Issue to Write About
               </Button>
             </Link>
           </div>
@@ -135,7 +135,7 @@ export default async function HomePage() {
                 <div className="text-2xl sm:text-3xl font-bold text-purple-700 dark:text-purple-300">
                   {statesActive}
                 </div>
-                <div className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">States Active</div>
+                <div className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">States people wrote from</div>
               </div>
               {totalCampaigns > 0 && (
                 <div className="text-center">
@@ -179,7 +179,7 @@ export default async function HomePage() {
               </div>
               <h3 className="font-semibold text-gray-900 dark:text-white mb-1">Read, edit and send</h3>
               <p className="text-sm text-gray-500 dark:text-gray-400">
-                We deliver messages to Congress. State and local messages open in your email.
+                We deliver letters to Congress. State and local letters open in your email, and you press send there.
               </p>
             </div>
           </div>
@@ -188,7 +188,7 @@ export default async function HomePage() {
               href="/contact"
               className="inline-block px-6 py-3 bg-purple-600 hover:bg-purple-700 text-white font-medium rounded-lg transition-colors"
             >
-              Get Started
+              Write to Your Officials
             </Link>
           </div>
         </div>
@@ -276,25 +276,25 @@ export default async function HomePage() {
               href="/for-organizations"
               className="label-lg px-6 py-3.5 border border-white/40 hover:bg-white/10 text-white text-center transition-colors"
             >
-              Browse campaigns
+              See how it works for organizations
             </Link>
           </div>
 
           <p className="mt-8 pt-6 border-t border-white/20 text-sm text-gray-300">
-            Not with an organization? Weighing in on an issue or{' '}
+            If you are{' '}
             <Link href="/contact" className="underline underline-offset-2 hover:no-underline">
-              writing to your own officials
-            </Link>{' '}
-            takes about two minutes, and needs no account.
+              writing for yourself
+            </Link>
+            , it takes about two minutes and needs no account.
           </p>
         </div>
       </section>
 
-      {/* Learn & Take Action */}
+      {/* Guides */}
       <section className="py-16 sm:py-20 px-4 bg-surface dark:bg-gray-900">
         <div className="max-w-4xl mx-auto">
           <h2 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white text-center mb-4">
-            Learn &amp; Take Action
+            Guides
           </h2>
           <p className="text-gray-500 dark:text-gray-400 text-center mb-12 max-w-xl mx-auto">
             Short guides on contacting officials, following bills, and voting
@@ -311,7 +311,7 @@ export default async function HomePage() {
                 Write an Effective Letter
               </h3>
               <p className="text-gray-600 dark:text-gray-300 text-sm leading-relaxed">
-                Tips for writing messages that get noticed by your officials.
+                Tips for writing letters that get noticed by your officials.
               </p>
             </Link>
 
@@ -350,10 +350,10 @@ export default async function HomePage() {
                 </svg>
               </div>
               <h3 className="font-semibold text-gray-900 dark:text-white mb-1">
-                Run a Successful Campaign
+                How Organizations Run Campaigns
               </h3>
               <p className="text-gray-600 dark:text-gray-300 text-sm leading-relaxed">
-                Rally others around your issue with a shareable campaign.
+                For nonprofits and advocacy groups.
               </p>
             </Link>
           </div>
@@ -413,13 +413,11 @@ export default async function HomePage() {
             Your privacy
           </h2>
           <p className="text-gray-600 dark:text-gray-300 leading-relaxed mb-4">
-            Your data is never sold. Your address is used to find your
-            officials. When you send a message to a congressional office
-            through this site, your address goes to that office, and we
-            remove it from our delivery records 30 days after the delivery
-            is settled. With an account, your address is saved so your
-            dashboard can show your officials. You can delete your data
-            anytime.
+            We never sell your data. We use your address to find your
+            officials. Offices in Congress require it, so it goes to them
+            with your letter. We delete it from our records 30 days after
+            delivery. If you make an account, we save it so you do not have
+            to type it again. You can delete your data anytime.
           </p>
           <Link
             href="/privacy"
@@ -473,7 +471,7 @@ export default async function HomePage() {
                 size="lg"
                 className="bg-white text-purple-600 hover:bg-purple-50 border-white text-lg px-8"
               >
-                Get Started
+                Write to Your Officials
               </Button>
             </Link>
             <Link href="/signup">

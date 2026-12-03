@@ -179,9 +179,9 @@ export default function CampaignsPage() {
 
       {/* Constituent redirect */}
       <p className="text-center text-sm text-gray-500 dark:text-gray-400">
-        Contacting your own officials or weighing in on an issue is free.{' '}
+        Writing to your own officials is free.{' '}
         <Link href="/issues" className="text-purple-600 dark:text-purple-400 hover:underline font-medium">
-          Weigh in →
+          See open issues →
         </Link>
       </p>
     </div>

@@ -65,7 +65,7 @@ export default async function TopicPage({ params }: PageProps) {
   return (
     <div className="max-w-5xl mx-auto px-4 py-10">
       <nav aria-label="Breadcrumb" className="label mb-4">
-        <Link href="/issues" className="hover:underline">Weigh in</Link>
+        <Link href="/issues" className="hover:underline">Open Issues</Link>
         <span aria-hidden="true"> / </span>
         <span>{topic.label}</span>
       </nav>
@@ -105,25 +105,25 @@ export default async function TopicPage({ params }: PageProps) {
       {inTopic.length === 0 ? (
         <div className="border border-rule dark:border-gray-700 bg-surface dark:bg-gray-800 p-6 mb-12">
           <p className="text-gray-700 dark:text-gray-300">
-            Nothing open on {topic.label.toLowerCase()} right now.
+            No open issues on {topic.label.toLowerCase()} right now.
           </p>
           <p className="text-sm text-gray-600 dark:text-gray-400 mt-2">
-            You do not have to wait for one.{' '}
+            You can still{' '}
             <Link href="/contact" className="text-purple-700 dark:text-purple-300 hover:underline">
-              Write to your own officials
+              write to your officials
             </Link>{' '}
-            about it instead.
+            about it.
           </p>
         </div>
       ) : (
         <>
-          <p className="label mb-4">{inTopic.length} open {inTopic.length === 1 ? 'question' : 'questions'}</p>
+          <p className="label mb-4">{inTopic.length} open {inTopic.length === 1 ? 'issue' : 'issues'}</p>
           <ul className="grid gap-4 sm:grid-cols-2 mb-14">
             {inTopic.map((c) => (
               <li key={c.slug as string} className="border border-rule dark:border-gray-700 bg-surface dark:bg-gray-800">
                 <Link href={`/campaign/${c.slug}`} className="block p-5 h-full">
                   <p className="label mb-2">
-                    {(c.bill_ref as string | null) ?? (c.target_level === 'state' ? 'State policy' : 'Federal policy')}
+                    {(c.bill_ref as string | null) ?? (c.target_level === 'state' ? 'State issue' : 'National issue')}
                     {c.bill_state ? ` · ${c.bill_state}` : ''}
                   </p>
                   <h2 className="text-lg font-bold tracking-tight text-gray-900 dark:text-white mb-2">

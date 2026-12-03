@@ -60,7 +60,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   ).length;
 
   return NextResponse.json({
-    subject: stageAdvanceSubject(parent.bill_ref ?? null, headline),
+    subject: stageAdvanceSubject(parent.headline ?? ''),
     html: renderStageAdvanceEmail({
       orgName: parent.org_name ?? null,
       billRef: parent.bill_ref ?? null,

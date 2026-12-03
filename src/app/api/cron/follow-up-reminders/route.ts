@@ -84,7 +84,7 @@ export async function POST(request: NextRequest) {
 
           await sendDigestEmail(
             sub.email,
-            `Follow up on ${messages.length} message${messages.length > 1 ? 's' : ''} to your officials`,
+            `No reply yet to ${messages.length} letter${messages.length > 1 ? 's' : ''} you sent`,
             html
           );
 

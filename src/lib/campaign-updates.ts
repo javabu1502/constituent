@@ -96,7 +96,7 @@ export async function sendStageAdvanceEmails(args: {
   const resend = new Resend(process.env.RESEND_API_KEY);
   const from = senderAddress();
   const stageUrl = `https://www.mydemocracy.app/campaign/${args.stageSlug}`;
-  const subject = stageAdvanceSubject(args.billRef, args.stageHeadline);
+  const subject = stageAdvanceSubject(args.parentHeadline);
 
   for (const [email, name] of byEmail) {
     if (suppressed.has(email)) continue;
@@ -148,23 +148,23 @@ export function renderStageAdvanceEmail(args: {
   return `
       <div style="font-family:system-ui,sans-serif;max-width:560px;margin:0 auto;padding:24px;color:#111">
         <p style="font-size:13px;color:#7C3AED;font-weight:600;margin:0 0 4px">${escapeHtml(args.orgName || 'My Democracy')}</p>
-        <h2 style="margin:0 0 12px;font-size:20px">${escapeHtml(args.billRef ? `New step on ${args.billRef}` : 'This campaign has a new step')}</h2>
-        <p style="font-size:15px;line-height:1.5">${escapeHtml(args.firstName ? `${args.firstName}, you` : 'You')} took action on
-        &ldquo;${escapeHtml(args.parentHeadline)}&rdquo;. Thank you. The campaign has a new step.</p>
+        <h2 style="margin:0 0 12px;font-size:20px">${escapeHtml(args.billRef ? `${args.billRef} has moved` : 'There is an update')}</h2>
+        <p style="font-size:15px;line-height:1.5">${escapeHtml(args.firstName ? `${args.firstName}, you` : 'You')} wrote to your officials about
+        &ldquo;${escapeHtml(args.parentHeadline)}&rdquo; on My Democracy. The bill has moved, and there is a new letter you can send.</p>
         <p style="font-size:16px;font-weight:600;margin:16px 0 8px">${escapeHtml(args.stageHeadline)}</p>
         <p style="margin:20px 0">
-          <a href="${args.stageUrl}" style="background:#7C3AED;color:#fff;text-decoration:none;padding:10px 18px;border-radius:8px;font-size:15px;font-weight:600">Take the next action</a>
+          <a href="${args.stageUrl}" style="background:#7C3AED;color:#fff;text-decoration:none;padding:10px 18px;border-radius:8px;font-size:15px;font-weight:600">Read the update</a>
         </p>
         <p style="font-size:12px;color:#777;line-height:1.5;margin-top:28px">
-          You're receiving this because you participated in this campaign on My Democracy.
+          You're receiving this because you wrote about this issue on My Democracy.
           <a href="${args.unsubscribeUrl}" style="color:#777">Unsubscribe from campaign updates</a>.
         </p>
       </div>`;
 }
 
 /** The subject line, shared for the same reason. */
-export function stageAdvanceSubject(billRef: string | null, stageHeadline: string): string {
-  return `${billRef ? `${billRef}: ` : ''}${stageHeadline}`;
+export function stageAdvanceSubject(parentHeadline: string): string {
+  return `An update on ${parentHeadline}`;
 }
 
 function escapeHtml(str: string): string {

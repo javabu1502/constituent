@@ -68,12 +68,12 @@ export default async function CreateCampaignPage({
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white mb-3">Campaigns are for advocacy organizations</h1>
           <p className="text-gray-600 dark:text-gray-400 mb-6 max-w-lg mx-auto">
             Running a campaign on My Democracy is for advocacy groups, nonprofits, and civic organizations. As an
-            individual, you can weigh in on an active issue or contact your officials
+            individual, you can write about an open issue or write to your officials
             directly. It takes about two minutes.
           </p>
           <div className="flex flex-col sm:flex-row gap-3 justify-center mb-8">
             <Link href="/issues" className="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white text-sm font-medium rounded-lg">
-              Weigh in on an issue
+              See open issues
             </Link>
             <Link href="/contact" className="px-4 py-2 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 text-sm font-medium rounded-lg">
               Contact your officials
@@ -143,7 +143,7 @@ export default async function CreateCampaignPage({
 
         <p className="text-center text-sm text-gray-500 dark:text-gray-400 mt-6">
           Individuals can{' '}
-          <Link href="/issues" className="text-purple-600 dark:text-purple-400 hover:underline font-medium">weigh in on an active issue</Link>
+          <Link href="/issues" className="text-purple-600 dark:text-purple-400 hover:underline font-medium">write about an open issue</Link>
           {' '}or{' '}
           <Link href="/contact" className="text-purple-600 dark:text-purple-400 hover:underline font-medium">write to your officials</Link>{' '}without an organization account.
         </p>

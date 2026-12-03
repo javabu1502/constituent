@@ -117,37 +117,37 @@ export function auditMessageQuality(
   opts: { source: 'ai' | 'user' } = { source: 'user' }
 ): QualityIssue[] {
   const t = (text || '').trim();
-  if (!t) return [{ level: 'block', code: 'empty', detail: 'The message is empty.' }];
+  if (!t) return [{ level: 'block', code: 'empty', detail: 'The letter is empty.' }];
   const issues: QualityIssue[] = [];
 
   for (const p of THREAT_PATTERNS) {
     if (p.test(t)) {
-      issues.push({ level: 'block', code: 'threat', detail: 'The message contains language that reads as a threat. Officials’ offices forward these to security. Rewrite it as what you want them to do.' });
+      issues.push({ level: 'block', code: 'threat', detail: 'This letter has language that reads as a threat. Offices forward these to security. Rewrite it as what you want your officials to do.' });
       break;
     }
   }
   for (const p of AI_LEAK_PATTERNS) {
     if (p.test(t)) {
-      issues.push({ level: 'block', code: 'ai_leak', detail: 'The draft contains text that is not part of your message. Remove it and try again.' });
+      issues.push({ level: 'block', code: 'ai_leak', detail: 'This draft has a line that does not belong in your letter. Delete it.' });
       break;
     }
   }
   if (PLACEHOLDER_PATTERN.test(t)) {
-    issues.push({ level: 'block', code: 'placeholder', detail: 'The message still contains unfilled placeholder text.' });
+    issues.push({ level: 'block', code: 'placeholder', detail: 'This letter still has a line in brackets. Replace it with your own words.' });
   }
 
   if (PROFANITY.test(t)) {
-    issues.push({ level: 'warn', code: 'profanity', detail: 'Offices discard messages with profanity. Plain language works better.' });
+    issues.push({ level: 'warn', code: 'profanity', detail: 'Offices discard letters with profanity. Plain language works better.' });
   }
   if (VOTE_THREAT.test(t)) {
-    issues.push({ level: 'warn', code: 'vote_threat', detail: 'Staffers discount "or lose my vote" messages. Your story and a clear ask carry more weight.' });
+    issues.push({ level: 'warn', code: 'vote_threat', detail: 'Offices give less weight to letters that say "or lose my vote". Your own experience and a clear request carry more.' });
   }
 
   const words = t.split(/\s+/).length;
   if (words < 50) {
-    issues.push({ level: 'warn', code: 'too_short', detail: 'Very short messages read as drive-by clicks. A few sentences about why this matters to you makes it count.' });
+    issues.push({ level: 'warn', code: 'too_short', detail: 'This letter is very short. A few sentences on why it matters to you help.' });
   } else if (words > 400) {
-    issues.push({ level: 'warn', code: 'too_long', detail: 'Past ~300 words, staffers skim. Tightening this will get it read.' });
+    issues.push({ level: 'warn', code: 'too_long', detail: 'This letter is long. Staff read short letters more closely. Try to cut it under 300 words.' });
   }
 
   const letters = t.replace(/[^a-zA-Z]/g, '');
@@ -157,22 +157,22 @@ export function auditMessageQuality(
     issues.push({ level: 'warn', code: 'all_caps', detail: 'ALL-CAPS passages read as shouting and hurt credibility.' });
   }
   if ((t.match(/!/g) || []).length > 3) {
-    issues.push({ level: 'warn', code: 'exclamations', detail: 'Multiple exclamation points weaken the message’s seriousness.' });
+    issues.push({ level: 'warn', code: 'exclamations', detail: 'Many exclamation points make a letter harder to take seriously.' });
   }
 
   // AI drafts must not invent authority; a user citing research is their call.
   if (opts.source === 'ai' && UNSOURCED_RESEARCH.test(t) && !/https?:\/\//i.test(t)) {
-    issues.push({ level: 'warn', code: 'unsourced_claim', detail: 'Draft leans on unnamed "studies" or "research". Argue from experience instead.' });
+    issues.push({ level: 'warn', code: 'unsourced_claim', detail: 'This letter mentions studies without naming them. Your own experience is stronger.' });
   }
   if (opts.source === 'ai' && detectAiCadence(t).length > 0) {
-    issues.push({ level: 'warn', code: 'ai_cadence', detail: 'Some sentences read as formulaic. Rewrite them in your own words.' });
+    issues.push({ level: 'warn', code: 'ai_cadence', detail: 'Some sentences sound generic. Put them in your own words.' });
   }
   if (opts.source === 'ai' && INVENTED_STAT.test(t) && STAT_ATTRIBUTION.test(t)) {
-    issues.push({ level: 'block', code: 'invented_stat', detail: 'Draft asserts a specific statistic with an attribution the constituent never provided.' });
+    issues.push({ level: 'block', code: 'invented_stat', detail: 'This letter cites a number and a source you did not give. Remove it or check it.' });
   }
 
   if (!ASK_SIGNAL.test(t.slice(-400))) {
-    issues.push({ level: 'warn', code: 'no_ask', detail: 'The message never clearly asks for anything. Staffers tally specific asks.' });
+    issues.push({ level: 'warn', code: 'no_ask', detail: 'The letter never clearly asks for anything. Offices count specific requests.' });
   }
 
   return issues;

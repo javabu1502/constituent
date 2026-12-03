@@ -52,9 +52,9 @@ describe('what the closed notice says', () => {
       billCongress: 119,
     });
     expect(n.decided).toBe(true);
-    expect(n.heading).toBe('This question has been decided.');
+    expect(n.heading).toBe('This issue has been decided.');
     expect(n.statement).toBe('Became Public Law No: 119-21.');
-    expect(n.body).toBe('It is no longer collecting messages.');
+    expect(n.body).toBe('You can no longer write about it here.');
     expect(n.outcomeLine).toBe('');
   });
 
@@ -70,7 +70,7 @@ describe('what the closed notice says', () => {
 
     for (const outcome of ['passed', 'failed']) {
       const noNote = closedNoticeContent({ ...weighIn, outcome, billRef: 'Question 7', billLevel: 'state' });
-      expect(noNote.heading).toBe('This question has been decided.');
+      expect(noNote.heading).toBe('This issue has been decided.');
       expect(noNote.statement).not.toMatch(/legislat|congress/i);
       expect(noNote.statement).toMatch(/^Voters (approved|rejected) the measure\.$/);
     }
@@ -90,7 +90,7 @@ describe('what the closed notice says', () => {
       outcomeNote: 'Internal: thank the coalition before announcing.',
     });
     expect(n.decided).toBe(false);
-    expect(n.heading).toBe('This campaign is closed');
+    expect(n.heading).toBe('This issue is closed');
     expect(n.statement).toBe('');
     expect(n.outcomeHeading).toBe('How it ended');
     expect(n.outcomeLine).toBe('The legislation passed.');
@@ -99,13 +99,13 @@ describe('what the closed notice says', () => {
   it('says only that it is closed when no outcome was recorded', () => {
     const n = closedNoticeContent({ ...weighIn, outcome: null });
     expect(n.decided).toBe(false);
-    expect(n.heading).toBe('This campaign is closed');
+    expect(n.heading).toBe('This issue is closed');
     expect(n.outcomeLine).toBe('');
   });
 
   it('has Spanish wording for a decided question', () => {
     const n = closedNoticeContent({ ...weighIn, language: 'es', outcome: 'failed', billRef: 'Question 7', billLevel: 'state' });
-    expect(n.heading).toBe('Esta pregunta ya se decidió.');
+    expect(n.heading).toBe('Este tema ya se decidió.');
     expect(n.statement).toBe('Los votantes rechazaron la medida.');
   });
 });
