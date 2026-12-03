@@ -57,6 +57,13 @@ export function hasRequest(text: string): boolean {
   return REQUEST.test(text);
 }
 
+const FIRST_PERSON_SITUATION = /\b(my|mine|our|mi|mis|nuestr[oa]s?)\b|\b(i|we) (am|was|were|have|had|lost|pay|paid|work|worked|live|lived|can'?t|cannot|struggle|got|had to|need to)\b|\b(no puedo|no podemos|pago|pagamos|tengo|tenemos|vivo|trabajo|perd[ií])\b|\bme (preocupa|afecta)\b/i;
+
+/** The person's own words state something about their own situation (not just a wish). */
+export function hasFirstPersonSituation(text: string): boolean {
+  return FIRST_PERSON_SITUATION.test(text);
+}
+
 /** The fixed lines the server sends when nothing but "just write it" has come in. */
 export const SAY_LINES = {
   en: {

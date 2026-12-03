@@ -86,7 +86,7 @@ const CONTACT_SYSTEM = `You check what a person has already said, in their own w
 - personal: did they speak about THEIR OWN life (I, my, we, our): their rent, their family, their job, something that happened to them? A general complaint ("rent is too high"), a statement about other people, or a wish for a law is not personal.
 
 - specific: does the reason name a specific, such as an amount, a length of time, a date, a place or an event? "my rent went up 20% this year" does. "it is hard" does not.
-- issues: the distinct issues they named, as short phrases in their words. "rent is too high" is one issue. "school funding and the price of gas" is two.
+- issues: the distinct issues they named, each a short noun phrase of 2 to 5 words in THEIR OWN words and language (Spanish stays Spanish), such as "the high rents", "mold in rentals", "los alquileres altos". "rent is too high" is one issue. "school funding and the price of gas" is two.
 - stated: the concrete facts they already gave, as short phrases ("stuck for 14 months", "rent up 20%"). An empty list if none.
 - same_officials: when there are two or more issues, could the same elected officials act on all of them? Rent and eviction rules: yes. School funding and gas prices: no. Use true when there is only one issue.
 

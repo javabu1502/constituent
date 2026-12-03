@@ -7,10 +7,11 @@ import {
   interviewDecision,
   INTERVIEW_HANDOFF_PREFILL,
   INTERVIEW_MAX_FOLLOW_UPS,
+  handoffAllowed,
 } from '../interview-system-prompt';
 import { tryParseInterviewResult } from '../interview-handoff';
-import { guardedContactQuestion, stripSkipSuffix, repeatsEarlier, stripDashes, isCompound } from '../contact-guide-reply';
-import { questionIntent, SAY_LINES, hasRequest } from '../guide-questions';
+import { guardedContactQuestion, stripSkipSuffix, repeatsEarlier, stripDashes, isCompound, templatedQuestion } from '../contact-guide-reply';
+import { questionIntent, SAY_LINES, hasRequest, hasFirstPersonSituation } from '../guide-questions';
 import { classifyAnswer } from '../answer-kind';
 import { assessContactNeeds, questionAlreadyAnswered } from '../campaign-guide-needs';
 
@@ -67,15 +68,18 @@ describe('interviewDecision', () => {
   it('hands off on "just write it" when issue and ask are in hand', () => {
     expect(interviewDecision(convo('Cap rent increases', 'just write it'), { ...NO_REASON })).toMatchObject({ mode: 'handoff', reason: 'declined' });
   });
-  it('still asks for a missing ask after "just write it", once', () => {
+  it('still asks for a missing ask after "just write it", then hands off once it is answered', () => {
     expect(interviewDecision(convo('rent is too high', 'just write it'), ISSUE_ONLY)).toMatchObject({ mode: 'ask', missing: 'ask' });
-    expect(interviewDecision(convo('rent is too high', 'just write it', 'ok something about rent'), ISSUE_ONLY).mode).toBe('handoff');
+    const asked = [GREETING, { role: 'user', content: 'rent is too high' }, { role: 'assistant', content: 'What do you want your officials to do about rent?' }, { role: 'user', content: 'just write it' }, { role: 'assistant', content: 'What do you want your officials to do about rent?' }, { role: 'user', content: 'ok whatever about rent' }];
+    expect(interviewDecision(asked, ISSUE_ONLY).mode).toBe('handoff');
   });
   it('respects a decline of the personal question at once', () => {
-    expect(interviewDecision(convo('Cap rent increases', 'I’d rather not say'), NO_REASON)).toMatchObject({ mode: 'handoff', reason: 'declined' });
+    const msgs = [GREETING, { role: 'user', content: 'I want rent increases capped by the legislature this year' }, { role: 'assistant', content: 'What has the rent going up meant for you?' }, { role: 'user', content: 'I’d rather not say' }];
+    expect(interviewDecision(msgs, NO_REASON)).toMatchObject({ mode: 'handoff', reason: 'declined' });
   });
-  it('never re-asks the ask after it was declined', () => {
-    expect(interviewDecision(convo('rent is too high', 'rather not say'), ISSUE_ONLY).mode).toBe('handoff');
+  it('never re-asks the ask after it was declined, and asks the personal piece next', () => {
+    const msgs = [GREETING, { role: 'user', content: 'rent is too high where I live in Reno' }, { role: 'assistant', content: 'What do you want your officials to do about rent?' }, { role: 'user', content: 'rather not say' }];
+    expect(interviewDecision(msgs, ISSUE_ONLY)).toMatchObject({ mode: 'ask', missing: 'personal' });
   });
   it('ends the questions after two declines', () => {
     expect(interviewDecision(convo('rent is too high', 'rather not say', 'skip'), ISSUE_ONLY)).toMatchObject({ mode: 'handoff', reason: 'declines' });
@@ -83,9 +87,9 @@ describe('interviewDecision', () => {
   it('hands off when the budget is spent, however little was said', () => {
     expect(interviewDecision(convo('a', 'b', 'c', 'd'), ISSUE_ONLY)).toMatchObject({ mode: 'handoff', reason: 'budget' });
   });
-  it('falls back to words when the check is unavailable', () => {
-    expect(interviewDecision(convo('rent is too high'), null)).toMatchObject({ mode: 'ask', missing: 'unknown' });
-    expect(interviewDecision(convo(LONG), null).mode).toBe('handoff');
+  it('treats every unasked piece as not asked when the check is unavailable', () => {
+    expect(interviewDecision(convo('rent is too high'), null)).toMatchObject({ mode: 'ask', missing: 'issue' });
+    expect(interviewDecision(convo(LONG), null)).toMatchObject({ mode: 'ask', missing: 'issue' });
     expect(interviewDecision(convo('just write it'), null)).toMatchObject({ mode: 'say', say: 'topic_question' });
   });
   it('does not count the server\'s own topic question as the one different question', () => {
@@ -152,7 +156,7 @@ describe('planInterviewReply', () => {
   it('forces the hand-off by seeding the reply when the decision is to hand off', () => {
     const plan = planInterviewReply(convo(LONG), ALL);
     expect(plan.prefill).toBe(INTERVIEW_HANDOFF_PREFILL);
-    const spent = planInterviewReply(convo('a', 'b', 'c', 'd'), null);
+    const spent = planInterviewReply(convo('a b c', 'b d e', 'c f g', 'd h i'), ISSUE_ONLY);
     expect(spent.prefill).toBe(INTERVIEW_HANDOFF_PREFILL);
     expect(spent.systemPrompt).toMatch(/Ask nothing/);
   });
@@ -258,11 +262,11 @@ describe('faults from the live transcripts', () => {
 
   it('1. an answered personal question is closed even when the check says personal is missing', () => {
     const msgs = [g, u('rent is too high'), a('What do you want your officials to do about rent?'), u('pass rent control laws to limit increases'), a('What has the rent going up meant for you?'), u('Hard to afford basic needs like food and utilities.')];
-    const d = interviewDecision(msgs, flagsMissingPersonal);
+    const d = interviewDecision(msgs, { ...flagsMissingPersonal, ask: false });
     expect(d.missing).not.toBe('personal');
     expect(d).toMatchObject({ mode: 'ask', missing: 'detail' });
   });
-  it('1b. no canned question: when the retry also repeats, the guard returns null (hand off)', async () => {
+  it('1b. when the retry also repeats, the guard returns null (the route then uses the templated question)', async () => {
     const earlier = ['What has the rent going up meant for you?'];
     expect(await guardedContactQuestion({ earlier, call: async () => 'What has this meant for you?' })).toBeNull();
   });
@@ -335,8 +339,8 @@ describe('2026-12-03 round three', () => {
   it('A. an asked-and-answered or declined ask is closed', () => {
     const answered = [g, u('rent is too high'), a('What do you want your officials to do about rent?'), u('something about it'), a('x?'), u('I rent in Reno and it costs half my pay')];
     expect(interviewDecision(answered, { ...optimistic, ask: false }).missing).not.toBe('ask');
-    const declined = [g, u('rent is too high'), a('What do you want your officials to do about rent?'), u('rather not say')];
-    expect(interviewDecision(declined, { ...optimistic, ask: false }).mode).toBe('handoff');
+    const declined = [g, u('rent is too high where I live in Reno'), a('What do you want your officials to do about rent?'), u('rather not say'), a('What has the rent meant for you?'), u('I pay half my pay in rent and cannot save')];
+    expect(interviewDecision(declined, { ...optimistic, ask: false, specific: true }).mode).toBe('handoff');
   });
   it('A. the hand-off instructions allow an empty ask and write nothing for them', () => {
     const d = interviewTurnDirective(4, { mode: 'handoff', missing: null, reason: 'budget' });
@@ -400,5 +404,74 @@ describe('assessContactNeeds', () => {
   it('parses three flags and returns null on failure', async () => {
     expect(await assessContactNeeds(['rent is too high'], async () => '{"issue":true,"ask":false,"personal":false}')).toMatchObject({ issue: true, ask: false, personal: false, issues: [], sameOfficials: true });
     expect(await assessContactNeeds(['x'], async () => 'nope')).toBeNull();
+  });
+});
+
+// The whole hand-off rule, table-driven over every combination of piece states.
+describe('handoffAllowed (deterministic hand-off rule)', () => {
+  const statuses = ['not_asked', 'asked_answered', 'declined', 'volunteered'] as const;
+  const wordsList = [5, 11, 12, 60];
+  const specificList = [false, true];
+  const issueList = [false, true];
+  const turnsList = [1, 2, 3, 4];
+  const declinesList = [0, 1, 2];
+
+  // Written independently of the implementation.
+  const expected = (c: { issue: boolean; ask: string; personal: string; specific: boolean; words: number; turns: number; declines: number }) => {
+    if (c.turns > 3) return true; // budget spent
+    if (c.declines >= 2) return true; // two declines end the questions
+    if (c.words < 12 && c.declines === 0) return false; // under 12 words, no decline
+    if (!c.issue) return false;
+    if (c.ask === 'not_asked') return false; // an empty ask only with a decline or a spent budget
+    if (c.personal === 'not_asked') return false;
+    if (c.personal === 'asked_answered' && !c.specific) return false; // one detail follow-up
+    return true;
+  };
+
+  const cases: typeof expected extends (c: infer C) => boolean ? C[] : never = [];
+  for (const issue of issueList) for (const ask of statuses) for (const personal of statuses) for (const specific of specificList)
+    for (const words of wordsList) for (const turns of turnsList) for (const declines of declinesList) cases.push({ issue, ask, personal, specific, words, turns, declines });
+
+  it('matches the written rule in every one of the combinations', () => {
+    expect(cases.length).toBeGreaterThan(1000);
+    for (const c of cases) {
+      const got = handoffAllowed({ issueKnown: c.issue, ask: c.ask as never, personal: c.personal as never, specific: c.specific }, { userTurns: c.turns, words: c.words, declined: c.declines > 0, declines: c.declines });
+      expect(got, JSON.stringify(c)).toBe(expected(c));
+    }
+  });
+});
+
+describe('the two transcripts that handed off too early', () => {
+  const g = { role: 'assistant', content: 'greeting' };
+  const u = (c: string) => ({ role: 'user', content: c });
+  const flags = (o: object) => ({ issue: true, ask: false, personal: false, specific: false, issues: ['los alquileres altos'], sameOfficials: true, stated: [] as string[], ...o });
+
+  it('Spanish one-liner: asks the ask question, in Spanish, even when the check says everything is present', () => {
+    const msgs = [g, u('Los alquileres están muy altos y no puedo pagarlos.')];
+    const d = interviewDecision(msgs, flags({ ask: true, personal: true, specific: true }));
+    expect(d).toMatchObject({ mode: 'ask', missing: 'ask' });
+    expect(templatedQuestion('ask', 'los alquileres altos', 'es')).toBe('¿Qué quiere que hagan sus funcionarios sobre los alquileres altos?');
+    expect(templatedQuestion('ask', 'the high rents', 'en')).toBe('What do you want your officials to do about the high rents?');
+  });
+  it('mold: asks the personal question when the person only stated a wish', () => {
+    const msgs = [g, u('I want a law that requires landlords to fix mold in rentals.')];
+    expect(hasFirstPersonSituation(msgs[1].content)).toBe(false);
+    const d = interviewDecision(msgs, flags({ ask: true, personal: true, specific: true, issues: ['mold in rentals'] }));
+    expect(d).toMatchObject({ mode: 'ask', missing: 'personal' });
+    expect(templatedQuestion('personal', 'mold in rentals', 'en')).toBe('What has this meant for you?');
+    expect(templatedQuestion('ask', 'landlords required to fix mold in rentals', 'en')).toBe('What do you want your officials to do about this?');
+  });
+  it('a Spanish question is not mistaken for a compound one, and the wrong piece is retried', async () => {
+    expect(isCompound('¿Qué quiere que hagan sus funcionarios al respecto?')).toBe(false);
+    const replies = ['What do you want your officials to do about this?', 'What has the mold meant for you?'];
+    let i = 0;
+    expect(await guardedContactQuestion({ earlier: [], expect: 'personal', call: async () => replies[i++] })).toBe('What has the mold meant for you?');
+  });
+  it('a failed flags call asks, never assumes a piece is present', () => {
+    expect(interviewDecision([g, u('I want a law that requires landlords to fix mold in rentals.')], null).mode).toBe('ask');
+  });
+  it('a volunteered piece needs the literal check too', () => {
+    const msgs = [g, u('I want my senators to cap rent. My rent went up 300 dollars in January and I work two jobs already.')];
+    expect(interviewDecision(msgs, flags({ ask: true, personal: true, specific: true }))).toMatchObject({ mode: 'handoff', reason: 'complete' });
   });
 });

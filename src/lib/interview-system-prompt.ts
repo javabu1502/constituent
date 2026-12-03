@@ -1,6 +1,6 @@
 import { campaignGuideProgress, CAMPAIGN_GUIDE_FLOOR_WORDS, CAMPAIGN_GUIDE_MIN_WORDS } from './campaign-interview-prompt';
 import { classifyAnswer } from './answer-kind';
-import { pieceState, nextSayLine, hasRequest, type QuestionIntent } from './guide-questions';
+import { pieceState, nextSayLine, hasRequest, hasFirstPersonSituation, type QuestionIntent } from './guide-questions';
 import type { ContactNeeds } from './campaign-guide-needs';
 
 /**
@@ -57,6 +57,8 @@ export interface InterviewDecision {
   sayOther?: boolean;
   /** Concrete facts they already gave: never asked for again. */
   facts?: string[];
+  /** The topic in their own words (the first issue the check found), for a templated question. */
+  topic?: string | null;
   /** For mode 'say': which fixed line, or null to send nothing. */
   say?: 'topic_question' | 'few_words' | 'final' | null;
 }
@@ -73,6 +75,72 @@ const HANDOFF_TAIL = 'In "ask", restate only what they said they want done, in t
  * to just write it, or the budget spent. Two declines end the questions. A
  * decline is never answered by asking the same thing again.
  */
+export type PieceStatus = 'not_asked' | 'asked_answered' | 'declined' | 'volunteered';
+
+export interface InterviewPieces {
+  issueKnown: boolean;
+  ask: PieceStatus;
+  personal: PieceStatus;
+  /** The personal answer carried a specific, or the detail follow-up was already asked. */
+  specific: boolean;
+}
+
+const satisfied = (s: PieceStatus) => s !== 'not_asked';
+
+/**
+ * The whole hand-off rule, deterministic. Hand-off needs the issue, and the
+ * ask and the personal piece each asked-and-answered, declined or volunteered
+ * (volunteered means the check AND a literal look at their words agree). The
+ * other ways out are a spent budget and two declines. Under 12 words is
+ * never enough without a decline. A personal answer that named no specific
+ * gets one detail follow-up while the budget lasts.
+ */
+export function handoffAllowed(
+  pieces: InterviewPieces,
+  progress: { userTurns: number; words: number; declined: boolean; declines: number },
+): boolean {
+  if (progress.userTurns > INTERVIEW_MAX_FOLLOW_UPS) return true;
+  if (progress.declines >= 2) return true;
+  if (progress.words < CAMPAIGN_GUIDE_FLOOR_WORDS && !progress.declined) return false;
+  if (!pieces.issueKnown || !satisfied(pieces.ask) || !satisfied(pieces.personal)) return false;
+  if (pieces.personal === 'asked_answered' && !pieces.specific) return false; // one detail follow-up (the budget check above ends it)
+  return true;
+}
+
+/** The first piece still due, in order ask, personal, detail (issue first when unknown). */
+export function nextPiece(pieces: InterviewPieces): InterviewMissing {
+  if (!pieces.issueKnown) return 'issue';
+  if (!satisfied(pieces.ask)) return 'ask';
+  if (!satisfied(pieces.personal)) return 'personal';
+  return 'detail';
+}
+
+/** Piece states, computed in code from the transcript. The flags call only finds pieces volunteered unasked. */
+export function interviewPieces(
+  messages: ReadonlyArray<{ role: string; content: string }>,
+  needs: ContactNeeds | null,
+  extraClosed: ReadonlyArray<QuestionIntent> = [],
+): InterviewPieces {
+  const st = pieceState(messages);
+  for (const i of extraClosed) { st.closed.add(i); st.answered.add(i); }
+  const ownText = messages.filter((m) => m.role === 'user' && classifyAnswer(m.content) === 'answer').map((m) => m.content).join(' ');
+  const justWrote = messages.some((m) => m.role === 'user' && classifyAnswer(m.content) === 'just_write');
+  const ask: PieceStatus = st.declined.has('ask') ? 'declined'
+    : st.closed.has('ask') ? 'asked_answered'
+    : needs?.ask && hasRequest(ownText) ? 'volunteered'
+    : 'not_asked';
+  const personal: PieceStatus = st.declined.has('personal') || st.declined.has('detail') || justWrote ? 'declined'
+    : st.closed.has('personal') || st.closed.has('detail') ? 'asked_answered'
+    : needs?.personal && hasFirstPersonSituation(ownText) ? 'volunteered'
+    : 'not_asked';
+  return {
+    issueKnown: Boolean(needs?.issue) || st.closed.has('topic'),
+    ask,
+    personal,
+    specific: Boolean(needs?.specific) || st.closed.has('detail'),
+  };
+}
+
 export function interviewDecision(
   messages: ReadonlyArray<{ role: string; content: string }>,
   needs: ContactNeeds | null,
@@ -80,17 +148,14 @@ export function interviewDecision(
   extraClosed: ReadonlyArray<QuestionIntent> = [],
 ): InterviewDecision {
   const p = campaignGuideProgress(messages);
-  const st = pieceState(messages);
-  for (const i of extraClosed) { st.closed.add(i); st.answered.add(i); }
-  // The person's own words (declines left out), for the literal request check.
-  const ownText = messages.filter((m) => m.role === 'user' && classifyAnswer(m.content) === 'answer').map((m) => m.content).join(' ');
   // Two issues for different officials: this letter takes the first. Say once
   // that the other can be its own letter.
   const split = needs && needs.issues.length >= 2 && !needs.sameOfficials;
   const focus = split ? needs!.issues[0] : null;
   const alreadySaid = messages.some((m) => m.role === 'assistant' && /its own letter|otra carta|su propia carta/i.test(m.content));
   const facts = needs?.stated ?? [];
-  const extra = { ...(split ? { focus, other: needs!.issues[1], sayOther: !alreadySaid } : {}), facts };
+  const topic = needs?.issues?.[0] ?? null;
+  const extra = { ...(split ? { focus, other: needs!.issues[1], sayOther: !alreadySaid } : {}), facts, topic };
   const handoff = (reason: InterviewDecision['reason']): InterviewDecision => ({ mode: 'handoff', missing: null, reason, ...extra });
   const ask = (missing: InterviewMissing): InterviewDecision => ({ mode: 'ask', missing, reason: 'asking', ...extra });
   if (messages.some((m) => m.role === 'assistant' && /"ready"\s*:\s*true/.test(m.content))) return handoff('revising');
@@ -98,45 +163,13 @@ export function interviewDecision(
   // turns. The server says a short fixed line each time (see nextSayLine) and
   // never an empty hand-off.
   if (p.words === 0) return { mode: 'say', missing: null, reason: 'no_issue', say: nextSayLine(messages) };
-  // A piece is closed once its question was asked and replied to, whatever
-  // the check says; the check only finds pieces volunteered unasked.
-  const eff = {
-    issue: Boolean(needs?.issue) || st.closed.has('topic') || (!needs && p.words >= CAMPAIGN_GUIDE_FLOOR_WORDS),
-    // The ask needs the person's own request: asked and answered, or the check
-    // AND a literal look at their words both find one. Never the guide's word alone.
-    ask: st.closed.has('ask') || (Boolean(needs?.ask) && hasRequest(ownText)),
-    personal: Boolean(needs?.personal) || st.closed.has('personal') || st.closed.has('detail'),
-    specific: Boolean(needs?.specific) || st.closed.has('detail') || st.declined.has('personal'),
-  };
-  if (p.userTurns > INTERVIEW_MAX_FOLLOW_UPS) {
-    return needs && !eff.issue ? { mode: 'say', missing: null, reason: 'no_issue', say: nextSayLine(messages) } : handoff('budget');
+  const pieces = interviewPieces(messages, needs, extraClosed);
+  if (handoffAllowed(pieces, p)) {
+    if (!pieces.issueKnown) return { mode: 'say', missing: null, reason: 'no_issue', say: nextSayLine(messages) };
+    const why: InterviewDecision['reason'] = p.userTurns > INTERVIEW_MAX_FOLLOW_UPS ? 'budget' : p.declines >= 2 ? 'declines' : p.declined ? 'declined' : 'complete';
+    return handoff(why);
   }
-  if (p.declines >= 2) return handoff('declines');
-  // They declined the personal piece (or its follow-up): with the issue and
-  // the ask in hand, hand off at once.
-  if ((st.declined.has('personal') || st.declined.has('detail')) && eff.issue && eff.ask) return handoff('declined');
-  if (!needs && st.closed.size === 0) {
-    // The check failed: fall back to words.
-    if (p.declined && p.words >= CAMPAIGN_GUIDE_FLOOR_WORDS) return handoff('declined');
-    if (p.words >= CAMPAIGN_GUIDE_MIN_WORDS) return handoff('complete');
-    return ask('unknown');
-  }
-  if (!eff.issue || !eff.ask) {
-    // They declined what we asked, or the one different question is spent.
-    if (p.lastKind === 'decline') return handoff('declined');
-    // A "just write it" before the issue was said is answered by the
-    // server's own topic question, which does not use up the one different
-    // question a decline allows.
-    const leading = messages.filter((m) => m.role === 'user').findIndex((m) => classifyAnswer(m.content) === 'answer');
-    const after = Math.max(0, p.turnsAfterDecline - (leading > 0 ? 1 : 0));
-    if (p.declined && after >= 1) return handoff('declined');
-    return ask(!eff.issue ? 'issue' : 'ask');
-  }
-  if (p.declined) return handoff('declined');
-  // A reason with a specific in it is enough; one without is asked for once more.
-  if (eff.personal && (eff.specific || p.words >= CAMPAIGN_GUIDE_MIN_WORDS) && p.words >= CAMPAIGN_GUIDE_FLOOR_WORDS) return handoff('complete');
-  if (eff.personal && st.closed.has('detail')) return handoff('complete');
-  return ask(eff.personal ? 'detail' : 'personal');
+  return ask(nextPiece(pieces));
 }
 
 /**
@@ -168,7 +201,7 @@ export function interviewTurnDirective(userTurns: number, decision?: InterviewDe
     case 'ask':
       return `${budget} The issue is in hand and the ask is missing. Ask what they want their officials to do about it, naming the issue in their own words, with no choices and no examples. English: "What do you want your officials to do about ...?" Spanish: "¿Qué quiere que hagan sus funcionarios al respecto?"`;
     case 'personal':
-      return `${budget} The issue and the ask are in hand. Ask what the issue has meant for them, built from their own words, without assuming it happened to them. For "rent is too high" a good question is "What has the rent going up meant for you?". For a stuck VA claim it is "How long have you been waiting on the claim?". Never the generic "Is there anything about how this affects you".`;
+      return `${budget} The issue and the ask are in hand: do NOT ask what they want their officials to do. Ask what the issue has meant for them, built from their own words, without assuming it happened to them. For "rent is too high" a good question is "What has the rent going up meant for you?". For a stuck VA claim it is "How long have you been waiting on the claim?". Never the generic "Is there anything about how this affects you".`;
     case 'detail':
       return `${budget} They named something about their own life without a specific. Ask for that specific, using their words, for example "How much did your rent go up, or over how long?". Do not ask the earlier question again in other words.`;
     default:

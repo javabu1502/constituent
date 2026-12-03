@@ -1,7 +1,7 @@
 import { callClaudeStreamFast, fixedTextStream } from '@/lib/claude-stream';
 import { assessContactNeeds, questionAlreadyAnswered } from '@/lib/campaign-guide-needs';
 import { campaignGuideProgress } from '@/lib/campaign-interview-prompt';
-import { guardedContactQuestion } from '@/lib/contact-guide-reply';
+import { guardedContactQuestion, templatedQuestion } from '@/lib/contact-guide-reply';
 import { SAY_LINES, questionIntent, hasRequest, type QuestionIntent } from '@/lib/guide-questions';
 import { looksSpanish } from '@/lib/interview-handoff';
 import { INTERVIEW_HANDOFF_PREFILL, interviewTurnDirective, planInterviewReply } from '@/lib/interview-system-prompt';
@@ -110,6 +110,7 @@ export async function POST(request: Request) {
       const reply = await guardedContactQuestion({
         earlier,
         facts: decision.facts,
+        expect: ({ issue: 'topic', ask: 'ask', personal: 'personal', detail: 'detail', unknown: null } as const)[decision.missing ?? 'unknown'],
         call: (extra) => readAll(callClaudeStreamFast(extra ? `${systemPrompt}\n\n## CORRECTION\n${extra}` : systemPrompt, typed, 300)),
         // An ask question counts as answered only when their words literally hold a request.
         isAnswered: async (q) => (questionIntent(q) === 'ask' && !hasRequest(ownTurns.join(' ')) ? false : questionAlreadyAnswered(q, ownTurns)),
@@ -122,9 +123,14 @@ export async function POST(request: Request) {
       if (typeof reply === 'string') return new Response(fixedTextStream(reply), { headers });
       break; // still repeating itself (or answering with the block)
     }
-    // Hand off instead of asking again. Built from what was said so far.
-    const { systemPrompt } = planInterviewReply(messages, needs, discarded);
-    return new Response(callClaudeStreamFast(systemPrompt.replace(/## THIS REPLY[\s\S]*$/, `## THIS REPLY\n${interviewTurnDirective(1, { mode: 'handoff', missing: null, reason: 'declined' })}`), typed, 600, INTERVIEW_HANDOFF_PREFILL), { headers });
+    // The code says a question is due and the model would not write one (it
+    // kept emitting the hand-off, or repeating): ask the templated question,
+    // in the person's own words for the topic.
+    const last = planInterviewReply(messages, needs, discarded);
+    if (last.decision.mode === 'ask') {
+      return new Response(fixedTextStream(templatedQuestion(last.decision.missing ?? 'unknown', last.decision.topic ?? null, language)), { headers });
+    }
+    return new Response(callClaudeStreamFast(last.systemPrompt, typed, 600, last.prefill), { headers });
   } catch (err) {
     console.error('Interview chat API error:', err);
     return new Response('Something went wrong', { status: 500 });

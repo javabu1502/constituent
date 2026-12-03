@@ -5,11 +5,17 @@
  * off. There is no stock question.
  */
 import { stripFiller, isNearRepeat } from './campaign-guide-reply';
-import { questionIntent } from './guide-questions';
+import { questionIntent, type QuestionIntent } from './guide-questions';
 
 const NO_JSON = 'Your last reply was the hand-off block, which is not allowed yet. Reply with exactly one question instead, built on what they just said.';
 const NO_FILLER = 'Your last reply began with a lead-in such as "I understand" or "Thank you". Begin with the question word itself.';
 const NO_COMPOUND = 'Your last reply asked two things in one. Ask exactly one thing, the one that is still missing.';
+const wrongPiece = (expect: QuestionIntent) =>
+  `Your last reply asked for the wrong thing. Ask only ${
+    expect === 'personal' ? 'what the issue has meant for them, built from their own words, without assuming it happened to them (the ask is already known)'
+    : expect === 'detail' ? 'for one specific about what they said (how much, how long, when)'
+    : expect === 'ask' ? 'what they want their officials to do'
+    : 'which issue they want to write about'}.`;
 const NO_REPEAT = 'Your last reply repeated an earlier question in other words. Ask for something different that is still missing.';
 
 /** The greeting already told them they can skip anything, so no question repeats it. */
@@ -31,7 +37,7 @@ export function repeatsEarlier(question: string, earlier: string[]): boolean {
 
 /** Two questions in one: two question marks, or a second clause opened by "and what/how". */
 export function isCompound(text: string): boolean {
-  return /[?¿].*[?¿]/.test(text) || /,\s*(and|y)\s+(what|how|which|who|when|where|qu[eé]|c[oó]mo|cu[aá]l)\b/i.test(text);
+  return (text.match(/\?/g) ?? []).length >= 2 || /,\s*(and|y)\s+(what|how|which|who|when|where|qu[eé]|c[oó]mo|cu[aá]l)\b/i.test(text);
 }
 
 /** Dashes of any kind become a comma, as a last resort in guide text. */
@@ -45,15 +51,19 @@ export async function guardedContactQuestion(opts: {
   /** Facts already given, named in the retry. */
   facts?: string[];
   call: (extra?: string) => Promise<string>;
+  /** The kind of question the code says is due; any other known kind is retried. */
+  expect?: QuestionIntent | null;
   /** True when the person's words already answer this question. */
   isAnswered?: (question: string) => Promise<boolean>;
 }): Promise<string | null | { answered: string }> {
-  const { earlier, call, facts = [], isAnswered } = opts;
+  const { earlier, call, facts = [], isAnswered, expect = null } = opts;
   const check = (raw: string): { text: string; fix: string | null } => {
     const stripped = stripFiller(stripDashes(stripSkipSuffix(raw.trim())));
     if (stripped === null) return { text: raw.trim(), fix: NO_FILLER };
     if (/"ready"\s*:\s*true|```/.test(stripped)) return { text: stripped, fix: NO_JSON };
     if (isCompound(stripped)) return { text: stripped, fix: NO_COMPOUND };
+    const kind = questionIntent(stripped);
+    if (expect && kind && kind !== expect) return { text: stripped, fix: wrongPiece(expect) };
     if (repeatsEarlier(stripped, earlier)) return { text: stripped, fix: NO_REPEAT + (facts.length ? ` Facts already given, never ask for them: ${facts.join('; ')}.` : '') };
     return { text: stripped, fix: null };
   };
@@ -65,4 +75,27 @@ export async function guardedContactQuestion(opts: {
   if (!second.fix) return (await settle(second)) as string | { answered: string };
   // No stock line: the server hands off instead.
   return null;
+}
+
+/**
+ * The one templated question: used only when the model keeps answering with
+ * the hand-off block (or repeating itself) while the code says a question is
+ * due. It uses the person's own words for the topic.
+ */
+export function templatedQuestion(missing: 'issue' | 'ask' | 'personal' | 'detail' | 'unknown', topic: string | null, language: 'en' | 'es'): string {
+  const raw = (topic ?? '').trim().replace(/[.?!]+$/, '');
+  // Only a short phrase reads naturally inside the question; otherwise "this".
+  const t = raw && raw.split(/\s+/).length <= 5 ? raw : '';
+  if (language === 'es') {
+    const about = t ? `sobre ${t}` : 'al respecto';
+    if (missing === 'personal') return '¿Qué ha significado esto para usted?';
+    if (missing === 'detail') return `¿Puede darme un dato concreto ${t ? `sobre ${t}` : 'sobre eso'}, como una cantidad o cuánto tiempo?`;
+    if (missing === 'issue') return '¿Sobre qué quiere escribirles a sus funcionarios?';
+    return `¿Qué quiere que hagan sus funcionarios ${about}?`;
+  }
+  const about = t ? `about ${t}` : 'about this';
+  if (missing === 'personal') return 'What has this meant for you?';
+  if (missing === 'detail') return `Can you give one specific ${t ? `about ${t}` : 'about that'}, such as how much or how long?`;
+  if (missing === 'issue') return 'What do you want to write to your officials about?';
+  return `What do you want your officials to do ${about}?`;
 }
