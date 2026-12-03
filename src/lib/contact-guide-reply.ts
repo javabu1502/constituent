@@ -11,22 +11,34 @@ const NO_JSON = 'Your last reply was the hand-off block, which is not allowed ye
 const NO_FILLER = 'Your last reply began with a lead-in such as "I understand" or "Thank you". Begin with the question word itself.';
 const NO_REPEAT = 'Your last reply repeated an earlier question in other words. Ask for something different that is still missing.';
 
-const FALLBACK: Record<'en' | 'es', Record<InterviewMissing, string>> = {
+/** The plain question for each missing piece, used when the model fails twice. */
+export const CONTACT_QUESTIONS: Record<'en' | 'es', Record<InterviewMissing, string>> = {
   en: {
-    issue: 'Which issue do you want to write about?',
+    issue: 'What do you want to write to your officials about?',
     ask: 'What do you want your officials to do about this?',
-    personal: 'Is there anything about how this affects you that you want in the letter? You can skip this.',
-    detail: 'Is there one detail from your own life that you want in the letter? You can skip this.',
+    personal: 'What has this meant for you?',
+    detail: 'What is one specific thing about that, such as how much or how long?',
     unknown: 'What do you want your officials to do about this?',
   },
   es: {
-    issue: '¿Sobre qué tema quiere escribir?',
+    issue: '¿Sobre qué quiere escribirles a sus funcionarios?',
     ask: '¿Qué quiere que hagan sus funcionarios al respecto?',
-    personal: '¿Hay algo sobre cómo esto le afecta que quiera incluir en la carta? Puede omitirlo.',
-    detail: '¿Hay algún detalle de su propia vida que quiera incluir en la carta? Puede omitirlo.',
+    personal: '¿Qué ha significado esto para usted?',
+    detail: '¿Puede darme un dato concreto sobre eso, como una cantidad o cuánto tiempo?',
     unknown: '¿Qué quiere que hagan sus funcionarios al respecto?',
   },
 };
+
+/** Said when nothing but "just write it" has come in: no hand-off is possible. */
+export const NEED_A_TOPIC: Record<'en' | 'es', string> = {
+  en: 'A few words about the topic is all I need.',
+  es: 'Con unas pocas palabras sobre el tema basta.',
+};
+
+/** The greeting already told them they can skip anything, so no question repeats it. */
+export function stripSkipSuffix(text: string): string {
+  return text.replace(/\s*(You can skip (this|it)\.?|Puede omitirlo\.?|Puede saltarlo\.?)\s*$/i, '').trim();
+}
 
 export async function guardedContactQuestion(opts: {
   missing: InterviewMissing;
@@ -37,10 +49,10 @@ export async function guardedContactQuestion(opts: {
 }): Promise<string | null> {
   const { missing, language, earlier, call } = opts;
   const check = (raw: string): { text: string; fix: string | null } => {
-    const stripped = stripFiller(raw.trim());
+    const stripped = stripFiller(stripSkipSuffix(raw.trim()));
     if (stripped === null) return { text: raw.trim(), fix: NO_FILLER };
     if (/"ready"\s*:\s*true|```/.test(stripped)) return { text: stripped, fix: NO_JSON };
-    if (isNearRepeat(stripped, earlier, '')) return { text: stripped, fix: NO_REPEAT };
+    if (isNearRepeat(stripped, earlier.map(stripSkipSuffix), '', 'overlap')) return { text: stripped, fix: NO_REPEAT };
     return { text: stripped, fix: null };
   };
   const first = check(await call());
@@ -49,5 +61,5 @@ export async function guardedContactQuestion(opts: {
   if (!second.fix) return second.text;
   // Asking the same thing a third way is worse than moving on.
   if (second.fix === NO_REPEAT) return null;
-  return FALLBACK[language][missing];
+  return CONTACT_QUESTIONS[language][missing];
 }

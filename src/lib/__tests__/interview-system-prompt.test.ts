@@ -9,7 +9,8 @@ import {
   INTERVIEW_MAX_FOLLOW_UPS,
 } from '../interview-system-prompt';
 import { tryParseInterviewResult } from '../interview-handoff';
-import { guardedContactQuestion } from '../contact-guide-reply';
+import { guardedContactQuestion, stripSkipSuffix } from '../contact-guide-reply';
+import { isNearRepeat } from '../campaign-guide-reply';
 import { assessContactNeeds } from '../campaign-guide-needs';
 
 /**
@@ -29,9 +30,10 @@ const convo = (...userTurns: string[]) => {
   return out;
 };
 
-const ALL = { issue: true, ask: true, personal: true };
-const NO_REASON = { issue: true, ask: true, personal: false };
-const ISSUE_ONLY = { issue: true, ask: false, personal: false };
+const X = { specific: false, issues: [] as string[], sameOfficials: true };
+const ALL = { issue: true, ask: true, personal: true, ...X, specific: true };
+const NO_REASON = { issue: true, ask: true, personal: false, ...X };
+const ISSUE_ONLY = { issue: true, ask: false, personal: false, ...X };
 const LONG = 'My rent went up 300 dollars in January and I work two jobs already, my kids share a room and I have started skipping my own meals so they can eat. I want my representatives to cap how much a landlord can raise rent in one year, because families like mine are one bad month from losing the apartment.';
 
 describe('the turn budget', () => {
@@ -54,8 +56,9 @@ describe('interviewDecision', () => {
   it('asks for the personal reason when issue and ask are in hand', () => {
     expect(interviewDecision(convo('I want rent increases capped'), NO_REASON)).toMatchObject({ mode: 'ask', missing: 'personal' });
   });
-  it('asks for one detail when the reason is in hand but words are few', () => {
-    expect(interviewDecision(convo('Cap rent increases, my rent went up a lot'), ALL)).toMatchObject({ mode: 'ask', missing: 'detail' });
+  it('asks for one specific when the reason names none, and hands off when it names one', () => {
+    expect(interviewDecision(convo('Cap rent increases, my rent went up a lot'), { ...ALL, specific: false })).toMatchObject({ mode: 'ask', missing: 'detail' });
+    expect(interviewDecision(convo('Cap rent increases, because my rent went up 20 percent this year and I cannot keep up'), ALL)).toMatchObject({ mode: 'handoff', reason: 'complete' });
   });
   it('hands off a long first message that has everything', () => {
     expect(interviewDecision(convo(LONG), ALL)).toMatchObject({ mode: 'handoff', reason: 'complete' });
@@ -82,11 +85,45 @@ describe('interviewDecision', () => {
   it('falls back to words when the check is unavailable', () => {
     expect(interviewDecision(convo('rent is too high'), null)).toMatchObject({ mode: 'ask', missing: 'unknown' });
     expect(interviewDecision(convo(LONG), null).mode).toBe('handoff');
-    expect(interviewDecision(convo('just write it'), null)).toMatchObject({ mode: 'ask', missing: 'issue' });
+    expect(interviewDecision(convo('just write it'), null)).toMatchObject({ mode: 'say', missing: 'issue' });
+  });
+  it('does not count the server\'s own topic question as the one different question', () => {
+    expect(interviewDecision(convo('just write it', 'my landlord keeps raising the rent'), { ...ISSUE_ONLY })).toMatchObject({ mode: 'ask', missing: 'ask' });
   });
   it('treats a change request after a hand-off as a hand-off', () => {
     const msgs = [GREETING, { role: 'user', content: 'x' }, { role: 'assistant', content: '```json\n{"ready": true}\n```' }, { role: 'user', content: 'say statewide' }];
     expect(interviewDecision(msgs, ISSUE_ONLY)).toMatchObject({ mode: 'handoff', reason: 'revising' });
+  });
+});
+
+describe('nothing to write about', () => {
+  it('asks once what to write about, then says a few words is all that is needed, never handing off empty', () => {
+    expect(interviewDecision(convo('just write it'), null)).toMatchObject({ mode: 'say', missing: 'issue' });
+    expect(interviewDecision(convo('just write it', 'just write it'), null)).toMatchObject({ mode: 'say', missing: null });
+    expect(interviewDecision(convo('just write it', 'just write it', 'just write it', 'just write it'), null).mode).toBe('say');
+  });
+  it('the panel refuses a hand-off with no issue', () => {
+    expect(tryParseInterviewResult('```json\n{"ready": true, "issue": "", "ask": ""}\n```')).toBeNull();
+  });
+});
+
+describe('two issues', () => {
+  const two = { issue: true, ask: false, personal: false, specific: false, issues: ['school funding', 'the price of gas'], sameOfficials: false };
+  it('takes the first issue and says once the other can be its own letter', () => {
+    const d = interviewDecision(convo('school funding and the price of gas'), two);
+    expect(d).toMatchObject({ mode: 'ask', focus: 'school funding', sayOther: true });
+    const text = interviewTurnDirective(1, d);
+    expect(text).toMatch(/"school funding" only/);
+    expect(text).toMatch(/its own letter/);
+    expect(text).toMatch(/Which one would you like to write about first/);
+  });
+  it('does not say it twice', () => {
+    const msgs = [...convo('school funding and the price of gas'), { role: 'assistant', content: 'The gas prices can be its own letter afterwards. What do you want done about school funding?' }, { role: 'user', content: 'fund it more' }];
+    expect(interviewDecision(msgs, two).sayOther).toBe(false);
+  });
+  it('keeps both when the same officials could act', () => {
+    const d = interviewDecision(convo('rent and evictions'), { ...two, issues: ['rent', 'evictions'], sameOfficials: true });
+    expect(d.focus).toBeUndefined();
   });
 });
 
@@ -153,7 +190,7 @@ describe('the prompt', () => {
   });
 
   it('makes the personal question skippable with no pushback', () => {
-    expect(p).toMatch(/You can skip this/);
+    expect(p).toMatch(/never "You can skip this"/);
     expect(p).toMatch(/Accept it at once, do not comment on their choice and never ask for that piece again/);
     expect(p).toMatch(/Two declines end the questions/);
     expect(p).not.toMatch(/one concrete instance/);
@@ -185,6 +222,19 @@ describe('the prompt', () => {
   });
 });
 
+describe('the personal question is not repeated', () => {
+  it('catches the generic pair from the live run', () => {
+    expect(isNearRepeat('Is there one detail from your own life that you want in the letter?', ['Is there anything about how this affects you that you want in the letter?'], '', 'overlap')).toBe(true);
+    expect(isNearRepeat('Is there one detail from your own life that you want in the letter? You can skip this.', ['Is there anything about how this affects you that you want in the letter? You can skip this.'].map(stripSkipSuffix), '', 'overlap')).toBe(true);
+  });
+  it('does not flag a different question', () => {
+    expect(isNearRepeat('What has the rent going up meant for you?', ['What do you want your officials to do about rent?'], '', 'overlap')).toBe(false);
+  });
+  it('strips the skip suffix', () => {
+    expect(stripSkipSuffix('What has this meant for you? You can skip this.')).toBe('What has this meant for you?');
+  });
+});
+
 describe('guardedContactQuestion', () => {
   const base = { missing: 'ask' as const, language: 'en' as const, earlier: [] as string[] };
   it('passes a question through and strips a filler opener', async () => {
@@ -195,19 +245,19 @@ describe('guardedContactQuestion', () => {
     const out = await guardedContactQuestion({ ...base, call: async () => { i++; return '```json\n{"ready": true}\n```'; } });
     expect(i).toBe(2);
     expect(out).toBe('What do you want your officials to do about this?');
-    expect(await guardedContactQuestion({ ...base, language: 'es', missing: 'personal', call: async () => '{"ready": true}' })).toMatch(/^¿Hay algo/);
+    expect(await guardedContactQuestion({ ...base, language: 'es', missing: 'personal', call: async () => '{"ready": true}' })).toMatch(/^¿Qué ha significado/);
   });
   it('retries a near-repeat', async () => {
     const earlier = ['What do you want your officials to do about rent increases?'];
-    const replies = ['What do you want your officials to do about rent increases here?', 'Is there anything about how this affects you that you want in the letter? You can skip this.'];
+    const replies = ['What do you want your officials to do about rent increases here?', 'What has the rent going up meant for you?'];
     let i = 0;
-    expect(await guardedContactQuestion({ ...base, earlier, call: async () => replies[i++] })).toMatch(/^Is there anything/);
+    expect(await guardedContactQuestion({ ...base, earlier, call: async () => replies[i++] })).toMatch(/^What has the rent/);
   });
 });
 
 describe('assessContactNeeds', () => {
   it('parses three flags and returns null on failure', async () => {
-    expect(await assessContactNeeds(['rent is too high'], async () => '{"issue":true,"ask":false,"personal":false}')).toEqual({ issue: true, ask: false, personal: false });
+    expect(await assessContactNeeds(['rent is too high'], async () => '{"issue":true,"ask":false,"personal":false}')).toMatchObject({ issue: true, ask: false, personal: false, issues: [], sameOfficials: true });
     expect(await assessContactNeeds(['x'], async () => 'nope')).toBeNull();
   });
 });

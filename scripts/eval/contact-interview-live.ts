@@ -38,6 +38,8 @@ const PERSONAS: Persona[] = [
   { id: '3-long-everything', first: 'My rent went up 300 dollars in January and I work two jobs already. My kids share a room and I have started skipping my own meals so they can eat. I want my representatives to cap how much a landlord can raise rent in one year, because families like mine are one bad month from losing the apartment.',
     brief: 'You are the same renter. You have said everything. If asked anything more, answer in one short sentence.' },
   { id: '4-just-write', first: 'just write it', brief: 'Unused.', literal: { 2: 'just write it', 3: 'just write it' } },
+  { id: '4b-just-write-then-topic', first: 'just write it', literal: { 2: 'my landlord keeps raising the rent' },
+    brief: 'You are a renter in Reno. Answer in short plain answers of 5 to 15 words. Never volunteer more than asked.' },
   { id: '5-declines-personal', first: 'I want a law that requires landlords to fix mold in rentals.', literal: { 2: 'I’d rather not say.' },
     brief: 'You are a renter. You answer in short plain answers and decline personal questions.' },
   { id: '6-two-issues', first: 'I am worried about school funding and also the price of gas.',

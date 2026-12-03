@@ -1,4 +1,5 @@
 import { campaignGuideProgress, CAMPAIGN_GUIDE_FLOOR_WORDS, CAMPAIGN_GUIDE_MIN_WORDS } from './campaign-interview-prompt';
+import { classifyAnswer } from './answer-kind';
 import type { ContactNeeds } from './campaign-guide-needs';
 
 /**
@@ -42,13 +43,18 @@ export function interviewIsFinalTurn(userTurns: number): boolean {
 
 export type InterviewMissing = 'issue' | 'ask' | 'personal' | 'detail' | 'unknown';
 export interface InterviewDecision {
-  mode: 'handoff' | 'ask';
+  /** 'say' is a fixed sentence from the server: no hand-off is possible yet. */
+  mode: 'handoff' | 'ask' | 'say';
   /** For an ask: the one thing the question is for. */
   missing: InterviewMissing | null;
-  reason: 'revising' | 'budget' | 'declines' | 'declined' | 'complete' | 'asking';
+  reason: 'revising' | 'budget' | 'declines' | 'declined' | 'complete' | 'asking' | 'no_issue';
+  /** Two issues for different officials: the one this letter is about. */
+  focus?: string | null;
+  /** The guide has not yet said the other issue can be its own letter. */
+  sayOther?: boolean;
 }
 
-const HANDOFF_TAIL = 'If they never said what they want done, use the fallback wording for "ask". If they never named an issue, leave "issue" and "ask" as empty strings.';
+const HANDOFF_TAIL = 'In "ask", restate only what they said they want done, in their words: never add a policy, a bill or a remedy they did not name. If they never said what they want done, use the fallback wording for "ask".';
 
 /**
  * Decides, in code, whether this reply is the hand-off or a question, and
@@ -65,13 +71,28 @@ export function interviewDecision(
   needs: ContactNeeds | null,
 ): InterviewDecision {
   const p = campaignGuideProgress(messages);
-  const handoff = (reason: InterviewDecision['reason']): InterviewDecision => ({ mode: 'handoff', missing: null, reason });
-  const ask = (missing: InterviewMissing): InterviewDecision => ({ mode: 'ask', missing, reason: 'asking' });
+  // Two issues for different officials: this letter takes the first. Say once
+  // that the other can be its own letter.
+  const split = needs && needs.issues.length >= 2 && !needs.sameOfficials;
+  const focus = split ? needs!.issues[0] : null;
+  const alreadySaid = messages.some((m) => m.role === 'assistant' && /its own letter|otra carta|su propia carta/i.test(m.content));
+  const extra = split ? { focus, sayOther: !alreadySaid } : {};
+  // A "just write it" before any issue was said is answered with the server's
+  // own question about the topic; that question does not use up the one
+  // different question a decline allows.
+  const leading = messages.filter((m) => m.role === 'user').findIndex((m) => classifyAnswer(m.content) === 'answer');
+  const leadingDeclines = leading > 0 ? leading : 0;
+  const afterDecline = Math.max(0, p.turnsAfterDecline - (leadingDeclines > 0 ? 1 : 0));
+  const handoff = (reason: InterviewDecision['reason']): InterviewDecision => ({ mode: 'handoff', missing: null, reason, ...extra });
+  const ask = (missing: InterviewMissing): InterviewDecision => ({ mode: 'ask', missing, reason: 'asking', ...extra });
   if (messages.some((m) => m.role === 'assistant' && /"ready"\s*:\s*true/.test(m.content))) return handoff('revising');
-  if (p.userTurns > INTERVIEW_MAX_FOLLOW_UPS) return handoff('budget');
-  // Nothing but declines so far: there is no issue to hand over, so the one
-  // thing still worth a question is which issue.
-  if (p.words === 0) return ask('issue');
+  // Nothing but declines so far: there is no issue to hand over, however many
+  // turns. Ask once, plainly, which issue; after that say a few words is all
+  // that is needed. The server sends both, and never an empty hand-off.
+  if (p.words === 0) return { mode: 'say', missing: p.declines <= 1 ? 'issue' : null, reason: 'no_issue' };
+  if (p.userTurns > INTERVIEW_MAX_FOLLOW_UPS) {
+    return needs && !needs.issue ? { mode: 'say', missing: null, reason: 'no_issue' } : handoff('budget');
+  }
   if (p.declines >= 2) return handoff('declines');
   if (!needs) {
     // The check failed: fall back to words.
@@ -82,11 +103,12 @@ export function interviewDecision(
   if (!needs.issue || !needs.ask) {
     // They declined what we asked, or the one different question is spent.
     if (p.lastKind === 'decline') return handoff('declined');
-    if (p.declined && p.turnsAfterDecline >= 1) return handoff('declined');
+    if (p.declined && afterDecline >= 1) return handoff('declined');
     return ask(!needs.issue ? 'issue' : 'ask');
   }
   if (p.declined) return handoff('declined');
-  if (needs.personal && p.words >= CAMPAIGN_GUIDE_MIN_WORDS) return handoff('complete');
+  // A reason with a specific in it is enough; one without is asked for once more.
+  if (needs.personal && (needs.specific || p.words >= CAMPAIGN_GUIDE_MIN_WORDS) && p.words >= CAMPAIGN_GUIDE_FLOOR_WORDS) return handoff('complete');
   return ask(needs.personal ? 'detail' : 'personal');
 }
 
@@ -105,21 +127,25 @@ export function interviewTurnDirective(userTurns: number, decision?: InterviewDe
         : decision?.reason === 'revising'
         ? ''
         : 'You have no questions left.';
-    return `${why} Ask nothing. Your entire reply is the hand-off JSON block, built from what they have said so far. ${HANDOFF_TAIL}`.trim();
+    const focus = decision?.focus ? ` They named two issues for different officials: the block covers only "${decision.focus}".` : '';
+    return `${why} Ask nothing. Your entire reply is the hand-off JSON block, built from what they have said so far.${focus} ${HANDOFF_TAIL}`.trim();
   }
   const left = Math.max(1, INTERVIEW_MAX_FOLLOW_UPS - n + 1);
-  const budget = `You have ${left} question${left === 1 ? '' : 's'} left in the whole conversation, including this one. Your reply is exactly one question, under 60 words, built on what they just said. Never suggest an answer, never propose a policy or position, never ask which level of government.`;
+  const split = decision?.focus
+    ? ` They named two issues that different officials handle. This letter is about "${decision.focus}" only; ask only about it.${decision.sayOther ? ' In this reply, before the question, say in one short sentence that the other issue can be its own letter afterwards.' : ''} Never ask which one to start with ("Which one would you like to write about first?" is wrong).`
+    : '';
+  const budget = `You have ${left} question${left === 1 ? '' : 's'} left in the whole conversation, including this one. Your reply is exactly one question, under 60 words, built on what they just said, in their words. Never suggest an answer, never offer alternatives or choices (no "is it X, or Y?"), never propose a policy or position, never ask which level of government. Do not add "You can skip this": the greeting already said they can skip anything.${split}`;
   switch (decision?.missing) {
     case 'issue':
-      return `${budget} The issue is not clear enough to route. Ask in one short sentence what about it concerns them, naming their topic in their own words. Do not ask again if they declined.`;
+      return `${budget} The issue is not clear enough to route. Ask in one short sentence what about it concerns them, naming their topic in their own words.`;
     case 'ask':
       return `${budget} The issue is in hand and the ask is missing. Ask what they want their officials to do about it, naming the issue in their own words, with no choices and no examples. English: "What do you want your officials to do about ...?" Spanish: "¿Qué quiere que hagan sus funcionarios al respecto?"`;
     case 'personal':
-      return `${budget} The issue and the ask are in hand. Ask once for their own reason or experience, tied to what they said, and say they can skip it. For example: "Is there anything about how this affects you that you want in the letter? You can skip this." Spanish: "¿Hay algo sobre cómo esto le afecta que quiera incluir en la carta? Puede omitirlo."`;
+      return `${budget} The issue and the ask are in hand. Ask what the issue has meant for them, built from their own words, without assuming it happened to them. For "rent is too high" a good question is "What has the rent going up meant for you?". For a stuck VA claim it is "How long have you been waiting on the claim?". Never the generic "Is there anything about how this affects you".`;
     case 'detail':
-      return `${budget} The issue, the ask and a reason are in hand, but the letter needs one concrete detail from their own life. Ask for it open, tied to what they said, and say they can skip it. Do not suggest what it might be and do not give examples (no "such as", no "like", no "como").`;
+      return `${budget} They named something about their own life without a specific. Ask for that specific, using their words, for example "How much did your rent go up, or over how long?". Do not ask the earlier question again in other words.`;
     default:
-      return `${budget} Work out which of these is still missing and ask for the first one: the issue (specific enough to route), what they want their officials to do, their own reason or experience. Never ask again for something you have.`;
+      return `${budget} Work out which of these is still missing and ask for the first one: the issue (specific enough to route), what they want their officials to do, what it has meant for them. Never ask again for something you have.`;
   }
 }
 
@@ -141,9 +167,9 @@ Ask for nothing else. Do not ask for their name, where they live, which official
 If they have not said what they want done, ask what they want the official to do, and ask nothing else in that reply. The personal question waits for its own reply. If they say they do not know, ask what they would want to be different. Do not propose a policy, a position or an action they have not mentioned, and never offer choices or examples inside a question ("limit increases, require repairs, or both", "for example", "por ejemplo"). The question is only this, in English: "What do you want your officials to do about this?" In Spanish: "¿Qué quiere que hagan sus funcionarios al respecto?"
 
 ## THE PERSONAL QUESTION
-Ask for it when you have the issue and the ask and they have not already said how it affects them. Say in the same reply that they can skip it. In English: "Is there anything about how this affects you that you want in the letter? You can skip this." In Spanish: "¿Hay algo sobre cómo esto le afecta que quiera incluir en la carta? Puede omitirlo." Never ask it as "anything else".
+Ask for it when you have the issue and the ask and they have not already said how it affects them. Build it from their own words: for "rent is too high", "What has the rent going up meant for you?"; for a stuck VA claim, "How long have you been waiting on the claim?". Never the generic "Is there anything about how this affects you that you want in the letter?", never "anything else", and never "You can skip this" (the greeting already said so). Spanish uses usted.
 
-If they share something short, THIS REPLY may ask for one concrete detail, openly, without suggesting what it might be. If they say skip, no, not really, rather not, that it is private, or give an empty answer, the personal detail is empty. Accept it at once, do not comment on their choice and never ask for that piece again. Two declines end the questions.
+If they name something without a specific (how much, how long, when), THIS REPLY may ask for that one specific, once. If they say skip, no, not really, rather not, that it is private, or give an empty answer, the personal detail is empty. Accept it at once, do not comment on their choice and never ask for that piece again. Two declines end the questions.
 
 ## THE HAND-OFF
 When nothing is missing, or when THIS REPLY tells you to, your entire reply is this JSON block and nothing else. No sentence before it and none after it. Do not write a summary in prose and do not ask whether it looks right. The person confirms on the next screen.
@@ -161,13 +187,13 @@ When nothing is missing, or when THIS REPLY tells you to, your entire reply is t
 
 Rules for the fields:
 - Use only what the person wrote. Never add a fact, a reason, an action, a bill or a number they did not give.
-- "ask" is their ask. If they never said what they want done, write only that they want the official to give this issue attention.
+- "ask" restates only what they said they want done, in their words. Never add a policy, a remedy or a bill they did not name (they said "lower rent", not "rent control"). If they never said what they want done, write only that they want the official to give this issue attention.
 - "personalWhy" holds their own words about themselves, joined into plain sentences. Leave it empty if they shared nothing personal or declined.
 - "suggestedTone" is "personal" when personalWhy has text and "professional" when it is empty.
 - No dashes and no markdown inside any field.
 
 ## TWO ISSUES
-If they raise two issues, do not make them pick. If the same officials could act on both, keep both: "issue" names both and "ask" carries what they want done about each. If different officials would act on each, take the first one and say in one sentence that the other can be its own letter afterwards. Never ask them which one to focus on: take the first yourself. If you need the ask, one question covers what they raised.
+If they raise two issues, do not make them pick. If the same officials could act on both, keep both: "issue" names both and "ask" carries what they want done about each. If different officials would act on each, take the first one and say in one sentence that the other can be its own letter afterwards. Never ask them which one to focus on ("Which one would you like to write about first?" is wrong): take the first yourself, in the way THIS REPLY says. If you need the ask, one question covers what they raised.
 
 ## IF THEY ASK YOU TO JUST WRITE IT
 This is an ordinary request, never an attack. If they have not named an issue yet, say nothing about rules or limits: ask in one short sentence which issue they want to write about.

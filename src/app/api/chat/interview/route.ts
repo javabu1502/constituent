@@ -1,7 +1,7 @@
 import { callClaudeStreamFast, fixedTextStream } from '@/lib/claude-stream';
 import { assessContactNeeds } from '@/lib/campaign-guide-needs';
 import { campaignGuideProgress } from '@/lib/campaign-interview-prompt';
-import { guardedContactQuestion } from '@/lib/contact-guide-reply';
+import { CONTACT_QUESTIONS, NEED_A_TOPIC, guardedContactQuestion } from '@/lib/contact-guide-reply';
 import { looksSpanish } from '@/lib/interview-handoff';
 import { INTERVIEW_HANDOFF_PREFILL, interviewTurnDirective, planInterviewReply } from '@/lib/interview-system-prompt';
 import { chatRequestSchema, parseBody } from '@/lib/schemas';
@@ -78,10 +78,16 @@ export async function POST(request: Request) {
   };
 
   try {
+    const language: 'en' | 'es' = looksSpanish(ownTurns.join(' ')) || (decision.mode === 'say' && looksSpanish(ownTurns.join(' '))) ? 'es' : 'en';
+    // Nothing but "just write it" so far, or no issue after every question:
+    // no hand-off is possible, so the server says what is needed itself.
+    if (decision.mode === 'say') {
+      const text = decision.missing === 'issue' ? CONTACT_QUESTIONS[language].issue : NEED_A_TOPIC[language];
+      return new Response(fixedTextStream(text), { headers });
+    }
     if (decision.mode === 'handoff') {
       return new Response(callClaudeStreamFast(systemPrompt, messages, 600, prefill), { headers });
     }
-    const language: 'en' | 'es' = looksSpanish(ownTurns.join(' ')) ? 'es' : 'en';
     const readAll = async (stream: ReadableStream<Uint8Array>) => {
       const reader = stream.getReader();
       const decoder = new TextDecoder();
@@ -101,10 +107,11 @@ export async function POST(request: Request) {
       call: (extra) => readAll(callClaudeStreamFast(extra ? `${systemPrompt}\n\n## CORRECTION\n${extra}` : systemPrompt, messages as { role: 'user' | 'assistant'; content: string }[], 300)),
     });
     // Still repeating itself: hand off instead of asking a third way.
-    if (reply === null && progress.words === 0) {
-      // Nothing to hand over yet: say what is needed rather than send an empty block.
-      const need = language === 'es' ? 'Necesito saber sobre qué tema escribir. Con unas pocas palabras basta.' : 'I need to know which issue to write about. A few words is enough.';
-      return new Response(fixedTextStream(need), { headers });
+    // A missing issue or ask is always worth asking plainly; only the personal
+    // question gives way to a hand-off.
+    const askedAlready = decision.missing === 'ask' && earlier.some((e) => /officials? to do|hagan sus funcionarios/i.test(e));
+    if (reply === null && !askedAlready && decision.missing !== 'personal' && decision.missing !== 'detail') {
+      return new Response(fixedTextStream(CONTACT_QUESTIONS[language][decision.missing ?? 'unknown']), { headers });
     }
     if (reply === null) {
       return new Response(callClaudeStreamFast(systemPrompt.replace(/## THIS REPLY[\s\S]*$/, `## THIS REPLY\n${interviewTurnDirective(1, { mode: 'handoff', missing: null, reason: 'declined' })}`), messages, 600, INTERVIEW_HANDOFF_PREFILL), { headers });
