@@ -96,9 +96,10 @@ describe('looksSpanish', () => {
 
 import {
   storyGuideServerReply,
-  storyGuideCheckedReply,
+  storyClosingAllowed,
+  storyRetryDirective,
+  cleanGuideReply,
   storyGuideClosedTooEarly,
-  stripEchoedCount,
   storyTurnDirective,
   STORY_GUIDE_MAX_QUESTIONS,
 } from '../story-interview-prompt';
@@ -163,32 +164,182 @@ describe('closing too early', () => {
   it('blocks the closing under 70 words with questions left', () => {
     const msgs = convo([30, 25]);
     expect(storyGuideClosedTooEarly(CLOSING, msgs)).toBe(true);
-    expect(storyGuideCheckedReply(CLOSING, msgs)).toMatch(/When did this happen/);
-    expect(storyGuideCheckedReply('What happened that day?', msgs)).toBe('What happened that day?');
+    expect(storyGuideClosedTooEarly('What happened that day?', msgs)).toBe(false);
   });
 
-  it('allows the closing at 70 words', () => {
-    const msgs = convo([40, 35]);
-    expect(storyGuideClosedTooEarly(CLOSING, msgs)).toBe(false);
-    expect(storyGuideCheckedReply(CLOSING, msgs)).toBe(CLOSING);
+  it('allows the closing at 70 words when the ask is in hand', () => {
+    expect(storyGuideClosedTooEarly(CLOSING, convo([40, 35]), true)).toBe(false);
   });
 
-  it('allows the closing under 70 words once they have asked to just write it', () => {
+  it('never allows the closing while the ask is missing, however many words', () => {
+    expect(storyClosingAllowed(convo([60, 60]), false)).toBe(false);
+    expect(storyGuideClosedTooEarly(CLOSING, convo([60, 60]), false)).toBe(true);
+  });
+
+  it('allows the closing without the ask once they declined that question', () => {
+    const msgs = [
+      { role: 'assistant', content: 'What do you want decision-makers to understand or do?' },
+      { role: 'user', content: "That's private, I'd rather not say." },
+      ...convo([60, 30]),
+    ];
+    expect(storyClosingAllowed(msgs, false)).toBe(true);
+  });
+
+  it('the last resort (retries spent) accepts 40 words with the ask', () => {
+    expect(storyClosingAllowed(convo([25, 20]), true)).toBe(false);
+    expect(storyClosingAllowed(convo([25, 20]), true, true)).toBe(true);
+    expect(storyClosingAllowed(convo([25, 20]), false, true)).toBe(false);
+  });
+
+  it('allows the closing under 70 words once they have asked to just write it, after the ask was asked for', () => {
     const msgs = convo([25, 5], ['', 'Can you just write it for me?']);
     expect(storyTellerDeclined(msgs)).toBe(true);
-    expect(storyGuideCheckedReply(CLOSING, msgs)).toBe(CLOSING);
+    expect(storyClosingAllowed(msgs, true)).toBe(true);
+    // The very turn they ask to write it, with the ask missing: ask it once.
+    const justNow = [{ role: 'assistant', content: 'Q?' }, { role: 'user', content: words(30) + ' just write it for me' }];
+    expect(storyClosingAllowed(justNow, false)).toBe(false);
   });
 
   it('still needs the lower floor even when they declined', () => {
-    const msgs = convo([4, 4], ['', 'I would rather not say.']);
-    expect(storyGuideClosedTooEarly(CLOSING, msgs)).toBe(true);
+    expect(storyGuideClosedTooEarly(CLOSING, convo([4, 4], ['', 'I would rather not say.']))).toBe(true);
   });
 
-  it('treats one tap of "Rather not say" as a skipped question, two as a decline', () => {
+  it('treats one decline as a skipped question, two in a row as ending the questions', () => {
     const skip = { role: 'user', content: 'I’d rather not say.' };
     const base = convo([30]);
     expect(storyTellerDeclined([...base, skip])).toBe(false);
     expect(storyTellerDeclined([...base, skip, { role: 'assistant', content: 'Q?' }, skip])).toBe(true);
+  });
+});
+
+describe('a reply is never empty', () => {
+  it('cleans an echoed count and keeps the question (the exact failing input)', () => {
+    // Was reduced to "?" because the old pattern ate everything up to the question mark.
+    const input = 'You have 3 questions left, including this one: what do you want decision-makers to understand or do about child care?';
+    expect(cleanGuideReply(input)).toBe('What do you want decision-makers to understand or do about child care?');
+  });
+  it('handles the other forms of the echo', () => {
+    expect(cleanGuideReply('You have 3 questions left. What happened next?')).toBe('What happened next?');
+    expect(cleanGuideReply('Questions left: 2 (this is a count for you). What happened next?')).toBe('What happened next?');
+    expect(cleanGuideReply('What happened next?')).toBe('What happened next?');
+  });
+  it('drops a filler opener', () => {
+    expect(cleanGuideReply('I understand. Is there a time that stands out?')).toBe('Is there a time that stands out?');
+  });
+  it('returns null when nothing readable is left', () => {
+    expect(cleanGuideReply('?')).toBeNull();
+    expect(cleanGuideReply('You have 3 questions left.')).toBeNull();
+    expect(cleanGuideReply('  ')).toBeNull();
+  });
+});
+
+describe('the retry after a too-early close', () => {
+  const msgs = [
+    { role: 'assistant', content: 'Greeting?' },
+    { role: 'user', content: 'March. one week notice.' },
+    { role: 'assistant', content: 'What happened that week?' },
+    { role: 'user', content: "that's private" },
+  ];
+  it('lists every question already asked and what they said, verbatim', () => {
+    const d = storyRetryDirective(msgs, true);
+    expect(d).toContain('- What happened that week?');
+    expect(d).toContain('- March. one week notice.');
+    expect(d).toMatch(/never repeat or rephrase/);
+  });
+  it('asks for the ask when it is missing, and lists declined questions', () => {
+    const d = storyRetryDirective(msgs, false);
+    expect(d).toMatch(/what they want a decision-maker to understand or do/);
+    expect(d).toMatch(/declined \(never ask for these/);
+    expect(d).toContain('- What happened that week?');
+  });
+});
+
+import { storyGuideReply, tellerHasAsk, type Complete } from '../story-guide-turn';
+import { declinedQuestions, askDeclined } from '../copy/storyteller';
+import { validPullQuote, pickPullQuote } from '../story-draft-check';
+
+describe('declined pieces are never asked again', () => {
+  const msgs = [
+    { role: 'assistant', content: 'Greeting?' },
+    { role: 'user', content: 'Day care closed on us.' },
+    { role: 'assistant', content: 'What did cutting your hours mean for your family?' },
+    { role: 'user', content: "That's private, I'd rather not say." },
+  ];
+  it('stores the question that drew the decline', () => {
+    expect(declinedQuestions(msgs)).toEqual(['What did cutting your hours mean for your family?']);
+  });
+  it('puts it in the directive as never-ask-again', () => {
+    const d = storyTurnDirective({ userTurns: 3, tellerWords: 20, lastKind: 'decline', declinedQs: declinedQuestions(msgs) });
+    expect(d).toContain('never ask for any of them again');
+    expect(d).toContain('What did cutting your hours mean for your family?');
+  });
+  it('knows when the declined question was the ask', () => {
+    expect(askDeclined(msgs)).toBe(false);
+    expect(askDeclined([{ role: 'assistant', content: 'What do you want decision-makers to do?' }, { role: 'user', content: 'skip' }])).toBe(true);
+  });
+});
+
+describe('the ask is checked in code', () => {
+  const guideOf = (answers: Record<string, string>): Complete => async (system, m) => {
+    if (/Answer with exactly one word/.test(system)) return answers[m[0].content] ?? 'NO';
+    return CLOSING;
+  };
+  it('reads YES and NO, in English and Spanish', async () => {
+    const complete = guideOf({ 'I want legislators to fund more slots.': 'YES', 'Necesitan financiar más cupos.': 'SÍ' });
+    expect(await tellerHasAsk([{ role: 'user', content: 'I want legislators to fund more slots.' }], complete)).toBe(true);
+    expect(await tellerHasAsk([{ role: 'user', content: 'Necesitan financiar más cupos.' }], complete)).toBe(true);
+    expect(await tellerHasAsk([{ role: 'user', content: 'I missed four days of work.' }], complete)).toBe(false);
+  });
+  it('replaces a closing with a question about the ask when it is missing', async () => {
+    const msgs = [
+      { role: 'assistant', content: 'Greeting?' },
+      { role: 'user', content: words(45) + ' day care closed' },
+      { role: 'assistant', content: 'Q?' },
+      { role: 'user', content: words(40) + ' hours were cut' },
+    ];
+    const turn = await storyGuideReply({ headline: 'h', description: 'd', story_prompt: 'p', usage_statement: null, language: 'en' }, msgs, guideOf({}));
+    expect(turn.reply).not.toMatch(/Turn this into my story/);
+    expect(turn.reply).toMatch(/decision-makers/);
+  });
+  it('lets the closing stand when the ask is in hand and they have written enough', async () => {
+    const msgs = [
+      { role: 'assistant', content: 'Greeting?' },
+      { role: 'user', content: words(45) + ' fund more slots' },
+      { role: 'assistant', content: 'Q?' },
+      { role: 'user', content: words(40) + ' hours were cut' },
+    ];
+    const complete: Complete = async (system) => (/Answer with exactly one word/.test(system) ? 'YES' : CLOSING);
+    const turn = await storyGuideReply({ headline: 'h', description: 'd', story_prompt: 'p', usage_statement: null, language: 'en' }, msgs, complete);
+    expect(turn.reply).toBe(CLOSING);
+  });
+  it('never returns an empty reply', async () => {
+    const msgs = [{ role: 'assistant', content: 'Greeting?' }, { role: 'user', content: 'Day care closed.' }];
+    let calls = 0;
+    const complete: Complete = async (system) => {
+      if (/Answer with exactly one word/.test(system)) return 'NO';
+      calls++;
+      return calls === 1 ? '?' : 'What happened that week?';
+    };
+    const turn = await storyGuideReply({ headline: 'h', description: 'd', story_prompt: 'p', usage_statement: null, language: 'en' }, msgs, complete);
+    expect(turn.reply).toBe('What happened that week?');
+    expect(turn.retries).toBe(1);
+  });
+});
+
+describe('the pull quote', () => {
+  const msgs = ['Our day care closed on us. We got one week notice.', 'Fund more slots. Cap what families pay.', 'i missed four days of work and my hours got cut'];
+  it('accepts 6 words or more, one sentence or two adjacent ones, from a single message', () => {
+    expect(validPullQuote('We got one week notice.', msgs)).toBeNull(); // 5 words
+    expect(validPullQuote('Our day care closed on us. We got one week notice.', msgs)).toBe('Our day care closed on us. We got one week notice.');
+    expect(validPullQuote('i missed four days of work', msgs)).toBe('i missed four days of work');
+  });
+  it('rejects anything not an exact piece of one message', () => {
+    expect(validPullQuote('Our day care shut on us. We got one week notice.', msgs)).toBeNull();
+    expect(validPullQuote('We got one week notice. Fund more slots. Cap', msgs)).toBeNull();
+  });
+  it('picks one in code, preferring the ask', () => {
+    expect(pickPullQuote(['Our day care closed on us. We got one week notice.', 'We need legislators to fund more child care slots right now.'])).toBe('We need legislators to fund more child care slots right now.');
+    expect(pickPullQuote(['yes', 'ok'])).toBeNull();
   });
 });
 
@@ -214,6 +365,8 @@ describe('the per-turn directive', () => {
     const d = storyTurnDirective({ userTurns: 2, tellerWords: 20, lastKind: 'decline' });
     expect(d).toMatch(/Never ask for that thing again/);
     expect(d).toMatch(/different piece/);
+    expect(d).toMatch(/never turn them away/);
+    expect(storyTurnDirective({ userTurns: 2, tellerWords: 20, lastKind: 'decline', hasAsk: false })).toMatch(/not yet said what they want/);
     expect(d).not.toMatch(/short but willing/);
   });
 
@@ -262,9 +415,12 @@ describe('the question budget', () => {
     expect(storyQuestionBudget(msgs('Just write it'))).toBe(5);
     expect(storyQuestionBudget(msgs('skip', 'no'))).toBe(5);
   });
+  it('declining before any question is declining to share a personal moment', () => {
+    expect(storyTellerDeclined(msgs("I'd rather not get into my own situation. Child care is a mess though."))).toBe(true);
+  });
   it('one decline is a skipped question, two in a row end the questions', () => {
     expect(storyTellerDeclined(msgs('last March', 'skip'))).toBe(false);
-    expect(storyTellerDeclined(msgs('skip', 'last March', 'skip'))).toBe(false);
+    expect(storyTellerDeclined(msgs('last March', 'skip', 'one week notice', 'skip'))).toBe(false);
     expect(storyTellerDeclined(msgs('skip', 'no'))).toBe(true);
   });
   it('lets the model answer through the eighth question for a terse teller and closes on the ninth', () => {
@@ -299,10 +455,11 @@ describe('the compose button and the compose route agree', () => {
   });
 });
 
-describe('an echoed instruction never reaches the storyteller', () => {
-  it('strips a leading count', () => {
-    expect(stripEchoedCount('You have 3 questions left. What happened next?')).toBe('What happened next?');
-    expect(stripEchoedCount('Questions left: 2. What happened next?')).toBe('What happened next?');
-    expect(stripEchoedCount('What happened next?')).toBe('What happened next?');
+import { addedPeopleWords } from '../story-draft-check';
+describe('people words are the teller\'s own', () => {
+  it('flags a daughter the teller never mentioned', () => {
+    expect(addedPeopleWords('My sister watched my daughter.', 'my sister watched her')).toEqual(['daughter']);
+    expect(addedPeopleWords('My daughter was home.', 'my daughter was home')).toEqual([]);
+    expect(addedPeopleWords('Mi hija se quedó.', 'mi hija se quedó')).toEqual([]);
   });
 });

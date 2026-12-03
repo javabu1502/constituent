@@ -159,6 +159,15 @@ export function newProperNouns(draft: string, source: string, allow: string[] = 
   return found;
 }
 
+const PEOPLE_WORDS = ['daughter', 'daughters', 'son', 'sons', 'boy', 'girl', 'husband', 'wife', 'hija', 'hijas', 'hijo', 'hijos', 'niña', 'niño', 'esposo', 'esposa'];
+
+/** Words about who a person is that the draft uses but the storyteller never
+ *  did: the guide or the writer must not decide a child is a daughter. */
+export function addedPeopleWords(draft: string, tellerText: string): string[] {
+  const has = (t: string, w: string) => new RegExp(`(^|[^\\p{L}])${w}([^\\p{L}]|$)`, 'iu').test(t);
+  return PEOPLE_WORDS.filter((w) => has(draft, w) && !has(tellerText, w));
+}
+
 export function draftProblemDetails(
   body: string,
   tellerText: string,
@@ -195,6 +204,11 @@ export function draftProblemDetails(
   if (words >= 60 && share > MAX_VERBATIM_SHARE) {
     const pct = String(Math.round(share * 100));
     problems.push({ code: 'copied', detail: pct, message: `${pct}% of it is the storyteller's own sentences copied; reword every sentence in your own plain words (keep one or two short quoted phrases at most) without adding any fact` });
+  }
+  const people = addedPeopleWords(body, tellerText);
+  if (people.length && !family.length) {
+    const detail = people.join(', ');
+    problems.push({ code: 'gender', detail, message: `people words the storyteller never used: ${detail} (say "my child", "my partner" and so on until they said otherwise; never assume a gender or a relationship)` });
   }
   const names = newProperNouns(body, tellerText, opts.allow ?? []);
   if (names.length) {
@@ -262,13 +276,40 @@ export function draftWordBudget(tellerWords: number): number {
 
 const squash = (t: string) => t.replace(/\s+/g, ' ').trim();
 
-/** The pull quote, only if it is a word-for-word piece of what the storyteller
- *  wrote and runs 12 to 30 words. Anything else is null: a quote that is not
- *  theirs must never be shown as theirs. */
-export function validPullQuote(quote: unknown, tellerText: string): string | null {
+const sentencesOf = (t: string): string[] => squash(t).match(/[^.!?]+[.!?]+(?=\s|$)|[^.!?]+$/g)?.map((x) => x.trim()).filter(Boolean) ?? [];
+const nWords = (t: string) => t.split(' ').filter(Boolean).length;
+
+/** The pull quote, only if it is a word-for-word piece of ONE message the
+ *  storyteller wrote (one sentence, or two adjacent ones) and runs 6 to 40
+ *  words. Anything else is null: a quote that is not theirs must never be
+ *  shown as theirs. */
+export function validPullQuote(quote: unknown, tellerMessages: string | string[]): string | null {
   if (typeof quote !== 'string') return null;
   const q = squash(quote).replace(/^["“”']+|["“”']+$/g, '').trim();
-  const n = q.split(' ').filter(Boolean).length;
-  if (n < 12 || n > 30) return null;
-  return squash(tellerText).includes(q) ? q : null;
+  const n = nWords(q);
+  if (n < 6 || n > 40) return null;
+  const msgs = Array.isArray(tellerMessages) ? tellerMessages : [tellerMessages];
+  return msgs.some((m) => squash(m).includes(q)) ? q : null;
+}
+
+const ASK_WORDS = /\b(want|need|should|must|fund|cap|help|please|quiero|necesit\w*|deber\w*|financ\w*)\b/i;
+
+/** When the model gives no usable quote, choose one in code from their own
+ *  messages: a sentence (or two adjacent) of 6 to 40 words, preferring the one
+ *  that states the ask, then the hardest fact (a number), then the longest. */
+export function pickPullQuote(tellerMessages: string[]): string | null {
+  const cands: { text: string; score: number }[] = [];
+  for (const m of tellerMessages) {
+    const ss = sentencesOf(m);
+    for (let i = 0; i < ss.length; i++) {
+      for (const text of [ss[i], ss[i + 1] ? `${ss[i]} ${ss[i + 1]}` : '']) {
+        if (!text) continue;
+        const n = nWords(text);
+        if (n < 6 || n > 40) continue;
+        cands.push({ text, score: (ASK_WORDS.test(text) ? 100 : 0) + (/\d|\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|forty|fifty|half)\b/i.test(text) ? 50 : 0) + Math.min(n, 30) - (text === ss[i + 1] ? 0 : 0) - (n > 30 ? 10 : 0) });
+      }
+    }
+  }
+  cands.sort((a, b) => b.score - a.score);
+  return cands[0]?.text ?? null;
 }

@@ -342,6 +342,10 @@ export function answerKinds(messages: Msgs): AnswerKind[] {
 export function storyTellerDeclined(messages: Msgs): boolean {
   const kinds = answerKinds(messages);
   if (kinds.includes('write_it')) return true;
+  // Declining before the guide has asked anything is declining to share a
+  // personal moment at all. They are still on topic; the guide asks for the
+  // ask once and closes.
+  if (kinds[0] === 'decline') return true;
   return kinds.some((k, i) => k === 'decline' && kinds[i + 1] === 'decline');
 }
 
@@ -350,7 +354,27 @@ export function storyTellerJustDeclined(messages: Msgs): boolean {
   const kinds = answerKinds(messages);
   const last = kinds[kinds.length - 1];
   if (last === 'write_it') return true;
+  if (last === 'decline' && kinds.length === 1) return true;
   return last === 'decline' && kinds[kinds.length - 2] === 'decline';
+}
+
+/** The guide's questions that drew a decline, verbatim. The decline answers
+ *  the question the guide asked just before it. */
+export function declinedQuestions(messages: Msgs): string[] {
+  const out: string[] = [];
+  messages.forEach((m, i) => {
+    if (m.role !== 'user' || classifyAnswer(m.content) !== 'decline') return;
+    const prev = messages[i - 1];
+    if (prev && prev.role === 'assistant' && /[?？]/.test(prev.content)) out.push(prev.content.trim());
+  });
+  return out;
+}
+
+const ASK_QUESTION_RE = /decision-?makers?|lawmakers?|legislators?|officials?|policy ?makers?|tomadores? de decisiones|legisladores|funcionarios/i;
+
+/** True when they declined the question that asked what they want done. */
+export function askDeclined(messages: Msgs): boolean {
+  return declinedQuestions(messages).some((q) => ASK_QUESTION_RE.test(q));
 }
 
 /** Questions the guide gets after the greeting: 5, or 8 for someone whose

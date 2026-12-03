@@ -1,8 +1,6 @@
-import { callClaudeStreamFast, fixedTextStream, mapWholeStream, readWhole } from '@/lib/claude-stream';
-import { buildStoryInterviewPrompt, storyGuideServerReply, storyGuideCheckedReply, storyGuideClosedTooEarly, stripEchoedCount, STORY_RETRY_DIRECTIVE } from '@/lib/story-interview-prompt';
-import { deDash } from '@/lib/claude';
+import { callClaudeStreamFast, fixedTextStream, readWhole } from '@/lib/claude-stream';
+import { storyGuideReply } from '@/lib/story-guide-turn';
 import { storyChatSchema, parseBody } from '@/lib/schemas';
-import { tellerWordCount } from '@/lib/copy/storyteller';
 import { chatLimiter, getClientIp } from '@/lib/rate-limit';
 import { verifyTurnstile } from '@/lib/turnstile';
 import { enforceDailyQuota, resolveUsageIdentity } from '@/lib/usage-quota';
@@ -85,27 +83,11 @@ export async function POST(request: Request) {
     'Content-Type': 'text/plain; charset=utf-8',
     'Cache-Control': 'no-cache',
   };
-  // The question budget is counted here, not judged by the model. Once it
-  // is spent the reply is fixed and the model is not called.
-  const fixed = storyGuideServerReply(campaign, messages);
-  if (fixed) return new Response(fixedTextStream(fixed), { headers });
-
-  const userTurns = messages.filter((m) => m.role === 'user').length;
-  const systemPrompt = buildStoryInterviewPrompt(campaign, userTurns, tellerWordCount(messages), messages);
-
+  // The budget, the earned closing and the ask are decided in code
+  // (storyGuideReply); the model only words the question.
   try {
-    const raw = callClaudeStreamFast(systemPrompt, messages, 300);
-    // Every reply is read to the end before it is shown, so a closing
-    // sentence the storyteller has not earned yet never reaches them.
-    const stream = mapWholeStream(raw, async (text) => {
-      text = stripEchoedCount(deDash(text));
-      if (!storyGuideClosedTooEarly(text, messages)) return text;
-      // One retry with a correction, so the storyteller gets a question and
-      // not a dead-end notice. The checked reply is the fallback.
-      const again = await readWhole(callClaudeStreamFast(systemPrompt + STORY_RETRY_DIRECTIVE, messages, 300));
-      return storyGuideCheckedReply(stripEchoedCount(deDash(again)), messages);
-    });
-    return new Response(stream, { headers });
+    const turn = await storyGuideReply(campaign, messages, (system, msgs, max) => readWhole(callClaudeStreamFast(system, msgs, max)));
+    return new Response(fixedTextStream(turn.reply), { headers });
   } catch (err) {
     console.error('Story interview chat API error:', err);
     return new Response('Something went wrong', { status: 500 });

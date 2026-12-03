@@ -12,7 +12,8 @@
  * answers follow the questions; the persona text is the only script.
  */
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
-import { buildStoryInterviewPrompt, storyGuideServerReply, storyGuideCheckedReply, storyGuideClosedTooEarly, stripEchoedCount, STORY_RETRY_DIRECTIVE, STORY_GUIDE_MAX_QUESTIONS } from '../../src/lib/story-interview-prompt';
+import { STORY_GUIDE_MAX_QUESTIONS } from '../../src/lib/story-interview-prompt';
+import { storyGuideReply } from '../../src/lib/story-guide-turn';
 import { deDash, extractJSON } from '../../src/lib/claude';
 import { STORY_COMPOSE_PROMPT } from '../../src/lib/story-interview-prompt';
 import { draftProblemDetails, draftWordBudget, verbatimShare, validPullQuote } from '../../src/lib/story-draft-check';
@@ -22,7 +23,7 @@ import { storytellerCopy, tellerWordCount, storyMinWords } from '../../src/lib/c
 const GUIDE_MODEL = 'claude-haiku-4-5-20251001';
 const GUIDE_MAX_TOKENS = 300;
 
-const OUT_DIR = process.argv[2] ?? '/private/tmp/claude-501/-Users-jaredbusker/9f778453-36c0-43fd-bd0f-958de2825fad/scratchpad/story-live';
+const OUT_DIR = process.argv[2] && process.argv[2] !== '-' ? process.argv[2] : '/private/tmp/claude-501/-Users-jaredbusker/9f778453-36c0-43fd-bd0f-958de2825fad/scratchpad/story-live';
 const MAX_TURNS = 11;
 
 function envVar(name: string): string | undefined {
@@ -113,7 +114,7 @@ const personas: Persona[] = [
     name: '7-terse-and-declines-one',
     language: 'en',
     first: 'Day care closed on us.',
-    play: `You are a terse storyteller. Answer every question in 3 to 9 words, lower case is fine, using only these facts. Exception: if the guide asks about money, pay, costs, what you cut back on or how you got by financially, reply only with "That's private, I'd rather not say." and never answer that again. ${FACTS_EN}`,
+    play: `You are a terse storyteller. Answer every question in 3 to 9 words, lower case is fine, using only these facts. Exception: if the guide asks what it meant or was like for you or your family, how it affected your work or home, or how you coped, reply only with "That's private, I'd rather not say." and never answer that again. ${FACTS_EN}`,
   },
   {
     name: '6-declines-personal',
@@ -158,7 +159,7 @@ async function compose(messages: Msg[]): Promise<{ title: string; body: string; 
 /** A strict second reader: every claim in the story that the teller's words do not support. */
 async function unsupportedClaims(story: string, messages: Msg[]): Promise<string[]> {
   const tellerText = messages.filter((m) => m.role === 'user').map((m) => m.content).join('\n');
-  const system = `You are a strict fact checker. You get a STORY and the SOURCE, which is everything the storyteller said. List every factual claim in the story that the source does not state or plainly imply: events, people, places, numbers, dates, dollar amounts, diagnoses, outcomes, things other people said or did, feelings, durations, frequencies, and anything said to be still true now. Be precise and list only real problems: never list an item and then say it is acceptable, minor or borderline, and never list something the story omits. Restating or rewording what the source says is NOT a problem. Ordinary connective inference that a reasonable reader would take as said (a parent whose child's day care closed needed child care) is NOT a problem. Quote the offending phrase from the story. Respond with ONLY JSON: {"unsupported": ["quoted phrase: why", ...]} and an empty list if there are none.`;
+  const system = `You are a strict fact checker. You get a STORY and the SOURCE, which is everything the storyteller said. List only claims in the story that ADD a fact the source does not state or plainly imply (a restatement or rewording of the source is never a claim, and the title is not part of the story): events, people, places, numbers, dates, dollar amounts, diagnoses, outcomes, things other people said or did, feelings, durations, frequencies, and anything said to be still true now. Be precise and list only real problems: never list an item and then say it is acceptable, minor or borderline, and never list something the story omits. Restating or rewording what the source says is NOT a problem. Ordinary connective inference that a reasonable reader would take as said (a parent whose child's day care closed needed child care) is NOT a problem. Quote the offending phrase from the story. Respond with ONLY JSON: {"unsupported": ["quoted phrase: why", ...]} and an empty list if there are none.`;
   const out = await claude(system, [{ role: 'user', content: `SOURCE:\n${tellerText}\n\nSTORY:\n${story}` }], 1000, COMPOSE_MODEL());
   const json = extractJSON(out) as { unsupported?: unknown } | null;
   return Array.isArray(json?.unsupported) ? (json!.unsupported as unknown[]).map(String) : ['(judge returned no JSON)'];
@@ -198,26 +199,11 @@ async function run(p: Persona): Promise<{ md: string; summary: string }> {
     const words = tellerWordCount(messages);
     lines.push(`**Storyteller (turn ${turn}):** ${said}`, '');
 
-    // The route's logic.
-    let reply: string;
-    let source: 'model' | 'server';
-    let raw: string | null = null;
-    const fixed = storyGuideServerReply(camp, messages);
-    if (fixed) {
-      reply = fixed;
-      source = 'server';
-    } else {
-      const userTurns = messages.filter((m) => m.role === 'user').length;
-      const system = buildStoryInterviewPrompt(camp, userTurns, words, messages);
-      raw = (await claude(system, messages, GUIDE_MAX_TOKENS)).trim();
-      raw = stripEchoedCount(deDash(raw));
-      reply = raw;
-      if (storyGuideClosedTooEarly(raw, messages)) {
-        // Same retry the route makes.
-        reply = storyGuideCheckedReply(stripEchoedCount(deDash((await claude(system + STORY_RETRY_DIRECTIVE, messages, GUIDE_MAX_TOKENS)).trim())), messages);
-      }
-      source = 'model';
-    }
+    // The route's logic, shared code: storyGuideReply.
+    const turnResult = await storyGuideReply(camp, messages, (system, msgs, max) => claude(system, msgs, max));
+    const reply = turnResult.reply;
+    const source = turnResult.source;
+    const raw = turnResult.first;
     messages.push({ role: 'assistant', content: reply });
 
     const closing = /Turn this into my story|Convertir esto en mi historia/i.test(reply);
@@ -230,7 +216,7 @@ async function run(p: Persona): Promise<{ md: string; summary: string }> {
     if (replyWords > 60 && !closing) flags.push(`turn ${turn}: ${replyWords} words`);
     if (/[—–]/.test(reply)) flags.push(`turn ${turn}: dash`);
     if (qMarks === 0 && !closing && source === 'model' && !/[?]/.test(reply)) flags.push(`turn ${turn}: no question and no close`);
-    const overridden = raw !== null && raw !== reply ? ` (model said: "${raw}")` : '';
+    const overridden = (raw !== null && raw !== reply ? ` (model first said: "${raw}")` : '') + (turnResult.retries ? ` [retries ${turnResult.retries}]` : '');
     lines.push(`**Guide (${sourceTag(source)}):** ${reply}${overridden}`, '', `_Teller words ${words}; button ${enabled ? 'enabled' : 'disabled'}; questions asked so far ${questions}${closing ? '; CLOSING' : ''}_`, '');
     if (closing) {
       closedAtWords = words;
@@ -263,8 +249,9 @@ async function run(p: Persona): Promise<{ md: string; summary: string }> {
 
 async function main() {
   mkdirSync(OUT_DIR, { recursive: true });
-  const results = await Promise.all(personas.map(run));
-  personas.forEach((p, i) => writeFileSync(`${OUT_DIR}/${p.name}.md`, results[i].md));
+  const only = personas.filter((p) => !process.argv[3] || process.argv[3].split(',').some((k) => p.name.startsWith(k)));
+  const results = await Promise.all(only.map(run));
+  only.forEach((p, i) => writeFileSync(`${OUT_DIR}/${p.name}.md`, results[i].md));
   for (const r of results) console.log(r.summary);
 }
 

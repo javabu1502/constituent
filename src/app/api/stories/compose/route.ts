@@ -6,7 +6,7 @@ import { storyComposeSchema, parseBody } from '@/lib/schemas';
 import { chatLimiter, getClientIp } from '@/lib/rate-limit';
 import { enforceDailyQuota, resolveUsageIdentity } from '@/lib/usage-quota';
 import { verifyTurnstile } from '@/lib/turnstile';
-import { draftProblemDetails, draftWordBudget, validPullQuote, tellerNotes, type DraftProblem } from '@/lib/story-draft-check';
+import { draftProblemDetails, draftWordBudget, validPullQuote, pickPullQuote, tellerNotes, type DraftProblem } from '@/lib/story-draft-check';
 import { detectLanguage } from '@/lib/language';
 import { isRatherNotSay, storyMinWords } from '@/lib/copy/storyteller';
 import { campaignSlugCandidates } from '@/lib/campaign-slug-redirects';
@@ -86,6 +86,7 @@ export async function POST(request: Request) {
     .join('\n\n');
   // "Rather not say" is a button, not the storyteller's words.
   const tellerText = messages.filter((m) => m.role === 'user' && !isRatherNotSay(m.content)).map((m) => m.content).join('\n');
+  const tellerMsgs = messages.filter((m) => m.role === 'user' && !isRatherNotSay(m.content)).map((m) => m.content);
   const tellerWords = tellerText.split(/\s+/).filter(Boolean).length;
 
   // Campaign language and names (best effort): the language picks which
@@ -171,7 +172,7 @@ export async function POST(request: Request) {
       // For the organization to paste into an email, and a line to quote. The
       // quote is checked against their own words; the summary has no store yet.
       summary: !isRevision && typeof json.summary === 'string' ? deDash(json.summary.trim()).slice(0, 500) : null,
-      pull_quote: isRevision ? null : validPullQuote(json.pull_quote, tellerText),
+      pull_quote: isRevision ? null : (validPullQuote(json.pull_quote, tellerMsgs) ?? pickPullQuote(tellerMsgs)),
       notes,
     });
   } catch (err) {
