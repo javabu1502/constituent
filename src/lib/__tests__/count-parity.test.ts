@@ -117,8 +117,16 @@ describe('one fixture through every loader', () => {
     expect(report.reach.delivered + report.reach.inFlight + report.reach.selfSent).toBe(report.reach.messages);
     expect(report.reach.officialsContacted).toBe(1);
     expect(report.topOfficials.reduce((t, o) => t + o.messages, 0)).toBe(EXPECTED.letters);
-    // Only the letter step is on the journey funnel.
-    expect(report.stages?.map((s) => s.slug)).toEqual(['hb-1-committee']);
+    expect(report.reach.stories).toBe(EXPECTED.stories);
+    expect(report.reach.signatures).toBe(EXPECTED.signatures);
+    expect(report.kinds).toEqual({ letters: true, stories: true, signatures: true });
+    // One row per action: the campaign's own first, then the letter step, then the others as added.
+    expect(report.actions?.map((a) => `${a.slug}:${a.kind}`)).toEqual(['hb-1:letter', 'hb-1-committee:letter', 'hb-1-stories:story', 'hb-1-sign:signon']);
+    const rowSum = (k: 'letters' | 'stories' | 'signatures') => report.actions!.reduce((t, a) => t + a[k], 0);
+    expect(rowSum('letters')).toBe(report.reach.messages);
+    expect(rowSum('stories')).toBe(report.reach.stories);
+    expect(rowSum('signatures')).toBe(report.reach.signatures);
+    expect(report.actions!.reduce((t, a) => t + a.people, 0)).toBeGreaterThanOrEqual(report.reach.constituents);
   });
 
   it('the all-campaign report', async () => {

@@ -12,6 +12,7 @@ import { isDemoCampaign } from '@/lib/demo';
 import { DemoBanner } from '@/components/demo/DemoBanner';
 import { PrintReportButton } from '@/components/campaign/PrintReportButton';
 import { STAGE_GOAL_LABELS } from '@/lib/stages';
+import { ACTION_KIND_LABELS } from '@/lib/campaign-actions';
 import { counted, noun } from '@/lib/plural';
 import { HowWeCount } from '@/components/campaign/HowWeCount';
 import { ReportPeriodControl } from '@/components/campaign/ReportPeriodControl';
@@ -83,7 +84,10 @@ export default async function CampaignReportPage({ params, searchParams }: PageP
 
   const now = Date.now();
   const report = await buildCampaignReport(campaign, now, period);
-  const isStorytelling = campaign.campaign_type === 'storytelling';
+  // A campaign that only collects stories is described by its stories. Every
+  // other campaign shows the figures of the kinds of action it has.
+  const { kinds } = report;
+  const isStorytelling = kinds.stories && !kinds.letters && !kinds.signatures;
   const accent = (campaign.brand_color as string) || '#7C3AED';
   const growthStart = formatReportDate(report.growthStart);
   const generated = formatReportDay(now);
@@ -127,14 +131,17 @@ export default async function CampaignReportPage({ params, searchParams }: PageP
 
         {/* Download links carry the period, so the file matches the page. */}
         <div className="no-print print:hidden flex flex-wrap gap-x-4 gap-y-1 text-sm">
-          {!isStorytelling && (
+          {kinds.letters && (
             <a href={`/api/campaigns/${slug}/messages/export${exportQuery}`} className="text-purple-600 dark:text-purple-400 hover:underline">Download letters (CSV)</a>
           )}
-          {!isStorytelling && !campaign.is_official && (
+          {kinds.letters && !campaign.is_official && (
             <a href={`/api/campaigns/${slug}/participants${csvQuery}`} className="text-purple-600 dark:text-purple-400 hover:underline">Download people who took part (CSV)</a>
           )}
-          {isStorytelling && (
+          {kinds.stories && (
             <a href={`/api/campaigns/${slug}/stories/export${exportQuery}`} className="text-purple-600 dark:text-purple-400 hover:underline">Download stories (CSV)</a>
+          )}
+          {kinds.signatures && (
+            <a href={`/api/campaigns/${slug}/signatures${periodQuery(period, { format: 'csv', office: 'all' })}`} className="text-purple-600 dark:text-purple-400 hover:underline">Download signatures (CSV)</a>
           )}
         </div>
 
@@ -161,14 +168,20 @@ export default async function CampaignReportPage({ params, searchParams }: PageP
               value={report.reach.constituents.toLocaleString()}
               sub={isStorytelling ? undefined : 'Each person is counted once, matched by email address or, with none, by name and place.'}
             />
-            {!isStorytelling && (
+            {kinds.letters && (
               <Stat
                 label="Letters sent"
                 value={report.reach.messages.toLocaleString()}
                 sub={lettersBreakdownLine(report.reach)}
               />
             )}
-            {!isStorytelling && (
+            {kinds.stories && !isStorytelling && (
+              <Stat label="Stories shared" value={report.reach.stories.toLocaleString()} />
+            )}
+            {kinds.signatures && (
+              <Stat label="Signatures" value={report.reach.signatures.toLocaleString()} />
+            )}
+            {kinds.letters && (
               <Stat
                 label="Officials written to"
                 value={report.reach.officialsContacted.toLocaleString()}
@@ -218,26 +231,42 @@ export default async function CampaignReportPage({ params, searchParams }: PageP
           </section>
         )}
 
-        {/* Legislative journey — per-stage funnel (parent campaigns only) */}
-        {report.stages && report.stages.length > 0 && (
+        {/* One row per action, each with its own counts */}
+        {report.actions && report.actions.length > 0 && (
           <section>
             <h2 className="text-base font-semibold mb-1">Participation by action</h2>
             <p className="text-[11px] text-gray-400 dark:text-gray-500 mb-3">
-              This campaign has several actions. A person who took part in more than one action is counted in each.
+              This campaign has several actions. A person who took part in more than one action is counted in each row and once in the totals above.
             </p>
-            <div className="space-y-1.5">
-              {report.stages.map((s) => (
-                <div key={s.slug} className="flex flex-col gap-1 md:flex-row md:justify-between md:gap-3 text-sm border-b border-gray-100 dark:border-gray-700 pb-1.5">
-                  <span className="min-w-0">
-                    <span className="font-medium">{STAGE_LABELS[s.goal] ?? 'Action'}</span>
-                    <span className="text-gray-500 dark:text-gray-400">: {s.headline}</span>
-                  </span>
-                  <span className="text-gray-500 dark:text-gray-400 md:shrink-0">
-                    {counted(s.constituents, 'person', 'people')} took part · {counted(s.messages, 'letter')} sent
-                  </span>
-                </div>
-              ))}
-            </div>
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="text-left text-xs text-gray-500 dark:text-gray-400 border-b border-rule dark:border-gray-700">
+                  <th className="py-1.5 pr-3 font-medium">Action</th>
+                  <th className="py-1.5 pr-3 font-medium">Kind</th>
+                  <th className="py-1.5 pr-3 font-medium text-right">People</th>
+                  {kinds.letters && <th className="py-1.5 pr-3 font-medium text-right">Letters</th>}
+                  {kinds.stories && <th className="py-1.5 pr-3 font-medium text-right">Stories</th>}
+                  {kinds.signatures && <th className="py-1.5 font-medium text-right">Signatures</th>}
+                </tr>
+              </thead>
+              <tbody>
+                {report.actions.map((a) => (
+                  <tr key={a.slug} className="border-b border-gray-100 dark:border-gray-700 align-top">
+                    <td className="py-1.5 pr-3">
+                      <span className="font-medium">{a.headline}</span>
+                      {a.kind === 'letter' && a.goal && (
+                        <span className="block text-xs text-gray-500 dark:text-gray-400">{STAGE_LABELS[a.goal] ?? 'Other action'}</span>
+                      )}
+                    </td>
+                    <td className="py-1.5 pr-3 text-gray-500 dark:text-gray-400">{ACTION_KIND_LABELS[a.kind]}</td>
+                    <td className="py-1.5 pr-3 text-right">{a.people.toLocaleString()}</td>
+                    {kinds.letters && <td className="py-1.5 pr-3 text-right">{a.kind === 'letter' || a.letters > 0 ? a.letters.toLocaleString() : '–'}</td>}
+                    {kinds.stories && <td className="py-1.5 pr-3 text-right">{a.kind === 'story' || a.stories > 0 ? a.stories.toLocaleString() : '–'}</td>}
+                    {kinds.signatures && <td className="py-1.5 text-right">{a.kind === 'signon' || a.signatures > 0 ? a.signatures.toLocaleString() : '–'}</td>}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </section>
         )}
 
@@ -280,6 +309,32 @@ export default async function CampaignReportPage({ params, searchParams }: PageP
               <Stat label="Agreed to be contacted" value={report.storyImpact.contactable.toLocaleString()} sub="gave an email address" />
               <Stat label="States stories came from" value={report.storyImpact.statesReached.toLocaleString()} />
             </div>
+          </section>
+        )}
+
+        {/* The stories storytellers allowed in reports, credited as they chose */}
+        {report.storyList && (
+          <section>
+            <h2 className="text-base font-semibold mb-1">Stories</h2>
+            {report.storyList.notShown > 0 && (
+              <p className="text-[11px] text-gray-500 dark:text-gray-400 mb-3">
+                {counted(report.storyList.notShown, 'story', 'stories')} {report.storyList.notShown === 1 ? 'is' : 'are'} counted in this report and not shown here, because {report.storyList.notShown === 1 ? 'the storyteller' : 'their storytellers'} did not allow use in reports.
+              </p>
+            )}
+            {report.storyList.shown.length > 0 && (
+              <div className="space-y-4">
+                {report.storyList.shown.map((st, i) => (
+                  <article key={i} className="border-l-2 pl-3" style={{ borderColor: accent }}>
+                    {st.title && <h3 className="text-sm font-semibold">{st.title}</h3>}
+                    {st.pullQuote && <blockquote className="text-sm italic text-gray-700 dark:text-gray-300 mt-1">&ldquo;{st.pullQuote}&rdquo;</blockquote>}
+                    {st.summary && <p className="text-sm text-gray-700 dark:text-gray-300 mt-1">{st.summary}</p>}
+                    <p className="text-sm text-gray-700 dark:text-gray-300 mt-1 whitespace-pre-line">{st.text}</p>
+                    {st.textEn && <p className="text-sm text-gray-600 dark:text-gray-400 mt-1 whitespace-pre-line">In English: {st.textEn}</p>}
+                    <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">{st.credit ?? 'Anonymous'}</p>
+                  </article>
+                ))}
+              </div>
+            )}
           </section>
         )}
 
@@ -443,7 +498,7 @@ export default async function CampaignReportPage({ params, searchParams }: PageP
           </section>
         )}
 
-        <HowWeCount limited={limited} stories={isStorytelling} />
+        <HowWeCount limited={limited} stories={kinds.stories} signatures={kinds.signatures} />
 
         <p className="text-[11px] text-gray-400 dark:text-gray-500 border-t border-rule dark:border-gray-700 pt-4">
           Generated by My Democracy on {generated}. Counts come from My Democracy&apos;s records. Positions, meetings and partner organizations were recorded by {report.campaign.orgName || 'the organization'}.{report.insights ? ' The summary was written by AI.' : ''}

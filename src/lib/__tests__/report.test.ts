@@ -45,7 +45,7 @@ function msg(overrides: Partial<ReportSourceRows['messages'][number]> = {}): Rep
 }
 
 function emptyRows(): ReportSourceRows {
-  return { messages: [], stories: null, socialPosts: [], insights: null, stages: null, orgEffort: null, coalition: null };
+  return { messages: [], stories: null, socialPosts: [], insights: null, actions: null, orgEffort: null, coalition: null };
 }
 
 describe('assembleCampaignReport', () => {
@@ -193,15 +193,15 @@ describe('assembleCampaignReport', () => {
     expect(report.reach.last30Days).toBe(3);
   });
 
-  it('passes the stage funnel through for parent campaigns', () => {
+  it('passes the per-action rows through for parent campaigns', () => {
     const rows = emptyRows();
-    rows.stages = [
-      { slug: 'stage-cosponsor', headline: 'Get to 20 cosponsors', goal: 'cosponsor', constituents: 40, messages: 55 },
-      { slug: 'stage-committee', headline: 'Pass Energy & Commerce', goal: 'committee', constituents: 12, messages: 18 },
+    rows.actions = [
+      { slug: 'stage-cosponsor', headline: 'Get to 20 cosponsors', kind: 'letter', goal: 'cosponsor', people: 40, letters: 55, stories: 0, signatures: 0 },
+      { slug: 'stage-committee', headline: 'Pass Energy & Commerce', kind: 'letter', goal: 'committee', people: 12, letters: 18, stories: 0, signatures: 0 },
     ];
     const report = assembleCampaignReport(campaign, rows, NOW);
-    expect(report.stages).toHaveLength(2);
-    expect(report.stages![0].goal).toBe('cosponsor');
+    expect(report.actions).toHaveLength(2);
+    expect(report.actions![0].goal).toBe('cosponsor');
   });
 
   it('passes org effort (meetings + whip) through for the direct-advocacy section', () => {

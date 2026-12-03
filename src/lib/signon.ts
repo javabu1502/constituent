@@ -130,6 +130,23 @@ export function rollCsv(roll: OfficeRoll): string {
   );
 }
 
+/** Every signature in one file, with the letter each person signed and the day they signed it. */
+export function allSignaturesCsv(signatures: Array<Signature & { letter: string; created_at?: string | null }>): string {
+  return toCSV(
+    ['Letter', 'Name', 'Street', 'City', 'State', 'ZIP', 'Email', 'Date signed'],
+    signatures.map((s) => [
+      s.letter,
+      s.name,
+      s.street ?? '',
+      s.city ?? '',
+      s.state ?? '',
+      s.zip ?? '',
+      s.email,
+      s.created_at ? new Date(s.created_at).toISOString().slice(0, 10) : '',
+    ]),
+  );
+}
+
 /** How a roll is named in an export and in a subject line. */
 export function rollLabel(roll: OfficeRoll): string {
   if (roll.district === null) return `${roll.state || 'Unknown'}, district not found`;
