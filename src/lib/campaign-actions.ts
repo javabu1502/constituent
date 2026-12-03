@@ -1,0 +1,36 @@
+/**
+ * What a child of a campaign can be. A letter action writes to officials, a
+ * story action collects stories, and a sign-on action collects signatures.
+ * Screens that list a campaign's children ask this file what kind each one is
+ * and which count belongs to it.
+ */
+
+export type ActionKind = 'letter' | 'story' | 'signon';
+
+/** The kind of action a `campaign_type` makes. Anything not story or sign-on writes letters. */
+export function actionKind(campaignType: string | null | undefined): ActionKind {
+  if (campaignType === 'storytelling') return 'story';
+  if (campaignType === 'signon') return 'signon';
+  return 'letter';
+}
+
+export function isLetterAction(campaignType: string | null | undefined): boolean {
+  return actionKind(campaignType) === 'letter';
+}
+
+/** The label under an action's name. */
+export const ACTION_KIND_LABELS: Record<ActionKind, string> = {
+  letter: 'Write to your officials',
+  story: 'Share your story',
+  signon: 'Sign the letter',
+};
+
+/** The number an action shows, with its unit: letters sent, stories or signatures. */
+export function actionCountLine(
+  kind: ActionKind,
+  counts: { messages: number; stories: number; signatures: number },
+): { value: number; unit: string } {
+  if (kind === 'story') return { value: counts.stories, unit: counts.stories === 1 ? 'story' : 'stories' };
+  if (kind === 'signon') return { value: counts.signatures, unit: counts.signatures === 1 ? 'signature' : 'signatures' };
+  return { value: counts.messages, unit: counts.messages === 1 ? 'letter sent' : 'letters sent' };
+}

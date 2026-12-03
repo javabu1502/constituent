@@ -120,7 +120,12 @@ export async function collectSupporters(
   }
 
   // 2 and 3 both hang off the org's campaigns.
-  const { data: campaigns } = await admin.from('campaigns').select('id').eq('creator_id', orgUserId);
+  // By organization, not only by author: a campaign or action a teammate made
+  // has the teammate as creator_id and the organization as org_user_id.
+  const { data: campaigns } = await admin
+    .from('campaigns')
+    .select('id')
+    .or(`org_user_id.eq.${orgUserId},creator_id.eq.${orgUserId}`);
   const campaignIds = (campaigns ?? []).map((c) => c.id as string);
 
   let anonymousActions = 0;

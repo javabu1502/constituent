@@ -1,0 +1,151 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { renderToStaticMarkup } from 'react-dom/server';
+
+/**
+ * One campaign with a letter step, a story action and a sign-on action, and
+ * the same numbers out of every loader that shows them.
+ *
+ * Ann writes a letter, shares a story and signs. Bob writes to a step. Cat
+ * shares a story and Eve signs. A revoked story, a withdrawn signature and a
+ * test sender are in the rows and must be in no number. The totals by kind
+ * add up to the campaign, and the people in the campaign are never more than
+ * the people in its actions added together.
+ */
+
+import { query, tables, type Row } from './fake-db';
+
+vi.mock('@/lib/supabase', () => ({
+  createAdminClient: () => ({ from: (t: string) => query(t) }),
+}));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: () => {} }), usePathname: () => '/dashboard/report' }));
+vi.mock('@/lib/insights', () => ({ getCachedInsights: vi.fn(async () => null) }));
+
+const NOW = new Date('2026-12-03T12:00:00Z').getTime();
+const EXPECTED = { people: 4, letters: 2, stories: 2, signatures: 2 };
+
+const camp = (id: string, slug: string, type: string, parent: string | null, extra: Row = {}): Row => ({
+  id, slug, headline: slug, parent_campaign_id: parent, creator_id: 'org', org_user_id: 'org', campaign_type: type,
+  created_at: '2026-10-01T00:00:00Z', direction: 'support', outcome: null, org_name: 'Org', action_count: 999, story_count: 999, ...extra,
+});
+const msg = (id: string, campaign_id: string, email: string): Row => ({
+  id, campaign_id, advocate_name: `P ${id}`, advocate_email: email, advocate_city: 'Reno', advocate_state: 'NV',
+  delivery_status: 'cwc_delivered', delivery_method: 'cwc', legislator_id: 'L1', legislator_name: 'Sen. One',
+  legislator_party: 'Democratic', legislator_level: 'federal', legislator_chamber: 'senate', message_intent: null,
+  created_at: '2026-11-20T00:00:00Z',
+});
+const story = (id: string, email: string | null, extra: Row = {}): Row => ({
+  id, campaign_id: 'st', storyteller_name: email ? 'Sam' : null, storyteller_email: email, status: 'active', revoked_at: null,
+  attribution_level: 'named', consent_usage_snapshot: { granted_uses: [] }, state: 'NV', language: 'en', created_at: '2026-11-21T00:00:00Z', ...extra,
+});
+const sig = (id: string, email: string, extra: Row = {}): Row => ({
+  id, campaign_id: 'sg', name: 'Pat', email, city: 'Reno', state: 'NV', withdrawn_at: null, created_at: '2026-11-22T00:00:00Z', ...extra,
+});
+
+beforeEach(() => {
+  for (const k of Object.keys(tables)) delete tables[k];
+  tables.campaigns = [
+    camp('p', 'hb-1', 'advocacy', null, { bill_ref: 'HB 1' }),
+    camp('s1', 'hb-1-committee', 'advocacy', 'p', { stage_goal: 'committee' }),
+    camp('st', 'hb-1-stories', 'storytelling', 'p'),
+    camp('sg', 'hb-1-sign', 'signon', 'p'),
+  ];
+  tables.messages = [msg('m1', 'p', 'ann@x.org'), msg('m2', 's1', 'bob@x.org')];
+  tables.campaign_actions = [];
+  tables.stories = [
+    story('t1', 'ann@x.org'),
+    story('t2', 'cat@x.org'),
+    story('t3', 'dan@x.org', { status: 'revoked', revoked_at: '2026-11-23T00:00:00Z' }),
+  ];
+  tables.campaign_signatures = [
+    sig('g1', 'ann@x.org'),
+    sig('g2', 'eve@x.org'),
+    sig('g3', 'fay@x.org', { withdrawn_at: '2026-11-24T00:00:00Z' }),
+    sig('g4', 'canary@x.org', { name: 'Canary' }),
+  ];
+  tables.social_posts = [];
+  tables.campaign_notes = [];
+  tables.legislator_positions = [];
+  tables.campaign_stakeholders = [];
+});
+
+const links = () =>
+  (tables.campaigns as Array<{ id: string; slug: string; parent_campaign_id: string | null }>).map((c) => ({ id: c.id, slug: c.slug, parent_campaign_id: c.parent_campaign_id }));
+const db = async () => (await import('@/lib/supabase')).createAdminClient() as never;
+
+describe('one fixture through every loader', () => {
+  it('dashboard counts', async () => {
+    const { loadDashboardCounts } = await import('../campaign-counts');
+    const loaded = await loadDashboardCounts(await db(), links());
+    expect(loaded!.byInitiative['p']).toEqual({ participants: EXPECTED.people, messages: EXPECTED.letters, stories: EXPECTED.stories, signatures: EXPECTED.signatures });
+    expect(loaded!.portfolio).toEqual(loaded!.byInitiative['p']);
+  });
+
+  it('the hub and the assistant', async () => {
+    const { loadInitiative, getInitiativeCounts } = await import('../campaign-counts');
+    const hub = await loadInitiative(await db(), { id: 'p', slug: 'hb-1' }, [
+      { id: 's1', slug: 'hb-1-committee' }, { id: 'st', slug: 'hb-1-stories' }, { id: 'sg', slug: 'hb-1-sign' },
+    ]);
+    expect(hub.summary).toMatchObject({ participants: EXPECTED.people, messages: EXPECTED.letters, stories: EXPECTED.stories, signatures: EXPECTED.signatures });
+    const c = await getInitiativeCounts(await db(), 'p');
+    expect(c).toMatchObject({ participants: EXPECTED.people, messages: EXPECTED.letters, stories: EXPECTED.stories, signatures: EXPECTED.signatures });
+    expect(c.campaignIds.sort()).toEqual(['p', 's1', 'sg', 'st']);
+  });
+
+  it('the actions list, and sums by kind equal the campaign', async () => {
+    const { loadActionCounts, loadDashboardCounts } = await import('../campaign-counts');
+    const own = await loadActionCounts(await db(), links());
+    expect(own).toEqual({
+      s1: { participants: 1, messages: 1, stories: 0, signatures: 0 },
+      st: { participants: 2, messages: 0, stories: 2, signatures: 0 },
+      sg: { participants: 2, messages: 0, stories: 0, signatures: 2 },
+    });
+    const total = (await loadDashboardCounts(await db(), links()))!.byInitiative['p'];
+    const actions = Object.values(own!);
+    // The parent's own flow holds the letter from Ann.
+    expect(actions.reduce((t, a) => t + a.messages, 0) + 1).toBe(total.messages);
+    expect(actions.reduce((t, a) => t + a.stories, 0)).toBe(total.stories);
+    expect(actions.reduce((t, a) => t + a.signatures, 0)).toBe(total.signatures);
+    expect(total.participants).toBeLessThanOrEqual(actions.reduce((t, a) => t + a.participants, 0) + 1);
+  });
+
+  it('the campaign report: people include storytellers and signers, letters do not', async () => {
+    const { buildCampaignReport } = await import('../report');
+    const report = await buildCampaignReport((tables.campaigns as Row[])[0] as never, NOW);
+    expect(report.reach.constituents).toBe(EXPECTED.people);
+    expect(report.reach.messages).toBe(EXPECTED.letters);
+    expect(report.reach.delivered + report.reach.inFlight + report.reach.selfSent).toBe(report.reach.messages);
+    expect(report.reach.officialsContacted).toBe(1);
+    expect(report.topOfficials.reduce((t, o) => t + o.messages, 0)).toBe(EXPECTED.letters);
+    // Only the letter step is on the journey funnel.
+    expect(report.stages?.map((s) => s.slug)).toEqual(['hb-1-committee']);
+  });
+
+  it('the all-campaign report', async () => {
+    const { OrgReportView } = await import('@/components/dashboard/OrgReportView');
+    const el = await OrgReportView({ orgUserId: 'org', fallbackOrgName: 'Org' });
+    const html = renderToStaticMarkup(el as never).replace(/<!-- -->/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+    expect(html).toContain(`People who took part ${EXPECTED.people}`);
+    expect(html).toContain(`Letters sent ${EXPECTED.letters}`);
+  });
+
+  it('the actions panel names each kind with its own count', async () => {
+    const { CampaignStages } = await import('@/components/campaign/CampaignStages');
+    const el = await CampaignStages({ campaign: { id: 'p', slug: 'hb-1', headline: 'HB 1', parent_campaign_id: null, campaign_type: 'advocacy', is_official: false } });
+    const html = renderToStaticMarkup(el as never).replace(/<!-- -->/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+    expect(html).toContain('Actions');
+    expect(html).toContain('+ Add an action');
+    expect(html).toContain('Write to your officials');
+    expect(html).toContain('Share your story');
+    expect(html).toContain('2 stories');
+    expect(html).toContain('2 signatures');
+    expect(html).toContain('1 letter sent');
+    expect(html).not.toContain('999');
+  });
+
+  it('an official weigh-in is never offered Add an action', async () => {
+    const { CampaignStages } = await import('@/components/campaign/CampaignStages');
+    const el = await CampaignStages({ campaign: { id: 'p', slug: 'hb-1', headline: 'HB 1', parent_campaign_id: null, campaign_type: 'advocacy', is_official: true } });
+    const html = renderToStaticMarkup(el as never).replace(/<[^>]+>/g, ' ');
+    expect(html).not.toContain('Add an action');
+  });
+});

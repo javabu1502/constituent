@@ -26,6 +26,7 @@ import { isCampaignClosed } from '@/lib/campaign-close';
 import { withCurrentBranding } from '@/lib/campaign-branding';
 import {
   isLetterBucket,
+  isMessageRow,
   loadInitiative,
   peopleInWindow,
   personActivity,
@@ -274,7 +275,7 @@ export default async function CampaignAnalyticsPage({ params }: PageProps) {
             closed={closed}
             stepCount={0}
             isStory
-            isStep={false}
+            isStep={!!campaign.parent_campaign_id}
           />
         ) : (
           <Link href={`/campaign/${slug}/report`} className="inline-block mb-6 text-sm font-medium px-4 py-2 rounded-lg bg-purple-600 hover:bg-purple-700 text-white transition-colors">
@@ -282,6 +283,19 @@ export default async function CampaignAnalyticsPage({ params }: PageProps) {
           </Link>
         )}
         {closedNotice}
+        {/* A story action links back to its campaign. */}
+        {campaign.parent_campaign_id && (
+          <CampaignStages
+            isDemo={isDemo}
+            campaign={{
+              id: campaign.id,
+              slug,
+              headline: campaign.headline,
+              parent_campaign_id: campaign.parent_campaign_id,
+              campaign_type: 'storytelling',
+            }}
+          />
+        )}
         {/* No coalition/outcome tracking here: storytelling campaigns collect
             stories, they don't whip a bill to an outcome. */}
         <CampaignAnalytics analytics={storyAnalytics} campaignName={campaign.headline} insightsPanel={insightsPanel} isDemo={isDemo} />
@@ -294,7 +308,7 @@ export default async function CampaignAnalyticsPage({ params }: PageProps) {
   // activity plus every stage's, matching the impact report's roll-up.
   const { data: childCampaigns } = await admin
     .from('campaigns')
-    .select('id, slug, target_filter')
+    .select('id, slug, target_filter, campaign_type')
     .eq('parent_campaign_id', campaign.id);
   const countLinks: CampaignLink[] = [
     { id: campaign.id as string, slug: campaign.slug as string },
@@ -393,6 +407,8 @@ export default async function CampaignAnalyticsPage({ params }: PageProps) {
 
   const totalMessages = summary.messages;
   const totalActions = summary.participants;
+  // The stories segment shows once the campaign has a story action or a story.
+  const showStories = summary.stories > 0 || (childCampaigns ?? []).some((c) => c.campaign_type === 'storytelling');
 
   const analytics = {
     kind: 'advocacy' as const,
@@ -428,7 +444,7 @@ export default async function CampaignAnalyticsPage({ params }: PageProps) {
     // counted rows as above, so no drafts and no test sends. Letters, calls,
     // copies and failed deliveries each carry their own plain status.
     messages: counted
-      .filter((m) => m.bucket !== 'participation')
+      .filter(isMessageRow)
       .sort((a, b) => String(b.created_at ?? '').localeCompare(String(a.created_at ?? '')))
       .map((m) => ({
       created_at: m.created_at as string,
@@ -479,6 +495,8 @@ export default async function CampaignAnalyticsPage({ params }: PageProps) {
           )}
           <p className="text-sm text-gray-600 dark:text-gray-400 mt-2">
             {totalActions.toLocaleString()} {totalActions === 1 ? 'person' : 'people'} took part · {totalMessages.toLocaleString()} letter{totalMessages === 1 ? '' : 's'} sent
+            {showStories && <> · {summary.stories.toLocaleString()} {summary.stories === 1 ? 'story' : 'stories'} collected</>}
+            {summary.signatures > 0 && <> · {summary.signatures.toLocaleString()} {summary.signatures === 1 ? 'signature' : 'signatures'}</>}
             {finished && (
               <span className="ml-2 px-2.5 py-1 text-xs font-medium rounded-full bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-200">
                 {finished}
@@ -559,6 +577,8 @@ export default async function CampaignAnalyticsPage({ params }: PageProps) {
                     slug,
                     headline: campaign.headline,
                     parent_campaign_id: campaign.parent_campaign_id ?? null,
+                    campaign_type: campaign.campaign_type ?? null,
+                    is_official: campaign.is_official ?? null,
                     bill_level: campaign.bill_level ?? null,
                     bill_state: campaign.bill_state ?? null,
                     target_level: campaign.target_level ?? null,

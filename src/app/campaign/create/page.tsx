@@ -45,7 +45,13 @@ export default async function CreateCampaignPage({
   const isStory = type === 'storytelling';
   // Adding a step to an existing campaign: say so, or people think they
   // lost their place and are starting a second, unrelated campaign.
-  const copy = parent
+  const copy = parent && isStory
+    ? {
+        ...COPY.storytelling,
+        heading: parent_name ? `Add a story collection to “${parent_name}”` : 'Add a story collection to your campaign',
+        subtitle: 'Supporters share their story at its own link. The stories are added to your campaign totals.',
+      }
+    : parent
     ? {
         ...COPY.advocacy,
         heading: parent_name ? `Add a step to “${parent_name}”` : 'Add a step to your campaign',

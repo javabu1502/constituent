@@ -7,7 +7,8 @@ import { createAdminClient } from '@/lib/supabase';
 import { isCampaignClosed } from '@/lib/campaign-close';
 import { STAGE_GOAL_LABELS, stageOrder, type StageGoal } from '@/lib/stages';
 import { resolveBillPositions } from '@/lib/card-bill-position';
-import { loadStepLetterCounts } from '@/lib/campaign-counts';
+import { loadActionCounts } from '@/lib/campaign-counts';
+import { actionKind, actionCountLine, ACTION_KIND_LABELS } from '@/lib/campaign-actions';
 
 export const metadata: Metadata = { title: 'Your steps | My Democracy', robots: { index: false } };
 
@@ -53,8 +54,9 @@ export default async function DashboardStepsPage() {
   const parents = new Map(all.filter((c) => !c.parent_campaign_id).map((c) => [String(c.id), c]));
   const actions = all.filter((c) => c.parent_campaign_id);
 
-  // Messages sent on each action, counted from rows like every other screen.
-  const stepLetters = await loadStepLetterCounts(
+  // Each action's own count, from rows like every other screen: letters sent
+  // for a letter action, stories for a story action, signatures for a sign-on.
+  const actionCounts = await loadActionCounts(
     admin,
     all.map((c) => ({ id: String(c.id), slug: String(c.slug), parent_campaign_id: (c.parent_campaign_id as string | null) ?? null })),
   );
@@ -85,12 +87,13 @@ export default async function DashboardStepsPage() {
     const closed = isCampaignClosed(a.status as string | null);
     const goal = (a.stage_goal ?? '') as StageGoal;
 
+    const kind = actionKind(a.campaign_type as string | null);
     let behind: string | null = null;
-    if (!closed && pos?.behind && parent) {
+    if (kind === 'letter' && !closed && pos?.behind && parent) {
       // Only the newest action carries the parent's warning; an older one
       // being behind is expected, not a problem.
       const newest = actions
-        .filter((x) => x.parent_campaign_id === a.parent_campaign_id)
+        .filter((x) => x.parent_campaign_id === a.parent_campaign_id && actionKind(x.campaign_type as string | null) === 'letter')
         .sort((x, y) => stageOrder((y.stage_goal as string) || null) - stageOrder((x.stage_goal as string) || null))[0];
       if (newest && newest.id === a.id) behind = pos.behind;
     }
@@ -99,8 +102,8 @@ export default async function DashboardStepsPage() {
       id: String(a.id),
       slug: String(a.slug),
       headline: String(a.headline ?? ''),
-      goalLabel: STAGE_GOAL_LABELS[goal] ?? 'Other step',
-      messages: stepLetters ? stepLetters[String(a.id)] ?? 0 : null,
+      goalLabel: kind === 'letter' ? STAGE_GOAL_LABELS[goal] ?? 'Other step' : ACTION_KIND_LABELS[kind],
+      count: actionCounts ? actionCountLine(kind, actionCounts[String(a.id)] ?? { messages: 0, stories: 0, signatures: 0 }) : null,
       closed,
       behind,
       parentSlug: parent ? String(parent.slug) : null,
@@ -109,8 +112,8 @@ export default async function DashboardStepsPage() {
   });
 
   const needsAttention = rows.filter((r) => r.behind);
-  const live = rows.filter((r) => !r.closed && !r.behind).sort((a, b) => (a.messages ?? 0) - (b.messages ?? 0));
-  const closed = rows.filter((r) => r.closed).sort((a, b) => (b.messages ?? 0) - (a.messages ?? 0));
+  const live = rows.filter((r) => !r.closed && !r.behind).sort((a, b) => (a.count?.value ?? 0) - (b.count?.value ?? 0));
+  const closed = rows.filter((r) => r.closed).sort((a, b) => (b.count?.value ?? 0) - (a.count?.value ?? 0));
 
   const Row = ({ r, dim = false }: { r: (typeof rows)[number]; dim?: boolean }) => (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3 border-t border-rule dark:border-gray-700">
@@ -133,9 +136,9 @@ export default async function DashboardStepsPage() {
       </div>
       <div className="text-right" style={{ minWidth: '86px' }}>
         <p className={`text-base font-bold ${dim ? 'text-gray-500 dark:text-gray-400' : 'text-gray-900 dark:text-white'}`}>
-          {r.messages === null ? 'Counts unavailable' : r.messages.toLocaleString()}
+          {r.count === null ? 'Counts unavailable' : r.count.value.toLocaleString()}
         </p>
-        {r.messages !== null && <p className="text-xs text-gray-500 dark:text-gray-400">letter{r.messages === 1 ? '' : 's'} sent</p>}
+        {r.count !== null && <p className="text-xs text-gray-500 dark:text-gray-400">{r.count.unit}</p>}
       </div>
     </div>
   );
