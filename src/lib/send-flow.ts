@@ -162,6 +162,8 @@ export interface DoneSummary {
   anyDeliveredByUs: boolean;
   /** Every official has been acted on. */
   allActed: boolean;
+  /** Messages that left this screen: delivered by us, or opened by the person. */
+  actedCount: number;
 }
 
 export function summarizeDone(
@@ -175,7 +177,28 @@ export function summarizeDone(
     anyActed: lines.some((l) => doneKindActed(l.kind)),
     anyDeliveredByUs: lines.some((l) => l.kind === 'sent' || l.kind === 'sending' || l.kind === 'held'),
     allActed: lines.length > 0 && lines.every((l) => doneKindActed(l.kind)),
+    actedCount: lines.filter((l) => doneKindActed(l.kind)).length,
   };
+}
+
+/** The strings the done headline needs. */
+export interface DoneHeadlineCopy {
+  sent: string;
+  done: string;
+  finishInEmail: string;
+  nothingSentYet: string;
+  sentCount: (sent: number, total: number) => string;
+}
+
+/**
+ * The done-screen headline, matching the lines under it. "Sent" only when
+ * every message is sent or in flight; a count when some are not.
+ */
+export function doneHeadline(summary: DoneSummary, copy: DoneHeadlineCopy, phone = false): string {
+  if (!summary.anyActed) return copy.nothingSentYet;
+  if (!summary.allActed) return copy.sentCount(summary.actedCount, summary.lines.length);
+  if (summary.anyDeliveredByUs) return copy.sent;
+  return phone ? copy.done : copy.finishInEmail;
 }
 
 /**
@@ -190,4 +213,11 @@ const STARTER_PLACEHOLDER_PATTERN = /\[\s*(?:Add a sentence or two|Agregue una o
 
 export function hasStarterPlaceholder(body: string | null | undefined): boolean {
   return !!body && STARTER_PLACEHOLDER_PATTERN.test(body);
+}
+
+/** Where the bracketed prompt sits in a draft, or null when it is gone. */
+export function placeholderRange(body: string | null | undefined): { start: number; end: number } | null {
+  if (!body) return null;
+  const m = STARTER_PLACEHOLDER_PATTERN.exec(body);
+  return m ? { start: m.index, end: m.index + m[0].length } : null;
 }

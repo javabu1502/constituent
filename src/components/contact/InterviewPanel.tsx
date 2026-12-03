@@ -53,10 +53,13 @@ const COPY = {
 export function InterviewPanel({
   dispatch,
   previous,
+  onLanguage,
 }: {
   dispatch: React.Dispatch<ContactAction>;
   /** The conversation so far, when the person comes back to the chat. */
   previous?: Msg[] | null;
+  /** Called with the language the person is writing in. */
+  onLanguage?: (lang: 'en' | 'es') => void;
 }) {
   const { getToken, TurnstileWidget } = useTurnstile();
   const [messages, setMessages] = useState<Msg[]>(previous && previous.length > 1 ? previous : [{ role: 'assistant', content: INTERVIEW_GREETING }]);
@@ -70,7 +73,11 @@ export function InterviewPanel({
   }, [messages, streaming]);
 
   // The language follows the person: Spanish once they have written in it.
-  const t = COPY[looksSpanish(messages.filter((m) => m.role === 'user').map((m) => m.content).join(' ')) ? 'es' : 'en'];
+  const lang = looksSpanish(messages.filter((m) => m.role === 'user').map((m) => m.content).join(' ')) ? 'es' : 'en';
+  const t = COPY[lang];
+  useEffect(() => {
+    onLanguage?.(lang);
+  }, [lang, onLanguage]);
 
   const applyResult = (r: InterviewResult, transcript: Msg[]) => {
     for (const action of interviewHandoffActions(r, transcript, interviewDisplayText)) dispatch(action);

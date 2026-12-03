@@ -15,7 +15,7 @@ import { ShareActions } from './ShareActions';
 import { useAutoSave, type SavedDraft } from '@/hooks/useAutoSave';
 import { trackEvent } from '@/lib/analytics';
 import { participateCopy } from '@/lib/copy/participate';
-import { summarizeDone } from '@/lib/send-flow';
+import { summarizeDone, doneHeadline } from '@/lib/send-flow';
 
 // Per-official message
 export interface OfficialMessage {
@@ -508,7 +508,7 @@ export function ContactFlow() {
               </div>
             )}
             <h3 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">
-              {done.anyDeliveredByUs ? t.sent : done.anyActed ? (phone ? t.done : t.finishInEmail) : t.nothingSentYet}
+              {doneHeadline(done, t, phone)}
             </h3>
             {!done.anyActed && (
               <p className="text-gray-600 dark:text-gray-300 mb-4">{t.sendWhenReady}</p>
@@ -542,7 +542,7 @@ export function ContactFlow() {
             )}
             <button
               onClick={() => wrappedDispatch({ type: 'RESET' })}
-              className="w-full py-3 bg-purple-600 hover:bg-purple-700 text-white rounded-lg font-medium transition-colors"
+              className="w-full mt-6 py-3 bg-purple-600 hover:bg-purple-700 text-white rounded-lg font-medium transition-colors"
             >
               Start Over
             </button>

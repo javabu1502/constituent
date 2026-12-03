@@ -11,6 +11,7 @@ import { ADVOCACY_ORGS, SUBTOPIC_ORGS } from '@/data/advocacy-orgs';
 import { STORY_PROMPTS, DEFAULT_STORY_PROMPTS } from '@/data/story-prompts';
 import { useChatContext } from '@/components/chat/ChatProvider';
 import { InterviewPanel } from './InterviewPanel';
+import { participateCopy } from '@/lib/copy/participate';
 import { initialComposeMode } from '@/lib/contact-handoff';
 
 interface TopicStepProps {
@@ -342,6 +343,7 @@ export function TopicStep({ state, dispatch, onBack }: TopicStepProps) {
   // The guided interview is the default way in; the chips and boxes remain
   // behind "write it myself" (Jared, 2026-10-13). A deep link that already
   // carries an issue or ask opens the form directly.
+  const [interviewLang, setInterviewLang] = useState<'en' | 'es'>('en');
   const [composeMode, setComposeMode] = useState<'interview' | 'write'>(() => initialComposeMode(state));
   const { interviewResult, clearInterviewResult } = useChatContext();
 
@@ -527,16 +529,16 @@ export function TopicStep({ state, dispatch, onBack }: TopicStepProps) {
 
       {composeMode === 'interview' ? (
         <>
-          <InterviewPanel dispatch={dispatch} previous={state.interviewTranscript} />
+          <InterviewPanel dispatch={dispatch} previous={state.interviewTranscript} onLanguage={setInterviewLang} />
           <button
             type="button"
             onClick={() => setComposeMode('write')}
             className="block mx-auto mt-4 text-xs text-gray-500 dark:text-gray-400 underline"
           >
-            Skip the questions and write it myself
+            {participateCopy(interviewLang).writeItMyself}
           </button>
           <button type="button" onClick={onBack} className="block mx-auto mt-4 text-sm text-purple-600 dark:text-purple-400 hover:underline">
-            &larr; Back
+            &larr; {participateCopy(interviewLang).back}
           </button>
         </>
       ) : (

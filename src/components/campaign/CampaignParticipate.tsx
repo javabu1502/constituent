@@ -28,7 +28,8 @@ import { CWC_PREFIXES, CWC_ENABLED } from '@/lib/cwc-prefixes';
 import { useCwcActiveOffices, loadCwcActiveOffices, isCwcDeliverable, congressChannel, isNonParticipatingSenator, participatingSenateCount, cwcOfficeCodeFor, submitAdoptionSignature, CWC_SUBMITTED_STATUS, WEBFORM_SUBMITTED_STATUS, CWC_HELD_STATUS, CWC_COPY, describeCwcOutcome, deliveryUndecided, isSentStatus, cwcStateFromStatus, cwcAccepted, streetLooksUndeliverable, districtResolvedFrom, type SendOutcome, type CwcButtonState } from '@/lib/cwc-client';
 import { CwcAdoptionAsk } from '@/components/ui/CwcAdoptionAsk';
 import { readParticipateSession, writeParticipateSession, clearParticipateSession } from '@/hooks/useAutoSave';
-import { sendGroupFor, groupOfficials, selfSendWalkthrough, summarizeDone, hasStarterPlaceholder, STARTER_PLACEHOLDER_EN, STARTER_PLACEHOLDER_ES } from '@/lib/send-flow';
+import { capFollowUpQuestions } from '@/lib/follow-up-questions';
+import { sendGroupFor, groupOfficials, selfSendWalkthrough, summarizeDone, doneHeadline, hasStarterPlaceholder, placeholderRange, STARTER_PLACEHOLDER_EN, STARTER_PLACEHOLDER_ES } from '@/lib/send-flow';
 
 type Step = 'stance' | 'compose' | 'form' | 'loading' | 'review' | 'done' | 'noTarget' | 'wrongState';
 type Stance = 'support' | 'oppose' | 'undecided';
@@ -91,23 +92,38 @@ function buildFallbackCore(
   language: 'en' | 'es',
 ): string {
   const why = personalWhy.trim();
-  const headline = campaign.headline;
   if (language === 'es') {
     const opening =
       stance === 'support'
-        ? `Le escribo para expresar mi apoyo a "${headline}".`
+        ? 'Le escribo sobre este tema. Lo apoyo y le pido que también lo apoye.'
         : stance === 'oppose'
-          ? `Le escribo para expresar mi oposición a "${headline}".`
-          : `Le escribo sobre "${headline}".`;
+          ? 'Le escribo sobre este tema. Me opongo y le pido que también se oponga.'
+          : 'Le escribo sobre este tema.';
     return [opening, why || STARTER_PLACEHOLDER_ES].join('\n\n');
   }
-  const opening =
-    stance === 'support'
-      ? `I am writing to express my support for "${headline}".`
-      : stance === 'oppose'
-        ? `I am writing to express my opposition to "${headline}".`
-        : `I am writing about "${headline}".`;
-  return [opening, why || STARTER_PLACEHOLDER_EN].join('\n\n');
+  return [fallbackOpening(fallbackTopic(campaign), stance), why || STARTER_PLACEHOLDER_EN].join('\n\n');
+}
+
+/** The topic named plainly, without quoting the campaign's question headline. */
+function fallbackTopic(campaign: Campaign): string {
+  const area = (campaign.issue_area || '').trim();
+  let topic = area ? (/^[A-Z][a-z]/.test(area) ? area.charAt(0).toLowerCase() + area.slice(1) : area) : 'this issue';
+  if (campaign.is_bill_specific && campaign.bill_type && campaign.bill_number) {
+    const typeLabels: Record<string, string> = {
+      hr: 'H.R.', s: 'S.', hres: 'H.Res.', sres: 'S.Res.',
+      hjres: 'H.J.Res.', sjres: 'S.J.Res.', hconres: 'H.Con.Res.', sconres: 'S.Con.Res.',
+    };
+    topic += ` (${typeLabels[campaign.bill_type.toLowerCase()] ?? campaign.bill_type.toUpperCase()} ${campaign.bill_number})`;
+  }
+  return topic;
+}
+
+function fallbackOpening(topic: string, stance: Stance | null): string {
+  return stance === 'support'
+    ? `I am writing about ${topic}. I support it, and I ask you to support it as well.`
+    : stance === 'oppose'
+      ? `I am writing about ${topic}. I oppose it, and I ask you to oppose it as well.`
+      : `I am writing about ${topic}.`;
 }
 
 /** Map a full state name (bad autofill / legacy profile values) to its code. */
@@ -139,22 +155,10 @@ function buildFallbackMessage(
     zip: string;
   }
 ): OfficialMessage {
-  let topic = `"${campaign.headline}"`;
-  if (campaign.is_bill_specific && campaign.bill_type && campaign.bill_number) {
-    const typeLabels: Record<string, string> = {
-      hr: 'H.R.', s: 'S.', hres: 'H.Res.', sres: 'S.Res.',
-      hjres: 'H.J.Res.', sjres: 'S.J.Res.', hconres: 'H.Con.Res.', sconres: 'S.Con.Res.',
-    };
-    topic += ` (${typeLabels[campaign.bill_type.toLowerCase()] ?? campaign.bill_type.toUpperCase()} ${campaign.bill_number})`;
-  }
+  const topic = fallbackTopic(campaign);
   const lastName = official.lastName || official.name.split(' ').pop();
   const salutation = salutationTitle(official.title);
-  const opening =
-    opts.stance === 'support'
-      ? `I am writing to express my support for ${topic}, and to ask for yours.`
-      : opts.stance === 'oppose'
-        ? `I am writing to express my opposition to ${topic}, and to ask you to oppose it as well.`
-        : `I am writing about ${topic}.`;
+  const opening = fallbackOpening(topic, opts.stance);
   const body = [
     `Dear ${salutation} ${lastName},`,
     `I am your constituent from ${opts.city}, ${opts.stateCode}. ${opening}`,
@@ -226,7 +230,7 @@ export function CampaignParticipate({
   // "why", so nothing we asked can be mistaken for something they said.
   const [composeMode, setComposeMode] = useState<'chat' | 'write'>('chat');
   const [chatMessages, setChatMessages] = useState<{ role: 'user' | 'assistant'; content: string }[]>(() => [
-    { role: 'assistant', content: t.guideGreeting(campaign.headline) },
+    { role: 'assistant', content: t.guideGreeting() },
   ]);
   const [chatInput, setChatInput] = useState('');
   const [chatStreaming, setChatStreaming] = useState(false);
@@ -442,9 +446,7 @@ export function CampaignParticipate({
       });
       if (res.ok) {
         const data = await res.json();
-        const qs = Array.isArray(data?.questions)
-          ? data.questions.filter((q: unknown): q is string => typeof q === 'string' && !!q.trim()).slice(0, 4)
-          : [];
+        const qs = capFollowUpQuestions(data?.questions);
         if (qs.length > 0) {
           setFollowUpQuestions(qs);
           setFollowUpAnswers(qs.map(() => ''));
@@ -1797,7 +1799,7 @@ export function CampaignParticipate({
         </div>
       )}
       <h3 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">
-        {done.anyDeliveredByUs ? t.sent : done.anyActed ? t.finishInEmail : t.nothingSentYet}
+        {doneHeadline(done, t)}
       </h3>
       {!done.anyActed && (
         <p className="text-gray-600 dark:text-gray-300 mb-4">{t.sendWhenReady}</p>
@@ -1991,6 +1993,21 @@ function OfficialSendCard({
   // Starter drafts open ready to write; AI drafts start collapsed. Track
   // open state ourselves so re-renders from typing don't fight the toggle.
   const [editOpen, setEditOpen] = useState(startOpen);
+  // When the bracketed prompt blocks sending, bring it into view in the
+  // message box. Focus moves there once, and only if nothing else has it.
+  const bodyRef = useRef<HTMLTextAreaElement>(null);
+  const revealedRef = useRef(false);
+  useEffect(() => {
+    const el = bodyRef.current;
+    if (!placeholderBlocked || !editOpen || revealedRef.current || !el) return;
+    const range = placeholderRange(el.value);
+    if (!range) return;
+    revealedRef.current = true;
+    const active = document.activeElement;
+    if (!active || active === document.body) el.focus({ preventScroll: true });
+    el.setSelectionRange(range.start, range.end);
+    el.scrollTop = Math.max(0, (range.start / Math.max(1, el.value.length)) * el.scrollHeight - el.clientHeight / 3);
+  }, [placeholderBlocked, editOpen]);
   const partyColors = getPartyColors(official.party);
 
   const copyMessage = async () => {
@@ -2219,6 +2236,7 @@ function OfficialSendCard({
           <div>
             <label htmlFor={`body-${official.id}`} className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">{ui.message}</label>
             <textarea
+              ref={bodyRef}
               id={`body-${official.id}`}
               value={message.body}
               readOnly={cwcDone}

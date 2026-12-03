@@ -7,6 +7,8 @@ import {
   doneKindFor,
   doneLineFor,
   summarizeDone,
+  doneHeadline,
+  placeholderRange,
   hasStarterPlaceholder,
   STARTER_PLACEHOLDER_EN,
   STARTER_PLACEHOLDER_ES,
@@ -207,5 +209,38 @@ describe('review and done copy', () => {
   it('the mixed header counts both groups', () => {
     expect(en.reviewMix(3, 2)).toBe('We deliver 3 of these. The other 2 open in your email for you to send.');
     expect(en.reviewMix(3, 1)).toBe('We deliver 3 of these. The other one opens in your email for you to send.');
+  });
+});
+
+describe('doneHeadline matches the lines under it', () => {
+  const two = [senator, assembly];
+  it('says Sent when every message is sent or in flight', () => {
+    const s = summarizeDone(two, { S1: 'sent', A1: 'cwc_submitted' }, en);
+    expect(doneHeadline(s, en)).toBe('Sent');
+  });
+  it('counts when some are sent and some are not', () => {
+    const s = summarizeDone(two, { S1: 'sent' }, en);
+    expect(doneHeadline(s, en)).toBe('1 of 2 sent');
+    expect(doneHeadline(s, es)).toBe('1 de 2 enviados');
+  });
+  it('counts opened self-sends as sent', () => {
+    const s = summarizeDone(two, { S1: 'sent', A1: 'email_copied' }, en);
+    expect(s.actedCount).toBe(2);
+  });
+  it('keeps the finish and nothing-sent cases', () => {
+    expect(doneHeadline(summarizeDone([assembly], { A1: 'email_copied' }, en), en)).toBe('Finish in your email');
+    expect(doneHeadline(summarizeDone(two, {}, en), en)).toBe('Nothing sent yet');
+  });
+});
+
+describe('placeholderRange', () => {
+  it('finds the bracketed prompt', () => {
+    const body = `Dear Rep,\n\n${STARTER_PLACEHOLDER_EN}\n\nThank you.`;
+    const r = placeholderRange(body)!;
+    expect(body.slice(r.start, r.end)).toBe(STARTER_PLACEHOLDER_EN);
+  });
+  it('finds the Spanish prompt and returns null once replaced', () => {
+    expect(placeholderRange(`Estimado:\n${STARTER_PLACEHOLDER_ES}`)).not.toBeNull();
+    expect(placeholderRange('Mi historia real.')).toBeNull();
   });
 });

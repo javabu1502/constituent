@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { clipAtSentence } from '@/lib/clip-sentence';
 import { buildAskInstruction } from '@/lib/campaign-ask';
 import { z } from 'zod';
 import { createAdminClient } from '@/lib/supabase';
@@ -573,7 +574,7 @@ Draft the core message.`;
     // AI jurisdiction is advisory: the client applies it ONLY when no
     // deterministic rule matched the issue text.
     const jurisdiction = sanitizeAiJurisdiction(out?.jurisdiction)?.weights ?? null;
-    const jurisdiction_reason = deDash(String(out?.jurisdiction_reason ?? '').trim()).slice(0, 240) || null;
+    const jurisdiction_reason = clipAtSentence(deDash(String(out?.jurisdiction_reason ?? '').trim()), 240);
     // Only ever narrows, and only on an explicit answer. A missing or
     // unexpected value means both chambers, which is what this did before the
     // field existed: a message that reaches one office too many is a smaller

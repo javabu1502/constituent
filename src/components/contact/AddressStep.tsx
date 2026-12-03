@@ -238,7 +238,7 @@ export function AddressStep({ state, dispatch }: AddressStepProps) {
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
-          <div className={`mb-5 ${cwcRequired ? 'grid grid-cols-[6rem_1fr] gap-3' : ''}`}>
+          <div className={`mb-5 ${cwcRequired ? 'grid grid-cols-[7.5rem_1fr] gap-3' : ''}`}>
             {cwcRequired && (
               <div>
                 <label htmlFor="contact-prefix" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
@@ -248,7 +248,7 @@ export function AddressStep({ state, dispatch }: AddressStepProps) {
                   id="contact-prefix"
                   value={state.userPrefix}
                   onChange={(e) => dispatch({ type: 'SET_USER_PREFIX', payload: e.target.value })}
-                  className="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-600 focus:border-transparent bg-surface dark:bg-gray-700 text-gray-900 dark:text-white"
+                  className="w-full px-3 py-3 border border-gray-300 dark:border-gray-600 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-600 focus:border-transparent bg-surface dark:bg-gray-700 text-gray-900 dark:text-white"
                 >
                   <option value="" disabled>{pc.choose}</option>
                   {CWC_PREFIXES.map((p) => (

@@ -44,7 +44,7 @@ const en = {
   // Asks for something that happened, not for a feeling. "Why do you care"
   // invites "because it's important", which is the one answer a letter cannot
   // use.
-  guideGreeting: (headline: string) => `Hi. I’m here to help you put your own experience into this message. There is no rush, and you can skip anything.\n\nTo start: how does "${headline}" touch you? Where you live, what you have seen, what it would change.`,
+  guideGreeting: () => 'Hi. I’m here to help you put your own experience into this message. There is no rush, and you can skip anything.\n\nTo start: how does this issue affect you or people you know? Where you live, what you have seen, what it would change.',
   chatPlaceholder: 'Share as much or as little as you like…',
   send: 'Send',
   ratherNotSay: 'Rather not say',
@@ -52,6 +52,8 @@ const en = {
   guideReadyHint: 'You will see and edit the message before anything else happens.',
   guideMoreHint: 'A little more first. The message is built only from what you write here.',
   writeItMyself: 'Skip the questions and write it myself',
+  back: 'Back',
+  recipientsNote: (n: number) => `Congressional offices accept messages only from their own constituents, and each level of government handles different issues. This message goes to ${n === 1 ? 'the official' : `the ${n} officials`} who can act on yours:`,
   useTheGuide: 'Answer a few questions instead',
   skip: 'Skip',
   followUpHelp: 'Your answers make your letter specific. Skip anything.',
@@ -141,6 +143,7 @@ const en = {
 
   // Done step
   sent: 'Sent',
+  sentCount: (sent: number, total: number) => `${sent} of ${total} sent`,
   nothingSentYet: 'Nothing sent yet',
   inTheCount: 'Offices tally constituent messages by issue. Yours is now in the count.',
   sendWhenReady: 'You can go back and send your message whenever you are ready.',
@@ -210,7 +213,7 @@ const es: ParticipateCopy = {
   redraft: 'Redactar de nuevo',
   draftFailed: 'No pudimos redactar su mensaje. Puede escribirlo usted mismo abajo o intentarlo de nuevo.',
 
-  guideGreeting: (headline: string) => `Hola. Estoy aquí para ayudarle a poner su propia experiencia en este mensaje. No hay prisa, y puede saltarse lo que quiera.\n\nPara empezar: ¿cómo le afecta "${headline}"? Dónde vive, qué ha visto, qué cambiaría.`,
+  guideGreeting: () => 'Hola. Estoy aquí para ayudarle a poner su propia experiencia en este mensaje. No hay prisa, y puede saltarse lo que quiera.\n\nPara empezar: ¿cómo le afecta este tema a usted o a personas que conoce? Dónde vive, qué ha visto, qué cambiaría.',
   chatPlaceholder: 'Comparta tanto o tan poco como quiera…',
   send: 'Enviar',
   ratherNotSay: 'Prefiero no decirlo',
@@ -218,6 +221,8 @@ const es: ParticipateCopy = {
   guideReadyHint: 'Verá y podrá editar el mensaje antes de cualquier otra cosa.',
   guideMoreHint: 'Un poco más primero. El mensaje se construye solo con lo que usted escribe aquí.',
   writeItMyself: 'Saltar las preguntas y escribirlo yo mismo',
+  back: 'Atrás',
+  recipientsNote: (n: number) => `Las oficinas del Congreso aceptan mensajes solo de sus propios electores, y cada nivel de gobierno se ocupa de asuntos distintos. Este mensaje va ${n === 1 ? 'al funcionario' : `a los ${n} funcionarios`} que pueden actuar sobre el suyo:`,
   useTheGuide: 'Responder unas preguntas en su lugar',
   skip: 'Saltar',
   followUpHelp: 'Sus respuestas hacen que su carta sea específica. Sáltese lo que quiera.',
@@ -297,6 +302,7 @@ const es: ParticipateCopy = {
   webformHeld: 'Recibido. Una persona lo revisa antes de que llegue a la oficina, normalmente dentro de un día.',
 
   sent: 'Enviado',
+  sentCount: (sent: number, total: number) => `${sent} de ${total} enviados`,
   nothingSentYet: 'Todavía no se ha enviado nada',
   inTheCount: 'Las oficinas cuentan los mensajes de constituyentes por tema. El suyo ya está en la cuenta.',
   sendWhenReady: 'Puede volver y enviar su mensaje cuando esté listo.',

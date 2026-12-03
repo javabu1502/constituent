@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { capFollowUpQuestions } from '@/lib/follow-up-questions';
 import { callClaude, extractJSON, deDash } from '@/lib/claude';
 import { followUpQuestionsSchema, parseBody } from '@/lib/schemas';
 import { chatLimiter, getClientIp } from '@/lib/rate-limit';
@@ -22,7 +23,7 @@ Respond with ONLY valid JSON, no other text:
 {"questions": ["...", "..."]}
 
 Rules:
-- Ask 1 to 4 questions. If what they wrote is already rich and specific, ask just 1. If they wrote nothing, ask up to 4 gentle starter questions.
+- Ask 1 or 2 questions, most important first. The two that matter most are what they want done about this and how it affects them. If what they wrote is already rich and specific, ask just 1. If they wrote nothing, ask both.
 - Each question is under 15 words, in plain conversational language.
 - Each question digs for ONE concrete detail: a specific moment, a person affected, or what would change for them.
 - Build only on what they actually said. NEVER presume an identity, role, or experience they did not state. Do not assume they are a parent, veteran, patient, worker, or anything else.
@@ -75,12 +76,7 @@ export async function POST(request: Request) {
   try {
     const text = await callClaude(FOLLOW_UP_QUESTIONS_PROMPT + languageRule, userContent, 400);
     const json = extractJSON(text) as { questions?: unknown } | null;
-    const questions = Array.isArray(json?.questions)
-      ? json.questions
-          .filter((q): q is string => typeof q === 'string' && q.trim().length > 0)
-          .map((q) => deDash(q.trim()))
-          .slice(0, 4)
-      : [];
+    const questions = capFollowUpQuestions(json?.questions).map((q) => deDash(q));
     return NextResponse.json({ questions });
   } catch (err) {
     console.error('Follow-up questions API error:', err);

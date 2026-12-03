@@ -30,7 +30,7 @@ const faqItems = [
   {
     question: 'How do I contact my representative?',
     answer:
-      'Enter your home address on our Contact page and we\'ll find your federal and state representatives. Then choose an issue and say why it matters to you. You get a draft you can edit and send by email, or use as a script for a phone call.',
+      'Go to our Contact page and say what is on your mind. Add your details, then read and edit your letter. We deliver messages to Congress. State and local messages open in your email for you to send.',
   },
   {
     question: 'Is My Democracy free?',
@@ -40,7 +40,7 @@ const faqItems = [
   {
     question: 'How does My Democracy work?',
     answer:
-      'Enter your address to find your elected officials at every level of government. Pick the issue you care about and say why it matters to you. You get a draft letter for each official, which you edit and send by email or phone.',
+      'Say what is on your mind and add your details. You get a draft letter for each official, which you read and edit. We deliver messages to Congress. State and local messages open in your email for you to send.',
   },
 ];
 
@@ -159,27 +159,27 @@ export default async function HomePage() {
               <div className="w-12 h-12 bg-purple-100 dark:bg-purple-900 rounded-full flex items-center justify-center mx-auto mb-3">
                 <span className="text-lg font-bold text-purple-600 dark:text-purple-400">1</span>
               </div>
-              <h3 className="font-semibold text-gray-900 dark:text-white mb-1">Enter your address</h3>
+              <h3 className="font-semibold text-gray-900 dark:text-white mb-1">Say what is on your mind</h3>
               <p className="text-sm text-gray-500 dark:text-gray-400">
-                We find your elected officials at every level of government.
+                Tell us the issue and what you want done.
               </p>
             </div>
             <div className="text-center">
               <div className="w-12 h-12 bg-purple-100 dark:bg-purple-900 rounded-full flex items-center justify-center mx-auto mb-3">
                 <span className="text-lg font-bold text-purple-600 dark:text-purple-400">2</span>
               </div>
-              <h3 className="font-semibold text-gray-900 dark:text-white mb-1">Pick your issue</h3>
+              <h3 className="font-semibold text-gray-900 dark:text-white mb-1">Add your details</h3>
               <p className="text-sm text-gray-500 dark:text-gray-400">
-                Pick the issue, add why you care, and get a distinct letter for each official.
+                Your name and address let us find your officials and write a letter for each.
               </p>
             </div>
             <div className="text-center">
               <div className="w-12 h-12 bg-purple-100 dark:bg-purple-900 rounded-full flex items-center justify-center mx-auto mb-3">
                 <span className="text-lg font-bold text-purple-600 dark:text-purple-400">3</span>
               </div>
-              <h3 className="font-semibold text-gray-900 dark:text-white mb-1">Review and send</h3>
+              <h3 className="font-semibold text-gray-900 dark:text-white mb-1">Read, edit and send</h3>
               <p className="text-sm text-gray-500 dark:text-gray-400">
-                Edit if you want, then send your message via email or phone. Takes under 5 minutes.
+                We deliver messages to Congress. State and local messages open in your email.
               </p>
             </div>
           </div>
