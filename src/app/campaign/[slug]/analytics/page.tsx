@@ -506,7 +506,7 @@ export default async function CampaignAnalyticsPage({ params }: PageProps) {
       {closedNotice}
       {isOwner && campaign.campaign_type === 'signon' && (
         <div className="mb-6">
-          <SignatoryRolls slug={campaign.slug} />
+          <SignatoryRolls slug={campaign.slug} targetLevel={campaign.target_level ?? campaign.bill_level ?? null} />
         </div>
       )}
 
