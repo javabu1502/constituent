@@ -12,6 +12,8 @@ const nextConfig: NextConfig = {
         destination: '/for-organizations',
         permanent: true,
       },
+      // Renamed campaign slugs redirect in src/middleware.ts, only once the
+      // new slug exists in the database.
     ];
   },
   images: {

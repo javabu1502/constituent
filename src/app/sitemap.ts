@@ -5,6 +5,11 @@ import { getAllFederalLegislators } from '@/lib/legislators';
 import { POLICY_TOPICS } from '@/lib/policy-topics';
 import { LOCAL_ACTIONS } from '@/data/local-actions';
 import { slugsForState } from '@/lib/state-legislator-slug';
+import { sitemapIssueEntries } from '@/lib/weigh-in-seo';
+
+// Rebuilt hourly. Without this the file is generated once at deploy time, so an
+// issue closed afterwards stays out (or in) until the next deploy.
+export const revalidate = 3600;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = 'https://www.mydemocracy.app';
@@ -91,26 +96,23 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   let campaignPages: MetadataRoute.Sitemap = [];
   try {
     const admin = createAdminClient();
-    // Only public, approved advocacy campaigns belong in the sitemap —
-    // unlisted campaigns (all storytelling ones) are shared by link only
-    // and must never be handed to search engines.
+    // Only public, approved, official issues belong in the sitemap, open ones
+    // and ones closed with a recorded outcome (a record of what happened).
+    // Unlisted campaigns (all storytelling ones) are shared by link only and
+    // must never be handed to search engines.
     const { data: campaigns } = await admin
       .from('campaigns')
-      .select('slug, created_at')
+      .select('slug, created_at, updated_at, status, outcome, is_official, visibility, approval_status, campaign_type')
       .eq('visibility', 'public')
       .eq('campaign_type', 'advocacy')
       .eq('approval_status', 'approved')
-      .eq('status', 'active')
       .eq('is_official', true)
-      .order('created_at', { ascending: false });
+      .or('status.eq.active,and(status.eq.paused,outcome.not.is.null)')
+      .order('created_at', { ascending: false })
+      .limit(2000);
 
     if (campaigns) {
-      campaignPages = campaigns.map((c) => ({
-        url: `${baseUrl}/campaign/${c.slug}`,
-        lastModified: c.created_at,
-        changeFrequency: 'weekly' as const,
-        priority: 0.6,
-      }));
+      campaignPages = sitemapIssueEntries(campaigns);
     }
   } catch {
     // Supabase unavailable at build time — skip dynamic campaigns

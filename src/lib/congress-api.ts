@@ -1,5 +1,5 @@
 import { cacheGet, cacheSet, TTL } from '@/lib/cache';
-import { callClaude, stripTags } from '@/lib/claude';
+import { cleanCrsSummary } from '@/lib/crs-summary';
 
 let lastFetch = 0;
 const MIN_GAP = 1100; // ms — Congress.gov rate limit is 1 req/sec
@@ -50,7 +50,14 @@ export interface BillCard {
   ref: string; // e.g. "H.R. 4890"
   title: string;
   url: string;
-  summary: string | null; // plain-language "what it does"
+  /** The CRS summary, cleaned. Null when CRS has not written one. */
+  summary: string | null;
+  /**
+   * Where `summary` came from. Only 'crs' is ever shown. A card without this
+   * field predates 2026-12-02, when a missing CRS summary was filled in by a
+   * model reading the bill's title, and is never served.
+   */
+  summarySource: 'crs' | null;
   sponsor: { name: string; party: string | null; state: string | null } | null;
   cosponsorCount: number | null;
   latestAction: string | null;
@@ -59,15 +66,44 @@ export interface BillCard {
 
 /**
  * Fetch rich bill detail from Congress.gov for a bill-specific campaign:
- * title, sponsor, cosponsor count, latest action, and a plain-language
- * summary (CRS summary when available, otherwise a one-off Claude gloss of
- * the official title). Cached for a day — this data changes slowly.
+ * title, sponsor, cosponsor count, latest action, and the CRS summary when
+ * one exists. Cached for a day — this data changes slowly.
+ *
+ * There is no fallback when CRS has not summarized the bill. There used to be
+ * one: a model wrote a sentence from the official title. A title does not say
+ * what a bill does, and the 2026-12-02 fact check found the sentences wrong
+ * (a bill that takes a 50% equity stake described as one that "invests in AI
+ * research"; a bill with no payroll tax described as "funded through payroll
+ * contributions"). With no CRS summary the card shows no summary, and the
+ * campaign's own description carries the explanation.
  */
+export const BILL_CARD_CACHE_PREFIX = 'bill-card-v2-';
+
+/** A cached card is served only if it records where its summary came from. */
+export function isServableCard(card: Partial<BillCard> | null | undefined): card is BillCard {
+  if (!card || !('summarySource' in card)) return false;
+  return card.summary ? card.summarySource === 'crs' : true;
+}
+
+/** The most recent CRS summary's HTML from a /summaries response. */
+export function latestCrsSummaryHtml(summaries: unknown): string | null {
+  if (!Array.isArray(summaries) || summaries.length === 0) return null;
+  const withText = summaries.filter(
+    (x): x is { text: string; updateDate?: string; actionDate?: string } =>
+      !!x && typeof x.text === 'string' && x.text.trim() !== ''
+  );
+  if (withText.length === 0) return null;
+  // The API lists them oldest first, but that is not promised anywhere.
+  const stamp = (x: { updateDate?: string; actionDate?: string }) => x.actionDate || x.updateDate || '';
+  return withText.reduce((best, x) => (stamp(x) >= stamp(best) ? x : best)).text;
+}
+
 export async function fetchBillCard(congress: number, billType: string, billNumber: string): Promise<BillCard | null> {
   const type = billType.toLowerCase();
-  const cacheKey = `bill-card-${congress}-${type}-${billNumber}`;
+  // v2: cards cached under the old key may carry a model-written summary.
+  const cacheKey = `${BILL_CARD_CACHE_PREFIX}${congress}-${type}-${billNumber}`;
   const cached = cacheGet<BillCard>(cacheKey);
-  if (cached) return cached;
+  if (cached && isServableCard(cached)) return cached;
 
   const apiKey = process.env.CONGRESS_API_KEY;
   if (!apiKey) return null;
@@ -90,7 +126,7 @@ export async function fetchBillCard(congress: number, billType: string, billNumb
         }
       : null;
 
-    // Plain-language summary: prefer the CRS summary.
+    // The CRS summary, or nothing.
     let summary: string | null = null;
     try {
       const sumRes = await congressFetch(
@@ -98,28 +134,10 @@ export async function fetchBillCard(congress: number, billType: string, billNumb
       );
       if (sumRes.ok) {
         const sumData = await sumRes.json();
-        const summaries = sumData.summaries;
-        if (Array.isArray(summaries) && summaries.length > 0) {
-          const latest = summaries[summaries.length - 1];
-          summary = stripTags(latest.text || '').trim().slice(0, 600) || null;
-        }
+        summary = cleanCrsSummary(latestCrsSummaryHtml(sumData.summaries));
       }
     } catch {
       // best-effort
-    }
-
-    // Fallback: a short neutral gloss of the official title.
-    if (!summary && bill.title) {
-      try {
-        const gloss = await callClaude(
-          'You explain US legislation in one plain, strictly neutral sentence for everyday readers. No advocacy, no adjectives of judgment. Respond with ONLY the sentence.',
-          `Official bill title: "${bill.title}". In one sentence, what would this bill do?`,
-          120
-        );
-        summary = gloss.trim().slice(0, 400) || null;
-      } catch {
-        // fine without
-      }
     }
 
     const card: BillCard = {
@@ -127,6 +145,7 @@ export async function fetchBillCard(congress: number, billType: string, billNumb
       title: bill.title || 'Untitled',
       url: congressGovBillUrl(congress, type, String(billNumber)),
       summary,
+      summarySource: summary ? 'crs' : null,
       sponsor,
       cosponsorCount: typeof bill.cosponsors?.count === 'number' ? bill.cosponsors.count : null,
       latestAction: bill.latestAction?.text ? String(bill.latestAction.text).slice(0, 300) : null,

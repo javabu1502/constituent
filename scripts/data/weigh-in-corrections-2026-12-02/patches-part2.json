@@ -1,0 +1,920 @@
+[
+ {
+  "slug": "hemp-thc-ban-repeal-regulate",
+  "action": "update",
+  "set": {
+   "headline": "Should Congress repeal the federal ban on hemp-derived THC products and regulate them instead?",
+   "description": "A provision enacted in November 2025 rewrites the federal definition of hemp. It excludes final products with more than 0.4 milligrams of total THC per container, which covers most hemp-derived THC gummies, beverages, and delta-8 items sold today. The restriction on cannabinoids that the plant cannot produce naturally took effect November 12, 2026. A stopgap funding law signed September 2, 2026 set December 11, 2026 as the date the rest of the ban applies. The Lawful Hemp Protection Act (H.R. 9830), introduced July 22, 2026 by Rep. Andy Barr (R-KY) and Rep. Angie Craig (D-MN), would repeal the ban. It would set federal rules in its place: sales only to adults 21 and older, labeling and testing requirements, a default limit of 5 milligrams of THC per serving for edible products, excise taxes, and a prohibition on chemically synthesized cannabinoids. The bill is in committee. Where do you stand?",
+   "case_for": "Supporters, including the U.S. Hemp Roundtable, say the ban would shut down a legal industry of farmers and small businesses and remove products many adults use today, sending buyers to unregulated sellers. They argue that age limits, testing, packaging rules, and per-serving THC caps protect consumers better than prohibition. They note the bill still bans synthesized high-potency cannabinoids.",
+   "case_against": "Opponents, including 35 state attorneys general in an August 2026 letter to Congress, say intoxicating hemp products used a gap in the 2018 farm bill to sell THC with no federal oversight, including to minors. They argue Congress settled the question in 2025 and that repealing or delaying the ban would put industry interests ahead of public health.",
+   "issue_area": "Agriculture and Food"
+  },
+  "outcome": null,
+  "outcome_note": null,
+  "rename_slug": null,
+  "verified": [
+   {
+    "fact": "H.R. 9830 introduced 2026-07-22 by Rep. Barr with Rep. Craig; referred to Ways and Means and other committees; no further action; 7 cosponsors",
+    "source_url": "https://www.govinfo.gov/bulkdata/BILLSTATUS/119/hr/BILLSTATUS-119hr9830.xml",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "H.R. 9830 repeals section 781 of P.L. 119-37 div. B; bars sales to under-21s; default 5 mg THC per serving for oral products; excise taxes; excludes chemically synthesized cannabinoids",
+    "source_url": "https://www.govinfo.gov/content/pkg/BILLS-119hr9830ih/html/BILLS-119hr9830ih.htm",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "P.L. 119-37 div. B sec. 781 redefines hemp effective 365 days after enactment; final products over 0.4 mg total THC per container are excluded",
+    "source_url": "https://www.govinfo.gov/content/pkg/PLAW-119publ37/html/PLAW-119publ37.htm",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "P.L. 119-103 (H.R. 6500, signed 2026-09-02) sec. 2019: until December 11, 2026 the sec. 781 amendments apply only to products with cannabinoids not capable of being naturally produced by the plant",
+    "source_url": "https://www.govinfo.gov/content/pkg/BILLS-119hr6500enr/html/BILLS-119hr6500enr.htm",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "SAM release dated August 4, 2026 welcomes a letter from 35 state attorneys general urging Congress not to delay or weaken the ban",
+    "source_url": "https://learnaboutsam.org/2026/08/35-state-attorneys-general-urge-congress-to-reject-any-effort-to-delay-or-weaken-the-hemp-thc-ban/",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "U.S. Hemp Roundtable page supports H.R. 9830 and lists 21+ rule, labeling, excise taxes",
+    "source_url": "https://hempsupporter.com/news/andy-barr-and-angie-craig-introduce-bipartisan-bill-to-repeal-hemp-ban-and-protect-hemp-products/",
+    "how": "fetched and read on 2026-12-02"
+   }
+  ],
+  "unverified": [
+   "Whether Congress has moved or will move the December 11, 2026 date again. A web search on 2026-12-02 found no enacted change. The text states what current law sets and stays accurate if the date passes; it must be revised if a new law changes the date or repeals the ban.",
+   "The old '95% of products' estimate: no source found on the cited page, so it was removed.",
+   "Whether the attorneys general letter was bipartisan: not confirmed, so 'of both parties' was removed."
+  ],
+  "notes": "The old text said only 'synthetic cannabinoids' were restricted on November 12. The statute's wording is narrower: cannabinoids the plant cannot naturally produce. Delta-8 made by converting CBD falls under the part delayed to December 11. Re-check this page on December 11 or 12. Sources kept (industry group vs. advocacy group, both specific). issue_area normalized from 'agriculture' to the existing 'Agriculture and Food'."
+ },
+ {
+  "slug": "how-to-fund-farms-and-food-aid-fm7b26",
+  "action": "update",
+  "set": {
+   "headline": "Should Congress pass the House farm bill (H.R. 7567) with its current SNAP provisions?",
+   "description": "The Farm, Food, and National Security Act of 2026 (H.R. 7567) would reauthorize federal farm, conservation, and nutrition programs. The House passed it 224-200 on April 30, 2026, and the Senate received it on May 19, 2026. The bill leaves in place the SNAP changes Congress enacted in 2025. The Senate Agriculture Committee approved its own farm bill 12-11 on September 16, 2026. The full Senate has not voted on either bill. Where do you stand?",
+   "case_for": "Supporters, led by House Agriculture Chairman Glenn Thompson, say a multi-year farm bill gives farmers, ranchers, and rural communities certainty about crop insurance, commodity programs, and conservation. They argue the 2025 SNAP changes, including work requirements and shared state costs, direct aid to those who need it and should stay in place.",
+   "case_against": "Anti-hunger groups such as Just Harvest say the bill fails to reverse about $187 billion in SNAP cuts made in 2025. They argue Congress should restore that funding before a farm bill moves forward, and that families and state budgets will bear the cost if it does not.",
+   "source_for_label": "House Agriculture Committee Chairman Glenn Thompson (sponsor, supports)",
+   "source_for_url": "https://thompson.house.gov/media-center/press-releases/thompson-issues-statement-following-house-passage-farm-bill",
+   "source_against_label": "Just Harvest (anti-hunger group, opposes the SNAP provisions)",
+   "bill_level": "federal",
+   "bill_ref": "H.R. 7567"
+  },
+  "outcome": null,
+  "outcome_note": null,
+  "rename_slug": null,
+  "verified": [
+   {
+    "fact": "H.R. 7567 passed the House 224-200 (Roll no. 154) on 2026-04-30; received in the Senate 2026-05-19; no later action; file updated 2026-12-02",
+    "source_url": "https://www.govinfo.gov/bulkdata/BILLSTATUS/119/hr/BILLSTATUS-119hr7567.xml",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Senate Agriculture Committee passed the Agriculture Act of 2026 12 to 11 on party lines; article dated September 16, 2026",
+    "source_url": "https://www.agweb.com/farm-bill-clears-senate-ag-committee-mcconnells-vote",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Thompson statement on House passage of H.R. 7567, 224-200",
+    "source_url": "https://thompson.house.gov/media-center/press-releases/thompson-issues-statement-following-house-passage-farm-bill",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Just Harvest: the House bill 'fails to reverse' $187 billion in SNAP cuts from H.R. 1",
+    "source_url": "https://www.justharvest.org/blog/farm-bill-passes-house-vote",
+    "how": "fetched and read on 2026-12-02"
+   }
+  ],
+  "unverified": [
+   "The bill number of the Senate committee's Agriculture Act of 2026 and whether it has been placed on the Senate calendar. The text only says the committee approved its own bill and the full Senate has not voted.",
+   "The earlier failed Senate committee markup on August 6, 2026 is reported by several trade outlets in search results but I did not fetch them, so it is left out of the description.",
+   "'Through 2031' in the old description was not checked against the bill text and was removed.",
+   "Whether the 2018 farm bill extension that expired September 30, 2026 was extended again."
+  ],
+  "notes": "The old 'for' source was a Senate committee page about a different draft (Chairman Boozman's discussion draft). It is replaced with the House sponsor's statement on this bill so both sources are about H.R. 7567. 'Drop families and states off a cliff' was removed because the cited page does not use that phrase."
+ },
+ {
+  "slug": "humane-immigration-reform",
+  "action": "update",
+  "set": {
+   "headline": "Should Congress pass the Dignity Act (H.R. 4393)?",
+   "description": "The DIGNIDAD (Dignity) Act of 2025 (H.R. 4393), introduced July 15, 2025 by Rep. Maria Elvira Salazar (R-FL) with 55 cosponsors, pairs enforcement measures with legal status for some undocumented immigrants. It would fund border security, require employers nationwide to use E-Verify, and change asylum processing. People who have lived in the United States since December 31, 2020 and pass a background check could apply for a seven-year, renewable legal status with work authorization, after paying $7,000 in restitution over seven years. That status does not include a path to citizenship. The bill also offers conditional permanent residence to people brought to the country as children. It has been in House committees since July 2025. Where do you stand?",
+   "case_for": "Supporters say combining border security and mandatory E-Verify with a legal status for long-settled immigrants is a workable compromise. They argue it would let people who have lived here for years work legally after background checks and restitution payments, and give employers a stable legal workforce.",
+   "case_against": "Enforcement-first groups such as the Federation for American Immigration Reform call the legal status an amnesty and say border and workplace enforcement should be in place before any legalization. Some immigrant advocates object for a different reason: the bill offers most of the people it covers no path to citizenship.",
+   "source_for_label": "American Immigration Council (analysis, favorable to the compromise)",
+   "source_against_label": "Federation for American Immigration Reform (opposes)",
+   "is_bill_specific": true,
+   "bill_level": "federal",
+   "bill_ref": "H.R. 4393"
+  },
+  "outcome": null,
+  "outcome_note": null,
+  "rename_slug": "dignity-act-immigration-reform",
+  "verified": [
+   {
+    "fact": "H.R. 4393 introduced 2025-07-15 by Rep. Salazar; 55 cosponsors; referred to Judiciary and other committees; last action 2025-07-16 subcommittee referral",
+    "source_url": "https://www.govinfo.gov/bulkdata/BILLSTATUS/119/hr/BILLSTATUS-119hr4393.xml",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Bill text: Dignity Program requires continuous presence since December 31, 2020, background checks, $1,000 at application and further payments to a total of $7,000; 7-year deferral then 7-year renewable Dignity status with work authorization; mandatory E-Verify title; asylum title; Dream Act title with conditional permanent residence",
+    "source_url": "https://www.govinfo.gov/content/pkg/BILLS-119hr4393ih/html/BILLS-119hr4393ih.htm",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "American Immigration Council post dated July 15, 2025 describes the bill, notes it drops a path to citizenship, and says that will be seen as a blow to immigrant advocates",
+    "source_url": "https://www.americanimmigrationcouncil.org/blog/legislators-immigration-reform-reintroduced-dignidad-act/",
+    "how": "fetched and read on 2026-12-02"
+   }
+  ],
+  "unverified": [
+   "The FAIR link (https://www.fairus.org/legislation/congress/flaws-in-dignity-act-push-for-amnesty) returns 403 to automated fetches. A web search index lists it under the title 'FAIR Lays Out the Flaws in the Dignity Act's Push for Amnesty', so it is kept. Open it in a browser before applying."
+  ],
+  "notes": "The old page asked an open question where 'oppose' silently meant enforcement-first. It is now pegged to the bill both existing sources already discuss. I set is_bill_specific to true because the question is now about one bill; if that switches on an auto-generated bill summary card, check that card against the description. The American Immigration Council piece describes the bill more than it endorses it; if you want a clear advocate on the 'for' side, the sponsor's own page is the alternative. 'Both sides agree the current system is broken' was removed as an unsupported generalization. The slug takes a side and should be renamed."
+ },
+ {
+  "slug": "improving-seniors-timely-access",
+  "action": "update",
+  "set": {
+   "description": "The Improving Seniors' Timely Access to Care Act of 2025 (H.R. 3514) would require Medicare Advantage plans to streamline prior authorization. The House Ways and Means Committee approved it 42-0 on July 15, 2026. The full House has not voted. Supporters cite faster care; opponents cite plan costs and utilization. Where do you land?"
+  },
+  "outcome": null,
+  "outcome_note": null,
+  "rename_slug": null,
+  "verified": [
+   {
+    "fact": "H.R. 3514, Rep. Mike Kelly (R-PA), 313 cosponsors; Ways and Means ordered it reported 42-0 on 2026-07-15; no floor action recorded; file updated 2026-12-01",
+    "source_url": "https://www.govinfo.gov/bulkdata/BILLSTATUS/119/hr/BILLSTATUS-119hr3514.xml",
+    "how": "fetched and read on 2026-12-02"
+   }
+  ],
+  "unverified": [
+   "I did not read the bill text for this page; the one-line summary of what it does is unchanged from the current page."
+  ],
+  "notes": "Fact check verdict was ok. Only a status sentence is added. Both sources are general prior-authorization pages from the AMA and AHIP, not pages about this bill; they are parallel and load."
+ },
+ {
+  "slug": "john-lewis-voting-rights",
+  "action": "update",
+  "set": {
+   "description": "The John R. Lewis Voting Rights Advancement Act of 2025 (H.R. 14) would restore federal review of voting changes in certain jurisdictions before they take effect, known as preclearance. The Supreme Court's April 29, 2026 decision in Louisiana v. Callais separately limited how Section 2 of the Voting Rights Act applies to redistricting. The bill has been in the House Judiciary Committee since March 5, 2025. Supporters cite protecting voters; opponents cite federal overreach and contested coverage criteria. Where do you land?",
+   "source_against_label": "Heritage Foundation (commentary opposing the bill)",
+   "source_against_url": "https://www.heritage.org/election-integrity/commentary/against-the-john-lewis-voting-rights-advancement-act"
+  },
+  "outcome": null,
+  "outcome_note": null,
+  "rename_slug": null,
+  "verified": [
+   {
+    "fact": "H.R. 14 introduced 2025-03-05 by Rep. Sewell; 221 cosponsors; referred to House Judiciary; no further action",
+    "source_url": "https://www.govinfo.gov/bulkdata/BILLSTATUS/119/hr/BILLSTATUS-119hr14.xml",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Louisiana v. Callais decided 6-3 on Wednesday April 29, 2026 (article dated April 30); majority by Justice Alito; held Section 2 did not require a second majority-Black district",
+    "source_url": "https://constitutioncenter.org/blog/the-supreme-courts-callais-decision-sets-new-framework-for-racial-gerrymandering",
+    "how": "fetched and read on 2026-12-02"
+   }
+  ],
+  "unverified": [
+   "The replacement Heritage URL returns 403 to automated fetches (heritage.org blocks bots). A web search index lists it with the title 'Against the John Lewis Voting Rights Advancement Act'. Open it in a browser before applying. If it does not load, leave the source change out."
+  ],
+  "notes": "Fact check verdict was ok. The current 'against' link goes to Heritage's voter-fraud database, which is not about preclearance, so it is a real mismatch. 'Outdated criteria' in the description was changed to 'contested coverage criteria' to match the case-against wording."
+ },
+ {
+  "slug": "keep-social-security-solvent-ss3k7n",
+  "action": "update",
+  "set": {
+   "headline": "Should Congress pass the Social Security 2100 Act (H.R. 9519)?",
+   "description": "The 2026 Social Security Trustees report projects that the retirement trust fund will be depleted in late 2032, after which incoming taxes would cover about 78 percent of scheduled benefits. Combined with the disability fund, the projected date is 2034, with about 83 percent payable. The Social Security 2100 Act (H.R. 9519), introduced June 29, 2026 by Rep. John Larson (D-CT), would raise revenue and increase benefits. It would remove the cap on wages subject to the Social Security payroll tax and add a 12.4 percent tax on investment income for taxpayers with income above $400,000. It would raise benefits for 2027 through 2036, base cost-of-living adjustments on the higher of two inflation measures, and raise the minimum benefit. The bill is in committee. Where do you stand?",
+   "case_for": "Supporters say benefits should not be cut for people who paid in over a full career. They argue higher earners can pay the tax on all of their wages, as most workers already do, and that the new revenue should also improve benefits for lower-income retirees.",
+   "case_against": "Critics argue that pairing tax increases with new benefit spending leaves less of the new revenue to close the long-term shortfall. The Committee for a Responsible Federal Budget made that case about an earlier version of the bill. Others favor slowing benefit growth or gradually raising the retirement age as part of any fix.",
+   "source_for_label": "Rep. John Larson (sponsor, supports)",
+   "source_for_url": "https://larson.house.gov/media-center/press-releases/larson-blumenthal-introduce-bill-strengthening-social-security",
+   "source_against_label": "Committee for a Responsible Federal Budget (2022 critique of an earlier version)",
+   "source_against_url": "https://www.crfb.org/blogs/sacred-trust-would-weaken-social-security",
+   "is_bill_specific": true,
+   "bill_level": "federal",
+   "bill_ref": "H.R. 9519",
+   "bill_title": "Social Security 2100 Act"
+  },
+  "outcome": null,
+  "outcome_note": null,
+  "rename_slug": null,
+  "verified": [
+   {
+    "fact": "H.R. 9519 introduced 2026-06-29 by Rep. Larson; 6 cosponsors; referred to Ways and Means and other committees; no further action",
+    "source_url": "https://www.govinfo.gov/bulkdata/BILLSTATUS/119/hr/BILLSTATUS-119hr9519.xml",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Bill text: sec. 101 raises the first benefit-formula factor from 90 to 93 percent for 2027-2036; sec. 102 uses the higher of CPI-W or CPI-E; sec. 103 higher minimum benefit; sec. 201 repeals the wage-base limit for FICA and SECA after 2026; sec. 203 adds 12.4 percent tax on net investment income above a $400,000 threshold",
+    "source_url": "https://www.govinfo.gov/content/pkg/BILLS-119hr9519ih/html/BILLS-119hr9519ih.htm",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Larson release: bill eliminates the Social Security tax cap and adds a tax on investment income for taxpayers making over $400,000",
+    "source_url": "https://larson.house.gov/media-center/press-releases/larson-blumenthal-introduce-bill-strengthening-social-security",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "CRFB post dated 2022-05-04, 'A Sacred Trust Would Weaken Social Security', loads",
+    "source_url": "https://www.crfb.org/blogs/sacred-trust-would-weaken-social-security",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "2026 Trustees report: OASI reserves depleted in the fourth quarter of 2032 with 78 percent payable; combined OASDI in the third quarter of 2034 with 83 percent payable; SSA press release dated June 9, 2026",
+    "source_url": "https://www.ssa.gov/oact/TR/2026/II_A_highlights.html",
+    "how": "ssa.gov returns 403 to direct fetches; figures read on 2026-12-02 from a web search tool's summary of this page, the SSA Trustees summary page, and the SSA press release of 2026-06-09, which agree"
+   }
+  ],
+  "unverified": [
+   "ssa.gov blocked direct fetching, so the Trustees figures rest on search-tool readings of three SSA pages that agree with the fact check.",
+   "I found no 2026 critique of H.R. 9519 itself from a budget group. The 'against' source is CRFB's 2022 piece on the predecessor bill and is labeled that way.",
+   "A search snippet says Rep. Larson lost his 2026 primary. I did not confirm it and the text does not mention it."
+  ],
+  "notes": "The old page asked an open 'how' question. It is now pegged to the bill already stored in the row. The old 'for' label said Social Security Works but linked to Rep. Larson; the label now matches the link, which now points to his 2026 release about this bill. I set is_bill_specific to true; if that switches on an auto-generated bill summary card, check it against the description. The bill does not use the $400,000 threshold for wages: the wage cap is repealed outright, and $400,000 applies to the investment-income tax."
+ },
+ {
+  "slug": "kids-off-social-media",
+  "action": "update",
+  "set": {
+   "description": "The Kids Off Social Media Act (S. 278) would bar children under 13 from holding social media accounts and bar platforms from using recommendation algorithms on users under 17. The Senate Commerce Committee approved it in February 2025, and it has been on the Senate calendar since June 30, 2025 without a floor vote. Supporters cite youth mental health; opponents cite enforcement and privacy trade-offs. Where do you land?",
+   "source_for_label": "Sen. Brian Schatz (sponsor)",
+   "source_for_url": "https://www.schatz.senate.gov/news/press-releases/01/28/2025/schatz-cruz-murphy-britt-introduce-bipartisan-legislation-to-keep-kids-safe-healthy-off-social-media",
+   "source_against_label": "Electronic Frontier Foundation"
+  },
+  "outcome": null,
+  "outcome_note": null,
+  "rename_slug": null,
+  "verified": [
+   {
+    "fact": "S. 278, Sen. Schatz, 14 cosponsors; ordered reported 2025-02-05; reported and placed on calendar (No. 108) 2025-06-30; no floor action",
+    "source_url": "https://www.govinfo.gov/bulkdata/BILLSTATUS/119/s/BILLSTATUS-119s278.xml",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Schatz release: sets minimum age of 13 and prohibits algorithmic targeting of users under 17",
+    "source_url": "https://www.schatz.senate.gov/news/press-releases/01/28/2025/schatz-cruz-murphy-britt-introduce-bipartisan-legislation-to-keep-kids-safe-healthy-off-social-media",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Current Common Sense Media link redirects to the organization's home page",
+    "source_url": "https://www.commonsensemedia.org/kids-action",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "EFF article loads",
+    "source_url": "https://www.eff.org/deeplinks/2026/01/congress-wants-hand-your-parenting-big-tech",
+    "how": "fetched and read on 2026-12-02"
+   }
+  ],
+  "unverified": [],
+  "notes": "Fact check verdict was ok. The 'for' link now lands on a home page, so it is replaced with the sponsor's release about this bill. The headline covers only the under-13 rule; the description now also mentions the under-17 algorithm rule."
+ },
+ {
+  "slug": "limit-offshore-drilling-withdrawals",
+  "action": "update",
+  "set": {
+   "headline": "Should Congress Limit the President's Power to Put Offshore Areas Off-Limits to Drilling?",
+   "description": "The Offshore Lands Authorities Act of 2025 (H.R. 513) would cancel President Biden's January 2025 withdrawals of offshore areas from oil and gas leasing and limit future withdrawals, requiring congressional approval for large ones. A House subcommittee held a hearing on May 20, 2025. There has been no committee or floor vote. Supporters cite energy production; opponents cite protection of coastal waters. Where do you land?",
+   "source_for_label": "Rep. Clay Higgins (sponsor)",
+   "source_for_url": "https://clayhiggins.house.gov/2025/01/17/higgins-hunt-weber-introduce-legislation-to-overturn-biden-drilling-ban/",
+   "source_against_label": "Earthjustice (supports the 2025 withdrawals the bill would cancel)",
+   "source_against_url": "https://earthjustice.org/press/2025/earthjustice-applauds-white-house-withdrawal-of-american-offshore-territory-from-future-oil-and-gas-development"
+  },
+  "outcome": null,
+  "outcome_note": null,
+  "rename_slug": null,
+  "verified": [
+   {
+    "fact": "H.R. 513 introduced 2025-01-16 by Rep. Higgins; 25 cosponsors; subcommittee hearing 2025-05-20; no later action",
+    "source_url": "https://www.govinfo.gov/bulkdata/BILLSTATUS/119/hr/BILLSTATUS-119hr513.xml",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Higgins release: bill overturns the January 2025 withdrawals and requires congressional approval if a President cumulatively withdraws more than 500,000 acres",
+    "source_url": "https://clayhiggins.house.gov/2025/01/17/higgins-hunt-weber-introduce-legislation-to-overturn-biden-drilling-ban/",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Earthjustice release applauding the January 2025 offshore withdrawal loads",
+    "source_url": "https://earthjustice.org/press/2025/earthjustice-applauds-white-house-withdrawal-of-american-offshore-territory-from-future-oil-and-gas-development",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Old API link lands on API's 404 page; old Oceana link redirects to a general climate and energy page",
+    "source_url": "https://www.api.org/news-policy-and-issues/american-energy",
+    "how": "fetched and read on 2026-12-02"
+   }
+  ],
+  "unverified": [
+   "I found no statement from Oceana or another environmental group that names H.R. 513. The Earthjustice page is about the withdrawals the bill would cancel and is labeled that way.",
+   "A court ruling on the withdrawals in October 2025 is reported in an API release; I did not research its effect on this bill and the text does not mention it."
+  ],
+  "notes": "Both old source links were broken. API and Oceana labels are replaced because I could not find working pages from either that address this bill. The headline wording 'block offshore drilling' was changed to a description both sides would accept. Owner may want to check whether the 2025 court ruling changes what this bill would still do."
+ },
+ {
+  "slug": "lower-drug-prices-medicare-3w7k1z",
+  "action": "update",
+  "set": {
+   "description": "Medicare has begun negotiating prices on a limited set of drugs under a 2022 law. Congress could expand that authority to more medications or scale it back. Where do you stand?",
+   "case_for": "Supporters say expanded negotiation and out-of-pocket caps would bring U.S. prices closer to what other wealthy countries pay and would keep seniors from having to choose between medication and other needs.",
+   "case_against": "Opponents argue that negotiation at Medicare's scale amounts to government price setting, which could reduce investment in research on new treatments. They note that most new drugs are launched first in the U.S. market.",
+   "source_against_url": "https://phrma.org/policy-issues/government-price-setting"
+  },
+  "outcome": null,
+  "outcome_note": null,
+  "rename_slug": null,
+  "verified": [
+   {
+    "fact": "PhRMA 'Government Price Setting' policy page loads",
+    "source_url": "https://phrma.org/policy-issues/government-price-setting",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "AARP page on drug prices and Medicare negotiation loads",
+    "source_url": "https://www.aarp.org/advocacy/how-aarp-fights-for-lower-drug-prices/",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "H.R. 6166 (Lowering Drug Costs for American Families Act), Rep. Pallone, introduced 2025-11-20, in committee",
+    "source_url": "https://www.govinfo.gov/bulkdata/BILLSTATUS/119/hr/BILLSTATUS-119hr6166.xml",
+    "how": "fetched and read on 2026-12-02"
+   }
+  ],
+  "unverified": [
+   "The claim that Americans pay more for prescriptions than any other wealthy country was not checked. It was moved out of the neutral description and into the supporters' case in softer form."
+  ],
+  "notes": "Fact check verdict was ok. Changes: the PhRMA link was a bare home page; a contested claim sat in the description as fact; two em dashes removed. The page stays general (not bill-specific) and the headline is already a yes/no question."
+ },
+ {
+  "slug": "marijuana-descheduling-more-act",
+  "action": "update",
+  "set": {
+   "headline": "Should Congress Remove Marijuana From the Federal Controlled Substances Act?",
+   "description": "The MORE Act (H.R. 5068) would remove marijuana from the federal Controlled Substances Act and end federal criminal penalties for it. States could still prohibit or regulate it. A Justice Department rule effective April 28, 2026 moved FDA-approved marijuana products and marijuana covered by state medical licenses to Schedule III; other marijuana remains in Schedule I. The bill, introduced August 29, 2025 by Rep. Jerrold Nadler (D-NY), is in committee. Supporters cite states' authority and criminal-justice reform; opponents cite public-health and youth-access concerns. Where do you land?",
+   "case_for": "Removing marijuana from the federal schedules would let each state set its own cannabis policy, clear some federal convictions, and end the conflict between federal and state law.",
+   "case_against": "Removing marijuana from the federal schedules would open the way to a national commercial industry and could increase youth access and the use of high-potency products.",
+   "source_for_label": "NORML",
+   "source_for_url": "https://norml.org/blog/2025/08/29/federal-house-lawmakers-reintroduce-legislation-removing-cannabis-from-the-controlled-substances-act/",
+   "source_against_label": "Smart Approaches to Marijuana",
+   "source_against_url": "https://learnaboutsam.org/federal-legalization/"
+  },
+  "outcome": null,
+  "outcome_note": null,
+  "rename_slug": null,
+  "verified": [
+   {
+    "fact": "H.R. 5068 introduced 2025-08-29 by Rep. Nadler; 76 cosponsors; in committee (latest action 2026-01-13 subcommittee referrals)",
+    "source_url": "https://www.govinfo.gov/bulkdata/BILLSTATUS/119/hr/BILLSTATUS-119hr5068.xml",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "DOJ/DEA final rule effective April 28, 2026 places FDA-approved marijuana drug products and marijuana subject to a state medical marijuana license in Schedule III",
+    "source_url": "https://www.govinfo.gov/content/pkg/FR-2026-04-28/html/2026-08176.htm",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "NORML post on the reintroduction of the MORE Act loads",
+    "source_url": "https://norml.org/blog/2025/08/29/federal-house-lawmakers-reintroduce-legislation-removing-cannabis-from-the-controlled-substances-act/",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "SAM page 'Federal Marijuana Legalization: MORE Act and CAOA' names H.R. 5068 and states SAM opposes it",
+    "source_url": "https://learnaboutsam.org/federal-legalization/",
+    "how": "fetched and read on 2026-12-02"
+   }
+  ],
+  "unverified": [
+   "'States could still prohibit or regulate it' follows from descheduling and matches the fact check; I did not locate a specific section of the bill text for it."
+  ],
+  "notes": "The old headline said 'fully legalize', which overstates the bill. Both old sources were landing pages (the MPP page returned an empty body to an automated fetch); both are replaced with pages about this bill from parallel advocacy groups."
+ },
+ {
+  "slug": "medicaid-hcbs-access",
+  "action": "update",
+  "set": {
+   "description": "The HCBS Access Act (H.R. 8540) would make home and community-based services a required Medicaid benefit and have the federal government pay 100 percent of their cost. Introduced April 28, 2026 by Rep. Debbie Dingell (D-MI), it is in committee. Supporters cite ending waiting lists; opponents cite federal cost and the pace at which states could expand services. Where do you land?",
+   "case_for": "Supporters say a required benefit with full federal funding would shorten or end waiting lists and let more older adults and people with disabilities receive care at home.",
+   "case_against": "Opponents point to the cost to the federal budget of paying 100 percent of these services and question how quickly states could expand them. State Medicaid directors raised concerns in 2021 comments on an earlier draft.",
+   "source_for_label": "The Arc (2021 post on an earlier version)",
+   "source_against_label": "National Association of Medicaid Directors (2021 comments on an earlier draft)"
+  },
+  "outcome": null,
+  "outcome_note": null,
+  "rename_slug": null,
+  "verified": [
+   {
+    "fact": "H.R. 8540 introduced 2026-04-28 by Rep. Dingell; 22 cosponsors; referred to Energy and Commerce and other committees",
+    "source_url": "https://www.govinfo.gov/bulkdata/BILLSTATUS/119/hr/BILLSTATUS-119hr8540.xml",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Bill text sets the federal medical assistance percentage for home and community-based services at 100 percent; findings cite eliminating waiting lists",
+    "source_url": "https://www.govinfo.gov/content/pkg/BILLS-119hr8540ih/html/BILLS-119hr8540ih.htm",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "NAMD letter is dated 2021-04-30 and concerns a draft HCBS Access Act",
+    "source_url": "https://medicaiddirectors.org/resource/namd-submits-feedback-to-congress-on-proposed-home-and-community-based-services-access-act/",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "The Arc post is dated June 10, 2021",
+    "source_url": "https://thearc.org/resource/the-hcbs-access-act-a-law-70-years-in-the-making/",
+    "how": "fetched and read on 2026-12-02"
+   }
+  ],
+  "unverified": [
+   "I did not read the full NAMD letter (the page shows a summary), so the text says only that the directors raised concerns, without listing them. I found no current statement opposing H.R. 8540 by name."
+  ],
+  "notes": "The old text said the bill imposes costs on state Medicaid budgets. The bill text has the federal government paying 100 percent. Both sources predate this bill by five years and are now labeled with their year. If no current opponent can be found, consider whether this page has a real two-sided debate."
+ },
+ {
+  "slug": "national-paid-family-leave",
+  "action": "update",
+  "set": {
+   "description": "The FAMILY Act (H.R. 5390) would create a national paid family and medical leave insurance program run by a new office in the Social Security Administration, with up to 12 weeks of partial pay. The bill text does not include a payroll tax or name another dedicated funding source. Introduced September 16, 2025 by Rep. Rosa DeLauro (D-CT) with 208 cosponsors, it is in the Ways and Means Committee. Supporters cite support for workers and families; opponents cite cost and a preference for state and employer programs. Where do you land?",
+   "case_for": "A national program would give workers partial pay during time off for a new child, a serious illness, or family caregiving, including workers whose employers offer no paid leave.",
+   "case_against": "Opponents say a federal program would be costly and note this bill does not say how it would be paid for. Republicans on the House Education and Workforce Committee favor state programs and employer partnerships over a federal mandate.",
+   "source_for_label": "Rep. Rosa DeLauro (sponsor)",
+   "source_for_url": "https://delauro.house.gov/media-center/press-releases/delauro-gillibrand-colleagues-introduce-family-act-fight-universal-paid",
+   "source_against_label": "House Education and Workforce Committee Republicans (favor alternatives to a federal program)",
+   "source_against_url": "https://edworkforce.house.gov/news/documentsingle.aspx?DocumentID=413125"
+  },
+  "outcome": null,
+  "outcome_note": null,
+  "rename_slug": null,
+  "verified": [
+   {
+    "fact": "H.R. 5390 introduced 2025-09-16 by Rep. DeLauro; 208 cosponsors; referred to Ways and Means; no further action",
+    "source_url": "https://www.govinfo.gov/bulkdata/BILLSTATUS/119/hr/BILLSTATUS-119hr5390.xml",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Bill text: the word 'payroll' does not appear; no tax or financing section; creates an Office of Paid Family and Medical Leave in SSA; section headings are definitions, office, benefit payments, funding for legacy states, regulations, GAO study",
+    "source_url": "https://www.govinfo.gov/content/pkg/BILLS-119hr5390ih/html/BILLS-119hr5390ih.htm",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "DeLauro release dated September 16, 2025: up to 12 weeks of partial income",
+    "source_url": "https://delauro.house.gov/media-center/press-releases/delauro-gillibrand-colleagues-introduce-family-act-fight-universal-paid",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "House Education and Workforce hearing recap dated February 24, 2026: majority favors approaches 'without imposing draconian federal mandates' and promotes H.R. 3089 to coordinate state programs",
+    "source_url": "https://edworkforce.house.gov/news/documentsingle.aspx?DocumentID=413125",
+    "how": "fetched and read on 2026-12-02"
+   }
+  ],
+  "unverified": [
+   "I found no 2025 or 2026 statement that opposes H.R. 5390 by name. The 'against' source is a committee-majority page about paid leave policy that does not mention the FAMILY Act."
+  ],
+  "notes": "The payroll-tax claim is removed from the description and the case against. The bill text refers to a Federal Family and Medical Leave Insurance Trust Fund once but does not create or fund it. The 2020 Reason article was about an earlier version that had a payroll tax and is replaced. Sources are now politician vs. politician. If the app's bill card still says 'funded through payroll contributions', that card text is wrong and is outside these columns."
+ },
+ {
+  "slug": "nevada-film-tax-credit-expansion",
+  "action": "update",
+  "set": {
+   "description": "A proposal to expand Nevada's film tax credit program to support a planned studio campus in Summerlin, backed by Sony and Warner Bros. Discovery, has failed twice. It passed the Assembly in the 2025 regular session and did not pass the Senate. In a November 2025 special session, a version offering $120 million a year in transferable credits for 15 years starting in 2029 passed the Assembly 22-20 and then fell one vote short in the Senate, where 10 of 21 senators voted yes. No bill is pending. The Legislature's next regular session begins in February 2027, and Aaron Ford, elected governor on November 3, 2026, takes office in January 2027. Where do you stand?",
+   "case_for": "Building trades unions and the studios argue the credits would diversify a tourism-dependent economy and create thousands of construction and production jobs. The final version also required $1.8 billion in private investment by 2039 and directed money to pre-K programs in Clark County.",
+   "case_against": "Opponents, including a public employee union and both progressive and conservative groups, call the credits a subsidy the state cannot afford. Legislative staff estimated the state budget would likely run a deficit once the credits were issued, and both sides agreed the program would not pay for itself in state revenue.",
+   "source_for_label": "KRNV News 4 (news report)",
+   "source_against_label": "The Nevada Independent (news report)",
+   "source_against_url": "https://thenevadaindependent.com/article/nevada-senate-rejects-film-tax-credit-expansion-killing-bill"
+  },
+  "outcome": null,
+  "outcome_note": null,
+  "rename_slug": null,
+  "verified": [
+   {
+    "fact": "Senate vote: 10 of 21 senators supported the bill, three absent, majority not met; Assembly passed it 22-20; $120 million a year in transferable credits for 15 years beginning 2029; $1.8 billion capital investment by end of 2039; pre-K funding; legislative staff estimate of a budget shortfall; both sides agreed no positive return for state coffers",
+    "source_url": "https://thenevadaindependent.com/article/nevada-senate-rejects-film-tax-credit-expansion-killing-bill",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "KRNV: backers argue the campus would create thousands of temporary and permanent jobs; a state and local government workers union joined groups opposing the subsidy",
+    "source_url": "https://mynews4.com/news/local/unions-pick-sides-in-debate-over-possible-expansion-of-nevadas-film-tax-credit-program-subsidy-sony-warner-bros-summerlin-studios-legislature-special-session",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Aaron Ford defeated Gov. Joe Lombardo (AP race call)",
+    "source_url": "https://www.kunc.org/npr-news/2026-11-04/nevada-attorney-general-aaron-ford-beats-republican-incumbent-for-governor",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "NELIS lists an 84th (2027) Session; AB 238 overview page loads",
+    "source_url": "https://www.leg.state.nv.us/App/NELIS/REL/83rd2025/Bill/12258/Overview",
+    "how": "fetched and read on 2026-12-02"
+   }
+  ],
+  "unverified": [
+   "The '77 cents lost per dollar' figure and who said it: the Nevada Current article returns 403 to automated fetches, so the figure was removed and replaced with the Nevada Independent's verified wording.",
+   "The $95 million a year figure in the old text: not found in any page I could open; removed in favor of the $120 million total for the special-session bill.",
+   "That AB 238 passed the Assembly and stalled in the Senate in the regular session comes from the fact check and the current page; the NELIS page loaded but I did not parse its vote history.",
+   "Whether backers have filed or plan a 2027 bill. The sentence predicting a 2027 attempt was removed."
+  ],
+  "notes": "No live bill exists, so messages go to officials about a proposal that may or may not return. The question is still a clear yes/no. Both sources are now news reports that I could open. The Nevada Independent notes that Governor-elect Ford sponsored the 2013 law that created the film credit program; that is context the owner may find useful but it is not in the text."
+ },
+ {
+  "slug": "nevada-question-6-abortion-rights",
+  "action": "close",
+  "set": {
+   "description": "Nevada voters approved Question 6 on November 3, 2026. It adds a state constitutional right to abortion until fetal viability, or when needed to protect the patient's life or health. Nevada requires voters to approve an initiated constitutional amendment in two consecutive general elections. Voters first approved this one in 2024, so the 2026 vote was the final step. This question is closed."
+  },
+  "outcome": "passed",
+  "outcome_note": "Nevada voters approved Question 6 on November 3, 2026, with about 63.6 percent voting yes (678,152 to 388,571). It was the second of two required approvals, so the right to abortion is now part of the Nevada Constitution.",
+  "rename_slug": null,
+  "verified": [
+   {
+    "fact": "Question 6 approved; Yes 63.57% (678,152), No 36.43% (388,571), 100% of precincts reporting, table last updated November 20, 2026 and marked unofficial until certified",
+    "source_url": "https://ballotpedia.org/Nevada_Question_6,_Right_to_Abortion_Initiative_(2026)",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Nevada Secretary of State page on voter ID implementation says the Nevada Supreme Court completed the statewide canvass on November 24, 2026",
+    "source_url": "https://www.nvsos.gov/elections/election-information/voter-id-implementation",
+    "how": "nvsos.gov blocks automated fetches (Incapsula); read on 2026-12-02 through a web search tool's summary of the page, twice, with the same result"
+   }
+  ],
+  "unverified": [
+   "Certified percentages from the Nevada Secretary of State. nvsos.gov and silverstateelection.nv.gov block automated requests, so I could not open the official results. The figures used are Ballotpedia's count as of November 20, 2026 with all precincts reporting; the certified totals may differ by a few votes. The note says 'about 63.6 percent' for that reason.",
+   "That the canvass covered Question 6 specifically: the Secretary of State page I could read (through search) is about Question 7. The canvass is a single statewide proceeding, and under Article 19, Section 2 of the Nevada Constitution an amendment approved a second time becomes part of the constitution when the Supreme Court completes the canvass. I am relying on that provision from memory, not a fresh fetch."
+  ],
+  "notes": "Please open the Secretary of State results page in a browser and swap in the certified numbers before applying. If you prefer wording that does not depend on the canvass, end the outcome note after 'second of two required approvals.' The fact check's '64-36 in 2024' is consistent with Wikipedia's 64.36 percent for 2024."
+ },
+ {
+  "slug": "nevada-question-7-voter-id",
+  "action": "close",
+  "set": {
+   "description": "Nevada voters approved Question 7 on November 3, 2026. It amends the state constitution to require photo identification to vote in person and the last four digits of a driver's license or Social Security number to vote by mail. Nevada requires voters to approve an initiated constitutional amendment in two consecutive general elections. Voters first approved this one in 2024, so the 2026 vote was the final step. This question is closed."
+  },
+  "outcome": "passed",
+  "outcome_note": "Nevada voters approved Question 7 on November 3, 2026, with about 62.1 percent voting yes (667,463 to 406,720). It was the second of two required approvals. The Secretary of State reports the Supreme Court completed the canvass on November 24, 2026 and the voter ID amendment is in effect.",
+  "rename_slug": null,
+  "verified": [
+   {
+    "fact": "Question 7 approved; Yes 62.14% (667,463), No 37.86% (406,720), 100% of precincts reporting, table last updated November 20, 2026 and marked unofficial until certified",
+    "source_url": "https://ballotpedia.org/Nevada_Question_7,_Require_Voter_Identification_Initiative_(2026)",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Nevada Secretary of State voter ID implementation page: the Supreme Court completed the statewide canvass on November 24, 2026 and the amendment is now in effect",
+    "source_url": "https://www.nvsos.gov/elections/election-information/voter-id-implementation",
+    "how": "nvsos.gov blocks automated fetches (Incapsula); read on 2026-12-02 through a web search tool's summary of the page, twice, with the same result"
+   }
+  ],
+  "unverified": [
+   "Certified percentages from the Nevada Secretary of State (site blocks automated requests). Figures are Ballotpedia's count as of November 20, 2026 with all precincts reporting.",
+   "What the 2027 Legislature must do to implement the amendment and when ID will first be required at the polls. The Secretary of State page reportedly says lawmakers are expected to consider implementing bills; I could not read it directly."
+  ],
+  "notes": "Please confirm the certified numbers and the Secretary of State wording in a browser before applying. A follow-up page on how the 2027 Legislature should implement voter ID would be a real open question for state lawmakers; this one is decided. The old description stated 'fraud that is extremely rare' as fact in the neutral text; the closed description drops the argument summary."
+ },
+ {
+  "slug": "nevada-senior-rent-stabilization",
+  "action": "update",
+  "set": {
+   "description": "AB 280 in Nevada's 2025 session would have temporarily capped annual rent increases at 5% for tenants 62 and older or those receiving Social Security, and required landlords to list fees in an appendix to the lease. It passed both chambers. Governor Joe Lombardo vetoed it on June 2, 2025. He had vetoed a senior rent-cap bill in 2023 as well. No rent-cap bill is pending. Aaron Ford, elected governor on November 3, 2026, takes office in January 2027, and the Legislature's next regular session begins in February 2027. Where do you stand?",
+   "case_for": "Supporters argue seniors on fixed Social Security incomes cannot absorb large rent increases and unexpected fees in a tight housing market. They say a temporary 5% cap limited to older and Social Security-dependent tenants protects the most vulnerable renters while leaving most of the market untouched.",
+   "case_against": "The 2025 veto message argues that rent caps, though well-intentioned, are likely to undermine housing affordability over time. It says a cap could prompt rent increases before it takes effect and discourage investment in rental housing, which would reduce supply.",
+   "source_for_label": "Las Vegas Sun (news report on the bill and the veto)",
+   "source_for_url": "https://lasvegassun.com/news/2025/jun/12/tenant-protections-gun-limits-among-dozens-of-lomb/",
+   "source_against_label": "Las Vegas Sun (news report on the bill and the veto)",
+   "source_against_url": "https://lasvegassun.com/news/2025/jun/12/tenant-protections-gun-limits-among-dozens-of-lomb/"
+  },
+  "outcome": null,
+  "outcome_note": null,
+  "rename_slug": null,
+  "verified": [
+   {
+    "fact": "Veto letter dated June 2, 2025: AB 280 'temporarily' limits rent increases, 5% cap for certain tenants, 'though well-intentioned, are likely to undermine housing affordability over time', may encourage preemptive rent hikes, could discourage investment",
+    "source_url": "https://www.gov.nv.gov/siteassets/content/executive-actions/vetos/2025/AB280.pdf",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Las Vegas Sun: AB 280 fee appendix, 5% cap for tenants 62 or older or receiving Social Security, governor's criticism",
+    "source_url": "https://lasvegassun.com/news/2025/jun/12/tenant-protections-gun-limits-among-dozens-of-lomb/",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Aaron Ford defeated Gov. Joe Lombardo (AP race call)",
+    "source_url": "https://www.kunc.org/npr-news/2026-11-04/nevada-attorney-general-aaron-ford-beats-republican-incumbent-for-governor",
+    "how": "fetched and read on 2026-12-02"
+   }
+  ],
+  "unverified": [
+   "The pilot dates (July 1, 2025 to December 31, 2026) appear in the fact check and in a search summary of news coverage but not in a page I opened, so the text says 'temporarily' without dates.",
+   "The 2023 veto of an earlier senior rent-cap bill (AB 298) comes from the fact check; I did not re-verify it.",
+   "The old 'for' link (Nevada Current) returns 403 to automated fetches and could not be read.",
+   "Whether tenant advocates plan a 2027 bill. That sentence was removed."
+  ],
+  "notes": "The old pairing was a news article against the governor's own veto letter, which is mixed. Both sides now cite one news report I could open. If you would rather keep the primary document, the veto letter's current address is https://www.gov.nv.gov/siteassets/content/executive-actions/vetos/2025/AB280.pdf (the stored URL redirects there), and you would need a tenant-advocate source to pair with it. The governor who vetoed the bill leaves office in January 2027, so the question is live for the next session even though no bill exists yet."
+ },
+ {
+  "slug": "nfip-long-term-reauthorization",
+  "action": "update",
+  "set": {
+   "headline": "Should Congress reauthorize the National Flood Insurance Program through 2030 (H.R. 5484)?",
+   "description": "The National Flood Insurance Program provides most residential flood coverage in the United States. Congress has kept it running through a series of short extensions attached to spending bills. The latest, in the funding law signed September 2, 2026, runs to December 11, 2026. During a lapse the program cannot issue new or renewed policies, which can delay home sales in flood zones. H.R. 5484, introduced September 18, 2025 by Rep. Frank Pallone (D-NJ), would reauthorize the program through September 30, 2030, cap annual premium increases at 9 percent, and add assistance for lower-income policyholders. It is in committee. The program owes the Treasury more than $20 billion. Where do you stand?",
+   "case_for": "Realtors and coastal-state lawmakers argue that repeated short extensions and the threat of a lapse create uncertainty for homeowners and buyers. They say a multi-year reauthorization with limits on premium increases would stabilize the main source of flood coverage while Congress debates larger reforms.",
+   "case_against": "Taxpayer watchdogs argue Congress keeps extending a program that is more than $20 billion in debt without fixing it. They say premiums set below actual risk subsidize repeatedly flooded and high-value coastal properties and encourage building in floodplains. They want any reauthorization to move toward risk-based rates and updated flood maps, which a cap on premium increases would work against.",
+   "source_for_url": "https://www.nar.realtor/flood-insurance/faq-national-flood-insurance-program-expires-december-11-2026"
+  },
+  "outcome": null,
+  "outcome_note": null,
+  "rename_slug": null,
+  "verified": [
+   {
+    "fact": "H.R. 5484 introduced 2025-09-18 by Rep. Pallone; 3 cosponsors; referred to Financial Services and other committees; no further action",
+    "source_url": "https://www.govinfo.gov/bulkdata/BILLSTATUS/119/hr/BILLSTATUS-119hr5484.xml",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Bill text: reauthorizes through September 30, 2030; sec. 102 caps annual increases at 9 percent; sec. 103 targeted means-tested assistance",
+    "source_url": "https://www.govinfo.gov/content/pkg/BILLS-119hr5484ih/html/BILLS-119hr5484ih.htm",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "P.L. 119-103 sec. 139 extends NFIP authority to the date in sec. 106(3), which is December 11, 2026; signed 2026-09-02",
+    "source_url": "https://www.govinfo.gov/content/pkg/BILLS-119hr6500enr/html/BILLS-119hr6500enr.htm",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "NAR FAQ: authority expires at midnight December 11, 2026; during a lapse NFIP cannot issue new or renewal policies",
+    "source_url": "https://www.nar.realtor/flood-insurance/faq-national-flood-insurance-program-expires-december-11-2026",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Taxpayers for Common Sense (July 17, 2024): NFIP still faces over $20 billion in debt",
+    "source_url": "https://www.taxpayer.net/disaster/from-crisis-to-resilience-revamping-the-national-flood-insurance-program/",
+    "how": "fetched and read on 2026-12-02"
+   }
+  ],
+  "unverified": [
+   "Whether Congress has extended or will extend NFIP authority past December 11, 2026. The text states what current law sets; revise after December 11.",
+   "The old claim of 'over a thousand transactions per day' disrupted in a lapse is not on the NAR page as it reads today, so it was removed.",
+   "'Of both parties' and 'counties' in the old case-for were not checked and were removed."
+  ],
+  "notes": "Fact check verdict was ok. Changes: the stored NAR address now redirects to a new address; the description gains the year on the September 2 date and the bill's premium cap, which is what the two sides actually disagree about; the headline is pegged to the bill and no longer frames the alternative as 'another short extension'. Re-check on December 11 or 12."
+ },
+ {
+  "slug": "no-data-centers-w7bwco",
+  "action": "update",
+  "set": {
+   "headline": "Should lawmakers require large data centers to pay the full cost of the power and grid upgrades they need?",
+   "description": "Data centers that run AI and cloud services are among the fastest-growing users of electricity. State utility regulators set retail rates and decide how the cost of new power plants and lines is divided among customers. Federal regulators oversee wholesale markets and interstate transmission. In Congress, the GRID Act, introduced February 11, 2026 by Sen. Josh Hawley (R-MO) and Sen. Richard Blumenthal (D-CT), would require new data centers to get their power from sources separate from the grid. Where do you stand?",
+   "case_for": "Supporters of a requirement say households should not pay higher bills for grid upgrades built to serve the largest electricity users. The GRID Act's sponsors argue a legal mandate is needed so that data center costs are not passed on to other customers.",
+   "case_against": "Opponents of a mandate, including the U.S. Chamber of Commerce, argue data centers are not the main driver of rising electric rates and point to below-average rates in states with many of them. They favor voluntary commitments by operators and decisions by state regulators. Critics also warn that rigid rules could send investment and jobs elsewhere.",
+   "source_for_label": "Sen. Josh Hawley (GRID Act sponsor)",
+   "source_for_url": "https://www.hawley.senate.gov/hawley-blumenthal-introduce-bill-to-prevent-data-centers-from-increasing-electricity-costs-for-americans/",
+   "source_against_label": "U.S. Chamber of Commerce (analysis of electricity prices and data centers)",
+   "source_against_url": "https://www.uschamber.com/energy/your-electric-bill-is-going-up-but-where-you-live-decides-how-much",
+   "bill_title": "No single bill. Ongoing debate (see CRS overview)"
+  },
+  "outcome": null,
+  "outcome_note": null,
+  "rename_slug": "data-center-grid-costs",
+  "verified": [
+   {
+    "fact": "Hawley release dated February 11, 2026: GRID Act would require new data centers to use power sources separate from the grid, with a 10-year off-ramp for existing ones",
+    "source_url": "https://www.hawley.senate.gov/hawley-blumenthal-introduce-bill-to-prevent-data-centers-from-increasing-electricity-costs-for-americans/",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "U.S. Chamber analysis published May 5, 2026: a greater concentration of data centers does not equate to higher state electricity costs; Virginia, Texas, and North Carolina have rates below the national average",
+    "source_url": "https://www.uschamber.com/energy/your-electric-bill-is-going-up-but-where-you-live-decides-how-much",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "U.S. Chamber statement of July 23, 2026 supports the White House Ratepayer Protection Pledge for data centers",
+    "source_url": "https://www.uschamber.com/technology/artificial-intelligence/u-s-chamber-supports-white-house-ratepayer-protection-pledge-for-data-centers",
+    "how": "fetched and read on 2026-12-02"
+   }
+  ],
+  "unverified": [
+   "The GRID Act's bill number and status were not looked up; the description gives only its introduction date and sponsors from the sponsor's release.",
+   "The old claim that utility costs are being passed on to households in some regions is disputed (the Chamber analysis argues against it), so it was moved out of the description and into the supporters' case.",
+   "'Could send investment and jobs elsewhere' carries over from the current page and is attributed only to unnamed critics; I found no organization statement using that argument against a specific bill."
+  ],
+  "notes": "The old headline asked 'who should pay', which a support/oppose button cannot answer. The Chamber says it agrees operators should cover their own costs; its disagreement is with mandates and with the premise that data centers drive rate increases, and the case against is written that way. The ConsumerAffairs link loads but is a news story; it is replaced by the sponsor's release so both sources are advocates. The slug 'no-data-centers' takes a side and should be renamed. The em dash in bill_title is removed."
+ },
+ {
+  "slug": "nuclear-fuel-licensing-reform",
+  "action": "update",
+  "set": {
+   "headline": "Should Congress streamline licensing for uranium enrichment plants (S. 5249)?",
+   "description": "The MORE American Fuel Act (S. 5249), introduced August 5, 2026 by Sen. Mark Kelly (D-AZ) and Sen. Cynthia Lummis (R-WY), would change how the Nuclear Regulatory Commission licenses uranium enrichment plants. Construction could begin at the applicant's own risk once an application is docketed, with 15 days' notice to state, local, and tribal governments. A licensing hearing would be held when an affected person requests one, in place of a mandatory hearing on every application. The Senate passed the bill by unanimous consent on September 30, 2026, and the House has held it at the desk since October 5, 2026. The House passed a similar bill, H.R. 9612, by 394-3 on November 9, 2026. Neither bill has passed both chambers. Where do you stand?",
+   "case_for": "Sponsors from both parties argue enrichment plants face slower and more duplicative licensing than other nuclear fuel facilities, with no added safety benefit. They say aligning the rules would help rebuild a domestic fuel supply that has depended on imports, including uranium from Russia.",
+   "case_against": "No major organization has campaigned against this bill, and it passed the Senate without objection. Nuclear safety advocates such as the Union of Concerned Scientists opposed an earlier law that sped up NRC licensing, arguing that such changes weaken independent safety oversight.",
+   "source_against_label": "Union of Concerned Scientists (2024 statement on an earlier licensing law)",
+   "source_against_url": "https://www.ucs.org/about/news/advance-act-retreat-nuclear-power-safety",
+   "issue_area": "Energy"
+  },
+  "outcome": null,
+  "outcome_note": null,
+  "rename_slug": null,
+  "verified": [
+   {
+    "fact": "S. 5249 introduced 2026-08-05 by Sen. Kelly; reported by EPW 2026-09-16; passed Senate with an amendment by unanimous consent 2026-09-30; received in the House and held at the desk 2026-10-05",
+    "source_url": "https://www.govinfo.gov/bulkdata/BILLSTATUS/119/s/BILLSTATUS-119s5249.xml",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Engrossed text: pre-license construction allowed after docketing, entirely at the applicant's risk; 15 days' notice to governor, local governments, and tribes; hearing granted on request of a person whose interest may be affected, replacing the single mandatory adjudicatory hearing",
+    "source_url": "https://www.govinfo.gov/content/pkg/BILLS-119s5249es/html/BILLS-119s5249es.htm",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "H.R. 9612 (American Enrichment Deployment Act, Rep. Fry) passed the House 394-3 (Roll no. 316) on 2026-11-09; received in the Senate 2026-11-10",
+    "source_url": "https://www.govinfo.gov/bulkdata/BILLSTATUS/119/hr/BILLSTATUS-119hr9612.xml",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Pillsbury alert dated November 17, 2026 describes H.R. 9612 as the House counterpart and notes the Senate passed S. 5249 in September 2026",
+    "source_url": "https://www.pillsburylaw.com/en/news-and-insights/us-house-nuclear-licensing-fuel-cycle-reforms-lame-duck-session.html",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "UCS statement dated June 17, 2024 on the ADVANCE Act: 'not about making the reactor licensing process more efficient, but about weakening safety and security oversight'",
+    "source_url": "https://www.ucs.org/about/news/advance-act-retreat-nuclear-power-safety",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Kelly release loads and describes the bill",
+    "source_url": "https://www.kelly.senate.gov/newsroom/press-releases/kelly-lummis-introduce-bipartisan-bill-to-modernize-americas-nuclear-fuel-supply/",
+    "how": "fetched and read on 2026-12-02"
+   }
+  ],
+  "unverified": [
+   "A Covington post (globalpolicywatch.com, November 2026) says a Senate permitting bill passed 62-33 on November 19, 2026 and includes these enrichment licensing provisions. I did not confirm that bill's number or status from govinfo, so the description does not mention it. If it becomes law, this page should be closed.",
+   "I searched for any group opposing S. 5249 or H.R. 9612 by name and found none. The case against says so plainly and cites a general position."
+  ],
+  "notes": "New since the fact check: the House passed its own version (H.R. 9612) on November 9, 2026. The decision on S. 5249 now sits with the House, so messages on this page should reach House members; a page keyed to a Senate bill may route to senators, who have already acted. With unanimous Senate passage and a 394-3 House vote, there is little organized opposition. Consider retiring this page instead of keeping a thin 'against' side. issue_area changed from 'environment' to the existing 'Energy'. The old UCS link was a report on advanced reactor designs, not licensing."
+ },
+ {
+  "slug": "pass-the-child-care-for-working-families-act-oz6pan",
+  "action": "update",
+  "set": {
+   "headline": "Should Congress pass the Child Care for Working Families Act (S. 2295)?",
+   "description": "The Child Care for Working Families Act (S. 2295), introduced July 15, 2025 by Sen. Patty Murray (D-WA) with 43 cosponsors, would expand federal child care funding. Families would pay on a sliding scale capped at 7 percent of income. The bill would also fund grants to child care providers, universal preschool, and longer Head Start hours. It appropriates such sums as necessary through fiscal year 2031 and sets no fixed total. The federal government already funds child care through block grants to states, Head Start, and tax credits. The bill is in the Senate Health, Education, Labor, and Pensions Committee. Where do you stand?",
+   "case_for": "Supporters say capping what families pay keeps parents in the workforce and that quality early care benefits children for years. They argue the private market has not produced enough affordable care and that higher pay is needed to keep child care workers in the field.",
+   "case_against": "Opponents such as the Cato Institute argue that subsidies raise demand without lowering the cost of providing care, so prices rise. They say federal funding rules favor licensed centers over relatives and home-based care, and that easing staffing and licensing rules would do more to expand supply.",
+   "source_for_label": "Sen. Patty Murray (sponsor)",
+   "source_for_url": "https://www.murray.senate.gov/murray-scott-colleagues-reintroduce-child-care-for-working-families-act-democrats-advocate-for-affordable-child-care-while-trump-republicans-blow-up-debt-on-billionaire-tax-cuts-and-at/",
+   "source_against_label": "Cato Institute (opposes expanding federal child care subsidies)",
+   "source_against_url": "https://www.cato.org/handbook-affordability/childcare-child-raising",
+   "is_bill_specific": true,
+   "bill_title": "Child Care for Working Families Act"
+  },
+  "outcome": null,
+  "outcome_note": null,
+  "rename_slug": "child-care-for-working-families-act",
+  "verified": [
+   {
+    "fact": "S. 2295 introduced 2025-07-15 by Sen. Murray; 43 cosponsors; referred to Senate HELP; no further action",
+    "source_url": "https://www.govinfo.gov/bulkdata/BILLSTATUS/119/s/BILLSTATUS-119s2295.xml",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Bill text: copayment sliding scale tops out at 7 percent of family income; titles for child care and early learning, provider grants, universal preschool, Head Start extended duration; appropriates 'such sums as may be necessary' for fiscal years 2026 through 2031",
+    "source_url": "https://www.govinfo.gov/content/pkg/BILLS-119s2295is/html/BILLS-119s2295is.htm",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Murray release on reintroduction loads and describes the bill",
+    "source_url": "https://www.murray.senate.gov/murray-scott-colleagues-reintroduce-child-care-for-working-families-act-democrats-advocate-for-affordable-child-care-while-trump-republicans-blow-up-debt-on-billionaire-tax-cuts-and-at/",
+    "how": "fetched and read on 2026-12-02"
+   }
+  ],
+  "unverified": [
+   "The Cato link returns an empty body to automated fetches (the site blocks bots). A web search index lists it as 'Childcare and Child Raising' in Cato's 2026 Handbook on Affordability, with the arguments summarized in the case against. Open it in a browser before applying. It is a general chapter and does not name S. 2295.",
+   "The old claims that child care costs more than rent or in-state tuition and that waitlists are growing were not confirmed on the Child Care Aware page I opened, so both were removed.",
+   "The BILLSTATUS file for S. 2295 was last updated 2025-12-05, so the cosponsor count may be slightly out of date."
+  ],
+  "notes": "The old headline asked whether the federal government should subsidize child care, which it already does. The question is now pegged to the bill stored in the row. The Murray release has a partisan title; the House Education and Workforce Democrats' version at https://democrats-edworkforce.house.gov/media/press-releases/07/15/2025/scott-murray-reintroduce-child-care-for-working-families-act has the same content under a plain title and also loads, if you prefer it. I set is_bill_specific to true; check any auto-generated bill card against the description. The slug begins with 'pass-the', which advocates, and should be renamed. The First Five Years Fund site blocks automated fetches, so I replaced it with the sponsor."
+ },
+ {
+  "slug": "pennsylvania-legalize-recreational-marijuana",
+  "action": "close",
+  "set": {
+   "description": "SB 120 would have legalized, regulated, and taxed marijuana for adults 21 and over in Pennsylvania. It was referred to the Senate Law and Justice Committee on July 10, 2025 and never received a vote. A resolution to discharge it from committee was presented on June 29, 2026 and dropped from the Senate calendar on October 19, 2026. The bill expired when the 2025-26 legislative session ended on November 30, 2026. This question is closed."
+  },
+  "outcome": "died_committee",
+  "outcome_note": "SB 120 never received a vote in the Senate Law and Justice Committee. A resolution to discharge it was dropped from the Senate calendar on October 19, 2026, and the bill expired when the 2025-26 legislative session ended on November 30, 2026.",
+  "rename_slug": null,
+  "verified": [
+   {
+    "fact": "SB 120 history: referred to Law and Justice July 10, 2025; discharge resolution presented June 29, 2026; discharge resolution dropped from calendar October 19, 2026; prime sponsor Sen. Dan Laughlin (R); listed under the 2025-2026 Regular Session; no votes",
+    "source_url": "https://www.palegis.us/legislation/bills/2025/sb120",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "The General Assembly site now lists 2027-2028 Senate session days starting January 5, 2027; the last 2026 Senate session day was November 17",
+    "source_url": "https://www.palegis.us/senate/session?days",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "The House page likewise lists 2027-2028 session days",
+    "source_url": "https://www.palegis.us/house/session?days",
+    "how": "fetched and read on 2026-12-02"
+   }
+  ],
+  "unverified": [
+   "The site does not print a sine die statement for the 2025-26 session. November 30, 2026 is the constitutional end of the session (legislators' terms begin December 1 after the election, and unfinished bills do not carry over). The legislature's own pages confirm the 2025-2026 session is over and a 2027-2028 session is scheduled.",
+   "The fact check says Democrats won the state Senate on November 3, 2026 and Gov. Shapiro was re-elected. I did not re-verify either and neither is in the text."
+  ],
+  "notes": "The fact check described the discharge effort as 'not acted on'; the bill history shows it was dropped from the calendar on October 19, 2026. Open a new page when a 2027-28 legalization bill is filed, and use an issue area other than 'Crime and Law Enforcement' for it."
+ },
+ {
+  "slug": "pfas-forever-chemical-phaseout",
+  "action": "update",
+  "set": {
+   "source_against_label": "American Chemistry Council (2021 statement on an earlier PFAS bill)"
+  },
+  "outcome": null,
+  "outcome_note": null,
+  "rename_slug": null,
+  "verified": [
+   {
+    "fact": "S. 4153 introduced 2026-03-19 by Sen. Durbin; referred to EPW; no further action",
+    "source_url": "https://www.govinfo.gov/bulkdata/BILLSTATUS/119/s/BILLSTATUS-119s4153.xml",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "The American Chemistry Council link is a 2021 release about the PFAS Action Act",
+    "source_url": "https://www.americanchemistry.com/chemistry-in-america-industry-innovation-impact/news-trends/press-release/2021/pfas-action-act-takes-a-misguided-approach-to-chemical-regulation",
+    "how": "fetched and read on 2026-12-02"
+   }
+  ],
+  "unverified": [
+   "The EWG link returns 403 to automated fetches (bot block); not re-read.",
+   "I did not search for an industry statement on S. 4153 itself."
+  ],
+  "notes": "Fact check verdict was ok. Only the label changes so readers know the cited statement is about a different, older bill."
+ },
+ {
+  "slug": "phase-out-subminimum-wage-disabilities",
+  "action": "update",
+  "set": {
+   "source_for_label": "Association of University Centers on Disabilities (AUCD)",
+   "source_for_url": "https://www.aucd.org/news/statement-tciea"
+  },
+  "outcome": null,
+  "outcome_note": null,
+  "rename_slug": null,
+  "verified": [
+   {
+    "fact": "S. 2438 introduced 2025-07-24 by Sen. Van Hollen; 7 cosponsors; referred to Senate HELP; no further action",
+    "source_url": "https://www.govinfo.gov/bulkdata/BILLSTATUS/119/s/BILLSTATUS-119s2438.xml",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "AUCD statement dated July 25, 2025 applauds the reintroduction of the Transformation to Competitive Integrated Employment Act",
+    "source_url": "https://www.aucd.org/news/statement-tciea",
+    "how": "fetched and read on 2026-12-02"
+   }
+  ],
+  "unverified": [
+   "I could not find a current ACCSES page about Section 14(c) or this bill. Its public policy page (https://accses.org/public-policy/) loads but does not mention 14(c); a 2009 position paper PDF exists. The 'against' link is left as the ACCSES home page."
+  ],
+  "notes": "Fact check verdict was ok. Both sources were bare home pages. The 'for' side now has a page about this bill. The 'against' side still points to a home page and needs a specific ACCSES statement from the owner, or a different opponent."
+ },
+ {
+  "slug": "police-accountability-floyd-act",
+  "action": "update",
+  "set": {
+   "source_against_label": "Fraternal Order of Police (2021 statement on an earlier version)",
+   "source_against_url": "https://fop.net/2021/03/national-fop-president-statement-on-the-george-floyd-justice-in-policing-act/"
+  },
+  "outcome": null,
+  "outcome_note": null,
+  "rename_slug": null,
+  "verified": [
+   {
+    "fact": "H.R. 5361 introduced 2025-09-15 by Rep. Ivey; 136 cosponsors; referred to Judiciary and other committees; no further action",
+    "source_url": "https://www.govinfo.gov/bulkdata/BILLSTATUS/119/hr/BILLSTATUS-119hr5361.xml",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "FOP national president statement (March 2021): 'ending the doctrine of qualified immunity, which we strongly oppose', while saying other provisions could have a positive impact",
+    "source_url": "https://fop.net/2021/03/national-fop-president-statement-on-the-george-floyd-justice-in-policing-act/",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "National Police Association link is the organization's home page; a search-listed NPA article on this bill now redirects to that home page",
+    "source_url": "https://nationalpolice.org/",
+    "how": "fetched and read on 2026-12-02"
+   }
+  ],
+  "unverified": [
+   "I found no police organization statement on the 2025 bill (H.R. 5361) itself."
+  ],
+  "notes": "Fact check verdict was ok. The 'against' source was a bare home page and is replaced with a statement about this legislation (an earlier Congress's version), labeled with its year. The case against already centers on qualified immunity, which matches the FOP statement."
+ }
+]

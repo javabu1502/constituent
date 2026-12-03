@@ -14,8 +14,20 @@ import { CopyLinkButton } from '@/components/campaign/CopyLinkButton';
 import { CampaignClosedNotice } from '@/components/campaign/CampaignClosedNotice';
 import { fetchBillCard } from '@/lib/congress-api';
 import { isCampaignClosed } from '@/lib/campaign-close';
+import { participateCopy } from '@/lib/copy/participate';
 import { countCampaignParticipants } from '@/lib/campaign-counts';
 import type { Campaign } from '@/lib/types';
+import { JsonLd } from '@/components/seo/JsonLd';
+import {
+  billFacts,
+  buildIssueBreadcrumbs,
+  buildIssueDescription,
+  buildIssueJsonLd,
+  buildIssueTitle,
+  canonicalIssueUrl,
+  formatReviewedDate,
+  issueRobots,
+} from '@/lib/weigh-in-seo';
 
 // Counts below this stay hidden on the public page (the progress bar's first milestone).
 const SOCIAL_PROOF_MIN = 10;
@@ -33,7 +45,9 @@ export async function generateMetadata({ params, searchParams }: PageProps): Pro
   const admin = createAdminClient();
   const { data: campaign } = await admin
     .from('campaigns')
-    .select('headline, description, visibility, status')
+    .select(
+      'slug, headline, description, visibility, status, is_official, language, outcome, outcome_note, is_bill_specific, bill_congress, bill_type, bill_number, bill_level, bill_state, bill_ref, bill_title, bill_url'
+    )
     .eq('slug', slug)
     .eq('approval_status', 'approved')
     .single();
@@ -50,6 +64,35 @@ export async function generateMetadata({ params, searchParams }: PageProps): Pro
   const imageUrl = pos
     ? `https://www.mydemocracy.app/campaign/${slug}/stance/${pos}`
     : `https://www.mydemocracy.app/campaign/${slug}/opengraph-image`;
+
+  // An official weigh-in is a public record of a question, so it gets a
+  // title with the bill in it, a description cut at a sentence, and stays
+  // indexed after it is decided. Every other campaign is unchanged below.
+  if (campaign.is_official) {
+    const title = buildIssueTitle(campaign);
+    const description = buildIssueDescription(campaign);
+    const url = canonicalIssueUrl(slug);
+    return {
+      title,
+      description,
+      alternates: { canonical: url },
+      robots: issueRobots(campaign),
+      openGraph: {
+        type: 'article',
+        url,
+        siteName: 'My Democracy',
+        title: title.replace(/ \| My Democracy$/, ''),
+        description,
+        ...(pos ? { images: [{ url: imageUrl, width: 1200, height: 630 }] } : {}),
+      },
+      twitter: {
+        card: 'summary_large_image',
+        title: title.replace(/ \| My Democracy$/, ''),
+        description,
+        images: [imageUrl],
+      },
+    };
+  }
 
   return {
     title: `${campaign.headline} | My Democracy`,
@@ -137,14 +180,16 @@ export default async function CampaignPage({ params }: PageProps) {
   // not render, and the page says what happened and where to go instead.
   const closed = isCampaignClosed(campaign.status);
   let closedOutcome: string | null = null;
+  let closedOutcomeNote: string | null = null;
   let onwardCampaigns: { slug: string; headline: string }[] = [];
   if (closed) {
     const { data: ownerRow } = await admin
       .from('campaigns')
-      .select('creator_id, org_user_id, outcome')
+      .select('creator_id, org_user_id, outcome, outcome_note')
       .eq('id', campaign.id)
       .single();
     closedOutcome = (ownerRow?.outcome as string | null) ?? null;
+    closedOutcomeNote = (ownerRow?.outcome_note as string | null) ?? null;
     // Other live campaigns from the same organization, which is not the same
     // question as other campaigns by the same person once a team has four.
     const ownerOrgId = ownerRow?.org_user_id ?? ownerRow?.creator_id;
@@ -170,6 +215,14 @@ export default async function CampaignPage({ params }: PageProps) {
   // Bill detail appears ONLY for campaigns explicitly flagged as an action on
   // a specific bill. Everything else stays a neutral issue with no bill.
   const billSpecific = !!(campaign.is_bill_specific && campaign.bill_congress && campaign.bill_type && campaign.bill_number);
+  // Read before the identifiers below are cleared: the closed notice needs
+  // them to tell a ballot question from a bill.
+  const closedBill = {
+    ref: campaign.bill_ref ?? null,
+    level: campaign.bill_level ?? null,
+    // Many policy questions carry a dormant Congress number and no bill.
+    congress: billSpecific ? campaign.bill_congress ?? null : null,
+  };
   const billCard = billSpecific
     ? await fetchBillCard(campaign.bill_congress!, campaign.bill_type!, campaign.bill_number!)
     : null;
@@ -187,8 +240,49 @@ export default async function CampaignPage({ params }: PageProps) {
     }
   }
 
+  // Official weigh-ins only: the dates for the facts line and the structured
+  // data, and up to four other open questions on the same subject.
+  const official = !!campaign.is_official;
+  let updatedAt: string | null = null;
+  let related: { slug: string; headline: string }[] = [];
+  if (official) {
+    const { data: extra } = await admin
+      .from('campaigns')
+      .select('updated_at')
+      .eq('id', campaign.id)
+      .single();
+    updatedAt = (extra?.updated_at as string | null) ?? null;
+    if (campaign.issue_area) {
+      const { data: rel } = await admin
+        .from('campaigns')
+        .select('slug, headline')
+        .eq('issue_area', campaign.issue_area)
+        .eq('status', 'active')
+        .eq('approval_status', 'approved')
+        .eq('visibility', 'public')
+        .eq('campaign_type', 'advocacy')
+        .eq('is_official', true)
+        .neq('id', campaign.id)
+        .order('created_at', { ascending: false })
+        .limit(4);
+      related = (rel ?? []) as { slug: string; headline: string }[];
+    }
+  }
+  const seoRow = official
+    ? { ...campaign, updated_at: updatedAt, outcome: closedOutcome, outcome_note: closedOutcomeNote }
+    : null;
+  const facts = seoRow ? billFacts(seoRow) : null;
+  const reviewed = official ? formatReviewedDate(updatedAt, campaign.language) : null;
+  const es = campaign.language === 'es';
+
   return (
     <div className="max-w-2xl mx-auto px-4 py-8">
+      {seoRow && (
+        <>
+          <JsonLd data={buildIssueJsonLd(seoRow)} />
+          <JsonLd data={buildIssueBreadcrumbs(seoRow)} />
+        </>
+      )}
       {/* Organization branding banner */}
       {branded && (
         <div
@@ -251,6 +345,26 @@ export default async function CampaignPage({ params }: PageProps) {
           {campaign.description}
         </p>
 
+        {/* What this is about and when it was last looked at. */}
+        {official && (facts || reviewed) && (
+          <p className="mt-3 text-xs text-gray-500 dark:text-gray-400">
+            {facts && (
+              <>
+                {es ? 'Proyecto' : facts.ballotMeasure ? 'Measure' : 'Bill'}:{' '}
+                {facts.url ? (
+                  <a href={facts.url} target="_blank" rel="noopener noreferrer" className="hover:underline">
+                    {facts.identifier}
+                  </a>
+                ) : (
+                  facts.identifier
+                )}
+              </>
+            )}
+            {facts && reviewed && ' · '}
+            {reviewed && `${es ? 'Última revisión' : 'Last reviewed'}: ${reviewed}`}
+          </p>
+        )}
+
         {/* The ask, where the person being asked can read it. It already
             shapes every letter; stating it plainly means nobody has to infer
             what they are agreeing to do. */}
@@ -279,7 +393,11 @@ export default async function CampaignPage({ params }: PageProps) {
         {/* Where do you stand? — both sides, visually equal, neither emphasized */}
         {campaign.is_official && campaign.case_for && campaign.case_against && (
           <div className="mt-6">
-            <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-3">{campaign.language === 'es' ? 'Opine' : 'Weigh in'}</h2>
+            <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-3">
+              {closed
+                ? participateCopy(campaign.language).closedBothSides
+                : campaign.language === 'es' ? 'Opine' : 'Weigh in'}
+            </h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="p-4 bg-surface dark:bg-gray-800 rounded-xl border border-rule dark:border-gray-700 flex flex-col">
                 <p className="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-2">{campaign.language === 'es' ? 'Argumentos a favor' : 'The case for'}</p>
@@ -311,7 +429,7 @@ export default async function CampaignPage({ params }: PageProps) {
               </div>
             </div>
             <p className="text-xs text-gray-400 dark:text-gray-500 mt-2">
-              My Democracy does not take a side. You choose your position below, and your message carries it.
+              My Democracy does not take a side.{closed ? '' : ' You choose your position below, and your message carries it.'}{' '}
               Sources represent one organization on each side; they don&rsquo;t reflect My Democracy&rsquo;s position.
             </p>
           </div>
@@ -333,7 +451,7 @@ export default async function CampaignPage({ params }: PageProps) {
               >
                 {billCard.ref}: {billCard.title}
               </a>
-              {billCard.summary && (
+              {billCard.summary && billCard.summarySource === 'crs' && (
                 <div className="mt-3">
                   <p className="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1">What it does</p>
                   <p className="text-sm text-gray-700 dark:text-gray-300 leading-relaxed">{billCard.summary}</p>
@@ -369,7 +487,7 @@ export default async function CampaignPage({ params }: PageProps) {
               href={campaign.bill_url}
               target="_blank"
               rel="noopener noreferrer"
-              className="mt-4 inline-flex items-center gap-2 text-sm text-purple-700 dark:text-purple-300 hover:underline"
+              className="mt-4 block text-sm text-purple-700 dark:text-purple-300 hover:underline"
             >
               The bill:<span className="font-medium">{campaign.bill_title || 'View bill'}</span>
             </a>
@@ -436,6 +554,11 @@ export default async function CampaignPage({ params }: PageProps) {
           language={campaign.language}
           isStory={isStory}
           outcome={closedOutcome}
+          outcomeNote={closedOutcomeNote}
+          isOfficial={!!campaign.is_official}
+          billRef={closedBill.ref}
+          billLevel={closedBill.level}
+          billCongress={closedBill.congress}
           orgName={campaign.org_name ?? null}
           otherCampaigns={onwardCampaigns}
         />
@@ -500,6 +623,23 @@ export default async function CampaignPage({ params }: PageProps) {
         )}
       </div>
       </>
+      )}
+
+      {related.length > 0 && (
+        <nav aria-label={es ? 'Temas relacionados' : 'Related issues'} className="mt-8">
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-2">
+            {es ? 'Temas relacionados' : 'Related issues'}
+          </h2>
+          <ul className="space-y-1.5">
+            {related.map((r) => (
+              <li key={r.slug}>
+                <Link href={`/campaign/${r.slug}`} className="text-sm text-purple-700 dark:text-purple-300 hover:underline">
+                  {r.headline}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
       )}
     </div>
   );

@@ -1,4 +1,5 @@
 import { nationalContactAccess } from '@/lib/contact-access';
+import { listOpenIssues } from '@/lib/open-issues';
 
 /**
  * /llms.txt — what this site is, for the answer engines.
@@ -13,6 +14,15 @@ export const revalidate = 86400;
 
 export async function GET(): Promise<Response> {
   const n = nationalContactAccess();
+
+  // The same list /issues shows. A build without database access leaves it out.
+  let issues: { slug: string; headline: string }[] = [];
+  try {
+    issues = await listOpenIssues();
+  } catch {
+    issues = [];
+  }
+  const issueLines = issues.map((i) => `- [${i.headline}](https://www.mydemocracy.app/campaign/${i.slug})`).join('\n');
 
   const body = `# My Democracy
 
@@ -49,7 +59,14 @@ Not being on the official system is a vendor or technology decision inside an of
 - Write to your officials: https://www.mydemocracy.app/contact
 - Guides: https://www.mydemocracy.app/guides
 - State pages: https://www.mydemocracy.app/states
-- Campaigns: https://www.mydemocracy.app/campaigns
+- Open issues: https://www.mydemocracy.app/issues
+- Sitemap: https://www.mydemocracy.app/sitemap.xml
+
+## Open issues
+
+Each page states the question, a neutral description, the case for and the case against with one cited source each, and links the bill when there is one. My Democracy does not take a side.
+
+${issueLines}
 
 ## Citing this
 

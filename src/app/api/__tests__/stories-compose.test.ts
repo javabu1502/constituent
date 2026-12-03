@@ -19,7 +19,7 @@ vi.mock('@/lib/usage-quota', () => ({
 const mockCampaign = vi.fn(async () => ({ data: { language: 'en', org_name: 'Children\'s Cabinet', headline: 'Child care stories' } as { language: string; org_name: string | null; headline: string } | null }));
 vi.mock('@/lib/supabase', () => ({
   createAdminClient: vi.fn(() => ({
-    from: vi.fn(() => ({ select: () => ({ eq: () => ({ single: mockCampaign }) }) })),
+    from: vi.fn(() => ({ select: () => ({ eq: () => ({ single: mockCampaign }), in: () => ({ single: mockCampaign }) }) })),
   })),
 }));
 

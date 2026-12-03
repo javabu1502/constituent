@@ -1,0 +1,866 @@
+[
+ {
+  "slug": "app-store-age-verification",
+  "action": "update",
+  "set": {
+   "description": "The App Store Accountability Act (S. 1586) would require app stores to verify each user's age category and to get a parent's consent before a minor downloads or buys an app. The Senate bill has been in the Commerce Committee since May 1, 2025. The House Energy and Commerce Committee approved the companion bill, H.R. 3149, by a 26-23 vote on March 5, 2026. Neither chamber has held a floor vote. Supporters cite child safety; opponents cite privacy and practicality. Where do you land?",
+   "source_for_label": "Sen. Mike Lee (sponsor)",
+   "source_for_url": "https://www.lee.senate.gov/2025/5/lee-introduces-bill-to-protect-children-online-hold-app-stores-accountable"
+  },
+  "outcome": null,
+  "outcome_note": null,
+  "rename_slug": null,
+  "verified": [
+   {
+    "fact": "S. 1586 referred to Senate Commerce 2025-05-01, no later action, 0 cosponsors",
+    "source_url": "https://www.govinfo.gov/bulkdata/BILLSTATUS/119/s/BILLSTATUS-119s1586.xml",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "H.R. 3149 reported by House Energy and Commerce 26-23 on 2026-03-05",
+    "source_url": "https://republicans-energycommerce.house.gov/posts/full-committee-markup-recap-e-and-c-advances-eight-bills-to-the-full-house-of-representatives",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Bill defines age categories and is titled to ensure parental consent; has FTC and state enforcement and preemption sections",
+    "source_url": "https://www.govinfo.gov/content/pkg/BILLS-119s1586is/html/BILLS-119s1586is.htm",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Lee press release (2025-05-01) states the case for the bill and lists supporting groups",
+    "source_url": "https://www.lee.senate.gov/2025/5/lee-introduces-bill-to-protect-children-online-hold-app-stores-accountable",
+    "how": "fetched and read on 2026-12-02"
+   }
+  ],
+  "unverified": [
+   "govinfo's H.R. 3149 status record stops at the December 2025 subcommittee vote. The 26-23 full committee vote comes from the committee's own recap page.",
+   "I did not re-read section 3 line by line for the exact consent trigger (download, purchase, in-app purchase). The earlier fact check did, and the bill's definitions and long title are consistent with it."
+  ],
+  "notes": "The old supporter link (commonsensemedia.org/kids-action) now redirects to the Common Sense corporate homepage, and I found no Common Sense endorsement of this bill. Replaced with the sponsor's release. The opposing link is EFF's age verification issue page, which is about the issue and not this bill."
+ },
+ {
+  "slug": "assault-weapons-ban",
+  "action": "update",
+  "set": {
+   "headline": "Should Congress Ban Semiautomatic Assault Weapons and Large-Capacity Magazines?",
+   "description": "The Assault Weapons Ban of 2025 (H.R. 3115) would make it a federal crime to import, manufacture, sell, transfer, or possess a semiautomatic assault weapon or a large-capacity magazine. People who lawfully own them when the law takes effect could keep them, and a private sale of one of those firearms would need a background check through a licensed dealer. The bill has 196 cosponsors and has been in the House Judiciary Committee since April 30, 2025. Supporters cite mass-shooting prevention; opponents cite Second Amendment rights. Where do you land?",
+   "source_against_url": "https://www.nraila.org/get-the-facts/assault-weapons-large-magazines/"
+  },
+  "outcome": null,
+  "outcome_note": null,
+  "rename_slug": null,
+  "verified": [
+   {
+    "fact": "CRS summary: crime to import, sell, manufacture, transfer, or possess; grandfathered weapons may be kept; dealer background check on private sales; 196 cosponsors; referred to Judiciary 2025-04-30",
+    "source_url": "https://www.govinfo.gov/bulkdata/BILLSTATUS/119/hr/BILLSTATUS-119hr3115.xml",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "NRA-ILA page loads and argues against bans on these firearms and magazines",
+    "source_url": "https://www.nraila.org/get-the-facts/assault-weapons-large-magazines/",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Giffords page loads (HTTP 200)",
+    "source_url": "https://giffords.org/lawcenter/gun-laws/policy-areas/hardware-ammunition/assault-weapons/",
+    "how": "status check 2026-12-02"
+   }
+  ],
+  "unverified": [],
+  "notes": "The old NRA-ILA link returned 404. The old headline and description said the bill bans sales only. It also bans manufacture, transfer, and possession of non-grandfathered weapons."
+ },
+ {
+  "slug": "ban-congressional-stock-trading-8h4n6c",
+  "action": "update",
+  "set": {
+   "headline": "Should Congress Ban Its Members From Trading Individual Stocks?",
+   "description": "Members of Congress may buy and sell individual stocks as long as they report the trades. Several bills would restrict that. The House passed the Stop Insider Trading Act (H.R. 7008) 232-198 on July 22, 2026. It bars members, their spouses, and dependent children from buying stocks and requires public notice 7 to 14 days before a sale. The House-passed text also includes a voter photo ID requirement. On September 30, 2026, the Senate voted 53-47 to take the bill up, short of the 60 votes needed. Broader bans, including H.R. 5106 and S. 1498, have not had a floor vote. Where do you stand?",
+   "case_for": "Supporters of a ban say lawmakers get information before the public and write the laws that move markets, that even lawful trades damage public trust, and that members can still invest through diversified funds.",
+   "case_against": "Opponents argue that evidence of widespread insider trading in Congress is thin, that a ban limited to stocks would miss other conflicts of interest, and that Congress should enforce the disclosure law it already has before adding new restrictions on members and their families.",
+   "source_against_label": "Jennifer Schulp, Cato Institute, in Reason (opposes a ban)",
+   "source_against_url": "https://reason.com/2022/02/22/banning-lawmakers-from-trading-stocks-wont-fix-congress/",
+   "bill_number": 7008,
+   "bill_title": "Stop Insider Trading Act, H.R. 7008",
+   "bill_url": "https://www.congress.gov/bill/119th-congress/house-bill/7008"
+  },
+  "outcome": null,
+  "outcome_note": null,
+  "rename_slug": "congressional-stock-trading-ban",
+  "verified": [
+   {
+    "fact": "H.R. 7008 passed House 232-198 (Roll 280) 2026-07-22; Senate cloture on motion to proceed not invoked 53-47 (Vote 253) 2026-09-30; CRS summary: no purchases by members, spouses, dependent children; 7 to 14 day notice before sales",
+    "source_url": "https://www.govinfo.gov/bulkdata/BILLSTATUS/119/hr/BILLSTATUS-119hr7008.xml",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "House-passed text has Sec. 3, Requiring Voters to Provide Photo Identification",
+    "source_url": "https://www.govinfo.gov/content/pkg/BILLS-119hr7008eh/html/BILLS-119hr7008eh.htm",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "S. 1498 on Senate calendar since 2025-12-10 with no floor vote",
+    "source_url": "https://www.govinfo.gov/bulkdata/BILLSTATUS/119/s/BILLSTATUS-119s1498.xml",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "H.R. 5106 referred 2025-09-03, 145 cosponsors, no action",
+    "source_url": "https://www.govinfo.gov/bulkdata/BILLSTATUS/119/hr/BILLSTATUS-119hr5106.xml",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "CLC piece (2025-11-18) argues for a ban and backs H.R. 5106; cites no poll",
+    "source_url": "https://campaignlegal.org/update/solving-the-congressional-stock-trading-problem",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Schulp commentary argues a ban would not fix the problem: thin evidence of insider trading, stock-only focus incomplete",
+    "source_url": "https://reason.com/2022/02/22/banning-lawmakers-from-trading-stocks-wont-fix-congress/",
+    "how": "fetched and read on 2026-12-02"
+   }
+  ],
+  "unverified": [
+   "The old description's claim that bipartisan majorities of voters back a ban had no source on the page and none in the CLC link. I removed it and did not look for a poll.",
+   "The same Schulp commentary is on cato.org (https://www.cato.org/commentary/banning-lawmakers-trading-stocks-wont-fix-congress) but cato.org blocks scripted fetches, so I linked the Reason copy I could read. It is from 2022."
+  ],
+  "notes": "Polarity fix: the old headline asked whether members should be ALLOWED to trade while the case-for argued for a BAN. Under the new headline, support means support for a ban, which matches the existing case-for column. Existing support and oppose counts were collected under the ambiguous headline and may mix both meanings. The old opposing link was the cei.org homepage. Bill fields were pegged to H.R. 4890, which has had no action; I moved them to H.R. 7008, the only bill with floor votes. is_bill_specific stays false because H.R. 7008 also carries voter ID language and is narrower than a full ban, so support for a ban is not the same as support for that bill. Slug rename is optional: the current slug reads as an instruction."
+ },
+ {
+  "slug": "build-america-250-surface-transportation",
+  "action": "update",
+  "set": {
+   "description": "The federal highway, transit, and rail programs authorized by the 2021 infrastructure law were set to expire September 30, 2026. A stopgap law signed September 2, 2026 (Public Law 119-103) extended them to December 11, 2026. The House's five-year replacement, the BUILD America 250 Act (H.R. 8870), was approved by the Transportation and Infrastructure Committee 62-2 on May 22, 2026. Committee leaders describe it as a $580 billion bill, and about $474 billion of that is guaranteed funding. The House has not held a floor vote on it, and the Senate has not released its own bill. Supporters and critics disagree over its balance between highways and transit, rail, and clean-transportation programs. Where do you stand?",
+   "case_against": "Transportation-reform advocates argue the bill repeats the 2021 law's mistakes. They say it favors highway expansion while cutting guaranteed funding for transit and passenger rail, and that it leaves the Highway Trust Fund dependent on general-fund transfers. They want Congress to prioritize repair, safety, and emissions before locking in five more years."
+  },
+  "outcome": null,
+  "outcome_note": null,
+  "rename_slug": null,
+  "verified": [
+   {
+    "fact": "H.R. 8870 ordered reported 62-2 on 2026-05-22; no committee report or floor action recorded",
+    "source_url": "https://www.govinfo.gov/bulkdata/BILLSTATUS/119/hr/BILLSTATUS-119hr8870.xml",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "P.L. 119-103 signed 2026-09-02; continuing appropriations through December 11, 2026; Division C is the Surface Transportation Extension Act of 2026",
+    "source_url": "https://www.govinfo.gov/content/pkg/PLAW-119publ103/html/PLAW-119publ103.htm",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Chamber letter: 400+ chambers, $474.4 billion in guaranteed funding",
+    "source_url": "https://www.uschamber.com/infrastructure/coalition-in-support-of-the-build-america-250-act",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "T4America: described as $580 billion, $474 billion guaranteed, versus $539 billion in the 2021 law; cuts fall on transit and passenger rail",
+    "source_url": "https://t4america.org/2026/05/22/ten-things-to-know-about-the-build-acts-failure-to-produce-better-outcomes/",
+    "how": "fetched and read on 2026-12-02"
+   }
+  ],
+  "unverified": [
+   "That the Senate has released no bill text, and that another short extension is expected, rest on news and law firm summaries found by search (latest dated 2026-12-01), not on a primary source. The description says only what has happened.",
+   "I did not read the exact end date inside Division C of P.L. 119-103. APTA, ARTBA and CRS summaries found by search all give December 11, 2026.",
+   "The gas tax unchanged since 1993 line was in the old case-against. I removed it because I did not re-verify it in the T4America piece."
+  ],
+  "notes": "Revisit after December 11. If Congress passes another extension, add one sentence with the new date. H.R. 8870 dies January 3, 2027 if not enacted."
+ },
+ {
+  "slug": "build-energy-projects-faster-ep6m4z",
+  "action": "update",
+  "set": {
+   "headline": "Should the Permitting Overhaul Passed by Congress Become Law?",
+   "description": "Congress has passed the Bipartisan American Affordability and Jobs Act (H.R. 2347), a broad overhaul of federal permitting for energy and infrastructure projects. The Senate passed it 62-33 on November 19, 2026, and the House agreed 249-176 on December 1, 2026, which sends the bill to the President. The bill narrows which federal actions need environmental review, sets a 150-day deadline to sue over a project's review, shortens Clean Water Act and Endangered Species Act timelines, and expands federal authority to permit interstate power lines. Supporters say it will speed construction and lower costs; critics say it weakens environmental and community review. Where do you stand?",
+   "case_for": "Business groups led by the U.S. Chamber of Commerce say permitting delays have kept energy, water, broadband, and manufacturing projects stalled, and that faster reviews are needed to build the grid and other infrastructure the country needs.",
+   "case_against": "Environmental groups including NRDC say the bill undermines core environmental protections and rewards oil, gas, and data center developers. They argue it would speed fossil fuel projects while the administration continues to block wind and solar.",
+   "source_for_label": "U.S. Chamber of Commerce (supports)",
+   "source_for_url": "https://www.uschamber.com/energy/u-s-chamber-senate-vote-on-permitting-bill-marks-turning-point-for-American-energy-and-infrastructure",
+   "source_against_label": "NRDC (opposes)",
+   "source_against_url": "https://www.nrdc.org/press-releases/nrdc-senate-permitting-bill-remains-unacceptable",
+   "bill_number": 2347,
+   "bill_title": "Bipartisan American Affordability and Jobs Act of 2026, H.R. 2347",
+   "bill_url": "https://www.congress.gov/bill/119th-congress/house-bill/2347"
+  },
+  "outcome": null,
+  "outcome_note": null,
+  "rename_slug": null,
+  "verified": [
+   {
+    "fact": "H.R. 2347: passed Senate with an amendment 62-33 (Vote 270) 2026-11-19; House agreed to the Senate amendment 249-176 (Roll 332) 2026-12-01. Record updated 2026-12-02T21:06Z shows no presentment, signature, or public law number",
+    "source_url": "https://www.govinfo.gov/bulkdata/BILLSTATUS/119/hr/BILLSTATUS-119hr2347.xml",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "CRS summary of the Senate-passed text: narrows NEPA triggers, limits Clean Water Act permit obligations, shortens ESA timelines, expands FERC transmission permitting",
+    "source_url": "https://www.govinfo.gov/bulkdata/BILLSTATUS/119/hr/BILLSTATUS-119hr2347.xml",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Text bars claims not filed within 150 days and limits remedies to remand",
+    "source_url": "https://www.govinfo.gov/content/pkg/BILLS-119hr2347eas/html/BILLS-119hr2347eas.htm",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Chamber statement (2026-11-19) supports the bill and urges the House to send it to the President",
+    "source_url": "https://www.uschamber.com/energy/u-s-chamber-senate-vote-on-permitting-bill-marks-turning-point-for-American-energy-and-infrastructure",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "NRDC release (2026-11-19) opposes the bill; quotes on core protections, oil and gas and data center developers, wind and solar",
+    "source_url": "https://www.nrdc.org/press-releases/nrdc-senate-permitting-bill-remains-unacceptable",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "SPEED Act H.R. 4776 passed House 221-196 on 2025-12-18 and has had no Senate action",
+    "source_url": "https://www.govinfo.gov/bulkdata/BILLSTATUS/119/hr/BILLSTATUS-119hr4776.xml",
+    "how": "fetched and read on 2026-12-02"
+   }
+  ],
+  "unverified": [
+   "Whether the President has signed H.R. 2347. The govinfo record as of 2026-12-02 shows no signature, and news reports from December 1 (CBS, CNBC, The Hill, PBS, found by search) say he supports it but give no signing date. Per rule 2 the page stays open and the text is true whether or not he signs.",
+   "The Chamber statement cites the Senate bill number S. 5653. The same text passed as an amendment to H.R. 2347; I did not open S. 5653 separately."
+  ],
+  "notes": "NOT closed, per rule 2. Close as outcome 'passed' as soon as a public law number appears on the govinfo record for H.R. 2347. Suggested outcome_note at that point: 'Congress passed the Bipartisan American Affordability and Jobs Act (H.R. 2347): Senate 62-33 on November 19, 2026 and House 249-176 on December 1, 2026. The President signed it on [date] as Public Law 119-[n].' Until then, messages from this page go to members of Congress, who have already voted, so the page is of limited use. The decision now belongs to the President. The old page was pegged to the SPEED Act (H.R. 4776) and both old sources were about that bill; the bill fields and both sources now point to H.R. 2347. is_bill_specific left false to match the existing row. H.R. 2347 also carries an unrelated tax provision (its original subject, damages in sexual abuse cases), which the description leaves out. The old claim that projects can take a decade was unsourced and is removed. The old Sierra Club link redirect-looped under a scripted fetch."
+ },
+ {
+  "slug": "clarity-act-crypto-market-structure",
+  "action": "update",
+  "set": {
+   "headline": "Should the Senate Pass the CLARITY Act, the Crypto Market Structure Bill?",
+   "description": "The Digital Asset Market Clarity Act (H.R. 3633) would set federal rules for digital assets, largely splitting oversight between the SEC and the CFTC and defining when a token is a commodity versus a security. The House passed it 294-134 on July 17, 2025. The House version also bars the Federal Reserve from issuing a central bank digital currency. The Senate Banking Committee reported a rewritten version on June 1, 2026. On September 15, 2026, the Senate voted 49-50 on a motion to begin debate, short of the 60 votes needed, and it has not voted on the bill since. Supporters say clear rules keep the industry in the U.S. and protect consumers better than case-by-case enforcement; opponents say the bill weakens investor protections and leaves gaps for fraud and conflicts of interest. Where do you stand?",
+   "source_for_label": "The Digital Chamber (crypto industry, supports)",
+   "source_for_url": "https://digitalchamber.org/clarity-act/"
+  },
+  "outcome": null,
+  "outcome_note": null,
+  "rename_slug": null,
+  "verified": [
+   {
+    "fact": "Passed House 294-134 (Roll 199) 2025-07-17; reported by Senate Banking with a substitute 2026-06-01; cloture on the motion to proceed not invoked 49-50 (Vote 234) 2026-09-15; no later action",
+    "source_url": "https://www.govinfo.gov/bulkdata/BILLSTATUS/119/hr/BILLSTATUS-119hr3633.xml",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Senate-reported text strikes the House's Title VI central bank digital currency sections (shown as deleted)",
+    "source_url": "https://www.govinfo.gov/content/pkg/BILLS-119hr3633rs/html/BILLS-119hr3633rs.htm",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Digital Chamber page supports H.R. 3633 and reports the September 15 vote",
+    "source_url": "https://digitalchamber.org/clarity-act/",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "NCL page loads (HTTP 200)",
+    "source_url": "https://nclnet.org/clarity-act-fails-to-protect-consumers-from-fraud-conflicts-of-interest-and-financial-instability-say-public-interest-groups/",
+    "how": "status check 2026-12-02"
+   }
+  ],
+  "unverified": [
+   "I did not re-read the NCL coalition statement in full; I kept the existing case-against wording, which the earlier fact check judged accurate."
+  ],
+  "notes": "Headline was open-ended (Who should regulate crypto...). Support now means support for Senate passage. The pro source was Yahoo Finance coverage; it now links to the organization's own page. A motion to reconsider the cloture vote is pending, so the bill is not dead, but it dies January 3, 2027 if the Senate does not act. Close then as died_committee if there is no further vote."
+ },
+ {
+  "slug": "close-de-minimis-loophole",
+  "action": "close",
+  "set": {
+   "issue_area": "Foreign Trade and International Finance"
+  },
+  "outcome": "passed",
+  "outcome_note": "Congress repealed the de minimis duty exemption for commercial shipments in Public Law 119-21, section 70531(b), signed July 4, 2025, with the repeal taking effect July 1, 2027. S. 1867, which would have ended the exemption sooner, has not moved since it was referred to the Senate Finance Committee on May 22, 2025.",
+  "rename_slug": null,
+  "verified": [
+   {
+    "fact": "P.L. 119-21 sec. 70531(b) strikes the commercial shipment exception in 19 U.S.C. 1321(a)(2), effective July 1, 2027; approved July 4, 2025",
+    "source_url": "https://www.govinfo.gov/content/pkg/PLAW-119publ21/html/PLAW-119publ21.htm",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "S. 1867 strikes the same subparagraph, effective at enactment for China and 120 days later for other countries",
+    "source_url": "https://www.govinfo.gov/content/pkg/BILLS-119s1867is/html/BILLS-119s1867is.htm",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "S. 1867 referred to Senate Finance 2025-05-22, 1 cosponsor, no action; H.R. 1840 referred to Ways and Means 2025-03-04, no action",
+    "source_url": "https://www.govinfo.gov/bulkdata/BILLSTATUS/119/s/BILLSTATUS-119s1867.xml",
+    "how": "fetched and read on 2026-12-02"
+   }
+  ],
+  "unverified": [
+   "The earlier fact check also says the exemption has been suspended by executive action since 2025 and that the Court of International Trade upheld the suspension on 2026-08-13. I did not re-verify the 2026 court ruling, so the outcome note does not mention it."
+  ],
+  "notes": "Outcome 'passed' fits best of the allowed values, but note the nuance: the page's question was decided by a different law (P.L. 119-21), not by the bill the page names. If 'passed' would display as 'S. 1867 passed', use 'withdrawn' and keep the same note. issue_area corrected in case the row stays visible. The slug and bill title use the word loophole, which is the sponsors' term; no rename proposed since the page is closing."
+ },
+ {
+  "slug": "college-athlete-pay-federal-rules",
+  "action": "update",
+  "set": {
+   "description": "The Protect College Sports Act (S. 4668) would create the first federal framework for college athletics: a statutory right for athletes to earn name, image, and likeness money, one national rulebook replacing state-by-state NIL laws, academic and medical coverage protections, and limited antitrust protection for the NCAA, conferences, and schools. The Senate passed it 77-22 on September 28, 2026, and the House received it on October 5. House Republican leaders have proposed a revised version, and any change by the House would send the bill back to the Senate. Supporters say it stabilizes a chaotic system; a college players association says it shields the NCAA and schools from paying athletes what a free market would. Where do you stand?",
+   "case_against": "Athletes.org, a players association for college athletes, argues the bill gives the NCAA, conferences, and schools an antitrust exemption and a cap on what schools can pay athletes without giving athletes a seat at the bargaining table. It says professional leagues can set pay rules because their players bargain collectively, and that college athletes should have the same process.",
+   "source_for_label": "Senate Commerce Committee (bill authors)",
+   "source_for_url": "https://www.commerce.senate.gov/protect-college-sports-act/"
+  },
+  "outcome": null,
+  "outcome_note": null,
+  "rename_slug": null,
+  "verified": [
+   {
+    "fact": "Passed Senate 77-22 (Vote 250) 2026-09-28; received in House and held at the desk 2026-10-05; no House action recorded",
+    "source_url": "https://www.govinfo.gov/bulkdata/BILLSTATUS/119/s/BILLSTATUS-119s4668.xml",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Senate-passed text sections: 101 NIL protections, 105 academic protections, 106 medical coverage, 112 transfer, 114 prohibited compensation, 118 limitation on liability, 122 neutrality on employee status",
+    "source_url": "https://www.govinfo.gov/content/pkg/BILLS-119s4668es/html/BILLS-119s4668es.htm",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "ESPN (2026-11-20): House leaders announced a revised bill with narrow changes; passage would send it back to the Senate; no House vote yet",
+    "source_url": "https://www.espn.com/college-sports/story/_/id/50545220/protect-college-sports-act-revised-donald-trump-voices-support",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Washington Examiner (2026-12-02): bill still pending in the House with 34 proposed amendments",
+    "source_url": "https://www.washingtonexaminer.com/news/house/4819192/protect-college-sports-act-house-amendments-deadline-nears/",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Athletes.org piece: antitrust exemption, spending cap, no collective bargaining",
+    "source_url": "https://athletes.org/news/the-pcsa-should-be-doa",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Commerce Committee page: authors Cruz and Cantwell, supporters, case for the bill",
+    "source_url": "https://www.commerce.senate.gov/protect-college-sports-act/",
+    "how": "fetched and read on 2026-12-02"
+   }
+  ],
+  "unverified": [
+   "Whether the House votes this week. Reports differ on timing, so the description gives no date.",
+   "The earlier fact check says the NFLPA and NBPA backed the bill while a ten-union statement opposed it. I did not confirm either, so the text no longer refers to professional players associations at all.",
+   "I confirmed section headings in the Senate-passed text but did not read each section in full."
+  ],
+  "notes": "The old case-against attributed Athletes.org's argument to 'the major professional players associations' and said the bill lets the NCAA block employment; section 122 says the bill is neutral on employee status. The old pro source was an NPR news story; it is now the bill authors' page, which pairs with the advocate on the other side. If the House passes an amended bill, change the headline to ask whether the Senate should accept the House changes. The bill dies January 3, 2027."
+ },
+ {
+  "slug": "concealed-carry-reciprocity",
+  "action": "update",
+  "set": {
+   "description": "The Constitutional Concealed Carry Reciprocity Act (H.R. 38) would let anyone eligible to carry a concealed handgun in their home state, with or without a permit, carry in any other state that allows concealed carry. The House Judiciary Committee approved it 18-9, and it has awaited a House floor vote since October 3, 2025. Supporters cite consistency for gun owners; opponents say it undermines stricter state laws. Where do you land?",
+   "source_for_url": "https://www.nraila.org/get-the-facts/right-to-carry-and-concealed-carry/"
+  },
+  "outcome": null,
+  "outcome_note": null,
+  "rename_slug": null,
+  "verified": [
+   {
+    "fact": "H.R. 38 ordered reported 18-9 on 2025-03-25; reported and placed on the Union Calendar 2025-10-03; no floor vote; CRS summary: covers any individual eligible to carry concealed in one state",
+    "source_url": "https://www.govinfo.gov/bulkdata/BILLSTATUS/119/hr/BILLSTATUS-119hr38.xml",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "NRA-ILA page loads and makes the case for carry reciprocity",
+    "source_url": "https://www.nraila.org/get-the-facts/right-to-carry-and-concealed-carry/",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Giffords page loads (HTTP 200)",
+    "source_url": "https://giffords.org/lawcenter/gun-laws/policy-areas/guns-in-public/concealed-carry/",
+    "how": "status check 2026-12-02"
+   }
+  ],
+  "unverified": [],
+  "notes": "Fact check verdict was ok, but the NRA-ILA link on the page returns 404, so it is replaced. The description now reflects that the bill also covers residents of permitless-carry states."
+ },
+ {
+  "slug": "credit-card-swipe-fee-competition",
+  "action": "update",
+  "set": {
+   "headline": "Should Congress require large banks to offer a second network for credit card transactions?",
+   "description": "The Credit Card Competition Act (S. 3623) would require banks with more than $100 billion in assets to let merchants route credit card transactions over at least two unaffiliated networks, and the two could not both be Visa and Mastercard. Merchants pay a \"swipe fee\" of roughly 2% to 3% on card sales. The bill has been in the Senate Banking Committee since January 13, 2026, and its House companion (H.R. 7035) is in the Financial Services Committee. Neither has had a vote. Supporters say competition would lower fees and prices; opponents say it would reduce card rewards and weaken security. Where do you stand?",
+   "case_for": "Retailers argue U.S. swipe fees are among the highest in the world because two networks control routing, and that competition would save merchants and consumers billions of dollars a year.",
+   "case_against": "The payments industry argues routing mandates would cut the card rewards programs consumers value, push transactions onto less secure networks, and hand the savings to large retailers instead of shoppers. It points to the 2010 debit-fee rules, which it says produced little consumer benefit."
+  },
+  "outcome": null,
+  "outcome_note": null,
+  "rename_slug": null,
+  "verified": [
+   {
+    "fact": "S. 3623 referred to Senate Banking 2026-01-13, no action, 5 cosponsors listed; H.R. 7035 referred to Financial Services 2026-01-13",
+    "source_url": "https://www.govinfo.gov/bulkdata/BILLSTATUS/119/s/BILLSTATUS-119s3623.xml",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Covered issuers have assets over $100,000,000,000; cards cannot be limited to one network, to affiliated networks, or to the two largest networks",
+    "source_url": "https://www.govinfo.gov/content/pkg/BILLS-119s3623is/html/BILLS-119s3623is.htm",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "NRF and Electronic Payments Coalition pages load (HTTP 200)",
+    "source_url": "https://electronicpaymentscoalition.org/oppose-ccca/",
+    "how": "status check 2026-12-02"
+   }
+  ],
+  "unverified": [
+   "The 2% to 3% swipe fee range was in the old text and I did not re-source it.",
+   "The earlier fact check mentions a failed attempt to attach the bill to housing legislation in March 2026. Not checked and not included.",
+   "I did not re-read the NRF and EPC pages beyond confirming they load."
+  ],
+  "notes": "Removed 'force competition', 'breaking Visa and Mastercard's control', 'gut' (twice), the lobbying color, and the dated lines about the summer and a 2026 vote."
+ },
+ {
+  "slug": "demand-a-vote-on-tariffs-7p3q8w",
+  "action": "update",
+  "set": {
+   "headline": "Should New Tariffs Expire After 60 Days Unless Congress Approves Them?",
+   "description": "The Trade Review Act of 2025 (S. 1272) would require the President to notify Congress within 48 hours of imposing or raising a tariff. The tariff would expire after 60 days unless Congress passed a resolution approving it. Antidumping and countervailing duties are exempt. The bill has been in the Senate Finance Committee since April 3, 2025, and the White House has said the President would veto it. In Learning Resources v. Trump, decided February 20, 2026, the Supreme Court ruled that the emergency-powers law known as IEEPA does not authorize tariffs. The administration then imposed tariffs under other trade laws: first Section 122, whose 150-day limit ran out on July 24, 2026, and then Section 301. Where do you stand?",
+   "case_for": "Supporters say the Constitution gives Congress the power to set import duties, that tariffs are taxes paid by American businesses and consumers, and that decisions this large should get an explanation and a recorded vote.",
+   "case_against": "The administration says the bill would remove leverage over trading partners, slow the President's response to foreign threats, and create uncertainty for companies moving production to the United States.",
+   "source_for_label": "Sen. Maria Cantwell (sponsor): statements of support",
+   "source_for_url": "https://www.cantwell.senate.gov/imo/media/doc/11042025_trade_review_act_statements_of_support.pdf",
+   "source_against_label": "White House Statement of Administration Policy (opposes)",
+   "source_against_url": "https://www.whitehouse.gov/wp-content/uploads/2025/03/SAP-S.-1272.pdf"
+  },
+  "outcome": null,
+  "outcome_note": null,
+  "rename_slug": "congress-approve-new-tariffs",
+  "verified": [
+   {
+    "fact": "S. 1272 text: 48-hour notice, 60-day expiration without a joint resolution of approval, antidumping and countervailing duties excluded",
+    "source_url": "https://www.govinfo.gov/content/pkg/BILLS-119s1272is/html/BILLS-119s1272is.htm",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "S. 1272 referred to Senate Finance 2025-04-03, 13 cosponsors, no action",
+    "source_url": "https://www.govinfo.gov/bulkdata/BILLSTATUS/119/s/BILLSTATUS-119s1272.xml",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Learning Resources v. Trump, decided February 20, 2026. Held: IEEPA does not authorize the President to impose tariffs",
+    "source_url": "https://www.supremecourt.gov/opinions/25pdf/24-1287_4gcj.pdf",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Section 122 tariff began 2026-02-24 and ended 2026-07-24 when Section 301 duties on 60 trading partners took effect",
+    "source_url": "https://www.morganlewis.com/pubs/2026/07/us-administration-rebuilds-global-tariff-program-under-section-301",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "SAP dated April 7, 2025: administration strongly opposes S. 1272; veto threat; leverage, reshoring, uncertainty arguments",
+    "source_url": "https://www.whitehouse.gov/wp-content/uploads/2025/03/SAP-S.-1272.pdf",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Cantwell document quotes U.S. Chamber, National Taxpayers Union, and CTA in support",
+    "source_url": "https://www.cantwell.senate.gov/imo/media/doc/11042025_trade_review_act_statements_of_support.pdf",
+    "how": "fetched and read on 2026-12-02"
+   }
+  ],
+  "unverified": [
+   "The Section 122 and Section 301 dates come from a law firm summary, not from the Federal Register notices.",
+   "I could not read the old Cato source (cato.org blocks scripted fetches), so I replaced it with a source I could read."
+  ],
+  "notes": "Headline was an either/or (Congress or the President?) with support/oppose buttons, and the slug is an instruction. The page is now pegged to the bill the row already names (S. 1272). Support means support for the 60-day approval rule, which matches the old case-for column (congressional control). The old pairing was a think tank against a Supreme Court dissent; it is now the sponsor against the administration. The old description said the ruling reaffirmed that tariff power belongs to Congress; the holding is narrower and is now stated as the Court stated it. is_bill_specific left false as on the existing row; the owner may want to set it true now that the headline is about this bill."
+ },
+ {
+  "slug": "develop-mixed-use-and-walkable-communities-co5nb4",
+  "action": "update",
+  "set": {
+   "headline": "Should Congress Shift More Federal Transportation Money to Transit, Walking, and Biking?",
+   "description": "The next five-year surface transportation law will decide how federal money is divided among highways, transit, rail, and street safety. The House bill, the BUILD America 250 Act (H.R. 8870), was approved in committee 62-2 on May 22, 2026 and has not had a floor vote. Some want a larger share for transit, sidewalks, and bike routes; others say funding should follow how most Americans travel, which is by car. Where do you stand?",
+   "case_for": "Supporters say U.S. pedestrian deaths remain above 2019 levels even after three years of decline, that demand for walkable neighborhoods exceeds supply, and that a larger share for transit and safe streets gives people options besides driving.",
+   "case_against": "Others note most Americans commute by car, especially outside big metros, and argue federal dollars should follow actual travel patterns. They say transit and walkability projects should be decided and funded locally.",
+   "target_level": "federal"
+  },
+  "outcome": null,
+  "outcome_note": null,
+  "rename_slug": "federal-funding-transit-walkability",
+  "verified": [
+   {
+    "fact": "GHSA (2026-07-14): 6,732 pedestrian deaths projected for 2025, down 7% from 2024, third straight decline, still 5% above 2019",
+    "source_url": "https://www.ghsa.org/news/us-pedestrian-deaths-fall-third-straight-year",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "H.R. 8870 ordered reported 62-2 on 2026-05-22, no floor action",
+    "source_url": "https://www.govinfo.gov/bulkdata/BILLSTATUS/119/hr/BILLSTATUS-119hr8870.xml",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "T4America reauthorization page loads and argues for transit, repair, and safety",
+    "source_url": "https://t4america.org/reauthorization/",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "ARTBA page loads and describes the House bill's highway funding",
+    "source_url": "https://www.artba.org/news/artbas-first-look-house-surface-transportation-reauthorization-proposal/",
+    "how": "fetched and read on 2026-12-02"
+   }
+  ],
+  "unverified": [
+   "'Most Americans commute by car' and 'demand for walkable neighborhoods exceeds supply' are each side's claims, kept in the attributed columns and not sourced by me.",
+   "ARTBA's page describes the House bill and is not written as an argument against transit funding. It is the closest thing to a highway-side source already on the page."
+  ],
+  "notes": "The old case-for said pedestrian deaths are climbing; they have fallen three years in a row. The old description opened with an unsourced claim that funding flows overwhelmingly to car infrastructure; removed. The slug is an instruction, so a rename is proposed. target_level changed from both to federal because the question is now about what Congress does. This page overlaps heavily with build-america-250-surface-transportation and I would retire it or merge it into that page."
+ },
+ {
+  "slug": "disclose-act-dark-money",
+  "action": "update",
+  "set": {
+   "issue_area": "Elections and Voting"
+  },
+  "outcome": null,
+  "outcome_note": null,
+  "rename_slug": null,
+  "verified": [
+   {
+    "fact": "S. 3991, DISCLOSE Act of 2026 (Whitehouse), 46 cosponsors, referred to Senate Rules 2026-03-04, no action",
+    "source_url": "https://www.govinfo.gov/bulkdata/BILLSTATUS/119/s/BILLSTATUS-119s3991.xml",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Both source links load (the Brennan link redirects to its money in politics topic page)",
+    "source_url": "https://www.ifs.org/expert-analysis/testimony-of-david-keating-before-the-u-s-senate-rules-and-administration-committee-on-the-disclose-act/",
+    "how": "status check 2026-12-02"
+   }
+  ],
+  "unverified": [],
+  "notes": "Verdict was ok. Only change is the issue_area mislabel (civil rights). The slug uses 'dark money', a supporters' term, while the headline is neutral; I did not propose a rename because the fact check treated the page as sound, but the owner may want one (for example disclose-act-donor-disclosure). The Brennan link is a general topic page, not a page about this bill."
+ },
+ {
+  "slug": "elder-justice-reauthorization",
+  "action": "update",
+  "set": {
+   "headline": "Should Congress Pass the Elder Justice Reauthorization and Modernization Act?",
+   "description": "The Elder Justice Reauthorization and Modernization Act of 2026 (H.R. 8060) would renew Elder Justice Act programs and fund them directly through fiscal 2030, at about $1.25 billion a year. The largest pieces are $500 million a year for adult protective services and $410 million a year for grants to train and retain long-term care workers. The bill also funds long-term care ombudsman programs, legal services partnerships, and efforts to reduce social isolation. It has five cosponsors and has been in committee since March 24, 2026. Supporters cite protecting seniors; the open question is cost. Where do you land?",
+   "case_for": "Supporters say Elder Justice Act programs have been underfunded since they were created, and that dedicated funding would help states investigate abuse, neglect, and financial exploitation of seniors and people with disabilities.",
+   "case_against": "No organized opposition to the bill has been identified. The unresolved question is cost. The bill would provide about $1.25 billion a year as mandatory spending, outside the annual appropriations process, and its text contains no offsetting cuts or revenue.",
+   "source_for_label": "House Ways and Means Committee Democrats (sponsors' fact sheet)",
+   "source_for_url": "https://democrats-waysandmeans.house.gov/sites/evo-subsites/democrats-waysandmeans.house.gov/files/evo-media-document/fact-sheet-eja-reauthorization-and-modernization.pdf",
+   "source_against_label": "Bill text (funding amounts)",
+   "source_against_url": "https://www.govinfo.gov/content/pkg/BILLS-119hr8060ih/html/BILLS-119hr8060ih.htm",
+   "issue_area": "Social Welfare"
+  },
+  "outcome": null,
+  "outcome_note": null,
+  "rename_slug": null,
+  "verified": [
+   {
+    "fact": "H.R. 8060 (Neal), 5 cosponsors, all Democrats, referred to Ways and Means and three other committees 2026-03-24, no action",
+    "source_url": "https://www.govinfo.gov/bulkdata/BILLSTATUS/119/hr/BILLSTATUS-119hr8060.xml",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Direct appropriations for fiscal 2027 through 2030: $410M nursing home worker training grants; $10M, $500M and $80M under adult protective services; $23M to $30M ombudsman; $30M; $125M and $63M under section 2047; $10M reports. Sum for fiscal 2027 is about $1.25 billion. The bill has three sections and no offsets",
+    "source_url": "https://www.govinfo.gov/content/pkg/BILLS-119hr8060ih/html/BILLS-119hr8060ih.htm",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "The page's current opposing source, GAO-23-105460, is titled Evidence-Based Policymaking: Practices to Help Manage and Assess the Results of Federal Efforts and does not mention the Elder Justice Act",
+    "source_url": "https://www.gao.gov/products/gao-23-105460",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Sponsors' fact sheet states the case for the bill",
+    "source_url": "https://democrats-waysandmeans.house.gov/sites/evo-subsites/democrats-waysandmeans.house.gov/files/evo-media-document/fact-sheet-eja-reauthorization-and-modernization.pdf",
+    "how": "fetched and read on 2026-12-02"
+   }
+  ],
+  "unverified": [
+   "I searched for opponents of H.R. 8060 and found none (no statements, no CBO score, no hearing record). Absence in one search is not proof none exist.",
+   "The $1.25 billion a year figure is my own sum of the appropriations lines in the bill text, not a CBO number."
+  ],
+  "notes": "RECOMMEND RETIRING this page instead of fixing it. There is no real opponent to cite, so rule 3's balance test cannot be met, and the sources cannot be a parallel pair: the patch pairs the sponsors' fact sheet with the bill text, which is the honest best available. The current opposing source is a GAO report on an unrelated subject labeled as neutral analysis of this bill, and the current opposing argument is invented. The patch is offered only in case the owner wants to keep the page up until the 119th Congress ends on January 3, 2027. issue_area changed from economy."
+ },
+ {
+  "slug": "end-the-shutdown-cycle-pass-a-real-budget",
+  "action": "update",
+  "set": {
+   "headline": "Should Government Funding Continue Automatically When Congress Misses a Budget Deadline?",
+   "description": "The Prevent Government Shutdowns Act of 2026 (S. 4632) would keep agencies funded at the prior level in automatic 14-day extensions whenever Congress misses a funding deadline. While those extensions are in effect, it would bar most other floor business in Congress and restrict official travel. The bill has 24 cosponsors from both parties and has been on the Senate calendar since June 1, 2026 without a vote. A different automatic-funding bill, S. 2806, fell short on a Senate procedural vote, 37-61, on September 29, 2025. Current funding runs through December 11, 2026 under Public Law 119-103. Where do you stand?",
+   "case_for": "Supporters say automatic funding would end shutdowns, which interrupt services and pay for federal workers and cost the economy billions of dollars, and that the limits on other business would keep pressure on Congress to finish its spending bills.",
+   "case_against": "Opponents say automatic funding would reduce the pressure to agree on full-year spending bills, could freeze programs at the prior year's level for long periods, and would strengthen the President's hand, since he could veto spending bills without causing a shutdown.",
+   "source_for_label": "Committee for a Responsible Federal Budget (supports automatic funding)",
+   "source_against_label": "Center on Budget and Policy Priorities (opposes S. 4632)",
+   "source_against_url": "https://www.cbpp.org/sites/default/files/6-18-26bud.pdf",
+   "bill_congress": 119,
+   "bill_type": "s",
+   "bill_number": 4632,
+   "bill_title": "Prevent Government Shutdowns Act of 2026, S. 4632",
+   "bill_url": "https://www.congress.gov/bill/119th-congress/senate-bill/4632"
+  },
+  "outcome": null,
+  "outcome_note": null,
+  "rename_slug": "automatic-funding-to-prevent-shutdowns",
+  "verified": [
+   {
+    "fact": "S. 4632 (Lankford, with Hassan), 24 cosponsors, placed on the Senate calendar 2026-06-01, no vote",
+    "source_url": "https://www.govinfo.gov/bulkdata/BILLSTATUS/119/s/BILLSTATUS-119s4632.xml",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "S. 4632 text: automatic continuing appropriations at the prior rate in 14-day periods; limits on official travel; not in order to proceed to other matters or adjourn more than 23 hours during a covered period",
+    "source_url": "https://www.govinfo.gov/content/pkg/BILLS-119s4632pcs/html/BILLS-119s4632pcs.htm",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "S. 2806, Eliminate Shutdowns Act: cloture on the motion to proceed not invoked 37-61 (Vote 533) 2025-09-29",
+    "source_url": "https://www.govinfo.gov/bulkdata/BILLSTATUS/119/s/BILLSTATUS-119s2806.xml",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "P.L. 119-103 continuing appropriations expire December 11, 2026",
+    "source_url": "https://www.govinfo.gov/content/pkg/PLAW-119publ103/html/PLAW-119publ103.htm",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "CRFB (2026-01-29) supports the Prevent Government Shutdowns Act; cites CBO's $11 billion GDP estimate for the 2025 shutdown",
+    "source_url": "https://www.crfb.org/blogs/congress-could-end-government-shutdown-drama-once-and-all",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "CBPP (2026-06-18), An Automatic Continuing Resolution Is Not a Good Solution for Government Shutdowns, names S. 4632: reduced pressure, frozen funding, stronger presidential hand",
+    "source_url": "https://www.cbpp.org/sites/default/files/6-18-26bud.pdf",
+    "how": "fetched and read on 2026-12-02"
+   }
+  ],
+  "unverified": [
+   "The CBPP PDF downloaded for me with a browser user agent, but cbpp.org HTML pages return 403 to scripted fetches. Check the PDF link in a browser before publishing. The HTML version is at https://www.cbpp.org/research/federal-budget/an-automatic-continuing-resolution-is-not-a-good-solution-for-government (found by search, not fetched).",
+   "The CRFB piece discusses the House version (H.R. 5870) of the same proposal; I did not open H.R. 5870."
+  ],
+  "notes": "The old headline asked about requiring full-year budgets while both columns and the CRFB source were about automatic continuing resolutions. I pegged the page to the automatic-funding bill that both sources actually discuss. Support now means support for automatic funding, which matches the old case-for column. The old opposing link was the cbpp.org homepage. The slug is a slogan, so a rename is proposed. Source labels no longer editorialize. issue_area left as is. After December 11, update the last sentence of the description with the new funding date."
+ },
+ {
+  "slug": "farmer-right-to-repair",
+  "action": "update",
+  "set": {
+   "headline": "Should Manufacturers Be Required to Provide Parts, Tools, and Software for Farm Equipment Repair?",
+   "description": "The FARM Act (H.R. 5857) would require farm equipment manufacturers to make documentation, parts, software, and tools available to owners and independent repair shops on fair and reasonable terms. It has been in the House Energy and Commerce Committee since October 28, 2025. Supporters cite repair cost and independence; opponents cite safety and emissions tampering. Where do you land?",
+   "case_against": "Manufacturers say they already support farmers repairing their own equipment, and argue that mandated access to embedded software could allow unsafe modifications and illegal tampering with emissions controls.",
+   "source_against_url": "https://www.aem.org/news/report-highlights-equipment-manufacturers-support-for-farmers-right-to-repair",
+   "issue_area": "Agriculture and Food"
+  },
+  "outcome": null,
+  "outcome_note": null,
+  "rename_slug": null,
+  "verified": [
+   {
+    "fact": "H.R. 5857, FARM Act (Gluesenkamp Perez), 3 cosponsors, referred to Energy and Commerce 2025-10-28, no action",
+    "source_url": "https://www.govinfo.gov/bulkdata/BILLSTATUS/119/hr/BILLSTATUS-119hr5857.xml",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Text: an OEM shall make available to any owner or independent repair provider, on fair and reasonable terms, any documentation, part, software, or tool",
+    "source_url": "https://www.govinfo.gov/content/pkg/BILLS-119hr5857ih/html/BILLS-119hr5857ih.htm",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "AEM article (2020-06-15): supports farmer repair, opposes legislation over access to embedded code, safety, and emissions tampering",
+    "source_url": "https://www.aem.org/news/report-highlights-equipment-manufacturers-support-for-farmers-right-to-repair",
+    "how": "fetched and read on 2026-12-02"
+   }
+  ],
+  "unverified": [
+   "The PIRG link (https://pirg.org/campaigns/right-to-repair/) returns 403 to scripted fetches, so I could not confirm it loads. It is a general right to repair campaign page; check it in a browser.",
+   "The AEM article is from 2020 and is about state bills. I found no AEM statement on H.R. 5857 itself."
+  ],
+  "notes": "The old headline asked whether farmers should have a right, which leans yes. The old AEM link redirects to a not-found page. The AEM source does not make the intellectual property argument, so the text no longer attributes it. The wrong 'What it does' text flagged by the fact check is not stored in this row; it appears to be generated elsewhere and needs a separate fix. issue_area changed from infrastructure."
+ },
+ {
+  "slug": "fema-independent-cabinet-agency",
+  "action": "update",
+  "set": {
+   "description": "The FEMA Act (H.R. 4669) would move FEMA out of the Department of Homeland Security and reestablish it as an independent, cabinet-level agency. It would also change disaster aid, including block grants that states could choose for smaller disasters, faster funding for debris removal, and a single application for survivors. The House Transportation and Infrastructure Committee approved it 57-3 on September 3, 2025, and the House has not held a floor vote. Supporters say independence cuts red tape and speeds aid; critics say the federal disaster role should be smaller. Where do you stand?",
+   "case_for": "Bipartisan committee leaders argue that an independent FEMA with direct access to the President, the arrangement that existed before 2003, would cut layers of review that slow help to survivors, and that the bill's simpler aid programs would speed recovery.",
+   "case_against": "The Heritage Foundation argues the federal government pays for too many routine disasters that states should handle themselves, and that FEMA should be scaled back to truly catastrophic events. From that view, raising FEMA to cabinet rank and adding aid programs expands a federal role that crowds out state preparedness."
+  },
+  "outcome": null,
+  "outcome_note": null,
+  "rename_slug": null,
+  "verified": [
+   {
+    "fact": "H.R. 4669 ordered reported 57-3 on 2025-09-03; 100 cosponsors; no committee report filed and no floor vote as of the 2026-11-25 record; CRS summary covers independence, block grants, debris removal, unified application",
+    "source_url": "https://www.govinfo.gov/bulkdata/BILLSTATUS/119/hr/BILLSTATUS-119hr4669.xml",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "House T&I page loads (HTTP 200)",
+    "source_url": "https://transportation.house.gov/news/documentsingle.aspx?DocumentID=408993",
+    "how": "status check 2026-12-02"
+   }
+  ],
+  "unverified": [
+   "The Heritage link returns 403 to scripted fetches, so I could not re-read it. The case-against wording follows the report's title and the existing text.",
+   "I found no organization arguing specifically that FEMA should stay inside DHS. The three committee no votes (Perry, Burchett, Burlison, per news found by search) gave no stated reasons I could find."
+  ],
+  "notes": "Removed the dated line about a new administrator and hurricane season. The Heritage report predates this bill and argues for a smaller FEMA, not against independence, so the opposing column now says plainly whose argument it is and how it relates. If the owner wants an opponent of independence itself, none turned up in my search. The bill dies January 3, 2027."
+ },
+ {
+  "slug": "fisa-section-702-revival",
+  "action": "update",
+  "set": {
+   "description": "Section 702 of FISA lets intelligence agencies collect the communications of non-Americans abroad from U.S. providers without individual warrants. Americans' messages swept in alongside them can be searched by the FBI. On April 29, 2026, the House passed a three-year reauthorization 235-191 (as an amendment to S. 1318) without the warrant requirement privacy advocates sought. That bill also bars the Federal Reserve from issuing a digital currency. Congress extended the law to June 12, 2026 (Public Law 119-87). On June 5, the Senate voted 47-52 against taking up the House bill, and the authority lapsed on June 12. Collection continues under FISA Court certifications that run to March 17, 2027. The administration has asked Congress to act by December 9, 2026, and civil liberties groups say March is the real deadline. Where do you stand?",
+   "case_for": "National security advocates call Section 702 the most valuable U.S. intelligence authority, credited with disrupting terror plots, tracking fentanyl networks, and attributing cyberattacks. They note the 2024 reforms added FBI query safeguards, and argue Congress should renew the law before the court certifications run out.",
+   "case_against": "Civil liberties advocates argue Section 702 has become a domestic surveillance tool. They say the FBI has run large numbers of warrantless searches for Americans' communications, with documented abuses involving protesters, donors, and officials. They want Congress to require warrants for searches about Americans before reviving the authority, a change the House-passed bill left out."
+  },
+  "outcome": null,
+  "outcome_note": null,
+  "rename_slug": null,
+  "verified": [
+   {
+    "fact": "House passed S. 1318 with an amendment 235-191 (Roll 142) 2026-04-29; Senate rejected the motion to proceed to the House message 47-52 (Vote 164) 2026-06-05; CRS summary: reauthorizes Title VII to April 30, 2029 and bars a Federal Reserve digital currency",
+    "source_url": "https://www.govinfo.gov/bulkdata/BILLSTATUS/119/s/BILLSTATUS-119s1318.xml",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "P.L. 119-87 (approved April 30, 2026) changed the sunset from April 30, 2026 to June 12, 2026",
+    "source_url": "https://www.govinfo.gov/content/pkg/PLAW-119publ87/html/PLAW-119publ87.htm",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Brennan Center one-pager: expired June 12, 2026; certifications allow surveillance until March 17, 2027; administration asserts a December 9, 2026 deadline; Brennan says March 17 is the deadline",
+    "source_url": "https://www.brennancenter.org/media/16516/download/bcj_one-pager_fake-december-deadline_0.pdf?inline=1",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Both existing source links load (HTTP 200)",
+    "source_url": "https://www.penncerl.org/the-rule-of-law-post/the-clock-is-ticking-on-americas-most-important-intelligence-program-it-is-time-to-renew-fisa-section-702/",
+    "how": "status check 2026-12-02"
+   }
+  ],
+  "unverified": [
+   "The administration's December 9 request is confirmed only through the Brennan Center's description of it and news found by search; I did not see the letter itself.",
+   "Whether Congress has scheduled a vote in December. The description does not say."
+  ],
+  "notes": "Status paragraph updated with dates and votes; em dashes and 'this fall' removed. Arguments unchanged in substance. issue_area (civil rights) is debatable but not a clear mislabel, so left alone."
+ },
+ {
+  "slug": "flock-license-plate-cameras-w4kx2n",
+  "action": "update",
+  "set": {
+   "source_for_url": "https://www.flocksafety.com/products/license-plate-readers"
+  },
+  "outcome": null,
+  "outcome_note": null,
+  "rename_slug": null,
+  "verified": [
+   {
+    "fact": "Flock's license plate reader product page loads and describes the product",
+    "source_url": "https://www.flocksafety.com/products/license-plate-readers",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "EFF ALPR page loads (HTTP 200)",
+    "source_url": "https://sls.eff.org/technologies/automated-license-plate-readers-alprs",
+    "how": "status check 2026-12-02"
+   },
+   {
+    "fact": "target_level values in use in rows.json are federal, state, and both. No official campaign uses local",
+    "source_url": "rows.json",
+    "how": "counted on 2026-12-02"
+   }
+  ],
+  "unverified": [
+   "Reports that more than 50 agencies canceled or suspended Flock contracts in 2026, and that immigration data sharing drove many of those decisions, come from news found by search (Stateline, NPR). I did not add them to the page."
+  ],
+  "notes": "target_level NOT changed, per the brief: the values in use in rows.json (federal, state, both) do not include a local option. However, the app itself appears to support one: supabase/migrations/20261106010000_target_level_local.sql adds 'local' to the campaigns_target_level_check constraint, and src/lib/types.ts, src/lib/schemas.ts and CampaignParticipate.tsx handle target_level 'local'. This page is the clearest case for it, since camera contracts are approved by city councils, county boards, and police or sheriff's departments. Recommended: set target_level to 'local' once the owner confirms that migration is applied in production and that local officials resolve for visitors. If local routing is not ready, 'state' is the next best fit (legislatures set retention and sharing rules) and 'both' is the worst, because it sends messages to Congress, which is not deciding this. Do not reframe the headline as a state-law question without flipping the columns: today, support means support for using the cameras. The only text change is the supporter link, which was the vendor's homepage and is now its license plate reader page."
+ },
+ {
+  "slug": "fy2027-ndaa-senate-passage",
+  "action": "update",
+  "set": {
+   "headline": "Should Congress Pass the FY2027 Defense Authorization Bill?",
+   "description": "The National Defense Authorization Act sets Pentagon policy and authorizes weapons programs, readiness accounts, and military pay for fiscal 2027. Congress has enacted one every year since 1961. The House passed its version (H.R. 8800) 216-212 on July 22, 2026. In the Senate, a July 14 vote to take up the Senate bill (S. 4784) fell short of the 60 votes needed, 50-46, and the Senate has taken no floor action on it since July 27. Senate Democrats said they would not advance a record defense bill while the administration fights a conflict with Iran that Congress did not vote to authorize. Supporters say a troop bill should not be held over a separate dispute. Armed Services Committee leaders from both chambers have been negotiating a compromise. Where do you stand?",
+   "case_for": "The Senate Armed Services Committee approved its bill on a bipartisan basis, and it authorizes troop pay raises, equipment modernization, and readiness programs. Supporters argue that failing to pass an NDAA for the first time in more than six decades would punish servicemembers over an unrelated dispute, and that senators can offer Iran amendments once debate opens.",
+   "case_against": "Senate Democrats argue that advancing a record defense authorization while the administration wages a war against Iran that Congress never authorized would amount to approving further escalation. They say the must-pass NDAA is Congress's real leverage to reassert its war powers, and that the topline favors defense while domestic programs face cuts.",
+   "issue_area": "Armed Forces and National Security"
+  },
+  "outcome": null,
+  "outcome_note": null,
+  "rename_slug": null,
+  "verified": [
+   {
+    "fact": "S. 4784: cloture on the motion to proceed not invoked 50-46 (Vote 195) 2026-07-14; last recorded action 2026-07-27",
+    "source_url": "https://www.govinfo.gov/bulkdata/BILLSTATUS/119/s/BILLSTATUS-119s4784.xml",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "H.R. 8800 passed House 216-212 (Roll 278) 2026-07-22; received in Senate 2026-09-14; no later action",
+    "source_url": "https://www.govinfo.gov/bulkdata/BILLSTATUS/119/hr/BILLSTATUS-119hr8800.xml",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Tracker updated 2026-11-28: the four Armed Services leaders are negotiating a compromise; no text released as of November 25",
+    "source_url": "https://ndaa.ai/guides/fy2027-ndaa-status",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Both existing source links load (HTTP 200)",
+    "source_url": "https://www.armed-services.senate.gov/press-releases/sasc-completes-markup-of-national-defense-authorization-act-for-fiscal-year-2027",
+    "how": "status check 2026-12-02"
+   }
+  ],
+  "unverified": [
+   "Whether compromise text has been released or scheduled for a vote since November 28. The description says only that leaders have been negotiating.",
+   "'Every year since 1961' was in the old text and is the commonly cited figure; not re-sourced. The old '64 years' arithmetic is replaced with 'more than six decades'.",
+   "The negotiation claim rests on a third-party tracker and a law firm summary, not a committee statement."
+  ],
+  "notes": "The live question is no longer Senate passage of S. 4784 but whether Congress passes a final NDAA before January 3, 2027, so the headline now says Congress. Support still means support for passing the defense bill, so polarity is unchanged. Bill fields stay on S. 4784 for now; if a compromise moves on a different vehicle (often the House bill), re-peg to it. The slug mentions Senate passage, which is now slightly off but does not take a side, so no rename. Close as passed when a final bill is signed. 'Permission slip' removed from the opposing column as a slogan."
+ },
+ {
+  "slug": "gig-worker-classification",
+  "action": "update",
+  "set": {
+   "description": "The Modern Worker Empowerment Act (H.R. 1319) would write a two-part test into federal wage and labor law. A worker would be an independent contractor if the hiring company does not exercise significant control over how the work is done and the worker has the opportunities and risks of running a business. The House Education and Workforce Committee approved it 19-16, and it has awaited a House floor vote since February 20, 2026. Separately, the Labor Department published a rule on November 23, 2026 that changes the contractor test under wage law by regulation, effective January 22, 2027. Supporters cite flexibility; critics say workers would lose benefits and protections. Where do you land?",
+   "case_for": "A single, predictable contractor standard gives businesses confidence to work with independent workers and preserves the flexible arrangements many gig workers prefer.",
+   "case_against": "Workers classified as contractors are not covered by minimum wage, overtime, or collective bargaining protections, and critics say the bill's control test is narrower and vaguer than current law.",
+   "source_for_label": "Rep. Kevin Kiley (sponsor)",
+   "source_for_url": "https://kiley.house.gov/posts/representative-kiley-introduces-two-bills-to-support-independent-contractors",
+   "source_against_url": "https://www.nelp.org/congress-must-reject-attempts-to-roll-back-labor-and-employment-rights/",
+   "bill_type": "hr",
+   "bill_number": 1319,
+   "bill_ref": "H.R. 1319",
+   "bill_title": "Modern Worker Empowerment Act",
+   "bill_url": "https://www.congress.gov/bill/119th-congress/house-bill/1319"
+  },
+  "outcome": null,
+  "outcome_note": null,
+  "rename_slug": null,
+  "verified": [
+   {
+    "fact": "H.R. 1319 (Kiley), 23 cosponsors, ordered reported 19-16 on 2025-07-23, reported and placed on the Union Calendar 2026-02-20, no floor vote",
+    "source_url": "https://www.govinfo.gov/bulkdata/BILLSTATUS/119/hr/BILLSTATUS-119hr1319.xml",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Reported text: independent contractor if no significant control over the details of the work and the individual has the opportunities and risks inherent with entrepreneurship; applies to the FLSA and NLRA",
+    "source_url": "https://www.govinfo.gov/content/pkg/BILLS-119hr1319rh/html/BILLS-119hr1319rh.htm",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "S. 2984, Employee Rights Act, is a broad labor bill: secret ballot elections, voting eligibility, dues authorization, joint employer, tribal, and other sections, with the contractor test as one part; referred to HELP 2025-10-08, no action",
+    "source_url": "https://www.govinfo.gov/content/pkg/BILLS-119s2984is/html/BILLS-119s2984is.htm",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Labor Department final rule published November 23, 2026, effective January 22, 2027",
+    "source_url": "https://www.morganlewis.com/pubs/2026/11/dol-finalizes-simplified-economic-reality-independent-contractor-test",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "Kiley release (2025-02-13) makes the case for the bill with supporter quotes",
+    "source_url": "https://kiley.house.gov/posts/representative-kiley-introduces-two-bills-to-support-independent-contractors",
+    "how": "fetched and read on 2026-12-02"
+   },
+   {
+    "fact": "NELP statement (2025-03-06) opposes the Modern Worker Empowerment Act: narrower definition, vague significant control test",
+    "source_url": "https://www.nelp.org/congress-must-reject-attempts-to-roll-back-labor-and-employment-rights/",
+    "how": "fetched and read on 2026-12-02"
+   }
+  ],
+  "unverified": [
+   "The Labor Department rule dates come from a law firm summary. dol.gov returned 403 to scripted fetches, and I did not open the Federal Register notice.",
+   "The Kiley and NELP pages name the bill but not its number. Both describe the 2025 House bill by Rep. Kiley, which is H.R. 1319."
+  ],
+  "notes": "Re-pegged from S. 2984 to H.R. 1319. S. 2984 is a wide labor-law bill, so a visitor supporting the contractor test would also have been recorded as supporting its union election and other provisions. H.R. 1319 contains only the contractor test and is the version that has advanced. Headline unchanged and polarity unchanged. The old Chamber link returned 404. The old NELP link redirected to a general misclassification report; the new one is NELP's statement on this bill. The wrong 'What it does' summary flagged by the fact check is not stored in this row and should regenerate from the new bill fields; confirm it does."
+ }
+]
