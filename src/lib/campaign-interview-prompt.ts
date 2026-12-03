@@ -82,6 +82,8 @@ export interface GuideProgress {
   words: number;
   /** They declined something, or asked for the letter to just be written. */
   declined: boolean;
+  /** How many of their turns were declines or requests to just write. */
+  declines: number;
   /** Their turns after the first decline. */
   turnsAfterDecline: number;
   lastKind: AnswerKind | null;
@@ -95,6 +97,7 @@ export function campaignGuideProgress(messages: ReadonlyArray<Turn>): GuideProgr
     userTurns: theirs.length,
     words: theirs.filter((t) => t.kind === 'answer').reduce((n, t) => n + wordCount(t.text), 0),
     declined: firstDecline >= 0,
+    declines: theirs.filter((t) => t.kind !== 'answer').length,
     turnsAfterDecline: firstDecline >= 0 ? theirs.length - 1 - firstDecline : 0,
     lastKind: theirs.length ? theirs[theirs.length - 1].kind : null,
   };

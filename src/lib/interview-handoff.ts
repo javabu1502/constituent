@@ -31,6 +31,7 @@ function cleanField(v: unknown): string {
   if (typeof v !== 'string') return '';
   return v
     .replace(/\s*[—–]\s*/g, ', ')
+    .replace(/\s+-\s+/g, ', ')
     .replace(/\*+/g, '')
     .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
     .replace(/\s+/g, ' ')
@@ -43,7 +44,9 @@ function toResult(raw: unknown): InterviewResult | null {
   if (o.ready !== true) return null;
   const issue = cleanField(o.issue);
   const ask = cleanField(o.ask);
-  if (!issue || !ask) return null;
+  // An empty ask is a real hand-off: the person never said what they want
+  // done, and the letter then asks the official to look into the concern.
+  if (!issue) return null;
   const personalWhy = cleanField(o.personalWhy);
   const tone = typeof o.suggestedTone === 'string' && TONES.has(o.suggestedTone) ? o.suggestedTone : personalWhy ? 'personal' : 'professional';
   return {

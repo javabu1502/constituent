@@ -30,18 +30,19 @@ export function stripFiller(text: string): string | null {
   return m && !FILLER.test(m[1]) ? m[1].trim() : null;
 }
 
-const STOP = new Set('a an the and or of to in on for with at by from is are was were be do does did would could should it its this that you your yours they their them we our i my me have has had what how why when where who which about any as if so than then there here also can will'.split(' '));
+const STOP = new Set('a an the and or of to in on for with at by from is are was were be do does did would could should it its this that you your yours they their them we our i my me have has had what how why when where who which about any as if so than then there here also can will skip omitirlo puede'.split(' '));
 
 function tokens(s: string, skip: Set<string>): Set<string> {
   return new Set(
     s.toLowerCase().replace(/[^\p{L}\s]/gu, ' ').split(/\s+/)
+      .filter((w) => !STOP.has(w))
       .map((w) => w.replace(/(ing|ed|es|s)$/, ''))
-      .filter((w) => w.length > 2 && !STOP.has(w) && !skip.has(w)),
+      .filter((w) => w.length > 2 && !skip.has(w)),
   );
 }
 
 /** Normalised token overlap, with the policy's own words left out. */
-export function isNearRepeat(question: string, earlier: string[], subject: string): boolean {
+export function isNearRepeat(question: string, earlier: string[], subject: string, mode: 'jaccard' | 'overlap' = 'jaccard'): boolean {
   const skip = tokens(subject, new Set());
   const q = tokens(question, skip);
   if (q.size < 2) return false;
@@ -50,7 +51,10 @@ export function isNearRepeat(question: string, earlier: string[], subject: strin
     if (t.size < 2) return false;
     let shared = 0;
     for (const w of q) if (t.has(w)) shared++;
-    return shared / (q.size + t.size - shared) >= 0.5;
+    // 'overlap' also catches the same question in a shorter or longer frame.
+    return mode === 'overlap'
+      ? shared >= 2 && shared / Math.min(q.size, t.size) >= 0.5
+      : shared / (q.size + t.size - shared) >= 0.5;
   });
 }
 

@@ -14,7 +14,10 @@ import {
   storyClosingAllowed,
   storyGuideServerReply,
   storyRetryDirective,
+  CLOSING_EN,
+  CLOSING_ES,
 } from './story-interview-prompt';
+import { askAnswered, bannedQuestionShape, isRepeatQuestion, questionRetryDirective, earlierGuideQuestions, sameQuestion } from './story-guide-questions';
 
 type Msgs = ReadonlyArray<{ role: string; content: string }>;
 export type Complete = (system: string, messages: { role: 'user' | 'assistant'; content: string }[], maxTokens: number) => Promise<string>;
@@ -39,7 +42,7 @@ export async function tellerHasAsk(messages: Msgs, complete: Complete): Promise<
   const cached = askCache.get(theirs);
   if (cached !== undefined) return cached;
   const system =
-    'You read what one person wrote (English or Spanish) while telling a story to an advocacy organization. Answer YES only if they have said what they want a decision-maker, lawmaker, official or the public to do, change, fund, understand or know about the issue (for example "fund more slots", "it should be treated like roads", "necesitan financiar más cupos"). A description of their own hardship, or of what they did, is NO. Answer with exactly one word: YES or NO.';
+    'You read what one person wrote (English or Spanish) while telling a story to an advocacy organization. Answer YES only if they have said what they want a decision-maker, lawmaker, official or the public to do, change, fund, understand or know about the issue, including a plain statement of what they want understood (for example "I want to work but it does not make financial sense",  "fund more slots", "it should be treated like roads", "necesitan financiar más cupos"). A description of their own hardship, or of what they did, is NO. Answer with exactly one word: YES or NO.';
   const out = await complete(system, [{ role: 'user', content: theirs }], 5);
   const yes = /^\s*(yes|s[ií])(?![\p{L}])/iu.test(out);
   if (askCache.size > 500) askCache.clear();
@@ -71,7 +74,9 @@ export async function storyGuideReply(
   const msgs = messages.map((m) => ({ role: m.role as 'user' | 'assistant', content: m.content }));
   const userTurns = messages.filter((m) => m.role === 'user').length;
   const words = tellerWordCount(messages);
-  const hasAsk = await tellerHasAsk(messages, complete);
+  // The ask piece is closed once its question was asked and answered, whatever
+  // the cheap model check says (it answers "understand", not only "do").
+  const hasAsk = askAnswered(messages) || (await tellerHasAsk(messages, complete));
   const system = buildStoryInterviewPrompt(campaign, userTurns, words, messages, hasAsk);
   const spanishNow = campaign.language === 'es' || /[¿¡áéíóúñ]/i.test(messages.filter((m) => m.role === 'user').map((m) => m.content).join(' '));
 
@@ -118,6 +123,32 @@ export async function storyGuideReply(
     retries++;
     const again = clean(await complete(system + STORY_ONE_QUESTION_DIRECTIVE, msgs, GUIDE_MAX_TOKENS));
     text = again && !askedMoreThanOne(again) ? again : firstQuestionOnly(again ?? text);
+  }
+
+  // Never a repeat of an earlier guide message, never an interviewer-style or
+  // presupposing opener. One retry listing what was already asked; if it is
+  // still wrong, the closing sentence when there is enough to draft from and
+  // the ask is in hand, otherwise a question for a piece not yet asked.
+  if (!CLOSING_RE.test(text)) {
+    const repeat = isRepeatQuestion(text, messages);
+    const banned = bannedQuestionShape(text, messages);
+    if (repeat || banned) {
+      retries++;
+      const again = clean(await complete(system + questionRetryDirective(messages, { repeat, banned }), msgs, GUIDE_MAX_TOKENS));
+      const againOne = again && !CLOSING_RE.test(again) && askedMoreThanOne(again) ? firstQuestionOnly(again) : again;
+      if (againOne) text = againOne;
+      if (!CLOSING_RE.test(text) && isRepeatQuestion(text, messages)) {
+        const enough = tellerWordCount(messages) >= storyMinWords(messages);
+        if (enough && (hasAsk || askDeclined(messages))) {
+          text = spanishNow ? CLOSING_ES : CLOSING_EN;
+        } else {
+          const asked = earlierGuideQuestions(messages);
+          const options = [...(!hasAsk && !askDeclined(messages) ? [spanishNow ? ASK_ES : ASK_EN] : []), spanishNow ? ELSE_ES : ELSE_EN];
+          const pick = options.find((q) => !asked.some((a) => sameQuestion(q, a)));
+          text = pick ?? (enough ? (spanishNow ? CLOSING_ES : CLOSING_EN) : spanishNow ? NEED_MORE_ES : NEED_MORE_EN);
+        }
+      }
+    }
   }
   return { reply: text, source: 'model', first: first === text ? null : first, retries };
 }
