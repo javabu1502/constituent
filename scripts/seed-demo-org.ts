@@ -345,6 +345,18 @@ async function main() {
       console.error(`\ncampaign_actions update failed on ${a.id}:`, error.message);
       process.exit(1);
     }
+    // Keep the messages written at the same moment on the same person, so a
+    // seeded person is one person in both tables, not one from each.
+    const { error: msgError } = await admin
+      .from('messages')
+      .update({ advocate_name: p.name, advocate_email: p.email, advocate_city: p.city, advocate_state: 'NV' })
+      .eq('campaign_id', a.campaign_id)
+      .eq('created_at', a.created_at)
+      .in('campaign_id', demoCampaigns); // belt and braces: never leave the demo org
+    if (msgError) {
+      console.error(`\nmessages update failed near ${a.id}:`, msgError.message);
+      process.exit(1);
+    }
     rewritten++;
     if (rewritten % 25 === 0 || rewritten === actions.length) {
       process.stdout.write(`\r  campaign_actions: ${rewritten}/${actions.length}`);

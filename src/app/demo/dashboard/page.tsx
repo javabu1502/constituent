@@ -4,7 +4,7 @@ import { createAdminClient } from '@/lib/supabase';
 import { OrgDashboard } from '@/components/dashboard/OrgDashboard';
 import { DemoBanner } from '@/components/demo/DemoBanner';
 import { DEMO_ORG_USER_ID, DEMO_ORG_NAME } from '@/lib/demo';
-import { getCountsIndex } from '@/lib/campaign-counts';
+import { loadDashboardCounts } from '@/lib/campaign-counts';
 
 export const metadata: Metadata = {
   title: 'Live demo: organization dashboard | My Democracy',
@@ -30,11 +30,9 @@ export default async function DemoDashboardPage() {
 
   const all = campaigns ?? [];
   const orgName = DEMO_ORG_NAME;
-  const index = await getCountsIndex(admin, all.map((c) => ({ id: c.id as string, parent_campaign_id: (c.parent_campaign_id as string | null) ?? null })));
-  const portfolio = index?.portfolio ?? null;
-  const counts = index
-    ? Object.fromEntries(all.filter((c) => !c.parent_campaign_id).map((c) => [c.id as string, index.initiative(c.id as string)]))
-    : undefined;
+  const loaded = await loadDashboardCounts(admin, all.map((c) => ({ id: c.id as string, slug: (c.slug as string | null) ?? null, parent_campaign_id: (c.parent_campaign_id as string | null) ?? null })));
+  const portfolio = loaded?.portfolio ?? null;
+  const counts = loaded?.byInitiative;
 
   // The demo is where this gets walked through, so the tracks have to be
   // there: without positions every card renders flat and the whole point of

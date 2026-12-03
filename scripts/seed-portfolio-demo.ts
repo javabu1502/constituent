@@ -13,6 +13,9 @@
  *
  * Usage: SUPABASE_SERVICE_KEY=... npx tsx scripts/seed-portfolio-demo.ts
  */
+import { demoPersonEmail } from './lib/demo-person-email';
+
+let personSeq = 0; // one address per seeded person, across every bill
 import { createClient } from '@supabase/supabase-js';
 import * as fs from 'fs';
 
@@ -187,13 +190,14 @@ async function main() {
     const messages: Record<string, unknown>[] = [];
     for (const day of days) {
       const name = `${pick(FIRST)} ${pick(LAST)}`;
+      const email = demoPersonEmail(name, ++personSeq);
       const city = pick(CITIES);
       const ts = at(day);
       const leg = pick(legs);
       const point = b.template.split('. ').slice(0, 2).join('. ') + '.';
-      actions.push({ campaign_id: cid, participant_name: name, participant_city: city, participant_state: 'NV', messages_sent: 1, stance: b.direction, created_at: ts });
+      actions.push({ campaign_id: cid, participant_name: name, participant_email: email, participant_city: city, participant_state: 'NV', messages_sent: 1, stance: b.direction, created_at: ts });
       messages.push({
-        advocate_name: name, advocate_city: city, advocate_state: 'NV',
+        advocate_name: name, advocate_email: email, advocate_city: city, advocate_state: 'NV',
         legislator_name: leg.name, legislator_id: leg.id, legislator_party: leg.party, legislator_level: 'state', legislator_chamber: leg.chamber,
         issue_area: 'Families & Children', issue_subtopic: b.title,
         message_body: pick(MSG).replace('[CITY]', city).replace('[POINT]', point),

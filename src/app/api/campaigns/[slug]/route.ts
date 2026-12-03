@@ -6,7 +6,7 @@ import { updateCampaignSchema, parseBody } from '@/lib/schemas';
 import { profileLimiter, getClientIp } from '@/lib/rate-limit';
 import { sendAdminNotification } from '@/lib/resend';
 import { checkRedirectTarget } from '@/lib/redirect-target';
-import { getInitiativeCounts } from '@/lib/campaign-counts';
+import { buildCountsIndex, fetchActionRows, fetchMessageRows, initiativeLinks, personKey } from '@/lib/campaign-counts';
 
 function publicCampaign(campaign: Record<string, unknown>) {
   return {
@@ -95,62 +95,45 @@ export async function GET(
 
   // If creator, include analytics
   if (isCreator) {
-    const [statesResult, recentActionsResult, dailyCountsResult, deliveryBreakdownResult] = await Promise.all([
-      admin
-        .from('campaign_actions')
-        .select('participant_state')
-        .eq('campaign_id', campaign.id),
+    // Every number comes from the shared counting module, over the campaign
+    // and its steps: the same rows and definitions as the campaign page.
+    const [recentActionsResult, links] = await Promise.all([
       admin
         .from('campaign_actions')
         .select('*')
         .eq('campaign_id', campaign.id)
         .order('created_at', { ascending: false })
         .limit(50),
-      // Daily counts (last 30 days)
-      admin
-        .from('campaign_actions')
-        .select('created_at')
-        .eq('campaign_id', campaign.id)
-        .gte('created_at', new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString()),
-      // Delivery breakdown
-      admin
-        .from('messages')
-        .select('delivery_method')
-        .eq('campaign_id', campaign.id),
+      initiativeLinks(admin, campaign.id),
     ]);
+    const [rows, actionRows] = await Promise.all([fetchMessageRows(admin, links.map((l) => l.id)), fetchActionRows(admin, links.map((l) => l.id))]);
+    // A read that failed is not a campaign nobody wrote to.
+    if (!rows || !actionRows) return NextResponse.json({ error: 'Counts unavailable' }, { status: 503 });
+    const index = buildCountsIndex(links, rows, actionRows);
+    const counted = index.initiativeRows(campaign.id);
+    const counts = index.initiative(campaign.id);
 
-    // Daily counts
+    // People per day, last 30 days.
+    const since = Date.now() - 30 * 24 * 60 * 60 * 1000;
+    const perDay = new Map<string, Set<string>>();
+    for (const r of counted) {
+      if (r.bucket === 'failed' || !r.created_at || new Date(r.created_at).getTime() < since) continue;
+      const date = new Date(r.created_at).toISOString().split('T')[0];
+      const set = perDay.get(date) ?? new Set<string>();
+      set.add(personKey(r));
+      perDay.set(date, set);
+    }
     const dailyCounts: Record<string, number> = {};
-    for (const action of dailyCountsResult.data || []) {
-      const date = new Date(action.created_at).toISOString().split('T')[0];
-      dailyCounts[date] = (dailyCounts[date] || 0) + 1;
-    }
+    for (const [date, set] of perDay) dailyCounts[date] = set.size;
 
-    // Delivery breakdown
+    // Letters by how they were sent.
     const deliveryBreakdown: Record<string, number> = {};
-    for (const msg of deliveryBreakdownResult.data || []) {
-      const method = msg.delivery_method || 'unknown';
-      deliveryBreakdown[method] = (deliveryBreakdown[method] || 0) + 1;
-    }
+    for (const d of counts.deliveryMethods) deliveryBreakdown[d.method] = d.count;
 
-    // Top states
-    const stateCounts: Record<string, number> = {};
-    for (const action of statesResult.data || []) {
-      const state = action.participant_state;
-      stateCounts[state] = (stateCounts[state] || 0) + 1;
-    }
-    const topStates = Object.entries(stateCounts)
-      .map(([state, count]) => ({ state, count }))
-      .sort((a, b) => b.count - a.count)
-      .slice(0, 10);
+    // Top states, as people.
+    const topStates = counts.states.slice(0, 10).map((s) => ({ state: s.state, count: s.people }));
+    const statesSet = counts.states.map((s) => s.state);
 
-    const statesSet = new Set(
-      (statesResult.data || []).map((a: { participant_state: string }) => a.participant_state)
-    );
-
-    // The same two numbers every organisation screen shows: messages sent and
-    // distinct people, across the campaign and its steps.
-    const counts = await getInitiativeCounts(admin, campaign.id);
     const totalMessages = counts.messages;
     const totalActions = counts.participants;
 
@@ -159,7 +142,7 @@ export async function GET(
       analytics: {
         total_actions: totalActions,
         total_messages: totalMessages,
-        states_represented: Array.from(statesSet),
+        states_represented: statesSet,
         recent_actions: recentActionsResult.data || [],
         daily_counts: dailyCounts,
         delivery_breakdown: deliveryBreakdown,

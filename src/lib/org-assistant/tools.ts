@@ -177,6 +177,8 @@ async function ownedCampaign(ctx: ToolContext, slug: string) {
   return data;
 }
 
+const COUNTS_UNAVAILABLE = 'I could not read the counts for this campaign right now. Do not state any number for it. Tell the person the counts are unavailable and to try again.';
+
 async function listCampaigns(ctx: ToolContext, includeSteps: boolean) {
   const { data } = await ctx.db
     .from('campaigns')
@@ -187,7 +189,14 @@ async function listCampaigns(ctx: ToolContext, includeSteps: boolean) {
   const rows = (data ?? []).filter((c) => includeSteps || !c.parent_campaign_id);
   const out = [];
   for (const c of rows.slice(0, 25)) {
-    const counts = await getInitiativeCounts(ctx.db, c.id as string);
+    let counts;
+    try {
+      counts = await getInitiativeCounts(ctx.db, c.id as string);
+    } catch {
+      // Say so. A zero here would be read out as "nobody wrote".
+      out.push({ slug: c.slug, headline: c.headline, type: c.campaign_type, status: c.status, counts_unavailable: COUNTS_UNAVAILABLE });
+      continue;
+    }
     out.push({
       slug: c.slug,
       headline: c.headline,
@@ -208,7 +217,12 @@ async function listCampaigns(ctx: ToolContext, includeSteps: boolean) {
 async function campaignDetail(ctx: ToolContext, slug: string) {
   const c = await ownedCampaign(ctx, slug);
   if (!c) return { error: 'No campaign with that slug belongs to this organization.' };
-  const counts = await getInitiativeCounts(ctx.db, c.id as string);
+  let counts;
+  try {
+    counts = await getInitiativeCounts(ctx.db, c.id as string);
+  } catch {
+    return { error: COUNTS_UNAVAILABLE };
+  }
   return {
     slug: c.slug,
     headline: c.headline,
@@ -231,7 +245,9 @@ async function campaignDetail(ctx: ToolContext, slug: string) {
       delivered: counts.delivered,
       in_flight: counts.inFlight,
       not_delivered: counts.notDelivered,
-      sent_by_the_constituent_themselves: counts.selfSent,
+      opened_in_their_own_email_app: counts.selfSent,
+      calls: counts.calls,
+      text_copied_or_office_form_opened: counts.copiedOrFormOpened,
       stories: counts.stories,
     },
   };

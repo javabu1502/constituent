@@ -7,7 +7,7 @@ import { createAdminClient } from '@/lib/supabase';
 import { isCampaignClosed } from '@/lib/campaign-close';
 import { STAGE_GOAL_LABELS, stageOrder, type StageGoal } from '@/lib/stages';
 import { resolveBillPositions } from '@/lib/card-bill-position';
-import { getCountsIndex } from '@/lib/campaign-counts';
+import { loadStepLetterCounts } from '@/lib/campaign-counts';
 
 export const metadata: Metadata = { title: 'Your steps | My Democracy', robots: { index: false } };
 
@@ -54,9 +54,9 @@ export default async function DashboardStepsPage() {
   const actions = all.filter((c) => c.parent_campaign_id);
 
   // Messages sent on each action, counted from rows like every other screen.
-  const index = await getCountsIndex(
+  const stepLetters = await loadStepLetterCounts(
     admin,
-    all.map((c) => ({ id: String(c.id), parent_campaign_id: (c.parent_campaign_id as string | null) ?? null })),
+    all.map((c) => ({ id: String(c.id), slug: String(c.slug), parent_campaign_id: (c.parent_campaign_id as string | null) ?? null })),
   );
 
   const positions = await resolveBillPositions(
@@ -100,7 +100,7 @@ export default async function DashboardStepsPage() {
       slug: String(a.slug),
       headline: String(a.headline ?? ''),
       goalLabel: STAGE_GOAL_LABELS[goal] ?? 'Other step',
-      messages: index ? index.own(String(a.id)).messages : Number(a.action_count) || 0,
+      messages: stepLetters ? stepLetters[String(a.id)] ?? 0 : null,
       closed,
       behind,
       parentSlug: parent ? String(parent.slug) : null,
@@ -109,8 +109,8 @@ export default async function DashboardStepsPage() {
   });
 
   const needsAttention = rows.filter((r) => r.behind);
-  const live = rows.filter((r) => !r.closed && !r.behind).sort((a, b) => a.messages - b.messages);
-  const closed = rows.filter((r) => r.closed).sort((a, b) => b.messages - a.messages);
+  const live = rows.filter((r) => !r.closed && !r.behind).sort((a, b) => (a.messages ?? 0) - (b.messages ?? 0));
+  const closed = rows.filter((r) => r.closed).sort((a, b) => (b.messages ?? 0) - (a.messages ?? 0));
 
   const Row = ({ r, dim = false }: { r: (typeof rows)[number]; dim?: boolean }) => (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3 border-t border-rule dark:border-gray-700">
@@ -133,9 +133,9 @@ export default async function DashboardStepsPage() {
       </div>
       <div className="text-right" style={{ minWidth: '86px' }}>
         <p className={`text-base font-bold ${dim ? 'text-gray-500 dark:text-gray-400' : 'text-gray-900 dark:text-white'}`}>
-          {r.messages.toLocaleString()}
+          {r.messages === null ? 'Counts unavailable' : r.messages.toLocaleString()}
         </p>
-        <p className="text-xs text-gray-500 dark:text-gray-400">letter{r.messages === 1 ? '' : 's'} sent</p>
+        {r.messages !== null && <p className="text-xs text-gray-500 dark:text-gray-400">letter{r.messages === 1 ? '' : 's'} sent</p>}
       </div>
     </div>
   );

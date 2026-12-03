@@ -4,6 +4,9 @@ import { createAdminClient } from '@/lib/supabase';
 import { createClient } from '@/lib/supabase/server';
 import { toCSV } from '@/lib/csv';
 import { initiativeCampaignIds } from '@/lib/campaign-counts';
+import { fetchAllRowsIn } from '@/lib/paged';
+import { isOperatorOrTestSender } from '@/lib/trends-filters';
+import { isDemoSlug } from '@/lib/campaign-counts';
 
 export const runtime = 'nodejs';
 
@@ -48,17 +51,29 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   }
 
   const campaignIds = await initiativeCampaignIds(admin, campaign.id as string);
-  const { data: rows } = await admin
-    .from('campaign_actions')
-    .select('participant_name, participant_email, participant_city, participant_state, messages_sent, created_at')
-    .in('campaign_id', campaignIds)
-    .order('created_at', { ascending: true });
+  // Paged: a single select stops at 1,000 rows and would drop people from a
+  // list the organization is about to write to. Ordered by time, then id, so
+  // the first row for each person is still their first visit.
+  const rows = await fetchAllRowsIn<Record<string, unknown>>(campaignIds, (slice, from, to) =>
+    admin
+      .from('campaign_actions')
+      .select('id, participant_name, participant_email, participant_city, participant_state, messages_sent, created_at')
+      .in('campaign_id', slice)
+      .order('created_at', { ascending: true })
+      .order('id')
+      .range(from, to),
+  );
+  if (!rows) return NextResponse.json({ error: 'Could not read the participants' }, { status: 500 });
 
   // One row per person, not per visit. campaign_actions holds a row per visit
   // that acted, so a returning supporter would otherwise be mailed twice.
   const byEmail = new Map<string, { name: string; email: string; city: string; state: string; messages: number; first: string }>();
   let withoutEmail = 0;
-  for (const r of (rows ?? []) as Array<Record<string, unknown>>) {
+  // Our own test sends and the canary are not people who took part, by the
+  // same rules every organization count uses. Demo campaigns keep theirs.
+  const demo = isDemoSlug(slug);
+  for (const r of rows) {
+    if (!demo && isOperatorOrTestSender({ advocate_email: r.participant_email as string | null, advocate_name: r.participant_name as string | null })) continue;
     const email = String(r.participant_email ?? '').trim().toLowerCase();
     if (!email) { withoutEmail += 1; continue; }
     const existing = byEmail.get(email);

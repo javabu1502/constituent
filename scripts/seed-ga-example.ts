@@ -37,6 +37,7 @@
  *   npx tsx scripts/seed-ga-example.ts --apply   # writes
  */
 
+import { demoPersonEmail } from './lib/demo-person-email';
 import { createClient } from '@supabase/supabase-js';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -102,7 +103,12 @@ const CITIES = [
   'Warner Robins', 'Albany', 'Valdosta', 'Smyrna', 'Dunwoody', 'Rome', 'Gainesville',
   'Peachtree City', 'Brunswick', 'Dalton', 'Douglasville', 'LaGrange', 'Statesboro',
 ];
-const person = () => ({ name: `${pick(FIRST)} ${pick(LAST)}`, city: pick(CITIES) });
+let personSeq = 0;
+const person = () => {
+  personSeq += 1;
+  const name = `${pick(FIRST)} ${pick(LAST)}`;
+  return { name, city: pick(CITIES), email: demoPersonEmail(name, personSeq) };
+};
 
 function at(day: string): string {
   const h = 7 + Math.floor(rnd() * 15);
@@ -185,6 +191,7 @@ async function main() {
       actions.push({
         campaign_id: null, // filled in after the campaign row exists
         participant_name: p.name,
+        participant_email: p.email,
         participant_city: p.city,
         participant_state: 'GA',
         messages_sent: seats.length,
@@ -196,6 +203,7 @@ async function main() {
         messages.push({
           campaign_id: null,
           advocate_name: p.name,
+          advocate_email: p.email,
           advocate_city: p.city,
           advocate_state: 'GA',
           legislator_name: leg.name,

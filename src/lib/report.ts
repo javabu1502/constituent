@@ -7,12 +7,21 @@
  * no DB handles) so it can cross that boundary untouched. See the Salesforce
  * plan for the eventual sync path.
  */
-import { tallyDelivery } from './delivery-status';
 import { US_STATES } from '@/lib/constants';
 import { createAdminClient } from '@/lib/supabase';
 import { getCachedInsights, type CampaignInsights } from '@/lib/insights';
 import { stageOrder } from '@/lib/stages';
-import { distinctPeople, getCountsIndex, isMessageSent } from '@/lib/campaign-counts';
+import {
+  buildCountsIndex,
+  fetchActionRows,
+  fetchMessageRows,
+  peopleInWindow,
+  personActivity,
+  summarizeRows,
+  type CampaignLink,
+  type CountedRow,
+} from '@/lib/campaign-counts';
+import { fetchAllRows } from '@/lib/paged';
 import { emptyWhipTally, type WhipPosition } from '@/lib/whip';
 
 export interface ReportOfficial {
@@ -33,32 +42,39 @@ export interface CampaignReport {
     startDate: string; // campaign created_at
   };
   reach: {
-    constituents: number; // distinct participation actions
-    messages: number; // messages generated/sent
-    /** What actually happened to them. A message that never reached an
-     *  office must not be counted as reach in a funder report. */
+    /** People who took part: distinct people with a letter, call, copy or form open. */
+    constituents: number;
+    /** Letters sent. Delivered + inFlight + selfSent, exactly. */
+    messages: number;
+    /** Delivered by My Democracy. */
     delivered: number;
+    /** On their way: queued, submitted or held. */
     inFlight: number;
-    notDelivered: number;
-    /** Sent by the constituent from their own mail app, so the outcome is
-     *  not ours to know. */
+    /** Opened by the person in their own email app. */
     selfSent: number;
+    /** Not letters. */
+    calls: number;
+    copiedOrFormOpened: number;
+    /** Failed, refused, blocked or skipped. In no total. */
+    notDelivered: number;
+    /** Officials with at least one letter. */
     officialsContacted: number;
     statesReached: number;
     citiesReached: number;
     last30Days: number;
     weekOverWeekPct: number | null;
   };
-  /** Cumulative participation since launch, ≤30 buckets — the growth story. */
+  /** Cumulative PEOPLE who took part since launch, ≤30 buckets. */
   growth: { date: string; cumulative: number }[];
   topOfficials: ReportOfficial[];
+  /** People who took part, by state. */
   topStates: { state: string; count: number }[];
   stance: { support: number; oppose: number } | null; // null = directional/no split
-  /** Messages by the receiving official's party. null = no party data. */
+  /** Letters by the receiving official's party. null = no party data. */
   parties: { democratic: number; republican: number; other: number } | null;
-  /** Distinct officials contacted, by level of government. null = no level data. */
-  officialLevels: { federal: number; state: number } | null;
-  /** Messages by delivery channel, descending. Empty when untracked. */
+  /** Distinct officials written to, by level of government. null = no level data. */
+  officialLevels: { federal: number; state: number; local: number } | null;
+  /** Letters by delivery channel, descending. Sums to the letters sent. */
   delivery: { method: string; count: number }[];
   /** Message mapping split (stage campaigns). null when untracked. */
   intents: { persuade: number; thank: number } | null;
@@ -108,26 +124,6 @@ type CampaignRow = {
   outcome_note?: string | null;
 };
 
-type MessageRow = {
-  legislator_name: string | null;
-  legislator_party: string | null;
-  legislator_level: string | null;
-  legislator_chamber: string | null;
-  advocate_city: string | null;
-  advocate_state: string | null;
-  delivery_method: string | null;
-  message_intent: string | null;
-  created_at: string;
-};
-
-type ActionRow = {
-  participant_city: string | null;
-  participant_state: string | null;
-  participant_email?: string | null;
-  messages_sent: number | null;
-  created_at: string;
-};
-
 type StoryRow = {
   attribution_level: string | null;
   storyteller_email: string | null;
@@ -141,13 +137,11 @@ type SocialPostRow = {
 };
 
 export interface ReportSourceRows {
-  messages: MessageRow[];
-  actions: ActionRow[];
+  /** Counted rows only, from countableRows: no drafts, no operator or test sends. */
+  messages: CountedRow[];
   stories: StoryRow[] | null; // null = not a storytelling campaign
   socialPosts: SocialPostRow[];
   insights: CampaignInsights | null;
-  /** Exact counts from campaign-counts: messages sent, distinct people. */
-  counts?: { participants: number; messages: number } | null;
   /** Pre-counted child stages in journey order; null = not a parent. */
   stages: { slug: string; headline: string; goal: string; constituents: number; messages: number }[] | null;
   /** Org-side effort (notes + whip), pre-counted by the fetch layer. */
@@ -169,63 +163,44 @@ function dayKey(iso: string): string {
  */
 export function assembleCampaignReport(campaign: CampaignRow, rows: ReportSourceRows, nowMs: number): CampaignReport {
   const msgs = rows.messages;
-  const acts = rows.actions;
+  // Every number below comes from this one summary, so the letters, the
+  // people, the officials, the parties, the states and the delivery parts
+  // cannot be counted from different sets of rows.
+  const summary = summarizeRows(msgs);
+  const people = personActivity(msgs);
 
-  // Reach.
-  const officialAgg = new Map<string, ReportOfficial>();
-  for (const m of msgs) {
-    const name = (m.legislator_name || '').trim();
-    if (!name) continue;
-    const existing = officialAgg.get(name);
-    if (existing) existing.messages += 1;
-    else
-      officialAgg.set(name, {
-        name,
-        party: m.legislator_party || null,
-        level: m.legislator_level || null,
-        chamber: m.legislator_chamber || null,
-        messages: 1,
-      });
-  }
+  const isStorytellingReport = campaign.campaign_type === 'storytelling' && rows.stories !== null;
 
+  // States and cities where the people who took part are. Storytelling: the
+  // states the stories came from.
   const stateAgg = new Map<string, number>();
-  const cities = new Set<string>();
-  for (const a of acts) {
-    if (a.participant_state) stateAgg.set(a.participant_state, (stateAgg.get(a.participant_state) || 0) + 1);
-    if (a.participant_city) cities.add(`${a.participant_city}|${a.participant_state ?? ''}`);
-  }
-  // Storytelling: story states are the reach geography.
-  if (campaign.campaign_type === 'storytelling' && rows.stories) {
-    for (const st of rows.stories) {
+  let cityCount = summary.cities.length;
+  if (isStorytellingReport) {
+    for (const st of rows.stories ?? []) {
       const code = normalizeStateCode(st.state);
       if (code) stateAgg.set(code, (stateAgg.get(code) || 0) + 1);
     }
-  }
-  // Fall back to message locations if actions carry no geography.
-  if (stateAgg.size === 0) {
-    for (const m of msgs) {
-      if (m.advocate_state) stateAgg.set(m.advocate_state, (stateAgg.get(m.advocate_state) || 0) + 1);
-      if (m.advocate_city) cities.add(`${m.advocate_city}|${m.advocate_state ?? ''}`);
-    }
+    cityCount = 0;
+  } else {
+    for (const s of summary.states) stateAgg.set(s.state, s.people);
   }
 
-  // Growth: cumulative participation since launch. Bucket the campaign's
-  // lifetime into ≤30 slices so a week-old and a year-old campaign both fill
-  // the chart; cumulative (not per-day) so sparse activity still draws a line.
-  // Storytelling campaigns count STORIES — that's their unit of participation.
-  const isStorytellingReport = campaign.campaign_type === 'storytelling' && rows.stories !== null;
-  const actionSource = isStorytellingReport
+  // Growth: cumulative people since launch. Bucket the campaign's lifetime
+  // into <=30 slices so a week-old and a year-old campaign both fill the
+  // chart; cumulative (not per-day) so sparse activity still draws a line.
+  // A person is counted on the day of their first letter, call, copy or form
+  // open, so the last point equals "People who took part". Storytelling
+  // campaigns count STORIES, their unit of participation.
+  const growthSource: Array<{ created_at: string }> = isStorytellingReport
     ? (rows.stories ?? []).map((st) => ({ created_at: st.created_at }))
-    : acts.length ? acts : msgs;
+    : people.map((p) => ({ created_at: new Date(p.firstMs).toISOString() }));
   const launchMs = Math.min(new Date(campaign.created_at).getTime(), nowMs);
   const spanDays = Math.max(1, Math.ceil((nowMs - launchMs) / DAY_MS));
   const bucketDays = Math.max(1, Math.ceil(spanDays / 30));
   const numBuckets = Math.ceil(spanDays / bucketDays);
   const bucketCounts = new Array<number>(numBuckets).fill(0);
-  let last30Days = 0;
-  for (const r of actionSource) {
+  for (const r of growthSource) {
     const t = new Date(r.created_at).getTime();
-    if (t >= nowMs - 30 * DAY_MS) last30Days += 1;
     const idx = Math.min(numBuckets - 1, Math.max(0, Math.floor((t - launchMs) / (bucketDays * DAY_MS))));
     bucketCounts[idx] += 1;
   }
@@ -235,23 +210,17 @@ export function assembleCampaignReport(campaign: CampaignRow, rows: ReportSource
     return { date: dayKey(new Date(Math.min(nowMs, launchMs + (i + 1) * bucketDays * DAY_MS)).toISOString()), cumulative: running };
   });
 
-  // Week over week.
+  // Recent activity: distinct people with a counted row in the window.
   const weekMs = 7 * DAY_MS;
-  let thisWeek = 0;
-  let prevWeek = 0;
-  for (const r of actionSource) {
-    const t = new Date(r.created_at).getTime();
-    if (t >= nowMs - weekMs) thisWeek += 1;
-    else if (t >= nowMs - 2 * weekMs) prevWeek += 1;
-  }
+  const inWindow = (fromMs: number, toMs: number) =>
+    isStorytellingReport
+      ? (rows.stories ?? []).filter((st) => { const t = new Date(st.created_at).getTime(); return t >= fromMs && t < toMs; }).length
+      : peopleInWindow(msgs, fromMs, toMs);
+  const endMs = nowMs + 1;
+  const last30Days = inWindow(nowMs - 30 * DAY_MS, endMs);
+  const thisWeek = inWindow(nowMs - weekMs, endMs);
+  const prevWeek = inWindow(nowMs - 2 * weekMs, nowMs - weekMs);
   const weekOverWeekPct = prevWeek > 0 ? Math.round(((thisWeek - prevWeek) / prevWeek) * 100) : null;
-
-  // Exact counts from the shared module when the fetch layer supplies them;
-  // otherwise derived from the rows with the same definitions (messages sent,
-  // people counted once), which is what tests exercise.
-  const totalMessages = rows.counts?.messages ?? msgs.filter((m) => isMessageSent((m as { delivery_status?: string | null }).delivery_status)).length;
-  const deliveryTally = tallyDelivery(msgs.map((m) => (m as { delivery_status?: string | null }).delivery_status));
-  const totalActions = rows.counts?.participants ?? (acts.length ? distinctPeople(acts.map((a) => a.participant_email)) : totalMessages);
 
   // Stance: only meaningful when both sides exist (neutral official weigh-ins).
   const support = Number(campaign.support_count) || 0;
@@ -260,47 +229,12 @@ export function assembleCampaignReport(campaign: CampaignRow, rows: ReportSource
   // meant a campaign where everyone agreed reported no stance at all.
   const stance = support + oppose > 0 ? { support, oppose } : null;
 
-  // Party split of messages. Prefix match absorbs the label variants the
-  // legislator data actually carries (D / Dem / Democratic / DFL, R / Rep /
-  // Republican); everything else — independents, nonpartisan seats — is other.
-  let dem = 0;
-  let rep = 0;
-  let otherParty = 0;
-  for (const m of msgs) {
-    const p = (m.legislator_party || '').trim();
-    if (!p) continue;
-    if (/^d/i.test(p)) dem += 1;
-    else if (/^r/i.test(p)) rep += 1;
-    else otherParty += 1;
-  }
-  const parties = dem + rep + otherParty > 0 ? { democratic: dem, republican: rep, other: otherParty } : null;
-
-  // Distinct officials by level of government.
-  let federal = 0;
-  let stateLevel = 0;
-  for (const o of officialAgg.values()) {
-    if (o.level === 'federal') federal += 1;
-    else if (o.level === 'state') stateLevel += 1;
-  }
-  const officialLevels = federal + stateLevel > 0 ? { federal, state: stateLevel } : null;
-
-  // Delivery channels.
-  const deliveryAgg = new Map<string, number>();
-  for (const m of msgs) {
-    if (m.delivery_method) deliveryAgg.set(m.delivery_method, (deliveryAgg.get(m.delivery_method) || 0) + 1);
-  }
-  const delivery = [...deliveryAgg.entries()]
-    .map(([method, count]) => ({ method, count }))
-    .sort((a, b) => b.count - a.count);
-
-  // Message mapping: thank vs persuade (stage campaigns).
-  let persuade = 0;
-  let thank = 0;
-  for (const m of msgs) {
-    if (m.message_intent === 'persuade') persuade += 1;
-    else if (m.message_intent === 'thank') thank += 1;
-  }
-  const intents = persuade + thank > 0 ? { persuade, thank } : null;
+  const p = summary.parties;
+  const parties = p.democratic + p.republican + p.other > 0 ? { ...p } : null;
+  const lv = summary.officialLevels;
+  const officialLevels = lv.federal + lv.state + lv.local > 0 ? { ...lv } : null;
+  const delivery = summary.deliveryMethods;
+  const intents = summary.intents.persuade + summary.intents.thank > 0 ? { ...summary.intents } : null;
 
   // Story impact (active stories only; callers pass null for non-storytelling).
   let storyImpact: CampaignReport['storyImpact'] = null;
@@ -357,20 +291,24 @@ export function assembleCampaignReport(campaign: CampaignRow, rows: ReportSource
       startDate: campaign.created_at,
     },
     reach: {
-      constituents: isStorytellingReport ? (rows.stories ?? []).length : totalActions,
-      messages: totalMessages,
-      delivered: deliveryTally.delivered,
-      inFlight: deliveryTally.inFlight,
-      notDelivered: deliveryTally.notDelivered,
-      selfSent: deliveryTally.selfSent,
-      officialsContacted: officialAgg.size,
+      constituents: isStorytellingReport ? (rows.stories ?? []).length : summary.participants,
+      messages: summary.messages,
+      delivered: summary.delivered,
+      inFlight: summary.inFlight,
+      selfSent: summary.selfSent,
+      calls: summary.calls,
+      copiedOrFormOpened: summary.copiedOrFormOpened,
+      notDelivered: summary.notDelivered,
+      officialsContacted: summary.officials,
       statesReached: stateAgg.size,
-      citiesReached: cities.size,
+      citiesReached: cityCount,
       last30Days,
       weekOverWeekPct,
     },
     growth,
-    topOfficials: [...officialAgg.values()].sort((a, b) => b.messages - a.messages).slice(0, 8),
+    topOfficials: summary.topOfficials
+      .slice(0, 8)
+      .map((o) => ({ name: o.name, party: o.party, level: o.level, chamber: o.chamber, messages: o.letters })),
     topStates: [...stateAgg.entries()]
       .map(([state, count]) => ({ state, count }))
       .sort((a, b) => b.count - a.count)
@@ -416,46 +354,46 @@ export async function buildCampaignReport(campaign: CampaignRow, nowMs: number):
     .select('id, slug, headline, stage_goal, created_at')
     .eq('parent_campaign_id', campaign.id)
     .order('created_at', { ascending: true });
-  const campaignIds = [campaign.id, ...(children ?? []).map((c) => c.id as string)];
+  const links: CampaignLink[] = [
+    { id: campaign.id, slug: campaign.slug },
+    ...(children ?? []).map((c) => ({ id: c.id as string, slug: c.slug as string, parent_campaign_id: campaign.id })),
+  ];
+  const campaignIds = links.map((l) => l.id);
 
-  const [{ data: messages }, { data: actions }, storiesRes, { data: socialPosts }, insightsRes] = await Promise.all([
-    admin
-      .from('messages')
-      .select(
-        'legislator_name, legislator_party, legislator_level, legislator_chamber, advocate_city, advocate_state, delivery_method, delivery_status, message_intent, created_at'
-      )
-      .in('campaign_id', campaignIds)
-      .limit(5000),
-    admin
-      .from('campaign_actions')
-      .select('participant_city, participant_state, participant_email, messages_sent, created_at')
-      .in('campaign_id', campaignIds)
-      .limit(5000),
+  const [messageRows, actionRows, storyRows, { data: socialPosts }, insightsRes] = await Promise.all([
+    // Every row, a page at a time. A single select stops at 1,000 rows.
+    fetchMessageRows(admin, campaignIds),
+    // Recorded participations also make people (see campaign-counts.ts).
+    fetchActionRows(admin, campaignIds),
     isStorytelling
-      ? admin
-          .from('stories')
-          .select('attribution_level, storyteller_email, state, consent_usage_snapshot, created_at')
-          .eq('campaign_id', campaign.id)
-          .eq('status', 'active')
-          .limit(5000)
-      : Promise.resolve({ data: null }),
+      ? fetchAllRows<StoryRow>((from, to) =>
+          admin
+            .from('stories')
+            .select('id, attribution_level, storyteller_email, state, consent_usage_snapshot, created_at')
+            .eq('campaign_id', campaign.id)
+            .eq('status', 'active')
+            .order('id')
+            .range(from, to),
+        )
+      : Promise.resolve(null),
     admin.from('social_posts').select('metrics').eq('campaign_slug', campaign.slug).eq('status', 'posted').limit(500),
     getCachedInsights(campaign.id, isStorytelling ? 'stories' : 'messages'),
   ]);
+  // A funder report with the letters left out is worse than no report.
+  if (!messageRows || !actionRows) throw new Error('Could not read the letters for this report.');
+  if (isStorytelling && !storyRows) throw new Error('Could not read the stories for this report.');
 
-  // Exact counts, from the module every screen shares.
-  const index = await getCountsIndex(
-    admin,
-    [{ id: campaign.id as string }, ...(children ?? []).map((c) => ({ id: c.id as string, parent_campaign_id: campaign.id as string }))],
-  );
-  const initiative = index ? index.initiative(campaign.id as string) : null;
+  // One index over the initiative: the same rows, the same definitions as
+  // the dashboard, the campaign page and the all-campaign report.
+  const index = buildCountsIndex(links, messageRows, actionRows);
+  const counted = index.initiativeRows(campaign.id);
 
-  // Stage roll-up (parent campaigns only): each child stage with its reach,
-  // in legislative-journey order.
+  // Stage roll-up (parent campaigns only): each child stage with its own
+  // people and letters, in legislative-journey order.
   let stages: ReportSourceRows['stages'] = null;
   if (children && children.length > 0) {
-    const counted = (children ?? []).map((c) => {
-      const own = index?.own(c.id as string) ?? { participants: 0, messages: 0 };
+    const tallied = (children ?? []).map((c) => {
+      const own = index.own(c.id as string);
       return {
         slug: c.slug as string,
         headline: c.headline as string,
@@ -465,15 +403,17 @@ export async function buildCampaignReport(campaign: CampaignRow, nowMs: number):
         created_at: c.created_at as string,
       };
     });
-    stages = counted
+    stages = tallied
       .sort((a, b) => stageOrder(a.goal) - stageOrder(b.goal) || a.created_at.localeCompare(b.created_at))
       .map(({ slug, headline, goal, constituents, messages: m }) => ({ slug, headline, goal, constituents, messages: m }));
   }
 
   // Org-side effort: meeting notes + whip standing (kept on the parent).
   const [{ data: noteRows }, { data: positionRows }, { data: stakeholderRows }] = await Promise.all([
-    admin.from('campaign_notes').select('hours').eq('campaign_id', campaign.id).limit(2000),
-    admin.from('legislator_positions').select('position').eq('campaign_id', campaign.id),
+    fetchAllRows<{ hours: number | null }>((from, to) =>
+      admin.from('campaign_notes').select('id, hours').eq('campaign_id', campaign.id).order('id').range(from, to)).then((rows) => ({ data: rows })),
+    fetchAllRows<{ position: string }>((from, to) =>
+      admin.from('legislator_positions').select('id, position').eq('campaign_id', campaign.id).order('id').range(from, to)).then((rows) => ({ data: rows })),
     admin.from('campaign_stakeholders').select('name, side, statement').eq('campaign_id', campaign.id).order('created_at'),
   ]);
   const noteCount = (noteRows ?? []).length;
@@ -497,13 +437,11 @@ export async function buildCampaignReport(campaign: CampaignRow, nowMs: number):
   return assembleCampaignReport(
     campaign,
     {
-      messages: (messages ?? []) as MessageRow[],
-      actions: (actions ?? []) as ActionRow[],
-      stories: isStorytelling ? ((storiesRes.data ?? []) as StoryRow[]) : null,
+      messages: counted,
+      stories: isStorytelling ? (storyRows ?? []) : null,
       socialPosts: (socialPosts ?? []) as SocialPostRow[],
       insights: insightsRes?.insights ?? null,
       stages,
-      counts: initiative,
       orgEffort,
       coalition,
     },

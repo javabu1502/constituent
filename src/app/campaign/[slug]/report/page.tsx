@@ -6,6 +6,8 @@ import Link from 'next/link';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase';
 import { buildCampaignReport } from '@/lib/report';
+import { lettersBreakdownLine } from '@/lib/campaign-counts';
+import { deliveryMethodLabel } from '@/lib/delivery-status';
 import { isDemoCampaign } from '@/lib/demo';
 import { DemoBanner } from '@/components/demo/DemoBanner';
 import { PrintReportButton } from '@/components/campaign/PrintReportButton';
@@ -21,13 +23,6 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const { data } = await admin.from('campaigns').select('headline').eq('slug', slug).single();
   return { title: data ? `Campaign report: ${data.headline}` : 'Campaign report', robots: { index: false } };
 }
-
-const DELIVERY_LABELS: Record<string, string> = {
-  email: 'From the person\'s own email',
-  webform: 'Through the office\'s web form',
-  phone: 'By phone',
-  cwc: 'Delivered to Congress by My Democracy',
-};
 
 const STAGE_LABELS: Record<string, string> = STAGE_GOAL_LABELS;
 
@@ -48,21 +43,6 @@ function Stat({ label, value, sub }: { label: string; value: string | number; su
     </div>
   );
 }
-
-/**
- * What happened to the messages, under the headline count. A message that was
- * refused or failed never reached an office, and a report that counts it as
- * reach overstates the campaign to whoever is reading it.
- */
-function deliverySubtitle(reach: { delivered: number; inFlight: number; notDelivered: number; selfSent: number }): string | undefined {
-  const parts: string[] = [];
-  if (reach.delivered) parts.push(`${reach.delivered.toLocaleString()} delivered by My Democracy`);
-  if (reach.inFlight) parts.push(`${reach.inFlight.toLocaleString()} being delivered`);
-  if (reach.notDelivered) parts.push(`${reach.notDelivered.toLocaleString()} failed and are not counted`);
-  if (reach.selfSent) parts.push(`${reach.selfSent.toLocaleString()} handed to the person to send from their own email or the office's form (we cannot confirm those arrived)`);
-  return parts.length ? parts.join(' · ') : undefined;
-}
-
 
 export default async function CampaignReportPage({ params }: PageProps) {
   const { slug } = await params;
@@ -150,20 +130,20 @@ export default async function CampaignReportPage({ params }: PageProps) {
               <Stat
                 label="Letters sent"
                 value={report.reach.messages.toLocaleString()}
-                sub={deliverySubtitle(report.reach)}
+                sub={lettersBreakdownLine(report.reach)}
               />
             )}
             {!isStorytelling && (
               <Stat
                 label="Officials written to"
                 value={report.reach.officialsContacted.toLocaleString()}
-                sub={report.officialLevels ? `${report.officialLevels.federal} in Congress · ${report.officialLevels.state} state` : undefined}
+                sub={report.officialLevels ? [`${report.officialLevels.federal} in Congress`, `${report.officialLevels.state} state`, report.officialLevels.local ? `${report.officialLevels.local} local` : null].filter(Boolean).join(' · ') : undefined}
               />
             )}
-            <Stat label="States people wrote from" value={report.reach.statesReached.toLocaleString()} />
-            {!isStorytelling && <Stat label="Cities people wrote from" value={report.reach.citiesReached.toLocaleString()} />}
+            <Stat label={isStorytelling ? 'States stories came from' : 'States people took part from'} value={report.reach.statesReached.toLocaleString()} />
+            {!isStorytelling && <Stat label="Cities people took part from" value={report.reach.citiesReached.toLocaleString()} />}
             <Stat
-              label="Times people took part, last 30 days"
+              label={isStorytelling ? 'Stories shared, last 30 days' : 'People who took part, last 30 days'}
               value={report.reach.last30Days.toLocaleString()}
               sub={report.reach.weekOverWeekPct !== null ? `Last 7 days: ${report.reach.weekOverWeekPct >= 0 ? '+' : ''}${report.reach.weekOverWeekPct}% compared with the 7 days before` : undefined}
             />
@@ -181,7 +161,7 @@ export default async function CampaignReportPage({ params }: PageProps) {
             </div>
             <div className="mt-1 flex justify-between text-[11px] text-gray-400 dark:text-gray-500">
               <span>Launch · {started}</span>
-              <span>{totalGrowth.toLocaleString()} {isStorytelling ? 'total stories' : 'times people took part'}</span>
+              <span>{totalGrowth.toLocaleString()} {isStorytelling ? 'total stories' : 'people took part'}</span>
             </div>
           </section>
         )}
@@ -312,11 +292,11 @@ export default async function CampaignReportPage({ params }: PageProps) {
         {/* Geographic reach */}
         {report.topStates.length > 0 && (
           <section>
-            <h2 className="text-base font-semibold mb-3">Where people wrote from</h2>
+            <h2 className="text-base font-semibold mb-3">{isStorytelling ? 'Where stories came from' : 'Where people took part from'}</h2>
             <div className="flex flex-wrap gap-2">
               {report.topStates.map((s) => (
                 <span key={s.state} className="text-sm px-2.5 py-1 rounded-full border border-rule dark:border-gray-700">
-                  {s.state} · {s.count.toLocaleString()} times
+                  {s.state} · {s.count.toLocaleString()} {isStorytelling ? (s.count === 1 ? 'story' : 'stories') : (s.count === 1 ? 'person' : 'people')}
                 </span>
               ))}
             </div>
@@ -330,7 +310,7 @@ export default async function CampaignReportPage({ params }: PageProps) {
             <div className="flex flex-wrap gap-2">
               {report.delivery.map((d) => (
                 <span key={d.method} className="text-sm px-2.5 py-1 rounded-full border border-rule dark:border-gray-700">
-                  {DELIVERY_LABELS[d.method] ?? d.method} · {d.count.toLocaleString()}
+                  {deliveryMethodLabel(d.method)} · {d.count.toLocaleString()}
                 </span>
               ))}
               {report.intents && (

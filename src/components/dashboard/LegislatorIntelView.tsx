@@ -7,6 +7,8 @@ import { getStateLegislators } from '@/lib/state-legislators';
 import { getAllFederalLegislators } from '@/lib/legislators';
 import { WHIP_LABELS as POSITION_LABELS, WHIP_STYLES as POSITION_STYLES } from '@/lib/whip';
 import { LogMeeting } from '@/components/dashboard/LogMeeting';
+import { countableRows, isLetterBucket, MESSAGE_COLUMNS, type MessageRow } from '@/lib/campaign-counts';
+import { fetchAllRowsIn } from '@/lib/paged';
 
 /**
  * Legislator intel — everything the org knows about ONE lawmaker, across all
@@ -64,15 +66,19 @@ export async function LegislatorIntelView({
       .eq('legislator_id', id)
       .order('created_at', { ascending: false })
       .limit(100),
+    // Every row for this official, a page at a time, so the count is not cut
+    // at the database's row limit.
     campaignIds.length
-      ? admin
-          .from('messages')
-          .select('campaign_id, advocate_name, advocate_city, message_intent, created_at')
-          .in('campaign_id', campaignIds)
-          .eq('legislator_id', id)
-          .order('created_at', { ascending: false })
-          .limit(500)
-      : Promise.resolve({ data: [] as { campaign_id: string; advocate_name: string | null; advocate_city: string | null; message_intent: string | null; created_at: string }[] }),
+      ? fetchAllRowsIn<MessageRow>(campaignIds, (slice, from, to) =>
+          admin
+            .from('messages')
+            .select(MESSAGE_COLUMNS)
+            .in('campaign_id', slice)
+            .eq('legislator_id', id)
+            .order('id')
+            .range(from, to),
+        ).then((rows) => ({ data: rows }))
+      : Promise.resolve({ data: [] as MessageRow[] }),
   ]);
 
   // Identity: whip rows first, then the state rosters (search can land on a
@@ -121,7 +127,16 @@ export async function LegislatorIntelView({
     committees = getCommitteesForMember(id);
   }
 
-  const msgs = messages ?? [];
+  if (messages === null) throw new Error('Could not read the letters to this official.');
+  // Letters only, by the same definition as every report: delivered, being
+  // delivered, or opened in the person's own email app. No drafts, no calls,
+  // no copied text, no failures, no test sends.
+  const msgs = countableRows(
+    messages,
+    (campaigns ?? []).map((c) => ({ id: c.id as string, slug: c.slug as string | null })),
+  )
+    .filter((m) => isLetterBucket(m.bucket))
+    .sort((a, b) => String(b.created_at ?? '').localeCompare(String(a.created_at ?? '')));
   const thankCount = msgs.filter((m) => m.message_intent === 'thank').length;
   // Message counts roll stage activity up to the initiative.
   const msgByCampaign = new Map<string, number>();
@@ -214,13 +229,13 @@ export async function LegislatorIntelView({
         <h2 className="text-base font-semibold text-gray-900 dark:text-white mb-1">Letters to this official</h2>
         <p className="text-xs text-gray-500 dark:text-gray-400 mb-3">
           {msgs.length.toLocaleString()} letter{msgs.length !== 1 ? 's were' : ' was'} addressed to this official across your campaigns
-          {thankCount > 0 ? ` (${thankCount} thank-you${thankCount !== 1 ? 's' : ''})` : ''}. This includes letters people were given to send themselves, so the office may have received fewer.
+          {thankCount > 0 ? ` (${thankCount} thank-you${thankCount !== 1 ? 's' : ''})` : ''}.
         </p>
         {msgs.length > 0 && (
           <ul className="space-y-1 max-h-56 overflow-y-auto">
             {msgs.slice(0, 30).map((m, i) => (
               <li key={i} className="text-xs text-gray-600 dark:text-gray-400">
-                <span className="text-gray-400 dark:text-gray-500 mr-1.5">{fmt(m.created_at)}</span>
+                <span className="text-gray-400 dark:text-gray-500 mr-1.5">{m.created_at ? fmt(m.created_at) : ''}</span>
                 {m.advocate_name || 'A constituent'}
                 {m.advocate_city ? ` (${m.advocate_city})` : ''}
                 {m.message_intent === 'thank' ? ' (thank-you)' : ''}

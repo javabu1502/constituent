@@ -15,7 +15,7 @@ import { RepActivitySection } from '@/components/dashboard/RepActivitySection';
 import { VoterInfoCard } from '@/components/dashboard/VoterInfoCard';
 import { CampaignCard } from '@/components/dashboard/CampaignCard';
 import { OrgDashboard } from '@/components/dashboard/OrgDashboard';
-import { getCountsIndex } from '@/lib/campaign-counts';
+import { loadDashboardCounts } from '@/lib/campaign-counts';
 import { CollapsibleSection } from '@/components/ui/CollapsibleSection';
 import { GettingStartedChecklist } from '@/components/dashboard/GettingStartedChecklist';
 import { WelcomeTour } from '@/components/dashboard/WelcomeTour';
@@ -235,16 +235,12 @@ export default async function DashboardPage() {
     // Exact counts across every campaign the org runs, steps included. The
     // tile used to sum `campaigns.action_count`, which counts officials
     // engaged rather than people, and label the result as supporters.
-    const index = await getCountsIndex(
+    const loaded = await loadDashboardCounts(
       admin,
-      allCampaigns.map((c) => ({ id: c.id as string, parent_campaign_id: (c.parent_campaign_id as string | null) ?? null })),
+      allCampaigns.map((c) => ({ id: c.id as string, slug: (c.slug as string | null) ?? null, parent_campaign_id: (c.parent_campaign_id as string | null) ?? null })),
     );
-    const portfolio = index?.portfolio ?? null;
-    const counts = index
-      ? Object.fromEntries(
-          allCampaigns.filter((c) => !c.parent_campaign_id).map((c) => [c.id as string, index.initiative(c.id as string)]),
-        )
-      : undefined;
+    const portfolio = loaded?.portfolio ?? null;
+    const counts = loaded?.byInitiative;
     return (
       <OrgDashboard
         displayName={(orgProfile?.org_name as string) || (orgProfile?.name as string) || user.email || 'Your organization'}

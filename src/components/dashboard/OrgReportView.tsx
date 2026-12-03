@@ -1,4 +1,5 @@
-import { getCountsIndex, isMessageSent } from '@/lib/campaign-counts';
+import { getCountsIndex, lettersBreakdownLine } from '@/lib/campaign-counts';
+import { fetchAllRowsIn } from '@/lib/paged';
 import { titleWithBill } from '@/lib/bill-title';
 import { outcomeLabel } from '@/lib/campaign-phase';
 import Link from 'next/link';
@@ -50,14 +51,24 @@ export async function OrgReportView({
   const allIds = all.map((c) => c.id as string);
   const topOf = new Map(all.map((c) => [c.id as string, (c.parent_campaign_id as string | null) ?? (c.id as string)]));
 
-  const [{ data: msgRows }, { data: noteRows }, { data: posRows }, { data: stakeRows }, { data: storyRows }] = await Promise.all([
-    allIds.length ? admin.from('messages').select('campaign_id, legislator_id, delivery_status').in('campaign_id', allIds).limit(10000) : Promise.resolve({ data: [] }),
-    allIds.length ? admin.from('campaign_notes').select('campaign_id, hours').in('campaign_id', allIds).limit(5000) : Promise.resolve({ data: [] }),
-    allIds.length ? admin.from('legislator_positions').select('campaign_id, position').in('campaign_id', allIds).limit(5000) : Promise.resolve({ data: [] }),
-    allIds.length ? admin.from('campaign_stakeholders').select('campaign_id, side').in('campaign_id', allIds).limit(2000) : Promise.resolve({ data: [] }),
-    allIds.length
-      ? admin.from('stories').select('campaign_id, attribution_level, consent_usage_snapshot, state, language, storyteller_email').in('campaign_id', allIds).eq('status', 'active').limit(5000)
-      : Promise.resolve({ data: [] }),
+  // Every read below can pass 1,000 rows on a large organization, and a
+  // single select stops there without saying so, so each is paged.
+  const pageOf = async <T,>(table: string, columns: string, extra?: (q: any) => any): Promise<T[]> => { // eslint-disable-line @typescript-eslint/no-explicit-any
+    if (allIds.length === 0) return [];
+    const rows = await fetchAllRowsIn<T>(allIds, (slice, from, to) => {
+      let q = admin.from(table).select(`id, ${columns}`).in('campaign_id', slice);
+      if (extra) q = extra(q);
+      return q.order('id').range(from, to);
+    });
+    // A report with a section silently left out is worse than an error.
+    if (!rows) throw new Error(`Could not read ${table} for this report.`);
+    return rows;
+  };
+  const [noteRows, posRows, stakeRows, storyRows] = await Promise.all([
+    pageOf<{ campaign_id: string; hours: number | null }>('campaign_notes', 'campaign_id, hours'),
+    pageOf<{ campaign_id: string; position: string }>('legislator_positions', 'campaign_id, position'),
+    pageOf<{ campaign_id: string; side: string }>('campaign_stakeholders', 'campaign_id, side'),
+    pageOf<Record<string, unknown>>('stories', 'campaign_id, attribution_level, consent_usage_snapshot, state, language, storyteller_email', (q) => q.eq('status', 'active')),
   ]);
 
   // A storytelling organization's portfolio is its stories. Counting only
@@ -65,7 +76,7 @@ export async function OrgReportView({
   // campaign opened their funder report and read "0 campaigns" with zeros
   // across every tile, with their eight stories listed in two lines at the
   // bottom. These are the figures that describe that work.
-  const stories = (storyRows ?? []) as Array<{
+  const stories = storyRows as Array<{
     campaign_id?: string | null;
     attribution_level?: string | null;
     consent_usage_snapshot?: { granted_uses?: string[] } | null;
@@ -103,31 +114,21 @@ export async function OrgReportView({
     languages: new Set(stories.map((s) => s.language || 'en')).size,
   };
 
-  // Roll everything up to initiatives.
-  const msgsByTop = new Map<string, number>();
-  const officials = new Set<string>();
-  for (const m of msgRows ?? []) {
-    // A message that never reached anyone is not reach.
-    if (!isMessageSent(m.delivery_status as string | null)) continue;
-    const top = topOf.get(m.campaign_id as string) ?? (m.campaign_id as string);
-    msgsByTop.set(top, (msgsByTop.get(top) || 0) + 1);
-    if (m.legislator_id) officials.add(m.legislator_id as string);
-  }
   const meetingsByTop = new Map<string, number>();
   const hoursByTop = new Map<string, number>();
-  for (const n of noteRows ?? []) {
+  for (const n of noteRows) {
     const top = topOf.get(n.campaign_id as string) ?? (n.campaign_id as string);
     meetingsByTop.set(top, (meetingsByTop.get(top) || 0) + 1);
     hoursByTop.set(top, (hoursByTop.get(top) || 0) + (Number(n.hours) || 0));
   }
   const whip = emptyWhipTally();
   let supportiveRelationships = 0;
-  for (const p of posRows ?? []) {
+  for (const p of posRows) {
     if ((p.position as string) in whip) whip[p.position as WhipPosition] += 1;
     if (isSupportive(p.position as string)) supportiveRelationships += 1;
   }
-  const supporterOrgs = (stakeRows ?? []).filter((s) => s.side === 'support').length;
-  const opponentOrgs = (stakeRows ?? []).filter((s) => s.side === 'oppose').length;
+  const supporterOrgs = stakeRows.filter((s) => s.side === 'support').length;
+  const opponentOrgs = stakeRows.filter((s) => s.side === 'oppose').length;
 
   let wins = 0;
   let losses = 0;
@@ -137,17 +138,18 @@ export async function OrgReportView({
     const met = c.direction === 'oppose' ? c.outcome !== 'passed' : c.outcome === 'passed';
     if (met) wins += 1; else losses += 1;
   }
-  // People counted once each across every campaign, and messages sent, from
-  // the module every other screen uses. Falls back to the stored counter only
-  // if the rows could not be read.
+  // People, letters, officials, and every part of the delivery line come from
+  // one source, so the per-campaign rows and the totals cannot disagree.
+  // People are counted once across every campaign. If the rows cannot be read
+  // the report says so rather than printing zeros or a stored counter.
   const counts = await getCountsIndex(
     admin,
-    all.map((c) => ({ id: c.id as string, parent_campaign_id: (c.parent_campaign_id as string | null) ?? null })),
+    all.map((c) => ({ id: c.id as string, slug: c.slug as string, parent_campaign_id: (c.parent_campaign_id as string | null) ?? null })),
   );
-  const totalConstituents = counts ? counts.portfolio.participants : topLevel.reduce((n, c) => n + (Number(c.action_count) || 0), 0);
-  const totalMessages = counts ? counts.portfolio.messages : [...msgsByTop.values()].reduce((a, b) => a + b, 0);
-  const totalMeetings = (noteRows ?? []).length;
-  const totalHours = Math.round((noteRows ?? []).reduce((n, r) => n + (Number(r.hours) || 0), 0) * 4) / 4;
+  if (!counts) throw new Error('Could not read the letters for this report.');
+  const portfolio = counts.portfolio;
+  const totalMeetings = noteRows.length;
+  const totalHours = Math.round(noteRows.reduce((n, r) => n + (Number(r.hours) || 0), 0) * 4) / 4;
   // A caller-supplied name wins, so the demo cannot borrow a real
   // organization's name out of a seeded row.
   const orgName = fallbackOrgName || (all.find((c) => c.org_name)?.org_name as string) || 'Your organization';
@@ -195,8 +197,12 @@ export async function OrgReportView({
         <section>
           <h2 className="text-base font-semibold mb-3">Activity</h2>
           <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-            <Stat label="People who took part" value={totalConstituents.toLocaleString()} />
-            <Stat label="Letters sent" value={totalMessages.toLocaleString()} sub={`${officials.size} officials written to`} />
+            <Stat label="People who took part" value={portfolio.participants.toLocaleString()} sub="Each person is counted once, even if they took part in several campaigns." />
+            <Stat
+              label="Letters sent"
+              value={portfolio.messages.toLocaleString()}
+              sub={[`${portfolio.officials.toLocaleString()} officials written to.`, lettersBreakdownLine(portfolio)].filter(Boolean).join(' ')}
+            />
             <Stat label="Meetings and conversations recorded" value={totalMeetings.toLocaleString()} sub={totalHours > 0 ? `${totalHours.toLocaleString()} hours recorded` : undefined} />
             <Stat label="Yes and leaning-yes positions recorded" value={supportiveRelationships.toLocaleString()} sub={`${whip.yes} yes · ${whip.leaning_yes} leaning yes, across all bills. One official can be counted on several bills. These are the organization's own notes.`} />
             <Stat label="Supporting organizations listed" value={supporterOrgs.toLocaleString()} sub={`${opponentOrgs} opposing organizations listed. An organization listed on several campaigns is counted each time.`} />
@@ -271,8 +277,8 @@ export async function OrgReportView({
                     <span className="font-medium">{titleWithBill(c.bill_ref as string | null, String(c.headline))}</span>
                   </span>
                   <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500 dark:text-gray-400 md:shrink-0 md:flex-nowrap">
-                    <span>{(counts ? counts.initiative(c.id as string).participants : Number(c.action_count)).toLocaleString()} people took part</span>
-                    <span>{(counts ? counts.initiative(c.id as string).messages : msgsByTop.get(c.id as string) ?? 0).toLocaleString()} letters sent</span>
+                    <span>{counts.initiative(c.id as string).participants.toLocaleString()} people took part</span>
+                    <span>{counts.initiative(c.id as string).messages.toLocaleString()} letters sent</span>
                     <span>{(meetingsByTop.get(c.id as string) ?? 0).toLocaleString()} meetings and conversations</span>
                     <span className={`px-2 py-0.5 rounded-full font-semibold ${
                       met === null

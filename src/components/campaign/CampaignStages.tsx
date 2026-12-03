@@ -3,6 +3,8 @@ import { createAdminClient } from '@/lib/supabase';
 import { STAGE_GOAL_LABELS, stageOrder, type StageGoal } from '@/lib/stages';
 import { getCommittee } from '@/lib/committees';
 import { getStateCommittee } from '@/lib/state-committees';
+import { getCountsIndex } from '@/lib/campaign-counts';
+import { fetchAllRowsIn } from '@/lib/paged';
 
 interface StageCampaign {
   id: string;
@@ -12,6 +14,7 @@ interface StageCampaign {
   target_filter: { type?: string; committee_id?: string; state?: string } | null;
   status: string | null;
   created_at: string;
+  parent_campaign_id?: string | null;
 }
 
 /**
@@ -59,30 +62,34 @@ export async function CampaignStages({
 
   const { data } = await admin
     .from('campaigns')
-    .select('id, slug, headline, stage_goal, target_filter, status, created_at')
+    .select('id, slug, headline, stage_goal, target_filter, status, created_at, parent_campaign_id')
     .eq('parent_campaign_id', campaign.id)
     .order('created_at', { ascending: true });
   const stages = (data ?? []) as StageCampaign[];
 
   // How many past participants the advance-the-campaign email can reach.
   const initiativeIds = [campaign.id, ...stages.map((s) => s.id)];
-  const { data: emailRows } = await admin
-    .from('campaign_actions')
-    .select('participant_email')
-    .in('campaign_id', initiativeIds)
-    .not('participant_email', 'is', null)
-    .limit(10000);
+  const emailRows = await fetchAllRowsIn<{ participant_email: string | null }>(initiativeIds, (slice, from, to) =>
+    admin
+      .from('campaign_actions')
+      .select('id, participant_email')
+      .in('campaign_id', slice)
+      .not('participant_email', 'is', null)
+      .order('id')
+      .range(from, to),
+  );
   const reachable = new Set((emailRows ?? []).map((r) => String(r.participant_email).toLowerCase())).size;
 
-  const counts = await Promise.all(
-    stages.map(async (s) => {
-      const [{ count: actions }, { count: messages }] = await Promise.all([
-        admin.from('campaign_actions').select('id', { count: 'exact', head: true }).eq('campaign_id', s.id),
-        admin.from('messages').select('id', { count: 'exact', head: true }).eq('campaign_id', s.id),
-      ]);
-      return { actions: actions ?? 0, messages: messages ?? 0 };
-    })
-  );
+  // Each step's people and letters, from the same source and the same
+  // definitions as the campaign page and both reports.
+  const index = await getCountsIndex(admin, [
+    { id: campaign.id, slug: campaign.slug },
+    ...stages.map((s) => ({ id: s.id, slug: s.slug, parent_campaign_id: campaign.id })),
+  ]);
+  const counts = stages.map((s) => {
+    const own = index?.own(s.id);
+    return { people: own?.participants ?? null, messages: own?.messages ?? null };
+  });
 
   const ordered = stages
     .map((s, i) => ({ ...s, ...counts[i] }))
@@ -130,9 +137,15 @@ export async function CampaignStages({
                   </p>
                 </div>
                 <div className="sm:shrink-0 sm:text-right text-xs text-gray-500 dark:text-gray-400">
-                  <span className="font-semibold text-gray-900 dark:text-white">{s.actions.toLocaleString()}</span> participants
-                  <span className="mx-1">·</span>
-                  <span className="font-semibold text-gray-900 dark:text-white">{s.messages.toLocaleString()}</span> letters
+                  {s.people === null || s.messages === null ? (
+                    <span>Counts unavailable</span>
+                  ) : (
+                    <>
+                      <span className="font-semibold text-gray-900 dark:text-white">{s.people.toLocaleString()}</span> {s.people === 1 ? 'person' : 'people'} took part
+                      <span className="mx-1">·</span>
+                      <span className="font-semibold text-gray-900 dark:text-white">{s.messages.toLocaleString()}</span> {s.messages === 1 ? 'letter' : 'letters'} sent
+                    </>
+                  )}
                 </div>
               </li>
             );
