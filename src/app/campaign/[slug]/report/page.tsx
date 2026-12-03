@@ -92,9 +92,7 @@ export default async function CampaignReportPage({ params, searchParams }: PageP
   const stanceTotal = report.stance ? report.stance.support + report.stance.oppose : 0;
 
   return (
-    <div className="max-w-4xl mx-auto px-4 py-8 print:py-0 print:max-w-none">
-      {/* Print rules: drop site chrome + the toolbar, force light. */}
-      <style>{`@media print { nav, header.sticky, .no-print { display: none !important; } body { background: #fff !important; } }`}</style>
+    <div className="report-print max-w-4xl mx-auto px-4 py-8 print:py-0 print:max-w-none">
 
       {isDemo && <div className="no-print"><DemoBanner /></div>}
 

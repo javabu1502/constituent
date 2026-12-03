@@ -173,8 +173,7 @@ export async function OrgReportView({
   const WHOLE = 'These figures are for the whole campaigns. They do not change with the period.';
 
   return (
-    <div className="max-w-4xl mx-auto px-4 py-8 print:py-0 print:max-w-none">
-      <style>{`@media print { nav, header.sticky, .no-print { display: none !important; } body { background: #fff !important; } }`}</style>
+    <div className="report-print max-w-4xl mx-auto px-4 py-8 print:py-0 print:max-w-none">
       <div className="flex items-center justify-between gap-3 mb-6 no-print">
         <Link href={backHref} className="text-sm text-purple-600 dark:text-purple-400 hover:underline">&larr; Campaigns</Link>
         <PrintReportButton />
