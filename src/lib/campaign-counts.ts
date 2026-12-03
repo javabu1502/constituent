@@ -53,6 +53,15 @@ import { ALL_TIME, filterByPeriod, type ReportPeriod } from '@/lib/report-period
  * both sources. A participation never adds to "Letters sent" or to any letter
  * breakdown, and a draft still does not make a letter.
  *
+ * Stories and signatures also make people, and never letters. A story counts
+ * while its status is active and it is not revoked; a signature counts while it
+ * is not withdrawn. They are matched with letter writers by email where an
+ * email is stored. A story stores one only with the storyteller's permission
+ * to be contacted, so a person who writes a letter and shares a story without
+ * that permission counts as two people. The same operator and test rules apply
+ * where the row carries a name or email, and a report period limits them by
+ * their created time like any other row.
+ *
  * `campaigns.action_count` is none of this. It is an engagement counter that
  * moves once per official engaged, and organizations never see it except as a
  * last resort when the rows cannot be read.
@@ -65,8 +74,23 @@ type DbClient = ReturnType<typeof createAdminClient>;
 
 export type MessageBucket = 'delivered' | 'in_flight' | 'own_email' | 'call' | 'copy_or_form' | 'failed';
 
-/** A recorded participation (a `campaign_actions` row). Makes a person, never a letter. */
-export type RowBucket = MessageBucket | 'participation';
+/**
+ * A recorded participation (a `campaign_actions` row), a story or a signature.
+ * Each makes a person and never a letter.
+ */
+export type RowBucket = MessageBucket | 'participation' | 'story' | 'signature';
+
+/** The buckets that are not rows of `messages`. */
+const NON_MESSAGE_BUCKETS: readonly RowBucket[] = ['participation', 'story', 'signature'];
+
+/**
+ * True for a row that came from `messages` (a letter, call, copy, form open or
+ * a failed delivery). Every list of letters and every letters file filters with
+ * this, so a story or a signature can never appear in one.
+ */
+export function isMessageRow(row: { bucket: RowBucket }): boolean {
+  return !NON_MESSAGE_BUCKETS.includes(row.bucket);
+}
 
 /** The buckets that make up "Letters sent". */
 export const LETTER_BUCKETS: readonly MessageBucket[] = ['delivered', 'in_flight', 'own_email'];
@@ -102,7 +126,7 @@ export function classifyMessage(
 }
 
 export function isLetterBucket(b: RowBucket | null): boolean {
-  return b !== null && b !== 'participation' && LETTER_BUCKETS.includes(b);
+  return b !== null && (LETTER_BUCKETS as readonly RowBucket[]).includes(b);
 }
 
 /** Is this a letter sent, going by its status alone? */
@@ -204,6 +228,81 @@ export function participationRows(actions: ActionRow[], campaigns: CampaignLink[
   return out;
 }
 
+/** A story, as far as counting goes. Only live stories are fetched. */
+export interface StoryCountRow {
+  id?: string;
+  campaign_id: string;
+  storyteller_name?: string | null;
+  storyteller_email?: string | null;
+  status?: string | null;
+  revoked_at?: string | null;
+  created_at?: string | null;
+}
+
+/** A signature, as far as counting goes. Only signatures not withdrawn are fetched. */
+export interface SignatureCountRow {
+  id?: string;
+  campaign_id: string;
+  name?: string | null;
+  email?: string | null;
+  city?: string | null;
+  state?: string | null;
+  withdrawn_at?: string | null;
+  created_at?: string | null;
+}
+
+export const STORY_COLUMNS = 'id, campaign_id, storyteller_name, storyteller_email, status, revoked_at, created_at';
+export const SIGNATURE_COLUMNS = 'id, campaign_id, name, email, city, state, withdrawn_at, created_at';
+
+/**
+ * Live stories as counted rows. A story is live when its status is active and
+ * it is not revoked. The operator and test rules read the name and email the
+ * row carries. A storyteller is told apart from other people by email only,
+ * because a story stores an email only with the storyteller's permission to be
+ * contacted: with none, the story is its own person rather than merging with
+ * another storyteller who shares a first name.
+ */
+export function storyRows(stories: StoryCountRow[], campaigns: CampaignLink[]): CountedRow[] {
+  const demoIds = new Set(campaigns.filter((c) => isDemoSlug(c.slug)).map((c) => c.id));
+  const out: CountedRow[] = [];
+  for (const st of stories) {
+    if ((st.status ?? 'active') !== 'active' || st.revoked_at) continue;
+    const carried = { advocate_email: st.storyteller_email ?? null, advocate_name: st.storyteller_name ?? null };
+    if (!demoIds.has(st.campaign_id) && isOperatorOrTestSender(carried)) continue;
+    out.push({
+      id: st.id ? `story:${st.id}` : undefined,
+      campaign_id: st.campaign_id,
+      advocate_email: carried.advocate_email,
+      advocate_name: null,
+      created_at: st.created_at ?? null,
+      bucket: 'story',
+    });
+  }
+  return out;
+}
+
+/** Signatures not withdrawn, as counted rows. Same sender rules as letters. */
+export function signatureRows(signatures: SignatureCountRow[], campaigns: CampaignLink[]): CountedRow[] {
+  const demoIds = new Set(campaigns.filter((c) => isDemoSlug(c.slug)).map((c) => c.id));
+  const out: CountedRow[] = [];
+  for (const sg of signatures) {
+    if (sg.withdrawn_at) continue;
+    const row: CountedRow = {
+      id: sg.id ? `signature:${sg.id}` : undefined,
+      campaign_id: sg.campaign_id,
+      advocate_email: sg.email ?? null,
+      advocate_name: sg.name ?? null,
+      advocate_city: sg.city ?? null,
+      advocate_state: sg.state ?? null,
+      created_at: sg.created_at ?? null,
+      bucket: 'signature',
+    };
+    if (!demoIds.has(sg.campaign_id) && isOperatorOrTestSender(row)) continue;
+    out.push(row);
+  }
+  return out;
+}
+
 /* ------------------------------------------------------------------ */
 /* Summary                                                             */
 /* ------------------------------------------------------------------ */
@@ -222,6 +321,10 @@ export interface CountSummary {
   participants: number;
   /** Letters sent: delivered + in flight + own email. */
   messages: number;
+  /** Live stories. A story is never a letter. */
+  stories: number;
+  /** Signatures not withdrawn. A signature is never a letter. */
+  signatures: number;
   delivered: number;
   inFlight: number;
   /** Letters the person opened in their own email app. */
@@ -344,6 +447,8 @@ export function summarizeRows(rows: CountedRow[]): CountSummary {
   let calls = 0;
   let copiedOrFormOpened = 0;
   let notDelivered = 0;
+  let stories = 0;
+  let signatures = 0;
   const parties = { democratic: 0, republican: 0, other: 0 };
   const intents = { persuade: 0, thank: 0 };
   const officials = new Map<string, OfficialTally & { level: string | null }>();
@@ -357,6 +462,8 @@ export function summarizeRows(rows: CountedRow[]): CountSummary {
       case 'call': calls++; break;
       case 'copy_or_form': copiedOrFormOpened++; break;
       case 'failed': notDelivered++; break;
+      case 'story': stories++; break;
+      case 'signature': signatures++; break;
     }
     if (!isLetterBucket(r.bucket)) continue;
 
@@ -406,6 +513,8 @@ export function summarizeRows(rows: CountedRow[]): CountSummary {
   return {
     participants: people.length,
     messages: delivered + inFlight + selfSent,
+    stories,
+    signatures,
     delivered,
     inFlight,
     selfSent,
@@ -451,6 +560,10 @@ export interface PeopleAndMessages {
   participants: number;
   /** Letters sent. */
   messages: number;
+  /** Live stories. */
+  stories: number;
+  /** Signatures not withdrawn. */
+  signatures: number;
 }
 
 export type PortfolioCounts = PeopleAndMessages;
@@ -471,8 +584,19 @@ export interface CountsIndex {
 }
 
 /** Pure: rows in, index out. */
-export function buildCountsIndex(campaigns: CampaignLink[], rows: MessageRow[], actions: ActionRow[] = []): CountsIndex {
-  const counted = [...countableRows(rows, campaigns), ...participationRows(actions, campaigns)];
+export function buildCountsIndex(
+  campaigns: CampaignLink[],
+  rows: MessageRow[],
+  actions: ActionRow[] = [],
+  stories: StoryCountRow[] = [],
+  signatures: SignatureCountRow[] = [],
+): CountsIndex {
+  const counted = [
+    ...countableRows(rows, campaigns),
+    ...participationRows(actions, campaigns),
+    ...storyRows(stories, campaigns),
+    ...signatureRows(signatures, campaigns),
+  ];
   const byCampaign = new Map<string, CountedRow[]>();
   for (const r of counted) {
     const list = byCampaign.get(r.campaign_id) ?? [];
@@ -520,6 +644,47 @@ export async function fetchActionRows(db: DbClient, campaignIds: string[]): Prom
   );
 }
 
+/** Every live story for these campaigns, a page at a time. Null when a read failed. */
+export async function fetchStoryRows(db: DbClient, campaignIds: string[]): Promise<StoryCountRow[] | null> {
+  if (campaignIds.length === 0) return [];
+  return fetchAllRowsIn<StoryCountRow>(campaignIds, (slice, from, to) =>
+    db
+      .from('stories')
+      .select(STORY_COLUMNS)
+      .in('campaign_id', slice)
+      .eq('status', 'active')
+      .is('revoked_at', null)
+      .order('id')
+      .range(from, to),
+  );
+}
+
+/** Every signature not withdrawn for these campaigns, a page at a time. Null when a read failed. */
+export async function fetchSignatureRows(db: DbClient, campaignIds: string[]): Promise<SignatureCountRow[] | null> {
+  if (campaignIds.length === 0) return [];
+  return fetchAllRowsIn<SignatureCountRow>(campaignIds, (slice, from, to) =>
+    db
+      .from('campaign_signatures')
+      .select(SIGNATURE_COLUMNS)
+      .in('campaign_id', slice)
+      .is('withdrawn_at', null)
+      .order('id')
+      .range(from, to),
+  );
+}
+
+/** The four sources of an initiative's rows, read together. Null when any read failed. */
+export async function fetchInitiativeSources(db: DbClient, campaignIds: string[]) {
+  const [rows, actions, stories, signatures] = await Promise.all([
+    fetchMessageRows(db, campaignIds),
+    fetchActionRows(db, campaignIds),
+    fetchStoryRows(db, campaignIds),
+    fetchSignatureRows(db, campaignIds),
+  ]);
+  if (!rows || !actions || !stories || !signatures) return null;
+  return { rows, actions, stories, signatures };
+}
+
 /**
  * Counts for a set of campaigns, in one paged read. Null when the read failed,
  * so the caller can say so rather than render a zero.
@@ -531,11 +696,18 @@ export async function getCountsIndex(
 ): Promise<CountsIndex | null> {
   if (campaigns.length === 0) return buildCountsIndex([], []);
   const ids = campaigns.map((c) => c.id);
-  const [rows, actions] = await Promise.all([fetchMessageRows(db, ids), fetchActionRows(db, ids)]);
-  if (!rows || !actions) return null;
+  const src = await fetchInitiativeSources(db, ids);
+  if (!src) return null;
   // The period limits the rows before they are counted, so every figure still
-  // comes from `summarizeRows` and nothing is adjusted afterwards.
-  return buildCountsIndex(campaigns, filterByPeriod(rows, period), filterByPeriod(actions, period));
+  // comes from `summarizeRows` and nothing is adjusted afterwards. Stories and
+  // signatures are limited by when they were created, like letters.
+  return buildCountsIndex(
+    campaigns,
+    filterByPeriod(src.rows, period),
+    filterByPeriod(src.actions, period),
+    filterByPeriod(src.stories, period),
+    filterByPeriod(src.signatures, period),
+  );
 }
 
 /** The campaign and its steps, with the slugs the demo rule needs. */
@@ -573,16 +745,8 @@ export async function initiativeCampaignIds(db: DbClient, campaignId: string): P
 /* ------------------------------------------------------------------ */
 
 export interface InitiativeCounts extends CountSummary {
-  /** The campaign plus its steps. */
+  /** The campaign plus its actions. */
   campaignIds: string[];
-  stories: number;
-}
-
-async function countRows(db: DbClient, table: string, apply: (q: never) => unknown): Promise<number> {
-  const base = db.from(table).select('*', { count: 'exact', head: true });
-  const { count, error } = (await apply(base as never)) as { count: number | null; error: unknown };
-  if (error) throw new Error(`Could not count ${table}.`);
-  return count ?? 0;
 }
 
 /**
@@ -594,15 +758,10 @@ async function countRows(db: DbClient, table: string, apply: (q: never) => unkno
 export async function getInitiativeCounts(db: DbClient, campaignId: string): Promise<InitiativeCounts> {
   const links = await initiativeLinks(db, campaignId);
   const campaignIds = links.map((l) => l.id);
-  const [rows, actions] = await Promise.all([fetchMessageRows(db, campaignIds), fetchActionRows(db, campaignIds)]);
-  if (!rows || !actions) throw new Error('Could not read the letters for this campaign.');
-  const summary = summarizeRows([...countableRows(rows, links), ...participationRows(actions, links)]);
-  const stories = await countRows(db, 'stories', (q) =>
-    (q as unknown as { in: (c: string, v: string[]) => { eq: (c: string, v: string) => unknown } })
-      .in('campaign_id', campaignIds)
-      .eq('status', 'active'),
-  );
-  return { ...summary, campaignIds, stories };
+  const src = await fetchInitiativeSources(db, campaignIds);
+  if (!src) throw new Error('Could not read the letters for this campaign.');
+  const summary = buildCountsIndex(links, src.rows, src.actions, src.stories, src.signatures).initiative(campaignId);
+  return { ...summary, campaignIds };
 }
 
 /**
@@ -633,7 +792,14 @@ export function distinctPeople(emails: Array<string | null | undefined>): number
  */
 export async function getPortfolioCounts(db: DbClient, campaigns: CampaignLink[]): Promise<PortfolioCounts | null> {
   const index = await getCountsIndex(db, campaigns);
-  return index ? { participants: index.portfolio.participants, messages: index.portfolio.messages } : null;
+  return index
+    ? {
+        participants: index.portfolio.participants,
+        messages: index.portfolio.messages,
+        stories: index.portfolio.stories,
+        signatures: index.portfolio.signatures,
+      }
+    : null;
 }
 
 /**
@@ -680,7 +846,12 @@ export async function loadDashboardCounts(
 ): Promise<{ portfolio: PeopleAndMessages; byInitiative: Record<string, PeopleAndMessages> } | null> {
   const index = await getCountsIndex(db, campaigns);
   if (!index) return null;
-  const pair = (s: CountSummary): PeopleAndMessages => ({ participants: s.participants, messages: s.messages });
+  const pair = (s: CountSummary): PeopleAndMessages => ({
+    participants: s.participants,
+    messages: s.messages,
+    stories: s.stories,
+    signatures: s.signatures,
+  });
   return {
     portfolio: pair(index.portfolio),
     byInitiative: Object.fromEntries(
@@ -689,14 +860,24 @@ export async function loadDashboardCounts(
   };
 }
 
-/** Letters sent by each step on the steps list. Null when the rows could not be read. */
-export async function loadStepLetterCounts(
+/**
+ * Each action's own letters, stories and signatures, and its people, keyed by
+ * campaign id, for the actions list. Null when the rows could not be read.
+ */
+export async function loadActionCounts(
   db: DbClient,
   campaigns: CampaignLink[],
-): Promise<Record<string, number> | null> {
+): Promise<Record<string, PeopleAndMessages> | null> {
   const index = await getCountsIndex(db, campaigns);
   if (!index) return null;
-  return Object.fromEntries(campaigns.filter((c) => c.parent_campaign_id).map((c) => [c.id, index.own(c.id).messages]));
+  return Object.fromEntries(
+    campaigns
+      .filter((c) => c.parent_campaign_id)
+      .map((c) => {
+        const o = index.own(c.id);
+        return [c.id, { participants: o.participants, messages: o.messages, stories: o.stories, signatures: o.signatures }];
+      }),
+  );
 }
 
 /**
@@ -713,8 +894,8 @@ export async function loadInitiative(
     ...childLinks.map((c) => ({ ...c, parent_campaign_id: campaign.id })),
   ];
   const ids = links.map((l) => l.id);
-  const [rows, actions] = await Promise.all([fetchMessageRows(db, ids), fetchActionRows(db, ids)]);
-  if (!rows || !actions) throw new Error('Could not read the letters for this campaign.');
-  const index = buildCountsIndex(links, rows, actions);
+  const src = await fetchInitiativeSources(db, ids);
+  if (!src) throw new Error('Could not read the letters for this campaign.');
+  const index = buildCountsIndex(links, src.rows, src.actions, src.stories, src.signatures);
   return { links, index, counted: index.initiativeRows(campaign.id), summary: index.initiative(campaign.id) };
 }

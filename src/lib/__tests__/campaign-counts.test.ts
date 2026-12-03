@@ -7,11 +7,15 @@ import {
   distinctPeople,
   getCountsIndex,
   getInitiativeCounts,
+  isMessageRow,
   isMessageSent,
+  signatureRows,
+  storyRows,
   lettersBreakdownLine,
   summarizeRows,
   type MessageRow,
 } from '../campaign-counts';
+import { filterByPeriod } from '../report-period';
 import { NOT_SENT_STATUSES, OPERATOR_EMAILS, TEST_NAMES } from '../trends-filters';
 
 /**
@@ -339,16 +343,14 @@ function pagingDb(messages: MessageRow[], campaigns: Array<{ id: string; slug: s
       if (table === 'campaigns') {
         return { select: () => ({ or: () => Promise.resolve({ data: campaigns, error: null }) }) };
       }
-      if (table === 'stories') {
-        const chain = { in: () => chain, eq: () => Promise.resolve({ count: 0, error: null }) };
-        return { select: () => chain };
-      }
       const chain = {
         in: () => chain,
+        eq: () => chain,
+        is: () => chain,
         order: () => chain,
         range(from: number, to: number) {
           reads += 1;
-          if (table === 'campaign_actions') return Promise.resolve({ data: [], error: null });
+          if (table !== 'messages') return Promise.resolve({ data: [], error: null });
           const cap = Math.min(to, from + 999);
           return Promise.resolve({ data: messages.slice(from, cap + 1), error: null });
         },
@@ -452,5 +454,135 @@ describe('recorded participations make people, never letters', () => {
     const idx = index([], [act('s@x.org')]);
     expect(idx.portfolio.participants).toBe(1);
     expect(idx.initiative('p').states).toEqual([{ state: 'NV', people: 1 }]);
+  });
+});
+
+describe('stories and signatures make people, never letters', () => {
+  const links = [
+    { id: 'p', slug: 'real' },
+    { id: 'st', slug: 'real-stories', parent_campaign_id: 'p' },
+    { id: 'sg', slug: 'real-sign', parent_campaign_id: 'p' },
+  ];
+  const story = (email: string | null, extra: Record<string, unknown> = {}) => {
+    n += 1;
+    return {
+      id: `s${n}`,
+      campaign_id: 'st',
+      storyteller_name: email ? 'Sam' : null,
+      storyteller_email: email,
+      status: 'active',
+      revoked_at: null,
+      created_at: '2026-11-10T00:00:00Z',
+      ...extra,
+    };
+  };
+  const sig = (email: string, extra: Record<string, unknown> = {}) => {
+    n += 1;
+    return {
+      id: `g${n}`,
+      campaign_id: 'sg',
+      name: 'Pat',
+      email,
+      city: 'Reno',
+      state: 'NV',
+      withdrawn_at: null,
+      created_at: '2026-11-11T00:00:00Z',
+      ...extra,
+    };
+  };
+
+  it('a storyteller and a signer are people, not letters', () => {
+    const s = buildCountsIndex(links, [], [], [story('a@x.org')], [sig('b@x.org')]).initiative('p');
+    expect(s.participants).toBe(2);
+    expect(s.messages).toBe(0);
+    expect(s.stories).toBe(1);
+    expect(s.signatures).toBe(1);
+    expect(s.delivered + s.inFlight + s.selfSent + s.calls + s.copiedOrFormOpened + s.notDelivered).toBe(0);
+    expect(s.topOfficials).toEqual([]);
+    expect(s.parties).toEqual({ democratic: 0, republican: 0, other: 0 });
+  });
+
+  it('one email across a letter, a story and a signature is one person', () => {
+    const s = buildCountsIndex(
+      links,
+      [row('cwc_delivered', { advocate_email: 'Ann@X.org' })],
+      [],
+      [story('ann@x.org')],
+      [sig(' ANN@x.org ')],
+    ).initiative('p');
+    expect(s.participants).toBe(1);
+    expect(s.messages).toBe(1);
+    expect(s.stories).toBe(1);
+    expect(s.signatures).toBe(1);
+  });
+
+  it('storytellers with no stored email are not merged by a shared first name', () => {
+    const s = buildCountsIndex(links, [], [], [story(null, { storyteller_name: 'Sam' }), story(null, { storyteller_name: 'Sam' })], []).initiative('p');
+    expect(s.participants).toBe(2);
+    expect(s.stories).toBe(2);
+  });
+
+  it('leaves out a revoked story, a story not active and a withdrawn signature', () => {
+    const s = buildCountsIndex(
+      links,
+      [],
+      [],
+      [story('r@x.org', { status: 'revoked' }), story('q@x.org', { revoked_at: '2026-11-12T00:00:00Z' }), story('live@x.org')],
+      [sig('w@x.org', { withdrawn_at: '2026-11-12T00:00:00Z' }), sig('live2@x.org')],
+    ).initiative('p');
+    expect(s.stories).toBe(1);
+    expect(s.signatures).toBe(1);
+    expect(s.participants).toBe(2);
+  });
+
+  it('applies the operator and test rules where the row carries a name or email', () => {
+    const rows = [
+      ...storyRows([story(OPERATOR_EMAILS[0]), story('t@x.org', { storyteller_name: 'Canary' }), story('ok@x.org')], links),
+      ...signatureRows([sig(OPERATOR_EMAILS[1]), sig('t2@x.org', { name: 'Test Verification' }), sig('ok2@x.org')], links),
+    ];
+    expect(rows).toHaveLength(2);
+    // Demo campaigns show what they were seeded with.
+    expect(storyRows([story(OPERATOR_EMAILS[0], { campaign_id: 'd' })], [{ id: 'd', slug: 'demo-x' }])).toHaveLength(1);
+  });
+
+  it('a report period limits stories and signatures by created time', () => {
+    const early = story('e@x.org', { created_at: '2026-10-01T12:00:00Z' });
+    const late = story('l@x.org', { created_at: '2026-11-20T12:00:00Z' });
+    const earlySig = sig('es@x.org', { created_at: '2026-10-02T12:00:00Z' });
+    const lateSig = sig('ls@x.org', { created_at: '2026-11-21T12:00:00Z' });
+    const period = { from: '2026-11-01', to: '2026-11-30' };
+    const s = buildCountsIndex(links, [], [], filterByPeriod([early, late], period), filterByPeriod([earlySig, lateSig], period)).initiative('p');
+    expect(s.stories).toBe(1);
+    expect(s.signatures).toBe(1);
+    expect(s.participants).toBe(2);
+  });
+
+  it('sums by kind across actions, and people never exceed the actions added up', () => {
+    const idx = buildCountsIndex(
+      links,
+      [row('cwc_delivered', { advocate_email: 'ann@x.org' })],
+      [],
+      [story('ann@x.org'), story('bo@x.org')],
+      [sig('ann@x.org')],
+    );
+    const own = ['p', 'st', 'sg'].map((id) => idx.own(id));
+    const total = idx.initiative('p');
+    expect(own.reduce((t, o) => t + o.messages, 0)).toBe(total.messages);
+    expect(own.reduce((t, o) => t + o.stories, 0)).toBe(total.stories);
+    expect(own.reduce((t, o) => t + o.signatures, 0)).toBe(total.signatures);
+    expect(total.participants).toBeLessThanOrEqual(own.reduce((t, o) => t + o.participants, 0));
+    expect(total.participants).toBe(2);
+  });
+
+  it('isMessageRow is true only for rows that came from messages', () => {
+    const msgRows = countableRows([row('cwc_delivered'), row('called', { delivery_method: 'phone' }), row('cwc_failed')], links);
+    expect(msgRows.every(isMessageRow)).toBe(true);
+    const others = [
+      ...participationRows([{ id: 'a1', campaign_id: 'p', participant_email: 'a@x.org' }], links),
+      ...storyRows([story('s@x.org')], links),
+      ...signatureRows([sig('g@x.org')], links),
+    ];
+    expect(others).toHaveLength(3);
+    expect(others.some(isMessageRow)).toBe(false);
   });
 });

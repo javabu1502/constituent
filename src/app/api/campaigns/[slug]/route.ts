@@ -6,7 +6,7 @@ import { updateCampaignSchema, parseBody } from '@/lib/schemas';
 import { profileLimiter, getClientIp } from '@/lib/rate-limit';
 import { sendAdminNotification } from '@/lib/resend';
 import { checkRedirectTarget } from '@/lib/redirect-target';
-import { buildCountsIndex, fetchActionRows, fetchMessageRows, initiativeLinks, personKey } from '@/lib/campaign-counts';
+import { buildCountsIndex, fetchInitiativeSources, initiativeLinks, personKey } from '@/lib/campaign-counts';
 
 function publicCampaign(campaign: Record<string, unknown>) {
   return {
@@ -106,10 +106,10 @@ export async function GET(
         .limit(50),
       initiativeLinks(admin, campaign.id),
     ]);
-    const [rows, actionRows] = await Promise.all([fetchMessageRows(admin, links.map((l) => l.id)), fetchActionRows(admin, links.map((l) => l.id))]);
+    const src = await fetchInitiativeSources(admin, links.map((l) => l.id));
     // A read that failed is not a campaign nobody wrote to.
-    if (!rows || !actionRows) return NextResponse.json({ error: 'Counts unavailable' }, { status: 503 });
-    const index = buildCountsIndex(links, rows, actionRows);
+    if (!src) return NextResponse.json({ error: 'Counts unavailable' }, { status: 503 });
+    const index = buildCountsIndex(links, src.rows, src.actions, src.stories, src.signatures);
     const counted = index.initiativeRows(campaign.id);
     const counts = index.initiative(campaign.id);
 
@@ -194,7 +194,7 @@ export async function PATCH(
   if (!(await canActForCampaign(user.id, campaign))) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   }
-  if (campaign.parent_campaign_id) {
+  if (campaign.parent_campaign_id && campaign.campaign_type !== 'storytelling') {
     return NextResponse.json({ error: 'Steps cannot be edited. Edit the main campaign instead.' }, { status: 400 });
   }
 
@@ -232,6 +232,12 @@ export async function PATCH(
   const storyOnly = ['story_prompt', 'usage_statement', 'usage_tags'];
   for (const key of isStory ? advocacyOnly : storyOnly) {
     delete updates[key];
+  }
+
+  // An action's issue belongs to its campaign and is set once there.
+  if (campaign.parent_campaign_id) {
+    delete updates.issue_area;
+    delete updates.issue_subtopic;
   }
 
   // The logo must live in OUR storage bucket (same rule as creation).

@@ -34,9 +34,10 @@ export default async function EditCampaignPage({
   if (!campaign || !(await canActForCampaign(user.id, campaign))) {
     notFound();
   }
-  // Stages carry structure (parent, goal, committee) that isn't editable —
-  // recreate the stage if it needs different targeting.
-  if (campaign.parent_campaign_id) {
+  // A letter step carries structure (parent, goal, committee) that isn't
+  // editable: recreate the step if it needs different targeting. A story
+  // action has none of that and is edited like any story campaign.
+  if (campaign.parent_campaign_id && campaign.campaign_type !== 'storytelling') {
     redirect('/dashboard');
   }
 

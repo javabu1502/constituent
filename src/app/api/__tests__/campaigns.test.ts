@@ -48,6 +48,11 @@ vi.mock('@/lib/supabase', () => ({
   })),
 }));
 
+vi.mock('@/lib/rate-limit', () => ({
+  profileLimiter: { check: vi.fn(() => ({ success: true })) },
+  getClientIp: vi.fn(() => '127.0.0.1'),
+}));
+
 vi.mock('@/lib/env', () => ({
   env: () => ({
     ANTHROPIC_API_KEY: 'test-key',
@@ -145,6 +150,90 @@ describe('POST /api/campaigns', () => {
 
     const res = await POST(req);
     expect(res.status).toBe(500);
+  });
+});
+
+const PARENT = '3f2b1c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d';
+
+describe('POST /api/campaigns: an action under a campaign', () => {
+  const parentRow = {
+    creator_id: 'user-123', org_user_id: 'user-123', parent_campaign_id: null, campaign_type: 'advocacy', is_official: false,
+    language: 'es', bill_level: 'federal', bill_state: null, bill_ref: 'HB 1', bill_title: 'A bill', bill_url: null,
+    issue_area: 'Health', issue_subtopic: 'Child care', direction: 'support', message_template: null, slug: 'hb-1', headline: 'HB 1', org_name: 'Org',
+  };
+  const storyChild = {
+    campaign_type: 'storytelling',
+    headline: 'Share your story',
+    description: 'Tell us how child care affects your family',
+    usage_statement: 'We may share your story with lawmakers.',
+    usage_tags: ['shared_with_legislators'],
+    issue_area: '',
+    parent_campaign_id: PARENT,
+    language: 'en',
+  };
+  const mockParent = vi.fn();
+  const post = async (body: Record<string, unknown>) => {
+    const { POST } = await import('../campaigns/route');
+    return POST(new NextRequest('http://localhost/api/campaigns', { method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' } }));
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockGetUser.mockResolvedValue({ data: { user: { id: 'user-123' } } });
+    mockParent.mockResolvedValue({ data: parentRow, error: null });
+    mockEq.mockReturnValue({ single: mockParent });
+    mockSingle.mockResolvedValue({ data: { id: 'child-1', slug: 'share-your-story-abc123' }, error: null });
+    mockSelect.mockReturnValue({ single: mockSingle });
+    mockInsert.mockReturnValue({ select: mockSelect });
+  });
+
+  it('accepts a story collection under a letter campaign, with no stage goal', async () => {
+    const res = await post(storyChild);
+    expect(res.status).toBe(200);
+    const inserted = mockInsert.mock.calls[0][0];
+    expect(inserted).toMatchObject({ campaign_type: 'storytelling', parent_campaign_id: PARENT, stage_goal: null });
+  });
+
+  it('gives the action the issue and the language of its campaign', async () => {
+    await post(storyChild);
+    expect(mockInsert.mock.calls[0][0]).toMatchObject({ language: 'es', issue_area: 'Health', issue_subtopic: 'Child care' });
+  });
+
+  it('keeps the stage goal of a letter step and gives it the campaign language too', async () => {
+    await post({ ...validCampaign, parent_campaign_id: PARENT, stage_goal: 'floor_house', language: 'en' });
+    expect(mockInsert.mock.calls[0][0]).toMatchObject({ stage_goal: 'floor_house', language: 'es' });
+  });
+
+  it('rejects an action under an action', async () => {
+    mockParent.mockResolvedValue({ data: { ...parentRow, parent_campaign_id: 'grandparent' }, error: null });
+    const res = await post(storyChild);
+    expect(res.status).toBe(400);
+    expect(mockInsert).not.toHaveBeenCalled();
+  });
+
+  it('rejects a story collection as the parent', async () => {
+    mockParent.mockResolvedValue({ data: { ...parentRow, campaign_type: 'storytelling' }, error: null });
+    const res = await post(storyChild);
+    expect(res.status).toBe(400);
+    expect(mockInsert).not.toHaveBeenCalled();
+  });
+
+  it('rejects any action under an official weigh-in', async () => {
+    mockParent.mockResolvedValue({ data: { ...parentRow, is_official: true }, error: null });
+    expect((await post(storyChild)).status).toBe(400);
+    expect((await post({ ...validCampaign, parent_campaign_id: PARENT, stage_goal: 'custom' })).status).toBe(400);
+    expect(mockInsert).not.toHaveBeenCalled();
+  });
+
+  it('rejects an action under a campaign the caller does not act for', async () => {
+    mockParent.mockResolvedValue({ data: { ...parentRow, creator_id: 'someone', org_user_id: 'someone' }, error: null });
+    expect((await post(storyChild)).status).toBe(403);
+  });
+
+  it('does not take a sign-on letter as an action yet', async () => {
+    const res = await post({ ...storyChild, campaign_type: 'signon' });
+    expect(res.status).toBe(400);
+    expect(mockInsert).not.toHaveBeenCalled();
   });
 });
 

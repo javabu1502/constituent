@@ -101,6 +101,17 @@ describe('PATCH /api/campaigns/[slug]', () => {
     expect(res.status).toBe(400);
   });
 
+  it('lets a story action be edited, and leaves its issue to its campaign', async () => {
+    mockSelectSingle.mockResolvedValue({
+      data: { ...ownedCampaign, campaign_type: 'storytelling', parent_campaign_id: 'parent-1' },
+      error: null,
+    });
+    const res = await callPatch({ headline: 'New headline', issue_area: 'Other', story_prompt: 'Tell us more' });
+    expect(res.status).toBe(200);
+    expect(mockUpdatePayload.value).toMatchObject({ headline: 'New headline', story_prompt: 'Tell us more' });
+    expect(mockUpdatePayload.value).not.toHaveProperty('issue_area');
+  });
+
   it('edits apply in place: the campaign stays live (orgs are account-vetted)', async () => {
     const res = await callPatch({ headline: 'New headline' });
     expect(res.status).toBe(200);

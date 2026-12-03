@@ -66,6 +66,8 @@ export async function BillJourney({ campaign, language }: JourneyProps) {
     .from('campaigns')
     .select('id, slug, headline, stage_goal, status, created_at')
     .eq('parent_campaign_id', campaign.id)
+    // Letter steps only: a story collection is not a step on the bill.
+    .eq('campaign_type', 'advocacy')
     .eq('approval_status', 'approved')
     .order('created_at', { ascending: true });
   const stages = ((data ?? []) as StageRow[]).sort(

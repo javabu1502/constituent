@@ -3,7 +3,7 @@ import { canActForCampaign } from '@/lib/org-context';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase';
 import { toCSV } from '@/lib/csv';
-import { buildCountsIndex, fetchMessageRows, initiativeLinks } from '@/lib/campaign-counts';
+import { buildCountsIndex, fetchMessageRows, initiativeLinks, isMessageRow } from '@/lib/campaign-counts';
 import { filterByPeriod, periodFileSuffix, periodFromSearchParams } from '@/lib/report-period';
 import { deliveryMethodLabel, deliveryStatusLabel, officialChamberLabel, officialLevelLabel } from '@/lib/delivery-status';
 
@@ -48,7 +48,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   if (!raw) return NextResponse.json({ error: 'Could not read the letters' }, { status: 500 });
   const period = periodFromSearchParams(request.nextUrl.searchParams);
   const messages = buildCountsIndex(links, filterByPeriod(raw, period)).initiativeRows(campaign.id as string)
-    .filter((m) => m.bucket !== 'participation')
+    .filter(isMessageRow)
     .sort((a, b) => String(b.created_at ?? '').localeCompare(String(a.created_at ?? '')));
 
   const sp = request.nextUrl.searchParams;

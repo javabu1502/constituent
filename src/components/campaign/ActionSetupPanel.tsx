@@ -91,7 +91,7 @@ export function ActionSetupPanel({
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-8">
       <div className="lg:col-span-2 bg-surface dark:bg-gray-800 rounded-xl border border-rule dark:border-gray-700 p-6">
-        <h2 className="text-base font-semibold text-gray-900 dark:text-white mb-4">This step</h2>
+        <h2 className="text-base font-semibold text-gray-900 dark:text-white mb-4">This action</h2>
 
         <Label>What it asks for</Label>
         <p className="text-[15px] text-gray-900 dark:text-white mb-4">{goalLabel}</p>
@@ -105,8 +105,8 @@ export function ActionSetupPanel({
         ) : (
           <p className="text-[15px] text-gray-500 dark:text-gray-400 mb-4">
             {derived
-              ? `You did not write a request, so letters follow this step's goal: ${goalLabel.toLowerCase()}${billRef ? ` (${billRef})` : ''}.`
-              : 'You did not write a request, so letters follow this step\'s goal.'}
+              ? `You did not write a request, so letters follow this action's goal: ${goalLabel.toLowerCase()}${billRef ? ` (${billRef})` : ''}.`
+              : 'You did not write a request, so letters follow this action\'s goal.'}
           </p>
         )}
 
