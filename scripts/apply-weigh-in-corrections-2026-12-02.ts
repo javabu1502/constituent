@@ -44,10 +44,12 @@ const OVERRIDES: Record<string, { outcome_note: string }> = {
   },
 };
 
-interface Entry { slug: string; action: 'close' | 'update'; set?: Record<string, any>; outcome?: string | null; outcome_note?: string | null; rename_slug?: string | null }
-interface Plan { slug: string; action: string; id?: string; cols: Record<string, any>; before: Record<string, any> }
+interface Entry { slug: string; action: 'close' | 'update'; set?: Record<string, unknown>; outcome?: string | null; outcome_note?: string | null; rename_slug?: string | null }
+type Cols = Record<string, unknown>;
+interface Plan { slug: string; action: string; id?: string; cols: Cols; before: Cols; row: Cols }
+interface LogEntry { slug: string; id?: string; written: Cols; at: string }
 
-const short = (v: any) => {
+const short = (v: unknown) => {
   const s = v === null || v === undefined ? 'null' : String(v);
   return `${JSON.stringify(s.length > 90 ? s.slice(0, 90) + '…' : s)} (${s.length})`;
 };
@@ -76,7 +78,7 @@ async function main() {
     const slug = e.slug;
     const reject = (why: string) => rejected.push(`${slug}: ${why}`);
     if (!slug || (e.action !== 'close' && e.action !== 'update')) { reject(`bad slug/action (${e.action})`); continue; }
-    const set: Record<string, any> = { ...(e.set ?? {}) };
+    const set: Cols = { ...(e.set ?? {}) };
     const bad = Object.keys(set).filter((k) => !ALLOWED.has(k));
     if (bad.length) { reject(`disallowed column(s): ${bad.join(', ')}`); continue; }
 
@@ -94,7 +96,7 @@ async function main() {
     for (const k of Object.keys(set)) {
       if (k.startsWith('source_') && set[k] === '') set[k] = null;
     }
-    const cols: Record<string, any> = { ...set };
+    const cols: Cols = { ...set };
 
     if (e.action === 'close') {
       const ov = OVERRIDES[slug];
@@ -119,21 +121,21 @@ async function main() {
       continue;
     }
     const keep = Object.keys(cols);
-    const before: Record<string, any> = {};
+    const before: Cols = {};
     for (const k of keep) before[k] = row[k] ?? null;
 
     // Sanity checks for the report
     if ('headline' in cols && !String(cols.headline).trim().endsWith('?')) warnings.push(`${slug}: headline not a question`);
     for (const k of ['source_for_url', 'source_against_url', 'bill_url']) {
-      if (cols[k] && !/^https?:\/\//.test(cols[k])) warnings.push(`${slug}: ${k} not http(s): ${cols[k]}`);
+      if (cols[k] && !/^https?:\/\//.test(String(cols[k]))) warnings.push(`${slug}: ${k} not http(s): ${cols[k]}`);
     }
     if ('description' in cols && String(cols.description ?? '').length < 40) warnings.push(`${slug}: description under 40 chars`);
     for (const k of INT_COLS) if (k in cols && typeof before[k] === 'string') warnings.push(`${slug}: ${k} column currently holds string; check column type`);
 
     // Skip no-op columns
-    const changed: Record<string, any> = {};
+    const changed: Cols = {};
     for (const [k, v] of Object.entries(cols)) if (String(before[k] ?? null) !== String(v ?? null) || (before[k] === null) !== (v === null)) changed[k] = v;
-    plans.push({ slug, action: e.action, id: row.id, cols: changed, before: { ...before, __row: row } as any });
+    plans.push({ slug, action: e.action, id: row.id, cols: changed, before, row });
     if (e.action === 'close') closes++; else updates++;
   }
 
@@ -174,9 +176,9 @@ async function main() {
   fs.mkdirSync(BACKUP_DIR, { recursive: true });
   const backupPath = path.join(BACKUP_DIR, 'weigh-in-corrections-2026-12-02-pre-apply.json');
   if (!fs.existsSync(backupPath)) {
-    fs.writeFileSync(backupPath, JSON.stringify(plans.map((p) => (p.before as any).__row), null, 2));
+    fs.writeFileSync(backupPath, JSON.stringify(plans.map((p) => p.row), null, 2));
   } else console.log(`Backup already exists, keeping: ${backupPath}`);
-  const log: any[] = [];
+  const log: LogEntry[] = [];
   for (const p of todo) {
     const { data, error } = await db.from('campaigns').update({ ...p.cols, updated_at: new Date().toISOString() }).eq('id', p.id!).eq('status', 'active').select('id');
     if (error) { console.error(`STOP: ${p.slug}: ${error.message}`); break; }
@@ -188,7 +190,7 @@ async function main() {
   for (const l of log) {
     const { data } = await db.from('campaigns').select('*').eq('id', l.id).single();
     for (const [k, v] of Object.entries(l.written)) {
-      if (String((data as any)?.[k] ?? null) !== String(v ?? null)) { mismatches++; console.error(`MISMATCH ${l.slug}.${k}`); }
+      if (String((data as Cols | null)?.[k] ?? null) !== String(v ?? null)) { mismatches++; console.error(`MISMATCH ${l.slug}.${k}`); }
     }
   }
   fs.writeFileSync(path.join(BACKUP_DIR, 'weigh-in-corrections-2026-12-02-applied-log.json'), JSON.stringify({ log, rejected, deferredBill, deferredRename, mismatches }, null, 2));

@@ -124,8 +124,25 @@ describe('buildIssueDescription', () => {
   });
 });
 
+// Shapes of the JSON-LD the builders return, as far as these tests read them.
+interface LdDoc {
+  headline: string;
+  description: string;
+  datePublished: string;
+  dateModified: string;
+  inLanguage: string;
+  isAccessibleForFree: boolean;
+  publisher: { name: string };
+  mainEntityOfPage: Record<string, string>;
+  about?: unknown;
+  hasPart: Record<string, unknown>[];
+}
+interface LdList {
+  itemListElement: { position: number; name: string; url: string; item: string }[];
+}
+
 describe('buildIssueJsonLd', () => {
-  const ld = buildIssueJsonLd(federal) as Record<string, any>;
+  const ld = buildIssueJsonLd(federal) as unknown as LdDoc;
   it('mirrors the visible fields', () => {
     expect(ld.headline).toBe(federal.headline);
     expect(ld.description).toBe(federal.description);
@@ -164,7 +181,7 @@ describe('buildIssueJsonLd', () => {
     expect(JSON.stringify(ld)).not.toMatch(/acceptedAnswer|Question"/);
   });
   it('leaves out a citation without both label and url', () => {
-    const l = buildIssueJsonLd({ ...federal, source_for_url: null }) as Record<string, any>;
+    const l = buildIssueJsonLd({ ...federal, source_for_url: null }) as unknown as LdDoc;
     expect('citation' in l.hasPart[0]).toBe(false);
   });
   it('escapes script-closing text', () => {
@@ -177,8 +194,8 @@ describe('buildIssueJsonLd', () => {
 
 describe('breadcrumbs and item list', () => {
   it('includes the topic when the issue area maps to one', () => {
-    const b = buildIssueBreadcrumbs(federal) as any;
-    expect(b.itemListElement.map((i: any) => i.name)).toEqual([
+    const b = buildIssueBreadcrumbs(federal) as unknown as LdList;
+    expect(b.itemListElement.map((i) => i.name)).toEqual([
       'Home',
       'Issues',
       expect.any(String),
@@ -187,15 +204,15 @@ describe('breadcrumbs and item list', () => {
     expect(b.itemListElement[2].item).toMatch(/\/issues\/[a-z-]+$/);
   });
   it('skips the topic when there is none', () => {
-    const b = buildIssueBreadcrumbs({ ...federal, issue_area: 'zzz unknown' }) as any;
+    const b = buildIssueBreadcrumbs({ ...federal, issue_area: 'zzz unknown' }) as unknown as LdList;
     expect(b.itemListElement).toHaveLength(3);
   });
   it('lists issues in the order given', () => {
     const l = buildIssuesItemList([
       { slug: 'a', headline: 'A?' },
       { slug: 'b', headline: 'B?' },
-    ]) as any;
-    expect(l.itemListElement.map((i: any) => [i.position, i.name, i.url])).toEqual([
+    ]) as unknown as LdList;
+    expect(l.itemListElement.map((i) => [i.position, i.name, i.url])).toEqual([
       [1, 'A?', 'https://www.mydemocracy.app/campaign/a'],
       [2, 'B?', 'https://www.mydemocracy.app/campaign/b'],
     ]);
