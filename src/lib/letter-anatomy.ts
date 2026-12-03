@@ -90,7 +90,7 @@ export function letterAnatomy(opts: {
         ? `Thank you for your support on ${topic}. As your constituent, I wanted you to hear directly that it matters.`
         : `I am writing to you as your constituent because your vote speaks for me on ${topic}.`,
     note: opts.committeeName
-      ? 'Committee and floor openings state why this office is the right one to write to. We write those, because an invented committee assignment gets the letter thrown out.'
+      ? 'Committee and floor openings say why this office is the right one to write to. That wording is fixed.'
       : 'Different wording for each supporter, so a hundred letters do not arrive identical.',
   });
 
@@ -138,7 +138,7 @@ export function letterAnatomy(opts: {
     sample: 'Sincerely,\nPat Doe\nReno, NV 89506',
     note:
       level === 'federal'
-        ? 'The supporter’s name. On federal mail the address travels in the chamber’s own fields instead of the text.'
+        ? 'The supporter’s name. On federal mail the address is sent to the office separately from the letter.'
         : 'The supporter’s name and the address they entered.',
   });
 
@@ -169,13 +169,13 @@ export function deliveryRoutes(level?: string | null): DeliveryRoute[] {
   }
   return [
     {
-      label: 'Communicating With Congress',
+      label: 'Direct to the office',
       detail:
-        'The House and Senate run their own intake system for constituent mail. Almost every office is on it. A letter sent this way lands in the office’s casework queue.',
+        'Letters go straight into the mail system House and Senate offices use for constituent mail. Almost every office accepts them this way.',
     },
     {
       label: 'The office’s own contact form',
-      detail: 'A small number of Senate offices are not on that system. Their letters go to the office’s published form.',
+      detail: 'Used for the few Senate offices that only take mail through their own form.',
     },
     {
       label: 'Email',

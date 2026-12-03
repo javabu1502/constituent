@@ -29,7 +29,7 @@ export const GUIDES: GuideEntry[] = [
   // Getting Started
   {
     title: 'Who Are My Elected Officials?',
-    description: 'Find out who represents you at every level of government — federal, state, and local — and learn how to contact them.',
+    description: 'Find out who represents you at the federal, state, and local levels, and learn how to contact them.',
     href: '/guides/who-are-my-representatives',
     category: 'getting-started',
   },
@@ -53,7 +53,7 @@ export const GUIDES: GuideEntry[] = [
   },
   {
     title: 'Civic Engagement for New Citizens',
-    description: 'Your rights and responsibilities after naturalization — registering to vote, jury duty, and getting involved in your community.',
+    description: 'Your rights and responsibilities after naturalization: registering to vote, jury duty, and getting involved in your community.',
     href: '/guides/civic-engagement-new-citizens',
     category: 'getting-started',
   },
@@ -73,7 +73,7 @@ export const GUIDES: GuideEntry[] = [
   },
   {
     title: 'Write an Effective Letter to Congress',
-    description: 'Structure, tips, and examples for writing messages that congressional offices actually read.',
+    description: 'Structure, tips, and examples for writing messages that congressional offices read.',
     href: '/guides/write-effective-letter-to-congress',
     category: 'contacting-officials',
   },
@@ -99,7 +99,7 @@ export const GUIDES: GuideEntry[] = [
   // },
   {
     title: 'How to Use Social Media to Reach Your Officials',
-    description: 'Tips for effective advocacy on social platforms — what works, what doesn\'t, and how to amplify your message.',
+    description: 'What works and what doesn\'t when you contact your officials on social platforms.',
     href: '/guides/social-media-advocacy',
     category: 'contacting-officials',
   },
@@ -113,7 +113,7 @@ export const GUIDES: GuideEntry[] = [
   },
   {
     title: 'What Does My Elected Official Actually Do?',
-    description: 'Legislating, committee work, constituent services, and oversight — what members of Congress do day-to-day.',
+    description: 'What members of Congress do day to day: legislating, committee work, constituent services, and oversight.',
     href: '/guides/what-does-my-congressman-do',
     category: 'understanding-government',
   },
@@ -131,7 +131,7 @@ export const GUIDES: GuideEntry[] = [
   },
   {
     title: 'The Federal Budget Process',
-    description: 'A step-by-step walkthrough of how the federal budget is created — from the President\'s proposal through appropriations, reconciliation, and the debt ceiling.',
+    description: 'A step-by-step walkthrough of how the federal budget is created, from the President\'s proposal through appropriations, reconciliation, and the debt ceiling.',
     href: '/guides/federal-budget-process',
     category: 'understanding-government',
   },
@@ -167,7 +167,7 @@ export const GUIDES: GuideEntry[] = [
   },
   {
     title: 'How Impeachment Works',
-    description: 'How the impeachment process works — from House investigation and articles of impeachment to the Senate trial and historical examples.',
+    description: 'How the impeachment process works: the House investigation, articles of impeachment, the Senate trial, and historical examples.',
     href: '/guides/how-impeachment-works',
     category: 'understanding-government',
   },
@@ -179,7 +179,7 @@ export const GUIDES: GuideEntry[] = [
   },
   {
     title: 'How Local Government Works',
-    description: 'City councils, county boards, school boards, and special districts — how local government works and how to get involved.',
+    description: 'How city councils, county boards, school boards, and special districts work, and how to get involved.',
     href: '/guides/how-local-government-works',
     category: 'understanding-government',
   },
@@ -211,7 +211,7 @@ export const GUIDES: GuideEntry[] = [
   },
   {
     title: 'What Are Ballot Measures and How Should I Vote on Them?',
-    description: 'Understand initiatives, referendums, and propositions — how they work and how to evaluate them before you vote.',
+    description: 'How initiatives, referendums, and propositions work, and how to evaluate them before you vote.',
     href: '/guides/ballot-measures',
     category: 'elections-voting',
   },
@@ -231,7 +231,7 @@ export const GUIDES: GuideEntry[] = [
   },
   {
     title: 'How to Run a Successful Campaign',
-    description: 'Create a compelling campaign that rallies others to contact their officials. Tips on headlines, messaging, sharing, and tracking.',
+    description: 'Create a campaign that gets others to contact their officials. Tips on headlines, messaging, sharing, and tracking.',
     href: '/guides/how-to-run-a-successful-campaign',
     category: 'community-action',
   },

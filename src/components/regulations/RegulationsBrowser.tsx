@@ -453,7 +453,7 @@ function CommentWriter({
             {/* Personal story */}
             <div>
               <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                Personal Experience <span className="text-gray-400 font-normal">(optional but powerful)</span>
+                Personal Experience <span className="text-gray-400 font-normal">(optional)</span>
               </label>
               <textarea
                 value={personalStory}
@@ -478,12 +478,12 @@ function CommentWriter({
                   Drafting your comment...
                 </>
               ) : (
-                'Generate Comment with AI'
+                'Draft my comment'
               )}
             </button>
 
             <p className="text-[10px] text-gray-400 dark:text-gray-500 text-center">
-              AI will draft a comment based on your inputs. Always review and edit before submitting.
+              You get a draft based on what you entered. Review and edit it before submitting.
             </p>
           </div>
         ) : (
@@ -497,7 +497,7 @@ function CommentWriter({
                 <li>Paste your comment into the Regulations.gov form and submit it there</li>
               </ol>
               <p className="text-[10px] text-blue-600 dark:text-blue-500 mt-1.5">
-                Federal law requires public comments be submitted through Regulations.gov. We cannot submit on your behalf, but we make it easy to get your comment ready.
+                Federal law requires public comments be submitted through Regulations.gov, so we cannot submit for you.
               </p>
             </div>
 
@@ -527,14 +527,14 @@ function CommentWriter({
                   }}
                   className="w-full py-3 bg-purple-600 hover:bg-purple-700 text-white font-medium rounded-xl transition-colors text-sm text-center"
                 >
-                  {copied ? 'Copied! Opening Regulations.gov...' : 'Copy & Open Regulations.gov'}
+                  {copied ? 'Copied. Opening Regulations.gov...' : 'Copy & Open Regulations.gov'}
                 </a>
               )}
               <button
                 onClick={handleCopy}
                 className="w-full py-2.5 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-300 font-medium rounded-xl transition-colors text-sm"
               >
-                {copied ? 'Copied!' : 'Copy to Clipboard Only'}
+                {copied ? 'Copied' : 'Copy to Clipboard Only'}
               </button>
             </div>
 

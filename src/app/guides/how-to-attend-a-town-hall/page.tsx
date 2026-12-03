@@ -33,7 +33,7 @@ export default function TownHallGuidePage() {
 
         <div className="prose prose-gray dark:prose-invert max-w-none">
           <p className="text-lg text-gray-600 dark:text-gray-300 mb-8">
-            Town halls are one of the few places where you can directly address your elected officials face-to-face. Whether you&apos;re asking a question or just showing up, your presence matters.
+            Town halls are one of the few places where you can directly address your elected officials face-to-face. You can ask a question or just attend.
           </p>
 
           {/* Finding Town Halls */}
@@ -104,7 +104,7 @@ export default function TownHallGuidePage() {
             </h2>
             <div className="pl-10 text-gray-600 dark:text-gray-300 space-y-3">
               <ul className="list-disc list-inside space-y-2">
-                <li><strong className="text-gray-900 dark:text-white">Be respectful</strong>: Firm and passionate is fine. Hostile and disruptive is counterproductive and may get you removed.</li>
+                <li><strong className="text-gray-900 dark:text-white">Be respectful</strong>: You can be firm. Hostile or disruptive behavior is counterproductive and may get you removed.</li>
                 <li><strong className="text-gray-900 dark:text-white">State your name and where you live</strong>: This establishes you as a constituent. Legislators pay closer attention to their own voters.</li>
                 <li><strong className="text-gray-900 dark:text-white">Ask a question, don&apos;t give a speech</strong>: You&apos;ll get 30-60 seconds. End with a direct question that requires a yes or no answer.</li>
                 <li><strong className="text-gray-900 dark:text-white">Record the response</strong>: Note what the legislator says. If they make a commitment, you can follow up later to hold them accountable.</li>
@@ -127,7 +127,7 @@ export default function TownHallGuidePage() {
               <ul className="list-disc list-inside space-y-2">
                 <li><strong className="text-gray-900 dark:text-white">Send a follow-up message</strong>: Reference the town hall and what was discussed. This reinforces your position in the office&apos;s records.</li>
                 <li><strong className="text-gray-900 dark:text-white">Share on social media</strong>: Post about your experience. Tag your official. Other constituents want to know what happened.</li>
-                <li><strong className="text-gray-900 dark:text-white">Report to local media</strong>: If the legislator made a notable statement, tip off local reporters. Media coverage amplifies accountability.</li>
+                <li><strong className="text-gray-900 dark:text-white">Report to local media</strong>: If the legislator made a notable statement, tip off local reporters.</li>
               </ul>
             </div>
           </section>
@@ -166,8 +166,8 @@ export default function TownHallGuidePage() {
         </div>
 
         <div className="mt-10 bg-purple-50 dark:bg-purple-900/20 rounded-2xl p-8 text-center">
-          <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-3">Can&apos;t attend a town hall?</h2>
-          <p className="text-gray-600 dark:text-gray-300 mb-6">Contact your officials by email or phone. Your voice still counts.</p>
+          <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-3">If you can&apos;t attend a town hall</h2>
+          <p className="text-gray-600 dark:text-gray-300 mb-6">Contact your officials by email or phone.</p>
           <Link href="/contact" className="inline-flex items-center gap-2 px-6 py-3 bg-purple-600 hover:bg-purple-700 text-white font-semibold rounded-lg transition-colors">
             Write to Your Officials
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14 5l7 7m0 0l-7 7m7-7H3" /></svg>

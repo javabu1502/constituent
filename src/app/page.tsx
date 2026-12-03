@@ -30,12 +30,12 @@ const faqItems = [
   {
     question: 'How do I contact my representative?',
     answer:
-      'Enter your home address on our Contact page and we\'ll find your federal and state representatives. Then choose an issue, and our AI will draft a personalized message you can send by email or use as a script for a phone call.',
+      'Enter your home address on our Contact page and we\'ll find your federal and state representatives. Then choose an issue and say why it matters to you. You get a draft you can edit and send by email, or use as a script for a phone call.',
   },
   {
     question: 'Is My Democracy free?',
     answer:
-      'Yes, My Democracy is completely free to use. No account is required to look up your officials and send them a message.',
+      'Yes. My Democracy is free, and you do not need an account to look up your officials or send them a message.',
   },
   {
     question: 'How does My Democracy work?',
@@ -99,12 +99,11 @@ export default async function HomePage() {
       <section className="py-16 sm:py-24 px-4 bg-background dark:bg-gray-900 border-b border-gray-900 dark:border-gray-700">
         <div className="max-w-4xl mx-auto text-center">
           <h1 className="text-4xl sm:text-5xl md:text-6xl font-bold text-gray-900 dark:text-white mb-6 leading-tight">
-            {/* Jared's call (2026-09-18): keep the original hero. It reads
-                warm, it's his, and one deliberate use of a familiar line is
-                not the recycled-everywhere problem the copy pass fixed. */}
-            Your voice matters.
+            {/* Changed 2026-12-02 at Jared's request, from "Your voice
+                matters. Make it heard." (kept on 2026-09-18). */}
+            Write to the people
             <br />
-            <span className="text-purple-600 dark:text-purple-400">Make it heard.</span>
+            <span className="text-purple-600 dark:text-purple-400">who represent you.</span>
           </h1>
           <p className="text-lg sm:text-xl text-gray-600 dark:text-gray-300 mb-10 max-w-2xl mx-auto leading-relaxed">
             See the big questions your representatives are deciding,
@@ -382,7 +381,7 @@ export default async function HomePage() {
             </svg>
           </div>
           <h2 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white mb-3">
-            User-funded, ad-free, independent
+            Funded by the people who use it
           </h2>
           <p className="text-gray-600 dark:text-gray-300 mb-6 leading-relaxed">
             My Democracy takes no ads and never sells your data. Donations from people like you
@@ -411,13 +410,16 @@ export default async function HomePage() {
             </svg>
           </div>
           <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-4">
-            Your Privacy, Protected
+            Your privacy
           </h2>
           <p className="text-gray-600 dark:text-gray-300 leading-relaxed mb-4">
-            Your data is stored securely and never sold. Without an account,
-            your address is used for lookup only. With an account, your
-            information powers your personalized dashboard. You can delete
-            your data anytime.
+            Your data is never sold. Your address is used to find your
+            officials. When you send a message to a congressional office
+            through this site, your address goes to that office, and we
+            remove it from our delivery records 30 days after the delivery
+            is settled. With an account, your address is saved so your
+            dashboard can show your officials. You can delete your data
+            anytime.
           </p>
           <Link
             href="/privacy"
@@ -459,10 +461,10 @@ export default async function HomePage() {
       <section className="py-16 sm:py-20 px-4 bg-purple-600">
         <div className="max-w-3xl mx-auto text-center">
           <h2 className="text-2xl sm:text-3xl font-bold text-white mb-4">
-            Ready to be heard?
+            Write to your officials
           </h2>
           <p className="text-purple-100 mb-8 text-lg">
-            Your representatives work for you. Let them know what matters.
+            It takes about two minutes and needs no account.
           </p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <Link href="/contact">

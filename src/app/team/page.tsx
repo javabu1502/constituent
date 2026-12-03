@@ -11,7 +11,7 @@ const TEAM_PAGE_LIVE = true;
 export const metadata: Metadata = {
   title: 'Team | My Democracy',
   description:
-    'Meet the founder behind My Democracy: why it was built, the mission, and its commitment to non-partisan civic engagement.',
+    'Who built My Democracy and why. The platform is non-partisan.',
   alternates: {
     canonical: 'https://www.mydemocracy.app/team',
   },
@@ -34,8 +34,8 @@ export default function TeamPage() {
           The Team
         </h1>
         <p className="text-lg text-gray-600 dark:text-gray-300 mb-10">
-          My Democracy is an independent, founder-led project built to make
-          contacting your elected officials simple, personal, and effective.
+          My Democracy is an independent, founder-led project for
+          contacting your elected officials.
         </p>
 
         {/* Founder card */}
@@ -122,7 +122,8 @@ export default function TeamPage() {
                 the same weight as a constituent&apos;s own story.
               </p>
               <p>
-                AI removes that barrier to entry. On My Democracy, an advocacy
+                My Democracy is built to get people past the blank page. On
+                My Democracy, an advocacy
                 organization writes the policy ask, and each constituent adds
                 their own experience in their own words. The office receives a
                 high-quality personal message from a real constituent, with the
@@ -151,9 +152,8 @@ export default function TeamPage() {
                 recruiting people into campaigns.
               </p>
               <p>
-                He designs and builds the platform end to end, and ships new
-                features based directly on what advocates and organizations
-                need to be heard.
+                He designs and builds the platform, and decides what to build
+                next from what advocates and organizations ask for.
               </p>
             </div>
           </section>
@@ -166,7 +166,7 @@ export default function TeamPage() {
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 6l3 1m0 0l-3 9a5.002 5.002 0 006.001 0M6 7l3 9M6 7l6-2m6 2l3-1m-3 1l-3 9a5.002 5.002 0 006.001 0M18 7l3 9m-3-9l-6-2m0-2v2m0 16V5m0 16H9m3 0h3" />
                 </svg>
               </SectionIcon>
-              Non-Partisan by Design
+              Non-partisan
             </h2>
             <div className="space-y-4 text-gray-600 dark:text-gray-300 pl-10">
               <p>
@@ -177,10 +177,10 @@ export default function TeamPage() {
               </p>
               <ul className="list-disc list-inside space-y-2">
                 <li>
-                  <strong className="text-gray-900 dark:text-white">Your words, your view</strong>: the AI helps you express what you believe, never what it thinks you should
+                  <strong className="text-gray-900 dark:text-white">Your view</strong>: the draft says what you believe and adds no position of its own
                 </li>
                 <li>
-                  <strong className="text-gray-900 dark:text-white">Privacy-forward</strong>: your data is stored securely, never sold, and deletion is available anytime
+                  <strong className="text-gray-900 dark:text-white">Privacy</strong>: your data is never sold, and you can delete it anytime
                 </li>
                 <li>
                   <strong className="text-gray-900 dark:text-white">Equal access</strong>: the same tools for every constituent, regardless of party or geography
@@ -201,8 +201,7 @@ export default function TeamPage() {
             </h2>
             <div className="space-y-3 text-gray-600 dark:text-gray-300 pl-10">
               <p>
-                Have feedback, a feature idea, or just want to say hello? I&apos;d
-                love to hear from you.
+                Feedback and feature ideas are welcome.
               </p>
               <p>
                 Email{' '}
@@ -228,8 +227,8 @@ export default function TeamPage() {
             </h2>
             <div className="pl-10">
               <p className="text-gray-600 dark:text-gray-300 mb-4">
-                My Democracy is a passion project. If you find it useful,
-                consider supporting its development.
+                If you find My Democracy useful, consider supporting its
+                development.
               </p>
               <a
                 href="https://buymeacoffee.com/mydemocracy"

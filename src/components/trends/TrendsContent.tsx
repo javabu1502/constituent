@@ -386,7 +386,7 @@ export function TrendsContent() {
         <div className="bg-surface dark:bg-gray-800 rounded-xl border border-rule dark:border-gray-700 p-5">
           <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-1">Most Active States</h2>
           <p className="text-xs text-gray-500 dark:text-gray-400 mb-4">
-            Where messages are coming from — {data.stats.statesRepresented} state{data.stats.statesRepresented !== 1 ? 's' : ''} active in total.
+            Where messages are coming from. {data.stats.statesRepresented} state{data.stats.statesRepresented !== 1 ? 's' : ''} active in total.
           </p>
           <div className="space-y-3">
             {data.topStates.map(({ state, count }) => (

@@ -31,7 +31,7 @@ export const generateMessageSchema = z.object({
   issue: z.string().min(1).max(500),
   issueCategory: z.string().max(200).optional(),
   ask: z.string().min(1).max(1000),
-  personalWhy: z.string().max(2000, 'Your personal story is a bit long — please keep it under 2,000 characters.').optional(),
+  personalWhy: z.string().max(2000, 'Your personal story is too long. Please keep it under 2,000 characters.').optional(),
   senderName: z.string().min(1).max(200),
   address: addressSchema.optional(),
   contactMethod: z.enum(['email', 'phone']).optional(),
@@ -478,7 +478,7 @@ export const followUpQuestionsSchema = z.object({
   language: z.enum(['en', 'es']).optional(),
   stance: z.enum(['support', 'oppose', 'undecided']).optional(),
   // Empty is valid: no story yet means the questions become gentle starters.
-  personalWhy: z.string().max(2000, 'Your personal story is a bit long — please keep it under 2,000 characters.'),
+  personalWhy: z.string().max(2000, 'Your personal story is too long. Please keep it under 2,000 characters.'),
 });
 
 export const generateFollowUpSchema = z.object({

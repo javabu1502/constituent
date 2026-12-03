@@ -156,7 +156,7 @@ export async function POST(request: NextRequest) {
     // daily-quota'd, and the org reviews every story, so a missing token is
     // allowed; a token that is present but invalid is still rejected.
     const valid = await verifyTurnstile(turnstileToken || '', { strict: false });
-    if (!valid) return NextResponse.json({ error: 'CAPTCHA verification failed' }, { status: 403 });
+    if (!valid) return NextResponse.json({ error: 'We could not confirm you are a person. Reload the page and try again.' }, { status: 403 });
   }
 
   const admin = createAdminClient();

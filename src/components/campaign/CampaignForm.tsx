@@ -801,8 +801,8 @@ export function CampaignForm({
         </select>
         <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
           {campaignType === 'storytelling'
-            ? 'The storyteller flow and the interview guide speak this language. Write your prompt in it too.'
-            : 'The participation flow speaks this language. Anyone who writes in Spanish sends a bilingual letter: their Spanish plus an English rendering.'}
+            ? 'Storytellers see the campaign in this language. Write your prompt in it too.'
+            : 'Supporters see the campaign in this language. A letter written in Spanish is sent with an English translation.'}
         </p>
       </div>
 
@@ -832,7 +832,7 @@ export function CampaignForm({
         <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
           {needsLocTopic
             ? 'Congress files every message under a topic. This sets it, so yours reaches the staffer who handles the issue.'
-            : 'Used to label and group the campaign on the site. State offices do not use a topic code.'}
+            : 'Used to label and group the campaign on the site.'}
         </p>
         <FieldError field="issueArea" />
       </div>
@@ -890,8 +890,7 @@ export function CampaignForm({
               ))}
             </select>
             <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-              City and county rosters are built by hand, so only the states listed here can be
-              targeted locally today.
+              Local campaigns are available in the states listed here.
             </p>
           </div>
         )}
@@ -959,10 +958,8 @@ export function CampaignForm({
           the wrong officials knows what its options are. */}
       {edit && stageGoal !== 'committee' && (
         <p className="text-xs text-gray-500 dark:text-gray-400">
-          You can still change the level above. The narrower choice you made at creation, specific officials or a
-          party slice, is fixed once a campaign is live, so messages already sent stay attributed to the officials
-          they went to. To work a different set of officials, add a step to this campaign or create a new campaign
-          with the targets you want.
+          You can still change the level above. Specific officials or a party cannot be changed after launch. To reach
+          different officials, add a step to this campaign or create a new campaign.
         </p>
       )}
       {!edit && stageGoal !== 'committee' && (
@@ -988,15 +985,14 @@ export function CampaignForm({
 
         {suggestion && (
           <div className="mb-3 flex items-start gap-2 p-3 rounded-lg bg-blue-50 dark:bg-blue-900/30 border border-blue-200 dark:border-blue-800">
-            <span aria-hidden="true">💡</span>
             <div className="flex-1">
               {suggestion.needsState ? (
                 <p className="text-sm text-blue-800 dark:text-blue-300">
-                  Looks like you mentioned a bill (<span className="font-semibold">{suggestion.detectedRaw}</span>) — choose <strong>State</strong> below and pick its state, and we can link it.
+                  You mentioned a bill (<span className="font-semibold">{suggestion.detectedRaw}</span>). Choose <strong>State</strong> below and pick its state to link it.
                 </p>
               ) : (
                 <p className="text-sm text-blue-800 dark:text-blue-300">
-                  We found a possible bill: <span className="font-semibold">{suggestion.ref}</span>{suggestion.title ? ` — ${suggestion.title}` : ''}.
+                  We found a possible bill: <span className="font-semibold">{suggestion.ref}</span>{suggestion.title ? `, ${suggestion.title}` : ''}.
                 </p>
               )}
               <div className="mt-2 flex gap-2">
@@ -1106,7 +1102,7 @@ export function CampaignForm({
             )}
             {billLevel === 'state' && (
               <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
-                State bills apply to a single state. This campaign will be scoped to {billState || 'that state'}.
+                State bills apply to a single state. This campaign will be limited to {billState || 'that state'}.
               </p>
             )}
           </>
@@ -1173,8 +1169,8 @@ export function CampaignForm({
             Send supporters to your own page afterwards <span className="text-gray-400 dark:text-gray-500 font-normal">(optional)</span>
           </label>
           <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">
-            Must be a page on your organization&rsquo;s own website. We add utm_source, utm_campaign and md_action so your
-            analytics can attribute the visit. We run no analytics of our own on campaign pages.
+            Must be a page on your organization&rsquo;s own website. The link is tagged so your analytics can show the
+            visit came from this campaign.
           </p>
           <input
             id="campaign-redirect"
@@ -1221,7 +1217,7 @@ export function CampaignForm({
           className="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-600 focus:border-transparent resize-none bg-surface dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500"
         />
         <p className="text-xs text-gray-500 dark:text-gray-400 mt-2">
-          Each participant writes their own letter. These points are combined with their own reasons for caring, so no two letters read the same.
+          Each participant writes their own letter. These points are combined with their own reasons for caring.
         </p>
         {messageTemplate.trim() && (
           <div className="mt-3">
@@ -1300,7 +1296,7 @@ export function CampaignForm({
               Questions after the story <span className="text-gray-400 dark:text-gray-500 font-normal">(optional)</span>
             </label>
             <p className="text-xs text-gray-500 dark:text-gray-400 mb-3">
-              Asked once the story is written, never before, and a storyteller can skip any of them. Answers are kept
+              Asked after the story is written. A storyteller can skip any of them. Answers are kept
               apart from the story so you can count them for a report.
             </p>
             {storyQuestions.map((q, i) => (
@@ -1396,7 +1392,7 @@ export function CampaignForm({
               whatever the storyteller picks before the story reaches the creator. */}
           <div className="p-3 bg-gray-50 dark:bg-gray-700/50 rounded-xl">
             <p className="text-xs text-gray-600 dark:text-gray-300">
-              <strong>Attribution is the storyteller’s choice.</strong> Each person decides whether to be named, share first name only, or stay anonymous, and we enforce that choice before their story reaches you.
+              <strong>Attribution is the storyteller’s choice.</strong> Each person decides whether to be named, share first name only, or stay anonymous.
             </p>
           </div>
 

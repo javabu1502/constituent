@@ -10,7 +10,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: 'Advocacy Platform | My Democracy',
     description:
-      'Grassroots action, legislative tracking, and impact reporting in one platform. Now onboarding pilot organizations.',
+      'Advocacy software for legislative campaigns. Now onboarding pilot organizations.',
   },
 };
 
@@ -109,7 +109,7 @@ export default function CampaignsPage() {
             ['Individually written messages', 'Legacy advocacy platforms rotate a handful of templates, and legislative offices discount identical letters. Here, every supporter’s message is drafted from their own reasons, so it reads and gets counted as genuine constituent mail.'],
             ['Targeting that follows the bill', 'Most tools blast every office at once. Actions here aim at the people deciding the current step: the committee, one chamber, or the specific members you choose.'],
             ['Whip counts without the enterprise contract', 'Position tracking, meeting notes, and lobbying-hour logs are usually sold separately in enterprise public affairs suites. They are part of the same workspace as your grassroots actions.'],
-            ['Launch in a day', 'No implementation fees, no per-module pricing, no sales cycle. Create a campaign, share the link, and your first constituent messages arrive the same day.'],
+            ['Launch in a day', 'There are no implementation fees and no per-module pricing. Create a campaign, share the link, and your first constituent messages arrive the same day.'],
           ].map(([title, body]) => (
             <div key={title} className="bg-surface dark:bg-gray-800 rounded-2xl border border-rule dark:border-gray-700 p-5">
               <h3 className="text-base font-semibold text-gray-900 dark:text-white mb-1">{title}</h3>
@@ -131,8 +131,8 @@ export default function CampaignsPage() {
           <div className="bg-surface dark:bg-gray-800 rounded-2xl border border-rule dark:border-gray-700 p-6">
             <h3 className="text-base font-semibold text-gray-900 dark:text-white mb-2">Explore the live demo campaign</h3>
             <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
-              What constituents see: the bill&apos;s journey tracker, the organization&apos;s talking points in the
-              open, and the two-minute action flow that produces a unique message to their own legislators.
+              What constituents see: where the bill stands, the organization&apos;s talking points, and the
+              two-minute form that produces their own message to their legislators.
             </p>
             <Link
               href="/campaign/demo-ab156-parent"
@@ -146,7 +146,7 @@ export default function CampaignsPage() {
             <ul className="text-sm text-gray-600 dark:text-gray-400 space-y-1.5 mb-4">
               <li>• A whip board reading &ldquo;8 of 13 committee members supportive, passes if it holds&rdquo;</li>
               <li>• A legislator profile with meetings, positions across bills, and constituent pressure</li>
-              <li>• AI-themed &ldquo;what constituents are saying&rdquo; with verbatim quotes</li>
+              <li>• Themes from what constituents wrote, with verbatim quotes</li>
               <li>• A one-page funder report: 255 constituents, 22 lobbying hours, bill passed</li>
             </ul>
             <Link
@@ -179,7 +179,7 @@ export default function CampaignsPage() {
 
       {/* Constituent redirect */}
       <p className="text-center text-sm text-gray-500 dark:text-gray-400">
-        Just want to contact your own officials or weigh in on an issue? That&apos;s free, always.{' '}
+        Contacting your own officials or weighing in on an issue is free.{' '}
         <Link href="/issues" className="text-purple-600 dark:text-purple-400 hover:underline font-medium">
           Weigh in →
         </Link>

@@ -79,7 +79,7 @@ export async function generateMetadata({ params }: StatePageProps): Promise<Meta
   if (!stateInfo) return { title: 'State Info | My Democracy' };
 
   const title = `${stateInfo.name} Government, Voting & Representatives | My Democracy`;
-  const description = `Everything about ${stateInfo.name}: governor, state legislature, voting rules, election dates, federal delegation, state legislators, and how to get involved.`;
+  const description = `${stateInfo.name} governor, state legislature, voting rules, election dates, federal delegation, and state legislators.`;
 
   return {
     title,
@@ -290,7 +290,7 @@ export default async function StateHubPage({ params }: StatePageProps) {
       <div className="mb-10">
         <h1 className="text-3xl font-bold text-gray-900 dark:text-white mb-2">{stateInfo.name}</h1>
         <p className="text-gray-600 dark:text-gray-400 mb-6">
-          Your complete guide to {stateInfo.name} government, representatives, voting, and how to get involved.
+          {stateInfo.name} government, representatives, voting rules, and election dates.
         </p>
 
         {/* Stat cards */}

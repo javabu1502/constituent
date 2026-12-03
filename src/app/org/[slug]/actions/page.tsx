@@ -69,7 +69,7 @@ export default async function OrgActionsPage({ params }: PageProps) {
     <div className="max-w-3xl mx-auto px-4 py-10">
       <p className="label mb-3">{name}</p>
       <h1 className="text-4xl sm:text-5xl font-extrabold tracking-tighter leading-[0.98] text-gray-900 dark:text-white mb-5">
-        What you can do right now.
+        Open actions
       </h1>
 
       {actions.length === 0 ? (
@@ -127,7 +127,7 @@ export default async function OrgActionsPage({ params }: PageProps) {
           )}
 
           <section className="mt-12">
-            <h2 className="label mb-3 border-t border-gray-900 dark:border-gray-600 pt-6">Stay in it</h2>
+            <h2 className="label mb-3 border-t border-gray-900 dark:border-gray-600 pt-6">Get updates</h2>
             <p className="text-sm text-gray-700 dark:text-gray-300 mb-4 max-w-[62ch]">
               Add your name and {name} can reach you when the next action opens, instead of you having to check.
             </p>

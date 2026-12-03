@@ -202,10 +202,10 @@ export function WhipBoard({ slug, isDemo = false }: { slug: string; isDemo?: boo
         </div>
       </div>
       <p className="text-xs text-gray-500 dark:text-gray-400 mb-3">
-        Your private vote count, relative to YOUR campaign&apos;s ask. <span className="font-medium">Yes / No</span> = they
+        Your private vote count, relative to your campaign&apos;s ask. <span className="font-medium">Yes / No</span> = they
         told you how they&apos;ll vote · <span className="font-medium">Leaning</span> = your read, no promise yet ·{' '}
-        <span className="font-medium">Uncommitted</span> = still winnable, your to-do list. Sponsor badges sync
-        automatically from the bill record. Click a name for full intel; log hours on notes to track lobbying time.
+        <span className="font-medium">Uncommitted</span> = still winnable. Sponsor badges come from
+        the bill record. Click a name for full intel. Log hours on notes to track lobbying time.
       </p>
 
       {positionError && (

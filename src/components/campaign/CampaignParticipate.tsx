@@ -51,7 +51,7 @@ const extraCopy = {
     editAddress: 'Edit my address',
     useAnyway: 'Use this address anyway',
     unresolved: CWC_COPY.unresolvedAddress,
-    unresolvedHelp: 'Federal messages open in your email app instead of going through the congressional delivery system.',
+    unresolvedHelp: 'Federal messages open in your email app for you to send.',
     changeAddress: 'Re-enter my address',
     zipFormat: 'Please enter your 5-digit ZIP code. ZIP+4 is welcome.',
     draftFallback: 'We started your message from your own words instead. Edit anything before you continue.',
@@ -70,7 +70,7 @@ const extraCopy = {
     editAddress: 'Editar mi dirección',
     useAnyway: 'Usar esta dirección de todos modos',
     unresolved: 'No pudimos verificar esta dirección. Las oficinas del Congreso rechazan los mensajes que no pueden vincular a un domicilio. Las direcciones de residencias estudiantiles, campus y apartados postales necesitan una calle residencial.',
-    unresolvedHelp: 'Los mensajes federales se abren en su aplicación de correo en lugar de ir por el sistema de envío del Congreso.',
+    unresolvedHelp: 'Los mensajes federales se abren en su aplicación de correo para que usted los envíe.',
     changeAddress: 'Volver a escribir mi dirección',
     zipFormat: 'Escriba su código postal de 5 dígitos. ZIP+4 también sirve.',
     draftFallback: 'Iniciamos su mensaje con sus propias palabras. Edite lo que quiera antes de continuar.',
@@ -1537,7 +1537,7 @@ export function CampaignParticipate({
         </h3>
         <p className="text-gray-600 dark:text-gray-300 mb-6">
           This stage of the campaign targets only the members of {noTargetName}, so their offices hear from the
-          constituents they represent. Your voice still matters. Here are the best ways to help right now.
+          constituents they represent. You can still help.
         </p>
         {parentCampaign && (
           <Link
@@ -1594,7 +1594,7 @@ export function CampaignParticipate({
           </Link>
         </div>
         <div className="mb-6 text-left">
-          <SocialShare url={shareUrl} text={`${stateName} friends: "${campaign.headline}" needs your voice. Your legislators are the ones deciding.`} />
+          <SocialShare url={shareUrl} text={`${stateName} friends: your legislators are deciding "${campaign.headline}". You can weigh in here.`} />
         </div>
         <button onClick={() => setStep('form')} className="text-sm text-purple-600 dark:text-purple-400 hover:underline">
           &larr; I entered the wrong address
@@ -1803,11 +1803,11 @@ export function CampaignParticipate({
           }
           text={
             stance
-              ? `I just weighed in on "${campaign.headline}". Where do you land? 👇`
+              ? `I just weighed in on "${campaign.headline}". You can too:`
               : `I just took action on "${campaign.headline}". Join me.`
           }
           title={campaign.headline}
-          prompt="Share where you stand. Your position, never your name."
+          prompt="Share where you stand. Only your position is shared."
           appendUtmSource
         />
       </div>

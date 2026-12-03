@@ -36,7 +36,7 @@ export default function BallotMeasuresGuidePage() {
 
         <div className="prose prose-gray dark:prose-invert max-w-none">
           <p className="text-lg text-gray-600 dark:text-gray-300 mb-8">
-            When you vote, you are not just choosing candidates. In many elections, your ballot also includes <strong className="text-gray-900 dark:text-white">ballot measures</strong> -- proposals that let voters directly approve or reject laws, constitutional amendments, tax changes, and bond issues. These measures can have a significant impact on your community, sometimes even more than the candidates on the same ballot. Understanding how they work and how to evaluate them is essential to casting an informed vote.
+            In many elections, your ballot includes candidates and <strong className="text-gray-900 dark:text-white">ballot measures</strong>, which are proposals that let voters directly approve or reject laws, constitutional amendments, tax changes, and bond issues. These measures can affect your community as much as the candidates on the same ballot, sometimes more.
           </p>
 
           {/* Types of Ballot Measures */}
@@ -51,12 +51,12 @@ export default function BallotMeasuresGuidePage() {
             </h2>
             <div className="pl-10 space-y-4">
               <p className="text-gray-600 dark:text-gray-300">
-                The term &quot;ballot measure&quot; is an umbrella that covers several distinct types of proposals. The types available vary by state, as each state&apos;s constitution determines which forms of direct democracy are permitted.
+                The term &quot;ballot measure&quot; covers several distinct types of proposals. The types available vary by state, as each state&apos;s constitution determines which forms of direct democracy are permitted.
               </p>
               <div>
                 <h3 className="font-semibold text-gray-900 dark:text-white mb-2">Initiatives (Citizen-Initiated Measures)</h3>
                 <p className="text-gray-600 dark:text-gray-300">
-                  An initiative allows citizens to propose a new law or constitutional amendment by collecting a required number of signatures from registered voters. If enough valid signatures are gathered, the proposal is placed on the ballot for all voters to decide. Initiatives bypass the legislature entirely -- they go directly from petition to ballot. Not all states allow initiatives; the process is available in about <a href="https://www.ncsl.org/elections-and-campaigns/initiative-and-referendum-states" target="_blank" rel="noopener noreferrer" className="text-purple-600 dark:text-purple-400 hover:underline">24 states</a>, predominantly in the West.
+                  An initiative allows citizens to propose a new law or constitutional amendment by collecting a required number of signatures from registered voters. If enough valid signatures are gathered, the proposal is placed on the ballot for all voters to decide. Initiatives bypass the legislature entirely. They go directly from petition to ballot. Not all states allow initiatives; the process is available in about <a href="https://www.ncsl.org/elections-and-campaigns/initiative-and-referendum-states" target="_blank" rel="noopener noreferrer" className="text-purple-600 dark:text-purple-400 hover:underline">24 states</a>, predominantly in the West.
                 </p>
               </div>
               <div>
@@ -68,7 +68,7 @@ export default function BallotMeasuresGuidePage() {
               <div>
                 <h3 className="font-semibold text-gray-900 dark:text-white mb-2">Propositions</h3>
                 <p className="text-gray-600 dark:text-gray-300">
-                  &quot;Proposition&quot; is a general term used in some states (notably California) to refer to any measure that appears on the ballot, whether it originated as an initiative, a legislative referendum, or a bond measure. The word itself does not indicate a specific type -- it simply means a question put to voters.
+                  &quot;Proposition&quot; is a general term used in some states (notably California) to refer to any measure that appears on the ballot, whether it originated as an initiative, a legislative referendum, or a bond measure. The word itself does not indicate a specific type. It means a question put to voters.
                 </p>
               </div>
               <div>
@@ -80,7 +80,7 @@ export default function BallotMeasuresGuidePage() {
               <div>
                 <h3 className="font-semibold text-gray-900 dark:text-white mb-2">Constitutional Amendments</h3>
                 <p className="text-gray-600 dark:text-gray-300">
-                  Many states require that any amendment to the state constitution be approved by voters. These may be proposed by the legislature or, in states that allow it, by citizen initiative. Constitutional amendments are typically harder to change after passage than ordinary statutes, which makes understanding their full implications especially important before voting.
+                  Many states require that any amendment to the state constitution be approved by voters. These may be proposed by the legislature or, in states that allow it, by citizen initiative. Constitutional amendments are typically harder to change after passage than ordinary statutes, so it is worth reading them closely before you vote.
                 </p>
               </div>
             </div>
@@ -136,7 +136,7 @@ export default function BallotMeasuresGuidePage() {
             </h2>
             <div className="pl-10 space-y-4">
               <p className="text-gray-600 dark:text-gray-300">
-                Ballot measures are often written in dense legal language, and their titles or summaries do not always capture their full impact. Here is a framework for evaluating any measure on your ballot.
+                Ballot measures are often written in dense legal language, and their titles or summaries do not always capture their full impact. These steps apply to any measure on your ballot.
               </p>
               <div>
                 <h3 className="font-semibold text-gray-900 dark:text-white mb-2">Read the Official Summary and Full Text</h3>
@@ -147,19 +147,19 @@ export default function BallotMeasuresGuidePage() {
               <div>
                 <h3 className="font-semibold text-gray-900 dark:text-white mb-2">Understand the Fiscal Impact</h3>
                 <p className="text-gray-600 dark:text-gray-300">
-                  Many ballot measures have financial implications -- they may raise or lower taxes, authorize borrowing, or redirect funding. Most states require a fiscal impact statement that estimates how much the measure will cost or save, and where the money will come from. Pay close attention to whether costs are one-time or ongoing, and whether the revenue source is sustainable.
+                  Many ballot measures have financial implications. They may raise or lower taxes, authorize borrowing, or redirect funding. Most states require a fiscal impact statement that estimates how much the measure will cost or save, and where the money will come from. Pay close attention to whether costs are one-time or ongoing, and whether the revenue source is sustainable.
                 </p>
               </div>
               <div>
                 <h3 className="font-semibold text-gray-900 dark:text-white mb-2">Identify Who Supports and Opposes It</h3>
                 <p className="text-gray-600 dark:text-gray-300">
-                  Look at who is spending money for and against the measure. Campaign finance disclosures reveal which organizations, industries, or individuals are funding the effort. Understanding the financial backers can illuminate the measure&apos;s likely beneficiaries and potential downsides. Both proponents and opponents often submit arguments for and against in the official voter guide.
+                  Look at who is spending money for and against the measure. Campaign finance disclosures reveal which organizations, industries, or individuals are funding the effort. The financial backers can indicate who is likely to benefit. Both proponents and opponents often submit arguments for and against in the official voter guide.
                 </p>
               </div>
               <div>
                 <h3 className="font-semibold text-gray-900 dark:text-white mb-2">Consider Unintended Consequences</h3>
                 <p className="text-gray-600 dark:text-gray-300">
-                  Ballot measures, once passed, can be difficult to amend -- especially constitutional amendments. Ask yourself: Does this measure address the problem it claims to solve? Could it have negative side effects? Is it too rigid, or does it allow for adjustments as circumstances change? Would this issue be better addressed through the regular legislative process, which allows for easier modification?
+                  Ballot measures, once passed, can be difficult to amend, especially constitutional amendments. Ask yourself: Does this measure address the problem it claims to solve? Could it have negative side effects? Is it too rigid, or does it allow for adjustments as circumstances change? Would this issue be better addressed through the regular legislative process, which allows for easier modification?
                 </p>
               </div>
             </div>
@@ -177,12 +177,12 @@ export default function BallotMeasuresGuidePage() {
             </h2>
             <div className="pl-10 space-y-4">
               <p className="text-gray-600 dark:text-gray-300">
-                Ballot measures are tools of direct democracy, but they come with some common pitfalls that voters should be aware of.
+                Voters run into a few common problems with ballot measures.
               </p>
               <div>
                 <h3 className="font-semibold text-gray-900 dark:text-white mb-2">Misleading Titles and Summaries</h3>
                 <p className="text-gray-600 dark:text-gray-300">
-                  The title or short description of a measure does not always accurately reflect its contents. A measure titled with appealing language about &quot;protecting&quot; something may actually weaken existing protections, or vice versa. Always read beyond the title to the official analysis and full text.
+                  The title or short description of a measure does not always accurately reflect its contents. A measure titled with appealing language about &quot;protecting&quot; something may weaken existing protections, or vice versa. Always read beyond the title to the official analysis and full text.
                 </p>
               </div>
               <div>
@@ -194,7 +194,7 @@ export default function BallotMeasuresGuidePage() {
               <div>
                 <h3 className="font-semibold text-gray-900 dark:text-white mb-2">Bundled Provisions</h3>
                 <p className="text-gray-600 dark:text-gray-300">
-                  Some measures bundle multiple provisions together into a single yes-or-no vote. You may strongly support one part of the measure while opposing another. Unfortunately, you cannot vote on the provisions separately. Weigh the overall impact and decide whether the provisions you support outweigh those you oppose.
+                  Some measures bundle multiple provisions together into a single yes-or-no vote. You may strongly support one part of the measure while opposing another. You cannot vote on the provisions separately. Weigh the overall impact and decide whether the provisions you support outweigh those you oppose.
                 </p>
               </div>
               <div>
@@ -218,7 +218,7 @@ export default function BallotMeasuresGuidePage() {
             </h2>
             <div className="pl-10 space-y-4">
               <p className="text-gray-600 dark:text-gray-300">
-                Evaluating ballot measures on your own can be challenging, especially when your ballot contains many measures. Fortunately, several reliable sources provide clear, nonpartisan analysis.
+                Several sources provide nonpartisan analysis of ballot measures.
               </p>
               <div>
                 <h3 className="font-semibold text-gray-900 dark:text-white mb-2">Your State&apos;s Official Voter Guide</h3>
@@ -273,7 +273,7 @@ export default function BallotMeasuresGuidePage() {
         {/* CTA Section */}
         <div className="mt-10 bg-purple-50 dark:bg-purple-900/20 rounded-2xl p-8 text-center">
           <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-3">
-            Have questions about what&apos;s on your ballot?
+            Ask about what&apos;s on your ballot
           </h2>
           <p className="text-gray-600 dark:text-gray-300 mb-6">
             Your elected officials can help you understand local ballot measures. Reach out and ask.

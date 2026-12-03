@@ -4,7 +4,7 @@ import VoteClient from '@/components/vote/VoteClient';
 export const metadata: Metadata = {
   title: 'Your Voting Guide | Register, Deadlines & Polling Places | My Democracy',
   description:
-    'Everything you need to vote: check registration status, find your polling place, view election dates, and understand your state voting rules. All 50 states covered.',
+    'Check your registration, find your polling place, and see election dates and voting rules for your state.',
   alternates: {
     canonical: 'https://www.mydemocracy.app/vote',
   },

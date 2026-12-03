@@ -15,8 +15,8 @@ const COPY = {
     subtitle: 'Create a shareable page so others can contact their representatives about your issue.',
     what: 'Rally people to contact their elected officials about an issue you care about. You set the issue and talking points; each supporter sends their own message to their own representatives.',
     points: [
-      'Share one link. Supporters take action in minutes.',
-      'Every message is personalized and routed to the right officials.',
+      'Supporters take action from one shared link.',
+      "Each supporter's message goes to their own officials.",
       'Track how many people have taken action.',
     ],
   },
@@ -68,7 +68,7 @@ export default async function CreateCampaignPage({
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white mb-3">Campaigns are for advocacy organizations</h1>
           <p className="text-gray-600 dark:text-gray-400 mb-6 max-w-lg mx-auto">
             Running a campaign on My Democracy is for advocacy groups, nonprofits, and civic organizations. As an
-            individual, the fastest way to be heard is to weigh in on an active issue or contact your officials
+            individual, you can weigh in on an active issue or contact your officials
             directly. It takes about two minutes.
           </p>
           <div className="flex flex-col sm:flex-row gap-3 justify-center mb-8">
@@ -80,9 +80,9 @@ export default async function CreateCampaignPage({
             </Link>
           </div>
           <p className="text-sm text-gray-500 dark:text-gray-400">
-            Represent an organization?{' '}
+            Organizations can{' '}
             <Link href="/for-organizations#apply" className="text-purple-600 dark:text-purple-400 hover:underline">
-              Apply for the advocacy platform pilot
+              apply for the advocacy platform pilot
             </Link>
             .
           </p>
@@ -142,10 +142,10 @@ export default async function CreateCampaignPage({
         </div>
 
         <p className="text-center text-sm text-gray-500 dark:text-gray-400 mt-6">
-          Here as an individual? You can{' '}
+          Individuals can{' '}
           <Link href="/issues" className="text-purple-600 dark:text-purple-400 hover:underline font-medium">weigh in on an active issue</Link>
           {' '}or{' '}
-          <Link href="/contact" className="text-purple-600 dark:text-purple-400 hover:underline font-medium">write to your officials</Link>. No organization account needed.
+          <Link href="/contact" className="text-purple-600 dark:text-purple-400 hover:underline font-medium">write to your officials</Link>{' '}without an organization account.
         </p>
       </div>
     );
@@ -177,8 +177,8 @@ export default async function CreateCampaignPage({
           >
             <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">Storytelling</h2>
             <p className="text-sm text-gray-600 dark:text-gray-400">
-              Collect personal stories from your supporters: guided, consent-tracked, and delivered to your
-              dashboard to share with media and legislators.
+              Collect personal stories from your supporters. Each story is saved to your dashboard with the
+              storyteller&apos;s permissions.
             </p>
           </Link>
         </div>

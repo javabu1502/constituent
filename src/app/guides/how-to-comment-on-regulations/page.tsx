@@ -36,7 +36,7 @@ export default function CommentOnRegulationsGuidePage() {
 
         <div className="prose prose-gray dark:prose-invert max-w-none">
           <p className="text-lg text-gray-600 dark:text-gray-300 mb-8">
-            Most people think of laws as the main way government sets policy, but federal regulations -the detailed rules that agencies write to implement those laws -often have an even bigger day-to-day impact on your life. The good news is that you have a legal right to weigh in on proposed regulations before they take effect. This guide explains how the process works and how to make your voice count.
+            Federal regulations are the detailed rules that agencies write to implement laws, and they often affect your daily life more than the laws themselves. You have a legal right to comment on proposed regulations before they take effect.
           </p>
 
           {/* What Is Notice-and-Comment Rulemaking? */}
@@ -51,15 +51,15 @@ export default function CommentOnRegulationsGuidePage() {
             </h2>
             <div className="pl-10 text-gray-600 dark:text-gray-300 space-y-3">
               <p>
-                When Congress passes a law, it often directs a federal agency -such as the Environmental Protection Agency, the Department of Labor, or the Food and Drug Administration -to write the detailed rules that put that law into practice. These rules are called regulations, and they carry the force of law.
+                When Congress passes a law, it often directs a federal agency, such as the Environmental Protection Agency, the Department of Labor, or the Food and Drug Administration, to write the detailed rules that put that law into practice. These rules are called regulations, and they carry the force of law.
               </p>
               <p>
                 The Administrative Procedure Act (APA), passed in 1946, requires most federal agencies to follow a process called &quot;notice-and-comment rulemaking&quot; before finalizing new regulations. This process has three basic steps:
               </p>
               <ul className="list-disc list-inside space-y-2">
-                <li><strong className="text-gray-900 dark:text-white">Notice</strong> -The agency publishes a proposed rule in the <a href="https://www.federalregister.gov" target="_blank" rel="noopener noreferrer" className="text-purple-600 dark:text-purple-400 hover:underline">Federal Register</a>, the daily journal of the U.S. government. The proposal explains what the agency wants to do, why, and the legal authority behind it.</li>
-                <li><strong className="text-gray-900 dark:text-white">Comment</strong> -The public is given a period of time -typically 30 to 60 days, though it can be longer -to submit written comments on the proposed rule. Anyone can comment: individuals, businesses, organizations, state and local governments.</li>
-                <li><strong className="text-gray-900 dark:text-white">Final rule</strong> -The agency reviews all comments, responds to significant issues raised, and publishes a final rule. The agency must explain how it considered public input and why it made the choices it did in the final version.</li>
+                <li><strong className="text-gray-900 dark:text-white">Notice</strong>: The agency publishes a proposed rule in the <a href="https://www.federalregister.gov" target="_blank" rel="noopener noreferrer" className="text-purple-600 dark:text-purple-400 hover:underline">Federal Register</a>, the daily journal of the U.S. government. The proposal explains what the agency wants to do, why, and the legal authority behind it.</li>
+                <li><strong className="text-gray-900 dark:text-white">Comment</strong>: The public is given a period of time, typically 30 to 60 days though it can be longer, to submit written comments on the proposed rule. Anyone can comment: individuals, businesses, organizations, state and local governments.</li>
+                <li><strong className="text-gray-900 dark:text-white">Final rule</strong>: The agency reviews all comments, responds to significant issues raised, and publishes a final rule. The agency must explain how it considered public input and why it made the choices it did in the final version.</li>
               </ul>
               <p>
                 This process exists because agencies are not elected bodies. Public comment is the primary mechanism for democratic accountability in the regulatory process, and agencies are legally required to consider it.
@@ -85,10 +85,10 @@ export default function CommentOnRegulationsGuidePage() {
                 <strong className="text-gray-900 dark:text-white">How to search for proposed rules:</strong>
               </p>
               <ul className="list-disc list-inside space-y-2">
-                <li><strong className="text-gray-900 dark:text-white">By keyword</strong> -Use the search bar on Regulations.gov to search for topics you care about, such as &quot;clean water,&quot; &quot;workplace safety,&quot; or &quot;student loans.&quot;</li>
-                <li><strong className="text-gray-900 dark:text-white">By agency</strong> -If you know which agency handles your area of interest, you can filter by agency. For example, the Department of Education for student loan rules, or the EPA for environmental regulations.</li>
-                <li><strong className="text-gray-900 dark:text-white">By document type</strong> -Filter for &quot;Proposed Rules&quot; to see only regulations that are currently open for comment.</li>
-                <li><strong className="text-gray-900 dark:text-white">By comment deadline</strong> -Sort results by closing date to prioritize rules whose comment periods are ending soon.</li>
+                <li><strong className="text-gray-900 dark:text-white">By keyword</strong>: Use the search bar on Regulations.gov to search for topics you care about, such as &quot;clean water,&quot; &quot;workplace safety,&quot; or &quot;student loans.&quot;</li>
+                <li><strong className="text-gray-900 dark:text-white">By agency</strong>: If you know which agency handles your area of interest, you can filter by agency. For example, the Department of Education for student loan rules, or the EPA for environmental regulations.</li>
+                <li><strong className="text-gray-900 dark:text-white">By document type</strong>: Filter for &quot;Proposed Rules&quot; to see only regulations that are currently open for comment.</li>
+                <li><strong className="text-gray-900 dark:text-white">By comment deadline</strong>: Sort results by closing date to prioritize rules whose comment periods are ending soon.</li>
               </ul>
               <p>
                 You can also browse the <a href="https://www.federalregister.gov" target="_blank" rel="noopener noreferrer" className="text-purple-600 dark:text-purple-400 hover:underline">Federal Register</a> directly. The Federal Register publishes every proposed and final rule along with the agency&apos;s detailed explanation. It offers email subscriptions so you can receive notifications when new proposed rules are published in topic areas you follow.
@@ -108,25 +108,25 @@ export default function CommentOnRegulationsGuidePage() {
             </h2>
             <div className="pl-10 text-gray-600 dark:text-gray-300 space-y-3">
               <p>
-                Public comments on regulations are different from letters to Congress. Agencies are required by law to respond to substantive comments, so a well-reasoned comment grounded in evidence or personal experience can genuinely influence the final rule.
+                Public comments on regulations are different from letters to Congress. Agencies are required by law to respond to substantive comments, so a well-reasoned comment grounded in evidence or personal experience can influence the final rule.
               </p>
               <p>
                 <strong className="text-gray-900 dark:text-white">What makes a comment effective:</strong>
               </p>
               <ul className="list-disc list-inside space-y-2">
-                <li><strong className="text-gray-900 dark:text-white">Be specific</strong> -Reference the particular section or provision of the proposed rule you&apos;re commenting on. General statements like &quot;I oppose this rule&quot; without explanation carry less weight than targeted feedback on specific provisions.</li>
-                <li><strong className="text-gray-900 dark:text-white">Explain your reasoning</strong> -Agencies must respond to the substance of comments. If you explain why a provision would help or harm you, your community, or your industry, the agency must address that reasoning in its final rule.</li>
-                <li><strong className="text-gray-900 dark:text-white">Share your personal experience</strong> -If the regulation affects you directly, describe how. A small business owner explaining how a proposed reporting requirement would cost them time and money provides the kind of real-world information agencies need.</li>
-                <li><strong className="text-gray-900 dark:text-white">Provide data or evidence</strong> -If you have access to relevant research, data, or expert analysis, include it or cite it. Agencies are more likely to adjust a rule in response to evidence-based arguments.</li>
-                <li><strong className="text-gray-900 dark:text-white">Suggest alternatives</strong> -If you disagree with a proposed approach, suggest a different way to achieve the same goal. Agencies appreciate constructive solutions.</li>
+                <li><strong className="text-gray-900 dark:text-white">Be specific</strong>: Reference the particular section or provision of the proposed rule you&apos;re commenting on. General statements like &quot;I oppose this rule&quot; without explanation carry less weight than targeted feedback on specific provisions.</li>
+                <li><strong className="text-gray-900 dark:text-white">Explain your reasoning</strong>: Agencies must respond to the substance of comments. If you explain why a provision would help or harm you, your community, or your industry, the agency must address that reasoning in its final rule.</li>
+                <li><strong className="text-gray-900 dark:text-white">Share your personal experience</strong>: If the regulation affects you directly, describe how. A small business owner explaining how a proposed reporting requirement would cost them time and money provides the kind of real-world information agencies need.</li>
+                <li><strong className="text-gray-900 dark:text-white">Provide data or evidence</strong>: If you have access to relevant research, data, or expert analysis, include it or cite it. Agencies are more likely to adjust a rule in response to evidence-based arguments.</li>
+                <li><strong className="text-gray-900 dark:text-white">Suggest alternatives</strong>: If you disagree with a proposed approach, suggest a different way to achieve the same goal. Agencies appreciate constructive solutions.</li>
               </ul>
               <p>
                 <strong className="text-gray-900 dark:text-white">What to avoid:</strong>
               </p>
               <ul className="list-disc list-inside space-y-2">
-                <li>Form letters or identical comments copied from a website -agencies often count these in bulk but do not need to respond to them individually</li>
-                <li>Threats, personal attacks, or profanity -these undermine your credibility and may be disregarded</li>
-                <li>Comments that address topics outside the scope of the proposed rule -agencies are only required to respond to comments relevant to the specific proposal</li>
+                <li>Form letters or identical comments copied from a website. Agencies often count these in bulk but do not need to respond to them individually.</li>
+                <li>Threats, personal attacks, or profanity. These undermine your credibility and may be disregarded.</li>
+                <li>Comments that address topics outside the scope of the proposed rule. Agencies are only required to respond to comments relevant to the specific proposal.</li>
               </ul>
             </div>
           </section>
@@ -143,17 +143,17 @@ export default function CommentOnRegulationsGuidePage() {
             </h2>
             <div className="pl-10 text-gray-600 dark:text-gray-300 space-y-3">
               <p>
-                The easiest way to submit a comment is through <a href="https://www.regulations.gov" target="_blank" rel="noopener noreferrer" className="text-purple-600 dark:text-purple-400 hover:underline">Regulations.gov</a>. Here&apos;s the process:
+                The easiest way to submit a comment is through <a href="https://www.regulations.gov" target="_blank" rel="noopener noreferrer" className="text-purple-600 dark:text-purple-400 hover:underline">Regulations.gov</a>. The steps:
               </p>
               <ul className="list-disc list-inside space-y-2">
-                <li><strong className="text-gray-900 dark:text-white">Find the proposed rule</strong> -Search for it on Regulations.gov using keywords, the docket number, or the agency name.</li>
-                <li><strong className="text-gray-900 dark:text-white">Click &quot;Comment&quot;</strong> -On the rule&apos;s page, you&apos;ll find a button to submit a comment. You can type directly into the text box or upload a document.</li>
-                <li><strong className="text-gray-900 dark:text-white">Identify yourself (optional but recommended)</strong> -You can submit comments anonymously, but including your name, organization, and relevant credentials lends credibility. If you&apos;re commenting as someone directly affected by the rule, say so.</li>
-                <li><strong className="text-gray-900 dark:text-white">Attach supporting documents</strong> -If you have research, data, or other materials that support your comment, you can upload them as attachments.</li>
-                <li><strong className="text-gray-900 dark:text-white">Submit before the deadline</strong> -Comment periods have firm closing dates. Late comments may not be considered. Set a reminder well before the deadline to give yourself time to draft and review your comment.</li>
+                <li><strong className="text-gray-900 dark:text-white">Find the proposed rule</strong>: Search for it on Regulations.gov using keywords, the docket number, or the agency name.</li>
+                <li><strong className="text-gray-900 dark:text-white">Click &quot;Comment&quot;</strong>: On the rule&apos;s page, you&apos;ll find a button to submit a comment. You can type directly into the text box or upload a document.</li>
+                <li><strong className="text-gray-900 dark:text-white">Identify yourself (optional but recommended)</strong>: You can submit comments anonymously, but including your name, organization, and relevant credentials lends credibility. If you&apos;re commenting as someone directly affected by the rule, say so.</li>
+                <li><strong className="text-gray-900 dark:text-white">Attach supporting documents</strong>: If you have research, data, or other materials that support your comment, you can upload them as attachments.</li>
+                <li><strong className="text-gray-900 dark:text-white">Submit before the deadline</strong>: Comment periods have firm closing dates. Late comments may not be considered. Set a reminder well before the deadline to give yourself time to draft and review your comment.</li>
               </ul>
               <p>
-                <strong className="text-gray-900 dark:text-white">Other ways to submit:</strong> Most proposed rules also include a mailing address for paper comments and sometimes a fax number. These methods are valid but slower -if you mail a comment, allow extra time for delivery before the deadline.
+                <strong className="text-gray-900 dark:text-white">Other ways to submit:</strong> Most proposed rules also include a mailing address for paper comments and sometimes a fax number. These methods are valid but slower. If you mail a comment, allow extra time for delivery before the deadline.
               </p>
               <p>
                 <strong className="text-gray-900 dark:text-white">Be aware:</strong> Comments submitted to Regulations.gov are part of the public record. Your comment, including your name if you provide it, will generally be visible to anyone who looks at the docket. Do not include personal information you wouldn&apos;t want made public, such as your Social Security number or financial account details.
@@ -179,12 +179,12 @@ export default function CommentOnRegulationsGuidePage() {
                 <strong className="text-gray-900 dark:text-white">The agency&apos;s obligations:</strong>
               </p>
               <ul className="list-disc list-inside space-y-2">
-                <li><strong className="text-gray-900 dark:text-white">Read and consider all comments</strong> -Agencies are legally required to consider the substantive issues raised in public comments. This doesn&apos;t mean they have to agree with you, but they can&apos;t ignore relevant arguments.</li>
-                <li><strong className="text-gray-900 dark:text-white">Respond to significant comments</strong> -When the agency publishes the final rule, it must include a preamble that summarizes the comments received and explains how the agency responded. If commenters raised a valid concern, the agency must explain why it did or did not change the rule in response.</li>
-                <li><strong className="text-gray-900 dark:text-white">Publish the final rule</strong> -The final rule is published in the Federal Register. It may be identical to the proposed rule, substantially revised, or withdrawn entirely based on public input and other factors.</li>
+                <li><strong className="text-gray-900 dark:text-white">Read and consider all comments</strong>: Agencies are legally required to consider the substantive issues raised in public comments. This doesn&apos;t mean they have to agree with you, but they can&apos;t ignore relevant arguments.</li>
+                <li><strong className="text-gray-900 dark:text-white">Respond to significant comments</strong>: When the agency publishes the final rule, it must include a preamble that summarizes the comments received and explains how the agency responded. If commenters raised a valid concern, the agency must explain why it did or did not change the rule in response.</li>
+                <li><strong className="text-gray-900 dark:text-white">Publish the final rule</strong>: The final rule is published in the Federal Register. It may be identical to the proposed rule, substantially revised, or withdrawn entirely based on public input and other factors.</li>
               </ul>
               <p>
-                <strong className="text-gray-900 dark:text-white">Your comment can make a real difference.</strong> Agencies regularly modify proposed rules based on public comments. Comments that identify unintended consequences, provide relevant data, or offer practical alternatives are particularly influential. Courts have even struck down final rules when agencies failed to adequately respond to substantive public comments -your input is part of the legal foundation of the regulatory process.
+                <strong className="text-gray-900 dark:text-white">Agencies regularly modify proposed rules based on public comments.</strong> Comments that identify unintended consequences, provide relevant data, or offer practical alternatives are particularly influential. Courts have even struck down final rules when agencies failed to adequately respond to substantive public comments.
               </p>
               <p>
                 You can track the status of a rule by checking back on its docket page on <a href="https://www.regulations.gov" target="_blank" rel="noopener noreferrer" className="text-purple-600 dark:text-purple-400 hover:underline">Regulations.gov</a>, where the agency will post the final rule once it is published.
@@ -218,7 +218,7 @@ export default function CommentOnRegulationsGuidePage() {
         {/* CTA Section */}
         <div className="mt-10 bg-purple-50 dark:bg-purple-900/20 rounded-2xl p-8 text-center">
           <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-3">
-            Want to go beyond regulations?
+            Write to your elected officials
           </h2>
           <p className="text-gray-600 dark:text-gray-300 mb-6">
             Reach out directly to your elected representatives about the laws and policies that matter to you.

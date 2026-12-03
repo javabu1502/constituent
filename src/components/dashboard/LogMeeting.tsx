@@ -125,7 +125,7 @@ export function LogMeeting({
                 <div key={b.slug} className="flex items-center gap-2">
                   <label className="flex items-center gap-2 text-sm text-gray-900 dark:text-white cursor-pointer select-none min-w-0 flex-1">
                     <input type="checkbox" checked={selected.has(b.slug)} onChange={() => toggle(b.slug)} />
-                    <span className="truncate">{b.billRef ? `${b.billRef} — ` : ''}{b.headline}</span>
+                    <span className="truncate">{b.billRef ? `${b.billRef}: ` : ''}{b.headline}</span>
                   </label>
                   {selected.has(b.slug) && (
                     <select

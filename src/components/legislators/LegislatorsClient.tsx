@@ -279,7 +279,7 @@ function LegislatorActivity({ personId, state, chamber, name }: { personId: stri
             : (
               <div className="bg-gray-50 dark:bg-gray-800/50 rounded-lg p-4 border border-rule dark:border-gray-700">
                 <p className="text-sm text-gray-600 dark:text-gray-400">
-                  Vote data is not currently available for {US_STATES.find(s => s.code === state)?.name ?? state} state legislators. Not all state legislatures publish roll call vote data through Open States.
+                  Vote data is not available for {US_STATES.find(s => s.code === state)?.name ?? state} state legislators. Not every legislature publishes its roll call votes.
                 </p>
               </div>
             )
@@ -698,7 +698,7 @@ function LegislatorsContent() {
           {!loading && !error && selectedState && legislators.length === 0 && (
             <div className="bg-surface dark:bg-gray-800 rounded-xl border border-rule dark:border-gray-700 p-8 text-center">
               <p className="text-gray-500 dark:text-gray-400">
-                No legislator data available for {stateName}. Run <code className="bg-gray-100 dark:bg-gray-700 px-1 rounded text-xs">npm run refresh-states</code> to download state legislator data.
+                We could not load legislators for {stateName} right now. Please try again later.
               </p>
             </div>
           )}

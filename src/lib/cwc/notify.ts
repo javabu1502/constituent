@@ -150,7 +150,7 @@ export async function notifyAdminAlert(subject: string, html: string): Promise<v
 export function constituentEmailCopy(ref: DeliveryRef, outcome: ConstituentOutcome): { subject: string; html: string } {
   const official = escapeHtml(ref.officialName?.trim() || 'your official');
   const site = siteUrl();
-  const footer = `<p>My Democracy sends messages through the official congressional delivery systems. Reply to this email if you have a question.</p>`;
+  const footer = `<p>Reply to this email if you have a question.</p>`;
   switch (outcome) {
     case 'held': {
       // A message held because Congress does not decide the matter is not
@@ -171,7 +171,7 @@ ${footer}`,
         return {
           subject: `Your message to ${official} is under review`,
           html: `${opening}
-<p>This looks like a matter for your local government, such as a city council, village board or county commission. We do not yet help you contact local officials. You can find yours through USAGov at <a href="https://www.usa.gov/local-governments">usa.gov/local-governments</a>.</p>
+<p>This looks like a matter for your local government, such as a city council, village board or county commission. If your local officials are listed at <a href="${site}/contact">${site}/contact</a>, you can write to them there and send the message from your own email. You can also find your local government at <a href="https://www.usa.gov/local-governments">usa.gov/local-governments</a>.</p>
 ${footer}`,
         };
       }
@@ -186,7 +186,7 @@ ${footer}`,
     case 'refused':
       return {
         subject: `Your message to ${official} was not delivered`,
-        html: `<p>The congressional delivery system could not match your street address to ${official}'s office, so the message was not delivered.</p>
+        html: `<p>We could not confirm that your street address is in the area ${official} represents, so the message was not delivered.</p>
 <p>Please check the street address, including the house number, and send the message again at <a href="${site}/contact">${site}/contact</a>.</p>
 ${footer}`,
       };
@@ -194,20 +194,20 @@ ${footer}`,
       return ref.channel === 'webform'
         ? {
             subject: `Your message to ${official} was not delivered`,
-            html: `<p>We could not file your message in ${official}'s contact form.</p>
+            html: `<p>We could not deliver your message to ${official}'s office.</p>
 <p>Please send it yourself${ref.formUrl ? ` at <a href="${escapeHtml(ref.formUrl)}">${escapeHtml(ref.formUrl)}</a>` : ''}, or open <a href="${site}/contact">${site}/contact</a> and choose the email option.</p>
 ${footer}`,
           }
         : {
             subject: `Your message to ${official} was not delivered`,
-            html: `<p>We could not hand your message to the congressional delivery system for ${official}.</p>
+            html: `<p>We could not deliver your message to ${official}'s office.</p>
 <p>Please open <a href="${site}/contact">${site}/contact</a>, pick ${official}, and choose the email option to send it from your own email app.</p>
 ${footer}`,
           };
     case 'delivered':
       return {
         subject: `Your message to ${official} was delivered`,
-        html: `<p>${official}'s office received your message${ref.channel === 'cwc' ? ' through the Communicating with Congress system' : ' through the office contact form'}.</p>
+        html: `<p>${official}'s office received your message.</p>
 <p>Offices read this mail and may reply to the email address you gave.</p>
 ${footer}`,
       };

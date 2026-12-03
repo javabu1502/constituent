@@ -3,7 +3,7 @@ import { ContactFlow } from '@/components/contact/ContactFlow';
 
 export const metadata = {
   title: 'Write to Your Elected Officials | My Democracy',
-  description: 'Find the people who represent you in government and send them a message. AI helps you write it.',
+  description: 'Find the people who represent you in government and send them a message in your own words.',
   alternates: {
     canonical: 'https://www.mydemocracy.app/contact',
   },

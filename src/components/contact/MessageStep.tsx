@@ -208,7 +208,7 @@ export function MessageStep({ state, dispatch, onBack }: MessageStepProps) {
 
       // SSE stream consumption
       const reader = response.body?.getReader();
-      if (!reader) throw new Error('No response stream');
+      if (!reader) throw new Error('Something went wrong. Please try again.');
 
       const decoder = new TextDecoder();
       let buffer = '';
@@ -312,7 +312,7 @@ export function MessageStep({ state, dispatch, onBack }: MessageStepProps) {
       }
 
       const reader = response.body?.getReader();
-      if (!reader) throw new Error('No response stream');
+      if (!reader) throw new Error('Something went wrong. Please try again.');
 
       const decoder = new TextDecoder();
       let buffer = '';
@@ -404,7 +404,7 @@ export function MessageStep({ state, dispatch, onBack }: MessageStepProps) {
       }
 
       const reader = response.body?.getReader();
-      if (!reader) throw new Error('No response stream');
+      if (!reader) throw new Error('Something went wrong. Please try again.');
 
       const decoder = new TextDecoder();
       let buffer = '';
@@ -711,7 +711,7 @@ export function MessageStep({ state, dispatch, onBack }: MessageStepProps) {
         <div role="alert" className="mb-4 p-3 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700 rounded-xl">
           <p className="text-sm text-amber-800 dark:text-amber-300">{CWC_COPY.unresolvedAddress}</p>
           <p className="text-xs text-amber-700 dark:text-amber-400 mt-1">
-            Until the address checks out, federal messages open in your email app instead of going through the congressional delivery system.
+            Until the address checks out, federal messages open in your email app for you to send.
           </p>
           <button
             type="button"
@@ -745,9 +745,8 @@ export function MessageStep({ state, dispatch, onBack }: MessageStepProps) {
       {selectedReps.length > 0 && (
         <div className="mb-4 p-3 bg-gray-50 dark:bg-gray-700/40 border border-gray-200 dark:border-gray-600 rounded-xl">
           <p className="text-xs text-gray-600 dark:text-gray-300 mb-2">
-            Your address decides who represents you. Your issue decides which of them can act on it. Congressional
-            offices accept messages only from their own constituents, and a message sent to the wrong level of
-            government goes nowhere. This one goes to {selectedReps.length === 1 ? 'the official' : `the ${selectedReps.length} officials`} who can act:
+            Congressional offices accept messages only from their own constituents, and each level of government
+            handles different issues. This message goes to {selectedReps.length === 1 ? 'the official' : `the ${selectedReps.length} officials`} who can act on yours:
           </p>
           {state.coreFrame?.jurisdictionReason && (
             <p className="text-xs text-purple-700 dark:text-purple-300 mb-2">{state.coreFrame.jurisdictionReason}</p>
@@ -785,7 +784,7 @@ export function MessageStep({ state, dispatch, onBack }: MessageStepProps) {
             ))}
           </ul>
           <p className="text-xs text-amber-700 dark:text-amber-400 mt-2">
-            These are suggestions, not rules. Edit the message below, or continue as is.
+            These are suggestions. Edit the message below, or continue as is.
           </p>
         </div>
       )}
@@ -793,7 +792,7 @@ export function MessageStep({ state, dispatch, onBack }: MessageStepProps) {
       {usedFallback && (
         <div className="mb-4 p-3 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700 rounded-xl">
           <p className="text-sm text-amber-800 dark:text-amber-300 font-medium">
-            Our AI writer isn&apos;t available right now, so we&apos;ve started each {contactMethod === 'phone' ? 'script' : 'message'} for you.
+            We could not draft your {contactMethod === 'phone' ? 'script' : 'message'} just now, so we started each one from your own words.
           </p>
           <p className="text-xs text-amber-700 dark:text-amber-400 mt-1">
             Please make it your own before sending. Personal words carry the most weight with officials.
@@ -890,7 +889,7 @@ export function MessageStep({ state, dispatch, onBack }: MessageStepProps) {
           {/* How this one is delivered */}
           {cwcDeliverable(currentRep) ? (
             <p className="mt-2 text-xs text-purple-700 dark:text-purple-300">
-              Goes to this office through Communicating with Congress, the delivery system run by the House and Senate. Your name and address travel in separate fields, so no signature is needed in the text.
+              Goes straight to this office from this site. Your name and address are sent with it, so the text needs no signature.
             </p>
           ) : contactMethod === 'email' && currentRep.stafferFirstName ? (
             <p className="mt-2 text-xs text-purple-700 dark:text-purple-300">
@@ -939,7 +938,7 @@ export function MessageStep({ state, dispatch, onBack }: MessageStepProps) {
               {/* Feedback */}
               <div className="flex items-center gap-1">
                 {currentRep && feedback[currentRep.name] ? (
-                  <span className="text-xs text-gray-500 dark:text-gray-400">Thanks!</span>
+                  <span className="text-xs text-gray-500 dark:text-gray-400">Thanks</span>
                 ) : currentRep ? (
                   <>
                     <span className="text-xs text-gray-500 dark:text-gray-400 mr-1">Helpful?</span>
@@ -1030,7 +1029,7 @@ export function MessageStep({ state, dispatch, onBack }: MessageStepProps) {
                   </button>
                 </div>
                 <p className="text-xs text-purple-500 dark:text-purple-400 mt-1.5">
-                  Tell the AI what to fix. It updates the message without starting over.
+                  Say what to fix. The message is updated without starting over.
                 </p>
               </div>
             )}

@@ -33,7 +33,7 @@ export default function WhatDoesCongressmanDoPage() {
 
         <div className="prose prose-gray dark:prose-invert max-w-none">
           <p className="text-lg text-gray-600 dark:text-gray-300 mb-8">
-            Members of Congress wear many hats — from writing laws to helping constituents navigate federal agencies. Understanding what your official does helps you know when and how to engage with them effectively.
+            Members of Congress write and vote on laws, serve on committees, oversee the executive branch, and help constituents with federal agencies. Knowing what your official does tells you when and how to contact them.
           </p>
 
           {/* Legislating */}
@@ -132,7 +132,7 @@ export default function WhatDoesCongressmanDoPage() {
                 When Congress is not in session, members return to their districts and states. During these &quot;district work periods,&quot; they hold town halls, meet with local organizations, visit businesses and schools, and attend community events. This is often the best time to meet your official in person.
               </p>
               <p>
-                You can find out when your official is home by checking their official website or social media. See our guide to <Link href="/guides/how-to-attend-a-town-hall" className="text-purple-600 dark:text-purple-400 hover:underline">attending a town hall</Link> for tips on making the most of face-to-face interactions.
+                You can find out when your official is home by checking their official website or social media. See our guide to <Link href="/guides/how-to-attend-a-town-hall" className="text-purple-600 dark:text-purple-400 hover:underline">attending a town hall</Link> for tips on meeting them in person.
               </p>
             </div>
           </section>

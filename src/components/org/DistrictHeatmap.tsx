@@ -145,7 +145,7 @@ export function DistrictHeatmap({
               onClick={() => onSelect?.(isSelected ? null : p.district)}
               className="cursor-pointer transition-[stroke-width]"
             >
-              <title>{`${chamberLabel} District ${p.district}: ${n} supporter${n === 1 ? '' : 's'}${c?.legislatorName ? ` — ${c.legislatorName}` : ''}`}</title>
+              <title>{`${chamberLabel} District ${p.district}: ${n} supporter${n === 1 ? '' : 's'}${c?.legislatorName ? ` · ${c.legislatorName}` : ''}`}</title>
             </path>
           );
         })}

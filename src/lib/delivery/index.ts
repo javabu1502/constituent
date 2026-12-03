@@ -103,7 +103,7 @@ export function determineDeliveryMethod(
     // Federal only: state/local officials' published emails usually reach
     // the official directly, so no explanation is needed there.
     const stafferNote = official.stafferFirstName && official.level === 'federal'
-      ? `Why ${official.stafferFirstName}? Members of Congress don't publish direct email addresses — their staff receive constituent messages, log each one, and report the tallies to the member. Emailing ${official.stafferFirstName} is how your message gets counted.`
+      ? `Members of Congress don't publish direct email addresses. Their staff receive constituent messages, log each one, and report the tallies to the member. Your message goes to ${official.stafferFirstName} so it is counted.`
       : null;
     return {
       method: 'staffer_email',

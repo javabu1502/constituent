@@ -297,7 +297,7 @@ function findLegislator(name: string, state: string) {
   const st = state.trim().toUpperCase();
   if (st.length === 2) {
     const senators = findSenators(st).map((s) => ({ id: s.id, name: s.name, title: s.title, party: s.party, state: st }));
-    return { state: st, senators, note: 'Use find_legislator with a name for a specific House member.' };
+    return { state: st, senators, note: 'Search by name for a specific House member.' };
   }
   const q = name.trim().toLowerCase();
   if (!q) return { error: 'Give a name or a two-letter state code.' };

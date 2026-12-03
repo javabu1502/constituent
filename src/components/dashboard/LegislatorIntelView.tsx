@@ -111,7 +111,7 @@ export async function LegislatorIntelView({
         if (c.members.includes(id)) {
           const role = c.roles?.[id];
           committees.push(
-            `${c.name} (${c.chamber === 'lower' ? 'Assembly' : c.chamber === 'upper' ? 'Senate' : 'Joint'})${role ? ` — ${role.replace(/\b\w/g, (ch) => ch.toUpperCase())}` : ''}`
+            `${c.name} (${c.chamber === 'lower' ? 'Assembly' : c.chamber === 'upper' ? 'Senate' : 'Joint'})${role ? `, ${role.replace(/\b\w/g, (ch) => ch.toUpperCase())}` : ''}`
           );
         }
       }
@@ -213,8 +213,7 @@ export async function LegislatorIntelView({
         <h2 className="text-base font-semibold text-gray-900 dark:text-white mb-1">Constituent pressure</h2>
         <p className="text-xs text-gray-500 dark:text-gray-400 mb-3">
           {msgs.length.toLocaleString()} message{msgs.length !== 1 ? 's' : ''} from constituents across your campaigns
-          {thankCount > 0 ? ` (${thankCount} thank-you${thankCount !== 1 ? 's' : ''})` : ''}. Your &ldquo;mention it in the
-          meeting&rdquo; number.
+          {thankCount > 0 ? ` (${thankCount} thank-you${thankCount !== 1 ? 's' : ''})` : ''}. Cite this number in meetings.
         </p>
         {msgs.length > 0 && (
           <ul className="space-y-1 max-h-56 overflow-y-auto">

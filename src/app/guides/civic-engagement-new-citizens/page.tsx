@@ -36,7 +36,7 @@ export default function CivicEngagementNewCitizensGuidePage() {
 
         <div className="prose prose-gray dark:prose-invert max-w-none">
           <p className="text-lg text-gray-600 dark:text-gray-300 mb-8">
-            Congratulations on becoming a United States citizen. Naturalization gives you the full rights and responsibilities of citizenship, including the right to vote, serve on a jury, and run for many elected offices. This guide walks you through the key ways you can participate in American civic life and the resources available to help you get started.
+            Congratulations on becoming a United States citizen. Naturalization gives you the full rights and responsibilities of citizenship, including the right to vote, serve on a jury, and run for many elected offices.
           </p>
 
           {/* Your Rights as a New Citizen */}
@@ -57,11 +57,11 @@ export default function CivicEngagementNewCitizensGuidePage() {
                 <strong className="text-gray-900 dark:text-white">Key rights you now hold:</strong>
               </p>
               <ul className="list-disc list-inside space-y-2">
-                <li><strong className="text-gray-900 dark:text-white">The right to vote</strong> -You can vote in federal, state, and local elections. This is one of the most fundamental ways to shape the government that represents you.</li>
-                <li><strong className="text-gray-900 dark:text-white">The right to run for elected office</strong> -Naturalized citizens are eligible to run for most elected positions, including U.S. Senate, U.S. House of Representatives, governor, mayor, school board, and many more.</li>
-                <li><strong className="text-gray-900 dark:text-white">The right to a U.S. passport</strong> -You can apply for a U.S. passport and receive full consular protection when traveling abroad.</li>
-                <li><strong className="text-gray-900 dark:text-white">The right to petition the government</strong> -You can contact your elected officials, attend public hearings, and advocate for policy changes.</li>
-                <li><strong className="text-gray-900 dark:text-white">Protection from deportation</strong> -As a citizen, you cannot be deported. Your citizenship is permanent unless you voluntarily renounce it or it is revoked through a federal court proceeding in rare cases involving fraud during the naturalization process.</li>
+                <li><strong className="text-gray-900 dark:text-white">The right to vote</strong>: You can vote in federal, state, and local elections.</li>
+                <li><strong className="text-gray-900 dark:text-white">The right to run for elected office</strong>: Naturalized citizens are eligible to run for most elected positions, including U.S. Senate, U.S. House of Representatives, governor, mayor, and school board.</li>
+                <li><strong className="text-gray-900 dark:text-white">The right to a U.S. passport</strong>: You can apply for a U.S. passport and receive full consular protection when traveling abroad.</li>
+                <li><strong className="text-gray-900 dark:text-white">The right to petition the government</strong>: You can contact your elected officials, attend public hearings, and advocate for policy changes.</li>
+                <li><strong className="text-gray-900 dark:text-white">Protection from deportation</strong>: As a citizen, you cannot be deported. Your citizenship is permanent unless you voluntarily renounce it or it is revoked through a federal court proceeding in rare cases involving fraud during the naturalization process.</li>
               </ul>
               <p>
                 <strong className="text-gray-900 dark:text-white">Key responsibilities:</strong>
@@ -96,9 +96,9 @@ export default function CivicEngagementNewCitizensGuidePage() {
                 <strong className="text-gray-900 dark:text-white">How to register:</strong>
               </p>
               <ul className="list-disc list-inside space-y-2">
-                <li><strong className="text-gray-900 dark:text-white">Online</strong> -Many states allow online voter registration. Visit <a href="https://vote.gov" target="_blank" rel="noopener noreferrer" className="text-purple-600 dark:text-purple-400 hover:underline">vote.gov</a> to find your state&apos;s registration system and check whether online registration is available where you live.</li>
-                <li><strong className="text-gray-900 dark:text-white">By mail</strong> -You can download and print a National Voter Registration Form from <a href="https://vote.gov" target="_blank" rel="noopener noreferrer" className="text-purple-600 dark:text-purple-400 hover:underline">vote.gov</a>, fill it out, and mail it to your state election office.</li>
-                <li><strong className="text-gray-900 dark:text-white">In person</strong> -You can register at your local election office, many DMV offices, and other government agencies. Some states also allow same-day registration at polling places.</li>
+                <li><strong className="text-gray-900 dark:text-white">Online</strong>: Many states allow online voter registration. Visit <a href="https://vote.gov" target="_blank" rel="noopener noreferrer" className="text-purple-600 dark:text-purple-400 hover:underline">vote.gov</a> to find your state&apos;s registration system and check whether online registration is available where you live.</li>
+                <li><strong className="text-gray-900 dark:text-white">By mail</strong>: You can download and print a National Voter Registration Form from <a href="https://vote.gov" target="_blank" rel="noopener noreferrer" className="text-purple-600 dark:text-purple-400 hover:underline">vote.gov</a>, fill it out, and mail it to your state election office.</li>
+                <li><strong className="text-gray-900 dark:text-white">In person</strong>: You can register at your local election office, many DMV offices, and other government agencies. Some states also allow same-day registration at polling places.</li>
               </ul>
               <p>
                 <strong className="text-gray-900 dark:text-white">What you&apos;ll need:</strong> Your naturalization certificate number or Certificate of Citizenship number, your current address, and a state-issued ID or the last four digits of your Social Security number. Requirements vary by state.
@@ -129,13 +129,13 @@ export default function CivicEngagementNewCitizensGuidePage() {
               <ul className="list-disc list-inside space-y-2">
                 <li>Courts draw potential jurors from lists of registered voters, licensed drivers, and other public records. Once you register to vote or obtain a state ID, you may be called.</li>
                 <li>If summoned, you&apos;ll report to the courthouse on a specified date. Most jury service involves a brief screening process called voir dire, where attorneys for both sides ask questions to select jurors.</li>
-                <li>Many people who are summoned are not ultimately selected to serve on a trial. You may be dismissed after the screening process.</li>
+                <li>Many people who are summoned are not selected to serve on a trial. You may be dismissed after the screening process.</li>
               </ul>
               <p>
-                <strong className="text-gray-900 dark:text-white">What to expect:</strong> Jury service can last from one day to several weeks, depending on the case. Federal law and most state laws require employers to allow time off for jury duty, though compensation policies vary. If serving would create a genuine hardship, you can request a postponement or exemption from the court.
+                <strong className="text-gray-900 dark:text-white">What to expect:</strong> Jury service can last from one day to several weeks, depending on the case. Federal law and most state laws require employers to allow time off for jury duty, though compensation policies vary. If serving would create a hardship, you can request a postponement or exemption from the court.
               </p>
               <p>
-                <strong className="text-gray-900 dark:text-white">Why it matters:</strong> The right to a trial by a jury of one&apos;s peers is a cornerstone of the American legal system. Serving on a jury gives you a direct role in ensuring justice is applied fairly in your community.
+                <strong className="text-gray-900 dark:text-white">Why it matters:</strong> The right to a trial by a jury of one&apos;s peers is a basic part of the American legal system. Serving on a jury gives you a direct role in how justice is applied in your community.
               </p>
             </div>
           </section>
@@ -152,17 +152,17 @@ export default function CivicEngagementNewCitizensGuidePage() {
             </h2>
             <div className="pl-10 text-gray-600 dark:text-gray-300 space-y-3">
               <p>
-                Civic engagement goes well beyond voting. You can participate at the local, state, and federal levels, and local participation often counts most because fewer people show up.
+                Voting is one way to participate. You can also take part at the local, state, and federal levels, and local participation often counts most because fewer people show up.
               </p>
               <p>
                 <strong className="text-gray-900 dark:text-white">Ways to get involved:</strong>
               </p>
               <ul className="list-disc list-inside space-y-2">
-                <li><strong className="text-gray-900 dark:text-white">Contact your elected officials</strong> -You have representatives at the federal, state, and local levels. They work for you, and their offices are set up to hear from constituents. Use <Link href="/guides/who-are-my-representatives" className="text-purple-600 dark:text-purple-400 hover:underline">our guide</Link> to find out who represents you.</li>
-                <li><strong className="text-gray-900 dark:text-white">Attend public meetings</strong> -City council meetings, school board meetings, and town halls are open to the public. Attending gives you insight into how local decisions are made and a chance to speak during public comment periods.</li>
-                <li><strong className="text-gray-900 dark:text-white">Join local boards and commissions</strong> -Many municipalities have volunteer boards that advise on planning, parks, libraries, public safety, and other issues. These positions are open to residents and are a great way to contribute your skills and perspective.</li>
-                <li><strong className="text-gray-900 dark:text-white">Volunteer for campaigns or causes</strong> -Political campaigns, voter registration drives, and community organizations always need volunteers. This is a way to meet neighbors and contribute to causes you care about.</li>
-                <li><strong className="text-gray-900 dark:text-white">Run for office</strong> -Naturalized citizens are eligible for nearly all elected offices. Many local positions -school board, city council, county commission -are part-time roles that don&apos;t require previous political experience. See our <Link href="/guides/how-to-get-involved-in-local-politics" className="text-purple-600 dark:text-purple-400 hover:underline">guide to local politics</Link> for more information.</li>
+                <li><strong className="text-gray-900 dark:text-white">Contact your elected officials</strong>: You have representatives at the federal, state, and local levels. They work for you, and their offices are set up to hear from constituents. Use <Link href="/guides/who-are-my-representatives" className="text-purple-600 dark:text-purple-400 hover:underline">our guide</Link> to find out who represents you.</li>
+                <li><strong className="text-gray-900 dark:text-white">Attend public meetings</strong>: City council meetings, school board meetings, and town halls are open to the public. Attending gives you insight into how local decisions are made and a chance to speak during public comment periods.</li>
+                <li><strong className="text-gray-900 dark:text-white">Join local boards and commissions</strong>: Many municipalities have volunteer boards that advise on planning, parks, libraries, public safety, and other issues. These positions are open to residents and are a way to contribute your skills and perspective.</li>
+                <li><strong className="text-gray-900 dark:text-white">Volunteer for campaigns or causes</strong>: Political campaigns, voter registration drives, and community organizations always need volunteers. This is a way to meet neighbors and contribute to causes you care about.</li>
+                <li><strong className="text-gray-900 dark:text-white">Run for office</strong>: Naturalized citizens are eligible for nearly all elected offices. Many local positions, such as school board, city council, and county commission, are part-time roles that don&apos;t require previous political experience. See our <Link href="/guides/how-to-get-involved-in-local-politics" className="text-purple-600 dark:text-purple-400 hover:underline">guide to local politics</Link> for more information.</li>
               </ul>
             </div>
           </section>
@@ -182,9 +182,9 @@ export default function CivicEngagementNewCitizensGuidePage() {
                 <strong className="text-gray-900 dark:text-white">Official government resources:</strong>
               </p>
               <ul className="list-disc list-inside space-y-2">
-                <li><a href="https://www.uscis.gov" target="_blank" rel="noopener noreferrer" className="text-purple-600 dark:text-purple-400 hover:underline">USCIS (uscis.gov)</a> -U.S. Citizenship and Immigration Services provides information on citizenship rights and responsibilities, replacement naturalization certificates, and applying for U.S. passports after naturalization.</li>
-                <li><a href="https://vote.gov" target="_blank" rel="noopener noreferrer" className="text-purple-600 dark:text-purple-400 hover:underline">vote.gov</a> -The federal government&apos;s voter registration portal. Provides links to each state&apos;s registration system and information about registration deadlines and requirements.</li>
-                <li><a href="https://www.usa.gov" target="_blank" rel="noopener noreferrer" className="text-purple-600 dark:text-purple-400 hover:underline">USA.gov</a> -A general portal for federal government services and information, including guides on government structure, finding elected officials, and understanding federal agencies.</li>
+                <li><a href="https://www.uscis.gov" target="_blank" rel="noopener noreferrer" className="text-purple-600 dark:text-purple-400 hover:underline">USCIS (uscis.gov)</a>: U.S. Citizenship and Immigration Services provides information on citizenship rights and responsibilities, replacement naturalization certificates, and applying for U.S. passports after naturalization.</li>
+                <li><a href="https://vote.gov" target="_blank" rel="noopener noreferrer" className="text-purple-600 dark:text-purple-400 hover:underline">vote.gov</a>: The federal government&apos;s voter registration portal. Provides links to each state&apos;s registration system and information about registration deadlines and requirements.</li>
+                <li><a href="https://www.usa.gov" target="_blank" rel="noopener noreferrer" className="text-purple-600 dark:text-purple-400 hover:underline">USA.gov</a>: A general portal for federal government services and information, including guides on government structure, finding elected officials, and understanding federal agencies.</li>
               </ul>
               <p>
                 <strong className="text-gray-900 dark:text-white">Tips for getting started:</strong>
@@ -192,7 +192,7 @@ export default function CivicEngagementNewCitizensGuidePage() {
               <ul className="list-disc list-inside space-y-2">
                 <li>Keep your naturalization certificate in a safe place. You may need it for voter registration, passport applications, and other processes.</li>
                 <li>Register to vote as soon as possible, even if there isn&apos;t an election coming up soon. Being registered means you&apos;ll be ready when the time comes.</li>
-                <li>Learn who your officials are at every level -federal, state, and local. You can use <Link href="/guides/who-are-my-representatives" className="text-purple-600 dark:text-purple-400 hover:underline">My Democracy&apos;s tools</Link> to find them by your address.</li>
+                <li>Learn who your officials are at the federal, state, and local levels. You can use <Link href="/guides/who-are-my-representatives" className="text-purple-600 dark:text-purple-400 hover:underline">My Democracy&apos;s tools</Link> to find them by your address.</li>
                 <li>Don&apos;t feel pressured to have opinions on every issue immediately. Take time to learn about the issues that affect your community and form your own views.</li>
               </ul>
             </div>
@@ -224,10 +224,10 @@ export default function CivicEngagementNewCitizensGuidePage() {
         {/* CTA Section */}
         <div className="mt-10 bg-purple-50 dark:bg-purple-900/20 rounded-2xl p-8 text-center">
           <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-3">
-            Ready for your first message?
+            Write your first message
           </h2>
           <p className="text-gray-600 dark:text-gray-300 mb-6">
-            Find your officials and start engaging with the people who represent you in government.
+            Find your officials and write to the people who represent you.
           </p>
           <Link
             href="/contact"

@@ -108,13 +108,12 @@ export function SupporterEmailPreview({
                         <li>{data.audience.suppressed} skipped, having unsubscribed from campaign updates.</li>
                       )}
                       {data.audience.testData > 0 && (
-                        <li>{data.audience.testData} skipped as test or demo addresses.</li>
+                        <li>{data.audience.testData} skipped as test addresses.</li>
                       )}
                     </ul>
                     <p className="mt-3 text-xs text-gray-500 dark:text-gray-400 leading-relaxed">
-                      Sent through Resend from a My Democracy address, so a reply reaches us rather than you. Each one
-                      carries its own one-click unsubscribe, which records a suppression and applies to every later
-                      update from any of your campaigns.
+                      Sent from a My Democracy address, so replies come to us. Each email has a one-click unsubscribe
+                      that covers updates from all of your campaigns.
                     </p>
                   </div>
                 </>

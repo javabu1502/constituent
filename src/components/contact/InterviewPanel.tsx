@@ -153,7 +153,7 @@ export function InterviewPanel({
 
       {result && (
         <div className="p-4 bg-purple-50 dark:bg-purple-900/20 border border-purple-200 dark:border-purple-700 rounded-xl space-y-2">
-          <p className="text-sm font-semibold text-gray-900 dark:text-white">Here is what your message will say</p>
+          <p className="text-sm font-semibold text-gray-900 dark:text-white">Your message will say</p>
           <p className="text-sm text-gray-700 dark:text-gray-300"><span className="font-medium">The issue:</span> {result.issue}</p>
           <p className="text-sm text-gray-700 dark:text-gray-300"><span className="font-medium">What you want:</span> {result.ask}</p>
           {result.personalWhy && (
@@ -162,7 +162,7 @@ export function InterviewPanel({
           <p className="text-sm text-gray-700 dark:text-gray-300"><span className="font-medium">Who gets it:</span> {recipientLabel(result)}</p>
           {identityFields && (
             <div className="pt-3 mt-1 border-t border-purple-200 dark:border-purple-700">
-              <p className="text-sm font-semibold text-gray-900 dark:text-white mb-3">Last thing: who the message is from</p>
+              <p className="text-sm font-semibold text-gray-900 dark:text-white mb-3">Who the message is from</p>
               {identityFields}
             </div>
           )}

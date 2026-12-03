@@ -20,7 +20,7 @@ export default function RegisterToVotePage() {
       <FaqJsonLd items={[
         { question: 'Can I register to vote if I\'m homeless?', answer: 'Yes. Every state allows homeless individuals to register. You can use a shelter address, a street corner description, or a general delivery address at a post office.' },
         { question: 'Can I register to vote if I have a felony conviction?', answer: 'It depends on your state, and rules vary widely. Some states restore voting rights automatically upon release from prison or while on parole or probation; others require completing your full sentence first. Maine, Vermont, and DC allow voting from prison. Check your state\'s specific rules at the ACLU.' },
-        { question: 'I\'m a college student - where should I register to vote?', answer: 'You can register at either your home address or your college address, but only one. Consider which races are more competitive or meaningful to you.' },
+        { question: 'I\'m a college student. Where should I register to vote?', answer: 'You can register at either your home address or your college address, but only one. Consider which races are more competitive or meaningful to you.' },
       ]} />
       <div className="max-w-3xl mx-auto">
         <div className="mb-6">
@@ -41,7 +41,7 @@ export default function RegisterToVotePage() {
 
         <div className="prose prose-gray dark:prose-invert max-w-none">
           <p className="text-lg text-gray-600 dark:text-gray-300 mb-8">
-            Voter registration is the first step to making your voice heard. Most states make it easy to register online, but rules vary. Here&apos;s everything you need to know.
+            In almost every state, you need to register before you can vote. Most states let you register online, but rules vary.
           </p>
 
           {/* Quick Check */}
@@ -202,7 +202,7 @@ export default function RegisterToVotePage() {
                 </p>
               </div>
               <div>
-                <h3 className="font-semibold text-gray-900 dark:text-white mb-2">I&apos;m a college student - where should I register?</h3>
+                <h3 className="font-semibold text-gray-900 dark:text-white mb-2">I&apos;m a college student. Where should I register?</h3>
                 <p className="text-gray-600 dark:text-gray-300 text-sm">
                   You can register at either your home address or your college address, but only one. Consider which races are more competitive or meaningful to you.
                 </p>
@@ -236,7 +236,7 @@ export default function RegisterToVotePage() {
         {/* CTA */}
         <div className="mt-10 bg-purple-50 dark:bg-purple-900/20 rounded-2xl p-8 text-center">
           <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-3">
-            Registered? Write to the people on your ballot.
+            Once you are registered, write to the people on your ballot
           </h2>
           <p className="text-gray-600 dark:text-gray-300 mb-6">
             Contact your officials about the issues that matter to you.

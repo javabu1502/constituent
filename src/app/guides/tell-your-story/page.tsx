@@ -36,7 +36,7 @@ export default function TellYourStoryGuidePage() {
 
         <div className="prose prose-gray dark:prose-invert max-w-none">
           <p className="text-lg text-gray-600 dark:text-gray-300 mb-8">
-            Personal stories are the most powerful tool in constituent advocacy. Here&apos;s why they matter, how to structure them, and what makes staffers flag a message for the legislator&apos;s personal attention.
+            A personal story is the most persuasive thing you can put in a message to an elected official. Staffers flag messages with strong stories for the legislator&apos;s personal attention.
           </p>
 
           {/* Why Stories Matter */}
@@ -51,7 +51,7 @@ export default function TellYourStoryGuidePage() {
             </h2>
             <div className="pl-10 text-gray-600 dark:text-gray-300 space-y-4">
               <p>
-                Congressional offices process thousands of messages. Statistics and policy arguments blur together. But a real story from a real constituent? That stands out.
+                Congressional offices process thousands of messages. Statistics and policy arguments blur together. A story from a constituent stands out.
               </p>
               <p>
                 <strong className="text-gray-900 dark:text-white">Stories work because:</strong>
@@ -59,7 +59,7 @@ export default function TellYourStoryGuidePage() {
               <ul className="list-disc list-inside space-y-2">
                 <li><strong className="text-gray-900 dark:text-white">They&apos;re memorable</strong>: A staffer might forget the tenth email about healthcare costs, but they&apos;ll remember the parent who couldn&apos;t afford insulin for their child.</li>
                 <li><strong className="text-gray-900 dark:text-white">They&apos;re credible</strong>: You&apos;re the expert on your own life. No one can challenge your personal experience.</li>
-                <li><strong className="text-gray-900 dark:text-white">They&apos;re usable</strong>: Legislators use constituent stories in floor speeches, press releases, and committee hearings. Your story could shape the national conversation.</li>
+                <li><strong className="text-gray-900 dark:text-white">They&apos;re usable</strong>: Legislators use constituent stories in floor speeches, press releases, and committee hearings.</li>
                 <li><strong className="text-gray-900 dark:text-white">They humanize policy</strong>: Abstract debates become real when tied to real people.</li>
               </ul>
             </div>
@@ -77,7 +77,7 @@ export default function TellYourStoryGuidePage() {
             </h2>
             <div className="pl-10 text-gray-600 dark:text-gray-300 space-y-4">
               <p>
-                Not every message reaches the legislator personally. Most are logged and categorized by staff. But certain messages get elevated. Former staffers say they flag messages that:
+                Most messages are logged and categorized by staff and do not reach the legislator personally. Former staffers say they flag messages that:
               </p>
               <ul className="list-disc list-inside space-y-2">
                 <li><strong className="text-gray-900 dark:text-white">Tell a compelling personal story</strong> with specific, concrete details</li>
@@ -159,7 +159,7 @@ export default function TellYourStoryGuidePage() {
                 <li><strong className="text-gray-900 dark:text-white">A turning point</strong>: The moment things changed, the decision you faced</li>
                 <li><strong className="text-gray-900 dark:text-white">Local details</strong>: Mention your town, local businesses, community connections</li>
                 <li><strong className="text-gray-900 dark:text-white">The impossible choice</strong>: Two options that shouldn&apos;t be in conflict</li>
-                <li><strong className="text-gray-900 dark:text-white">What you tried</strong>: Shows you&apos;re not just complaining, but exhausted alternatives</li>
+                <li><strong className="text-gray-900 dark:text-white">What you tried</strong>: Shows you tried other options first</li>
               </ul>
             </div>
           </section>
@@ -177,8 +177,8 @@ export default function TellYourStoryGuidePage() {
             <div className="pl-10">
               <ul className="list-disc list-inside text-gray-600 dark:text-gray-300 space-y-2">
                 <li><strong className="text-gray-900 dark:text-white">Generalizations</strong>: &quot;Many people struggle&quot; is less powerful than your specific struggle</li>
-                <li><strong className="text-gray-900 dark:text-white">Statistics without story</strong>: Numbers support your story; they don&apos;t replace it</li>
-                <li><strong className="text-gray-900 dark:text-white">Exaggeration</strong>: Stick to the truth. Credibility is everything.</li>
+                <li><strong className="text-gray-900 dark:text-white">Statistics without story</strong>: Use numbers to support a story</li>
+                <li><strong className="text-gray-900 dark:text-white">Exaggeration</strong>: Stick to the truth so staff can trust your account.</li>
                 <li><strong className="text-gray-900 dark:text-white">Blaming the legislator</strong>: Focus on the problem and solution, not attacks</li>
                 <li><strong className="text-gray-900 dark:text-white">Too much context</strong>: Get to the emotional core quickly</li>
                 <li><strong className="text-gray-900 dark:text-white">Oversharing</strong>: Include what&apos;s relevant, not your entire life history</li>
@@ -242,9 +242,6 @@ export default function TellYourStoryGuidePage() {
                 <li>It could appear in press releases or op-eds</li>
                 <li>Staff may follow up to learn more or request permission to share</li>
               </ul>
-              <p>
-                Your story has power beyond the moment you send it. It becomes part of the case for change.
-              </p>
             </div>
           </section>
 
@@ -260,7 +257,7 @@ export default function TellYourStoryGuidePage() {
             </h2>
             <div className="pl-10 space-y-6">
               <p className="text-gray-600 dark:text-gray-300">
-                The Hook &rarr; Context &rarr; Impact &rarr; Ask structure works across every policy area. Here are three more examples showing how different constituents can tell their stories effectively.
+                The Hook &rarr; Context &rarr; Impact &rarr; Ask structure works across every policy area. Three more examples follow.
               </p>
 
               {/* Veteran Example */}
@@ -353,13 +350,13 @@ export default function TellYourStoryGuidePage() {
             </h2>
             <div className="pl-10 space-y-6">
               <p className="text-gray-600 dark:text-gray-300">
-                Your story can have impact in many places beyond a single email. Each venue has its own conventions, audience, and strategic value. Here&apos;s where to share your story and how to adapt it for each setting.
+                You can share your story in more places than a single email. Each one calls for a different format.
               </p>
 
               <div>
                 <h3 className="font-semibold text-gray-900 dark:text-white mb-2">Direct Messages to Officials</h3>
                 <p className="text-gray-600 dark:text-gray-300 mb-2">
-                  Email, phone calls, and physical letters are the bread and butter of constituent advocacy. Each format favors a different approach:
+                  Email, phone calls, and physical letters are the most common ways to reach an office. Each format works a little differently:
                 </p>
                 <ul className="list-disc list-inside text-gray-600 dark:text-gray-300 space-y-1">
                   <li><strong className="text-gray-900 dark:text-white">Email</strong>: Use the full Hook &rarr; Context &rarr; Impact &rarr; Ask structure. Keep it under 400 words. Include your name and full address so staff can verify you&apos;re a constituent.</li>
@@ -385,7 +382,7 @@ export default function TellYourStoryGuidePage() {
               <div>
                 <h3 className="font-semibold text-gray-900 dark:text-white mb-2">Town Hall Meetings and Constituent Forums</h3>
                 <p className="text-gray-600 dark:text-gray-300 mb-2">
-                  Town halls are public events where legislators hear directly from constituents. Your story can shape the conversation, and other attendees may amplify it.
+                  Town halls are public events where legislators hear directly from constituents.
                 </p>
                 <ul className="list-disc list-inside text-gray-600 dark:text-gray-300 space-y-1">
                   <li>Arrive early to get a seat near the front or sign up for the question queue.</li>
@@ -410,13 +407,13 @@ export default function TellYourStoryGuidePage() {
               <div>
                 <h3 className="font-semibold text-gray-900 dark:text-white mb-2">Social Media</h3>
                 <p className="text-gray-600 dark:text-gray-300 mb-2">
-                  Tagging your official on social media creates public accountability. A compelling story that goes viral can move an issue faster than a hundred private emails.
+                  Tagging your official on social media creates public accountability. A story that spreads widely can draw more attention to an issue than private emails.
                 </p>
                 <ul className="list-disc list-inside text-gray-600 dark:text-gray-300 space-y-1">
                   <li>Tag your official&apos;s account directly. Staff monitor these mentions.</li>
                   <li>Keep it concise. Lead with the hook, share one powerful detail, and make your ask.</li>
                   <li>Use relevant hashtags to reach broader advocacy communities.</li>
-                  <li>Video is especially powerful. A 60-second clip of you telling your story can reach thousands.</li>
+                  <li>Video works well. A 60-second clip of you telling your story can reach thousands.</li>
                   <li>Be prepared for public responses, both supportive and critical.</li>
                 </ul>
               </div>
@@ -437,7 +434,7 @@ export default function TellYourStoryGuidePage() {
               <div>
                 <h3 className="font-semibold text-gray-900 dark:text-white mb-2">News Media Interviews</h3>
                 <p className="text-gray-600 dark:text-gray-300 mb-2">
-                  Journalists are always looking for real people affected by the policies they cover. Being a source in a news story can amplify your message enormously.
+                  Journalists look for people affected by the policies they cover. Being a source in a news story puts your message in front of more people.
                 </p>
                 <ul className="list-disc list-inside text-gray-600 dark:text-gray-300 space-y-1">
                   <li>Reach out to local reporters who cover the policy area you care about. A brief email explaining your story and offering to be interviewed is often enough.</li>
@@ -462,13 +459,13 @@ export default function TellYourStoryGuidePage() {
             </h2>
             <div className="pl-10 space-y-6">
               <p className="text-gray-600 dark:text-gray-300">
-                Even well-intentioned advocacy messages can miss the mark. Here are the most common mistakes and how to avoid them.
+                These are the most common mistakes.
               </p>
 
               <div>
                 <h3 className="font-semibold text-gray-900 dark:text-white mb-2">Making It About Policy Wonkery Instead of Human Impact</h3>
                 <p className="text-gray-600 dark:text-gray-300 mb-2">
-                  It&apos;s tempting to prove how much you know about an issue by citing studies, reciting legislative history, or debating economic theory. Resist this urge. Staffers have policy analysts for that. What they need from you is the human side.
+                  It&apos;s tempting to prove how much you know about an issue by citing studies, reciting legislative history, or debating economic theory. Staffers have policy analysts for that. They need the human side from you.
                 </p>
                 <div className="bg-gray-100 dark:bg-gray-800 p-3 rounded-lg text-sm space-y-2">
                   <p><span className="text-red-500 dark:text-red-400 font-medium">Pitfall:</span> &quot;According to a 2024 CBO analysis, the current subsidy structure creates a marginal tax rate cliff at 400% FPL that disincentivizes workforce participation among middle-income households...&quot;</p>
@@ -479,18 +476,18 @@ export default function TellYourStoryGuidePage() {
               <div>
                 <h3 className="font-semibold text-gray-900 dark:text-white mb-2">Being So Emotional That the Ask Gets Lost</h3>
                 <p className="text-gray-600 dark:text-gray-300 mb-2">
-                  Emotion is powerful, but it needs to be channeled, not unleashed. A message that&apos;s all pain and no direction leaves the staffer sympathetic but unsure what to do. Every story needs to land on a specific request.
+                  A message that is all emotion and no request leaves the staffer sympathetic but unsure what to do. End every story with a specific request.
                 </p>
                 <div className="bg-gray-100 dark:bg-gray-800 p-3 rounded-lg text-sm space-y-2">
                   <p><span className="text-red-500 dark:text-red-400 font-medium">Pitfall:</span> Three paragraphs of heartbreak followed by &quot;Something has to change!!! When will someone DO something?!&quot;</p>
-                  <p><span className="text-green-600 dark:text-green-400 font-medium">Better:</span> Channel that emotion into a clear closing: &quot;Please vote yes on HR 1234 when it comes to the floor next month. My family can&apos;t wait any longer.&quot;</p>
+                  <p><span className="text-green-600 dark:text-green-400 font-medium">Better:</span> End with a clear closing: &quot;Please vote yes on HR 1234 when it comes to the floor next month. My family can&apos;t wait any longer.&quot;</p>
                 </div>
               </div>
 
               <div>
                 <h3 className="font-semibold text-gray-900 dark:text-white mb-2">Not Connecting Your Experience to a Specific Policy Action</h3>
                 <p className="text-gray-600 dark:text-gray-300 mb-2">
-                  A moving story without a policy connection is just a story. Staffers categorize messages by issue and position: &quot;supports HR 1234&quot; or &quot;opposes S. 567.&quot; If your message doesn&apos;t reference a specific bill, vote, or action, it&apos;s much harder to count and much easier to set aside.
+                  Staffers categorize messages by issue and position: &quot;supports HR 1234&quot; or &quot;opposes S. 567.&quot; If your message doesn&apos;t reference a specific bill, vote, or action, it is much harder to count.
                 </p>
                 <div className="bg-gray-100 dark:bg-gray-800 p-3 rounded-lg text-sm space-y-2">
                   <p><span className="text-red-500 dark:text-red-400 font-medium">Pitfall:</span> &quot;Healthcare costs are too high. Please fix this.&quot;</p>
@@ -501,7 +498,7 @@ export default function TellYourStoryGuidePage() {
               <div>
                 <h3 className="font-semibold text-gray-900 dark:text-white mb-2">Writing a Novel Instead of a Focused Story</h3>
                 <p className="text-gray-600 dark:text-gray-300 mb-2">
-                  Staffers process hundreds of messages a day. A 2,000-word message, no matter how well-written, will get skimmed at best. The most effective messages are 200-400 words. Every sentence should earn its place.
+                  Staffers process hundreds of messages a day. A 2,000-word message, no matter how well-written, will get skimmed at best. The most effective messages are 200-400 words.
                 </p>
                 <div className="bg-gray-100 dark:bg-gray-800 p-3 rounded-lg text-sm space-y-2">
                   <p><span className="text-red-500 dark:text-red-400 font-medium">Pitfall:</span> Starting from your childhood, tracing your entire career history, explaining every detail of your insurance plan, and eventually arriving at the point on page two.</p>
@@ -516,14 +513,14 @@ export default function TellYourStoryGuidePage() {
                 </p>
                 <div className="bg-gray-100 dark:bg-gray-800 p-3 rounded-lg text-sm space-y-2">
                   <p><span className="text-red-500 dark:text-red-400 font-medium">Pitfall:</span> A passionate, well-structured message signed only with &quot;- A Concerned Citizen&quot;</p>
-                  <p><span className="text-green-600 dark:text-green-400 font-medium">Better:</span> Close with your full name, street address, city, state, and ZIP. This isn&apos;t about surveillance. It&apos;s about proving you&apos;re a real constituent whose vote matters to this specific legislator.</p>
+                  <p><span className="text-green-600 dark:text-green-400 font-medium">Better:</span> Close with your full name, street address, city, state, and ZIP. The address shows you are a constituent of this legislator.</p>
                 </div>
               </div>
 
               <div>
                 <h3 className="font-semibold text-gray-900 dark:text-white mb-2">Using Someone Else&apos;s Story Instead of Your Own</h3>
                 <p className="text-gray-600 dark:text-gray-300 mb-2">
-                  It&apos;s natural to want to share a friend&apos;s or family member&apos;s story, especially if it&apos;s more dramatic than your own. But secondhand stories lose their credibility and emotional punch. Staffers can tell the difference between &quot;this happened to me&quot; and &quot;I heard about someone who...&quot;
+                  It&apos;s natural to want to share a friend&apos;s or family member&apos;s story, especially if it&apos;s more dramatic than your own. But secondhand stories are less credible. Staffers can tell the difference between &quot;this happened to me&quot; and &quot;I heard about someone who...&quot;
                 </p>
                 <div className="bg-gray-100 dark:bg-gray-800 p-3 rounded-lg text-sm space-y-2">
                   <p><span className="text-red-500 dark:text-red-400 font-medium">Pitfall:</span> &quot;My neighbor told me her mother couldn&apos;t get her medication and I think that&apos;s really sad and wrong.&quot;</p>
@@ -559,10 +556,10 @@ export default function TellYourStoryGuidePage() {
         {/* CTA Section */}
         <div className="mt-10 bg-purple-50 dark:bg-purple-900/20 rounded-2xl p-8 text-center">
           <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-3">
-            Ready to tell your story?
+            Tell your story
           </h2>
           <p className="text-gray-600 dark:text-gray-300 mb-6">
-            My Democracy helps you craft a powerful, personalized message with AI assistance. Your story, your words.
+            You can write to your officials on My Democracy. You control the final words.
           </p>
           <Link
             href="/contact"

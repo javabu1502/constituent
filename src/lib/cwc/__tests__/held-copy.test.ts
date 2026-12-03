@@ -21,11 +21,13 @@ describe('what a held message tells the constituent', () => {
     expect(html).not.toContain('when it is delivered');
   });
 
-  it('is honest that local is not supported, and points somewhere real', () => {
+  it('points a local matter to /contact and to a local government directory', () => {
     const { html } = constituentEmailCopy(ref('local'), 'held');
     expect(html).toContain('local government');
     expect(html).toContain('village board');
-    expect(html).toContain('do not yet help you contact local officials');
+    expect(html).toContain('/contact');
+    expect(html).toContain('send the message from your own email');
+    expect(html).not.toContain('do not yet help');
     expect(html).toContain('usa.gov/local-governments');
     expect(html).not.toContain('You do not need to do anything');
   });

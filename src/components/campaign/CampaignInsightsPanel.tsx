@@ -68,7 +68,7 @@ export function CampaignInsightsPanel({
             </span>
           </h4>
           <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-            Neutral themes drawn from your {noun}. Summarized, de-identified, and faithful to what people wrote.
+            Themes from your {noun}, summarized with names removed.
           </p>
         </div>
         {!readOnly && (

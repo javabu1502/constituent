@@ -33,7 +33,7 @@ export default function ElectoralCollegeGuidePage() {
 
         <div className="prose prose-gray dark:prose-invert max-w-none">
           <p className="text-lg text-gray-600 dark:text-gray-300 mb-8">
-            The Electoral College — not the popular vote — decides who becomes President of the United States. Understanding how it works explains why candidates focus on certain states, why your state&apos;s rules matter, and what your vote actually determines on Election Day.
+            The President of the United States is chosen by the Electoral College, and a candidate can win without winning the national popular vote. The system is the reason candidates focus on certain states and the reason your state&apos;s rules matter.
           </p>
 
           {/* What Is the Electoral College? */}
@@ -47,9 +47,9 @@ export default function ElectoralCollegeGuidePage() {
               What Is the Electoral College?
             </h2>
             <div className="pl-10 text-gray-600 dark:text-gray-300 space-y-3">
-              <p>The Electoral College is a group of 538 electors who formally elect the President and Vice President of the United States. It&apos;s not a place — it&apos;s a process that takes place every four years.</p>
+              <p>The Electoral College is a group of 538 electors who formally elect the President and Vice President of the United States. It is a process that takes place every four years.</p>
               <p>The system was established by Article II of the Constitution and later modified by the 12th Amendment (separating presidential and vice-presidential ballots) and the 23rd Amendment (granting electoral votes to Washington, D.C.).</p>
-              <p>A candidate needs at least <strong className="text-gray-900 dark:text-white">270 electoral votes</strong> — a simple majority of 538 — to win the presidency. If no candidate reaches 270, the House of Representatives chooses the President, with each state delegation casting one vote.</p>
+              <p>A candidate needs at least <strong className="text-gray-900 dark:text-white">270 electoral votes</strong>, a simple majority of 538, to win the presidency. If no candidate reaches 270, the House of Representatives chooses the President, with each state delegation casting one vote.</p>
             </div>
           </section>
 
@@ -70,7 +70,7 @@ export default function ElectoralCollegeGuidePage() {
                 <li>The most populous state, California, currently has <strong className="text-gray-900 dark:text-white">54 electoral votes</strong>. States like Wyoming, Vermont, and Alaska have the minimum of 3.</li>
                 <li>Electoral votes are <strong className="text-gray-900 dark:text-white">reapportioned after each census</strong> as House seats shift to reflect population changes. The most recent reapportionment followed the 2020 Census.</li>
               </ul>
-              <p className="text-sm">This means small states have proportionally more electoral power per capita than large states — a deliberate feature of the system that continues to shape presidential strategy.</p>
+              <p className="text-sm">This means small states have proportionally more electoral power per capita than large states. This was a deliberate feature of the system, and it affects presidential strategy.</p>
             </div>
           </section>
 
@@ -85,11 +85,11 @@ export default function ElectoralCollegeGuidePage() {
               How Electors Are Chosen and How They Vote
             </h2>
             <div className="pl-10 text-gray-600 dark:text-gray-300 space-y-3">
-              <p>Each political party nominates a slate of electors in every state, typically loyal party members, activists, or officials. When you vote for a presidential candidate, you&apos;re actually voting for that candidate&apos;s slate of electors.</p>
+              <p>Each political party nominates a slate of electors in every state, typically loyal party members, activists, or officials. When you vote for a presidential candidate, you are voting for that candidate&apos;s slate of electors.</p>
               <div className="space-y-4">
                 <div>
                   <h3 className="font-semibold text-gray-900 dark:text-white mb-1">Winner-Take-All (48 States + D.C.)</h3>
-                  <p className="text-sm">In most states, the candidate who wins the popular vote receives <strong className="text-gray-900 dark:text-white">all</strong> of that state&apos;s electoral votes. Win by one vote or one million — the result is the same.</p>
+                  <p className="text-sm">In most states, the candidate who wins the popular vote receives <strong className="text-gray-900 dark:text-white">all</strong> of that state&apos;s electoral votes. The size of the margin does not matter.</p>
                 </div>
                 <div>
                   <h3 className="font-semibold text-gray-900 dark:text-white mb-1">Congressional District Method (Maine &amp; Nebraska)</h3>
@@ -97,7 +97,7 @@ export default function ElectoralCollegeGuidePage() {
                 </div>
                 <div>
                   <h3 className="font-semibold text-gray-900 dark:text-white mb-1">The Formal Vote</h3>
-                  <p className="text-sm">In December, winning electors meet in their state capitals to cast their ballots. The results are sent to Congress, where they are formally counted in a joint session in early January — a process that became the focus of national attention after the events of January 6, 2021.</p>
+                  <p className="text-sm">In December, winning electors meet in their state capitals to cast their ballots. The results are sent to Congress, where they are formally counted in a joint session in early January. This count became the focus of national attention after the events of January 6, 2021.</p>
                 </div>
               </div>
             </div>
@@ -114,7 +114,7 @@ export default function ElectoralCollegeGuidePage() {
               Faithless Electors
             </h2>
             <div className="pl-10 text-gray-600 dark:text-gray-300 space-y-3">
-              <p>A &quot;faithless elector&quot; is one who votes for someone other than the candidate they pledged to support. While rare, it has happened throughout American history — most recently in 2016, when seven electors broke their pledges.</p>
+              <p>A &quot;faithless elector&quot; is one who votes for someone other than the candidate they pledged to support. It is rare but has happened throughout American history, most recently in 2016, when seven electors broke their pledges.</p>
               <p>In <strong className="text-gray-900 dark:text-white"><em>Chiafalo v. Washington</em> (2020)</strong>, the Supreme Court ruled unanimously that states can legally bind their electors and enforce penalties for faithless voting. Most states now have such laws in place.</p>
               <p className="text-sm">Faithless electors have never changed the outcome of a presidential election.</p>
             </div>
@@ -133,7 +133,7 @@ export default function ElectoralCollegeGuidePage() {
             </h2>
             <div className="pl-10 text-gray-600 dark:text-gray-300 space-y-3">
               <p>Because most states reliably vote for one party, presidential campaigns concentrate their time, money, and attention on a handful of competitive &quot;swing states&quot; (also called battleground states) where the outcome is uncertain.</p>
-              <p>This means candidates tailor their policy positions, ad spending, and campaign stops to the concerns of voters in these states — while voters in solidly red or blue states receive far less attention.</p>
+              <p>This means candidates tailor their policy positions, ad spending, and campaign stops to the concerns of voters in these states. Voters in solidly red or blue states receive far less attention.</p>
               <div className="space-y-4">
                 <div>
                   <h3 className="font-semibold text-gray-900 dark:text-white mb-1">Popular Vote vs. Electoral Vote</h3>
@@ -154,15 +154,15 @@ export default function ElectoralCollegeGuidePage() {
               Reform Efforts
             </h2>
             <div className="pl-10 text-gray-600 dark:text-gray-300 space-y-3">
-              <p>The Electoral College has been the subject of reform proposals since the nation&apos;s founding. Here are the main approaches being discussed today:</p>
+              <p>The Electoral College has been the subject of reform proposals since the nation&apos;s founding. These are the main approaches being discussed today:</p>
               <div className="space-y-4">
                 <div>
                   <h3 className="font-semibold text-gray-900 dark:text-white mb-1">National Popular Vote Interstate Compact (NPVIC)</h3>
-                  <p className="text-sm">A state-level agreement where participating states pledge to award their electoral votes to the national popular vote winner — but only once states representing 270+ electoral votes join. As of 2025, states with 222 electoral votes have signed on. Supporters say it would ensure every vote counts equally; critics argue it undermines the federal structure the founders intended.</p>
+                  <p className="text-sm">A state-level agreement where participating states pledge to award their electoral votes to the national popular vote winner, but only once states representing 270+ electoral votes join. As of 2025, states with 222 electoral votes have signed on. Supporters say it would ensure every vote counts equally; critics argue it undermines the federal structure the founders intended.</p>
                 </div>
                 <div>
                   <h3 className="font-semibold text-gray-900 dark:text-white mb-1">Constitutional Amendment</h3>
-                  <p className="text-sm">Some proposals would abolish the Electoral College entirely in favor of a direct national popular vote. This requires a two-thirds vote in both chambers of Congress and ratification by three-fourths of state legislatures — a very high bar.</p>
+                  <p className="text-sm">Some proposals would abolish the Electoral College entirely in favor of a direct national popular vote. This requires a two-thirds vote in both chambers of Congress and ratification by three-fourths of state legislatures, which is a very high bar.</p>
                 </div>
                 <div>
                   <h3 className="font-semibold text-gray-900 dark:text-white mb-1">Proportional Allocation &amp; Ranked Choice</h3>
@@ -184,10 +184,10 @@ export default function ElectoralCollegeGuidePage() {
             </h2>
             <div className="pl-10 text-gray-600 dark:text-gray-300 space-y-3">
               <ul className="list-disc list-inside space-y-2 text-sm">
-                <li><strong className="text-gray-900 dark:text-white">Vote</strong> — your vote determines which slate of electors represents your state. In close states, every vote can tip the balance of all your state&apos;s electoral votes.</li>
-                <li><strong className="text-gray-900 dark:text-white">Pay attention to down-ballot races</strong> — state legislators draw congressional districts after each census, and the number of House seats directly affects your state&apos;s electoral votes.</li>
-                <li><strong className="text-gray-900 dark:text-white">Contact your state legislators</strong> — they control how your state allocates its electoral votes. If you support or oppose changes like the NPVIC, let them know.</li>
-                <li><strong className="text-gray-900 dark:text-white">Stay informed</strong> — understand <Link href="/guides/understanding-your-ballot" className="text-purple-600 dark:text-purple-400 hover:underline">your full ballot</Link> and make sure you&apos;re <Link href="/guides/how-to-register-to-vote" className="text-purple-600 dark:text-purple-400 hover:underline">registered to vote</Link>.</li>
+                <li><strong className="text-gray-900 dark:text-white">Vote</strong>: Your vote determines which slate of electors represents your state. In close states, every vote can tip the balance of all your state&apos;s electoral votes.</li>
+                <li><strong className="text-gray-900 dark:text-white">Pay attention to down-ballot races</strong>: State legislators draw congressional districts after each census, and the number of House seats directly affects your state&apos;s electoral votes.</li>
+                <li><strong className="text-gray-900 dark:text-white">Contact your state legislators</strong>: They control how your state allocates its electoral votes. If you support or oppose changes like the NPVIC, let them know.</li>
+                <li><strong className="text-gray-900 dark:text-white">Stay informed</strong>: Understand <Link href="/guides/understanding-your-ballot" className="text-purple-600 dark:text-purple-400 hover:underline">your full ballot</Link> and make sure you&apos;re <Link href="/guides/how-to-register-to-vote" className="text-purple-600 dark:text-purple-400 hover:underline">registered to vote</Link>.</li>
               </ul>
             </div>
           </section>
@@ -205,7 +205,7 @@ export default function ElectoralCollegeGuidePage() {
         </div>
 
         <div className="mt-10 bg-purple-50 dark:bg-purple-900/20 rounded-2xl p-8 text-center">
-          <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-3">Ready to make your vote count?</h2>
+          <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-3">Check your registration</h2>
           <p className="text-gray-600 dark:text-gray-300 mb-6">Make sure you&apos;re registered and ready for the next election.</p>
           <Link href="/guides/how-to-register-to-vote" className="inline-flex items-center gap-2 px-6 py-3 bg-purple-600 hover:bg-purple-700 text-white font-semibold rounded-lg transition-colors">
             Register to Vote

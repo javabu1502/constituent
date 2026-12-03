@@ -86,7 +86,7 @@ export function ComposeStep({
         <>
           <div>
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-              Your message <span className="text-gray-400 dark:text-gray-500 font-normal">(edit anything — these are your words)</span>
+              Your message <span className="text-gray-400 dark:text-gray-500 font-normal">(edit anything, these are your words)</span>
             </label>
             <textarea
               value={state.coreMessage}
