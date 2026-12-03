@@ -36,7 +36,7 @@ export const TOPIC_SYSTEM_PROMPT = `You name the policy a civic campaign is abou
 The phrase will be dropped into the sentence "When it comes to ___, how does it affect you or people you know?", so it must read naturally there.
 
 Rules:
-- 2 to 6 words, lower case except proper nouns, no trailing punctuation.
+- 2 to 8 words, lower case except proper nouns, no trailing punctuation.
 - Describe what the policy is or does, in everyday words a parent would use. "free school breakfast", not "universal nutrition access".
 - No bill number, no verb like "pass", "stop", "support" or "oppose", and no word that takes a side, such as "protecting", "attacking", "fighting", "ending" or "saving". Name the subject, not the position. The phrase must read the same whether the campaign is for it or against it.
 - Never use the words "issue", "bill" or "this".
@@ -82,7 +82,7 @@ export function validateTopic(raw: unknown): string | null {
   if (/[—–]/.test(t)) return null;
   if (BANNED.test(t)) return null;
   const words = t.split(/\s+/).length;
-  if (words < 2 || words > 6) return null;
+  if (words < 2 || words > 8) return null;
   if (t.length > 80) return null;
   return t;
 }

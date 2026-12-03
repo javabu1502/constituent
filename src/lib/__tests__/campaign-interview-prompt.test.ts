@@ -9,6 +9,7 @@ import {
   campaignGuideFixedHandoff,
   campaignGuideProgress,
   campaignGuideMayHandOff,
+  campaignGuideNeedsDecision,
   campaignGuideFallbackQuestion,
 } from '../campaign-interview-prompt';
 
@@ -22,7 +23,8 @@ const RENO = {
 const OFFICIAL = { ...RENO, is_official: true, direction: null };
 const user = (...contents: string[]) => contents.map((content) => ({ role: 'user', content }));
 
-import { guardedGuideReply } from '../campaign-guide-reply';
+import { guardedGuideReply, stripFiller, isNearRepeat } from '../campaign-guide-reply';
+import { assessGuideNeeds } from '../campaign-guide-needs';
 
 const LONG = 'My own children ate at school every morning and I watched how much easier their days went when they were fed, and I know other families on our street who have no way to fill that gap at home. It matters to all of us, and our school should not have to choose between a lesson and a meal for any child at all.';
 const msgs = (...contents: string[]) => contents.flatMap((c) => [{ role: 'assistant', content: 'q?' }, { role: 'user', content: c }]);
@@ -35,10 +37,11 @@ describe('progress', () => {
     expect(p.declined).toBe(true);
     expect(p.turnsAfterDecline).toBe(0);
   });
-  it('allows the hand-off only with 40 words or a decline', () => {
+  it('allows a model hand-off only on a decline, or 40 words when the check is unavailable', () => {
     expect(campaignGuideMayHandOff(campaignGuideProgress(msgs('I was a child that was hungry')))).toBe(false);
     expect(campaignGuideMayHandOff(campaignGuideProgress(msgs(LONG)))).toBe(true);
     expect(campaignGuideMayHandOff(campaignGuideProgress(msgs('skip')))).toBe(true);
+    expect(campaignGuideMayHandOff(campaignGuideProgress(msgs(LONG)), { experience: false, change: false, understand: false })).toBe(false);
   });
 });
 
@@ -125,27 +128,73 @@ describe('hand-off detection', () => {
 });
 
 describe('guardedGuideReply', () => {
-  const progress = campaignGuideProgress(msgs('I was a child that was hungry'));
   const hand = campaignGuideFixedHandoff('en');
+  const base = { subject: 'free school breakfast', language: 'en' as const };
   it('passes a question through', async () => {
     const call = async () => 'What would free school breakfast have meant for you then?';
-    expect(await guardedGuideReply({ progress, subject: 'free school breakfast', language: 'en', call })).toMatch(/^What would/);
+    expect(await guardedGuideReply({ ...base, handoffAllowed: false, call })).toMatch(/^What would/);
   });
   it('retries an early hand-off once', async () => {
     const replies = [hand, 'What would free school breakfast have meant for you then?'];
     let i = 0;
-    const out = await guardedGuideReply({ progress, subject: 'free school breakfast', language: 'en', call: async () => replies[i++] });
+    const out = await guardedGuideReply({ ...base, handoffAllowed: false, call: async () => replies[i++] });
     expect(out).toMatch(/^What would/);
     expect(i).toBe(2);
   });
   it('falls back to a question naming the policy when it hands off twice', async () => {
-    const out = await guardedGuideReply({ progress, subject: 'free school breakfast', language: 'en', call: async () => hand });
+    const out = await guardedGuideReply({ ...base, handoffAllowed: false, call: async () => hand });
     expect(out).toBe(campaignGuideFallbackQuestion('free school breakfast', 'en'));
-    expect(out).toMatch(/free school breakfast/);
   });
   it('lets a hand-off through when it is allowed', async () => {
-    const ok = campaignGuideProgress(msgs(LONG));
-    expect(await guardedGuideReply({ progress: ok, subject: 'x', language: 'en', call: async () => hand })).toBe(hand);
+    expect(await guardedGuideReply({ ...base, handoffAllowed: true, call: async () => hand })).toBe(hand);
+  });
+  it('strips a filler opener when a question follows', async () => {
+    const out = await guardedGuideReply({ ...base, handoffAllowed: true, call: async () => 'I understand. What would free school breakfast change for the kids at school?' });
+    expect(out).toBe('What would free school breakfast change for the kids at school?');
+    expect(stripFiller('Entiendo. ¿Qué cambiaría para usted?')).toBe('¿Qué cambiaría para usted?');
+    expect(stripFiller('Thank you for sharing.')).toBeNull();
+  });
+  it('retries a near-repeat, then hands off', async () => {
+    const earlier = ['What would not being hungry in class have changed for you at school?'];
+    const rep = 'What would not being hungry in class have changed for you in school?';
+    let i = 0;
+    const out = await guardedGuideReply({ ...base, handoffAllowed: false, earlier, call: async () => { i++; return rep; } });
+    expect(i).toBe(2);
+    expect(out).toBe(hand);
+    const ok = await guardedGuideReply({ ...base, handoffAllowed: false, earlier, call: async () => 'What would you want your officials to know?' });
+    expect(ok).toMatch(/officials/);
+  });
+  it('detects near-repeats without counting the policy words', () => {
+    expect(isNearRepeat('What would free school breakfast change for you?', ['What would you want officials to know about free school breakfast?'], 'free school breakfast')).toBe(false);
+  });
+});
+
+describe('the needs check', () => {
+  const p = (...c: string[]) => campaignGuideProgress(msgs(...c));
+  const both = { experience: true, change: true, understand: false };
+  it('hands off at once when everything is in a long first message', () => {
+    expect(campaignGuideNeedsDecision(p(LONG), both, '')).toBe('handoff');
+  });
+  it('asks only what officials should understand when experience and change are in hand but words are few', () => {
+    expect(campaignGuideNeedsDecision(p('I was hungry as a child and it would have meant I could learn'), both, '')).toBe('ask_officials');
+  });
+  it('hands off after the officials question was asked', () => {
+    expect(campaignGuideNeedsDecision(p('I was hungry as a child and it would have meant I could learn'), both, 'What would you want your officials to know?')).toBe('handoff');
+  });
+  it('asks for what is missing, and defers when the check failed, under 12 words, or declined', () => {
+    expect(campaignGuideNeedsDecision(p(LONG), { experience: true, change: false, understand: false }, '')).toBe('ask_missing');
+    expect(campaignGuideNeedsDecision(p(LONG), null, '')).toBeNull();
+    expect(campaignGuideNeedsDecision(p('I was a child that was hungry'), both, '')).toBeNull();
+    expect(campaignGuideNeedsDecision(p(LONG, 'rather not say'), both, '')).toBeNull();
+  });
+  it('the directive follows the flags', () => {
+    expect(campaignGuideTurnDirective(p('I was hungry as a child and it would have meant I could learn'), 'x', both)).toMatch(/only question left is what they want their officials/);
+    expect(campaignGuideTurnDirective(p(LONG), 'x', { experience: true, change: false, understand: false })).toMatch(/Still missing: C/);
+  });
+  it('assessGuideNeeds parses the flags and returns null on failure', async () => {
+    expect(await assessGuideNeeds('x', ['a'], async () => '```json\n{"experience":true,"change":false,"understand":true}\n```')).toEqual({ experience: true, change: false, understand: true });
+    expect(await assessGuideNeeds('x', ['a'], async () => 'nope')).toBeNull();
+    expect(await assessGuideNeeds('x', ['a'], async () => { throw new Error('x'); })).toBeNull();
   });
 });
 
@@ -179,6 +228,7 @@ describe('buildCampaignInterviewPrompt', () => {
     expect(p).toMatch(/Never assume a gender/);
     expect(p).toMatch(/Do not ask where they live|Never ask where they live/);
     expect(p).toMatch(/Never a stock question/);
+    expect(p).toMatch(/never names a benefit or outcome/);
   });
   it('keeps the trauma limits and the injection guard', () => {
     const p = buildCampaignInterviewPrompt(RENO, null, first);

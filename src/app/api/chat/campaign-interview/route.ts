@@ -1,5 +1,6 @@
 import { callClaudeStreamFast, fixedTextStream } from '@/lib/claude-stream';
-import { buildCampaignInterviewPrompt, campaignGuideProgress, campaignGuideServerReply } from '@/lib/campaign-interview-prompt';
+import { buildCampaignInterviewPrompt, campaignGuideFixedHandoff, campaignGuideMayHandOff, campaignGuideNeedsDecision, campaignGuideProgress, campaignGuideServerReply } from '@/lib/campaign-interview-prompt';
+import { assessGuideNeeds } from '@/lib/campaign-guide-needs';
 import { guardedGuideReply } from '@/lib/campaign-guide-reply';
 import { looksSpanish } from '@/lib/interview-handoff';
 import { campaignChatSchema, parseBody } from '@/lib/schemas';
@@ -105,10 +106,20 @@ export async function POST(request: Request) {
   const topic = await getCampaignTopic({ ...campaign, parentHeadline });
 
   const progress = campaignGuideProgress(messages);
-  const systemPrompt = buildCampaignInterviewPrompt({ ...campaign, topic }, stance ?? null, messages);
   const subject = topic || campaign.bill_title || campaign.headline;
-  const ownWords = messages.filter((m) => m.role === 'user').map((m) => m.content).join(' ');
+  const ownTurns = messages.filter((m) => m.role === 'user').map((m) => m.content);
+  const ownWords = ownTurns.join(' ');
   const language: 'en' | 'es' = looksSpanish(ownWords) || (campaign.language === 'es' && !/\b(the|and|is|my|it|this|that)\b/i.test(ownWords)) ? 'es' : 'en';
+
+  // Has the person already said what a letter needs? One cheap check on
+  // their own words, so a long first message is not asked about again.
+  const needs = !progress.declined && progress.words >= 12 ? await assessGuideNeeds(subject, ownTurns) : null;
+  const lastGuide = [...messages].reverse().find((m) => m.role === 'assistant')?.content ?? '';
+  if (campaignGuideNeedsDecision(progress, needs, lastGuide) === 'handoff') {
+    return new Response(fixedTextStream(campaignGuideFixedHandoff(language)), { headers });
+  }
+  const systemPrompt = buildCampaignInterviewPrompt({ ...campaign, topic }, stance ?? null, messages, needs);
+  const earlier = messages.filter((m) => m.role === 'assistant').map((m) => m.content);
 
   const readAll = async (stream: ReadableStream<Uint8Array>) => {
     const reader = stream.getReader();
@@ -124,7 +135,8 @@ export async function POST(request: Request) {
 
   try {
     const reply = await guardedGuideReply({
-      progress,
+      handoffAllowed: campaignGuideMayHandOff(progress, needs),
+      earlier,
       subject,
       language,
       call: (extra) => readAll(callClaudeStreamFast(extra ? `${systemPrompt}\n\n## CORRECTION\n${extra}` : systemPrompt, messages as { role: 'user' | 'assistant'; content: string }[], 300)),

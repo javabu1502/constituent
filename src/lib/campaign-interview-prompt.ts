@@ -17,6 +17,7 @@
 
 import { looksSpanish } from './interview-handoff';
 import { classifyAnswer, wordCount, type AnswerKind } from './answer-kind';
+import type { GuideNeeds } from './campaign-guide-needs';
 
 export interface CampaignInterviewContext {
   headline: string;
@@ -43,8 +44,11 @@ const HANDOFF_ES = "Creo que ya tenemos suficiente para su carta. Pulse 'Redacta
 /** Questions the guide may ask after the greeting, counted by the server. */
 export const CAMPAIGN_GUIDE_MAX_QUESTIONS = 3;
 
-/** The fewest words of their own a letter is drafted from, unless they decline. */
+/** The word-count backstop: with the needs check unavailable, a letter is
+ *  drafted from at least this many words unless they decline. */
 export const CAMPAIGN_GUIDE_MIN_WORDS = 40;
+/** Under this many words it is never enough, whatever the check says. */
+export const CAMPAIGN_GUIDE_FLOOR_WORDS = 12;
 
 /** True when the campaign leaves the person's position open: an official
  *  weigh-in where they have not picked a side. */
@@ -96,11 +100,31 @@ export function campaignGuideProgress(messages: ReadonlyArray<Turn>): GuideProgr
   };
 }
 
-/** The hand-off sentence is allowed in a model reply only with enough of
- *  their words, or after they declined. The other way it is sent is the
- *  server's own, once the question budget is spent. */
-export function campaignGuideMayHandOff(p: GuideProgress): boolean {
-  return p.words >= CAMPAIGN_GUIDE_MIN_WORDS || p.declined;
+/**
+ * What the needs check says to do, or null when it cannot decide (check
+ * failed, under the floor, or they declined: the other rules apply).
+ *  - handoff: everything is in hand and there is no more to ask.
+ *  - ask_officials: experience and change are in hand; the only question
+ *    left is what they want officials to understand.
+ *  - ask_missing: something is still missing.
+ */
+export function campaignGuideNeedsDecision(
+  p: GuideProgress,
+  needs: GuideNeeds | null,
+  lastGuide: string,
+): 'handoff' | 'ask_officials' | 'ask_missing' | null {
+  if (!needs || p.declined || p.words < CAMPAIGN_GUIDE_FLOOR_WORDS) return null;
+  if (!needs.experience || !needs.change) return 'ask_missing';
+  const askedOfficials = /officials?|funcionarios/i.test(lastGuide) && /\?/.test(lastGuide);
+  if (p.words >= CAMPAIGN_GUIDE_MIN_WORDS || needs.understand || askedOfficials) return 'handoff';
+  return 'ask_officials';
+}
+
+/** Whether a model reply may be the hand-off sentence. */
+export function campaignGuideMayHandOff(p: GuideProgress, needs: GuideNeeds | null = null): boolean {
+  if (p.declined) return true;
+  if (needs) return false; // the server hands off itself when the check says so
+  return p.words >= CAMPAIGN_GUIDE_MIN_WORDS;
 }
 
 /**
@@ -138,29 +162,38 @@ export function campaignGuideFallbackQuestion(subject: string, language: 'en' | 
 }
 
 /** What this reply is allowed to be. */
-export function campaignGuideTurnDirective(p: GuideProgress, subject: string | null = null): string {
+export function campaignGuideTurnDirective(p: GuideProgress, subject: string | null = null, needs: GuideNeeds | null = null): string {
   const left = Math.max(0, CAMPAIGN_GUIDE_MAX_QUESTIONS - p.userTurns + 1);
   if (left === 0) {
     return `You have no questions left. Ask nothing. Your entire reply is exactly this sentence: ${HANDOFF_EN}`;
   }
   const policy = subject ? `"${subject}"` : 'the policy';
   const facts = `They have taken ${p.userTurns} turn${p.userTurns === 1 ? '' : 's'} and written ${p.words} words of their own so far. You have ${left} question${left === 1 ? '' : 's'} left in the whole conversation, including this one.`;
+  const last = left === 1 ? ' This is your last question.' : '';
   if (p.lastKind === 'just_write') {
     return `${facts} They asked you to just write it. Accept at once, with no comment. Ask nothing about what they have already said, and do not argue for more detail.`;
   }
   if (p.declined) {
-    return `${facts} They declined to say something. Accept it at once, without comment, and never ask for that piece again. Either give the hand-off sentence as your entire reply, or ask one different question that is not about what they declined. After that one question, nothing more.`;
+    return `${facts} They declined to say something. Accept it at once, without comment and without a lead-in such as "I understand", and never ask for that piece again. Either give the hand-off sentence as your entire reply, or ask one different question that is not about what they declined. After that one question, nothing more.`;
+  }
+  if (needs && p.words >= CAMPAIGN_GUIDE_FLOOR_WORDS) {
+    if (needs.experience && needs.change) {
+      return `${facts} They have already said something of their own and what ${policy} would change. The only question left is what they want their officials to understand about ${policy}. Ask just that, openly, with no suggested answer.${last}`;
+    }
+    const missing = [!needs.experience ? 'A (something of their own, or a reason)' : '', !needs.change ? `C (what ${policy} would change for them or people they know)` : ''].filter(Boolean).join(' and ');
+    return `${facts} Still missing: ${missing}. Everything else is in hand, so do not ask about it. You may not give the hand-off sentence in this reply. Ask exactly one question for the first missing one, tied to what they just said.${last}`;
   }
   if (p.words < CAMPAIGN_GUIDE_MIN_WORDS) {
-    return `${facts} That is too few words for a letter an official's office will value. You may not give the hand-off sentence in this reply. Ask exactly one question, tied to what they just said and naming ${policy}.${left === 1 ? ' This is your last question.' : ''}`;
+    return `${facts} That is too few words for a letter an official's office will value. You may not give the hand-off sentence in this reply. Ask exactly one question, tied to what they just said and naming ${policy}.${last}`;
   }
-  return `${facts} If they have given something concrete from their own life or a clear reason of their own, AND what ${policy} would change or would have changed for them or people they know, your entire reply is exactly the hand-off sentence. If either is missing, ask for the one that is missing, as one question.${left === 1 ? ' This is your last question.' : ''}`;
+  return `${facts} If they have given something concrete from their own life or a clear reason of their own, AND what ${policy} would change or would have changed for them or people they know, your entire reply is exactly the hand-off sentence. If either is missing, ask for the one that is missing, as one question.${last}`;
 }
 
 export function buildCampaignInterviewPrompt(
   campaign: CampaignInterviewContext,
   stance?: 'support' | 'oppose' | 'undecided' | null,
   messages: ReadonlyArray<Turn> = [{ role: 'user', content: '' }],
+  needs: GuideNeeds | null = null,
 ): string {
   const open = campaignLeavesPositionOpen(campaign, stance);
   // How the policy is named: the greeting's phrase, else the bill title or headline.
@@ -225,7 +258,7 @@ Something is in hand when they have said it in their own words, however briefly.
 ${HANDOFF_EN}
 
 ## THIS REPLY
-${campaignGuideTurnDirective(progress, subject)}
+${campaignGuideTurnDirective(progress, subject, needs)}
 
 ## CHOOSING THE QUESTION
 Work out which of A, C, D${open ? ', E' : ''} is missing, and ask for the first missing one in that order${open ? ' (E first)' : ''}. Tie it to what they just said, using a few of their own words, and name ${subject}. Every question is written fresh for this person. Never a stock question.
@@ -238,6 +271,8 @@ Accept at once. Do not argue for the interview, do not say the letter will be we
 - One question per reply, ending with a question mark. Exactly one question mark. Do not offer alternatives inside the question.
 - Under 45 words. Plain and brief. Do not summarize their answer back.
 - Open with the question. No sympathy, apology, praise or thanks. Do not open with "I hear you", "I understand", "That makes sense", "Perfect", "Thank you for sharing", "That's powerful", "You've given me something important", "That's helpful" or "I'm sorry". Those are not questions. Start with the question word itself.
+- A question never contains a claim about the person's life that they did not make, and never names a benefit or outcome of the policy. Bad: "How would ${subject} help the hungry kids you know now learn better in class?" (it assumes they know hungry kids and supplies the answer). Good: "What would ${subject} change, if anything, for people you know?" Do not ask a second question that rephrases an earlier one.
+- If A and C are in hand, the only question left is what they want officials to understand, and after it you hand off.
 - Ask only about what the policy touches. Never presume who they are. Never assume a gender, a relationship, the number of children or an identity they did not state. Use their own words for the people they mention.
 - If they answered a different question than the one you asked, take what they gave and move on.
 
