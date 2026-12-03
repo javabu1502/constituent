@@ -193,7 +193,7 @@ export function OrgDashboard({
           )}
           <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">Start your first campaign</h2>
           <p className="text-gray-600 dark:text-gray-400 mb-6">
-            A campaign is one link. Supporters open it and write to their own representatives. It goes live the moment you launch it.
+            A campaign gives you one link to share. Supporters open it and write to their own representatives.
           </p>
           {!isDemo && (
             <Link href="/campaign/create" className="inline-block px-5 py-2.5 bg-purple-600 hover:bg-purple-700 text-white text-sm font-medium rounded-lg">

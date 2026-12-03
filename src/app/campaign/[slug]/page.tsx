@@ -489,7 +489,7 @@ export default async function CampaignPage({ params }: PageProps) {
               rel="noopener noreferrer"
               className="mt-4 block text-sm text-purple-700 dark:text-purple-300 hover:underline"
             >
-              📄 The bill: <span className="font-medium">{campaign.bill_title || 'View bill'}</span>
+              The bill:<span className="font-medium">{campaign.bill_title || 'View bill'}</span>
             </a>
           ) : null
         )}
@@ -539,7 +539,7 @@ export default async function CampaignPage({ params }: PageProps) {
                   <div className="h-2 rounded-full bg-purple-600 dark:bg-purple-400 transition-all" style={{ width: `${pct}%` }} />
                 </div>
                 <p className="text-xs text-purple-500 dark:text-purple-400 mt-1 text-right">
-                  {count < next ? `${next - count} more to reach ${next}` : `${next}+ reached!`}
+                  {count < next ? `${next - count} more to reach ${next}` : `${next}+ reached`}
                 </p>
               </div>
             );

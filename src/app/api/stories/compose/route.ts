@@ -41,7 +41,7 @@ export async function POST(request: Request) {
   }
 
   if (!process.env.ANTHROPIC_API_KEY) {
-    return NextResponse.json({ error: 'AI assistant is temporarily unavailable' }, { status: 503 });
+    return NextResponse.json({ error: 'The story guide is unavailable right now. Please try again in a few minutes.' }, { status: 503 });
   }
 
   let raw: unknown;
@@ -68,7 +68,7 @@ export async function POST(request: Request) {
     // allowed; a token that is present but invalid is still rejected.
     const valid = await verifyTurnstile(turnstileToken || '', { strict: false });
     if (!valid) {
-      return NextResponse.json({ error: 'CAPTCHA verification failed' }, { status: 403 });
+      return NextResponse.json({ error: 'We could not confirm you are a person. Reload the page and try again.' }, { status: 403 });
     }
   }
   const { allowed } = await enforceDailyQuota(ip, 'chat', identity);

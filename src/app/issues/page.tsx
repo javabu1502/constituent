@@ -56,8 +56,8 @@ export default async function IssuesPage() {
         <div>
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Weigh In</h1>
           <p className="text-gray-600 dark:text-gray-400 mt-1">
-            Questions in front of Congress and your state. Read both sides and tell your officials where you stand.
-            My Democracy does not take a side.
+            The questions being decided in Washington and the states. Read both sides, pick your position,
+            and send it to the people who represent you. My Democracy does not take a side.
           </p>
           {totalActions > 0 && (
             <div className="flex flex-wrap items-center gap-2 mt-3">

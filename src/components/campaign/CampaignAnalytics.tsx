@@ -195,10 +195,10 @@ function photoRequestMailto(story: StoryListItem, campaignName: string): string 
   const body =
     `Hi ${firstName},\n\n` +
     `Thank you again for sharing your story with the "${campaignName}" campaign. ` +
-    `A photo makes stories like yours land even harder with decision-makers and the press.\n\n` +
+    `Stories with a photo get more attention from decision-makers and the press.\n\n` +
     `If you're comfortable, could you reply with a photo of yourself (or one that fits your story)? ` +
     `We'll only use it the ways you've already approved, and you can say no or change your mind at any time.\n\n` +
-    `Thank you!`;
+    `Thank you.`;
   return `mailto:${story.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 }
 
@@ -373,7 +373,7 @@ function StorytellingAnalytics({ analytics, campaignName, insightsPanel, isDemo 
               }}
               className="px-3 py-1.5 text-sm font-medium border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 rounded-lg transition-colors"
             >
-              {copiedEmails ? 'Copied!' : 'Copy all emails'}
+              {copiedEmails ? 'Copied' : 'Copy all emails'}
             </button>
           </div>
           <ul className="divide-y divide-gray-100 dark:divide-gray-700">
@@ -413,9 +413,8 @@ function StorytellingAnalytics({ analytics, campaignName, insightsPanel, isDemo 
         <div className="bg-surface dark:bg-gray-800 rounded-xl border border-rule dark:border-gray-700 p-5">
           <p className="text-xs text-gray-500 dark:text-gray-400 mb-4">
             Every official (federal, state, and local) matched from your storytellers&rsquo; addresses, with how many
-            storytellers each represents. Click one to pull up their constituents&rsquo; stories, then bring exactly those
-            stories to that office. &ldquo;State match&rdquo; officials are US senators inferred from the storyteller&rsquo;s state
-            (used for stories shared before address matching existed).
+            storytellers each represents. Click one to see their constituents&rsquo; stories. &ldquo;State match&rdquo; officials are US senators
+            matched from the storyteller&rsquo;s state alone.
           </p>
           {(['federal', 'state', 'local'] as const).map((lvl) => {
             const group = analytics.officials.filter((o) => o.level === lvl).slice(0, 20);
@@ -531,7 +530,7 @@ function StorytellingAnalytics({ analytics, campaignName, insightsPanel, isDemo 
                     : 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300 hover:bg-purple-200 dark:hover:bg-purple-900/50'
                 }`}
               >
-                📰 Press-ready
+                Press-ready
               </button>
               <button
                 onClick={() => setUseFilter(useFilter === CONTACT_USE ? '' : CONTACT_USE)}
@@ -541,7 +540,7 @@ function StorytellingAnalytics({ analytics, campaignName, insightsPanel, isDemo 
                     : 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300 hover:bg-purple-200 dark:hover:bg-purple-900/50'
                 }`}
               >
-                ✉️ OK to contact
+                OK to contact
               </button>
               <span className="text-gray-500 dark:text-gray-400 ml-auto">
                 {filtered.length} of {analytics.stories.length} stor{analytics.stories.length === 1 ? 'y' : 'ies'}
@@ -595,13 +594,13 @@ function StorytellingAnalytics({ analytics, campaignName, insightsPanel, isDemo 
                     {/* Contact + location, shown only when the storyteller shared them */}
                     {(s.city || s.state || s.email) && (
                       <div className="flex items-center gap-x-3 gap-y-0.5 flex-wrap text-xs text-gray-500 dark:text-gray-400 mb-1">
-                        {(s.city || s.state) && <span>📍 {[s.city, s.state].filter(Boolean).join(', ')}</span>}
-                        {s.email && <span>✉️ <a href={`mailto:${s.email}`} className="text-purple-600 dark:text-purple-400 hover:underline">{s.email}</a></span>}
+                        {(s.city || s.state) && <span>{[s.city, s.state].filter(Boolean).join(', ')}</span>}
+                        {s.email && <span><a href={`mailto:${s.email}`} className="text-purple-600 dark:text-purple-400 hover:underline">{s.email}</a></span>}
                       </div>
                     )}
                     {s.officials.length > 0 && (
                       <p className="text-xs text-gray-500 dark:text-gray-400 mb-1">
-                        🏛️ Represented by:{' '}
+                        Represented by:{' '}
                         {s.officials.map((name, i) => (
                           <button
                             key={name}
@@ -650,7 +649,7 @@ function StorytellingAnalytics({ analytics, campaignName, insightsPanel, isDemo 
                           href={photoRequestMailto(s, campaignName)}
                           className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-lg border border-purple-300 dark:border-purple-700 text-purple-700 dark:text-purple-300 hover:bg-purple-50 dark:hover:bg-purple-900/20 transition-colors"
                         >
-                          📷 Request a photo
+                          Request a photo
                         </a>
                       </div>
                     )}
@@ -692,7 +691,7 @@ function AdvocateOverview({
   const fmt = (d: Date) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
   const firstName = advocate.name.split(' ')[0];
 
-  const shoutOut = `Shout-out to ${firstName}${advocate.city ? ` from ${advocate.city}` : ''}, who has sent ${theirs.length} message${theirs.length !== 1 ? 's' : ''} to ${officials.length} lawmaker${officials.length !== 1 ? 's' : ''} in this campaign. Advocacy runs on people like ${firstName}. 🙌`;
+  const shoutOut = `Thank you to ${firstName}${advocate.city ? ` from ${advocate.city}` : ''}, who has sent ${theirs.length} message${theirs.length !== 1 ? 's' : ''} to ${officials.length} lawmaker${officials.length !== 1 ? 's' : ''} in this campaign.`;
 
   return (
     <div className="mb-4 p-4 rounded-xl border-2 border-purple-200 dark:border-purple-800 bg-purple-50/50 dark:bg-purple-900/10">
@@ -728,7 +727,7 @@ function AdvocateOverview({
         }}
         className="text-xs font-medium px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-700 text-white transition-colors"
       >
-        {copied ? 'Copied!' : 'Copy a shout-out to recognize them'}
+        {copied ? 'Copied' : 'Copy a shout-out to recognize them'}
       </button>
     </div>
   );

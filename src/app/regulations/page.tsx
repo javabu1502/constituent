@@ -39,7 +39,7 @@ export default function RegulationsPage() {
           Federal Regulations &amp; Public Comment
         </h1>
         <p className="text-gray-600 dark:text-gray-400 mb-4">
-          Federal agencies propose rules that affect everything from air quality to student loans. You have the legal right to comment on proposed rules before they become final.
+          Federal agencies propose rules on subjects such as air quality and student loans. You have the legal right to comment on proposed rules before they become final.
         </p>
 
         {/* Explainer card */}

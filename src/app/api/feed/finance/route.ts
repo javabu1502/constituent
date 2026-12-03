@@ -27,7 +27,7 @@ export async function GET() {
   }
 
   if (!process.env.FEC_API_KEY) {
-    return NextResponse.json({ error: 'FEC API key not configured' }, { status: 500 });
+    return NextResponse.json({ error: 'Campaign finance data is unavailable right now.' }, { status: 500 });
   }
 
   const admin = createAdminClient();

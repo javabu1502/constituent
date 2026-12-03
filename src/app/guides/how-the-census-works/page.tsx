@@ -44,7 +44,7 @@ export default function CensusGuidePage() {
 
         <div className="prose prose-gray dark:prose-invert max-w-none">
           <p className="text-lg text-gray-600 dark:text-gray-300 mb-8">
-            Every ten years, the United States counts every person living within its borders. The census determines how many representatives each state gets in Congress, how electoral votes are distributed, and how more than $2.8 trillion in federal funding is allocated. It&apos;s one of the most consequential exercises in American democracy.
+            Every ten years, the United States counts every person living within its borders. The census determines how many representatives each state gets in Congress, how electoral votes are distributed, and how more than $2.8 trillion in federal funding is allocated.
           </p>
 
           {/* What Is the Census? */}
@@ -59,13 +59,13 @@ export default function CensusGuidePage() {
             </h2>
             <div className="pl-10 text-gray-600 dark:text-gray-300 space-y-4">
               <p>
-                The census is a constitutionally mandated population count required by <strong className="text-gray-900 dark:text-white">Article I, Section 2</strong> of the US Constitution. Every ten years, the Census Bureau must count every person residing in the United States — not just citizens, but everyone.
+                The census is a constitutionally mandated population count required by <strong className="text-gray-900 dark:text-white">Article I, Section 2</strong> of the US Constitution. Every ten years, the Census Bureau must count every person residing in the United States, including people who are not citizens.
               </p>
               <p>
                 The first census was conducted in 1790 under Secretary of State Thomas Jefferson. US marshals went door-to-door counting 3.9 million people. Today, the Census Bureau uses mail, online forms, and in-person visits to count over 330 million people.
               </p>
               <p>
-                The census asks basic demographic questions: how many people live in the household, their ages, sex, race, ethnicity, and whether they own or rent. Your answers are protected by law — Title 13 of the US Code makes it illegal for the Census Bureau to share individual responses with any government agency, including law enforcement and immigration authorities.
+                The census asks basic demographic questions: how many people live in the household, their ages, sex, race, ethnicity, and whether they own or rent. Your answers are protected by law. Title 13 of the US Code makes it illegal for the Census Bureau to share individual responses with any government agency, including law enforcement and immigration authorities.
               </p>
             </div>
           </section>
@@ -85,7 +85,7 @@ export default function CensusGuidePage() {
                 <li><strong className="text-gray-900 dark:text-white">House apportionment</strong>: The 435 seats in the US House of Representatives are divided among the states based on population. After the 2020 census, six states gained seats and seven lost seats.</li>
                 <li><strong className="text-gray-900 dark:text-white">Redistricting</strong>: Census data is used to redraw congressional districts, state legislative districts, and local election boundaries. The maps determine which communities share representation.</li>
                 <li><strong className="text-gray-900 dark:text-white">Electoral votes</strong>: Each state&apos;s electoral vote count equals its House seats plus two senators. Census shifts in apportionment directly change the electoral map.</li>
-                <li><strong className="text-gray-900 dark:text-white">Federal funding</strong>: More than <strong className="text-gray-900 dark:text-white">$2.8 trillion</strong> in annual federal spending is distributed based on census data — including Medicaid, SNAP, highway funding, school grants, and housing assistance. An undercount means less money for your community.</li>
+                <li><strong className="text-gray-900 dark:text-white">Federal funding</strong>: More than <strong className="text-gray-900 dark:text-white">$2.8 trillion</strong> in annual federal spending is distributed based on census data, including Medicaid, SNAP, highway funding, school grants, and housing assistance. An undercount means less money for your community.</li>
               </ul>
             </div>
           </section>
@@ -161,7 +161,7 @@ export default function CensusGuidePage() {
             </h2>
             <div className="pl-10 text-gray-600 dark:text-gray-300 space-y-4">
               <p>
-                Census data is the foundation of redistricting — the process of redrawing electoral district boundaries. Here&apos;s how the pieces connect:
+                Census data is the foundation of redistricting, the process of redrawing electoral district boundaries:
               </p>
               <ol className="list-decimal list-inside space-y-2">
                 <li><strong className="text-gray-900 dark:text-white">Apportionment</strong>: Census population counts determine how many House seats each state receives.</li>
@@ -169,7 +169,7 @@ export default function CensusGuidePage() {
                 <li><strong className="text-gray-900 dark:text-white">Electoral votes shift</strong>: Changes in House seats directly change each state&apos;s electoral vote count for presidential elections.</li>
               </ol>
               <p>
-                Who draws the maps varies by state — some use independent commissions, others let the state legislature draw them, which can lead to <Link href="/guides/what-is-gerrymandering" className="text-purple-600 dark:text-purple-400 hover:underline">gerrymandering</Link>.
+                Who draws the maps varies by state. Some use independent commissions. Others let the state legislature draw them, which can lead to <Link href="/guides/what-is-gerrymandering" className="text-purple-600 dark:text-purple-400 hover:underline">gerrymandering</Link>.
               </p>
             </div>
           </section>
@@ -225,7 +225,7 @@ export default function CensusGuidePage() {
         {/* CTA Section */}
         <div className="mt-10 bg-purple-50 dark:bg-purple-900/20 rounded-2xl p-8 text-center">
           <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-3">
-            Want to shape how your community is represented?
+            Have a say in how your community is represented
           </h2>
           <p className="text-gray-600 dark:text-gray-300 mb-6">
             Contact your state legislators about redistricting and representation.

@@ -6,7 +6,7 @@ import { StatePicker } from '@/components/ui/StatePicker';
 export const metadata: Metadata = {
   title: 'All 50 States & DC | Voting Info, Representatives & Elections | My Democracy',
   description:
-    'Find voting rules, election dates, and elected officials for every U.S. state and Washington DC. Your starting point for civic engagement.',
+    'Find voting rules, election dates, and elected officials for every U.S. state and Washington DC.',
   keywords: [
     'US states government info',
     'state representatives',

@@ -394,11 +394,11 @@ export function TopicStep({ state, dispatch, onBack }: TopicStepProps) {
       });
 
       if (!res.ok) {
-        throw new Error(`Request failed (${res.status})`);
+        throw new Error('Something went wrong. Please try again.');
       }
 
       const reader = res.body?.getReader();
-      if (!reader) throw new Error('No response stream');
+      if (!reader) throw new Error('Something went wrong. Please try again.');
 
       const decoder = new TextDecoder();
       let text = '';
@@ -689,7 +689,7 @@ export function TopicStep({ state, dispatch, onBack }: TopicStepProps) {
         <div className="flex items-center justify-between mb-2">
           <label htmlFor="contact-why" className="block text-sm font-medium text-gray-700 dark:text-gray-300">
             Your personal why{' '}
-            <span className="text-gray-400 dark:text-gray-500 font-normal">(optional but powerful)</span>
+            <span className="text-gray-400 dark:text-gray-500 font-normal">(optional)</span>
           </label>
           <button
             type="button"
@@ -821,7 +821,7 @@ export function TopicStep({ state, dispatch, onBack }: TopicStepProps) {
         />
         <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">{personalWhy.length}/2000 characters</p>
         <p className="text-xs text-gray-500 dark:text-gray-400 mt-2">
-          Staff read personal stories and pass the memorable ones to the member. A specific detail from your life outweighs a page of talking points.
+          Staff read personal stories and pass the memorable ones to the member. One specific detail from your life helps.
           {' '}<a href="/guides/tell-your-story" target="_blank" rel="noopener noreferrer" className="text-purple-600 dark:text-purple-400 hover:underline">Read the full guide</a>.
         </p>
       </div>

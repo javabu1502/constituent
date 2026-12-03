@@ -214,8 +214,8 @@ export function CampaignCard({
       {!isDemo && closed && (
         <p className="mt-3 text-xs text-gray-500 dark:text-gray-400">
           {isStory
-            ? 'Not collecting stories. The public page and the embed say it is closed.'
-            : 'Not collecting messages. The public page and the embed say it is closed.'}
+            ? 'Closed. Not collecting stories.'
+            : 'Closed. Not collecting messages.'}
         </p>
       )}
     </div>

@@ -33,7 +33,7 @@ export default function StartAPetitionGuidePage() {
 
         <div className="prose prose-gray dark:prose-invert max-w-none">
           <p className="text-lg text-gray-600 dark:text-gray-300 mb-8">
-            Petitions are one of the oldest tools of democratic participation. The First Amendment to the U.S. Constitution explicitly protects the right &quot;to petition the Government for a redress of grievances.&quot; Whether you&apos;re collecting signatures online or going door-to-door, a well-crafted petition shows decision-makers that your concern has broad community support.
+            Petitions are one of the oldest tools of democratic participation. The First Amendment to the U.S. Constitution explicitly protects the right &quot;to petition the Government for a redress of grievances.&quot; A petition, collected online or door-to-door, shows decision-makers that your concern has community support.
           </p>
 
           {/* When Petitions Make a Difference */}
@@ -52,12 +52,12 @@ export default function StartAPetitionGuidePage() {
               </p>
               <ul className="list-disc list-inside space-y-2">
                 <li><strong className="text-gray-900 dark:text-white">Before a vote or decision</strong>: If a city council, school board, or legislature is about to vote on an issue, a petition delivered beforehand shows the breadth of public interest.</li>
-                <li><strong className="text-gray-900 dark:text-white">Ballot initiatives and referendums</strong>: In many states and municipalities, gathering a required number of valid signatures can place a measure directly on the ballot. Each state sets its own signature thresholds and filing rules — check with your state or local election office for specifics.</li>
+                <li><strong className="text-gray-900 dark:text-white">Ballot initiatives and referendums</strong>: In many states and municipalities, gathering a required number of valid signatures can place a measure directly on the ballot. Each state sets its own signature thresholds and filing rules. Check with your state or local election office for specifics.</li>
                 <li><strong className="text-gray-900 dark:text-white">Raising awareness</strong>: Even when a petition doesn&apos;t trigger a formal process, it can attract media attention and demonstrate that an issue has widespread support.</li>
-                <li><strong className="text-gray-900 dark:text-white">Corporate and institutional change</strong>: Petitions can also target private organizations — employers, universities, or companies — asking them to change a policy or practice.</li>
+                <li><strong className="text-gray-900 dark:text-white">Corporate and institutional change</strong>: Petitions can also target private organizations, such as employers, universities, or companies, asking them to change a policy or practice.</li>
               </ul>
               <p>
-                Petitions are less effective when the ask is vague, when they target someone without authority over the issue, or when they substitute for deeper organizing. Think of a petition as one tool in your advocacy toolkit, not the entire strategy.
+                Petitions are less effective when the ask is vague, when they target someone without authority over the issue, or when they substitute for deeper organizing. A petition is one tool among several.
               </p>
             </div>
           </section>
@@ -74,14 +74,14 @@ export default function StartAPetitionGuidePage() {
             </h2>
             <div className="pl-10 text-gray-600 dark:text-gray-300 space-y-3">
               <p>
-                A strong petition is clear, specific, and action-oriented. Here&apos;s what to include:
+                A strong petition includes:
               </p>
               <ul className="list-disc list-inside space-y-2">
-                <li><strong className="text-gray-900 dark:text-white">A specific recipient</strong>: Name the person or body with the power to make the change — for example, &quot;To the Mayor of Springfield&quot; or &quot;To the Board of Education, District 5.&quot;</li>
+                <li><strong className="text-gray-900 dark:text-white">A specific recipient</strong>: Name the person or body with the power to make the change, for example &quot;To the Mayor of Springfield&quot; or &quot;To the Board of Education, District 5.&quot;</li>
                 <li><strong className="text-gray-900 dark:text-white">A clear statement of the problem</strong>: In two to three sentences, explain what the issue is and why it matters. Stick to facts and avoid inflammatory language.</li>
-                <li><strong className="text-gray-900 dark:text-white">A concrete ask</strong>: State exactly what action you want the recipient to take. &quot;We request that the city council allocate funding for a new crosswalk at Elm Street and 3rd Avenue&quot; is far stronger than &quot;We want safer streets.&quot;</li>
-                <li><strong className="text-gray-900 dark:text-white">Supporting context</strong>: Include brief, factual background — relevant data, community impact, or a short personal story that illustrates the issue.</li>
-                <li><strong className="text-gray-900 dark:text-white">Space for signatures</strong>: Whether digital or on paper, include fields for the signer&apos;s name, address (or zip code), and date. If the petition is for a ballot initiative, your state may require additional information like a printed name or voter registration number.</li>
+                <li><strong className="text-gray-900 dark:text-white">A concrete ask</strong>: State exactly what action you want the recipient to take. &quot;We request that the city council allocate funding for a new crosswalk at Elm Street and 3rd Avenue&quot; is stronger than &quot;We want safer streets.&quot;</li>
+                <li><strong className="text-gray-900 dark:text-white">Supporting context</strong>: Include brief, factual background: relevant data, community impact, or a short personal story that illustrates the issue.</li>
+                <li><strong className="text-gray-900 dark:text-white">Space for signatures</strong>: On paper or online, include fields for the signer&apos;s name, address (or zip code), and date. If the petition is for a ballot initiative, your state may require additional information like a printed name or voter registration number.</li>
               </ul>
             </div>
           </section>
@@ -98,14 +98,14 @@ export default function StartAPetitionGuidePage() {
             </h2>
             <div className="pl-10 text-gray-600 dark:text-gray-300 space-y-3">
               <p>
-                The number of signatures you need depends on your goal. For a formal ballot initiative, your state or local government sets the threshold. For an advocacy petition, there is no magic number — but more signatures mean more credibility. Here are strategies for building support:
+                The number of signatures you need depends on your goal. For a formal ballot initiative, your state or local government sets the threshold. For an advocacy petition, there is no set number, but more signatures mean more credibility. Ways to build support:
               </p>
               <ul className="list-disc list-inside space-y-2">
                 <li><strong className="text-gray-900 dark:text-white">Start with your network</strong>: Ask friends, family, neighbors, and colleagues to sign first. Early momentum makes the petition feel credible to new signers.</li>
                 <li><strong className="text-gray-900 dark:text-white">Go door-to-door</strong>: In-person conversations are the most effective way to collect signatures, especially for local issues. Be prepared to explain the issue in 30 seconds or less.</li>
-                <li><strong className="text-gray-900 dark:text-white">Set up at community events</strong>: Farmers markets, festivals, and community meetings are excellent places to reach new people. Check whether you need a permit to collect signatures in public spaces in your area.</li>
+                <li><strong className="text-gray-900 dark:text-white">Set up at community events</strong>: Farmers markets, festivals, and community meetings are good places to reach new people. Check whether you need a permit to collect signatures in public spaces in your area.</li>
                 <li><strong className="text-gray-900 dark:text-white">Use social media</strong>: Share the petition link on neighborhood forums, community Facebook groups, and other social platforms. Ask supporters to share it with their own networks.</li>
-                <li><strong className="text-gray-900 dark:text-white">Partner with organizations</strong>: Local advocacy groups, neighborhood associations, and houses of worship can amplify your reach significantly.</li>
+                <li><strong className="text-gray-900 dark:text-white">Partner with organizations</strong>: Local advocacy groups, neighborhood associations, and houses of worship can help you reach more people.</li>
               </ul>
               <p>
                 If you are collecting signatures for a formal ballot measure, be sure to follow your state&apos;s rules carefully. Many states require that petition circulators be registered voters, that signatures be collected within a specific timeframe, and that each signature sheet include specific legal language.
@@ -125,7 +125,7 @@ export default function StartAPetitionGuidePage() {
             </h2>
             <div className="pl-10 text-gray-600 dark:text-gray-300 space-y-3">
               <p>
-                How you deliver a petition can be just as important as what it says. A thoughtful delivery strategy maximizes your impact:
+                Ways to deliver a petition:
               </p>
               <ul className="list-disc list-inside space-y-2">
                 <li><strong className="text-gray-900 dark:text-white">Deliver in person</strong>: Schedule a meeting with the decision-maker or deliver the petition at their office. Bring a small delegation of signers to reinforce that real people stand behind the request.</li>
@@ -160,7 +160,7 @@ export default function StartAPetitionGuidePage() {
                 <li><strong className="text-gray-900 dark:text-white">Your own website or form</strong>: For local issues, a simple online form or sign-up sheet gives you full control over the data and presentation. Tools like Google Forms or dedicated petition software can work well.</li>
               </ul>
               <p>
-                Keep in mind that online signatures carry less weight with some decision-makers than handwritten ones, especially at the local level. For maximum impact, consider combining online and in-person signature collection.
+                Keep in mind that online signatures carry less weight with some decision-makers than handwritten ones, especially at the local level. Consider combining online and in-person signature collection.
               </p>
             </div>
           </section>
@@ -177,8 +177,8 @@ export default function StartAPetitionGuidePage() {
         </div>
 
         <div className="mt-10 bg-purple-50 dark:bg-purple-900/20 rounded-2xl p-8 text-center">
-          <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-3">Petition live?</h2>
-          <p className="text-gray-600 dark:text-gray-300 mb-6">Pair it with a direct message. Officials weigh signatures and letters differently, and the letter usually lands harder.</p>
+          <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-3">Send a message with your petition</h2>
+          <p className="text-gray-600 dark:text-gray-300 mb-6">Officials weigh signatures and letters differently. A letter usually carries more weight.</p>
           <Link href="/contact" className="inline-flex items-center gap-2 px-6 py-3 bg-purple-600 hover:bg-purple-700 text-white font-semibold rounded-lg transition-colors">
             Write to Your Officials
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14 5l7 7m0 0l-7 7m7-7H3" /></svg>

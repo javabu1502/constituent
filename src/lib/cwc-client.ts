@@ -260,19 +260,19 @@ export type CwcButtonState = 'idle' | 'sending' | 'sent' | 'held' | 'failed' | '
 
 /** Copy for the CWC card after a send attempt. Flat sentences, no em dashes. */
 export const WEBFORM_COPY = {
-  idle: 'This office does not use the congressional delivery system yet, so My Democracy files your message in the office\'s own contact form for you. No email app needed. Your name and address go in the form\'s own fields.',
-  sending: 'Handing your message to the delivery queue.',
+  idle: 'My Democracy submits your message through this office\'s own contact form for you. No email app needed. Your name and address go with it.',
+  sending: 'Sending your message.',
   sent: 'Received. My Democracy will file it in the office\'s contact form within about an hour.',
   held: 'Received. A reviewer checks it before it goes to the office, usually within a day.',
 } as const;
 
 export const CWC_COPY = {
-  idle: 'Goes straight to the office through Communicating with Congress, the message system run by the House and Senate. No email app needed. Your name and address travel in separate fields, so no signature is needed in the text.',
-  sending: 'Handing your message to the congressional delivery system.',
-  sent: 'Received by the congressional delivery system. Delivery usually completes within minutes and pauses overnight during House and Senate maintenance windows.',
+  idle: 'Goes straight to the office from this site. No email app needed. Your name and address are sent with it, so the text needs no signature.',
+  sending: 'Sending your message.',
+  sent: 'Sent. It usually reaches the office within minutes. A message sent overnight can arrive the next morning.',
   held: 'Received. A reviewer checks it before it goes to the office, usually within a day.',
   blocked: 'This message could not be sent through this site.',
-  fallbackPrefix: 'We could not hand this message to the congressional delivery system.',
+  fallbackPrefix: 'We could not send this message from this site.',
   checking: 'Checking delivery options',
   lockedNote: 'Sent. Edits here no longer change what the office receives.',
   unresolvedAddress: 'We could not verify this street address. Congressional offices reject messages they cannot match to a home address. Dorm, campus, and PO Box addresses need a residential street.',

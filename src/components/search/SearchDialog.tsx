@@ -134,7 +134,7 @@ export function SearchDialog({ onClose }: SearchDialogProps) {
     serverResultItems.push({
       type: 'legislator',
       title: leg.name,
-      subtitle: `${leg.title} (${leg.party}) — ${leg.state}`,
+      subtitle: `${leg.title} (${leg.party}), ${leg.state}`,
       href: `/rep/${leg.id}`,
     });
   }

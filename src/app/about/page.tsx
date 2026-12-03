@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
   title: 'About | My Democracy',
-  description: 'Learn how My Democracy helps you write to your elected officials with AI-assisted messaging. Free, private, and easy to use.',
+  description: 'My Democracy finds your elected officials and helps you write to them. Free for constituents.',
   alternates: {
     canonical: 'https://www.mydemocracy.app/about',
   },
@@ -36,10 +36,10 @@ export default function AboutPage() {
                     <strong className="text-gray-900 dark:text-white">Find all your elected officials</strong>: federal, state, and local, from one address lookup
                   </li>
                   <li>
-                    <strong className="text-gray-900 dark:text-white">Write personalized messages with AI assistance</strong>: emails or phone scripts that you review and edit before sending
+                    <strong className="text-gray-900 dark:text-white">Write a message in your own words</strong>: an email or phone script that you review and edit before sending
                   </li>
                   <li>
-                    <strong className="text-gray-900 dark:text-white">Contact via email or phone</strong>: send emails directly or call with an AI-generated script
+                    <strong className="text-gray-900 dark:text-white">Contact by email or phone</strong>: send an email or call with a script
                   </li>
                 </ul>
               </div>
@@ -53,19 +53,19 @@ export default function AboutPage() {
                     <strong className="text-gray-900 dark:text-white">Voting records</strong>: track how your officials vote on legislation
                   </li>
                   <li>
-                    <strong className="text-gray-900 dark:text-white">Campaign finance</strong>: follow the money behind your officials
+                    <strong className="text-gray-900 dark:text-white">Campaign finance</strong>: see who funds your officials&apos; campaigns
                   </li>
                   <li>
                     <strong className="text-gray-900 dark:text-white">Lobbying activity</strong>: see who&apos;s lobbying your officials
                   </li>
                   <li>
-                    <strong className="text-gray-900 dark:text-white">AI-generated bios</strong>: understand your officials&apos; backgrounds and priorities
+                    <strong className="text-gray-900 dark:text-white">Bios</strong>: your officials&apos; backgrounds and priorities
                   </li>
                   <li>
                     <strong className="text-gray-900 dark:text-white">Committee assignments</strong>: know where your officials have influence
                   </li>
                   <li>
-                    <strong className="text-gray-900 dark:text-white">Bill tracking with AI summaries</strong>: follow legislation that matters to you
+                    <strong className="text-gray-900 dark:text-white">Bill tracking</strong>: follow bills, with a short summary of each
                   </li>
                   <li>
                     <strong className="text-gray-900 dark:text-white">Per-representative news</strong>: stay informed about what your officials are doing
@@ -88,7 +88,7 @@ export default function AboutPage() {
               </div>
               <div>
                 <p>
-                  <strong className="text-gray-900 dark:text-white">Privacy-forward:</strong> your data is stored securely, never sold, and deletion is available anytime.
+                  <strong className="text-gray-900 dark:text-white">Privacy:</strong> your data is never sold, and you can delete it anytime.
                 </p>
               </div>
             </div>
@@ -141,7 +141,7 @@ export default function AboutPage() {
                   <strong className="text-gray-900 dark:text-white">A message in your own words carries more weight</strong> than a form letter or script
                 </li>
                 <li>
-                  <strong className="text-gray-900 dark:text-white">Your officials work for you</strong>: but only if they hear from you
+                  <strong className="text-gray-900 dark:text-white">Officials can only count the constituents they hear from</strong>
                 </li>
               </ul>
             </div>
@@ -160,16 +160,16 @@ export default function AboutPage() {
             <div className="space-y-3 text-gray-600 dark:text-gray-300 pl-10">
               <ul className="list-disc list-inside space-y-2">
                 <li>
-                  <strong className="text-gray-900 dark:text-white">Not a form letter</strong>: every message is unique, written by AI based on your words
+                  <strong className="text-gray-900 dark:text-white">No form letters</strong>: each message is drafted from what you wrote
                 </li>
                 <li>
-                  <strong className="text-gray-900 dark:text-white">Federal, state, AND local</strong>: contact all your officials from one place
+                  <strong className="text-gray-900 dark:text-white">Federal, state, and local</strong>: contact all your officials from one place
                 </li>
                 <li>
-                  <strong className="text-gray-900 dark:text-white">Every contact counts</strong>: congressional offices tally every constituent message
+                  <strong className="text-gray-900 dark:text-white">Offices keep count</strong>: congressional offices tally every constituent message
                 </li>
                 <li>
-                  <strong className="text-gray-900 dark:text-white">Your personal story matters most</strong>: real constituent stories are what move legislators to act
+                  <strong className="text-gray-900 dark:text-white">Your own story carries weight</strong>: a specific experience stands out to the staff who read constituent mail
                 </li>
               </ul>
             </div>
@@ -188,7 +188,7 @@ export default function AboutPage() {
             <div className="space-y-3 text-gray-600 dark:text-gray-300 pl-10">
               <ul className="list-disc list-inside space-y-2">
                 <li>
-                  <strong className="text-gray-900 dark:text-white">More ways to follow a bill after you write</strong>, so a message is the start of something rather than the end of it
+                  <strong className="text-gray-900 dark:text-white">More ways to follow a bill after you write</strong>
                 </li>
               </ul>
             </div>

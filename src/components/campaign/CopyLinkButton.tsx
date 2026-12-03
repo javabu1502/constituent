@@ -26,7 +26,7 @@ export function CopyLinkButton({ slug, menuItem = false }: { slug: string; menuI
       onClick={handleCopy}
       className={triggerCls}
     >
-      {copied ? 'Copied!' : 'Share'}
+      {copied ? 'Copied' : 'Share'}
     </button>
   );
 }

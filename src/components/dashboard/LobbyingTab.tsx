@@ -106,7 +106,7 @@ export function LobbyingTab({ repId, repName, chamber }: { repId: string; repNam
       {/* Data source header */}
       <div className="bg-amber-50 dark:bg-amber-900/20 rounded-lg p-3 border border-amber-200 dark:border-amber-800">
         <p className="text-xs text-amber-800 dark:text-amber-300">
-          Lobbying activity on <strong>{firstName}&apos;s committee jurisdictions</strong> for {data.quarters_covered.join(' & ')}. The LDA tracks lobbying at the chamber level, not per-member. These filings target the {chamber === 'senate' ? 'Senate' : 'House'} on issues under committees {firstName} serves on.
+          Lobbying activity on <strong>{firstName}&apos;s committee jurisdictions</strong> for {data.quarters_covered.join(' & ')}. Lobbying filings name a chamber, not a member. These filings target the {chamber === 'senate' ? 'Senate' : 'House'} on issues under committees {firstName} serves on.
         </p>
       </div>
 
@@ -288,7 +288,7 @@ export function LobbyingTab({ repId, repName, chamber }: { repId: string; repNam
             Lobbying Connections
           </h4>
           <p className="text-xs text-gray-500 dark:text-gray-400 mb-3">
-            Organizations that both donated to {repName} AND lobbied on issues under their committees.
+            Organizations that donated to {repName} and lobbied on issues under their committees.
           </p>
           <div className="space-y-2">
             {data.lobbying_connections.map((conn, i) => (

@@ -4,11 +4,11 @@ import { BreadcrumbJsonLd } from '@/lib/seo';
 
 export const metadata: Metadata = {
   title: 'How to Contact Your State Legislators | My Democracy',
-  description: 'Learn how to find and contact your state senators and representatives. Discover why state-level advocacy is often more effective than federal.',
+  description: 'Learn how to find and contact your state senators and representatives. Learn why state-level advocacy is often more effective than federal.',
   keywords: ['state legislature', 'state senator', 'state representative', 'contact state government', 'state advocacy', 'local politics'],
   openGraph: {
     title: 'How to Contact Your State Legislators | My Democracy',
-    description: 'Learn how to find and contact your state senators and representatives. Discover why state-level advocacy is often more effective than federal.',
+    description: 'Learn how to find and contact your state senators and representatives. Learn why state-level advocacy is often more effective than federal.',
     type: 'article',
   },
 };
@@ -36,7 +36,7 @@ export default function ContactStateLegislatorsGuidePage() {
 
         <div className="prose prose-gray dark:prose-invert max-w-none">
           <p className="text-lg text-gray-600 dark:text-gray-300 mb-8">
-            While Congress gets most of the attention, your state legislators often have more direct impact on your daily life. Here&apos;s how to find them and reach them.
+            Your state legislators often have more direct impact on your daily life than Congress does.
           </p>
 
           {/* Why State Government Matters */}
@@ -149,7 +149,7 @@ export default function ContactStateLegislatorsGuidePage() {
                 <strong className="text-gray-900 dark:text-white">In-Person</strong>: Attend town halls, legislative hearings, or request a meeting. State legislators are far more accessible than members of Congress.
               </p>
               <p>
-                <strong className="text-gray-900 dark:text-white">Testify</strong>: Many state legislatures allow public testimony on bills. This is direct democracy in action.
+                <strong className="text-gray-900 dark:text-white">Testify</strong>: Many state legislatures allow public testimony on bills.
               </p>
             </div>
           </section>
@@ -167,7 +167,7 @@ export default function ContactStateLegislatorsGuidePage() {
             <div className="pl-10">
               <ul className="list-disc list-inside text-gray-600 dark:text-gray-300 space-y-2">
                 <li><strong className="text-gray-900 dark:text-white">Know the bill number</strong>: State bills are tracked by number (e.g., HB 123, SB 456). Be specific.</li>
-                <li><strong className="text-gray-900 dark:text-white">Time it right</strong>: Contact before committee hearings or floor votes for maximum impact.</li>
+                <li><strong className="text-gray-900 dark:text-white">Time it right</strong>: Contact before committee hearings or floor votes.</li>
                 <li><strong className="text-gray-900 dark:text-white">Build relationships</strong>: State legislators remember constituents who engage consistently.</li>
                 <li><strong className="text-gray-900 dark:text-white">Attend hearings</strong>: Your physical presence matters, even if you don&apos;t testify.</li>
                 <li><strong className="text-gray-900 dark:text-white">Connect local</strong>: Explain how state policy affects your community specifically.</li>
@@ -207,7 +207,7 @@ export default function ContactStateLegislatorsGuidePage() {
             </h2>
             <div className="pl-10 text-gray-600 dark:text-gray-300 space-y-4">
               <p>
-                Not all state legislatures work the same way. Understanding your state&apos;s structure will help you advocate more effectively.
+                State legislatures do not all work the same way.
               </p>
 
               <div className="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg p-4">
@@ -224,7 +224,7 @@ export default function ContactStateLegislatorsGuidePage() {
                 </p>
                 <ul className="list-disc list-inside space-y-2">
                   <li><strong className="text-gray-900 dark:text-white">Full-time legislatures</strong>: California, New York, Pennsylvania, and Michigan have full-time, year-round legislatures. Legislators are paid a full salary and treat it as their primary job. You can reach them at the capitol most of the year.</li>
-                  <li><strong className="text-gray-900 dark:text-white">Part-time legislatures</strong>: Texas meets for only <a href="https://www.ncsl.org/about-state-legislatures/legislative-session-length" target="_blank" rel="noopener noreferrer" className="text-purple-600 dark:text-purple-400 hover:underline">140 days every two years</a>. New Hampshire legislators earn just <a href="https://www.ncsl.org/about-state-legislatures/2024-legislator-compensation" target="_blank" rel="noopener noreferrer" className="text-purple-600 dark:text-purple-400 hover:underline">$100 per year</a>. Montana, Nevada, and North Dakota also meet every other year. Timing your advocacy around their session schedule is critical.</li>
+                  <li><strong className="text-gray-900 dark:text-white">Part-time legislatures</strong>: Texas meets for only <a href="https://www.ncsl.org/about-state-legislatures/legislative-session-length" target="_blank" rel="noopener noreferrer" className="text-purple-600 dark:text-purple-400 hover:underline">140 days every two years</a>. New Hampshire legislators earn just <a href="https://www.ncsl.org/about-state-legislatures/2024-legislator-compensation" target="_blank" rel="noopener noreferrer" className="text-purple-600 dark:text-purple-400 hover:underline">$100 per year</a>. Montana, Nevada, and North Dakota also meet every other year. Time your advocacy around the session schedule.</li>
                   <li><strong className="text-gray-900 dark:text-white">Hybrid legislatures</strong>: Most states fall somewhere in between. Ohio, Colorado, and Florida have legislatures that meet for several months each year but are not considered full-time positions.</li>
                 </ul>
               </div>
@@ -235,7 +235,7 @@ export default function ContactStateLegislatorsGuidePage() {
                   This distinction matters because it shapes how legislators interact with constituents:
                 </p>
                 <ul className="list-disc list-inside space-y-2">
-                  <li><strong className="text-gray-900 dark:text-white">Citizen legislatures</strong>: States like New Hampshire (<a href="https://www.ncsl.org/about-state-legislatures/number-of-legislators-and-length-of-terms" target="_blank" rel="noopener noreferrer" className="text-purple-600 dark:text-purple-400 hover:underline">400 House members</a>!), Wyoming, and Vermont have legislators who hold other jobs and serve part-time. They often live and work in your community, making them very accessible. You might run into them at the grocery store.</li>
+                  <li><strong className="text-gray-900 dark:text-white">Citizen legislatures</strong>: States like New Hampshire (<a href="https://www.ncsl.org/about-state-legislatures/number-of-legislators-and-length-of-terms" target="_blank" rel="noopener noreferrer" className="text-purple-600 dark:text-purple-400 hover:underline">400 House members</a>), Wyoming, and Vermont have legislators who hold other jobs and serve part-time. They often live and work in your community, making them very accessible. You might run into them at the grocery store.</li>
                   <li><strong className="text-gray-900 dark:text-white">Professional legislatures</strong>: States like California and New York have legislators with full salaries, large staffs, and year-round schedules. Contacting them works more like contacting a member of Congress, and you&apos;ll typically interact with staff first.</li>
                 </ul>
               </div>
@@ -266,7 +266,7 @@ export default function ContactStateLegislatorsGuidePage() {
             </h2>
             <div className="pl-10 text-gray-600 dark:text-gray-300 space-y-4">
               <p>
-                Calling your state legislator is often more personal than calling a congressional office. In many states, especially those with citizen or part-time legislatures, the legislator may answer the phone themselves. Be prepared for a real conversation, not just leaving a message with a staffer.
+                Calling your state legislator is often more personal than calling a congressional office. In many states, especially those with citizen or part-time legislatures, the legislator may answer the phone themselves. Be prepared for a conversation.
               </p>
 
               <div className="bg-gray-50 dark:bg-gray-800 border border-rule dark:border-gray-700 rounded-lg p-5 space-y-4">
@@ -298,7 +298,7 @@ export default function ContactStateLegislatorsGuidePage() {
                   <p>
                     <strong className="text-gray-900 dark:text-white">Engage if they respond:</strong>
                     <br />
-                    Unlike congressional calls, your state legislator may want to discuss the issue with you. Be ready to share your perspective, answer questions, or listen to their position. This is a genuine opportunity to influence their thinking.
+                    Unlike congressional calls, your state legislator may want to discuss the issue with you. Be ready to share your perspective, answer questions, or listen to their position.
                   </p>
 
                   <p>
@@ -327,7 +327,7 @@ export default function ContactStateLegislatorsGuidePage() {
             </h2>
             <div className="pl-10 text-gray-600 dark:text-gray-300 space-y-4">
               <p>
-                Emails to state legislators can be more conversational than those to Congress. In many states, your email goes directly to the legislator&apos;s inbox rather than being screened by staff. This is your chance to make a personal connection.
+                Emails to state legislators can be more conversational than those to Congress. In many states, your email goes directly to the legislator&apos;s inbox rather than being screened by staff.
               </p>
 
               <div className="bg-gray-50 dark:bg-gray-800 border border-rule dark:border-gray-700 rounded-lg p-5 space-y-4">
@@ -337,7 +337,7 @@ export default function ContactStateLegislatorsGuidePage() {
                   <p>
                     <strong className="text-gray-900 dark:text-white">Subject Line:</strong>
                     <br />
-                    <span className="text-purple-600 dark:text-purple-400">[Your City]</span> constituent - Please <span className="text-purple-600 dark:text-purple-400">[support/oppose]</span> <span className="text-purple-600 dark:text-purple-400">[Bill Number]</span>
+                    <span className="text-purple-600 dark:text-purple-400">[Your City]</span> constituent: Please <span className="text-purple-600 dark:text-purple-400">[support/oppose]</span> <span className="text-purple-600 dark:text-purple-400">[Bill Number]</span>
                   </p>
 
                   <p>
@@ -347,7 +347,7 @@ export default function ContactStateLegislatorsGuidePage() {
                   <div className="bg-surface dark:bg-gray-900 border border-rule dark:border-gray-700 rounded p-4 space-y-3 text-sm">
                     <p>Dear <span className="text-purple-600 dark:text-purple-400">[Representative/Senator]</span> <span className="text-purple-600 dark:text-purple-400">[Last Name]</span>,</p>
 
-                    <p>My name is <span className="text-purple-600 dark:text-purple-400">[Your Name]</span> and I live in <span className="text-purple-600 dark:text-purple-400">[your city/neighborhood]</span> in your district. I&apos;m writing to ask you to <span className="text-purple-600 dark:text-purple-400">[support/oppose]</span> <span className="text-purple-600 dark:text-purple-400">[Bill Number - Bill Name]</span>.</p>
+                    <p>My name is <span className="text-purple-600 dark:text-purple-400">[Your Name]</span> and I live in <span className="text-purple-600 dark:text-purple-400">[your city/neighborhood]</span> in your district. I&apos;m writing to ask you to <span className="text-purple-600 dark:text-purple-400">[support/oppose]</span> <span className="text-purple-600 dark:text-purple-400">[Bill Number, Bill Name]</span>.</p>
 
                     <p>This issue is important to me personally because <span className="text-purple-600 dark:text-purple-400">[explain your connection to the issue. Be specific and genuine. Mention your neighborhood, your family, your workplace, or your community. One or two paragraphs is plenty.]</span></p>
 
@@ -362,14 +362,14 @@ export default function ContactStateLegislatorsGuidePage() {
                       <br />
                       <span className="text-purple-600 dark:text-purple-400">[Your Address]</span>
                       <br />
-                      <span className="text-purple-600 dark:text-purple-400">[Your Phone Number - optional but recommended]</span>
+                      <span className="text-purple-600 dark:text-purple-400">[Your Phone Number (optional but recommended)]</span>
                     </p>
                   </div>
                 </div>
               </div>
 
               <p className="text-sm italic">
-                Tip: Mentioning your specific neighborhood or community helps the legislator connect your message to their district. Offering to meet in person signals that you&apos;re an engaged, long-term constituent, not just sending a form letter.
+                Tip: Mentioning your specific neighborhood or community helps the legislator connect your message to their district. Offering to meet in person signals that you are an engaged constituent.
               </p>
             </div>
           </section>
@@ -386,7 +386,7 @@ export default function ContactStateLegislatorsGuidePage() {
             </h2>
             <div className="pl-10 text-gray-600 dark:text-gray-300 space-y-4">
               <p>
-                One of the most common mistakes in advocacy is contacting the wrong level of government. Here&apos;s a quick reference to help you direct your energy where it will actually make a difference.
+                A common mistake in advocacy is contacting the wrong level of government. Use this table to find the right one.
               </p>
 
               <div className="space-y-3">
@@ -487,7 +487,7 @@ export default function ContactStateLegislatorsGuidePage() {
             </h2>
             <div className="pl-10 text-gray-600 dark:text-gray-300 space-y-4">
               <p>
-                Committee hearings are where the real work of legislating happens at the state level. Most bills live or die in committee. They never reach a full floor vote. Attending and testifying at hearings is one of the most powerful forms of civic engagement available to you.
+                Most of the work of legislating at the state level happens in committee hearings. Most bills die in committee and never reach a full floor vote. You can attend these hearings and testify.
               </p>
 
               <div className="space-y-4">
@@ -512,7 +512,7 @@ export default function ContactStateLegislatorsGuidePage() {
                 <div>
                   <h3 className="font-semibold text-gray-900 dark:text-white mb-2">How to Sign Up to Testify</h3>
                   <p className="mb-2">
-                    The process varies by state, but here is what to expect:
+                    The process varies by state. Common options:
                   </p>
                   <ul className="list-disc list-inside space-y-2">
                     <li><strong className="text-gray-900 dark:text-white">Pre-registration</strong>: Some states require you to sign up online in advance. Check the committee&apos;s page for a sign-up form or instructions.</li>
@@ -536,7 +536,7 @@ export default function ContactStateLegislatorsGuidePage() {
                 <div>
                   <h3 className="font-semibold text-gray-900 dark:text-white mb-2">Tips for Effective Testimony</h3>
                   <ul className="list-disc list-inside space-y-2">
-                    <li><strong className="text-gray-900 dark:text-white">Tell your story</strong>: Personal narratives are far more persuasive than statistics. Legislators hear data all day, and your lived experience is what moves them.</li>
+                    <li><strong className="text-gray-900 dark:text-white">Tell your story</strong>: Personal stories are more persuasive than statistics. Legislators hear data all day.</li>
                     <li><strong className="text-gray-900 dark:text-white">Be respectful and concise</strong>: Thank the committee for their time. Stay within your allotted time. Avoid reading verbatim if you can. Eye contact matters.</li>
                     <li><strong className="text-gray-900 dark:text-white">Arrive early</strong>: Hearings can run long and testimony is usually taken in sign-up order. Arriving early also gives you time to get oriented.</li>
                     <li><strong className="text-gray-900 dark:text-white">Dress appropriately</strong>: Business casual is a safe choice. You want to be taken seriously as a citizen participant.</li>
@@ -574,7 +574,7 @@ export default function ContactStateLegislatorsGuidePage() {
         {/* CTA Section */}
         <div className="mt-10 bg-purple-50 dark:bg-purple-900/20 rounded-2xl p-8 text-center">
           <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-3">
-            Ready to contact your state legislators?
+            Contact your state legislators
           </h2>
           <p className="text-gray-600 dark:text-gray-300 mb-6">
             Find all your officials, federal and state, with one address lookup.

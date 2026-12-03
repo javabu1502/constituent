@@ -157,6 +157,8 @@ interface StaffEmailEntry {
   email: string;
   stafferFirstName: string;
   stafferLastName: string;
+  /** Who the staffer works for, so a row is not applied to a successor. */
+  memberLastName?: string;
 }
 
 // Cache for loaded data
@@ -212,6 +214,20 @@ function normalizeMemberName(name: string): string {
 }
 
 /**
+ * Whether a staff row belongs to this member. Compared on the surname with
+ * accents and punctuation removed, either one containing the other, so
+ * "Luna" still matches "Paulina Luna". A row with no member name is trusted,
+ * as it was before.
+ */
+export function staffRowIsFor(entry: { memberLastName?: string }, lastName: string): boolean {
+  const plain = (s: string) => normalizeMemberName(s.normalize('NFD'));
+  const row = plain(entry.memberLastName ?? '');
+  const member = plain(lastName);
+  if (!row || !member) return true;
+  return row.includes(member) || member.includes(row);
+}
+
+/**
  * Load staff emails from LegiStorm CSV.
  * Builds a lookup map:
  *   Senate: sen_{STATE}_{normalizedLastName}
@@ -263,6 +279,7 @@ function loadStaffEmails(): Map<string, StaffEmailEntry> {
         email,
         stafferFirstName: stafferFirstName || '',
         stafferLastName: stafferLastName || '',
+        memberLastName: memberLastName || '',
       });
     }
   }
@@ -314,7 +331,12 @@ function getFederalEmailInfo(
     }
   }
 
-  if (entry) {
+  // The table is keyed by seat, and a seat outlives its member. When OK-01
+  // passed from Kevin Hern to Mark Tedford on 2026-11-30 this handed Tedford's
+  // mail to a Hern staffer, and GA-13 and CA-14 had been doing the same for
+  // their previous members. A row counts only if it names the person who
+  // holds the seat now.
+  if (entry && staffRowIsFor(entry, legislator.name.last)) {
     return {
       email: entry.email,
       stafferFirstName: entry.stafferFirstName,

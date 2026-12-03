@@ -93,8 +93,13 @@ describe('reading a definition', () => {
 describe('the vendored snapshot', () => {
   const ids = definedMembers();
 
-  it('covers every senator not on CWC', () => {
-    expect(ids.length).toBe(47);
+  // 47 when snapshotted. Alan Armstrong (A000383) left the Senate on
+  // 2026-11-30 and his definition went with him: the page it walks now
+  // answers 403. Kevin Hern holds that seat and has no definition yet, so
+  // one senator who is not on CWC is not covered here.
+  it('covers the senators not on CWC that have a definition', () => {
+    expect(ids.length).toBe(46);
+    expect(ids).not.toContain('A000383');
   });
 
   it('parses every one, with a success matcher on each', () => {

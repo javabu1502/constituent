@@ -56,7 +56,7 @@ export default async function DashboardSupportersPage() {
       <div className="max-w-3xl mx-auto px-4 py-12">
         <h1 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">Your supporters</h1>
         <p className="text-gray-700 dark:text-gray-300">
-          We could not create a public handle for {orgName}. Set an organization name in{' '}
+          We could not set up your supporters page for {orgName}. Add an organization name in{' '}
           <Link href="/dashboard/settings" className="text-purple-700 dark:text-purple-300 hover:underline">
             settings
           </Link>{' '}
@@ -76,7 +76,7 @@ export default async function DashboardSupportersPage() {
     <div className="max-w-5xl mx-auto px-4 py-10">
       <p className="label mb-3">Supporters</p>
       <h1 className="text-4xl sm:text-5xl font-extrabold tracking-tighter leading-[0.98] text-gray-900 dark:text-white mb-4">
-        Who you can call on, and where.
+        Your supporters and where they live
       </h1>
       <p className="text-lg leading-relaxed text-gray-700 dark:text-gray-300 max-w-[62ch] mb-10">
         People who joined {orgName}, took an action on one of your campaigns, or shared their story with you.
@@ -121,7 +121,7 @@ export default async function DashboardSupportersPage() {
       <section className="mb-14">
         <h2 className="label mb-3 border-t border-gray-900 dark:border-gray-600 pt-6">Put the form on your own site</h2>
         <p className="text-sm text-gray-700 dark:text-gray-300 mb-4 max-w-[62ch]">
-          Paste this where you want the form to appear. It resizes itself to fit.
+          Paste this where you want the form to appear.
         </p>
         <EmbedSnippet slug={slug} />
       </section>
@@ -129,8 +129,8 @@ export default async function DashboardSupportersPage() {
       <section>
         <h2 className="label mb-3 border-t border-gray-900 dark:border-gray-600 pt-6">Put the map on your own site</h2>
         <p className="text-sm text-gray-700 dark:text-gray-300 mb-4 max-w-[62ch]">
-          The same map as above, for a supporters or campaign page. It shows district and city counts. It does not
-          show names or addresses. The link carries a key, so only people you give it to can open the map.
+          The same map as above, for a supporters or campaign page. It shows district and city counts, with no
+          names or addresses. Only people who have the link can open it.
         </p>
         <EmbedSnippet slug={slug} path={mapPath} title={`${orgName} supporters`} minHeight={520} />
       </section>

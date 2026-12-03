@@ -236,7 +236,7 @@ function OfficialCard({ official, message, deliveryInfo, contactMethod, isCallCo
                 ) : (
                   <CopyIcon className="w-4 h-4" />
                 )}
-                {phoneCopied ? 'Copied!' : 'Copy Number'}
+                {phoneCopied ? 'Copied' : 'Copy Number'}
               </button>
               {/* Mark as complete button */}
               {!isCallComplete ? (
@@ -284,7 +284,7 @@ function OfficialCard({ official, message, deliveryInfo, contactMethod, isCallCo
             ) : (
               <CopyIcon className="w-3.5 h-3.5" />
             )}
-            {messageCopied ? 'Copied!' : 'Copy Script'}
+            {messageCopied ? 'Copied' : 'Copy Script'}
           </button>
         </details>
       </div>
@@ -408,7 +408,7 @@ function OfficialCard({ official, message, deliveryInfo, contactMethod, isCallCo
                 className="flex items-center justify-center gap-2 w-full py-2.5 bg-purple-600 hover:bg-purple-700 disabled:opacity-60 text-white rounded-lg text-sm font-medium transition-colors"
               >
                 {emailCopied ? <CheckIcon className="w-4 h-4" /> : <CopyIcon className="w-4 h-4" />}
-                {emailCopied ? 'Copied!' : 'Copy Email Address'}
+                {emailCopied ? 'Copied' : 'Copy Email Address'}
               </button>
             )}
             <p className="text-[10px] text-gray-400 dark:text-gray-500 text-center">
@@ -491,7 +491,7 @@ function OfficialCard({ official, message, deliveryInfo, contactMethod, isCallCo
                 ) : (
                   <CopyIcon className="w-3.5 h-3.5" />
                 )}
-                {emailCopied ? 'Copied!' : 'Copy Email Address'}
+                {emailCopied ? 'Copied' : 'Copy Email Address'}
               </button>
               {/* Copy Message */}
               <button
@@ -503,7 +503,7 @@ function OfficialCard({ official, message, deliveryInfo, contactMethod, isCallCo
                 ) : (
                   <CopyIcon className="w-3.5 h-3.5" />
                 )}
-                {messageCopied ? 'Copied!' : 'Copy Message'}
+                {messageCopied ? 'Copied' : 'Copy Message'}
               </button>
             </>
           ) : (
@@ -519,7 +519,7 @@ function OfficialCard({ official, message, deliveryInfo, contactMethod, isCallCo
                   ) : (
                     <CopyIcon className="w-3.5 h-3.5" />
                   )}
-                  {emailCopied ? 'Copied!' : 'Copy Email'}
+                  {emailCopied ? 'Copied' : 'Copy Email'}
                 </button>
               )}
               {/* Copy Message */}
@@ -532,7 +532,7 @@ function OfficialCard({ official, message, deliveryInfo, contactMethod, isCallCo
                 ) : (
                   <CopyIcon className="w-3.5 h-3.5" />
                 )}
-                {messageCopied ? 'Copied!' : 'Copy Message'}
+                {messageCopied ? 'Copied' : 'Copy Message'}
               </button>
             </>
           )}
@@ -730,7 +730,7 @@ export function SendStep({ state, dispatch, onBack }: SendStepProps) {
         <h3 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-white">
           {contactMethod === 'phone'
             ? completedCalls.size === selectedReps.length
-              ? 'All Calls Complete!'
+              ? 'All calls complete'
               : 'Call Your Officials'
             : selectedReps.length === 1
             ? 'Your message is ready for you to send'
@@ -757,7 +757,7 @@ export function SendStep({ state, dispatch, onBack }: SendStepProps) {
         <div role="alert" className="mb-4 p-3 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700 rounded-xl">
           <p className="text-sm text-amber-800 dark:text-amber-300">{CWC_COPY.unresolvedAddress}</p>
           <p className="text-xs text-amber-700 dark:text-amber-400 mt-1">
-            Federal messages open in your email app instead of going through the congressional delivery system.
+            Federal messages open in your email app for you to send.
           </p>
           <button
             type="button"

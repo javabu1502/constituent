@@ -133,7 +133,7 @@ export function callClaudeStreamWithSearch(
           let footer = '\n\nSources:';
           let n = 0;
           for (const [url, title] of sources) {
-            footer += `\n• ${title} — ${url}`;
+            footer += `\n• ${title}: ${url}`;
             if (++n >= 5) break;
           }
           controller.enqueue(encoder.encode(footer));

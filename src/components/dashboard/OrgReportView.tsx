@@ -171,7 +171,7 @@ export async function OrgReportView({
         <section>
           <h2 className="text-base font-semibold mb-3">The record</h2>
           <div className="grid grid-cols-3 gap-3">
-            <Stat label="Goals achieved" value={wins} sub="passed our bills / stopped bad ones" />
+            <Stat label="Goals achieved" value={wins} sub="supported bills passed, opposed bills stopped" />
             <Stat label="Losses" value={losses} />
             <Stat label="Ongoing" value={ongoing} />
           </div>
@@ -181,7 +181,7 @@ export async function OrgReportView({
         {/* Grassroots + direct advocacy */}
         {hasLegislative && (
         <section>
-          <h2 className="text-base font-semibold mb-3">The work behind it</h2>
+          <h2 className="text-base font-semibold mb-3">Activity</h2>
           <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
             <Stat label="Constituents mobilized" value={totalConstituents.toLocaleString()} />
             <Stat label="Messages to legislators" value={totalMessages.toLocaleString()} sub={`${officials.size} distinct officials reached`} />
@@ -278,7 +278,7 @@ export async function OrgReportView({
             })}
           </div>
           <p className="text-[11px] text-gray-400 dark:text-gray-500 mt-3 no-print">
-            Need depth on one campaign? Each has its own printable report from its analytics page.
+            Each campaign has its own printable report on its analytics page.
           </p>
         </section>
         )}

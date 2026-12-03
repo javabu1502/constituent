@@ -63,7 +63,7 @@ export async function POST(request: NextRequest) {
     if (process.env.TURNSTILE_SECRET_KEY) {
       const valid = await verifyTurnstile(turnstileToken || '', { strict: !identity.userId });
       if (!valid) {
-        return NextResponse.json({ error: 'CAPTCHA verification failed' }, { status: 403 });
+        return NextResponse.json({ error: 'We could not confirm you are a person. Reload the page and try again.' }, { status: 403 });
       }
     }
     const { allowed: dailyOk } = await enforceDailyQuota(ip, 'bill_summary', identity);
@@ -133,7 +133,7 @@ export async function POST(request: NextRequest) {
     } | null;
 
     if (!parsed?.summary) {
-      return NextResponse.json({ error: 'Failed to parse AI response' }, { status: 500 });
+      return NextResponse.json({ error: 'Could not summarize this bill. Please try again.' }, { status: 500 });
     }
 
     const billSummary: BillSummary = {

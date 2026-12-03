@@ -137,13 +137,13 @@ export default async function DashboardActionsPage() {
     <div className="max-w-4xl mx-auto px-4 py-8">
       <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Your advocacy actions</h1>
       <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
-        Every action across every campaign. {live.length} live, {closed.length} closed.
+        Actions from all your campaigns. {live.length} live, {closed.length} closed.
       </p>
 
       {rows.length === 0 && (
         <div className="mt-6 bg-surface dark:bg-gray-800 rounded-xl border border-rule dark:border-gray-700 p-8 text-center">
           <p className="text-gray-600 dark:text-gray-400">
-            An action is one ask inside a campaign: recruit cosponsors, pass committee, win the floor vote. You add
+            An action is one ask inside a campaign, such as recruiting cosponsors. You add
             them from a campaign&rsquo;s page.
           </p>
           <Link href="/dashboard" className="inline-block mt-4 px-5 py-2.5 bg-purple-600 hover:bg-purple-700 text-white text-sm font-medium rounded-lg">

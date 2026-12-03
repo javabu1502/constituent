@@ -165,7 +165,7 @@ export default async function ManageCampaignPage({
             {isStory
               ? 'This campaign is closed. It is no longer collecting stories.'
               : 'This campaign is closed. It is no longer collecting messages.'}{' '}
-            The public page and the embed say so. Everything it collected is still here.
+            Everything it collected is still here.
           </p>
         )}
       </div>

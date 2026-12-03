@@ -1,0 +1,119 @@
+name: Refresh rosters
+
+# The app reads snapshots of who holds each seat: state legislators from
+# OpenStates, Congress from unitedstates/congress-legislators. Nothing used to
+# refresh them. Nevada seats its legislators the day after the election, and
+# on 2026-12-02 the app was still listing fourteen people who had left office
+# four weeks earlier.
+#
+# This refreshes weekly and opens a pull request when something changed. It
+# never pushes to main: Vercel deploys main straight to production, and a
+# roster decides whose inbox a constituent's letter lands in, so a person
+# reads the diff first.
+#
+# Needs Settings > Actions > General > "Allow GitHub Actions to create and
+# approve pull requests". Without it the last step fails with "GitHub Actions
+# is not permitted to create or approve pull requests".
+#
+# A pull request opened with GITHUB_TOKEN does not trigger other workflows, so
+# Build check will not run on it by itself. The types and tests run here
+# instead, and the result is written into the pull request.
+on:
+  schedule:
+    # Wednesdays, 13:23 UTC. New members are mostly seated on a Monday or a
+    # Tuesday, and upstream needs a day to notice.
+    - cron: '23 13 * * 3'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: refresh-rosters
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+
+      - name: Refresh
+        run: |
+          set -o pipefail
+          npm run refresh-data 2>&1 | tee refresh.log
+
+      - name: Anything changed?
+        id: diff
+        run: |
+          if [ -n "$(git status --porcelain -- src/data)" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "Rosters are already current." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      # Checked even when nothing changed. The Senate count depends on the
+      # date as well as the data: a term can lapse with no change upstream.
+      - name: Types
+        id: types
+        continue-on-error: true
+        run: npx tsc --noEmit
+      - name: Tests
+        id: tests
+        continue-on-error: true
+        run: npm test
+
+      - name: Open a pull request
+        if: steps.diff.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TYPES: ${{ steps.types.outcome }}
+          TESTS: ${{ steps.tests.outcome }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          branch="roster-refresh-$(date -u +%Y-%m-%d)"
+          {
+            echo "Weekly roster refresh from OpenStates and unitedstates/congress-legislators."
+            echo
+            echo "Types: **${TYPES}**. Tests: **${TESTS}**. [Run](${RUN_URL})"
+            echo
+            npx tsx scripts/roster-diff-summary.ts HEAD
+            if grep -q '^NOTE: ' refresh.log; then
+              echo
+              echo "### Needs a look"
+              echo
+              grep '^NOTE: ' refresh.log | sed 's/^NOTE: /- /'
+            fi
+            echo
+            echo "Read the added and removed names before merging. Merging deploys."
+          } > pr-body.md
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$branch"
+          git add src/data
+          git commit -m "Roster refresh $(date -u +%Y-%m-%d)"
+          # The branch is this run's own. A second run on the same day replaces it.
+          git push --force origin "HEAD:refs/heads/$branch"
+
+          if [ -n "$(gh pr list --head "$branch" --state open --json number --jq '.[].number')" ]; then
+            gh pr edit "$branch" --body-file pr-body.md
+          else
+            gh pr create --base main --head "$branch" \
+              --title "Roster refresh $(date -u +%Y-%m-%d)" --body-file pr-body.md
+          fi
+          cat pr-body.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Fail if the checks failed
+        if: steps.types.outcome == 'failure' || steps.tests.outcome == 'failure'
+        run: |
+          echo "Types: ${{ steps.types.outcome }}. Tests: ${{ steps.tests.outcome }}."
+          exit 1

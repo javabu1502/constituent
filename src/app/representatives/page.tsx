@@ -32,7 +32,7 @@ export default function RepresentativesPage() {
         <h2 className="text-base font-semibold text-gray-900 dark:text-white mb-3">How this works</h2>
         <div className="space-y-3 text-sm text-gray-600 dark:text-gray-300">
           <p>
-            Your address is matched against the Census geocoder to work out which districts you live in. Those districts
+            Your address is used to work out which districts you live in. Those districts
             decide who represents you: one congressional district, a state senate and state house district, and the
             county, city and school district boundaries around your home.
           </p>
