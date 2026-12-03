@@ -173,6 +173,14 @@ export interface ActionRow {
 
 export const ACTION_COLUMNS = 'id, campaign_id, participant_email, participant_name, participant_city, participant_state, created_at';
 
+/**
+ * The message columns a headline count needs. The dashboard shows people,
+ * letters, stories and signatures only, so it skips the official, party and
+ * intent columns that only the breakdowns read.
+ */
+export const MESSAGE_COUNT_COLUMNS =
+  'id, campaign_id, advocate_email, advocate_name, advocate_city, advocate_state, delivery_status, delivery_method, created_at';
+
 export const MESSAGE_COLUMNS =
   'id, campaign_id, advocate_email, advocate_name, advocate_city, advocate_state, delivery_status, delivery_method, legislator_id, legislator_name, legislator_party, legislator_level, legislator_chamber, message_intent, created_at';
 
@@ -638,10 +646,14 @@ export function buildCountsIndex(
 }
 
 /** Every message row for these campaigns, a page at a time. Null when a read failed. */
-export async function fetchMessageRows(db: DbClient, campaignIds: string[]): Promise<MessageRow[] | null> {
+export async function fetchMessageRows(
+  db: DbClient,
+  campaignIds: string[],
+  columns: string = MESSAGE_COLUMNS,
+): Promise<MessageRow[] | null> {
   if (campaignIds.length === 0) return [];
   return fetchAllRowsIn<MessageRow>(campaignIds, (slice, from, to) =>
-    db.from('messages').select(MESSAGE_COLUMNS).in('campaign_id', slice).order('id').range(from, to),
+    db.from('messages').select(columns).in('campaign_id', slice).order('id').range(from, to),
   );
 }
 
@@ -683,9 +695,13 @@ export async function fetchSignatureRows(db: DbClient, campaignIds: string[]): P
 }
 
 /** The four sources of an initiative's rows, read together. Null when any read failed. */
-export async function fetchInitiativeSources(db: DbClient, campaignIds: string[]) {
+export async function fetchInitiativeSources(
+  db: DbClient,
+  campaignIds: string[],
+  messageColumns: string = MESSAGE_COLUMNS,
+) {
   const [rows, actions, stories, signatures] = await Promise.all([
-    fetchMessageRows(db, campaignIds),
+    fetchMessageRows(db, campaignIds, messageColumns),
     fetchActionRows(db, campaignIds),
     fetchStoryRows(db, campaignIds),
     fetchSignatureRows(db, campaignIds),
@@ -702,10 +718,11 @@ export async function getCountsIndex(
   db: DbClient,
   campaigns: CampaignLink[],
   period: ReportPeriod = ALL_TIME,
+  messageColumns: string = MESSAGE_COLUMNS,
 ): Promise<CountsIndex | null> {
   if (campaigns.length === 0) return buildCountsIndex([], []);
   const ids = campaigns.map((c) => c.id);
-  const src = await fetchInitiativeSources(db, ids);
+  const src = await fetchInitiativeSources(db, ids, messageColumns);
   if (!src) return null;
   // The period limits the rows before they are counted, so every figure still
   // comes from `summarizeRows` and nothing is adjusted afterwards. Stories and
@@ -853,7 +870,7 @@ export async function loadDashboardCounts(
   db: DbClient,
   campaigns: CampaignLink[],
 ): Promise<{ portfolio: PeopleAndMessages; byInitiative: Record<string, PeopleAndMessages> } | null> {
-  const index = await getCountsIndex(db, campaigns);
+  const index = await getCountsIndex(db, campaigns, ALL_TIME, MESSAGE_COUNT_COLUMNS);
   if (!index) return null;
   const pair = (s: CountSummary): PeopleAndMessages => ({
     participants: s.participants,
