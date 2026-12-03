@@ -3,6 +3,7 @@ import { canActForCampaign } from '@/lib/org-context';
 import { z } from 'zod';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase';
+import { revalidateCampaignViews } from '@/lib/revalidate-campaign';
 import { CLOSED_STATUS, OPEN_STATUS } from '@/lib/campaign-close';
 
 export const runtime = 'nodejs';
@@ -63,6 +64,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ slu
     );
   }
 
+  revalidateCampaignViews();
+
   // Steps only follow their parent down, and only a parent has steps.
   let stepsClosed = 0;
   if (status === CLOSED_STATUS && !campaign.parent_campaign_id) {
@@ -80,6 +83,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ slu
       );
     }
     stepsClosed = steps?.length ?? 0;
+    revalidateCampaignViews();
   }
 
   return NextResponse.json({ ok: true, status, steps_closed: stepsClosed });

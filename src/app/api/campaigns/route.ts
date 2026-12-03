@@ -10,6 +10,7 @@ import { profileLimiter, getClientIp } from '@/lib/rate-limit';
 import { sendAdminNotification } from '@/lib/resend';
 import { getCommitteeMembers } from '@/lib/committees';
 import { sendStageAdvanceEmails } from '@/lib/campaign-updates';
+import { revalidateCampaignViews } from '@/lib/revalidate-campaign';
 import { getStateCommitteeMembers } from '@/lib/state-committees';
 
 function escapeHtml(str: string | null | undefined): string {
@@ -274,6 +275,9 @@ export async function POST(request: NextRequest) {
     console.error('[campaigns] Insert error:', error);
     return NextResponse.json({ error: 'Failed to create campaign' }, { status: 500 });
   }
+
+  // A new campaign or action shows on the dashboard and the parent's hub now.
+  revalidateCampaignViews();
 
   // Advance-the-campaign: a new stage re-engages everyone who already acted
   // on the initiative. Awaited so serverless doesn't kill the batch; failures

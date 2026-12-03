@@ -1,7 +1,8 @@
 'use client';
 
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useEffect, useState, useTransition } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
+import { afterDeleteAction, deleteDialogView, SLOW_DELETE_MS } from '@/lib/delete-campaign-flow';
 import { CLOSED_STATUS, setCampaignOpenState } from '@/lib/campaign-close';
 
 /**
@@ -22,10 +23,34 @@ export function DeleteCampaignButton({
   menuItem?: boolean;
 }) {
   const router = useRouter();
+  const pathname = usePathname();
   const [showConfirm, setShowConfirm] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [isClosing, setIsClosing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [slow, setSlow] = useState(false);
+  // Navigation after the delete is part of the wait: the dialog stays in its
+  // "Deleting..." state until the dashboard has rendered without the campaign.
+  const [navigating, startNavigation] = useTransition();
+  const [deleted, setDeleted] = useState(false);
+
+  // A delete that runs past a few seconds says so, instead of looking frozen.
+  useEffect(() => {
+    if (deleted && !navigating) {
+      setShowConfirm(false);
+      setIsDeleting(false);
+    }
+  }, [deleted, navigating]);
+
+  useEffect(() => {
+    if (!isDeleting) {
+      setSlow(false);
+      return;
+    }
+    const t = setTimeout(() => setSlow(true), SLOW_DELETE_MS);
+    return () => clearTimeout(t);
+  }, [isDeleting]);
+  const view = deleteDialogView({ deleting: isDeleting, slow }, isClosing);
 
   const handleClose = async () => {
     setIsClosing(true);
@@ -43,14 +68,23 @@ export function DeleteCampaignButton({
 
   const handleDelete = async () => {
     setIsDeleting(true);
+    setError(null);
     try {
       const res = await fetch(`/api/campaigns/${slug}`, { method: 'DELETE' });
       if (!res.ok) {
         const data = await res.json();
         throw new Error(data.error || 'Failed to delete campaign');
       }
-      router.push('/dashboard');
-      router.refresh();
+      // Keep the dialog up until the dashboard shows the campaign gone.
+      // The server has already dropped its cached pages for this campaign.
+      setDeleted(true);
+      startNavigation(() => {
+        if (afterDeleteAction(pathname) === 'refresh') {
+          router.refresh();
+        } else {
+          router.replace('/dashboard');
+        }
+      });
     } catch (err) {
       // A failure used to close the dialog and look exactly like success
       // until the card was still there after a refresh.
@@ -122,20 +156,25 @@ export function DeleteCampaignButton({
                 {error}
               </p>
             )}
+            {view.note && (
+              <p className="mb-4 text-sm text-center text-gray-600 dark:text-gray-400" role="status">
+                {view.note}
+              </p>
+            )}
             <div className="flex gap-3">
               <button
                 onClick={() => setShowConfirm(false)}
-                disabled={isDeleting || isClosing}
+                disabled={view.cancelDisabled}
                 className="flex-1 py-2.5 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 rounded-lg text-sm font-medium transition-colors"
               >
                 Cancel
               </button>
               <button
                 onClick={handleDelete}
-                disabled={isDeleting || isClosing}
+                disabled={view.deleteDisabled}
                 className="flex-1 py-2.5 bg-red-600 hover:bg-red-700 disabled:bg-red-400 text-white rounded-lg text-sm font-medium transition-colors"
               >
-                {isDeleting ? 'Deleting...' : 'Delete'}
+                {view.deleteLabel}
               </button>
             </div>
           </div>
