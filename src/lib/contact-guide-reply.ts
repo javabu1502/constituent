@@ -84,8 +84,11 @@ export async function guardedContactQuestion(opts: {
  */
 export function templatedQuestion(missing: 'issue' | 'ask' | 'personal' | 'detail' | 'unknown', topic: string | null, language: 'en' | 'es'): string {
   const raw = (topic ?? '').trim().replace(/[.?!]+$/, '');
-  // Only a short phrase reads naturally inside the question; otherwise "this".
-  const t = raw && raw.split(/\s+/).length <= 5 ? raw : '';
+  // The person's words can be a clause ("rent is too high"), which reads
+  // wrongly after "about". A noun phrase cannot be told from a clause here,
+  // so the fallback never quotes it and says "this".
+  void raw;
+  const t = '';
   if (language === 'es') {
     const about = t ? `sobre ${t}` : 'al respecto';
     if (missing === 'personal') return '¿Qué ha significado esto para usted?';

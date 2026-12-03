@@ -450,8 +450,8 @@ describe('the two transcripts that handed off too early', () => {
     const msgs = [g, u('Los alquileres están muy altos y no puedo pagarlos.')];
     const d = interviewDecision(msgs, flags({ ask: true, personal: true, specific: true }));
     expect(d).toMatchObject({ mode: 'ask', missing: 'ask' });
-    expect(templatedQuestion('ask', 'los alquileres altos', 'es')).toBe('¿Qué quiere que hagan sus funcionarios sobre los alquileres altos?');
-    expect(templatedQuestion('ask', 'the high rents', 'en')).toBe('What do you want your officials to do about the high rents?');
+    expect(templatedQuestion('ask', 'los alquileres altos', 'es')).toBe('¿Qué quiere que hagan sus funcionarios al respecto?');
+    expect(templatedQuestion('ask', 'the high rents', 'en')).toBe('What do you want your officials to do about this?');
   });
   it('mold: asks the personal question when the person only stated a wish', () => {
     const msgs = [g, u('I want a law that requires landlords to fix mold in rentals.')];
