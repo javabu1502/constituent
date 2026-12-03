@@ -32,11 +32,11 @@ export interface LetterPart {
 }
 
 export const PART_SOURCE_LABELS: Record<PartSource, string> = {
-  fixed: 'Fixed',
+  fixed: 'Same in every letter',
   org: 'From your campaign',
   // Tagging a line we generated as the organisation's own is the one mistake
   // this panel cannot make, since whose words these are is the whole question.
-  default: 'Ours until you set one',
+  default: 'Written by My Democracy until you write your own',
   constituent: 'The supporter writes this',
 };
 
@@ -247,4 +247,4 @@ export function deliveryRoutes(level?: string | null): DeliveryRoute[] {
  * what they mean.
  */
 export const DELIVERY_CONFIRMATION_NOTE =
-  'Every letter carries a status on the message list below. A failed one is retried.';
+  'The letters list below shows what happened to each letter.';

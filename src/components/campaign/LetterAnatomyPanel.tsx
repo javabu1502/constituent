@@ -64,7 +64,7 @@ export function LetterAnatomyPanel({
 
   return (
     <div className="bg-surface dark:bg-gray-800 rounded-xl border border-rule dark:border-gray-700 p-6 mb-8">
-      <h2 className="text-base font-semibold text-gray-900 dark:text-white">The letter officials receive</h2>
+      <h2 className="text-base font-semibold text-gray-900 dark:text-white">A sample letter</h2>
       <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
         A sample. Supporters write their own, so the wording varies.
       </p>
@@ -88,7 +88,7 @@ export function LetterAnatomyPanel({
       </div>
 
       <div className="mt-6 pt-5 border-t border-rule dark:border-gray-700">
-        <h3 className="text-sm font-semibold text-gray-900 dark:text-white">How it gets there</h3>
+        <h3 className="text-sm font-semibold text-gray-900 dark:text-white">How letters are sent</h3>
         <ul className="mt-2 space-y-2.5">
           {routes.map((r) => (
             <li key={r.label} className="text-sm">

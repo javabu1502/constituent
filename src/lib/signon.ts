@@ -130,7 +130,7 @@ export function rollCsv(roll: OfficeRoll): string {
 
 /** How a roll is named in an export and in a subject line. */
 export function rollLabel(roll: OfficeRoll): string {
-  if (roll.district === null) return `${roll.state || 'Unknown'}, address not placed`;
+  if (roll.district === null) return `${roll.state || 'Unknown'}, district not found`;
   if (roll.level === 'federal') return `${roll.state}-${roll.district}`;
   const chamber = roll.level === 'state_upper' ? 'Senate' : 'House';
   return `${roll.state} State ${chamber} District ${roll.district}`;

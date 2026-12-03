@@ -4,7 +4,7 @@ import { useState } from 'react';
 import type { CampaignInsights } from '@/lib/insights';
 
 /**
- * "What constituents are saying" — AI-themed insights for the campaign owner.
+ * "Summary of what people wrote" — AI-themed insights for the campaign owner.
  * Reads a cached snapshot (passed from the server) and lets the owner generate
  * or refresh it on demand (one LLM pass, owner-only route). Neutral themes +
  * de-identified representative quotes; competitors' template tools can't do this.
@@ -41,14 +41,14 @@ export function CampaignInsightsPanel({
       };
       if (res.status === 429) {
         // Generation is rate limited, because each press is a model pass.
-        setNotice(data.reason ?? 'You have run this a few times in a row. Wait a minute and generate again.');
+        setNotice(data.reason ?? 'You have asked for this several times in a row. Wait a minute and try again.');
       } else if (!res.ok) {
         setNotice(data.reason ?? 'Could not generate insights right now. Please try again.');
       } else if (data.insights) {
         setInsights(data.insights);
         setStale(false);
       } else {
-        setNotice(data.reason ?? 'Not enough submissions yet to generate insights.');
+        setNotice(data.reason ?? 'There are not enough letters yet to write a summary. Try again when more people have taken part.');
       }
     } catch {
       setNotice('Could not generate insights right now. Please try again.');
@@ -62,7 +62,7 @@ export function CampaignInsightsPanel({
       <div className="flex items-start justify-between gap-3 mb-3">
         <div>
           <h4 className="text-base font-semibold text-gray-900 dark:text-white flex items-center gap-2">
-            What constituents are saying
+            Summary of what people wrote
             <span className="text-[10px] font-semibold uppercase tracking-wide px-1.5 py-0.5 rounded bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300">
               AI
             </span>
@@ -78,7 +78,7 @@ export function CampaignInsightsPanel({
             disabled={loading}
             className="shrink-0 text-xs font-medium px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-700 disabled:opacity-60 text-white transition-colors"
           >
-            {loading ? 'Analyzing…' : insights ? 'Refresh' : 'Generate insights'}
+            {loading ? 'Writing the summary…' : insights ? 'Update the summary' : 'Write a summary'}
           </button>
         )}
       </div>
@@ -94,8 +94,8 @@ export function CampaignInsightsPanel({
       {!insights && !notice && (
         <p className="text-sm text-gray-600 dark:text-gray-400">
           {readOnly
-            ? 'No insights generated for this campaign yet.'
-            : 'Generate a themed summary of what your constituents are sharing, with a representative quote for each theme.'}
+            ? 'No summary has been written for this campaign yet.'
+            : 'No summary yet. A summary groups what people wrote into topics. It is written by AI, so check it before you share it.'}
         </p>
       )}
 

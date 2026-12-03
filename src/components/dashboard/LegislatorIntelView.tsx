@@ -141,7 +141,7 @@ export async function LegislatorIntelView({
   return (
     <div className="max-w-4xl mx-auto px-4 py-8">
       <Link href={backHref} className="text-sm text-purple-600 dark:text-purple-400 hover:underline">
-        &larr; Back to Dashboard
+        &larr; Campaigns
       </Link>
 
       {/* Identity */}
@@ -175,9 +175,9 @@ export async function LegislatorIntelView({
 
       {/* Every campaign the org runs, with this legislator's standing on each */}
       <section className="mb-8 rounded-xl border border-rule dark:border-gray-700 bg-surface dark:bg-gray-800 p-5">
-        <h2 className="text-base font-semibold text-gray-900 dark:text-white mb-1">Across all your campaigns</h2>
+        <h2 className="text-base font-semibold text-gray-900 dark:text-white mb-1">Your campaigns and this official</h2>
         <p className="text-xs text-gray-500 dark:text-gray-400 mb-3">
-          Every bill you&apos;re working, with your whip read and the constituent pressure they received on each.
+          Each bill you have a campaign on, with the position you recorded and the letters addressed to this official.
         </p>
         <ul className="divide-y divide-gray-100 dark:divide-gray-700">
           {topLevel.map((c) => {
@@ -200,7 +200,7 @@ export async function LegislatorIntelView({
                   </span>
                 ) : (
                   <span className="shrink-0 px-2.5 py-1 text-xs rounded-full border border-dashed border-gray-300 dark:border-gray-600 text-gray-400 dark:text-gray-500">
-                    not whipped yet
+                    no position recorded
                   </span>
                 )}
               </li>
@@ -211,10 +211,10 @@ export async function LegislatorIntelView({
 
       {/* Constituent pressure */}
       <section className="mb-8 rounded-xl border border-rule dark:border-gray-700 bg-surface dark:bg-gray-800 p-5">
-        <h2 className="text-base font-semibold text-gray-900 dark:text-white mb-1">Constituent pressure</h2>
+        <h2 className="text-base font-semibold text-gray-900 dark:text-white mb-1">Letters to this official</h2>
         <p className="text-xs text-gray-500 dark:text-gray-400 mb-3">
-          {msgs.length.toLocaleString()} letter{msgs.length !== 1 ? 's' : ''} from constituents across your campaigns
-          {thankCount > 0 ? ` (${thankCount} thank-you${thankCount !== 1 ? 's' : ''})` : ''}. Cite this number in meetings.
+          {msgs.length.toLocaleString()} letter{msgs.length !== 1 ? 's were' : ' was'} addressed to this official across your campaigns
+          {thankCount > 0 ? ` (${thankCount} thank-you${thankCount !== 1 ? 's' : ''})` : ''}. This includes letters people were given to send themselves, so the office may have received fewer.
         </p>
         {msgs.length > 0 && (
           <ul className="space-y-1 max-h-56 overflow-y-auto">

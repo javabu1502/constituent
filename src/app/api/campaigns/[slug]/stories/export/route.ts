@@ -146,7 +146,7 @@ export async function GET(
   // the nine officials the story was shared with hands over the person and
   // the fact that they told this campaign a story, which is the part they
   // declined to let travel.
-  const headers = ['Date', 'Attribution', 'Name', 'City', 'State', 'Contact Email', 'Represented By', 'Title', 'Story', 'Story (English)', 'Granted Uses', 'Usable'];
+  const headers = ['Date shared', 'How to credit them', 'Name', 'City', 'State', 'Email', 'Their officials', 'Story title', 'Story', 'Story in English', 'What the storyteller allowed', 'Can you use it'];
   const rows = filtered.map((s) => {
     const isAnon = s.attribution_level === 'anonymous';
     const snapshot = (s.consent_usage_snapshot ?? {}) as { granted_uses?: string[] };
@@ -177,7 +177,7 @@ export async function GET(
       restricted ? 'Withheld. This storyteller granted no uses.' : s.body ?? '',
       restricted ? '' : s.body_en ?? '',
       restricted ? 'None' : uses,
-      restricted ? 'Dashboard only' : 'Yes, within the granted uses',
+      restricted ? 'No. Read only.' : 'Yes, for the uses listed',
     ];
   });
 

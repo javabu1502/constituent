@@ -39,11 +39,11 @@ export function CampaignHubToolbar({
           href={`/campaign/${slug}`}
           className="px-3 py-1.5 bg-purple-600 hover:bg-purple-700 text-white text-sm font-medium rounded-lg transition-colors"
         >
-          View campaign
+          View public page
         </Link>
         {showImpactReport && (
           <Link href={`/campaign/${slug}/report`} className={SECONDARY}>
-            Impact report
+            Campaign report
           </Link>
         )}
         <CopyLinkButton slug={slug} />
@@ -71,9 +71,9 @@ export function CampaignHubToolbar({
             href={`/api/campaigns/${slug}/participants?format=csv`}
             className="text-purple-700 dark:text-purple-300 hover:underline"
           >
-            Download everyone who took part
+            Download everyone who took part (CSV)
           </a>{' '}
-          with their email, city and district, one row per person. They agreed to hear from you about this.
+          The file has each person&apos;s name, email, city and state, one row per person. People with no email on file are left out.
         </p>
       )}
     </div>

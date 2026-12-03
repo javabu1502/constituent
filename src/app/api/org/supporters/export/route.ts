@@ -25,7 +25,7 @@ export const runtime = 'nodejs';
  */
 const SOURCE_LABEL: Record<string, string> = {
   joined: 'Joined your list',
-  acted: 'Took action',
+  acted: 'Took part in a campaign',
   shared: 'Shared a story',
 };
 
@@ -61,7 +61,7 @@ export async function GET() {
 
   const sorted = [...supporters].sort((a, b) => (a.name ?? a.email).localeCompare(b.name ?? b.email));
   const csv = toCSV(
-    ['Name', 'Email', 'City', 'State', 'Senate district', 'House district', 'How we got them', 'Can email'],
+    ['Name', 'Email', 'City', 'State', 'State Senate district', 'State House or Assembly district', 'How they joined', 'OK to email'],
     sorted.map((s) => [
       s.name ?? '',
       s.email,

@@ -105,7 +105,7 @@ export function CampaignForm({
   const sectionTitles =
     campaignType === 'storytelling'
       ? ['The campaign', 'How stories are collected']
-      : ['The ask', 'Who to reach', 'How supporters take part'];
+      : ['What the campaign is about', 'Who gets the letters', 'What the letters say'];
   // The divider is explicit rather than `first:`. The overview rail below is
   // rendered before section 1, so section 1 was not the first child of the
   // form and `first:border-0 first:pt-0` quietly stopped applying. That drew
@@ -444,10 +444,10 @@ export function CampaignForm({
       // which is how a health bill reaches the wrong staffer. State
       // campaigns carry no such code, so there it is only a label.
       if (billLevel && !billLevelAllowed(billLevel)) {
-        errs.targetLevel = `A campaign writing to ${targetLevel} representatives cannot reference a ${billLevel} bill`;
+        errs.targetLevel = targetLevel === 'federal' ? 'This campaign writes to Congress, so it can only link a bill in Congress.' : 'This campaign writes to state legislators, so it can only link a state bill.';
       }
       if (needsLocTopic && !issueArea.trim() && !parentCampaignId) {
-        errs.issueArea = 'Federal campaigns need an issue area so the message files under the right topic in Congress';
+        errs.issueArea = 'Choose a topic. Offices in Congress sort mail by topic.';
       }
       // Stages inherit the parent's position — only standalone campaigns pick.
       if (!direction && !parentCampaignId) {
@@ -614,8 +614,8 @@ export function CampaignForm({
       {parentCampaignId && campaignType === 'advocacy' && (
         <div className="p-4 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-700 rounded-xl space-y-3">
           <p className="text-sm text-blue-800 dark:text-blue-300">
-            <span className="font-semibold">Adding a step{parentName ? ` to “${parentName}”` : ''}.</span> This
-            step only messages the officials it targets. Its results count toward the campaign total.
+            <span className="font-semibold">Adding a step{parentName ? ` to “${parentName}”` : ''}.</span> Letters
+            from this step go only to the officials you choose below. Its numbers are added to the campaign&apos;s totals.
           </p>
           <div data-field="stageGoal">
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
@@ -627,12 +627,12 @@ export function CampaignForm({
               className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-surface dark:bg-gray-800 text-gray-900 dark:text-white text-sm"
             >
               <option value="">Choose a goal…</option>
-              <option value="cosponsor">Recruit cosponsors</option>
-              <option value="committee">Pass committee</option>
+              <option value="cosponsor">Ask officials to sign on to the bill</option>
+              <option value="committee">Ask a committee to pass the bill</option>
               <option value="floor_house">House floor vote</option>
               <option value="floor_senate">Senate floor vote</option>
               <option value="thank_you">Thank officials</option>
-              <option value="custom">Something else</option>
+              <option value="custom">Other step</option>
             </select>
             <FieldError field="stageGoal" />
           </div>
@@ -641,7 +641,7 @@ export function CampaignForm({
               <input type="checkbox" checked={notifySupporters} onChange={(e) => setNotifySupporters(e.target.checked)} className="mt-0.5" />
               <span>
                 Email everyone who already took part in this campaign
-                {supportersReachable > 0 ? ` (${supportersReachable.toLocaleString()} reachable)` : ''}
+                {supportersReachable > 0 ? ` (${supportersReachable.toLocaleString()} people have an email on file)` : ''}
                 <span className="block text-xs text-gray-500 dark:text-gray-400">Skips anyone who unsubscribed. Every email carries a one-click unsubscribe.</span>
               </span>
             </label>
@@ -705,8 +705,7 @@ export function CampaignForm({
                 )}
               </select>
               <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                Messages for this step only go to members of this committee. Participants whose reps aren&apos;t on it
-                will be shown other ways to help.
+                Letters for this step go only to members of this committee. A supporter with no official on the committee is shown other ways to help.
               </p>
               <FieldError field="targetCommittee" />
             </div>
@@ -759,7 +758,7 @@ export function CampaignForm({
           onChange={(e) => { setDescription(e.target.value); clearFieldError('description'); }}
           placeholder={campaignType === 'storytelling'
             ? 'e.g., We’re collecting personal stories about how rising housing costs are affecting families in our community, to share with legislators and show why this issue matters.'
-            : 'Explain the issue and why people should take action...'}
+            : 'Explain the issue and why you are asking people to write.'}
           rows={4}
           maxLength={500}
           className="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-600 focus:border-transparent resize-none bg-surface dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500"
@@ -802,7 +801,7 @@ export function CampaignForm({
       {!parentCampaignId && (
       <div data-field="issueArea">
         <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-          Issue Area{' '}
+          Topic{' '}
           {needsLocTopic ? (
             <span className="text-red-500">*</span>
           ) : (
@@ -820,8 +819,8 @@ export function CampaignForm({
         />
         <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
           {needsLocTopic
-            ? 'Congress files every message under a topic. This sets it, so yours reaches the staffer who handles the issue.'
-            : 'Used to label and group the campaign on the site.'}
+            ? 'Offices in Congress sort mail by topic. Choose the one that fits best.'
+            : 'Used to label the campaign.'}
         </p>
         <FieldError field="issueArea" />
       </div>
@@ -890,12 +889,11 @@ export function CampaignForm({
       {campaignType === 'advocacy' && edit && (
         <div>
           <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-            Also send to an inbox{' '}
+            Also send each letter to another email address{' '}
             <span className="font-normal text-gray-500 dark:text-gray-400">(optional)</span>
           </label>
           <p className="text-sm text-gray-500 dark:text-gray-400 mb-3">
-            A committee, a commission, or whoever takes comments for the record. Messages go here as
-            well as to the sender&apos;s own representatives.
+            For example, a committee&apos;s address for public comment. Each letter goes there and to the supporter&apos;s own officials.
           </p>
 
           {extraRecipients.map((r, i) => (
@@ -935,7 +933,7 @@ export function CampaignForm({
               onClick={() => setExtraRecipients((prev) => [...prev, { name: '', title: '', email: '' }])}
               className="text-sm font-medium text-purple-700 dark:text-purple-300 hover:underline"
             >
-              {extraRecipients.length === 0 ? 'Add an inbox' : 'Add another'}
+              {extraRecipients.length === 0 ? 'Add an email address' : 'Add another'}
             </button>
           )}
         </div>
@@ -947,8 +945,7 @@ export function CampaignForm({
           the wrong officials knows what its options are. */}
       {edit && stageGoal !== 'committee' && (
         <p className="text-xs text-gray-500 dark:text-gray-400">
-          You can still change the level above. Specific officials or a party cannot be changed after launch. To reach
-          different officials, add a step to this campaign or create a new campaign.
+          You can still change which level of government this campaign writes to. The list of specific officials or the party cannot be changed after launch. To write to different officials, add a step or create a new campaign.
         </p>
       )}
       {!edit && stageGoal !== 'committee' && (
@@ -966,10 +963,10 @@ export function CampaignForm({
       {/* Related Bill (optional) */}
       <div>
         <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-          Related Bill <span className="text-gray-400 dark:text-gray-500 font-normal">(optional)</span>
+          Bill <span className="text-gray-400 dark:text-gray-500 font-normal">(optional)</span>
         </label>
         <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">
-          Link a specific bill so participants&apos; letters reference it directly.
+          Link a bill so each letter names it. Linking a bill also shows the bill&apos;s status on your campaign page.
         </p>
 
         {suggestion && (
@@ -1012,7 +1009,7 @@ export function CampaignForm({
             return (
               <label
                 key={val || 'none'}
-                title={allowed ? undefined : `This campaign writes to ${targetLevel} representatives, so it cannot reference a ${val} bill.`}
+                title={allowed ? undefined : (targetLevel === 'federal' ? 'This campaign writes to Congress, so it can only link a bill in Congress.' : 'This campaign writes to state legislators, so it can only link a state bill.')}
                 className={`flex-1 text-center px-3 py-2 rounded-lg border-2 text-sm font-medium transition-colors ${
                   !allowed
                     ? 'border-gray-200 dark:border-gray-700 text-gray-400 dark:text-gray-600 cursor-not-allowed'
@@ -1038,8 +1035,8 @@ export function CampaignForm({
         {targetLevel !== 'both' && (
           <p className="text-xs text-gray-500 dark:text-gray-400 -mt-2 mb-3">
             {targetLevel === 'federal'
-              ? 'Writing to Congress, so only a federal bill can be referenced.'
-              : 'Writing to state legislators, so only a state bill can be referenced.'}
+              ? 'This campaign writes to Congress, so it can only link a bill in Congress.'
+              : 'This campaign writes to state legislators, so it can only link a state bill.'}
           </p>
         )}
 
@@ -1086,7 +1083,7 @@ export function CampaignForm({
             )}
             {billStatus === 'error' && (
               <p className="mt-2 text-sm text-red-600 dark:text-red-400">
-                {billLevel === 'state' && !billState ? 'Pick a state first.' : 'Lookup failed. Try again.'}
+                {billLevel === 'state' && !billState ? 'Pick a state first.' : 'We could not look up the bill just now. Try again in a minute. You can also launch without a bill and add it later.'}
               </p>
             )}
             {billLevel === 'state' && (
@@ -1122,13 +1119,13 @@ export function CampaignForm({
             >
               <span className="block text-base font-semibold text-gray-900 dark:text-white capitalize">{d}</span>
               <span className="block text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-                Ask constituents to {d === 'support' ? 'support' : 'oppose'} it
+                Ask supporters to {d === 'support' ? 'support' : 'oppose'} it
               </span>
             </button>
           ))}
         </div>
         <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-          Your campaign advocates one position. Every participant&apos;s message will make the case to {direction || 'your chosen side'}.
+          Your campaign takes one position. Every letter asks officials to {direction || 'support or oppose'} the bill.
         </p>
         <FieldError field="direction" />
       </div>
@@ -1140,10 +1137,10 @@ export function CampaignForm({
       <div>
         <div className="mb-6">
           <label htmlFor="campaign-ask" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-            The ask <span className="text-gray-400 dark:text-gray-500 font-normal">(optional)</span>
+            Your request <span className="text-gray-400 dark:text-gray-500 font-normal">(optional)</span>
           </label>
           <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">
-            One sentence saying what you want the official to do. Leave it empty and we write one for you.
+            One sentence that says what you want the official to do. If you leave this empty, we write one from the step or bill you chose.
           </p>
           <input
             id="campaign-ask"
@@ -1183,15 +1180,15 @@ export function CampaignForm({
           className="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-600 focus:border-transparent resize-none bg-surface dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500"
         />
         <p className="text-xs text-gray-500 dark:text-gray-400 mt-2">
-          Each participant writes their own letter. These points are combined with their own reasons for caring.
+          Each supporter writes their own letter. Your points are added to the reasons they give.
         </p>
         {messageTemplate.trim() && (
           <div className="mt-3">
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">How letters use them</label>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">How letters use your points</label>
             <div className="space-y-2">
               {([
-                ['all', 'Make every point', 'Each letter makes all of them, in the participant\u2019s own words and order.'],
-                ['fit', 'Use the ones that fit', 'Each letter uses the points that connect to what the participant wrote.'],
+                ['all', 'Include every point', 'Each letter makes all of them, in the supporter\u2019s own words and order.'],
+                ['fit', 'Include only the points that match what the supporter wrote', 'Each letter uses the points that connect to what the supporter wrote.'],
               ] as const).map(([value, label, help]) => (
                 <label key={value} className={`flex items-start gap-3 p-3 rounded-xl border cursor-pointer ${talkingPointsCoverage === value ? 'border-purple-500 bg-purple-50 dark:bg-purple-900/20' : 'border-rule dark:border-gray-700'}`}>
                   <input type="radio" name="talkingPointsCoverage" value={value} checked={talkingPointsCoverage === value} onChange={() => setTalkingPointsCoverage(value)} className="mt-1 h-4 w-4 text-purple-600 focus:ring-purple-500" />
@@ -1204,7 +1201,7 @@ export function CampaignForm({
             </div>
             {talkingPointsCoverage === 'all' && talkingPointCount > MAX_REQUIRED_POINTS && (
               <p className="text-xs text-amber-700 dark:text-amber-300 mt-2">
-                You have {talkingPointCount} points. Letters that make every point stay readable at {MAX_REQUIRED_POINTS} or fewer; trim the list or switch to the ones that fit.
+                You have {talkingPointCount} points. A letter reads well with {MAX_REQUIRED_POINTS} or fewer. Remove some, or choose &quot;Include only the points that match what the supporter wrote&quot;.
               </p>
             )}
           </div>
@@ -1213,11 +1210,10 @@ export function CampaignForm({
         {edit && (
           <div className="mt-6">
             <label htmlFor="campaign-redirect" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-              Send supporters to your own page afterwards <span className="text-gray-400 dark:text-gray-500 font-normal">(optional)</span>
+              After a supporter finishes, send them to a page on your website <span className="text-gray-400 dark:text-gray-500 font-normal">(optional)</span>
             </label>
             <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">
-              Must be a page on your organization&rsquo;s own website. The link is tagged so your analytics can show the
-              visit came from this campaign.
+              It must be a page on your organization&rsquo;s own website.
             </p>
             <input
               id="campaign-redirect"
@@ -1235,10 +1231,10 @@ export function CampaignForm({
       {/* User campaigns are always link-only */}
       <div className="p-3 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-700 rounded-xl">
         <p className="text-sm text-blue-800 dark:text-blue-300">
-          Your campaign is <strong>shared by link only</strong>. It won&apos;t appear in the public directory.
-          It carries your branding from{' '}
-          <Link href="/dashboard/settings" className="underline hover:text-blue-900 dark:hover:text-blue-200">organization settings</Link>,
-          and you can embed it on your own site from the dashboard.
+          People reach your campaign <strong>only through its link</strong>. It is not listed on My Democracy.
+          It shows your logo and color from{' '}
+          <Link href="/dashboard/settings" className="underline hover:text-blue-900 dark:hover:text-blue-200">Settings</Link>.
+          You can also put it on your own website from the campaign page.
         </p>
       </div>
 
@@ -1260,10 +1256,10 @@ export function CampaignForm({
           {/* Story prompt */}
           <div>
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-              Story Prompt <span className="text-gray-400 dark:text-gray-500 font-normal">(optional)</span>
+              Your question <span className="text-gray-400 dark:text-gray-500 font-normal">(optional)</span>
             </label>
             <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">
-              The first question the guide asks each storyteller. Keep it to one direct question.
+              The first question each storyteller is asked. Keep it to one direct question.
             </p>
             <textarea
               value={storyPrompt}
@@ -1283,8 +1279,7 @@ export function CampaignForm({
               Questions after the story <span className="text-gray-400 dark:text-gray-500 font-normal">(optional)</span>
             </label>
             <p className="text-xs text-gray-500 dark:text-gray-400 mb-3">
-              Asked after the story is written. A storyteller can skip any of them. Answers are kept
-              apart from the story so you can count them for a report.
+              Asked after the story is written. A storyteller can skip any of them.
             </p>
             {storyQuestions.map((q, i) => (
               <div key={q.id} className="flex items-start gap-2 mb-2">
@@ -1379,15 +1374,14 @@ export function CampaignForm({
               whatever the storyteller picks before the story reaches the creator. */}
           <div className="p-3 bg-gray-50 dark:bg-gray-700/50 rounded-xl">
             <p className="text-xs text-gray-600 dark:text-gray-300">
-              <strong>Attribution is the storyteller’s choice.</strong> Each person decides whether to be named, share first name only, or stay anonymous.
+              <strong>Each storyteller chooses how they are named:</strong> full name, first name only, or no name.
             </p>
           </div>
 
           {/* Change/revoke is standardized platform-wide — nothing to configure. */}
           <div className="p-3 bg-gray-50 dark:bg-gray-700/50 rounded-xl">
             <p className="text-xs text-gray-500 dark:text-gray-400">
-              Storytellers can change or revoke their own story anytime from their dashboard. You&apos;re flagged when
-              they do, and revoked stories are hidden from you and the export.
+              A storyteller can change or withdraw their story at any time. A changed story is marked &quot;edited&quot; on your campaign page. A withdrawn story is hidden from you and left out of the download.
             </p>
           </div>
 

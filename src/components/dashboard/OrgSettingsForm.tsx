@@ -33,11 +33,11 @@ export function OrgSettingsForm({ initial }: { initial: OrgSettings }) {
       form.append('file', file);
       const res = await fetch('/api/campaigns/logo', { method: 'POST', body: form });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Upload failed');
+      if (!res.ok) throw new Error(data.error || 'The logo did not upload. Use a PNG, JPEG or WebP file under 1 MB and try again.');
       setLogoUrl(data.url);
       setSaved(false);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Upload failed');
+      setError(err instanceof Error ? err.message : 'The logo did not upload. Use a PNG, JPEG or WebP file under 1 MB and try again.');
     } finally {
       setLogoUploading(false);
     }
@@ -60,11 +60,11 @@ export function OrgSettingsForm({ initial }: { initial: OrgSettings }) {
         }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to save');
+      if (!res.ok) throw new Error(data.error || 'Your changes were not saved. Check your connection and try again.');
       setSaved(true);
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to save');
+      setError(err instanceof Error ? err.message : 'Your changes were not saved. Check your connection and try again.');
     } finally {
       setSaving(false);
     }
@@ -151,14 +151,14 @@ export function OrgSettingsForm({ initial }: { initial: OrgSettings }) {
       </div>
 
       <div>
-        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Brand color</label>
+        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Your color</label>
         <div className="flex items-center gap-2">
           <input
             type="color"
             value={brandColor || '#6A39C9'}
             onChange={(e) => { setBrandColor(e.target.value); setSaved(false); }}
             className="w-10 h-10 rounded cursor-pointer border border-gray-300 dark:border-gray-600 bg-transparent"
-            aria-label="Brand color"
+            aria-label="Your color"
           />
           {brandColor && (
             <button

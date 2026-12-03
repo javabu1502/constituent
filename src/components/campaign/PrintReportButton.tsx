@@ -8,7 +8,7 @@ export function PrintReportButton() {
       onClick={() => window.print()}
       className="print:hidden shrink-0 text-sm font-medium px-4 py-2 rounded-lg bg-purple-600 hover:bg-purple-700 text-white transition-colors"
     >
-      Print / Save as PDF
+      Print or save as PDF
     </button>
   );
 }

@@ -79,13 +79,13 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 
   if (new URL(request.url).searchParams.get('format') === 'csv') {
     const csv = toCSV(
-      ['Name', 'Email', 'City', 'State', 'Letters sent', 'First took part'],
+      ['Name', 'Email', 'City', 'State', 'Letters (as reported when they took part)', 'First took part'],
       people.map((p) => [p.name, p.email, p.city, p.state, p.messages, p.first]),
     );
     return new NextResponse(csv, {
       headers: {
         'Content-Type': 'text/csv; charset=utf-8',
-        'Content-Disposition': `attachment; filename="${slug}-participants.csv"`,
+        'Content-Disposition': `attachment; filename="${slug}-people.csv"`,
       },
     });
   }

@@ -51,7 +51,7 @@ export function ActionSetupPanel({
   parentBillRef?: string | null;
 }) {
   const goal = (campaign.stage_goal ?? '') as StageGoal;
-  const goalLabel = STAGE_GOAL_LABELS[goal] ?? 'Custom step';
+  const goalLabel = STAGE_GOAL_LABELS[goal] ?? 'Other step';
   const points = campaign.message_template ? parseTalkingPoints(campaign.message_template) : [];
   const billRef = campaign.bill_ref || parentBillRef || null;
 
@@ -73,46 +73,46 @@ export function ActionSetupPanel({
       : null;
 
   let reachTitle = 'Their own senators and representative';
-  let reachBody = "Matched from the address each supporter enters.";
+  let reachBody = "Each supporter writes to the officials who represent their address.";
   if (tf?.type === 'committee') {
     reachTitle = committee?.name ?? 'A committee';
     reachBody =
-      'A supporter writes only when their own member sits on this committee. Nobody else is contacted.';
+      'A supporter can write only if one of their own officials sits on this committee.';
   } else if (tf?.type === 'officials' && tf.officials?.length) {
     reachTitle = `${tf.officials.length} named official${tf.officials.length === 1 ? '' : 's'}`;
-    reachBody = 'A supporter writes only when one of these is their own.';
+    reachBody = 'A supporter can write only if one of these officials represents them.';
   } else if (tf?.type === 'party' && tf.party) {
     reachTitle = `${tf.party === 'D' ? 'Democrats' : tf.party === 'R' ? 'Republicans' : tf.party}${
       tf.chamber ? ` in the ${tf.chamber}` : ''
     }`;
-    reachBody = 'A supporter writes only when their own member is in this group.';
+    reachBody = 'A supporter can write only if one of their own officials is in this group.';
   }
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-8">
       <div className="lg:col-span-2 bg-surface dark:bg-gray-800 rounded-xl border border-rule dark:border-gray-700 p-6">
-        <h2 className="text-base font-semibold text-gray-900 dark:text-white mb-4">Setup</h2>
+        <h2 className="text-base font-semibold text-gray-900 dark:text-white mb-4">This step</h2>
 
-        <Label>Goal</Label>
+        <Label>What it asks for</Label>
         <p className="text-[15px] text-gray-900 dark:text-white mb-4">{goalLabel}</p>
 
         <Label>Headline</Label>
         <p className="text-[15px] text-gray-900 dark:text-white mb-4">{campaign.headline}</p>
 
-        <Label>Ask</Label>
+        <Label>The request in each letter</Label>
         {ownAsk ? (
           <p className="text-[15px] text-gray-900 dark:text-white mb-4">{ownAsk}</p>
         ) : (
           <p className="text-[15px] text-gray-500 dark:text-gray-400 mb-4">
             {derived
-              ? `Written from the goal: ask them to ${goalLabel.toLowerCase()}${billRef ? ` on ${billRef}` : ''}.`
-              : 'Written from the goal.'}
+              ? `You did not write a request, so letters follow this step's goal: ${goalLabel.toLowerCase()}${billRef ? ` (${billRef})` : ''}.`
+              : 'You did not write a request, so letters follow this step\'s goal.'}
           </p>
         )}
 
         {points.length > 0 && (
           <>
-            <Label>Talking points</Label>
+            <Label>Your points</Label>
             <ul className="space-y-1.5">
               {points.map((pt, i) => (
                 <li key={i} className="flex gap-2.5 text-sm text-gray-700 dark:text-gray-300">
@@ -126,7 +126,7 @@ export function ActionSetupPanel({
       </div>
 
       <div className="bg-surface dark:bg-gray-800 rounded-xl border border-rule dark:border-gray-700 p-6">
-        <h2 className="text-base font-semibold text-gray-900 dark:text-white mb-4">Who this reaches</h2>
+        <h2 className="text-base font-semibold text-gray-900 dark:text-white mb-4">Who gets the letters</h2>
         <div className="rounded-lg border border-rule dark:border-gray-700 bg-gray-50 dark:bg-gray-900/40 p-4">
           <p className="text-sm font-semibold text-gray-900 dark:text-white mb-1.5">{reachTitle}</p>
           <p className="text-sm text-gray-600 dark:text-gray-400 leading-relaxed">{reachBody}</p>

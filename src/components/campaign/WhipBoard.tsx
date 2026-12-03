@@ -181,7 +181,7 @@ export function WhipBoard({
   if (loadError) {
     return (
       <div className="mb-8 rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-900/20 p-5">
-        <h2 className="text-base font-semibold text-amber-900 dark:text-amber-200 mb-1">Whip count unavailable</h2>
+        <h2 className="text-base font-semibold text-amber-900 dark:text-amber-200 mb-1">Vote count could not be loaded</h2>
         <p className="text-sm text-amber-800 dark:text-amber-300">
           Your saved positions could not be loaded, so this board is not showing them. Nothing has been lost. Try
           again, and if it keeps failing, sign in again and reload this page.
@@ -202,7 +202,7 @@ export function WhipBoard({
   return (
     <div className="mb-8 rounded-xl border border-rule dark:border-gray-700 bg-surface dark:bg-gray-800 p-5">
       <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
-        <h2 className="text-base font-semibold text-gray-900 dark:text-white">Whip count</h2>
+        <h2 className="text-base font-semibold text-gray-900 dark:text-white">Vote count</h2>
         <div className="flex flex-wrap gap-1.5 text-xs">
           {WHIP_POSITIONS.map((p) => (
             <span key={p} className={`px-2 py-0.5 rounded-full font-medium ${WHIP_STYLES[p]}`}>
@@ -212,10 +212,9 @@ export function WhipBoard({
         </div>
       </div>
       <p className="text-xs text-gray-500 dark:text-gray-400 mb-3">
-        Where each legislator stands on this bill. Only your team sees it. <span className="font-medium">Yes / No</span> = they
-        told you how they&apos;ll vote · <span className="font-medium">Leaning</span> = your read, no promise yet ·{' '}
-        <span className="font-medium">Uncommitted</span> = still winnable. Sponsor badges come from
-        the bill record. Click a name for full intel. Log hours on notes to track lobbying time.
+        Your own record of where each official stands. Only your team sees it. &quot;Yes&quot; means the official agrees
+        with your campaign&apos;s position. &quot;Leaning&quot; is your own estimate. &quot;Uncommitted&quot; means they have not
+        decided. Select a name to see everything you have recorded about that official.
       </p>
 
       {positionError && (
@@ -240,8 +239,8 @@ export function WhipBoard({
             ? 'bg-emerald-50 dark:bg-emerald-900/20 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300'
             : 'bg-amber-50 dark:bg-amber-900/20 border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300'
         }`}>
-          <span className="font-semibold">{committee.name}:</span> {committeeTally.supportive} of {committeeTally.size} supportive
-          (need {committeeTally.majority}). {whipForecast(committeeTally, finished)}
+          <span className="font-semibold">{committee.name}:</span> {committeeTally.supportive} of {committeeTally.size} members are yes or leaning yes.
+          A majority is {committeeTally.majority}. {whipForecast(committeeTally, finished)}
         </div>
       )}
 
@@ -278,7 +277,7 @@ export function WhipBoard({
                 <Link
                   href={`${isDemo ? '/demo/legislator' : '/dashboard/legislator'}?id=${encodeURIComponent(r.id)}`}
                   className="text-sm font-medium text-purple-700 dark:text-purple-300 hover:underline break-words sm:truncate"
-                  title="Full intel on this legislator"
+                  title="Everything recorded about this official"
                 >
                   {r.name}
                 </Link>
@@ -306,7 +305,7 @@ export function WhipBoard({
               <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
                 {r.messages > 0 && (
                   <span className="text-xs text-gray-500 dark:text-gray-400" title="Constituent letters across this campaign">
-                    ✉ {r.messages}
+                    {r.messages} letter{r.messages === 1 ? '' : 's'}
                   </span>
                 )}
                 {isDemo ? (
@@ -319,7 +318,7 @@ export function WhipBoard({
                     onChange={(e) => e.target.value && setPosition(r, e.target.value)}
                     className={`text-xs rounded-lg border border-gray-200 dark:border-gray-600 px-1.5 py-1 ${r.position ? WHIP_STYLES[r.position as keyof typeof WHIP_STYLES] : 'bg-surface dark:bg-gray-900 text-gray-500 dark:text-gray-400'}`}
                   >
-                    <option value="">Record a vote count</option>
+                    <option value="">Set position</option>
                     {WHIP_POSITIONS.map((p) => (
                       <option key={p} value={p}>{WHIP_LABELS[p]}</option>
                     ))}
@@ -354,7 +353,7 @@ export function WhipBoard({
                     value={noteDraft}
                     onChange={(e) => setNoteDraft(e.target.value)}
                     onKeyDown={(e) => { if (e.key === 'Enter') void addNote(r); }}
-                    placeholder={`Meeting note about ${r.name.split(' ').pop()}…`}
+                    placeholder={`Note about a meeting or conversation with ${r.name.split(' ').pop()}…`}
                     className="flex-1 px-2.5 py-1.5 text-sm rounded-lg border border-gray-300 dark:border-gray-600 bg-surface dark:bg-gray-900 text-gray-900 dark:text-white"
                   />
                   <input
@@ -364,8 +363,8 @@ export function WhipBoard({
                     step="0.25"
                     value={noteHours}
                     onChange={(e) => setNoteHours(e.target.value)}
-                    placeholder="hrs"
-                    title="Lobbying hours spent on this touchpoint"
+                    placeholder="hours"
+                    title="Hours spent on this meeting"
                     className="w-16 px-2 py-1.5 text-sm rounded-lg border border-gray-300 dark:border-gray-600 bg-surface dark:bg-gray-900 text-gray-900 dark:text-white"
                   />
                   <button

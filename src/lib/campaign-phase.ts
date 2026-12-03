@@ -77,11 +77,11 @@ export function outcomeLabel(outcome: string | null | undefined, direction?: str
   const oppose = direction === 'oppose';
   switch (outcome) {
     case 'passed':
-      return oppose ? 'Passed (lost)' : 'Passed';
+      return oppose ? 'Passed. You opposed it.' : 'Passed';
     case 'died_committee':
-      return oppose ? 'Stopped' : 'Died in committee';
+      return oppose ? 'Died in committee. You opposed it.' : 'Died in committee';
     case 'failed':
-      return oppose ? 'Defeated' : 'Failed';
+      return oppose ? 'Failed. You opposed it.' : 'Failed';
     case 'vetoed':
       return 'Vetoed';
     default:
@@ -112,6 +112,6 @@ export function whipForecast(
 ): string {
   if (finished) return `Final result: ${finished}.`;
   return tally.supportive >= tally.majority
-    ? 'Passes if the whip holds.'
-    : `${tally.majority - tally.supportive} more to a majority.`;
+    ? ''
+    : `${tally.majority - tally.supportive} more are needed for a majority.`;
 }

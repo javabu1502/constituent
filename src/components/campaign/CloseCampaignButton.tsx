@@ -55,14 +55,14 @@ export function CloseCampaignButton({
         onClick={() => { setError(null); setShowConfirm(true); }}
         className={menuItem ? "w-full text-left px-3 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 rounded-md transition-colors" : "px-3 py-1.5 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 text-sm font-medium rounded-lg transition-colors"}
       >
-        {closed ? 'Reopen' : 'Close'}
+        {closed ? 'Reopen campaign' : 'Close campaign'}
       </button>
 
       {showConfirm && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
           <div className="bg-surface dark:bg-gray-800 rounded-2xl shadow-xl max-w-sm w-full p-6">
             <h3 className="text-lg font-semibold text-gray-900 dark:text-white text-center mb-2">
-              {closed ? 'Reopen Campaign' : 'Close Campaign'}
+              {closed ? 'Reopen this campaign' : 'Close this campaign'}
             </h3>
             <p className="text-sm text-gray-600 dark:text-gray-400 text-center mb-3">
               {closed ? 'Reopen' : 'Close'} &ldquo;{headline}&rdquo;?
@@ -78,7 +78,7 @@ export function CloseCampaignButton({
                 {isStory
                   ? 'The campaign stops collecting stories.'
                   : 'The campaign stops collecting letters.'}{' '}
-                The public page and the embed say it is closed and show your recorded outcome.
+                The public page says the campaign is closed. So does the form on your website if you added it there. If you recorded how the bill ended, the page shows that.
                 Nothing is deleted, and you can reopen it.
                 {stepCount > 0 ? ` This closes its ${steps} too.` : ''}
               </p>
@@ -103,7 +103,7 @@ export function CloseCampaignButton({
                 disabled={isSaving}
                 className="flex-1 py-2.5 bg-purple-600 hover:bg-purple-700 disabled:bg-purple-400 text-white rounded-lg text-sm font-medium transition-colors"
               >
-                {isSaving ? (closed ? 'Reopening...' : 'Closing...') : closed ? 'Reopen' : 'Close campaign'}
+                {isSaving ? (closed ? 'Reopening...' : 'Closing...') : closed ? 'Reopen campaign' : 'Close campaign'}
               </button>
             </div>
           </div>

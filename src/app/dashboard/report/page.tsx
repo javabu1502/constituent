@@ -5,7 +5,7 @@ import { createAdminClient } from '@/lib/supabase';
 import { resolveOrgContext } from '@/lib/org-context';
 import { OrgReportView } from '@/components/dashboard/OrgReportView';
 
-export const metadata: Metadata = { title: 'Organization Impact Report | My Democracy', robots: { index: false } };
+export const metadata: Metadata = { title: 'All-campaign report | My Democracy', robots: { index: false } };
 
 /**
  * Auth + org gate for the org-wide funder report; the report itself lives in

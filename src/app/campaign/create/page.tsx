@@ -12,23 +12,23 @@ export const metadata: Metadata = {
 
 const COPY = {
   advocacy: {
-    heading: 'Start an Advocacy Campaign',
+    heading: 'Start a letter campaign',
     subtitle: 'Create a shareable page so others can contact their representatives about your issue.',
-    what: 'Rally people to contact their elected officials about an issue you care about. You set the issue and talking points; each supporter sends their own message to their own representatives.',
+    what: 'Ask people to write to their elected officials about an issue. You set the issue and your points. Each supporter writes their own letter to their own officials.',
     points: [
-      'Supporters take action from one shared link.',
-      "Each supporter's message goes to their own officials.",
-      'Track how many people have taken action.',
+      'Supporters open one link to take part.',
+      "Each supporter's letter goes to their own officials.",
+      'See how many people took part and how many letters were sent.',
     ],
   },
   storytelling: {
     heading: 'Start a Storytelling Campaign',
-    subtitle: 'Collect personal stories from your supporters. Each person is guided step by step, and their story is saved to your campaign dashboard.',
-    what: 'Collect personal stories from your supporters. A guided chat helps each person write their story in their own words. They choose how they’re credited, and it’s saved to your dashboard.',
+    subtitle: 'Collect personal stories from your supporters. Each person is guided step by step, and their story is saved to your campaign page.',
+    what: 'Collect personal stories from your supporters. A guided chat helps each person write their story in their own words. They choose how they’re credited, and it’s saved to your campaign page.',
     points: [
-      'Share a private link. Supporters write their story with guided help.',
+      'Share the link with the people you want to hear from. Supporters write their story with guided help.',
       'They choose how they’re credited and how their story may be used.',
-      'Every story lands in your dashboard, where you can read them all and download a spreadsheet.',
+      'Every story lands on your campaign page, where you can read them all and download a spreadsheet.',
     ],
   },
 };
@@ -49,7 +49,7 @@ export default async function CreateCampaignPage({
     ? {
         ...COPY.advocacy,
         heading: parent_name ? `Add a step to “${parent_name}”` : 'Add a step to your campaign',
-        subtitle: 'A step is one ask inside your campaign, like recruiting cosponsors or winning a committee vote. It gets its own targets and share link.',
+        subtitle: 'A step is one request inside your campaign. For example, a step can ask a committee to pass the bill. Each step has its own link and its own list of officials.',
       }
     : isStory ? COPY.storytelling : COPY.advocacy;
   const createPath = `/campaign/create${isStory ? '?type=storytelling' : '?type=advocacy'}`;
@@ -168,19 +168,18 @@ export default async function CreateCampaignPage({
             href="/campaign/create?type=advocacy"
             className="bg-surface dark:bg-gray-800 rounded-2xl border-2 border-rule dark:border-gray-700 hover:border-purple-500 dark:hover:border-purple-500 p-6 transition-colors"
           >
-            <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">Advocacy</h2>
+            <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">Letters to officials</h2>
             <p className="text-sm text-gray-600 dark:text-gray-400">
-              Mobilize supporters to contact their representatives about a bill or issue. Each person sends
-              their own message to their own officials.
+              Supporters write to their own elected officials about a bill or issue.
             </p>
           </Link>
           <Link
             href="/campaign/create?type=storytelling"
             className="bg-surface dark:bg-gray-800 rounded-2xl border-2 border-rule dark:border-gray-700 hover:border-purple-500 dark:hover:border-purple-500 p-6 transition-colors"
           >
-            <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">Storytelling</h2>
+            <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">Story collection</h2>
             <p className="text-sm text-gray-600 dark:text-gray-400">
-              Collect personal stories from your supporters. Each story is saved to your dashboard with the
+              Collect personal stories from your supporters. Each story is saved to your campaign page with the
               storyteller&apos;s permissions.
             </p>
           </Link>

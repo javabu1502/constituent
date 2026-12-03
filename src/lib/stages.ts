@@ -7,12 +7,12 @@ export const STAGE_GOALS = ['cosponsor', 'committee', 'floor_house', 'floor_sena
 export type StageGoal = (typeof STAGE_GOALS)[number];
 
 export const STAGE_GOAL_LABELS: Record<StageGoal, string> = {
-  cosponsor: 'Recruit cosponsors',
-  committee: 'Pass committee',
+  cosponsor: 'Ask officials to sign on to the bill',
+  committee: 'Ask a committee to pass the bill',
   floor_house: 'House floor vote',
   floor_senate: 'Senate floor vote',
   thank_you: 'Thank officials',
-  custom: 'Custom step',
+  custom: 'Other step',
 };
 
 /** Journey order for funnels; unknown/custom goals sort last, then by creation. */

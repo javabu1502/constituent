@@ -89,7 +89,7 @@ export function CampaignCardMenu({
               role="menuitem"
               className="block px-3 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 rounded-md transition-colors"
             >
-              {stepCount > 0 ? 'Manage steps' : 'Add a step'}
+              Open campaign and steps
             </Link>
           )}
           <Link
@@ -104,7 +104,7 @@ export function CampaignCardMenu({
             role="menuitem"
             className="block px-3 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 rounded-md transition-colors"
           >
-            Impact report
+            Campaign report
           </Link>
 
           <div className="my-1.5 h-px bg-rule dark:bg-gray-700" />

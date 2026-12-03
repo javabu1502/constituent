@@ -99,12 +99,12 @@ export default async function DashboardStepsPage() {
       id: String(a.id),
       slug: String(a.slug),
       headline: String(a.headline ?? ''),
-      goalLabel: STAGE_GOAL_LABELS[goal] ?? 'Custom step',
+      goalLabel: STAGE_GOAL_LABELS[goal] ?? 'Other step',
       messages: index ? index.own(String(a.id)).messages : Number(a.action_count) || 0,
       closed,
       behind,
       parentSlug: parent ? String(parent.slug) : null,
-      parentName: parent ? String(parent.bill_ref || parent.headline || '') : 'Campaign removed',
+      parentName: parent ? String(parent.bill_ref || parent.headline || '') : 'Its campaign was deleted',
     };
   });
 
@@ -135,7 +135,7 @@ export default async function DashboardStepsPage() {
         <p className={`text-base font-bold ${dim ? 'text-gray-500 dark:text-gray-400' : 'text-gray-900 dark:text-white'}`}>
           {r.messages.toLocaleString()}
         </p>
-        <p className="text-xs text-gray-500 dark:text-gray-400">letter{r.messages === 1 ? '' : 's'}</p>
+        <p className="text-xs text-gray-500 dark:text-gray-400">letter{r.messages === 1 ? '' : 's'} sent</p>
       </div>
     </div>
   );
@@ -144,14 +144,13 @@ export default async function DashboardStepsPage() {
     <div className="max-w-4xl mx-auto px-4 py-8">
       <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Your steps</h1>
       <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
-        Steps from all your campaigns. {live.length} live, {closed.length} closed.
+        A step is one request inside a campaign, with its own link. These are the steps from all your campaigns. {live.length} open, {closed.length} closed.
       </p>
 
       {rows.length === 0 && (
         <div className="mt-6 bg-surface dark:bg-gray-800 rounded-xl border border-rule dark:border-gray-700 p-8 text-center">
           <p className="text-gray-600 dark:text-gray-400">
-            A step is one ask inside a campaign, such as recruiting cosponsors. You add steps
-            from a campaign&rsquo;s page.
+            A step is one request inside a campaign. For example, a step can ask a committee to pass the bill. Each step has its own link. You add steps from a campaign&rsquo;s page.
           </p>
           <Link href="/dashboard" className="inline-block mt-4 px-5 py-2.5 bg-purple-600 hover:bg-purple-700 text-white text-sm font-medium rounded-lg">
             Go to your campaigns
@@ -162,7 +161,7 @@ export default async function DashboardStepsPage() {
       {needsAttention.length > 0 && (
         <section className="mt-8">
           <h2 className="text-sm font-semibold uppercase tracking-wide text-orange-800 dark:text-orange-400">
-            The bill has moved on
+            The bill has moved past these steps. Close them or add the next step.
           </h2>
           <div className="mt-2 rounded-xl border border-orange-200 dark:border-orange-900 bg-orange-50 dark:bg-orange-900/20 px-5 py-1">
             {needsAttention.map((r) => (
@@ -178,7 +177,7 @@ export default async function DashboardStepsPage() {
       {live.length > 0 && (
         <section className="mt-8">
           <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
-            Live, quietest first
+            Open steps, fewest letters first
           </h2>
           <div className="mt-2 bg-surface dark:bg-gray-800 rounded-xl border border-rule dark:border-gray-700 px-5 py-1">
             {live.map((r) => <Row key={r.id} r={r} />)}

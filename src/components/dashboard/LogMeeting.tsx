@@ -81,7 +81,7 @@ export function LogMeeting({
       setBody(''); setHours(''); setSelected(new Set()); setLeanings({}); setOpen(false);
       router.refresh();
     } catch {
-      setError('Something failed while saving. Check the whip boards and retry what’s missing.');
+      setError('Part of this meeting was not saved. Open each campaign\'s vote count to see what is missing, then add it again.');
     } finally {
       setSaving(false);
     }
@@ -108,7 +108,7 @@ export function LogMeeting({
             className="w-full px-3 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-600 bg-surface dark:bg-gray-900 text-gray-900 dark:text-white"
           />
           <div className="flex items-center gap-2">
-            <label className="text-xs text-gray-600 dark:text-gray-400">Lobbying hours:</label>
+            <label className="text-xs text-gray-600 dark:text-gray-400">Hours:</label>
             <input
               type="number" min="0" max="24" step="0.25"
               value={hours}
@@ -116,11 +116,11 @@ export function LogMeeting({
               placeholder="1.0"
               className="w-20 px-2 py-1.5 text-sm rounded-lg border border-gray-300 dark:border-gray-600 bg-surface dark:bg-gray-900 text-gray-900 dark:text-white"
             />
-            <span className="text-[11px] text-gray-400 dark:text-gray-500">counted once for the meeting</span>
+            <span className="text-[11px] text-gray-400 dark:text-gray-500">counted once for this meeting</span>
           </div>
 
           <div>
-            <p className="text-xs font-medium text-gray-700 dark:text-gray-300 mb-1.5">Bills discussed, and any leaning you picked up:</p>
+            <p className="text-xs font-medium text-gray-700 dark:text-gray-300 mb-1.5">Bills you discussed, and where the official stands on each:</p>
             <div className="space-y-1.5">
               {bills.map((b) => (
                 <div key={b.slug} className="flex items-center gap-2">
