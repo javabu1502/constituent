@@ -1,8 +1,8 @@
 import { callClaudeStreamFast, fixedTextStream } from '@/lib/claude-stream';
-import { assessContactNeeds } from '@/lib/campaign-guide-needs';
+import { assessContactNeeds, questionAlreadyAnswered } from '@/lib/campaign-guide-needs';
 import { campaignGuideProgress } from '@/lib/campaign-interview-prompt';
 import { guardedContactQuestion } from '@/lib/contact-guide-reply';
-import { SAY_LINES } from '@/lib/guide-questions';
+import { SAY_LINES, questionIntent, hasRequest, type QuestionIntent } from '@/lib/guide-questions';
 import { looksSpanish } from '@/lib/interview-handoff';
 import { INTERVIEW_HANDOFF_PREFILL, interviewTurnDirective, planInterviewReply } from '@/lib/interview-system-prompt';
 import { chatRequestSchema, parseBody } from '@/lib/schemas';
@@ -72,46 +72,59 @@ export async function POST(request: Request) {
   const ownTurns = messages.filter((m) => m.role === 'user').map((m) => m.content);
   const progress = campaignGuideProgress(messages);
   const needs = progress.words > 0 ? await assessContactNeeds(ownTurns) : null;
-  const { systemPrompt, prefill, decision } = planInterviewReply(messages, needs);
   const headers = {
     'Content-Type': 'text/plain; charset=utf-8',
     'Cache-Control': 'no-cache',
   };
+  const readAll = async (stream: ReadableStream<Uint8Array>) => {
+    const reader = stream.getReader();
+    const decoder = new TextDecoder();
+    let out = '';
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      out += decoder.decode(value, { stream: true });
+    }
+    return out;
+  };
+  const earlier = messages.slice(1).filter((m) => m.role === 'assistant').map((m) => m.content);
+  const typed = messages as { role: 'user' | 'assistant'; content: string }[];
 
   try {
-    const language: 'en' | 'es' = looksSpanish(ownTurns.join(' ')) || (decision.mode === 'say' && looksSpanish(ownTurns.join(' '))) ? 'es' : 'en';
-    // Nothing but "just write it" so far, or no issue after every question:
-    // no hand-off is possible, so the server says what is needed itself.
-    if (decision.mode === 'say') {
-      // Nothing new to say: the panel shows no new message for a 204.
-      if (!decision.say) return new Response(null, { status: 204 });
-      return new Response(fixedTextStream(SAY_LINES[language][decision.say]), { headers });
-    }
-    if (decision.mode === 'handoff') {
-      return new Response(callClaudeStreamFast(systemPrompt, messages, 600, prefill), { headers });
-    }
-    const readAll = async (stream: ReadableStream<Uint8Array>) => {
-      const reader = stream.getReader();
-      const decoder = new TextDecoder();
-      let out = '';
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        out += decoder.decode(value, { stream: true });
+    const language: 'en' | 'es' = looksSpanish(ownTurns.join(' ')) ? 'es' : 'en';
+    // A candidate question whose answer is already in the transcript is
+    // discarded, its piece is closed, and the next missing piece is asked.
+    const discarded: QuestionIntent[] = [];
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const { systemPrompt, prefill, decision } = planInterviewReply(messages, needs, discarded);
+      // Nothing but "just write it" so far, or no issue after every question:
+      // no hand-off is possible, so the server says what is needed itself.
+      if (decision.mode === 'say') {
+        // Nothing new to say: the panel shows no new message for a 204.
+        if (!decision.say) return new Response(null, { status: 204 });
+        return new Response(fixedTextStream(SAY_LINES[language][decision.say]), { headers });
       }
-      return out;
-    };
-    const earlier = messages.slice(1).filter((m) => m.role === 'assistant').map((m) => m.content);
-    const reply = await guardedContactQuestion({
-      earlier,
-      facts: decision.facts,
-      call: (extra) => readAll(callClaudeStreamFast(extra ? `${systemPrompt}\n\n## CORRECTION\n${extra}` : systemPrompt, messages as { role: 'user' | 'assistant'; content: string }[], 300)),
-    });
-    // Still repeating itself (or answering with the block): hand off instead.
-    if (reply === null) {
-      return new Response(callClaudeStreamFast(systemPrompt.replace(/## THIS REPLY[\s\S]*$/, `## THIS REPLY\n${interviewTurnDirective(1, { mode: 'handoff', missing: null, reason: 'declined' })}`), messages, 600, INTERVIEW_HANDOFF_PREFILL), { headers });
+      if (decision.mode === 'handoff') {
+        return new Response(callClaudeStreamFast(systemPrompt, typed, 600, prefill), { headers });
+      }
+      const reply = await guardedContactQuestion({
+        earlier,
+        facts: decision.facts,
+        call: (extra) => readAll(callClaudeStreamFast(extra ? `${systemPrompt}\n\n## CORRECTION\n${extra}` : systemPrompt, typed, 300)),
+        // An ask question counts as answered only when their words literally hold a request.
+        isAnswered: async (q) => (questionIntent(q) === 'ask' && !hasRequest(ownTurns.join(' ')) ? false : questionAlreadyAnswered(q, ownTurns)),
+      });
+      if (reply !== null && typeof reply === 'object') {
+        const intent = questionIntent(reply.answered);
+        if (intent && !discarded.includes(intent)) { discarded.push(intent); continue; }
+        break; // cannot tell which piece it was: hand off below
+      }
+      if (typeof reply === 'string') return new Response(fixedTextStream(reply), { headers });
+      break; // still repeating itself (or answering with the block)
     }
-    return new Response(fixedTextStream(reply), { headers });
+    // Hand off instead of asking again. Built from what was said so far.
+    const { systemPrompt } = planInterviewReply(messages, needs, discarded);
+    return new Response(callClaudeStreamFast(systemPrompt.replace(/## THIS REPLY[\s\S]*$/, `## THIS REPLY\n${interviewTurnDirective(1, { mode: 'handoff', missing: null, reason: 'declined' })}`), typed, 600, INTERVIEW_HANDOFF_PREFILL), { headers });
   } catch (err) {
     console.error('Interview chat API error:', err);
     return new Response('Something went wrong', { status: 500 });

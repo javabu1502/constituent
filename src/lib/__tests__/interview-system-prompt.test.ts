@@ -9,10 +9,10 @@ import {
   INTERVIEW_MAX_FOLLOW_UPS,
 } from '../interview-system-prompt';
 import { tryParseInterviewResult } from '../interview-handoff';
-import { guardedContactQuestion, stripSkipSuffix, repeatsEarlier } from '../contact-guide-reply';
-import { questionIntent, SAY_LINES } from '../guide-questions';
+import { guardedContactQuestion, stripSkipSuffix, repeatsEarlier, stripDashes, isCompound } from '../contact-guide-reply';
+import { questionIntent, SAY_LINES, hasRequest } from '../guide-questions';
 import { classifyAnswer } from '../answer-kind';
-import { assessContactNeeds } from '../campaign-guide-needs';
+import { assessContactNeeds, questionAlreadyAnswered } from '../campaign-guide-needs';
 
 /**
  * The /contact interview asks at most two follow-up questions after the
@@ -238,6 +238,9 @@ describe('question intent and repeats', () => {
     expect(questionIntent('¿Cuánto subió su alquiler?')).toBe('detail');
     expect(questionIntent('Fine.')).toBeNull();
   });
+  it('does not call the topic question and the ask question a repeat', () => {
+    expect(repeatsEarlier('What do you want your officials to do about this?', ['What do you want to write to your officials about?'])).toBe(false);
+  });
   it('does not call different intents a repeat', () => {
     expect(repeatsEarlier('What has the rent going up meant for you?', ['What do you want your officials to do about rent?'])).toBe(false);
   });
@@ -311,6 +314,67 @@ describe('faults from the live transcripts', () => {
     }
     expect(sent.filter((x) => x === 'few_words')).toHaveLength(1);
     expect(sent).toEqual(['topic_question', 'few_words', 'final', 'final']);
+  });
+});
+
+describe('2026-12-03 round three', () => {
+  const g = { role: 'assistant', content: 'greeting' };
+  const u = (c: string) => ({ role: 'user', content: c });
+  const a = (c: string) => ({ role: 'assistant', content: c });
+  const optimistic = { issue: true, ask: true, personal: false, specific: false, issues: ['rent'], sameOfficials: true, stated: [] as string[] };
+
+  it('A. no hand-off while the ask is neither asked, declined, nor literally present in their words', () => {
+    const msgs = [g, u('just write it'), a('What do you want to write to your officials about?'), u('my landlord keeps raising the rent')];
+    expect(hasRequest('my landlord keeps raising the rent')).toBe(false);
+    expect(interviewDecision(msgs, optimistic)).toMatchObject({ mode: 'ask', missing: 'ask' });
+  });
+  it('A. a literal request counts, in English and Spanish', () => {
+    for (const t of ['I want a law that fixes mold', 'Pass rent control', 'cap rent increases', 'Quiero que limiten los alquileres', 'deben apoyar la ley']) expect(hasRequest(t)).toBe(true);
+    for (const t of ['rent is too high', 'my VA claim has been stuck for 14 months']) expect(hasRequest(t)).toBe(false);
+  });
+  it('A. an asked-and-answered or declined ask is closed', () => {
+    const answered = [g, u('rent is too high'), a('What do you want your officials to do about rent?'), u('something about it'), a('x?'), u('I rent in Reno and it costs half my pay')];
+    expect(interviewDecision(answered, { ...optimistic, ask: false }).missing).not.toBe('ask');
+    const declined = [g, u('rent is too high'), a('What do you want your officials to do about rent?'), u('rather not say')];
+    expect(interviewDecision(declined, { ...optimistic, ask: false }).mode).toBe('handoff');
+  });
+  it('A. the hand-off instructions allow an empty ask and write nothing for them', () => {
+    const d = interviewTurnDirective(4, { mode: 'handoff', missing: null, reason: 'budget' });
+    expect(d).toMatch(/"ask" is an empty string/);
+    expect(tryParseInterviewResult('```json\n{"ready": true, "issue": "rent", "ask": "", "personalWhy": ""}\n```')).toMatchObject({ issue: 'rent', ask: '' });
+  });
+  it('B. a question already answered is discarded and the next piece is asked', async () => {
+    const msgs = [g, u('My VA disability claim has been stuck for 14 months and nobody will tell me anything.')];
+    const q = 'How long have you been waiting to hear back about what happens next with your claim?';
+    const out = await guardedContactQuestion({ earlier: [], call: async () => q, isAnswered: async () => true });
+    expect(out).toEqual({ answered: q });
+    expect(questionIntent(q)).toBe('detail');
+    const d = interviewDecision(msgs, { ...optimistic, ask: false, issues: ['claim'] }, ['detail']);
+    expect(d).toMatchObject({ mode: 'ask', missing: 'ask' });
+    // A question that is not answered goes through.
+    expect(await guardedContactQuestion({ earlier: [], call: async () => 'What do you want the VA to do about this?', isAnswered: async () => false })).toBe('What do you want the VA to do about this?');
+  });
+  it('B. the answered check parses strict JSON and fails safe', async () => {
+    expect(await questionAlreadyAnswered('q?', ['a'], async () => '{"already_answered": true}')).toBe(true);
+    expect(await questionAlreadyAnswered('q?', ['a'], async () => '{"already_answered": false}')).toBe(false);
+    expect(await questionAlreadyAnswered('q?', ['a'], async () => 'nope')).toBe(false);
+    expect(await questionAlreadyAnswered('q?', ['a'], async () => { throw new Error('x'); })).toBe(false);
+  });
+  it('B. a compound question that repeats a stated fact is retried as one question', async () => {
+    expect(isCompound('How long has the VA claim been stuck, and what specifically do you want the VA to do about it?')).toBe(true);
+    expect(isCompound('What do you want the VA to do about it?')).toBe(false);
+    const replies = ['How long has the VA claim been stuck, and what specifically do you want the VA to do about it?', 'What do you want the VA to do about it?'];
+    let i = 0;
+    expect(await guardedContactQuestion({ earlier: [], call: async () => replies[i++] })).toBe('What do you want the VA to do about it?');
+  });
+  it('strips dashes of every kind from guide text', async () => {
+    expect(stripDashes('You can write about both - the second one can be its own letter.')).toBe('You can write about both, the second one can be its own letter.');
+    expect(stripDashes('one – two — three')).toBe('one, two, three');
+    expect(await guardedContactQuestion({ earlier: [], call: async () => 'What do you want done - about rent?' })).toBe('What do you want done, about rent?');
+  });
+  it('payload fields are first person in the person\'s language', () => {
+    expect(interviewTurnDirective(4, { mode: 'handoff', missing: null, reason: 'budget' })).toMatch(/Me preocupa", never "Le preocupa/);
+    expect(buildInterviewSystemPrompt(1)).toMatch(/first person and in the language they wrote/);
   });
 });
 

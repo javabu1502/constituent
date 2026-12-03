@@ -50,6 +50,13 @@ export function pieceState(messages: ReadonlyArray<{ role: string; content: stri
   return st;
 }
 
+const REQUEST = /\b(i|we) (want|need|would like|wish|ask)\b|\b(want|wants|wanted) (them|you|my|our|the|a|an|officials?|senators?|representatives?|laws?)\b|\bshould\b|\bmust\b|\bplease\b|\b(pass|stop|cap|capp?ing|limit|fund|vote|support|oppose|fix|ban|require|repeal|protect|lower|reduce|expand|end)\b.{0,40}\b(law|laws|bill|rent|price|prices|funding|budget|rules?|it|them|this|that|increase|increases)\b|\b(quiero|queremos|necesito|necesitamos|pido|pedimos|exijo)\b|\b(deben|deber[ií]a|deber[ií]an|apoy(e|en)|aprueb(e|en)|limit(e|en)|detenga|detengan|arregl(e|en)|prohib(a|an))\b/i;
+
+/** The person's own words hold a request (a literal check, not the model's say-so). */
+export function hasRequest(text: string): boolean {
+  return REQUEST.test(text);
+}
+
 /** The fixed lines the server sends when nothing but "just write it" has come in. */
 export const SAY_LINES = {
   en: {

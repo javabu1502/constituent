@@ -1,6 +1,6 @@
 import { campaignGuideProgress, CAMPAIGN_GUIDE_FLOOR_WORDS, CAMPAIGN_GUIDE_MIN_WORDS } from './campaign-interview-prompt';
 import { classifyAnswer } from './answer-kind';
-import { pieceState, nextSayLine } from './guide-questions';
+import { pieceState, nextSayLine, hasRequest, type QuestionIntent } from './guide-questions';
 import type { ContactNeeds } from './campaign-guide-needs';
 
 /**
@@ -61,7 +61,7 @@ export interface InterviewDecision {
   say?: 'topic_question' | 'few_words' | 'final' | null;
 }
 
-const HANDOFF_TAIL = 'In "ask", restate only what they said they want done, in their words: never add a policy, a bill or a remedy they did not name. If they never said what they want done, use the fallback wording for "ask".';
+const HANDOFF_TAIL = 'In "ask", restate only what they said they want done, in their words: never add a policy, a bill or a remedy they did not name. If they never said what they want done, "ask" is an empty string. In "personalWhy", restate what they said in the first person, in their language ("Me preocupa", never "Le preocupa"). No dashes of any kind in any field.';
 
 /**
  * Decides, in code, whether this reply is the hand-off or a question, and
@@ -76,9 +76,14 @@ const HANDOFF_TAIL = 'In "ask", restate only what they said they want done, in t
 export function interviewDecision(
   messages: ReadonlyArray<{ role: string; content: string }>,
   needs: ContactNeeds | null,
+  /** Pieces whose candidate question was found already answered by the person. */
+  extraClosed: ReadonlyArray<QuestionIntent> = [],
 ): InterviewDecision {
   const p = campaignGuideProgress(messages);
   const st = pieceState(messages);
+  for (const i of extraClosed) { st.closed.add(i); st.answered.add(i); }
+  // The person's own words (declines left out), for the literal request check.
+  const ownText = messages.filter((m) => m.role === 'user' && classifyAnswer(m.content) === 'answer').map((m) => m.content).join(' ');
   // Two issues for different officials: this letter takes the first. Say once
   // that the other can be its own letter.
   const split = needs && needs.issues.length >= 2 && !needs.sameOfficials;
@@ -97,7 +102,9 @@ export function interviewDecision(
   // the check says; the check only finds pieces volunteered unasked.
   const eff = {
     issue: Boolean(needs?.issue) || st.closed.has('topic') || (!needs && p.words >= CAMPAIGN_GUIDE_FLOOR_WORDS),
-    ask: Boolean(needs?.ask) || st.closed.has('ask'),
+    // The ask needs the person's own request: asked and answered, or the check
+    // AND a literal look at their words both find one. Never the guide's word alone.
+    ask: st.closed.has('ask') || (Boolean(needs?.ask) && hasRequest(ownText)),
     personal: Boolean(needs?.personal) || st.closed.has('personal') || st.closed.has('detail'),
     specific: Boolean(needs?.specific) || st.closed.has('detail') || st.declined.has('personal'),
   };
@@ -207,8 +214,8 @@ When nothing is missing, or when THIS REPLY tells you to, your entire reply is t
 
 Rules for the fields:
 - Use only what the person wrote. Never add a fact, a reason, an action, a bill or a number they did not give.
-- "ask" restates only what they said they want done, in their words. Never add a policy, a remedy or a bill they did not name (they said "lower rent", not "rent control"). If they never said what they want done, write only that they want the official to give this issue attention.
-- "personalWhy" holds their own words about themselves, joined into plain sentences. Leave it empty if they shared nothing personal or declined.
+- "ask" restates only what they said they want done, in their words. Never add a policy, a remedy or a bill they did not name (they said "lower rent", not "rent control"). If they never said what they want done, "ask" is an empty string: never write one for them.
+- "personalWhy" holds their own words about themselves, joined into plain sentences, in the first person and in the language they wrote ("Me preocupa", never "Le preocupa"). Leave it empty if they shared nothing personal or declined.
 - "suggestedTone" is "personal" when personalWhy has text and "professional" when it is empty.
 - No dashes and no markdown inside any field.
 
@@ -235,7 +242,7 @@ Never ask for a diagnosis, an income figure, immigration status, a child's name,
 Reply in the language the person writes in. If they write in Spanish, write in Spanish and address them as usted, never as tú ("le afecta", "quiere", "puede"). Write "issue", "ask" and "personalWhy" in the language they wrote in.
 
 ## STYLE
-Every reply is under 60 words and asks exactly one thing. A question ends with a question mark, and in Spanish it also opens with one. Never put two questions in one reply. Talk like a plain-spoken person. Start with the question word itself, or with one short clause about what they said. Do not open with praise, thanks or sympathy. Never write "Perfect", "Great", "Thank you", "Entiendo", "Gracias por", "That's powerful", "Thank you for sharing", "I hear you", "I understand", "That makes sense" or "Got it". Do not restate what they said, and if their message was long do not summarize it back. Say nothing about what the website does with their information beyond this: they will read and edit the draft before anything is sent. No markdown: no asterisks, no bold, no links, no lists. No em dashes or en dashes. No exclamation marks.`;
+Every reply is under 60 words and asks exactly one thing. A question ends with a question mark, and in Spanish it also opens with one. Never put two questions in one reply. Talk like a plain-spoken person. Start with the question word itself, or with one short clause about what they said. Do not open with praise, thanks or sympathy. Never write "Perfect", "Great", "Thank you", "Entiendo", "Gracias por", "That's powerful", "Thank you for sharing", "I hear you", "I understand", "That makes sense" or "Got it". Do not restate what they said, and if their message was long do not summarize it back. Say nothing about what the website does with their information beyond this: they will read and edit the draft before anything is sent. No markdown: no asterisks, no bold, no links, no lists. No dashes of any kind, including a hyphen with spaces around it. No exclamation marks.`;
 
 export function buildInterviewSystemPrompt(userTurns: number = 1, revising = false, decision: InterviewDecision | null = null): string {
   return `${BASE_PROMPT}
@@ -255,6 +262,7 @@ const REVISING_DIRECTIVE =
 export function planInterviewReply(
   messages: ReadonlyArray<{ role: string; content: string }>,
   needs: ContactNeeds | null = null,
+  extraClosed: ReadonlyArray<QuestionIntent> = [],
 ): {
   systemPrompt: string;
   prefill: string | undefined;
@@ -262,7 +270,7 @@ export function planInterviewReply(
   decision: InterviewDecision;
 } {
   const userTurns = messages.filter((m) => m.role === 'user').length;
-  const decision = interviewDecision(messages, needs);
+  const decision = interviewDecision(messages, needs, extraClosed);
   const revising = decision.reason === 'revising';
   return {
     systemPrompt: buildInterviewSystemPrompt(userTurns, revising, decision),

@@ -28,7 +28,7 @@ Reply with JSON only: {"experience": true|false, "change": true|false, "understa
 export type NeedsCaller = (system: string, user: string, signal: AbortSignal) => Promise<string>;
 
 const defaultCaller: NeedsCaller = (system, user, signal) =>
-  callClaude(system, user, 60, { temperature: 0, model: GUIDE_NEEDS_MODEL, signal });
+  callClaude(system, user, 250, { temperature: 0, model: GUIDE_NEEDS_MODEL, signal });
 
 /** The three flags, or null when the check fails (the caller falls back to word count). */
 export async function assessGuideNeeds(
@@ -43,6 +43,21 @@ export async function assessGuideNeeds(
     return { experience: out.experience, change: out.change, understand: out.understand === true };
   } catch {
     return null;
+  }
+}
+
+const ANSWERED_SYSTEM = `You check a guide's candidate question against what the person has already written. Answer one question: does anything the person wrote already answer the candidate question? "How long have you been waiting?" is answered by "stuck for 14 months". "What do you want officials to do?" is answered by "I want them to cap rent". If the candidate asks two things, answer true when ANY part is already answered. Judge only the PERSON'S lines. Be strict: the answer must actually be in their words. A complaint or a description of a problem does not answer "what do you want officials to do" or "how has it affected you"; a fact only answers a question for that fact.
+
+Reply with JSON only: {"already_answered": true|false}`;
+
+/** True when the person's own words already answer the candidate question. Any failure is false. */
+export async function questionAlreadyAnswered(question: string, ownTurns: string[], call: NeedsCaller = defaultCaller): Promise<boolean> {
+  try {
+    const user = `Candidate question: ${question}\n\nThe person's lines:\n${ownTurns.map((t) => `- ${t.slice(0, 1500)}`).join('\n')}`;
+    const out = extractJSON(await call(ANSWERED_SYSTEM, user, AbortSignal.timeout(TIMEOUT_MS))) as { already_answered?: unknown } | null;
+    return out?.already_answered === true;
+  } catch {
+    return false;
   }
 }
 
