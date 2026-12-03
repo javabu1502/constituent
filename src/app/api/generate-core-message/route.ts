@@ -11,6 +11,7 @@ import { sanitizeAiJurisdiction, getJurisdiction, jurisdictionSource } from '@/l
 import { validateCampaignAsk } from '@/lib/envelope';
 import { detectLanguage, translateToEnglish, type SupportedLanguage } from '@/lib/language';
 import { parseTalkingPoints, talkingPointCoverage, MAX_REQUIRED_POINTS } from '@/lib/talking-points';
+import { resolveCampaignSlug } from '@/lib/campaign-slug-redirects';
 import {
   askAddressesOfficial,
   askContradictsStance,
@@ -108,7 +109,7 @@ export async function POST(request: NextRequest) {
     const { data } = await admin
       .from('campaigns')
       .select('headline, description, direction, message_template, is_official, bill_ref, bill_title, issue_area, stage_goal, bill_level, target_level, talking_points_coverage, ask')
-      .eq('slug', parsed.data.campaignSlug)
+      .eq('slug', resolveCampaignSlug(parsed.data.campaignSlug))
       .eq('approval_status', 'approved')
       .single();
     if (!data) return NextResponse.json({ error: 'Campaign not found' }, { status: 404 });

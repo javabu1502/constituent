@@ -6,14 +6,14 @@ import { CampaignFilters } from '@/components/campaign/CampaignFilters';
 export const metadata: Metadata = {
   title: 'Weigh In | My Democracy',
   description:
-    'The questions being decided in Washington and the states right now. Read both sides, pick your position, and send it to the people who represent you.',
+    'Questions in front of Congress and your state. Read both sides and tell your officials where you stand.',
   alternates: {
     canonical: 'https://www.mydemocracy.app/issues',
   },
   openGraph: {
     title: 'Weigh In | My Democracy',
     description:
-      'The questions being decided in Washington and the states right now. Read both sides, pick your position, and send it to the people who represent you.',
+      'Questions in front of Congress and your state. Read both sides and tell your officials where you stand.',
   },
 };
 
@@ -51,8 +51,8 @@ export default async function IssuesPage() {
         <div>
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Weigh In</h1>
           <p className="text-gray-600 dark:text-gray-400 mt-1">
-            The questions being decided in Washington and the states right now. Read both sides, pick your position,
-            and send it to the people who represent you. We do not take sides. You do.
+            Questions in front of Congress and your state. Read both sides and tell your officials where you stand.
+            My Democracy does not take a side.
           </p>
           {totalActions > 0 && (
             <div className="flex flex-wrap items-center gap-2 mt-3">

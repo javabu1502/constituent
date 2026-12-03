@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { campaignSlugRedirectRules } from "./src/lib/campaign-slug-redirects";
 
 const nextConfig: NextConfig = {
   async redirects() {
@@ -12,6 +13,9 @@ const nextConfig: NextConfig = {
         destination: '/for-organizations',
         permanent: true,
       },
+      // Renamed campaign slugs: the page, the embed, the share images and
+      // the slug-keyed API all move to the new slug with a 308.
+      ...campaignSlugRedirectRules(),
     ];
   },
   images: {

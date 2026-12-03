@@ -12,6 +12,7 @@ import { storyRevokeToken } from '@/lib/story-revoke';
 import { applyAttribution, type AttributionResult } from '@/lib/story-attribution';
 import { deDash } from '@/lib/claude';
 import { renderStoryEnglish } from '@/lib/language';
+import { resolveCampaignSlug } from '@/lib/campaign-slug-redirects';
 
 // Redaction plus translation can run past the default function limit.
 export const maxDuration = 60;
@@ -163,7 +164,7 @@ export async function POST(request: NextRequest) {
   const { data: campaign, error: campaignError } = await admin
     .from('campaigns')
     .select('id, slug, headline, recipient_email, approval_status, status, campaign_type, usage_statement, creator_id')
-    .eq('slug', campaignSlug)
+    .eq('slug', resolveCampaignSlug(campaignSlug))
     .eq('approval_status', 'approved')
     .eq('campaign_type', 'storytelling')
     .single();

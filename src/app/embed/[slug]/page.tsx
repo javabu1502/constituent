@@ -66,14 +66,16 @@ export default async function CampaignEmbedPage({ params }: PageProps) {
   // page, with links that break out of the iframe.
   const closed = isCampaignClosed(campaign.status);
   let closedOutcome: string | null = null;
+  let closedOutcomeNote: string | null = null;
   let onwardCampaigns: { slug: string; headline: string }[] = [];
   if (closed) {
     const { data: ownerRow } = await admin
       .from('campaigns')
-      .select('creator_id, org_user_id, outcome')
+      .select('creator_id, org_user_id, outcome, outcome_note')
       .eq('id', campaign.id)
       .single();
     closedOutcome = (ownerRow?.outcome as string | null) ?? null;
+    closedOutcomeNote = (ownerRow?.outcome_note as string | null) ?? null;
     // Other live campaigns from the same organization, which is not the same
     // question as other campaigns by the same person once a team has four.
     const ownerOrgId = ownerRow?.org_user_id ?? ownerRow?.creator_id;
@@ -95,6 +97,14 @@ export default async function CampaignEmbedPage({ params }: PageProps) {
   // Dormant bill identifiers must not reach the client at all — not even in
   // serialized props. Neutral issues carry no bill reference anywhere.
   const billSpecific = !!(campaign.is_bill_specific && campaign.bill_congress && campaign.bill_type && campaign.bill_number);
+  // Read before the identifiers below are cleared: the closed notice needs
+  // them to tell a ballot question from a bill.
+  const closedBill = {
+    ref: campaign.bill_ref ?? null,
+    level: campaign.bill_level ?? null,
+    // Many policy questions carry a dormant Congress number and no bill.
+    congress: billSpecific ? campaign.bill_congress ?? null : null,
+  };
   if (!billSpecific) {
     campaign.bill_ref = null;
     campaign.bill_title = null;
@@ -145,6 +155,11 @@ export default async function CampaignEmbedPage({ params }: PageProps) {
             language={campaign.language}
             isStory={isStory}
             outcome={closedOutcome}
+            outcomeNote={closedOutcomeNote}
+            isOfficial={!!campaign.is_official}
+            billRef={closedBill.ref}
+            billLevel={closedBill.level}
+            billCongress={closedBill.congress}
             orgName={campaign.org_name ?? null}
             otherCampaigns={onwardCampaigns}
             inEmbed

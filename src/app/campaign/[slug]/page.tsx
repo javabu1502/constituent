@@ -14,6 +14,7 @@ import { CopyLinkButton } from '@/components/campaign/CopyLinkButton';
 import { CampaignClosedNotice } from '@/components/campaign/CampaignClosedNotice';
 import { fetchBillCard } from '@/lib/congress-api';
 import { isCampaignClosed } from '@/lib/campaign-close';
+import { participateCopy } from '@/lib/copy/participate';
 import { countCampaignParticipants } from '@/lib/campaign-counts';
 import type { Campaign } from '@/lib/types';
 
@@ -137,14 +138,16 @@ export default async function CampaignPage({ params }: PageProps) {
   // not render, and the page says what happened and where to go instead.
   const closed = isCampaignClosed(campaign.status);
   let closedOutcome: string | null = null;
+  let closedOutcomeNote: string | null = null;
   let onwardCampaigns: { slug: string; headline: string }[] = [];
   if (closed) {
     const { data: ownerRow } = await admin
       .from('campaigns')
-      .select('creator_id, org_user_id, outcome')
+      .select('creator_id, org_user_id, outcome, outcome_note')
       .eq('id', campaign.id)
       .single();
     closedOutcome = (ownerRow?.outcome as string | null) ?? null;
+    closedOutcomeNote = (ownerRow?.outcome_note as string | null) ?? null;
     // Other live campaigns from the same organization, which is not the same
     // question as other campaigns by the same person once a team has four.
     const ownerOrgId = ownerRow?.org_user_id ?? ownerRow?.creator_id;
@@ -170,6 +173,14 @@ export default async function CampaignPage({ params }: PageProps) {
   // Bill detail appears ONLY for campaigns explicitly flagged as an action on
   // a specific bill. Everything else stays a neutral issue with no bill.
   const billSpecific = !!(campaign.is_bill_specific && campaign.bill_congress && campaign.bill_type && campaign.bill_number);
+  // Read before the identifiers below are cleared: the closed notice needs
+  // them to tell a ballot question from a bill.
+  const closedBill = {
+    ref: campaign.bill_ref ?? null,
+    level: campaign.bill_level ?? null,
+    // Many policy questions carry a dormant Congress number and no bill.
+    congress: billSpecific ? campaign.bill_congress ?? null : null,
+  };
   const billCard = billSpecific
     ? await fetchBillCard(campaign.bill_congress!, campaign.bill_type!, campaign.bill_number!)
     : null;
@@ -279,7 +290,11 @@ export default async function CampaignPage({ params }: PageProps) {
         {/* Where do you stand? — both sides, visually equal, neither emphasized */}
         {campaign.is_official && campaign.case_for && campaign.case_against && (
           <div className="mt-6">
-            <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-3">{campaign.language === 'es' ? 'Opine' : 'Weigh in'}</h2>
+            <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-3">
+              {closed
+                ? participateCopy(campaign.language).closedBothSides
+                : campaign.language === 'es' ? 'Opine' : 'Weigh in'}
+            </h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="p-4 bg-surface dark:bg-gray-800 rounded-xl border border-rule dark:border-gray-700 flex flex-col">
                 <p className="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-2">{campaign.language === 'es' ? 'Argumentos a favor' : 'The case for'}</p>
@@ -311,7 +326,7 @@ export default async function CampaignPage({ params }: PageProps) {
               </div>
             </div>
             <p className="text-xs text-gray-400 dark:text-gray-500 mt-2">
-              My Democracy does not take a side. You choose your position below, and your message carries it.
+              My Democracy does not take a side.{closed ? '' : ' You choose your position below, and your message carries it.'}{' '}
               Sources represent one organization on each side; they don&rsquo;t reflect My Democracy&rsquo;s position.
             </p>
           </div>
@@ -333,7 +348,7 @@ export default async function CampaignPage({ params }: PageProps) {
               >
                 {billCard.ref}: {billCard.title}
               </a>
-              {billCard.summary && (
+              {billCard.summary && billCard.summarySource === 'crs' && (
                 <div className="mt-3">
                   <p className="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1">What it does</p>
                   <p className="text-sm text-gray-700 dark:text-gray-300 leading-relaxed">{billCard.summary}</p>
@@ -436,6 +451,11 @@ export default async function CampaignPage({ params }: PageProps) {
           language={campaign.language}
           isStory={isStory}
           outcome={closedOutcome}
+          outcomeNote={closedOutcomeNote}
+          isOfficial={!!campaign.is_official}
+          billRef={closedBill.ref}
+          billLevel={closedBill.level}
+          billCongress={closedBill.congress}
           orgName={campaign.org_name ?? null}
           otherCampaigns={onwardCampaigns}
         />
