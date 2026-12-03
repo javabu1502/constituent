@@ -21,7 +21,8 @@ import { campaignPageCopy } from '@/lib/copy/campaign-page';
 import { US_STATES } from '@/lib/constants';
 import { countCampaignParticipants } from '@/lib/campaign-counts';
 import { isTopic } from '@/lib/campaign-actions';
-import { fetchOpenActions, kindLabel } from '@/lib/topic-open-actions';
+import { fetchOpenActions } from '@/lib/topic-open-actions';
+import { OpenActionsList } from '@/components/campaign/OpenActionsList';
 import { proofFigures, publicCampaignCounts } from '@/lib/public-counts';
 import type { Campaign } from '@/lib/types';
 import { JsonLd } from '@/components/seo/JsonLd';
@@ -148,7 +149,11 @@ export default async function CampaignPage({ params }: PageProps) {
   // A campaign that only holds actions: the page lists them, and every action
   // has its own page.
   const topicPage = isTopic(campaign.campaign_type) && !campaign.is_official;
-  const openActions = topicPage ? await fetchOpenActions(admin, campaign.id) : [];
+  // A top-level campaign that is not an official weigh-in lists its open
+  // actions: as the page itself for a campaign made of actions, and under its
+  // own participation card for any other. An action never lists actions.
+  const listsActions = !campaign.is_official && !campaign.parent_campaign_id && !isCampaignClosed(campaign.status);
+  const openActions = listsActions ? await fetchOpenActions(admin, campaign.id) : [];
 
   // Two different numbers, both true. `action_count` is officials engaged:
   // one person writing to three of them moves it by three. This is people,
@@ -351,6 +356,14 @@ export default async function CampaignPage({ params }: PageProps) {
 
       {/* Campaign header */}
       <div className="mb-8">
+        {parentCampaign && (
+          <p className="mb-3 text-sm text-gray-600 dark:text-gray-400">
+            {pg.partOf}{' '}
+            <Link href={`/campaign/${parentCampaign.slug}`} className="font-medium text-purple-700 dark:text-purple-300 hover:underline">
+              {parentCampaign.headline}
+            </Link>
+          </p>
+        )}
         <div className="flex items-center gap-2 mb-3">
           {campaign.issue_area && (
             <span className="px-3 py-1 text-xs font-medium rounded-full bg-purple-100 text-purple-700 dark:bg-purple-900 dark:text-purple-300">
@@ -663,19 +676,7 @@ export default async function CampaignPage({ params }: PageProps) {
           {openActions.length === 0 ? (
             <p className="text-gray-600 dark:text-gray-300">{pg.actionsNone}</p>
           ) : (
-            <ul className="space-y-3">
-              {openActions.map((a) => (
-                <li key={a.slug}>
-                  <Link
-                    href={`/campaign/${a.slug}`}
-                    className="block rounded-xl border border-rule dark:border-gray-700 p-4 hover:border-purple-400 dark:hover:border-purple-500"
-                  >
-                    <span className="block text-base font-semibold text-gray-900 dark:text-white">{a.headline}</span>
-                    <span className="block text-sm text-gray-600 dark:text-gray-400 mt-0.5">{kindLabel(a.kind, pg)}</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
+            <OpenActionsList actions={openActions} copy={pg} />
           )}
         </section>
       ) : (
@@ -691,6 +692,14 @@ export default async function CampaignPage({ params }: PageProps) {
           <CampaignParticipate campaign={campaign} parentCampaign={parentCampaign} topic={topic} />
         )}
       </div>
+      )}
+
+      {/* The other ways to take part, under the campaign's own card. */}
+      {!topicPage && openActions.length > 0 && (
+        <section className="mt-8">
+          <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-3">{pg.otherWaysTitle}</h2>
+          <OpenActionsList actions={openActions} copy={pg} />
+        </section>
       )}
       </>
       )}
