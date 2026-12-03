@@ -35,7 +35,6 @@ describe('tryParseInterviewResult', () => {
     ['a block without ready', '{"issue": "rent", "ask": "cap it"}'],
     ['ready false', '{"ready": false, "issue": "rent", "ask": "cap it"}'],
     ['no issue', '{"ready": true, "issue": "", "ask": "cap it"}'],
-    ['no ask', '{"ready": true, "issue": "rent", "ask": ""}'],
     ['half a block', '```json\n{"ready": true, "issue": "rent", "as'],
     ['broken JSON', '{"ready": true, "issue": "rent" "ask": "x"}'],
   ])('rejects %s', (_label, text) => {

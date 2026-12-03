@@ -106,3 +106,29 @@ describe('org report and legislator views', () => {
     expect(text).toContain('Made by a teammate');
   });
 });
+
+describe('a campaign made of actions', () => {
+  beforeEach(() => {
+    tables.campaigns.push(
+      { id: 'c-topic', slug: 'team-topic', headline: 'Topic by a teammate', campaign_type: 'topic', status: 'active', creator_id: TEAMMATE, org_user_id: ORG, parent_campaign_id: null, created_at: '2026-04-01' },
+      { id: 'c-topic-story', slug: 'team-topic-stories', headline: 'Stories under it', campaign_type: 'storytelling', status: 'active', creator_id: ORG, org_user_id: ORG, parent_campaign_id: 'c-topic', created_at: '2026-04-02' },
+    );
+  });
+
+  it('the owner and the teammate can both act for the topic and its actions', async () => {
+    const { canActForCampaign } = await import('../org-context');
+    for (const slug of ['team-topic', 'team-topic-stories']) {
+      const row = tables.campaigns.find((c) => c.slug === slug) as { creator_id: string; org_user_id: string };
+      expect(await canActForCampaign(ORG, row)).toBe(true);
+      expect(await canActForCampaign(TEAMMATE, row)).toBe(true);
+      expect(await canActForCampaign('stranger', row)).toBe(false);
+    }
+  });
+
+  it('the org report includes a topic a teammate created', async () => {
+    const { OrgReportView } = await import('../../components/dashboard/OrgReportView');
+    const tree = await OrgReportView({ orgUserId: ORG, fallbackOrgName: 'Org' });
+    const text = JSON.stringify(tree, (k, v) => (typeof v === 'function' || (k === 'type' && typeof v === 'object') || k === '_owner' ? undefined : v));
+    expect(text).toContain('Topic by a teammate');
+  });
+});

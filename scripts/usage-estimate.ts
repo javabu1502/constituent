@@ -62,6 +62,7 @@ const campCampaign = {
 // The small helper prompts (the YES/NO ask check and the needs check), by size.
 const ASK_CHECK_SYSTEM = 'x'.repeat(4 * 170);
 const NEEDS_SYSTEM = 'x'.repeat(4 * 260);
+const CONTACT_NEEDS_SYSTEM = 'x'.repeat(4 * 750);
 
 function conversation(turns: number, build: (turn: number) => SystemBlock[], helper?: { system: string; outputTokens: number }): Call[] {
   const calls: Call[] = [];
@@ -96,9 +97,9 @@ const scenarios: Scenario[] = [
     }),
   },
   {
-    name: 'Contact guide (3 turns)',
+    name: 'Contact guide (3 turns + needs check each turn)',
     model: 'claude-haiku-4-5-20251001',
-    calls: conversation(3, (t) => buildInterviewSystemBlocks(t)),
+    calls: conversation(3, (t) => buildInterviewSystemBlocks(t), { system: CONTACT_NEEDS_SYSTEM, outputTokens: 90 }),
   },
 ];
 

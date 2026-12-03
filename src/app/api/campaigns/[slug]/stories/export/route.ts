@@ -6,6 +6,7 @@ import { toCSV } from '@/lib/csv';
 import { usageLabels } from '@/lib/story-usage';
 import { findSenators } from '@/lib/legislators';
 import { US_STATES } from '@/lib/constants';
+import { initiativeCampaignIds } from '@/lib/campaign-counts';
 import { withOptionalColumns, STORY_EXTRA_COLUMNS } from '@/lib/optional-columns';
 
 interface StoryExportRow {
@@ -77,16 +78,20 @@ export async function GET(
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   }
 
+  // A campaign made of actions has no stories of its own: the file covers the
+  // stories collected by all of its actions.
+  const storyCampaignIds = campaign.campaign_type === 'topic' ? await initiativeCampaignIds(admin, campaign.id as string) : null;
+
   // The summary and quote columns arrive with a migration; read without them
   // until it has run.
-  const { data: storyData, error: storiesError } = await withOptionalColumns((withExtra) =>
-    admin
+  const { data: storyData, error: storiesError } = await withOptionalColumns((withExtra) => {
+    const base = admin
       .from('stories')
-      .select(`created_at, attribution_level, storyteller_name, city, state, storyteller_email, title, body, body_en, consent_usage_snapshot, shared_reps${withExtra ? ', ' + STORY_EXTRA_COLUMNS : ''}`)
-      .eq('campaign_id', campaign.id)
+      .select(`created_at, attribution_level, storyteller_name, city, state, storyteller_email, title, body, body_en, consent_usage_snapshot, shared_reps${withExtra ? ', ' + STORY_EXTRA_COLUMNS : ''}`);
+    return (storyCampaignIds ? base.in('campaign_id', storyCampaignIds) : base.eq('campaign_id', campaign.id))
       .eq('status', 'active')
-      .order('created_at', { ascending: false }),
-  );
+      .order('created_at', { ascending: false });
+  });
   const stories = storyData as unknown as StoryExportRow[] | null;
 
   if (storiesError) {

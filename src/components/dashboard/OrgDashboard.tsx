@@ -93,17 +93,27 @@ export function OrgDashboard({
   // carrying no bill (an off-session budget ask, say) had a null bill_state
   // and fell into the federal section. It still names the state when it has
   // one, which is what gives the section its heading.
+  // A campaign made of actions has no target level of its own: it sits with
+  // its bill's level, or in a plain "Campaigns" section when it has no bill.
+  const isTopicRow = (c: CampaignRow) => c.campaign_type === 'topic';
   const scopeOf = (c: CampaignRow) =>
-    typeof c.target_level === 'string' && c.target_level
+    isTopicRow(c)
+      ? c.bill_level === 'state'
+        ? 'state'
+        : c.bill_level === 'federal'
+          ? 'federal'
+          : 'none'
+      : typeof c.target_level === 'string' && c.target_level
       ? c.target_level
       : c.bill_state
         ? 'state'
         : 'federal';
   const renderGroups = (list: CampaignRow[]) => {
     const federal = list.filter((c) => c.campaign_type !== 'storytelling' && scopeOf(c) === 'federal');
+    const noBill = list.filter((c) => scopeOf(c) === 'none');
     const stateGroups = new Map<string, CampaignRow[]>();
     for (const c of list) {
-      if (c.campaign_type === 'storytelling' || scopeOf(c) === 'federal') continue;
+      if (c.campaign_type === 'storytelling' || scopeOf(c) === 'federal' || scopeOf(c) === 'none') continue;
       const st = typeof c.bill_state === 'string' && c.bill_state ? c.bill_state : '';
       if (!stateGroups.has(st)) stateGroups.set(st, []);
       stateGroups.get(st)!.push(c);
@@ -123,6 +133,12 @@ export function OrgDashboard({
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">{group.map(renderCampaignCard)}</div>
           </section>
         ))}
+        {noBill.length > 0 && (
+          <section className="mb-10">
+            <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-3">Campaigns with no bill</h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">{noBill.map(renderCampaignCard)}</div>
+          </section>
+        )}
         {storytelling.length > 0 && (
           <section className="mb-10">
             <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-3">Story collections</h2>

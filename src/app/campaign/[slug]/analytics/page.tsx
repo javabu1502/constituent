@@ -34,6 +34,7 @@ import {
   personKey,
   type CampaignLink,
 } from '@/lib/campaign-counts';
+import { isTopic } from '@/lib/campaign-actions';
 import { decidedLabel } from '@/lib/campaign-phase';
 
 interface PageProps {
@@ -96,7 +97,9 @@ export default async function CampaignAnalyticsPage({ params }: PageProps) {
     <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
       {campaign.campaign_type === 'storytelling'
         ? 'This campaign is closed. It is no longer collecting stories.'
-        : 'This campaign is closed. It is no longer collecting letters.'}{' '}
+        : campaign.campaign_type === 'topic'
+          ? 'This campaign is closed. Its actions are closed too.'
+          : 'This campaign is closed. It is no longer collecting letters.'}{' '}
       Everything it collected is still here.
     </p>
   ) : null;
@@ -359,8 +362,11 @@ export default async function CampaignAnalyticsPage({ params }: PageProps) {
     outcome: campaign.outcome ?? parentCampaign?.outcome ?? null,
     direction: campaign.direction,
   });
+  // A campaign made of actions has no letters of its own, so no vote count and
+  // no letter panels here; those live on its letter actions.
+  const topic = isTopic(campaign.campaign_type);
   const hasWhipBoard =
-    !campaign.parent_campaign_id && campaign.campaign_type !== 'storytelling' && hasBill;
+    !campaign.parent_campaign_id && campaign.campaign_type !== 'storytelling' && !topic && hasBill;
 
   // One read, one set of rules. Every number on this page is computed from
   // these rows by the same function the dashboard, the steps list and both
@@ -430,6 +436,7 @@ export default async function CampaignAnalyticsPage({ params }: PageProps) {
   const totalMessages = summary.messages;
   const totalActions = summary.participants;
   // The stories segment shows once the campaign has a story action or a story.
+  const showLetters = !topic || summary.messages > 0 || (childCampaigns ?? []).some((c) => c.campaign_type === 'advocacy');
   const showStories = summary.stories > 0 || (childCampaigns ?? []).some((c) => c.campaign_type === 'storytelling');
 
   const analytics = {
@@ -516,7 +523,8 @@ export default async function CampaignAnalyticsPage({ params }: PageProps) {
             <p className="text-gray-700 dark:text-gray-300 mt-1">{campaign.headline}</p>
           )}
           <p className="text-sm text-gray-600 dark:text-gray-400 mt-2">
-            {totalActions.toLocaleString()} {totalActions === 1 ? 'person' : 'people'} took part · {totalMessages.toLocaleString()} letter{totalMessages === 1 ? '' : 's'} sent
+            {totalActions.toLocaleString()} {totalActions === 1 ? 'person' : 'people'} took part
+            {showLetters && <> · {totalMessages.toLocaleString()} letter{totalMessages === 1 ? '' : 's'} sent</>}
             {showStories && <> · {summary.stories.toLocaleString()} {summary.stories === 1 ? 'story' : 'stories'} collected</>}
             {summary.signatures > 0 && <> · {summary.signatures.toLocaleString()} {summary.signatures === 1 ? 'signature' : 'signatures'}</>}
             {finished && (
@@ -601,6 +609,7 @@ export default async function CampaignAnalyticsPage({ params }: PageProps) {
                     parent_campaign_id: campaign.parent_campaign_id ?? null,
                     campaign_type: campaign.campaign_type ?? null,
                     is_official: campaign.is_official ?? null,
+                    direction: campaign.direction ?? null,
                     bill_level: campaign.bill_level ?? null,
                     bill_state: campaign.bill_state ?? null,
                     target_level: campaign.target_level ?? null,
@@ -626,6 +635,7 @@ export default async function CampaignAnalyticsPage({ params }: PageProps) {
               <>
       {/* Storytelling campaigns do not write to officials, and this tab is
           already narrowed to advocacy by the time it renders. */}
+      {!topic && (
       <LetterAnatomyPanel
                     campaign={{
                       headline: campaign.headline,
@@ -640,8 +650,9 @@ export default async function CampaignAnalyticsPage({ params }: PageProps) {
                     }}
                     parentBillRef={parentCampaign?.bill_ref ?? null}
                   />
+      )}
 
-      {campaign.message_template && (
+      {!topic && campaign.message_template && (
                   <CampaignTalkingPoints
                     template={campaign.message_template}
                     orgName={campaign.org_name ?? null}

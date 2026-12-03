@@ -42,7 +42,7 @@ export default async function EditCampaignPage({
   }
 
   const initial: CampaignEditInitial = {
-    campaignType: campaign.campaign_type === 'storytelling' ? 'storytelling' : 'advocacy',
+    campaignType: campaign.campaign_type === 'storytelling' ? 'storytelling' : campaign.campaign_type === 'topic' ? 'topic' : 'advocacy',
     language: campaign.language === 'es' ? 'es' : 'en',
     headline: campaign.headline ?? '',
     description: campaign.description ?? '',
@@ -80,7 +80,7 @@ export default async function EditCampaignPage({
         <Link href={`/campaign/${slug}/analytics`} className="text-sm text-purple-600 dark:text-purple-400 hover:underline">
           &larr; Campaign hub
         </Link>
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-white mt-2">Edit Campaign</h1>
+        <h1 className="text-2xl font-bold text-gray-900 dark:text-white mt-2">{campaign.campaign_type === 'topic' ? 'Campaign details' : 'Edit Campaign'}</h1>
         <p className="text-gray-600 dark:text-gray-400 mt-1">{campaign.headline}</p>
       </div>
 

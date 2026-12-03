@@ -11,6 +11,8 @@ import { EmbedAutoHeight } from '@/components/embed/EmbedAutoHeight';
 import { CampaignClosedNotice } from '@/components/campaign/CampaignClosedNotice';
 import { isCampaignClosed } from '@/lib/campaign-close';
 import { campaignPageCopy } from '@/lib/copy/campaign-page';
+import { isTopic } from '@/lib/campaign-actions';
+import { fetchOpenActions, kindLabel } from '@/lib/topic-open-actions';
 import type { Campaign } from '@/lib/types';
 
 interface PageProps {
@@ -52,6 +54,9 @@ export default async function CampaignEmbedPage({ params }: PageProps) {
   // The organisation's branding as it is now, not as it was at creation.
   const campaign = (await withCurrentBranding(admin, data as Campaign)) as Campaign;
   const isStory = campaign.campaign_type === 'storytelling';
+  // A campaign made of actions shows the list of them; each opens in a new tab.
+  const topicEmbed = isTopic(campaign.campaign_type) && !campaign.is_official;
+  const openActions = topicEmbed ? await fetchOpenActions(admin, campaign.id) : [];
 
   let parentCampaign: { slug: string; headline: string } | null = null;
   if (campaign.parent_campaign_id) {
@@ -67,7 +72,7 @@ export default async function CampaignEmbedPage({ params }: PageProps) {
   // What the campaign is about, in a few words, for the letter guide's first
   // question. Cached per campaign; null falls back to the generic greeting.
   const topic =
-    isStory || (campaign.campaign_type === 'signon' && !campaign.message_template)
+    isStory || topicEmbed || (campaign.campaign_type === 'signon' && !campaign.message_template)
       ? null
       : await getCampaignTopic({ ...campaign, parentHeadline: parentCampaign?.headline ?? null });
 
@@ -125,7 +130,7 @@ export default async function CampaignEmbedPage({ params }: PageProps) {
     campaign.bill_number = null;
   }
 
-  const count = isStory ? campaign.story_count : campaign.action_count;
+  const count = topicEmbed ? 0 : isStory ? campaign.story_count : campaign.action_count;
   const pg = campaignPageCopy(campaign.language);
 
   return (
@@ -178,7 +183,30 @@ export default async function CampaignEmbedPage({ params }: PageProps) {
           />
         ) : (
           <div className="bg-surface dark:bg-gray-800 rounded-xl border border-rule dark:border-gray-700 p-4 sm:p-5">
-            {isStory ? (
+            {topicEmbed ? (
+              <>
+                <h2 className="text-base font-semibold text-gray-900 dark:text-white mb-3">{pg.actionsTitle}</h2>
+                {openActions.length === 0 ? (
+                  <p className="text-sm text-gray-600 dark:text-gray-300">{pg.actionsNone}</p>
+                ) : (
+                  <ul className="space-y-2">
+                    {openActions.map((a) => (
+                      <li key={a.slug}>
+                        <a
+                          href={`/campaign/${a.slug}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="block rounded-lg border border-rule dark:border-gray-700 p-3 hover:border-purple-400 dark:hover:border-purple-500"
+                        >
+                          <span className="block text-sm font-semibold text-gray-900 dark:text-white">{a.headline}</span>
+                          <span className="block text-xs text-gray-600 dark:text-gray-400 mt-0.5">{kindLabel(a.kind, pg)}</span>
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </>
+            ) : isStory ? (
               <StorytellerFlow campaign={campaign} />
             ) : (
               <CampaignParticipate campaign={campaign} parentCampaign={parentCampaign} topic={topic} />

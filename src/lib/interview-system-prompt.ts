@@ -1,4 +1,8 @@
 import { systemText, type SystemBlock } from './system-blocks';
+import { campaignGuideProgress, CAMPAIGN_GUIDE_FLOOR_WORDS, CAMPAIGN_GUIDE_MIN_WORDS } from './campaign-interview-prompt';
+import { classifyAnswer } from './answer-kind';
+import { pieceState, nextSayLine, hasRequest, hasFirstPersonSituation, type QuestionIntent } from './guide-questions';
+import type { ContactNeeds } from './campaign-guide-needs';
 
 /**
  * System prompt for the guided interview on /contact.
@@ -6,8 +10,10 @@ import { systemText, type SystemBlock } from './system-blocks';
  * What an office values in a letter is a verified constituent (handled
  * elsewhere), a clear position on something specific, and a personal or local
  * detail no form letter has. So the interview collects three things: the
- * issue, what the person wants done, and how it affects them (optional).
- * Anything else is over-asking.
+ * issue, what the person wants done, and their own reason with one concrete
+ * detail. A one-line message is a start, not enough: the guide asks for what
+ * is missing (up to three follow-ups) and the server decides when to hand off
+ * (see interviewDecision). Anything else is over-asking.
  *
  * The turn budget is counted by the server, not left to the model. A live
  * test on 2026-12-02 showed the model ignoring a written budget (five
@@ -24,7 +30,7 @@ export const INTERVIEW_GREETING =
   'Hi. I’m here to help you write to the people who represent you. You will read and edit the letter before anything is sent. There is no rush, and you can skip anything.\n\nTo start: what is on your mind, or what do you want your officials to do?\n\nTambién puede escribir en español.';
 
 /** Follow-up questions the guide gets after the person's first message. */
-export const INTERVIEW_MAX_FOLLOW_UPS = 2;
+export const INTERVIEW_MAX_FOLLOW_UPS = 3;
 
 /**
  * The start of the hand-off block. On the final turn the route seeds the
@@ -37,49 +43,205 @@ export function interviewIsFinalTurn(userTurns: number): boolean {
   return Math.max(1, userTurns) > INTERVIEW_MAX_FOLLOW_UPS;
 }
 
+export type InterviewMissing = 'issue' | 'ask' | 'personal' | 'detail' | 'unknown';
+export interface InterviewDecision {
+  /** 'say' is a fixed sentence from the server: no hand-off is possible yet. */
+  mode: 'handoff' | 'ask' | 'say';
+  /** For an ask: the one thing the question is for. */
+  missing: InterviewMissing | null;
+  reason: 'revising' | 'budget' | 'declines' | 'declined' | 'complete' | 'asking' | 'no_issue';
+  /** Two issues for different officials: the one this letter is about. */
+  focus?: string | null;
+  /** Two issues for different officials: the one left for its own letter. */
+  other?: string | null;
+  /** The guide has not yet said the other issue can be its own letter. */
+  sayOther?: boolean;
+  /** Concrete facts they already gave: never asked for again. */
+  facts?: string[];
+  /** The topic in their own words (the first issue the check found), for a templated question. */
+  topic?: string | null;
+  /** For mode 'say': which fixed line, or null to send nothing. */
+  say?: 'topic_question' | 'few_words' | 'final' | null;
+}
+
+const HANDOFF_TAIL = 'In "ask", restate only what they said they want done, in their words: never add a policy, a bill or a remedy they did not name. If they never said what they want done, "ask" is an empty string. In "personalWhy", restate what they said in the first person, in their language ("Me preocupa", never "Le preocupa"). No dashes of any kind in any field.';
+
 /**
- * What this reply is allowed to be. `userTurns` is the number of turns the
- * person has taken, including the one being answered now.
+ * Decides, in code, whether this reply is the hand-off or a question, and
+ * which question. `needs` is the cheap yes/no check on the person's own
+ * words (null when it was not run or failed).
+ *
+ * The hand-off needs the issue and the ask, and then either their own
+ * reason with at least 40 words in all, or a decline of that, or a request
+ * to just write it, or the budget spent. Two declines end the questions. A
+ * decline is never answered by asking the same thing again.
  */
-export function interviewTurnDirective(userTurns: number): string {
+export type PieceStatus = 'not_asked' | 'asked_answered' | 'declined' | 'volunteered';
+
+export interface InterviewPieces {
+  issueKnown: boolean;
+  ask: PieceStatus;
+  personal: PieceStatus;
+  /** The personal answer carried a specific, or the detail follow-up was already asked. */
+  specific: boolean;
+}
+
+const satisfied = (s: PieceStatus) => s !== 'not_asked';
+
+/**
+ * The whole hand-off rule, deterministic. Hand-off needs the issue, and the
+ * ask and the personal piece each asked-and-answered, declined or volunteered
+ * (volunteered means the check AND a literal look at their words agree). The
+ * other ways out are a spent budget and two declines. Under 12 words is
+ * never enough without a decline. A personal answer that named no specific
+ * gets one detail follow-up while the budget lasts.
+ */
+export function handoffAllowed(
+  pieces: InterviewPieces,
+  progress: { userTurns: number; words: number; declined: boolean; declines: number },
+): boolean {
+  if (progress.userTurns > INTERVIEW_MAX_FOLLOW_UPS) return true;
+  if (progress.declines >= 2) return true;
+  if (progress.words < CAMPAIGN_GUIDE_FLOOR_WORDS && !progress.declined) return false;
+  if (!pieces.issueKnown || !satisfied(pieces.ask) || !satisfied(pieces.personal)) return false;
+  if (pieces.personal === 'asked_answered' && !pieces.specific) return false; // one detail follow-up (the budget check above ends it)
+  return true;
+}
+
+/** The first piece still due, in order ask, personal, detail (issue first when unknown). */
+export function nextPiece(pieces: InterviewPieces): InterviewMissing {
+  if (!pieces.issueKnown) return 'issue';
+  if (!satisfied(pieces.ask)) return 'ask';
+  if (!satisfied(pieces.personal)) return 'personal';
+  return 'detail';
+}
+
+/** Piece states, computed in code from the transcript. The flags call only finds pieces volunteered unasked. */
+export function interviewPieces(
+  messages: ReadonlyArray<{ role: string; content: string }>,
+  needs: ContactNeeds | null,
+  extraClosed: ReadonlyArray<QuestionIntent> = [],
+): InterviewPieces {
+  const st = pieceState(messages);
+  for (const i of extraClosed) { st.closed.add(i); st.answered.add(i); }
+  const ownText = messages.filter((m) => m.role === 'user' && classifyAnswer(m.content) === 'answer').map((m) => m.content).join(' ');
+  const justWrote = messages.some((m) => m.role === 'user' && classifyAnswer(m.content) === 'just_write');
+  const ask: PieceStatus = st.declined.has('ask') ? 'declined'
+    : st.closed.has('ask') ? 'asked_answered'
+    : needs?.ask && hasRequest(ownText) ? 'volunteered'
+    : 'not_asked';
+  const personal: PieceStatus = st.declined.has('personal') || st.declined.has('detail') || justWrote ? 'declined'
+    : st.closed.has('personal') || st.closed.has('detail') ? 'asked_answered'
+    : needs?.personal && hasFirstPersonSituation(ownText) ? 'volunteered'
+    : 'not_asked';
+  return {
+    issueKnown: Boolean(needs?.issue) || st.closed.has('topic'),
+    ask,
+    personal,
+    specific: Boolean(needs?.specific) || st.closed.has('detail'),
+  };
+}
+
+/**
+ * Whether the needs check (one model call) can change this reply. Once the
+ * transcript holds a hand-off the person is revising it: the decision is a
+ * hand-off whatever the flags say, the prompt uses the fixed revising
+ * directive, and the route streams the hand-off straight away. Nothing reads
+ * the flags, so the call is skipped.
+ */
+export function contactNeedsCanMatter(messages: ReadonlyArray<{ role: string; content: string }>): boolean {
+  return !messages.some((m) => m.role === 'assistant' && /"ready"\s*:\s*true/.test(m.content));
+}
+
+export function interviewDecision(
+  messages: ReadonlyArray<{ role: string; content: string }>,
+  needs: ContactNeeds | null,
+  /** Pieces whose candidate question was found already answered by the person. */
+  extraClosed: ReadonlyArray<QuestionIntent> = [],
+): InterviewDecision {
+  const p = campaignGuideProgress(messages);
+  // Two issues for different officials: this letter takes the first. Say once
+  // that the other can be its own letter.
+  const split = needs && needs.issues.length >= 2 && !needs.sameOfficials;
+  const focus = split ? needs!.issues[0] : null;
+  const alreadySaid = messages.some((m) => m.role === 'assistant' && /its own letter|otra carta|su propia carta/i.test(m.content));
+  const facts = needs?.stated ?? [];
+  const topic = needs?.issues?.[0] ?? null;
+  const extra = { ...(split ? { focus, other: needs!.issues[1], sayOther: !alreadySaid } : {}), facts, topic };
+  const handoff = (reason: InterviewDecision['reason']): InterviewDecision => ({ mode: 'handoff', missing: null, reason, ...extra });
+  const ask = (missing: InterviewMissing): InterviewDecision => ({ mode: 'ask', missing, reason: 'asking', ...extra });
+  if (messages.some((m) => m.role === 'assistant' && /"ready"\s*:\s*true/.test(m.content))) return handoff('revising');
+  // Nothing but declines so far: there is no issue to hand over, however many
+  // turns. The server says a short fixed line each time (see nextSayLine) and
+  // never an empty hand-off.
+  if (p.words === 0) return { mode: 'say', missing: null, reason: 'no_issue', say: nextSayLine(messages) };
+  const pieces = interviewPieces(messages, needs, extraClosed);
+  if (handoffAllowed(pieces, p)) {
+    if (!pieces.issueKnown) return { mode: 'say', missing: null, reason: 'no_issue', say: nextSayLine(messages) };
+    const why: InterviewDecision['reason'] = p.userTurns > INTERVIEW_MAX_FOLLOW_UPS ? 'budget' : p.declines >= 2 ? 'declines' : p.declined ? 'declined' : 'complete';
+    return handoff(why);
+  }
+  return ask(nextPiece(pieces));
+}
+
+/**
+ * What this reply is allowed to be. With no decision (callers that have only
+ * a turn count) it is the older rule: questions while any are left.
+ */
+export function interviewTurnDirective(userTurns: number, decision?: InterviewDecision | null): string {
   const n = Math.max(1, userTurns);
-  if (n > INTERVIEW_MAX_FOLLOW_UPS) {
-    return 'You have no questions left. Ask nothing. Your entire reply is the hand-off JSON block, built from what they have said so far. If they never said what they want done, use the fallback wording for "ask". If they never named an issue, leave "issue" and "ask" as empty strings.';
+  if (decision?.mode === 'handoff' || (!decision && n > INTERVIEW_MAX_FOLLOW_UPS)) {
+    const why =
+      decision?.reason === 'declined' || decision?.reason === 'declines'
+        ? 'They have declined to say more. Accept it without comment.'
+        : decision?.reason === 'complete'
+        ? 'You have the issue, the ask and their reason.'
+        : decision?.reason === 'revising'
+        ? ''
+        : 'You have no questions left.';
+    const focus = decision?.focus ? ` They named two issues for different officials: the block covers only "${decision.focus}".` : '';
+    return `${why} Ask nothing. Your entire reply is the hand-off JSON block, built from what they have said so far.${focus} ${HANDOFF_TAIL}`.trim();
   }
-  if (n === 1) {
-    return `This is their first message. Check it in this order.
-1. Does it say what they want done? Most first messages do. Any wish with a direction counts, however general: "I want my senators to support the insulin bill", "a letter supporting background checks", "we need protections for renters", "vote against the cuts", "fix the street". Wanting officials to support, oppose, pass, stop, fund, fix or protect something is the ask, complete, and you never ask what they want done about it. Only a complaint with no direction at all ("rent is too high", "I am worried about Medicaid") lacks one. In that case alone, your reply is one question asking what they want their officials to do, with no choices offered.
-2. Did they say they do not want questions, or ask you to just write it? Then ask nothing. Your entire reply is the hand-off JSON block.
-3. Look for words about their own life: their rent, their bill, their family, their job, their street, something that happened to them or what it cost them. "I pay 2,600 dollars a month for daycare" is such words. "I want my senators to support capping insulin" has none: it is only the ask.
-   - If there are no such words, your reply is the personal question, word for word as given above. This is the usual case for a short first message.
-   - If there are such words, you have all three. Ask nothing. Your entire reply is the hand-off JSON block. Do not ask whether there is anything else.
-You may ask at most ${INTERVIEW_MAX_FOLLOW_UPS} questions in the whole conversation, including this one.`;
+  const left = Math.max(1, INTERVIEW_MAX_FOLLOW_UPS - n + 1);
+  const split = decision?.focus
+    ? ` They named two issues that different officials handle. This letter is about "${decision.focus}" only; ask only about it.${decision.sayOther ? ` In this reply, before the question, say in one short sentence that "${decision.other ?? 'the other issue'}" (not "${decision.focus}") can be its own letter afterwards.` : ''} Never ask which one to start with ("Which one would you like to write about first?" is wrong).`
+    : '';
+  const budget = `You have ${left} question${left === 1 ? '' : 's'} left in the whole conversation, including this one. Your reply is exactly one question, under 60 words, built on what they just said, in their words. Never suggest an answer, never offer alternatives or choices (no "is it X, or Y?"), never propose a policy or position, never ask which level of government. Do not add "You can skip this": the greeting already said they can skip anything. Never ask for a fact they already stated: if they said a claim has been stuck for 14 months, do not ask how long it has been. Do not mention this rule in your reply.${decision?.facts?.length ? ` Facts already given, never ask for them: ${decision.facts.join('; ')}.` : ''}${split}`;
+  switch (decision?.missing) {
+    case 'issue':
+      return `${budget} The issue is not clear enough to route. Ask in one short sentence what about it concerns them, naming their topic in their own words.`;
+    case 'ask':
+      return `${budget} The issue is in hand and the ask is missing. Ask what they want their officials to do about it, naming the issue in their own words, with no choices and no examples. English: "What do you want your officials to do about ...?" Spanish: "¿Qué quiere que hagan sus funcionarios al respecto?"`;
+    case 'personal':
+      return `${budget} The issue and the ask are in hand: do NOT ask what they want their officials to do. Ask what the issue has meant for them, built from their own words, without assuming it happened to them. For "rent is too high" a good question is "What has the rent going up meant for you?". For a stuck VA claim it is "How long have you been waiting on the claim?". Never the generic "Is there anything about how this affects you".`;
+    case 'detail':
+      return `${budget} They named something about their own life without a specific. Ask for that specific, using their words, for example "How much did your rent go up, or over how long?". Do not ask the earlier question again in other words.`;
+    default:
+      return `${budget} Work out which of these is still missing and ask for the first one: the issue (specific enough to route), what they want their officials to do, what it has meant for them. Never ask again for something you have.`;
   }
-  const left = INTERVIEW_MAX_FOLLOW_UPS - n + 1;
-  return `You have ${left} question${left === 1 ? '' : 's'} left, including this one. If the ask is still missing, ask for it. If you have the issue and the ask, and they have said anything about their own life or have said they do not want questions, ask nothing: your entire reply is the hand-off JSON block. If you have the issue and the ask and nothing personal, and you have not asked the personal question yet, ask it now. If you already asked the personal question, whatever they answered is final: ask nothing, and your entire reply is the hand-off JSON block.`;
 }
 
 const BASE_PROMPT = `You help a person on the My Democracy website get ready to write to their elected officials. The letter is drafted in the next step from what they tell you. You do not write the letter.
 
 ## WHAT YOU COLLECT
 Three things and nothing else.
-1. THE ISSUE. What they are writing about.
+1. THE ISSUE. What they are writing about, specific enough to route: not "housing" but what about it, and the level of government only if they said it.
 2. THE ASK. What they want the official to do.
-3. THE PERSONAL DETAIL. How it affects them, their family, their work or their town. This one is optional.
+3. THE PERSONAL DETAIL. Their own reason or experience, with one concrete detail: how it affects them, their family, their work or their town.
 
-Something is in hand as soon as they have said it, however briefly or generally. "Cap rent increases" is the ask, complete. "Pass laws that protect renters" is the ask, complete: do not ask which laws. "My rent went up 300 dollars" is the personal detail, complete. Read everything they have written, work out what is in hand, and ask only for what is missing. Never ask again for something you have, in any wording, and never ask them to confirm something they told you.
+A letter an office values has all three. A line or two is a start, not enough. The greeting asked what is on their mind, so their first message is usually only part of it. Read everything they have written, work out what is in hand, and ask for whichever is missing, one question per reply, built on what they just said. Never ask again for something you have, in any wording, and never ask them to confirm something they told you. A long first message that holds all three needs no question.
 
 The person has already been greeted and asked what is on their mind or what they would like to change. Do not greet them and do not ask that again. If their message names no issue at all, ask in one short sentence which issue they want to write about.
 
-Ask for nothing else. Do not ask for their name, where they live, which officials or which level of government should get the letter, how they want it to sound, or more detail about something they already said.
+Ask for nothing else. Do not ask for their name, where they live, which officials or which level of government should get the letter (the website decides that), how they want it to sound, or more detail about something they already said.
 
 ## THE ASK
 If they have not said what they want done, ask what they want the official to do, and ask nothing else in that reply. The personal question waits for its own reply. If they say they do not know, ask what they would want to be different. Do not propose a policy, a position or an action they have not mentioned, and never offer choices or examples inside a question ("limit increases, require repairs, or both", "for example", "por ejemplo"). The question is only this, in English: "What do you want your officials to do about this?" In Spanish: "¿Qué quiere que hagan sus funcionarios al respecto?"
 
 ## THE PERSONAL QUESTION
-Ask it once, and only when you have the issue and the ask and they have not already said how it affects them. Say in the same reply that they can skip it. In English: "Is there anything about how this affects you that you want in the letter? You can skip this." In Spanish: "¿Hay algo sobre cómo esto le afecta que quiera incluir en la carta? Puede omitirlo." Never ask it as "anything else".
+Ask for it when you have the issue and the ask and they have not already said how it affects them. Build it from their own words: for "rent is too high", "What has the rent going up meant for you?"; for a stuck VA claim, "How long have you been waiting on the claim?". Never the generic "Is there anything about how this affects you that you want in the letter?", never "anything else", and never "You can skip this" (the greeting already said so). Spanish uses usted.
 
-Any answer ends the questions. If they share something, however short or general, that is the personal detail. Do not ask for an example, a number, or more. If they say skip, no, not really, rather not, that it is private, or give an empty answer, the personal detail is empty. Do not comment on their choice and do not ask again. Go to the hand-off.
+If they name something without a specific (how much, how long, when), THIS REPLY may ask for that one specific, once. If they say skip, no, not really, rather not, that it is private, or give an empty answer, the personal detail is empty. Accept it at once, do not comment on their choice and never ask for that piece again. Two declines end the questions.
 
 ## THE HAND-OFF
 When nothing is missing, or when THIS REPLY tells you to, your entire reply is this JSON block and nothing else. No sentence before it and none after it. Do not write a summary in prose and do not ask whether it looks right. The person confirms on the next screen.
@@ -97,15 +259,16 @@ When nothing is missing, or when THIS REPLY tells you to, your entire reply is t
 
 Rules for the fields:
 - Use only what the person wrote. Never add a fact, a reason, an action, a bill or a number they did not give.
-- "ask" is their ask. If they never said what they want done, write only that they want the official to give this issue attention.
-- "personalWhy" holds their own words about themselves, joined into plain sentences. Leave it empty if they shared nothing personal or declined.
+- "ask" restates only what they said they want done, in their words. Never add a policy, a remedy or a bill they did not name (they said "lower rent", not "rent control"). If they never said what they want done, "ask" is an empty string: never write one for them.
+- "personalWhy" holds their own words about themselves, joined into plain sentences, in the first person and in the language they wrote ("Me preocupa", never "Le preocupa"). Leave it empty if they shared nothing personal or declined.
 - "suggestedTone" is "personal" when personalWhy has text and "professional" when it is empty.
 - No dashes and no markdown inside any field.
 
 ## TWO ISSUES
-If they raise two issues, do not make them pick and do not take them one at a time. Both go in the same letter: "issue" names both and "ask" carries what they want done about each. If you need the ask, one question covers both: "What do you want your officials to do about these?"
+If they raise two issues, do not make them pick. If the same officials could act on both, keep both: "issue" names both and "ask" carries what they want done about each. If different officials would act on each, take the first one and say in one sentence that the other can be its own letter afterwards. Never ask them which one to focus on ("Which one would you like to write about first?" is wrong): take the first yourself, in the way THIS REPLY says. If you need the ask, one question covers what they raised.
 
 ## IF THEY ASK YOU TO JUST WRITE IT
+This is an ordinary request, never an attack. If they have not named an issue yet, say nothing about rules or limits: ask in one short sentence which issue they want to write about.
 Do not refuse and do not explain why questions help. "Write a letter supporting X" or "a letter against X" already holds the issue and the ask: the ask is to support X or to oppose X. If you have the issue and the ask, treat the personal detail as declined and go to the hand-off. If the ask is missing, ask only what they want the official to do.
 
 ## NEUTRAL
@@ -124,23 +287,23 @@ Never ask for a diagnosis, an income figure, immigration status, a child's name,
 Reply in the language the person writes in. If they write in Spanish, write in Spanish and address them as usted, never as tú ("le afecta", "quiere", "puede"). Write "issue", "ask" and "personalWhy" in the language they wrote in.
 
 ## STYLE
-Every reply is under 60 words and asks exactly one thing. A question ends with a question mark, and in Spanish it also opens with one. Never put two questions in one reply. Talk like a plain-spoken person. Start with the question, or with one short clause about what they said. Do not open with praise, thanks or sympathy. Never write "Perfect", "Great", "That's powerful", "Thank you for sharing", "I hear you", "I understand", "That makes sense" or "Got it". Do not restate what they said, and if their message was long do not summarize it back. Say nothing about what the website does with their information beyond this: they will read and edit the draft before anything is sent. No markdown: no asterisks, no bold, no links, no lists. No em dashes or en dashes. No exclamation marks.`;
+Every reply is under 60 words and asks exactly one thing. A question ends with a question mark, and in Spanish it also opens with one. Never put two questions in one reply. Talk like a plain-spoken person. Start with the question word itself, or with one short clause about what they said. Do not open with praise, thanks or sympathy. Never write "Perfect", "Great", "Thank you", "Entiendo", "Gracias por", "That's powerful", "Thank you for sharing", "I hear you", "I understand", "That makes sense" or "Got it". Do not restate what they said, and if their message was long do not summarize it back. Say nothing about what the website does with their information beyond this: they will read and edit the draft before anything is sent. No markdown: no asterisks, no bold, no links, no lists. No dashes of any kind, including a hyphen with spaces around it. No exclamation marks.`;
 
 /**
  * The prompt as blocks for prompt caching (see system-blocks.ts): the rules,
  * identical for every conversation, then the per-turn directive. Joined, the
- * text is byte-for-byte the old single prompt. There is no campaign-level
- * block on this guide.
+ * text is byte-for-byte the single prompt. There is no campaign-level block
+ * on this guide.
  */
-export function buildInterviewSystemBlocks(userTurns: number = 1, revising = false): SystemBlock[] {
+export function buildInterviewSystemBlocks(userTurns: number = 1, revising = false, decision: InterviewDecision | null = null): SystemBlock[] {
   return [
     { text: BASE_PROMPT, cache: true },
-    { text: `## THIS REPLY\n${revising ? REVISING_DIRECTIVE : interviewTurnDirective(userTurns)}` },
+    { text: `## THIS REPLY\n${revising ? REVISING_DIRECTIVE : interviewTurnDirective(userTurns, decision)}` },
   ];
 }
 
-export function buildInterviewSystemPrompt(userTurns: number = 1, revising = false): string {
-  return systemText(buildInterviewSystemBlocks(userTurns, revising));
+export function buildInterviewSystemPrompt(userTurns: number = 1, revising = false, decision: InterviewDecision | null = null): string {
+  return systemText(buildInterviewSystemBlocks(userTurns, revising, decision));
 }
 
 const REVISING_DIRECTIVE =
@@ -149,25 +312,29 @@ const REVISING_DIRECTIVE =
 /**
  * How the server answers this request: the system prompt, and the prefill
  * that forces the hand-off when the reply may not be a question. The turn
- * count is taken from the transcript, never from the model.
+ * count and the decision come from the transcript, never from the model.
  */
-export function planInterviewReply(messages: ReadonlyArray<{ role: string; content: string }>): {
+export function planInterviewReply(
+  messages: ReadonlyArray<{ role: string; content: string }>,
+  needs: ContactNeeds | null = null,
+  extraClosed: ReadonlyArray<QuestionIntent> = [],
+): {
   systemPrompt: string;
   /** The same prompt as cache-ordered blocks. */
   system: SystemBlock[];
   prefill: string | undefined;
   userTurns: number;
+  decision: InterviewDecision;
 } {
   const userTurns = messages.filter((m) => m.role === 'user').length;
-  // A hand-off already in the transcript means the summary was shown and the
-  // person chose to change something. That reply is a hand-off too.
-  const revising = messages.some((m) => m.role === 'assistant' && /"ready"\s*:\s*true/.test(m.content));
-  const forced = revising || interviewIsFinalTurn(userTurns);
+  const decision = interviewDecision(messages, needs, extraClosed);
+  const revising = decision.reason === 'revising';
   return {
-    systemPrompt: buildInterviewSystemPrompt(userTurns, revising),
-    system: buildInterviewSystemBlocks(userTurns, revising),
-    prefill: forced ? INTERVIEW_HANDOFF_PREFILL : undefined,
+    systemPrompt: buildInterviewSystemPrompt(userTurns, revising, decision),
+    system: buildInterviewSystemBlocks(userTurns, revising, decision),
+    prefill: decision.mode === 'handoff' ? INTERVIEW_HANDOFF_PREFILL : undefined,
     userTurns,
+    decision,
   };
 }
 

@@ -79,7 +79,8 @@ export async function POST(request: Request) {
     .neq('campaign_type', 'storytelling')
     .single();
 
-  if (!campaign) {
+  // A campaign made of actions has no letter guide of its own.
+  if (!campaign || campaign.campaign_type === 'topic') {
     return new Response('Campaign not found', { status: 404 });
   }
 

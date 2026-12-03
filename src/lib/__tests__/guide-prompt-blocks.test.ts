@@ -93,8 +93,9 @@ describe('campaign guide blocks', () => {
 describe('contact guide blocks', () => {
   for (const f of before.iv) {
     it(`turns=${f.turns} revising=${f.revising}: byte-identical to the old prompt`, () => {
-      expect(buildInterviewSystemPrompt(f.turns, f.revising)).toBe(f.prompt);
-      expect(systemText(buildInterviewSystemBlocks(f.turns, f.revising))).toBe(f.prompt);
+      const decision = ((f as { decision?: unknown }).decision ?? null) as never;
+      expect(buildInterviewSystemPrompt(f.turns, f.revising, decision)).toBe(f.prompt);
+      expect(systemText(buildInterviewSystemBlocks(f.turns, f.revising, decision))).toBe(f.prompt);
     });
   }
   it('caches the rules and leaves the per-turn directive uncached and last', () => {
@@ -114,5 +115,36 @@ describe('guide max_tokens', () => {
     // Replies are capped at 60 words (about 80 tokens, 130 in Spanish at a 1.4x word-to-token ratio and 1.6x for Spanish).
     for (const s of [CLOSING_EN, CLOSING_ES]) expect(Math.ceil(s.length / 4) * 2).toBeLessThan(GUIDE_MAX_TOKENS);
     expect(60 * 1.4 * 1.6).toBeLessThan(GUIDE_MAX_TOKENS);
+  });
+});
+
+describe('contact guide: needs check skipped when it cannot matter', () => {
+  const revising = [
+    { role: 'user', content: 'rent is too high, I want them to cap it' },
+    { role: 'assistant', content: '```json\n{"ready": true, "issue": "rent"}\n```' },
+    { role: 'user', content: 'change the issue to rent and gas' },
+  ];
+  const fresh = [{ role: 'user', content: 'rent is too high' }];
+  const split = { issue: true, ask: true, personal: true, specific: true, issues: ['rent', 'gas prices'], sameOfficials: false, stated: ['rent up 20%'] };
+
+  it('is false only once a hand-off is already in the transcript', async () => {
+    const { contactNeedsCanMatter } = await import('../interview-system-prompt');
+    expect(contactNeedsCanMatter(revising)).toBe(false);
+    expect(contactNeedsCanMatter(fresh)).toBe(true);
+  });
+  it('the reply is identical with or without the flags while revising, so skipping changes nothing', async () => {
+    const { planInterviewReply } = await import('../interview-system-prompt');
+    const without = planInterviewReply(revising, null);
+    const withFlags = planInterviewReply(revising, split);
+    expect(without.decision.mode).toBe('handoff');
+    expect(withFlags.decision.mode).toBe('handoff');
+    expect(systemText(withFlags.system)).toBe(systemText(without.system));
+    expect(withFlags.prefill).toBe(without.prefill);
+  });
+  it('is not skipped when the flags do change the reply', async () => {
+    const { planInterviewReply } = await import('../interview-system-prompt');
+    const a = planInterviewReply(fresh, null);
+    const b = planInterviewReply(fresh, split);
+    expect(systemText(a.system)).not.toBe(systemText(b.system));
   });
 });

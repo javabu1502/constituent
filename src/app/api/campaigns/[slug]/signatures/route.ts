@@ -34,8 +34,19 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 
   if (!campaign) return NextResponse.json({ error: 'Letter not found' }, { status: 404 });
   if (!(await canActForCampaign(user.id, campaign))) return NextResponse.json({ error: 'Not yours' }, { status: 403 });
-  if (campaign.campaign_type !== 'signon') {
+  if (campaign.campaign_type !== 'signon' && campaign.campaign_type !== 'topic') {
     return NextResponse.json({ error: 'This campaign is not a sign-on letter' }, { status: 400 });
+  }
+  // A campaign made of actions has no letter of its own: the roll covers the
+  // sign-on letters among its actions.
+  let signatureCampaignIds: string[] = [campaign.id as string];
+  if (campaign.campaign_type === 'topic') {
+    const { data: kids } = await admin
+      .from('campaigns')
+      .select('id')
+      .eq('parent_campaign_id', campaign.id)
+      .eq('campaign_type', 'signon');
+    signatureCampaignIds = (kids ?? []).map((k) => k.id as string);
   }
 
   const url = new URL(request.url);
@@ -46,7 +57,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const { data } = await admin
     .from('campaign_signatures')
     .select('name, email, street, city, state, zip, congressional_district, state_upper_district, state_lower_district, district_resolved, personal_note, show_name_publicly')
-    .eq('campaign_id', campaign.id)
+    .in('campaign_id', signatureCampaignIds)
     .is('withdrawn_at', null)
     .order('created_at', { ascending: true });
 

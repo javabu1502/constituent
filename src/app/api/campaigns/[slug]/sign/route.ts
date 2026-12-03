@@ -51,6 +51,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     .maybeSingle();
 
   if (!campaign) return NextResponse.json({ error: 'Letter not found' }, { status: 404 });
+  if (campaign.campaign_type === 'topic') return NextResponse.json({ error: 'Letter not found' }, { status: 404 });
   if (campaign.campaign_type !== 'signon') {
     return NextResponse.json({ error: 'This campaign is not a sign-on letter' }, { status: 400 });
   }
