@@ -139,7 +139,7 @@ function RepCard({ official }: { official: Official }) {
         <div className="flex gap-2 text-xs">
           {recordHref && (
             <Link href={recordHref} className="flex-1 text-center px-3 py-1.5 border border-gray-300 dark:border-gray-600 rounded-lg text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
-              Their record
+              Votes and bills
             </Link>
           )}
           {official.website && (
@@ -239,13 +239,13 @@ export function FindRepresentativesClient() {
   return (
     <div className="max-w-5xl mx-auto px-4 py-8">
       <div className="max-w-3xl mb-10">
-        <p className="label mb-3">Step one</p>
+        <p className="label mb-3">Look up</p>
         <h1 className="text-5xl sm:text-6xl font-extrabold tracking-tighter leading-[0.96] text-gray-900 dark:text-white mb-5">
-          Find every person who represents you.
+          Find all your elected officials.
         </h1>
         <p className="text-lg leading-relaxed text-gray-700 dark:text-gray-300 max-w-[58ch]">
-          From your two senators down to your school board trustee. A ZIP code is not enough, because ZIP codes cross
-          district lines.
+          From your two U.S. senators to your school board. We need your street address because a ZIP code can cover more
+          than one district.
         </p>
       </div>
 
@@ -299,7 +299,7 @@ export function FindRepresentativesClient() {
           disabled={loading}
           className="label-lg mt-5 w-full py-4 bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white transition-colors"
         >
-          {loading ? 'Looking up your districts' : 'Find my representatives \u2192'}
+          {loading ? 'Looking up your officials' : 'Find my officials \u2192'}
         </button>
         <p className="mt-4 text-xs text-gray-400 text-center">
           Your address is used to work out your districts and is not saved unless you have an account.
@@ -319,9 +319,8 @@ export function FindRepresentativesClient() {
           {districtUnresolved && (
             <div role="alert" className="mb-6 p-4 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700 rounded-xl">
               <p className="text-sm text-amber-800 dark:text-amber-300">
-                We could not match that street to a district, so this list shows only the officials who represent the whole
-                state. Your House member, state legislators and local officials all depend on the exact street. Check the
-                street number and spelling and try again.
+                We could not find that street, so this list shows only officials elected by your whole state. Check the
+                street number and spelling to see the rest.
               </p>
             </div>
           )}

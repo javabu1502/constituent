@@ -5,11 +5,11 @@ const FOOTER_COLUMNS = [
   {
     heading: 'Explore',
     links: [
-      { href: '/contact', label: 'Contact' },
-      { href: '/representatives', label: 'Find My Representatives' },
-      { href: '/legislators', label: 'Legislators' },
+      { href: '/contact', label: 'Write to Your Officials' },
+      { href: '/representatives', label: 'Find My Officials' },
+      { href: '/legislators', label: 'Browse State Legislatures' },
       { href: '/trends', label: 'Trends' },
-      { href: '/vote', label: 'Vote' },
+      { href: '/vote', label: 'Voting in Your State' },
       // Regulations (public comment) temporarily hidden — restore to bring it back.
       // { href: '/regulations', label: 'Regulations' },
     ],
@@ -18,7 +18,7 @@ const FOOTER_COLUMNS = [
     heading: 'Learn',
     links: [
       { href: '/guides', label: 'Guides' },
-      { href: '/campaigns', label: 'Campaigns' },
+      { href: '/issues', label: 'Open Issues' },
       { href: '/about', label: 'About' },
       { href: '/team', label: 'Team' },
       { href: 'https://buymeacoffee.com/mydemocracy', label: 'Support', external: true },

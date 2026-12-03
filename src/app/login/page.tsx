@@ -13,8 +13,8 @@ export default function LoginPage() {
     <div className="min-h-[60vh] flex items-center justify-center px-4 py-12">
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Welcome Back</h1>
-          <p className="text-gray-600 dark:text-gray-400 mt-2">Sign in to track your messages</p>
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Sign In</h1>
+          <p className="text-gray-600 dark:text-gray-400 mt-2">See the letters you have sent</p>
         </div>
         <div className="bg-surface dark:bg-gray-800 rounded-2xl border border-rule dark:border-gray-700 p-6 sm:p-8">
           <Suspense>

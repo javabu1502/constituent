@@ -16,6 +16,7 @@ import { CampaignClosedNotice } from '@/components/campaign/CampaignClosedNotice
 import { fetchBillCard } from '@/lib/congress-api';
 import { isCampaignClosed } from '@/lib/campaign-close';
 import { participateCopy } from '@/lib/copy/participate';
+import { US_STATES } from '@/lib/constants';
 import { countCampaignParticipants } from '@/lib/campaign-counts';
 import type { Campaign } from '@/lib/types';
 import { JsonLd } from '@/components/seo/JsonLd';
@@ -328,15 +329,17 @@ export default async function CampaignPage({ params }: PageProps) {
           )}
           {isStory ? (
             <span className="px-3 py-1 text-xs font-medium rounded-full bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300">
-              Share your story
+              {es ? 'Comparta su historia' : 'Share your story'}
             </span>
           ) : (
             <span className="px-3 py-1 text-xs font-medium rounded-full bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-400 capitalize">
               {campaign.target_level === 'both'
-                ? 'Federal & State'
+                ? (es ? 'El Congreso y su estado' : 'Congress and your state')
                 : campaign.target_level === 'state' && campaign.bill_state
-                  ? `State · ${campaign.bill_state}`
-                  : campaign.target_level}
+                  ? (US_STATES.find((s) => s.code === campaign.bill_state)?.name ?? campaign.bill_state)
+                  : campaign.target_level === 'federal'
+                    ? (es ? 'El Congreso' : 'Congress')
+                    : campaign.target_level}
             </span>
           )}
         </div>
@@ -363,7 +366,7 @@ export default async function CampaignPage({ params }: PageProps) {
               </>
             )}
             {facts && reviewed && ' · '}
-            {reviewed && `${es ? 'Última revisión' : 'Last reviewed'}: ${reviewed}`}
+            {reviewed && `${es ? 'Revisado por última vez el' : 'We last checked this on'} ${reviewed}`}
           </p>
         )}
 
@@ -398,7 +401,7 @@ export default async function CampaignPage({ params }: PageProps) {
             <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-3">
               {closed
                 ? participateCopy(campaign.language).closedBothSides
-                : campaign.language === 'es' ? 'Opine' : 'Weigh in'}
+                : campaign.language === 'es' ? 'Los dos lados' : 'The two sides'}
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="p-4 bg-surface dark:bg-gray-800 rounded-xl border border-rule dark:border-gray-700 flex flex-col">
@@ -411,7 +414,7 @@ export default async function CampaignPage({ params }: PageProps) {
                     rel="noopener noreferrer"
                     className="mt-3 text-xs text-gray-500 dark:text-gray-400 hover:text-purple-600 dark:hover:text-purple-400 hover:underline"
                   >
-                    Source: {campaign.source_for_label} &rarr;
+                    {es ? 'Fuente' : 'Source'}: {campaign.source_for_label} &rarr;
                   </a>
                 )}
               </div>
@@ -425,14 +428,13 @@ export default async function CampaignPage({ params }: PageProps) {
                     rel="noopener noreferrer"
                     className="mt-3 text-xs text-gray-500 dark:text-gray-400 hover:text-purple-600 dark:hover:text-purple-400 hover:underline"
                   >
-                    Source: {campaign.source_against_label} &rarr;
+                    {es ? 'Fuente' : 'Source'}: {campaign.source_against_label} &rarr;
                   </a>
                 )}
               </div>
             </div>
             <p className="text-xs text-gray-400 dark:text-gray-500 mt-2">
-              My Democracy does not take a side.{closed ? '' : ' You choose your position below, and your message carries it.'}{' '}
-              Sources represent one organization on each side; they don&rsquo;t reflect My Democracy&rsquo;s position.
+              {es ? 'My Democracy no toma partido. Cada fuente habla por un solo lado.' : 'My Democracy does not take a side. Each source speaks for one side only.'}
             </p>
           </div>
         )}
@@ -443,7 +445,7 @@ export default async function CampaignPage({ params }: PageProps) {
           billCard ? (
             <div className="mt-6 p-5 bg-surface dark:bg-gray-800 rounded-xl border-2 border-purple-300 dark:border-purple-700">
               <p className="text-xs font-semibold uppercase tracking-wider text-purple-600 dark:text-purple-400 mb-2">
-                This campaign is about this bill
+                {es ? 'El proyecto de ley' : 'The bill this is about'}
               </p>
               <a
                 href={billCard.url}
@@ -455,14 +457,14 @@ export default async function CampaignPage({ params }: PageProps) {
               </a>
               {billCard.summary && billCard.summarySource === 'crs' && (
                 <div className="mt-3">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1">What it does</p>
+                  <p className="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1">{es ? 'Qué hace' : 'What it does'}</p>
                   <p className="text-sm text-gray-700 dark:text-gray-300 leading-relaxed">{billCard.summary}</p>
                 </div>
               )}
               <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 text-xs text-gray-600 dark:text-gray-400">
                 {billCard.sponsor && (
                   <span>
-                    <span className="font-semibold text-gray-700 dark:text-gray-300">Sponsor:</span>{' '}
+                    <span className="font-semibold text-gray-700 dark:text-gray-300">{es ? 'Presentado por:' : 'Introduced by:'}</span>{' '}
                     {billCard.sponsor.name}
                     {billCard.sponsor.party || billCard.sponsor.state
                       ? ` (${[billCard.sponsor.party, billCard.sponsor.state].filter(Boolean).join('-')})`
@@ -471,13 +473,13 @@ export default async function CampaignPage({ params }: PageProps) {
                 )}
                 {billCard.cosponsorCount !== null && (
                   <span>
-                    <span className="font-semibold text-gray-700 dark:text-gray-300">Cosponsors:</span> {billCard.cosponsorCount}
+                    <span className="font-semibold text-gray-700 dark:text-gray-300">{es ? 'Otros legisladores que lo respaldan:' : 'Other lawmakers signed on:'}</span> {billCard.cosponsorCount}
                   </span>
                 )}
               </div>
               {billCard.latestAction && (
                 <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
-                  <span className="font-semibold text-gray-700 dark:text-gray-300">Latest action:</span>{' '}
+                  <span className="font-semibold text-gray-700 dark:text-gray-300">{es ? 'Último paso:' : 'Latest step:'}</span>{' '}
                   {billCard.latestAction}
                   {billCard.latestActionDate ? ` (${new Date(billCard.latestActionDate + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })})` : ''}
                 </p>
@@ -523,7 +525,7 @@ export default async function CampaignPage({ params }: PageProps) {
                   {` ${participantCount === 1 ? 'person' : 'people'}`}
                   <span className="mx-1.5 text-purple-400">·</span>
                   <span className="text-lg font-bold text-purple-700 dark:text-purple-300">{campaign.action_count}</span>
-                  {` ${campaign.action_count === 1 ? 'message to an official' : 'messages to officials'}`}
+                  {` ${campaign.action_count === 1 ? 'letter to an official' : 'letters to officials'}`}
                 </span>
               )}
             </div>
@@ -541,7 +543,7 @@ export default async function CampaignPage({ params }: PageProps) {
                   <div className="h-2 rounded-full bg-purple-600 dark:bg-purple-400 transition-all" style={{ width: `${pct}%` }} />
                 </div>
                 <p className="text-xs text-purple-500 dark:text-purple-400 mt-1 text-right">
-                  {count < next ? `${next - count} more to reach ${next}` : `${next}+ reached`}
+                  {isStory ? `${count} ${count === 1 ? 'person has' : 'people have'} shared their story so far` : `${count} ${count === 1 ? 'person has' : 'people have'} written so far`}
                 </p>
               </div>
             );
@@ -614,7 +616,7 @@ export default async function CampaignPage({ params }: PageProps) {
       {/* Participation form */}
       <div className="bg-surface dark:bg-gray-800 rounded-2xl border border-rule dark:border-gray-700 p-6 sm:p-8">
         <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-6">
-          {isStory ? 'Share Your Story' : isSignOn ? (campaign.message_template ? 'Take Action' : 'Sign the letter') : 'Take Action'}
+          {isStory ? (es ? 'Comparta su historia' : 'Share Your Story') : isSignOn ? (campaign.message_template ? (es ? 'Escriba a sus funcionarios' : 'Write to your officials') : 'Sign the letter') : (es ? 'Escriba a sus funcionarios' : 'Write to your officials')}
         </h2>
         {isStory ? (
           <StorytellerFlow campaign={campaign} />

@@ -17,17 +17,25 @@ import { participateCopy } from '@/lib/copy/participate';
 const DETAILS_COPY = {
   en: {
     heading: 'Your details',
-    line: 'Offices need your name, email and address to accept your message.',
+    line: 'Offices in Congress require a title, full name, email and home address. They go only to the offices you write to.',
     optional: '(optional)',
-    emailNote: 'Congressional offices require an email address to accept and reply to your message. Shared only with the office you write to.',
-    emailNoteOptional: 'So legislators can reply to you. Shared only with the office you write to.',
+    emailNote: 'Offices in Congress require an email to accept your letter and to reply. Shared only with the offices you write to.',
+    emailNoteOptional: 'So your officials can reply to you. Shared only with the offices you write to.',
+    addressLabel: 'Home address',
+    fixAddress: 'Fix my address',
+    continueSenators: 'Continue with my two U.S. senators only',
+    footnote: 'We use your address to find your officials. Offices in Congress get it with your letter, so they know you live in their state or district. We save it only if you have an account.',
   },
   es: {
     heading: 'Sus datos',
-    line: 'Las oficinas necesitan su nombre, correo electrónico y dirección para aceptar su mensaje.',
+    line: 'Las oficinas del Congreso requieren tratamiento, nombre completo, correo electrónico y domicilio. Solo se envían a las oficinas a las que usted escribe.',
     optional: '(opcional)',
-    emailNote: 'Las oficinas del Congreso requieren un correo electrónico para aceptar y responder su mensaje. Se comparte solo con la oficina a la que escribe.',
-    emailNoteOptional: 'Para que los legisladores puedan responderle. Se comparte solo con la oficina a la que escribe.',
+    emailNote: 'Las oficinas del Congreso requieren un correo para aceptar su carta y responderle. Se comparte solo con las oficinas a las que escribe.',
+    emailNoteOptional: 'Para que sus funcionarios puedan responderle. Se comparte solo con las oficinas a las que escribe.',
+    addressLabel: 'Domicilio',
+    fixAddress: 'Corregir mi dirección',
+    continueSenators: 'Continuar solo con mis dos senadores de EE. UU.',
+    footnote: 'Usamos su dirección para encontrar a sus funcionarios. Las oficinas del Congreso la reciben con su carta. Solo la guardamos si usted tiene una cuenta.',
   },
 } as const;
 
@@ -112,11 +120,11 @@ export function AddressStep({ state, dispatch }: AddressStepProps) {
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.error || 'Failed to find your elected officials');
+        throw new Error(data.error || 'We could not look up your officials just now. Try again in a minute.');
       }
 
       if (!data.officials || data.officials.length === 0) {
-        throw new Error('No elected officials found for this address');
+        throw new Error('We found no officials for this address. Check the street number and ZIP code.');
       }
 
       dispatch({ type: 'SET_OFFICIALS', payload: data.officials });
@@ -282,7 +290,7 @@ export function AddressStep({ state, dispatch }: AddressStepProps) {
               type="email"
               value={state.userEmail}
               onChange={(e) => dispatch({ type: 'SET_USER_EMAIL', payload: e.target.value })}
-              placeholder="you@example.com"
+              placeholder={lang === 'es' ? 'nombre@ejemplo.com' : 'you@example.com'}
               className="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-600 focus:border-transparent bg-surface dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500"
             />
             <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
@@ -294,7 +302,7 @@ export function AddressStep({ state, dispatch }: AddressStepProps) {
         <AddressAutocomplete
           initialAddress={state.address || undefined}
           onAddressChange={onAddressChange}
-          label="Address"
+          label={d.addressLabel}
         />
 
         {unresolvedPrompt && (
@@ -309,7 +317,7 @@ export function AddressStep({ state, dispatch }: AddressStepProps) {
                 }}
                 className="flex-1 py-2 px-3 text-sm font-medium bg-purple-600 hover:bg-purple-700 text-white rounded-lg transition-colors"
               >
-                Check my address
+                {d.fixAddress}
               </button>
               <button
                 type="button"
@@ -319,7 +327,7 @@ export function AddressStep({ state, dispatch }: AddressStepProps) {
                 }}
                 className="flex-1 py-2 px-3 text-sm font-medium border border-amber-300 dark:border-amber-600 text-amber-800 dark:text-amber-200 rounded-lg hover:bg-amber-100 dark:hover:bg-amber-900/40 transition-colors"
               >
-                Continue to my senators
+                {d.continueSenators}
               </button>
             </div>
           </div>
@@ -383,12 +391,12 @@ export function AddressStep({ state, dispatch }: AddressStepProps) {
           size="lg"
           isLoading={state.isLoading}
         >
-          {state.isLoading ? 'Finding Your Officials...' : 'Find My Elected Officials'}
+          {state.isLoading ? pc.findingOfficials : pc.findMyOfficials}
         </Button>
       </form>
 
       <p className="text-xs text-gray-500 dark:text-gray-400 text-center mt-6">
-        Used to look up your officials and sent to congressional offices with your message so they know you are a constituent. Saved to your profile only if you have an account.
+        {d.footnote}
       </p>
     </div>
   );

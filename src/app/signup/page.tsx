@@ -13,7 +13,7 @@ export default function SignupPage() {
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Create Account</h1>
-          <p className="text-gray-600 dark:text-gray-400 mt-2">Track your advocacy and message history</p>
+          <p className="text-gray-600 dark:text-gray-400 mt-2">Keep a copy of the letters you send</p>
         </div>
         <div className="bg-surface dark:bg-gray-800 rounded-2xl border border-rule dark:border-gray-700 p-6 sm:p-8">
           <SignupForm />

@@ -224,11 +224,11 @@ export function renderDigestHtml(data: DigestData, unsubscribeUrl: string): stri
 <body style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:600px;margin:0 auto;padding:20px;color:#374151;">
   <div style="text-align:center;margin-bottom:24px;">
     <h1 style="color:#7c3aed;font-size:22px;margin:0;">My Democracy</h1>
-    <p style="color:#6b7280;font-size:14px;margin:4px 0 0;">Weekly Activity Digest</p>
+    <p style="color:#6b7280;font-size:14px;margin:4px 0 0;">Weekly update</p>
   </div>
 
   <p style="font-size:15px;">Hi ${escapeHtml(data.userName)},</p>
-  <p style="font-size:14px;color:#4b5563;">Your officials' activity this week.</p>
+  <p style="font-size:14px;color:#4b5563;">Votes and bills from your officials this week.</p>
 
   ${repSections}
 

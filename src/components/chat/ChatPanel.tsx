@@ -80,7 +80,7 @@ export function ChatPanel() {
 
   if (!isOpen) return null;
 
-  const headerTitle = mode === 'interview' ? 'Story Guide' : 'My Democracy Assistant';
+  const headerTitle = mode === 'interview' ? 'Help writing a letter' : 'My Democracy Assistant';
 
   return (
     <div
@@ -169,13 +169,13 @@ export function ChatPanel() {
       {interviewResult && (
         <div className="px-3 py-2 border-t border-purple-200 dark:border-purple-700 bg-purple-50 dark:bg-purple-900/20 shrink-0">
           <p className="text-xs text-purple-700 dark:text-purple-300 mb-2">
-            Your message is ready to draft. You&apos;ll review and edit everything before sending.
+            Your letter is ready to draft. You read and edit it before anything is sent.
           </p>
           <button
             onClick={handleUseInMessage}
             className="w-full px-3 py-2 text-sm font-medium bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors"
           >
-            Continue to write your message
+            Continue to my letter
           </button>
         </div>
       )}
@@ -201,7 +201,7 @@ export function ChatPanel() {
             onClick={handleSend}
             disabled={!input.trim() || isLoading}
             className="shrink-0 w-9 h-9 flex items-center justify-center rounded-xl bg-purple-600 text-white hover:bg-purple-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-            aria-label="Send message"
+            aria-label="Send reply"
           >
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <line x1="22" y1="2" x2="11" y2="13" /><polygon points="22 2 15 22 11 13 2 9 22 2" />

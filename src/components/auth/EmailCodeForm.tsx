@@ -197,7 +197,7 @@ export function EmailCodeForm({
           </Button>
 
           <p className="text-center text-xs text-gray-600 dark:text-gray-400">
-            No password needed. We send a 6-digit code that expires shortly.
+            No password needed. We email you a 6-digit code. It works for one hour.
           </p>
         </>
       ) : (
@@ -220,7 +220,7 @@ export function EmailCodeForm({
           />
 
           <Button type="submit" className="w-full" isLoading={busy}>
-            Verify and continue
+            Sign in
           </Button>
 
           <div className="flex items-center justify-between gap-3">

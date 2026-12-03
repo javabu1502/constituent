@@ -22,12 +22,12 @@ export function CampaignTalkingPoints({
       <div className="flex items-center gap-2 mb-1">
         <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: color }} />
         <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
-          {orgName ? `${orgName}'s talking points` : 'Talking points'}
+          {orgName ? `Points ${orgName} asked people to raise` : 'Points the organization asked people to raise'}
         </h2>
       </div>
       <p className="text-xs text-gray-500 dark:text-gray-400 mb-4">
         {subtitle ??
-          'Your message includes these points plus your own reasons, in your own words. You edit the draft before sending.'}
+          'Your letter includes these points and your own reasons. You edit it before sending.'}
       </p>
       <blockquote className="border-l-4 pl-4 py-1 text-sm text-gray-700 dark:text-gray-300 whitespace-pre-line" style={{ borderColor: color }}>
         {template}

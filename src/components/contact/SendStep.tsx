@@ -359,7 +359,7 @@ function OfficialCard({ official, message, deliveryInfo, contactMethod, isCallCo
               <span aria-hidden="true" className="w-4 h-4 border-2 border-gray-300 dark:border-gray-500 rounded-full animate-spin border-t-purple-600" />
               {CWC_COPY.checking}
             </button>
-            <p className="text-xs text-gray-500 dark:text-gray-400 text-center">One moment while we check how this office accepts messages.</p>
+            <p className="text-xs text-gray-500 dark:text-gray-400 text-center">One moment while we check how this office accepts letters.</p>
           </>
         ) : placeholderBlocked ? (
           <>
@@ -397,7 +397,7 @@ function OfficialCard({ official, message, deliveryInfo, contactMethod, isCallCo
               className={`flex items-center justify-center gap-2 w-full py-2.5 rounded-lg text-sm font-medium transition-colors ${cwcState === 'sent' ? 'bg-green-600 text-white cursor-default' : cwcState === 'held' ? 'bg-amber-500 text-white cursor-default' : cwcState === 'sending' ? 'bg-purple-400 text-white cursor-wait' : 'bg-purple-600 hover:bg-purple-700 text-white'}`}
             >
               {cwcState === 'sent' ? <CheckIcon className="w-4 h-4" /> : cwcState === 'held' ? <WarningIcon className="w-4 h-4" /> : <EmailIcon className="w-4 h-4" />}
-              {cwcState === 'sent' ? 'Sent to Congress' : cwcState === 'held' ? 'Received, held for review' : cwcState === 'sending' ? 'Sending' : t.deliverSend}
+              {cwcState === 'sent' ? 'Sent to Congress' : cwcState === 'held' ? 'Not delivered yet. Being checked.' : cwcState === 'sending' ? 'Sending' : t.deliverSend}
             </button>
             <p className="text-xs text-gray-500 dark:text-gray-400 text-center" aria-live="polite">{cwcNote}</p>
           </>
@@ -413,7 +413,7 @@ function OfficialCard({ official, message, deliveryInfo, contactMethod, isCallCo
               onClick={() => setSendAgain(true)}
               className="flex items-center justify-center gap-1.5 w-full py-2 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 rounded-lg text-xs font-medium transition-colors"
             >
-              Send again
+              Open it again
             </button>
           </>
         ) : deliveryInfo.method === 'staffer_email' && deliveryInfo.email ? (
@@ -439,14 +439,14 @@ function OfficialCard({ official, message, deliveryInfo, contactMethod, isCallCo
               </button>
             )}
             <p className="text-[10px] text-gray-400 dark:text-gray-500 text-center">
-              Opens your email app with the message pre-filled. Just hit send.
+              Opens your email with the letter already written. Press send there.
             </p>
             {!deliveryInfo.captchaBlocked && deliveryInfo.note && (
               <p className="text-xs text-gray-500 dark:text-gray-400">{deliveryInfo.note}</p>
             )}
             {official.level === 'federal' && (
               <p className="text-xs text-gray-500 dark:text-gray-400">
-                Some congressional emails bounce. If that happens, use the official&apos;s contact form on their website.
+                Some of these email addresses do not work. If yours comes back, use the contact form on the official&apos;s website.
               </p>
             )}
           </>
@@ -465,7 +465,7 @@ function OfficialCard({ official, message, deliveryInfo, contactMethod, isCallCo
               Open Contact Form
             </a>
             <p className="text-[10px] text-gray-400 dark:text-gray-500 text-center">
-              Your message is copied to clipboard. Paste it into the form.
+              We copied your letter. Paste it into the form.
             </p>
           </>
         ) : deliveryInfo.method === 'website' && deliveryInfo.websiteUrl ? (
@@ -483,13 +483,13 @@ function OfficialCard({ official, message, deliveryInfo, contactMethod, isCallCo
               Visit Website
             </a>
             <p className="text-[10px] text-gray-400 dark:text-gray-500 text-center">
-              Your message is copied to clipboard. Paste it on their site.
+              We copied your letter. Paste it on their site.
             </p>
           </>
         ) : (
           // No method available
           <span className="flex items-center justify-center gap-2 w-full py-2.5 bg-gray-200 dark:bg-gray-700 text-gray-500 dark:text-gray-400 rounded-lg text-sm">
-            No contact method available
+            {t.noContactMethod}
           </span>
         )}
 
@@ -530,7 +530,7 @@ function OfficialCard({ official, message, deliveryInfo, contactMethod, isCallCo
                 ) : (
                   <CopyIcon className="w-3.5 h-3.5" />
                 )}
-                {messageCopied ? 'Copied' : 'Copy Message'}
+                {messageCopied ? 'Copied' : 'Copy Letter'}
               </button>
             </>
           ) : (
@@ -559,7 +559,7 @@ function OfficialCard({ official, message, deliveryInfo, contactMethod, isCallCo
                 ) : (
                   <CopyIcon className="w-3.5 h-3.5" />
                 )}
-                {messageCopied ? 'Copied' : 'Copy Message'}
+                {messageCopied ? 'Copied' : 'Copy Letter'}
               </button>
             </>
           )}
@@ -575,7 +575,7 @@ function OfficialCard({ official, message, deliveryInfo, contactMethod, isCallCo
       <details className="mt-3 group">
         <summary className="cursor-pointer text-xs font-medium text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 flex items-center gap-1">
           <ChevronIcon className="w-3 h-3 transition-transform group-open:rotate-90" />
-          Preview message
+          Read this letter
         </summary>
         <div className="mt-2 p-3 bg-gray-50 dark:bg-gray-700 rounded-lg border border-gray-200 dark:border-gray-600 text-xs text-gray-600 dark:text-gray-300 whitespace-pre-line max-h-32 overflow-y-auto">
           {message.body}
@@ -768,8 +768,8 @@ export function SendStep({ state, dispatch, onBack }: SendStepProps) {
               ? 'All calls complete'
               : 'Call Your Officials'
             : selectedReps.length === 1
-            ? 'Your message is ready for you to send'
-            : `${selectedReps.length} messages ready for you to send`}
+            ? 'Your letter is ready'
+            : `${selectedReps.length} letters ready`}
         </h3>
         <p className="text-gray-500 dark:text-gray-400 mt-1 text-sm">
           {contactMethod === 'phone'
@@ -790,7 +790,7 @@ export function SendStep({ state, dispatch, onBack }: SendStepProps) {
         <div role="alert" className="mb-4 p-3 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700 rounded-xl">
           <p className="text-sm text-amber-800 dark:text-amber-300">{CWC_COPY.unresolvedAddress}</p>
           <p className="text-xs text-amber-700 dark:text-amber-400 mt-1">
-            Federal messages open in your email app for you to send.
+            Until we can find your address, your letters to Congress open in your email and you send them yourself.
           </p>
           <button
             type="button"
@@ -901,17 +901,17 @@ export function SendStep({ state, dispatch, onBack }: SendStepProps) {
 
       <p className="text-xs text-gray-500 dark:text-gray-400 text-center mb-4">
         <Link href="/signup" className="text-purple-600 dark:text-purple-400 hover:underline font-medium">Create a free account</Link>{' '}
-        to keep this message in your history and hear when your officials act. See our{' '}
+        to keep a copy of your letters. See our{' '}
         <Link href="/privacy" className="text-purple-600 dark:text-purple-400 hover:underline">Privacy Policy</Link>{' '}
         for details.
       </p>
 
       <div className="flex gap-3">
         <Button variant="secondary" onClick={onBack} className="flex-1">
-          Back to Edit
+          Back to Edit Letters
         </Button>
         <Button onClick={handleDone} className="flex-1">
-          Done
+          {t.done}
         </Button>
       </div>
     </div>

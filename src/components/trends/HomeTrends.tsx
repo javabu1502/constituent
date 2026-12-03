@@ -53,7 +53,7 @@ export function HomeTrends() {
           What People Are Writing About
         </h2>
         <p className="text-gray-500 dark:text-gray-400 text-center mb-8 max-w-xl mx-auto">
-          Top issues constituents are raising with their representatives
+          The issues people write about most
         </p>
 
         {!loaded ? (
@@ -97,7 +97,7 @@ export function HomeTrends() {
         {topReps.length > 0 && (
           <div className="mt-8">
             <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-3">
-              Top Contacted Representatives
+              Officials people wrote to most
             </h3>
             <div className="flex flex-wrap gap-2">
               {topReps.map((rep) => (

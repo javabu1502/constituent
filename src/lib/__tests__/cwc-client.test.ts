@@ -21,13 +21,13 @@ describe('describeCwcOutcome', () => {
   it('held is its own state: not green, no "within minutes"', () => {
     const d = describeCwcOutcome({ ok: true, cwc: { status: 'held' } });
     expect(d.state).toBe('held');
-    expect(d.note).toMatch(/reviewer/i);
+    expect(d.note).toMatch(/check some letters/i);
     expect(d.note).not.toMatch(/within minutes/i);
   });
   it('blocked has no email fallback and plain copy', () => {
     const d = describeCwcOutcome({ ok: true, cwc: { status: 'blocked' } });
     expect(d.state).toBe('blocked');
-    expect(d.note).toBe('This message could not be sent through this site.');
+    expect(d.note).toBe('We could not deliver this letter. You can copy it and send it from your own email.');
     expect(d.note).not.toMatch(/email option/i);
   });
   it('skipped / error / unknown fall back to the email path with a note', () => {
@@ -61,8 +61,8 @@ describe('describeSendError maps raw server strings to plain copy', () => {
     expect(describeSendError('CAPTCHA verification failed').note).toMatch(/confirm you are a person/);
   });
   it('generic server failure', () => {
-    expect(describeSendError('Failed to log message').note).toMatch(/could not send this message/);
-    expect(describeSendError(undefined).note).toMatch(/could not send this message/);
+    expect(describeSendError('Failed to log message').note).toMatch(/could not deliver this letter/);
+    expect(describeSendError(undefined).note).toMatch(/could not deliver this letter/);
   });
   it('rate limit', () => {
     expect(describeSendError('Too many requests').note).toMatch(/Wait a minute/);

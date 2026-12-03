@@ -51,7 +51,7 @@ export default function AdvocacyPage() {
               </p>
               <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-2">{a.title}</h2>
               <p className="text-sm leading-relaxed text-gray-700 dark:text-gray-300 max-w-[70ch]">{a.summary}</p>
-              <p className="mt-3 text-sm text-purple-700 dark:text-purple-300">Read it and weigh in &rarr;</p>
+              <p className="mt-3 text-sm text-purple-700 dark:text-purple-300">Read it and see what you can do &rarr;</p>
             </Link>
           ))}
         </div>
@@ -60,7 +60,7 @@ export default function AdvocacyPage() {
       <p className="mt-10 text-sm text-gray-600 dark:text-gray-400 max-w-[62ch]">
         Looking for bills in Congress or your state legislature?{' '}
         <Link href="/issues" className="text-purple-700 dark:text-purple-300 hover:underline">
-          Weigh In
+          Open Issues
         </Link>{' '}
         covers those.
       </p>

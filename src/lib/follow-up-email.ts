@@ -43,13 +43,12 @@ export function renderFollowUpHtml(
 <body style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:600px;margin:0 auto;padding:20px;color:#374151;">
   <div style="text-align:center;margin-bottom:24px;">
     <h1 style="color:#7c3aed;font-size:22px;margin:0;">My Democracy</h1>
-    <p style="color:#6b7280;font-size:14px;margin:4px 0 0;">Follow-Up Reminder</p>
+    <p style="color:#6b7280;font-size:14px;margin:4px 0 0;">Follow-up</p>
   </div>
 
   <p style="font-size:15px;">Hi ${escapeHtml(data.userName)},</p>
   <p style="font-size:14px;color:#4b5563;">
-    You sent ${data.messages.length} message${data.messages.length > 1 ? 's' : ''} to your officials that ${data.messages.length > 1 ? "haven't" : "hasn't"} received a response yet.
-    A short follow-up shows the office the issue still matters to you.
+    You sent ${data.messages.length} letter${data.messages.length > 1 ? 's' : ''} on My Democracy and ${data.messages.length > 1 ? 'have' : 'have'} not marked a reply. You can write again or call the office.
   </p>
 
   <table style="width:100%;border-collapse:collapse;margin:16px 0;">
@@ -63,7 +62,7 @@ export function renderFollowUpHtml(
 
   <div style="text-align:center;margin:24px 0;">
     <a href="${data.dashboardUrl}" style="display:inline-block;padding:10px 24px;background:#7c3aed;color:white;text-decoration:none;border-radius:8px;font-weight:500;font-size:14px;">
-      Follow Up on Your Messages
+      See my letters
     </a>
   </div>
 

@@ -59,7 +59,7 @@ export async function POST(request: NextRequest) {
           const html = renderDigestHtml(digest, unsubscribeUrl);
           await sendDigestEmail(
             sub.email,
-            'Your Weekly Rep Activity Digest',
+            'What your officials did this week',
             html
           );
 

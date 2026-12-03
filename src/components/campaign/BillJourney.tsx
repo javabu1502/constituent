@@ -38,7 +38,7 @@ function publicLabel(goal: StageGoal, isState: boolean): string {
   switch (goal) {
     case 'cosponsor': return 'Building support among lawmakers';
     case 'committee': return 'A small committee decides if it moves forward';
-    case 'floor_house': return isState ? 'The full Assembly/House votes' : 'The full House votes';
+    case 'floor_house': return isState ? 'The full state House or Assembly votes' : 'The full House votes';
     case 'floor_senate': return 'The full Senate votes';
     case 'thank_you': return 'It passed';
     default: return 'Taking action';
@@ -52,13 +52,13 @@ function happeningNow(goal: StageGoal): string {
     case 'committee':
       return 'Right now, a small group of lawmakers is deciding whether this bill moves forward. If your representative is one of them, your voice counts extra.';
     case 'floor_house':
-      return 'Right now, the bill is headed for a vote by the full chamber. Every representative gets a say, including yours.';
+      return 'Next, every member votes on the bill. That includes yours.';
     case 'floor_senate':
       return 'Right now, the bill needs one last vote in the Senate. Every senator gets a say, including yours.';
     case 'thank_you':
-      return 'The bill passed. Lawmakers rarely hear thank-yous. You can send one below.';
+      return 'The bill passed. You can thank your officials below.';
     default:
-      return 'The campaign is active. Take part below.';
+      return 'You can write to your officials below.';
   }
 }
 
@@ -121,7 +121,7 @@ export async function BillJourney({ campaign }: JourneyProps) {
               <div className="min-w-0 pt-0.5">
                 <p className={`text-sm font-medium ${current ? 'text-purple-700 dark:text-purple-300' : 'text-gray-900 dark:text-white'}`}>
                   {publicLabel(((s.stage_goal as string) || 'custom') as StageGoal, isState)}
-                  {current && <span className="ml-2 text-xs font-semibold uppercase tracking-wide">← we are here</span>}
+                  {current && <span className="ml-2 text-xs font-semibold uppercase tracking-wide">← the bill is here</span>}
                 </p>
                 {current && (
                   <p className="text-xs text-gray-500 dark:text-gray-400 truncate">

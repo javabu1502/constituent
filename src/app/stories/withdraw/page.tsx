@@ -29,10 +29,10 @@ function WithdrawInner() {
   };
 
   if (!id || !token) {
-    return <p className="text-sm text-gray-600 dark:text-gray-400">This withdraw link is incomplete. Use the full link from your submission.</p>;
+    return <p className="text-sm text-gray-600 dark:text-gray-400">This link is incomplete. Use the full link you were given when you shared your story.</p>;
   }
   if (state === 'done') {
-    return <p className="text-sm text-gray-800 dark:text-gray-200">Your story was withdrawn. The campaign can no longer see it.</p>;
+    return <p className="text-sm text-gray-800 dark:text-gray-200">Your story was withdrawn. The organization can no longer see it.</p>;
   }
   return (
     <div className="space-y-4">

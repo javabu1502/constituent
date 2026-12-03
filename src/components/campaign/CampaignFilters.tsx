@@ -124,7 +124,7 @@ export function CampaignFilters({ campaigns }: { campaigns: Campaign[] }) {
           </select>
         </div>
         <div className="flex items-center gap-1 shrink-0" role="group" aria-label="Filter by level">
-          {([['all', 'All levels'], ['federal', 'Federal'], ['state', 'State']] as const).map(([val, label]) => (
+          {([['all', 'All'], ['federal', 'Congress'], ['state', 'My state']] as const).map(([val, label]) => (
             <button
               key={val}
               onClick={() => {
@@ -158,7 +158,7 @@ export function CampaignFilters({ campaigns }: { campaigns: Campaign[] }) {
           </div>
         )}
         <div className="flex items-center gap-1 shrink-0" role="group" aria-label="Filter by kind">
-          {([['all', 'All'], ['legislation', 'Legislation'], ['policy', 'Policy']] as const).map(([val, label]) => (
+          {([['all', 'All'], ['legislation', 'A specific bill'], ['policy', 'A general question']] as const).map(([val, label]) => (
             <button
               key={val}
               onClick={() => setKind(val)}
@@ -247,7 +247,7 @@ export function CampaignFilters({ campaigns }: { campaigns: Campaign[] }) {
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
                     </svg>
                     <span className="text-sm font-bold">{campaign.action_count}</span>
-                    <span className="sr-only">people have weighed in</span>
+                    <span className="sr-only">people have written</span>
                   </div>
                 )}
               </div>
