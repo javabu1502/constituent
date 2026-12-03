@@ -153,7 +153,7 @@ export async function OrgReportView({
   const orgName = fallbackOrgName || (all.find((c) => c.org_name)?.org_name as string) || 'Your organization';
   const campaignWord = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
   const portfolioLabel = [
-    topLevel.length ? campaignWord(topLevel.length, 'legislative campaign') : null,
+    topLevel.length ? campaignWord(topLevel.length, 'campaign') : null,
     storytelling.length ? campaignWord(storytelling.length, 'story collection') : null,
   ].filter(Boolean).join(' · ') || 'No campaigns yet';
   // An organization that only collects stories has no bills to win or lose,
@@ -165,27 +165,27 @@ export async function OrgReportView({
     <div className="max-w-4xl mx-auto px-4 py-8 print:py-0 print:max-w-none">
       <style>{`@media print { nav, header.sticky, .no-print { display: none !important; } body { background: #fff !important; } }`}</style>
       <div className="flex items-center justify-between gap-3 mb-6 no-print">
-        <Link href={backHref} className="text-sm text-purple-600 dark:text-purple-400 hover:underline">&larr; Back to Dashboard</Link>
+        <Link href={backHref} className="text-sm text-purple-600 dark:text-purple-400 hover:underline">&larr; Campaigns</Link>
         <PrintReportButton />
       </div>
 
       <div className="bg-surface dark:bg-gray-800 print:bg-white rounded-xl border border-rule dark:border-gray-700 print:border-0 print:shadow-none p-8 print:p-0 space-y-8 text-gray-900 dark:text-white print:text-black">
         <div className="border-b border-rule dark:border-gray-700 pb-5">
-          <p className="text-sm font-semibold text-purple-700 dark:text-purple-400">{orgName} · Organization Impact Report</p>
-          <h1 className="text-2xl font-bold mt-1">Legislative Advocacy Portfolio</h1>
+          <p className="text-sm font-semibold text-purple-700 dark:text-purple-400">{orgName}</p>
+          <h1 className="text-2xl font-bold mt-1">All-campaign report</h1>
           <p className="text-sm text-gray-500 dark:text-gray-400 mt-2">
-            {portfolioLabel} · Report generated {generated}
+            {portfolioLabel} · All activity through {generated}
           </p>
         </div>
 
         {/* The record */}
         {hasLegislative && (
         <section>
-          <h2 className="text-base font-semibold mb-3">The record</h2>
+          <h2 className="text-base font-semibold mb-3">How the bills ended</h2>
           <div className="grid grid-cols-3 gap-3">
-            <Stat label="Goals achieved" value={wins} sub="supported bills passed, opposed bills stopped" />
-            <Stat label="Losses" value={losses} />
-            <Stat label="Ongoing" value={ongoing} />
+            <Stat label="Ended as the organization asked" value={wins} sub="bills it supported that passed, and bills it opposed that did not" />
+            <Stat label="Did not" value={losses} />
+            <Stat label="No outcome recorded" value={ongoing} />
           </div>
         </section>
         )}
@@ -196,10 +196,10 @@ export async function OrgReportView({
           <h2 className="text-base font-semibold mb-3">Activity</h2>
           <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
             <Stat label="People who took part" value={totalConstituents.toLocaleString()} />
-            <Stat label="Letters sent" value={totalMessages.toLocaleString()} sub={`${officials.size} distinct officials reached`} />
-            <Stat label="Lawmaker & stakeholder touchpoints" value={totalMeetings.toLocaleString()} sub={totalHours > 0 ? `${totalHours.toLocaleString()} lobbying hours logged` : undefined} />
-            <Stat label="Supportive legislator relationships" value={supportiveRelationships.toLocaleString()} sub={`${whip.yes} yes · ${whip.leaning_yes} leaning yes across all bills`} />
-            <Stat label="Coalition partners" value={supporterOrgs.toLocaleString()} sub={`${opponentOrgs} opposing orgs tracked`} />
+            <Stat label="Letters sent" value={totalMessages.toLocaleString()} sub={`${officials.size} officials written to`} />
+            <Stat label="Meetings and conversations recorded" value={totalMeetings.toLocaleString()} sub={totalHours > 0 ? `${totalHours.toLocaleString()} hours recorded` : undefined} />
+            <Stat label="Yes and leaning-yes positions recorded" value={supportiveRelationships.toLocaleString()} sub={`${whip.yes} yes · ${whip.leaning_yes} leaning yes, across all bills. One official can be counted on several bills. These are the organization's own notes.`} />
+            <Stat label="Supporting organizations listed" value={supporterOrgs.toLocaleString()} sub={`${opponentOrgs} opposing organizations listed. An organization listed on several campaigns is counted each time.`} />
           </div>
         </section>
         )}
@@ -218,29 +218,28 @@ export async function OrgReportView({
                 sub={storyStats.languages > 1 ? `in ${storyStats.languages} languages` : undefined}
               />
               <Stat
-                label="People who gave their name"
+                label="Stories with a full name"
                 value={storyStats.named.toLocaleString()}
                 sub={`${storyStats.firstNameOnly} first name only · ${storyStats.anonymous} anonymous`}
               />
               <Stat
-                label="Cleared for reports"
+                label="Can be quoted in reports"
                 value={storyStats.quotableInReports.toLocaleString()}
                 sub="storytellers who allowed this use"
               />
               <Stat
-                label="Cleared to share with officials"
+                label="Can be shared with officials"
                 value={storyStats.shareableWithOfficials.toLocaleString()}
               />
-              <Stat label="Cleared for press" value={storyStats.pressReady.toLocaleString()} />
+              <Stat label="Can be shared with the press" value={storyStats.pressReady.toLocaleString()} />
               <Stat
-                label="Open to follow-up"
+                label="Agreed to be contacted"
                 value={storyStats.openToFollowUp.toLocaleString()}
-                sub="gave a contact address"
+                sub="and gave an email address"
               />
             </div>
             <p className="text-xs text-gray-500 dark:text-gray-400 mb-3">
-              Every figure above counts only what each storyteller agreed to. A story may be read
-              here and still not be cleared to quote.
+              Each count shows how many storytellers gave that permission. The organization can read every story. It can quote only the ones whose storyteller allowed it.
             </p>
             <div className="space-y-1.5">
               {storytelling.map((c) => (
@@ -272,9 +271,9 @@ export async function OrgReportView({
                     <span className="font-medium">{titleWithBill(c.bill_ref as string | null, String(c.headline))}</span>
                   </span>
                   <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500 dark:text-gray-400 md:shrink-0 md:flex-nowrap">
-                    <span>{(counts ? counts.initiative(c.id as string).participants : Number(c.action_count)).toLocaleString()} people</span>
+                    <span>{(counts ? counts.initiative(c.id as string).participants : Number(c.action_count)).toLocaleString()} people took part</span>
                     <span>{(counts ? counts.initiative(c.id as string).messages : msgsByTop.get(c.id as string) ?? 0).toLocaleString()} letters sent</span>
-                    <span>{(meetingsByTop.get(c.id as string) ?? 0).toLocaleString()} meetings</span>
+                    <span>{(meetingsByTop.get(c.id as string) ?? 0).toLocaleString()} meetings and conversations</span>
                     <span className={`px-2 py-0.5 rounded-full font-semibold ${
                       met === null
                         ? 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300'
@@ -282,7 +281,7 @@ export async function OrgReportView({
                           ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'
                           : 'bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300'
                     }`}>
-                      {c.outcome ? outcomeLabel(c.outcome as string, c.direction as string | null) ?? OUTCOME_LABELS[c.outcome as string] ?? c.outcome : 'Ongoing'}
+                      {c.outcome ? outcomeLabel(c.outcome as string, c.direction as string | null) ?? OUTCOME_LABELS[c.outcome as string] ?? c.outcome : 'No outcome recorded'}
                     </span>
                   </span>
                 </div>
@@ -290,14 +289,13 @@ export async function OrgReportView({
             })}
           </div>
           <p className="text-[11px] text-gray-400 dark:text-gray-500 mt-3 no-print">
-            Each campaign has its own printable report on its campaign hub.
+            To print a report for one campaign, go to Campaigns, open the campaign, and choose &quot;Campaign report&quot;.
           </p>
         </section>
         )}
 
         <p className="text-[11px] text-gray-400 dark:text-gray-500 border-t border-rule dark:border-gray-700 pt-4">
-          Generated by My Democracy. Constituent figures reflect recorded participation; whip positions and touchpoints
-          are the organization&apos;s own records.
+          Generated by My Democracy on {generated}. People and letter counts come from My Democracy&apos;s records. Positions, meetings and listed organizations were recorded by {orgName}.
         </p>
       </div>
     </div>

@@ -58,8 +58,8 @@ export function CampaignCard({
 
   const approval = String(campaign.approval_status || 'approved');
   const approvalBadge: Record<string, { label: string; cls: string }> = {
-    pending: { label: 'Pending review', cls: 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-300' },
-    rejected: { label: 'Needs changes', cls: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300' },
+    pending: { label: 'Being reviewed by My Democracy', cls: 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-300' },
+    rejected: { label: 'Needs changes before it can go live', cls: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300' },
   };
   const ab = approvalBadge[approval];
 
@@ -74,11 +74,11 @@ export function CampaignCard({
 
   const outcomeLabel = campaign.outcome
     ? String(campaign.outcome) === 'passed'
-      ? campaign.direction === 'oppose' ? 'Passed (lost)' : 'Passed'
+      ? campaign.direction === 'oppose' ? 'Passed. You opposed it.' : 'Passed'
       : String(campaign.outcome) === 'died_committee'
-        ? campaign.direction === 'oppose' ? 'Stopped' : 'Died in committee'
+        ? campaign.direction === 'oppose' ? 'Died in committee. You opposed it.' : 'Died in committee'
         : String(campaign.outcome) === 'failed'
-          ? campaign.direction === 'oppose' ? 'Defeated' : 'Failed'
+          ? campaign.direction === 'oppose' ? 'Failed. You opposed it.' : 'Failed'
           : String(campaign.outcome) === 'vetoed' ? 'Vetoed' : 'Withdrawn'
     : null;
   const outcomeWon = campaign.direction === 'oppose'
@@ -182,7 +182,7 @@ export function CampaignCard({
       {String(campaign.approval_status) === 'rejected' && campaign.review_note && (
         <div className="mb-4 p-3 rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800">
           <p className="text-sm text-red-800 dark:text-red-300">
-            <span className="font-semibold">Reviewer note:</span> {campaign.review_note}
+            <span className="font-semibold">Note from My Democracy:</span> {campaign.review_note}
           </p>
         </div>
       )}
@@ -190,7 +190,7 @@ export function CampaignCard({
       <div className="mt-auto flex items-center gap-2 pt-3 border-t border-rule dark:border-gray-700 text-sm text-gray-600 dark:text-gray-400">
         <span className="min-w-0 flex-1">
           <strong className="font-semibold text-gray-900 dark:text-white">{count}</strong>{' '}
-          {isStory ? `stor${count === 1 ? 'y' : 'ies'}` : `letter${count !== 1 ? 's' : ''}`}
+          {isStory ? `stor${count === 1 ? 'y' : 'ies'}` : `letter${count !== 1 ? 's' : ''} sent`}
           {!isStory && stages.length > 0 && (
             <>
               <span className="text-gray-300 dark:text-gray-600"> · </span>
@@ -203,7 +203,7 @@ export function CampaignCard({
           href={hubHref}
           className="shrink-0 text-sm font-semibold text-purple-700 dark:text-purple-300 hover:underline whitespace-nowrap"
         >
-          Campaign hub &rarr;
+          Open campaign &rarr;
         </Link>
         {!isDemo && (
           <CampaignCardMenu

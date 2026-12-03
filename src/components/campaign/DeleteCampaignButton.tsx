@@ -92,10 +92,10 @@ export function DeleteCampaignButton({
               Delete &ldquo;{headline}&rdquo;?
             </p>
             <p className="text-sm text-gray-600 dark:text-gray-400 text-center mb-6">
-              This also deletes every story people shared with this campaign, along with
-              the consent they gave, the record of how each story was used, and any whip
-              positions, meeting notes and coalition entries. None of it can be recovered.
-              Download what you need first.
+              Deleting removes this campaign&apos;s stories and the permissions people gave for
+              them. It also removes your vote count, meeting notes and partner list. This
+              cannot be undone. Download the letters list and the stories list from the
+              campaign page first.
             </p>
             {!closed && (
               <div className="mb-6 p-3 rounded-lg bg-gray-50 dark:bg-gray-900/40 border border-rule dark:border-gray-700">

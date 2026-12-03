@@ -104,8 +104,7 @@ export async function CampaignStages({
         )}
       </div>
       <p className="text-xs text-gray-500 dark:text-gray-400 mb-4">
-        Add a step for each point in the bill&apos;s path. Each step only sends letters to the
-        officials it targets.
+        Add a step each time the bill moves. Each step has its own link, and its letters go only to the officials you choose for that step.
       </p>
       {ordered.length === 0 ? (
         <p className="text-sm text-gray-500 dark:text-gray-400">No steps yet.</p>
@@ -125,9 +124,9 @@ export async function CampaignStages({
                     {s.headline}
                   </Link>
                   <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-                    {STAGE_GOAL_LABELS[(s.stage_goal ?? 'custom') as StageGoal] ?? 'Custom step'}
+                    {STAGE_GOAL_LABELS[(s.stage_goal ?? 'custom') as StageGoal] ?? 'Other step'}
                     {committee ? ` · ${committee.name}` : ''}
-                    {s.status === 'pending' ? ' · pending approval' : ''}
+                    {s.status === 'pending' ? ' · being reviewed by My Democracy' : ''}
                   </p>
                 </div>
                 <div className="sm:shrink-0 sm:text-right text-xs text-gray-500 dark:text-gray-400">

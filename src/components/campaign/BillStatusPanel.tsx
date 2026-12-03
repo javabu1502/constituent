@@ -86,7 +86,7 @@ export async function BillStatusPanel({
               <p className="text-xs text-gray-600 dark:text-gray-400 mt-0.5">
                 {finished
                   ? 'There is no next move to suggest. The latest actions on the record are below.'
-                  : 'There is no next move to suggest. Record the outcome so every page shows how it ended.'}
+                  : 'This bill is finished, so there is no next step to suggest. Choose how it ended under "Bill outcome" below.'}
               </p>
             </div>
           )}

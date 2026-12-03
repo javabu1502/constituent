@@ -19,14 +19,14 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const { slug } = await params;
   const admin = createAdminClient();
   const { data } = await admin.from('campaigns').select('headline').eq('slug', slug).single();
-  return { title: data ? `Impact Report: ${data.headline}` : 'Impact Report', robots: { index: false } };
+  return { title: data ? `Campaign report: ${data.headline}` : 'Campaign report', robots: { index: false } };
 }
 
 const DELIVERY_LABELS: Record<string, string> = {
-  email: 'Email',
-  webform: 'Web form',
-  phone: 'Phone',
-  cwc: 'Direct to Congress',
+  email: 'From the person\'s own email',
+  webform: 'Through the office\'s web form',
+  phone: 'By phone',
+  cwc: 'Delivered to Congress by My Democracy',
 };
 
 const STAGE_LABELS: Record<string, string> = STAGE_GOAL_LABELS;
@@ -56,10 +56,10 @@ function Stat({ label, value, sub }: { label: string; value: string | number; su
  */
 function deliverySubtitle(reach: { delivered: number; inFlight: number; notDelivered: number; selfSent: number }): string | undefined {
   const parts: string[] = [];
-  if (reach.delivered) parts.push(`${reach.delivered.toLocaleString()} delivered`);
-  if (reach.inFlight) parts.push(`${reach.inFlight.toLocaleString()} on the way`);
-  if (reach.notDelivered) parts.push(`${reach.notDelivered.toLocaleString()} not delivered, not counted above`);
-  if (reach.selfSent) parts.push(`${reach.selfSent.toLocaleString()} sent by the constituent`);
+  if (reach.delivered) parts.push(`${reach.delivered.toLocaleString()} delivered by My Democracy`);
+  if (reach.inFlight) parts.push(`${reach.inFlight.toLocaleString()} being delivered`);
+  if (reach.notDelivered) parts.push(`${reach.notDelivered.toLocaleString()} failed and are not counted`);
+  if (reach.selfSent) parts.push(`${reach.selfSent.toLocaleString()} handed to the person to send from their own email or the office's form (we cannot confirm those arrived)`);
   return parts.length ? parts.join(' · ') : undefined;
 }
 
@@ -107,7 +107,7 @@ export default async function CampaignReportPage({ params }: PageProps) {
 
       <div className="flex items-center justify-between gap-3 mb-6 no-print">
         <Link href={`/campaign/${slug}/analytics`} className="text-sm text-purple-600 dark:text-purple-400 hover:underline">
-          &larr; Campaign hub
+          &larr; Campaign page
         </Link>
         <PrintReportButton />
       </div>
@@ -116,16 +116,16 @@ export default async function CampaignReportPage({ params }: PageProps) {
         {/* Header */}
         <div className="border-b border-rule dark:border-gray-700 pb-5" style={{ borderTopColor: accent, borderTopWidth: 4 }}>
           <p className="text-sm font-semibold" style={{ color: accent }}>
-            {report.campaign.orgName || 'My Democracy'} · Campaign Impact Report
+            {report.campaign.orgName || 'My Democracy'} · Campaign report
           </p>
           <h1 className="text-2xl font-bold mt-1">{report.campaign.headline}</h1>
           <p className="text-sm text-gray-500 dark:text-gray-400 mt-2">
             {report.campaign.direction && (
               <span className="uppercase font-semibold mr-2" style={{ color: accent }}>
-                {report.campaign.direction === 'oppose' ? 'Oppose' : 'Support'} campaign
+                {report.campaign.direction === 'oppose' ? 'Position: opposes the bill' : 'Position: supports the bill'}
               </span>
             )}
-            Active since {started} · Report generated {generated}
+            Covers {started} to {generated}
           </p>
         </div>
 
@@ -135,7 +135,7 @@ export default async function CampaignReportPage({ params }: PageProps) {
             ? 'border-emerald-300 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-900/20'
             : 'border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700/30'}`}>
             <p className={`text-sm font-bold uppercase tracking-wide ${report.outcome.goalMet ? 'text-emerald-700 dark:text-emerald-300' : 'text-gray-700 dark:text-gray-300'}`}>
-              {report.outcome.goalMet ? '✓ Goal achieved' : 'Outcome'} · {OUTCOME_LABELS[report.outcome.result] ?? report.outcome.result}
+              Outcome: {OUTCOME_LABELS[report.outcome.result] ?? report.outcome.result}. {report.outcome.goalMet ? 'This matches the campaign\'s position.' : 'This does not match the campaign\'s position.'}
             </p>
             {report.outcome.note && <p className="text-sm text-gray-700 dark:text-gray-300 mt-1">{report.outcome.note}</p>}
           </div>
@@ -143,7 +143,7 @@ export default async function CampaignReportPage({ params }: PageProps) {
 
         {/* Reach */}
         <section>
-          <h2 className="text-base font-semibold mb-3">Reach &amp; mobilization</h2>
+          <h2 className="text-base font-semibold mb-3">Participation</h2>
           <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
             <Stat label={isStorytelling ? 'Stories shared' : 'People who took part'} value={report.reach.constituents.toLocaleString()} />
             {!isStorytelling && (
@@ -155,17 +155,17 @@ export default async function CampaignReportPage({ params }: PageProps) {
             )}
             {!isStorytelling && (
               <Stat
-                label="Officials contacted"
+                label="Officials written to"
                 value={report.reach.officialsContacted.toLocaleString()}
-                sub={report.officialLevels ? `${report.officialLevels.federal} federal · ${report.officialLevels.state} state` : undefined}
+                sub={report.officialLevels ? `${report.officialLevels.federal} in Congress · ${report.officialLevels.state} state` : undefined}
               />
             )}
-            <Stat label="States reached" value={report.reach.statesReached.toLocaleString()} />
-            {!isStorytelling && <Stat label="Cities reached" value={report.reach.citiesReached.toLocaleString()} />}
+            <Stat label="States people wrote from" value={report.reach.statesReached.toLocaleString()} />
+            {!isStorytelling && <Stat label="Cities people wrote from" value={report.reach.citiesReached.toLocaleString()} />}
             <Stat
-              label="Last 30 days"
+              label="Times people took part, last 30 days"
               value={report.reach.last30Days.toLocaleString()}
-              sub={report.reach.weekOverWeekPct !== null ? `${report.reach.weekOverWeekPct >= 0 ? '+' : ''}${report.reach.weekOverWeekPct}% vs prior week` : undefined}
+              sub={report.reach.weekOverWeekPct !== null ? `Last 7 days: ${report.reach.weekOverWeekPct >= 0 ? '+' : ''}${report.reach.weekOverWeekPct}% compared with the 7 days before` : undefined}
             />
           </div>
         </section>
@@ -173,7 +173,7 @@ export default async function CampaignReportPage({ params }: PageProps) {
         {/* Growth — cumulative since launch, so the trajectory reads at any volume */}
         {totalGrowth > 0 && (
           <section>
-            <h2 className="text-base font-semibold mb-3">{isStorytelling ? 'Story collection growth since launch' : 'Participation growth since launch'}</h2>
+            <h2 className="text-base font-semibold mb-3">{isStorytelling ? 'Story collection growth since launch' : 'Participation over time'}</h2>
             <div className="flex items-end gap-0.5 h-24">
               {report.growth.map((d) => (
                 <div key={d.date} className="flex-1 rounded-t" style={{ height: `${(d.cumulative / totalGrowth) * 100}%`, minHeight: d.cumulative > 0 ? 2 : 0, backgroundColor: accent, opacity: 0.85 }} title={`${d.date}: ${d.cumulative.toLocaleString()} total`} />
@@ -181,7 +181,7 @@ export default async function CampaignReportPage({ params }: PageProps) {
             </div>
             <div className="mt-1 flex justify-between text-[11px] text-gray-400 dark:text-gray-500">
               <span>Launch · {started}</span>
-              <span>{totalGrowth.toLocaleString()} total {isStorytelling ? 'stories' : 'participants'}</span>
+              <span>{totalGrowth.toLocaleString()} {isStorytelling ? 'total stories' : 'times people took part'}</span>
             </div>
           </section>
         )}
@@ -189,7 +189,7 @@ export default async function CampaignReportPage({ params }: PageProps) {
         {/* Stance (neutral campaigns only) */}
         {report.stance && (
           <section>
-            <h2 className="text-base font-semibold mb-3">Where participants stand</h2>
+            <h2 className="text-base font-semibold mb-3">Support and oppose</h2>
             <div className="flex h-3 w-full overflow-hidden rounded-full">
               <div className="bg-emerald-500" style={{ width: `${Math.round((report.stance.support / stanceTotal) * 100)}%` }} />
               <div className="bg-rose-500" style={{ width: `${100 - Math.round((report.stance.support / stanceTotal) * 100)}%` }} />
@@ -204,10 +204,9 @@ export default async function CampaignReportPage({ params }: PageProps) {
         {/* Legislative journey — per-stage funnel (parent campaigns only) */}
         {report.stages && report.stages.length > 0 && (
           <section>
-            <h2 className="text-base font-semibold mb-1">Bill progress</h2>
+            <h2 className="text-base font-semibold mb-1">Participation by step</h2>
             <p className="text-[11px] text-gray-400 dark:text-gray-500 mb-3">
-              This campaign runs a series of steps that follow the bill. Each step targets the officials who decide it
-              at that point.
+              This campaign has several steps. A person who took part in more than one step is counted in each.
             </p>
             <div className="space-y-1.5">
               {report.stages.map((s) => (
@@ -217,7 +216,7 @@ export default async function CampaignReportPage({ params }: PageProps) {
                     <span className="text-gray-500 dark:text-gray-400">: {s.headline}</span>
                   </span>
                   <span className="text-gray-500 dark:text-gray-400 md:shrink-0">
-                    {s.constituents.toLocaleString()} participants · {s.messages.toLocaleString()} letters
+                    {s.constituents.toLocaleString()} people took part · {s.messages.toLocaleString()} letters sent
                   </span>
                 </div>
               ))}
@@ -228,7 +227,7 @@ export default async function CampaignReportPage({ params }: PageProps) {
         {/* Cross-party reach — funders read this as credibility, not politics */}
         {report.parties && (
           <section>
-            <h2 className="text-base font-semibold mb-3">Officials contacted, by party</h2>
+            <h2 className="text-base font-semibold mb-3">Letters by the official&apos;s party</h2>
             {(() => {
               const total = report.parties.democratic + report.parties.republican + report.parties.other;
               const pct = (n: number) => Math.round((n / total) * 100);
@@ -240,9 +239,9 @@ export default async function CampaignReportPage({ params }: PageProps) {
                     {report.parties.other > 0 && <div className="bg-gray-400" style={{ width: `${pct(report.parties.other)}%` }} />}
                   </div>
                   <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
-                    <span>Democratic officials: {report.parties.democratic.toLocaleString()} ({pct(report.parties.democratic)}%)</span>
-                    <span>Republican officials: {report.parties.republican.toLocaleString()} ({pct(report.parties.republican)}%)</span>
-                    {report.parties.other > 0 && <span>Independent/other: {report.parties.other.toLocaleString()} ({pct(report.parties.other)}%)</span>}
+                    <span>To Democratic officials: {report.parties.democratic.toLocaleString()} letters ({pct(report.parties.democratic)}%)</span>
+                    <span>To Republican officials: {report.parties.republican.toLocaleString()} letters ({pct(report.parties.republican)}%)</span>
+                    {report.parties.other > 0 && <span>To independent or other officials: {report.parties.other.toLocaleString()} letters ({pct(report.parties.other)}%)</span>}
                   </div>
                 </>
               );
@@ -260,9 +259,9 @@ export default async function CampaignReportPage({ params }: PageProps) {
                 value={report.storyImpact.total.toLocaleString()}
                 sub={`${report.storyImpact.named} named · ${report.storyImpact.firstNameOnly} first name · ${report.storyImpact.anonymous} anonymous`}
               />
-              <Stat label="Press-ready" value={report.storyImpact.pressReady.toLocaleString()} sub="consented to media use" />
-              <Stat label="Open to follow-up" value={report.storyImpact.contactable.toLocaleString()} sub="reachable with consent" />
-              <Stat label="States represented" value={report.storyImpact.statesReached.toLocaleString()} />
+              <Stat label="Can be shared with the press" value={report.storyImpact.pressReady.toLocaleString()} sub="the storyteller allowed this" />
+              <Stat label="Agreed to be contacted" value={report.storyImpact.contactable.toLocaleString()} sub="gave an email address" />
+              <Stat label="States stories came from" value={report.storyImpact.statesReached.toLocaleString()} />
             </div>
           </section>
         )}
@@ -270,8 +269,8 @@ export default async function CampaignReportPage({ params }: PageProps) {
         {/* AI insights — the qualitative narrative */}
         {report.insights && (
           <section>
-            <h2 className="text-base font-semibold mb-1">What constituents are saying</h2>
-            <p className="text-[11px] text-gray-500 dark:text-gray-400 mb-3">AI-summarized from {report.insights.sourceCount} submissions, with names removed. Quotes are from storytellers who allowed use in reports.</p>
+            <h2 className="text-base font-semibold mb-1">Summary of what people wrote</h2>
+            <p className="text-[11px] text-gray-500 dark:text-gray-400 mb-3">Written by AI from a sample of {report.insights.sourceCount} {isStorytelling ? 'stories' : 'letters'}, with names removed. Theme counts are estimates. A quote appears only when the person allowed it.</p>
             <p className="text-sm text-gray-700 dark:text-gray-300 mb-3">{report.insights.summary}</p>
             <div className="space-y-2">
               {report.insights.themes.map((t, i) => {
@@ -285,7 +284,7 @@ export default async function CampaignReportPage({ params }: PageProps) {
                   <div key={i} className="border-l-2 pl-3" style={{ borderColor: accent }}>
                     <div className="flex justify-between gap-2">
                       <span className="text-sm font-semibold">{t.label}</span>
-                      {t.prevalence > 0 && <span className="text-xs text-gray-500 dark:text-gray-400 shrink-0">~{t.prevalence} of {report.insights!.sourceCount}</span>}
+                      {t.prevalence > 0 && <span className="text-xs text-gray-500 dark:text-gray-400 shrink-0">about {t.prevalence} of {report.insights!.sourceCount}</span>}
                     </div>
                     {quote && <p className="text-sm text-gray-600 dark:text-gray-400 italic mt-0.5">&ldquo;{quote}&rdquo;</p>}
                   </div>
@@ -298,12 +297,12 @@ export default async function CampaignReportPage({ params }: PageProps) {
         {/* Pressure map */}
         {report.topOfficials.length > 0 && (
           <section>
-            <h2 className="text-base font-semibold mb-3">Officials who received the most letters</h2>
+            <h2 className="text-base font-semibold mb-3">Officials written to most often</h2>
             <div className="space-y-1.5">
               {report.topOfficials.map((o) => (
                 <div key={o.name} className="flex justify-between text-sm border-b border-gray-100 dark:border-gray-700 pb-1.5">
                   <span className="font-medium">{o.name}{o.party ? ` (${o.party})` : ''}</span>
-                  <span className="text-gray-500 dark:text-gray-400">{o.messages.toLocaleString()} letters</span>
+                  <span className="text-gray-500 dark:text-gray-400">{o.messages.toLocaleString()} letters addressed</span>
                 </div>
               ))}
             </div>
@@ -313,11 +312,11 @@ export default async function CampaignReportPage({ params }: PageProps) {
         {/* Geographic reach */}
         {report.topStates.length > 0 && (
           <section>
-            <h2 className="text-base font-semibold mb-3">Top states</h2>
+            <h2 className="text-base font-semibold mb-3">Where people wrote from</h2>
             <div className="flex flex-wrap gap-2">
               {report.topStates.map((s) => (
                 <span key={s.state} className="text-sm px-2.5 py-1 rounded-full border border-rule dark:border-gray-700">
-                  {s.state} · {s.count.toLocaleString()}
+                  {s.state} · {s.count.toLocaleString()} times
                 </span>
               ))}
             </div>
@@ -327,7 +326,7 @@ export default async function CampaignReportPage({ params }: PageProps) {
         {/* Delivery channels */}
         {report.delivery.length > 0 && (
           <section>
-            <h2 className="text-base font-semibold mb-3">How letters were delivered</h2>
+            <h2 className="text-base font-semibold mb-3">How letters were sent</h2>
             <div className="flex flex-wrap gap-2">
               {report.delivery.map((d) => (
                 <span key={d.method} className="text-sm px-2.5 py-1 rounded-full border border-rule dark:border-gray-700">
@@ -337,10 +336,10 @@ export default async function CampaignReportPage({ params }: PageProps) {
               {report.intents && (
                 <>
                   <span className="text-sm px-2.5 py-1 rounded-full border border-rule dark:border-gray-700">
-                    Persuade · {report.intents.persuade.toLocaleString()}
+                    Asked for a vote or action · {report.intents.persuade.toLocaleString()}
                   </span>
                   <span className="text-sm px-2.5 py-1 rounded-full border border-rule dark:border-gray-700">
-                    Thank-you · {report.intents.thank.toLocaleString()}
+                    Thanked the official · {report.intents.thank.toLocaleString()}
                   </span>
                 </>
               )}
@@ -351,24 +350,24 @@ export default async function CampaignReportPage({ params }: PageProps) {
         {/* Organizational advocacy — the org's own work alongside the grassroots */}
         {report.orgEffort && (
           <section>
-            <h2 className="text-base font-semibold mb-3">Direct advocacy</h2>
+            <h2 className="text-base font-semibold mb-3">Your organization&apos;s own work</h2>
             <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
               <Stat
-                label="Lawmaker & stakeholder touchpoints"
+                label="Meetings and conversations recorded"
                 value={report.orgEffort.meetings.toLocaleString()}
-                sub={report.orgEffort.hours > 0 ? `${report.orgEffort.hours.toLocaleString()} lobbying hours logged` : 'meetings and conversations logged'}
+                sub={report.orgEffort.hours > 0 ? `${report.orgEffort.hours.toLocaleString()} hours recorded` : 'meetings and conversations logged'}
               />
               {report.orgEffort.whip && (
                 <>
                   <Stat
-                    label="Supportive legislators"
+                    label="Officials recorded as yes or leaning yes"
                     value={(report.orgEffort.whip.yes + report.orgEffort.whip.leaning_yes).toLocaleString()}
-                    sub={`${report.orgEffort.whip.yes} yes · ${report.orgEffort.whip.leaning_yes} leaning yes`}
+                    sub={`${report.orgEffort.whip.yes} yes · ${report.orgEffort.whip.leaning_yes} leaning yes. These are the organization's own notes.`}
                   />
                   <Stat
-                    label="Still in play"
+                    label="Officials recorded as undecided or leaning no"
                     value={(report.orgEffort.whip.uncommitted + report.orgEffort.whip.leaning_no).toLocaleString()}
-                    sub={`${report.orgEffort.whip.no} firm no`}
+                    sub={`${report.orgEffort.whip.no} recorded as no`}
                   />
                 </>
               )}
@@ -379,11 +378,11 @@ export default async function CampaignReportPage({ params }: PageProps) {
         {/* Coalition — who else was in the fight */}
         {report.coalition && (
           <section>
-            <h2 className="text-base font-semibold mb-3">Coalition</h2>
+            <h2 className="text-base font-semibold mb-3">Other organizations and where they stand</h2>
             <div className="grid md:grid-cols-2 gap-4">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wide text-emerald-600 dark:text-emerald-400 mb-2">
-                  Supporting ({report.coalition.supporters.length})
+                  Support the bill ({report.coalition.supporters.length})
                 </p>
                 {report.coalition.supporters.map((s) => (
                   <div key={s.name} className="mb-2">
@@ -394,7 +393,7 @@ export default async function CampaignReportPage({ params }: PageProps) {
               </div>
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wide text-rose-600 dark:text-rose-400 mb-2">
-                  Opposing ({report.coalition.opponents.length})
+                  Oppose the bill ({report.coalition.opponents.length})
                 </p>
                 {report.coalition.opponents.map((s) => (
                   <div key={s.name} className="mb-2">
@@ -410,17 +409,17 @@ export default async function CampaignReportPage({ params }: PageProps) {
         {/* Social amplification */}
         {report.social && (
           <section>
-            <h2 className="text-base font-semibold mb-3">Social amplification</h2>
+            <h2 className="text-base font-semibold mb-3">Social media</h2>
             <p className="text-sm text-gray-700 dark:text-gray-300">
-              My Democracy amplified this campaign in {report.social.posts.toLocaleString()} social {report.social.posts === 1 ? 'post' : 'posts'}, earning{' '}
-              {report.social.likes.toLocaleString()} likes, {report.social.reposts.toLocaleString()} reposts, and {report.social.replies.toLocaleString()}{' '}
+              My Democracy posted about this campaign {report.social.posts.toLocaleString()} {report.social.posts === 1 ? 'time' : 'times'}. Those posts received{' '}
+              {report.social.likes.toLocaleString()} likes, {report.social.reposts.toLocaleString()} reposts and {report.social.replies.toLocaleString()}{' '}
               replies.
             </p>
           </section>
         )}
 
         <p className="text-[11px] text-gray-400 dark:text-gray-500 border-t border-rule dark:border-gray-700 pt-4">
-          Generated by My Democracy. Figures reflect activity recorded through {generated}. Themes are AI-summarized with names removed. Check each quote against its source before publishing it.
+          Generated by My Democracy on {generated}. Counts come from My Democracy&apos;s records. Positions, meetings and partner organizations were recorded by {report.campaign.orgName || 'the organization'}.{report.insights ? ' The summary was written by AI.' : ''}
         </p>
       </div>
     </div>

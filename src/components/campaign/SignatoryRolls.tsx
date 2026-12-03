@@ -57,7 +57,7 @@ export function SignatoryRolls({ slug }: { slug: string }) {
       <div className="mt-4 flex gap-2">
         {tab('federal', 'US House')}
         {tab('state_upper', 'State Senate')}
-        {tab('state_lower', 'State House')}
+        {tab('state_lower', 'State House or Assembly')}
       </div>
 
       {error && <p className="mt-4 text-sm text-red-600 dark:text-red-400">{error}</p>}
@@ -83,7 +83,7 @@ export function SignatoryRolls({ slug }: { slug: string }) {
                 href={`/api/campaigns/${slug}/signatures?level=${level}&format=csv&office=${encodeURIComponent(o.office)}`}
                 className="shrink-0 text-sm text-purple-600 dark:text-purple-400 hover:underline"
               >
-                Download
+                Download signers (CSV)
               </a>
             </div>
           ))}

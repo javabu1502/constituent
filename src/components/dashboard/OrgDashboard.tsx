@@ -112,19 +112,19 @@ export function OrgDashboard({
       <>
         {federal.length > 0 && (
           <section className="mb-10">
-            <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-3">Federal campaigns</h2>
+            <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-3">Campaigns to Congress</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">{federal.map(renderCampaignCard)}</div>
           </section>
         )}
         {[...stateGroups.entries()].map(([st, group]) => (
           <section key={st} className="mb-10">
-            <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-3">{st ? `State campaigns · ${st}` : 'State campaigns'}</h2>
+            <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-3">{st ? `Campaigns to the ${st} legislature` : 'Campaigns to state legislatures'}</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">{group.map(renderCampaignCard)}</div>
           </section>
         ))}
         {storytelling.length > 0 && (
           <section className="mb-10">
-            <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-3">Storytelling campaigns</h2>
+            <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-3">Story collections</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">{storytelling.map(renderCampaignCard)}</div>
           </section>
         )}
@@ -138,14 +138,14 @@ export function OrgDashboard({
           right edge and "All-campaign report" was cut in half. */}
       <div className="mb-8 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Organization Dashboard</h1>
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Campaigns</h1>
           <p className="text-gray-600 dark:text-gray-400 mt-1">
             {displayName}
             {(wins + losses > 0) && (
               <span className="ml-2 text-sm">
-                · record: <span className="font-semibold text-emerald-600 dark:text-emerald-400">{wins} won</span>
-                {losses > 0 && <> · <span className="font-semibold text-gray-500">{losses} lost</span></>}
-                {ongoing > 0 && <> · {ongoing} ongoing</>}
+                · Bills: <span className="font-semibold text-emerald-600 dark:text-emerald-400">{wins} ended as you asked</span>
+                {losses > 0 && <> · <span className="font-semibold text-gray-500">{losses} did not</span></>}
+                {ongoing > 0 && <> · {ongoing} with no outcome recorded</>}
               </span>
             )}
           </p>
@@ -184,12 +184,12 @@ export function OrgDashboard({
           <p className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white mt-1">{topLevelCampaigns.length}</p>
         </div>
         <div className="bg-surface dark:bg-gray-800 rounded-xl border border-rule dark:border-gray-700 p-4">
-          <p className="text-sm text-gray-500 dark:text-gray-400">{peopleKnown ? 'People who took part' : 'Letters sent'}</p>
+          <p className="text-sm text-gray-500 dark:text-gray-400">{peopleKnown ? 'People who took part' : 'Activity (estimate)'}</p>
           <p className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white mt-1">{headlineCount.toLocaleString()}</p>
           <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
             {peopleKnown
               ? `Each person counted once across every campaign. ${portfolio.messages.toLocaleString()} letters sent.`
-              : 'One person may count more than once here.'}
+              : 'This is an estimate. Reload the page to see the exact count.'}
           </p>
         </div>
         <div className="bg-surface dark:bg-gray-800 rounded-xl border border-rule dark:border-gray-700 p-4">
@@ -225,7 +225,7 @@ export function OrgDashboard({
           )}
           <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">Start your first campaign</h2>
           <p className="text-gray-600 dark:text-gray-400 mb-6">
-            A campaign gives you one link to share. Supporters open it and write to their own representatives.
+            A campaign gives you one link to share. Supporters open it and write a letter to their own elected officials.
           </p>
           {!isDemo && (
             <Link href="/campaign/create" className="inline-block px-5 py-2.5 bg-purple-600 hover:bg-purple-700 text-white text-sm font-medium rounded-lg">
@@ -238,7 +238,7 @@ export function OrgDashboard({
           {renderGroups(live)}
           {finished.length > 0 && (
             <section className="mb-10">
-              <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-3">Finished</h2>
+              <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-3">Closed or decided</h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">{finished.map(renderCampaignCard)}</div>
             </section>
           )}
