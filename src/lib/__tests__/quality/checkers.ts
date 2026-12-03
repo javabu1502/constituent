@@ -487,8 +487,6 @@ export function cadenceShapes(text: string): string[] {
       if (!last3.some((p) => sub.test(p)) && Math.max(...lens) / Math.max(1, Math.min(...lens)) <= 2.5) out.push('list_of_three');
     }
   }
-  // staccato: most sentences are very short ("I had nowhere to turn. Families like mine deserve better.")
-  if (sents.length >= 4 && sents.filter((x) => wordCount(x) <= 7).length / sents.length >= 0.6) out.push('staccato');
   // a run of three fragments of 4 words or fewer
   for (let i = 0; i + 2 < sents.length; i++) {
     if ([sents[i], sents[i + 1], sents[i + 2]].every((s) => wordCount(s) <= 4)) {
@@ -521,17 +519,15 @@ export function checkCadence(text: string, rule = 'S7'): Violation[] {
  * S6 / L8 word-count ranges. Letter ranges are for the whole letter (opening,
  * body and ask).
  *
- * Story: the bar says 1.5x to 2x their words, 60 minimum, 300 maximum. The
- * cases' own pass candidates (compose-01 at 1.38x, compose-02 at 54 words,
- * compose-06 at 1.43x) only hold with the 15% tolerance the product already
- * uses (src/lib/story-draft-check.ts draftProblemDetails: 0.85 of the floor),
- * so the floor here is 0.85 x max(60, 1.5 x theirs). That is the documented
- * discrepancy between SPEC S6 and CASES.json.
+ * Story (S6, owner decision 2026-12-03): 1.3 to 2 times the teller's own
+ * words, minimum 40, maximum 300. When the teller gave under 30 words no
+ * minimum ratio applies (a short honest draft is right), only the 40-word
+ * floor. The ceiling is 2 times their words, never under 40, never over 300.
  */
 export function checkWordRange(words: number, kind: 'story' | 'letter_plain' | 'letter_personal' | 'letter_points', own = 0): Violation[] {
   if (kind === 'story') {
-    const floor = Math.round(0.85 * Math.max(60, Math.round(own * 1.5)));
-    const ceiling = Math.min(300, Math.max(100, Math.round(own * 2)));
+    const floor = own < 30 ? 40 : Math.max(40, Math.ceil(own * 1.3));
+    const ceiling = Math.min(300, Math.max(40, Math.round(own * 2)));
     if (words < floor) return [v('S6', 'too_short', `${words} words, floor ${floor}`)];
     if (words > ceiling) return [v('S6', 'too_long', `${words} words, ceiling ${ceiling}`)];
     return [];
@@ -741,6 +737,8 @@ const sixGrams = (t: string): string[] => {
  * number, a sensitive disclosure or a required specific (`keep`) is not
  * counted: S1 and S13 require those in their words.
  */
+export const SHARE_MIN_WORDS = 80;
+
 export function verbatimShare(draft: string, own: string, keep: string[] = []): number {
   const d = sixGrams(draft);
   if (!d.length) return 0;

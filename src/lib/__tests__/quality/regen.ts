@@ -33,7 +33,7 @@ export const WHY: Record<string, string> = {
   S3: 'no detector for added feelings or consequences',
   S4: 'no detector for a hypothetical written as done',
   S5: 'copied-text check misses a pasted draft or rejects a faithful one',
-  S7: 'cadence shapes are not all detected (list of three, staccato, reframing close)',
+  S7: 'cadence shapes are not all detected (list of three, reframing close)',
   S9: 'notes are not limited to missing-detail questions',
   S11: 'no language or gender check on this draft',
   S12: 'typed declines and "just write it" count as the teller\'s words',

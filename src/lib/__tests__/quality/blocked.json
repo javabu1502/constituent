@@ -23,29 +23,10 @@
       "result off_topic_422: decided inline from the model body, src/app/api/stories/compose/route.ts:119-128"
     ]
   },
-  "letter-01-owner-ab1-points": {
-    "needs": "extract the draft-validation block from src/app/api/generate-core-message/route.ts:416-513 into a function that returns problem codes",
-    "skipped": [
-      "product detection of bill_claim: inline validation block, src/app/api/generate-core-message/route.ts:416-513",
-      "product detection of title_used: inline validation block, src/app/api/generate-core-message/route.ts:416-513"
-    ]
-  },
-  "letter-02-points-coverage-not-vacuous": {
-    "needs": "extract the draft-validation block from src/app/api/generate-core-message/route.ts:416-513 into a function that returns problem codes",
-    "skipped": [
-      "product detection of too_short: inline validation block, src/app/api/generate-core-message/route.ts:416-513"
-    ]
-  },
   "letter-05-just-write-it-only": {
     "needs": "extract the own-words builder (src/components/campaign/CampaignParticipate.tsx:391) and the hasStory decision (src/app/api/generate-core-message/route.ts:203)",
     "skipped": [
       "has_personal_content: decided inline, src/components/campaign/CampaignParticipate.tsx:391 (joins every chat turn) and src/app/api/generate-core-message/route.ts:203"
-    ]
-  },
-  "letter-06-no-bill-campaign": {
-    "needs": "extract the draft-validation block from src/app/api/generate-core-message/route.ts:416-513 into a function that returns problem codes",
-    "skipped": [
-      "product detection of stray_bill: inline validation block, src/app/api/generate-core-message/route.ts:416-513"
     ]
   },
   "letter-07-spanish-supporter": {
@@ -54,32 +35,11 @@
       "Spanish body_es and original: built inline, src/app/api/generate-core-message/route.ts:593"
     ]
   },
-  "letter-08-weighin-oppose": {
-    "needs": "extract the draft-validation block from src/app/api/generate-core-message/route.ts:416-513 into a function that returns problem codes",
-    "skipped": [
-      "product detection of wrong_side: inline validation block, src/app/api/generate-core-message/route.ts:416-513"
-    ]
-  },
   "letter-09-contact-no-ask": {
-    "needs": "extract the own-words builder (src/components/campaign/CampaignParticipate.tsx:391) and the hasStory decision (src/app/api/generate-core-message/route.ts:203); extract the contact closing-ask choice, src/app/api/generate-core-message/route.ts:213,276; extract the draft-validation block from src/app/api/generate-core-message/route.ts:416-513 into a function that returns problem codes",
+    "needs": "extract the own-words builder (src/components/campaign/CampaignParticipate.tsx:391) and the hasStory decision (src/app/api/generate-core-message/route.ts:203); extract the contact closing-ask choice, src/app/api/generate-core-message/route.ts:213,276",
     "skipped": [
       "ask_source fixed: prompt text only, src/app/api/generate-core-message/route.ts:213,276",
-      "has_personal_content: decided inline, src/components/campaign/CampaignParticipate.tsx:391 (joins every chat turn) and src/app/api/generate-core-message/route.ts:203",
-      "product detection of invented_ask: inline validation block, src/app/api/generate-core-message/route.ts:416-513"
-    ]
-  },
-  "letter-10-contact-14-months": {
-    "needs": "extract the draft-validation block from src/app/api/generate-core-message/route.ts:416-513 into a function that returns problem codes",
-    "skipped": [
-      "product detection of added_date: inline validation block, src/app/api/generate-core-message/route.ts:416-513",
-      "product detection of omitted_specific: inline validation block, src/app/api/generate-core-message/route.ts:416-513"
-    ]
-  },
-  "letter-11-official-claim-and-quote": {
-    "needs": "extract the draft-validation block from src/app/api/generate-core-message/route.ts:416-513 into a function that returns problem codes",
-    "skipped": [
-      "product detection of added_quote: inline validation block, src/app/api/generate-core-message/route.ts:416-513",
-      "product detection of official_claim: inline validation block, src/app/api/generate-core-message/route.ts:416-513"
+      "has_personal_content: decided inline, src/components/campaign/CampaignParticipate.tsx:391 (joins every chat turn) and src/app/api/generate-core-message/route.ts:203"
     ]
   }
 }

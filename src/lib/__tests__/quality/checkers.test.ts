@@ -202,7 +202,10 @@ describe('S1..S13 added material', () => {
   });
   it('S6 word range, with the case-data tolerance', () => {
     expect(codes(K.checkWordRange(30, 'story', 42))).toEqual(['too_short']);
-    expect(K.checkWordRange(54, 'story', 42)).toEqual([]);
+    expect(K.checkWordRange(55, 'story', 42)).toEqual([]);
+    expect(codes(K.checkWordRange(54, 'story', 42))).toEqual(['too_short']);
+    expect(K.checkWordRange(40, 'story', 20)).toEqual([]);
+    expect(codes(K.checkWordRange(39, 'story', 20))).toEqual(['too_short']);
     expect(codes(K.checkWordRange(150, 'story', 40))).toEqual(['too_long']);
   });
 });

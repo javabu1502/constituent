@@ -330,7 +330,7 @@ export async function runGuideCase(c: GuideCase): Promise<CaseResult> {
 
 const contextFor = (def: DraftCase): DraftContext => ({ def, campaign: def.campaign ? CASES.campaigns[def.campaign] : null });
 
-export function runDraftCase(def: DraftCase): CaseResult {
+export async function runDraftCase(def: DraftCase): Promise<CaseResult> {
   const ctx = contextFor(def);
   const { campaign } = ctx;
   const failures: Violation[] = [];
@@ -408,10 +408,11 @@ export function runDraftCase(def: DraftCase): CaseResult {
 
     // product side
     if (a.result === 'off_topic_422') continue;
-    const prod = letter ? productLetterCodes(ctx, cand) : productComposeCodes(ctx, cand);
+    const prod = letter ? await productLetterCodes(ctx, cand) : productComposeCodes(ctx, cand);
     const stage = def.stage;
     const toRule = (code: string) => (stage === 'revise' ? 'S14' : ruleOf(code, stage));
     if (cand.expect === 'pass') {
+      if (letter && (prod as { refused?: boolean }).refused) fail('L5', 'false_alarm:refused', `[${label}] the product refuses a letter the bar accepts`);
       for (const code of prod.codes) {
         if (letter && (code === 'dash')) continue;
         fail(toRule(code), `false_alarm:${code}`, `[${label}] the product rejects a candidate the bar accepts (${code})`);
@@ -419,14 +420,16 @@ export function runDraftCase(def: DraftCase): CaseResult {
     } else {
       for (const code of want) {
         if (prod.unprobed.has(code)) continue;
-        if (!prod.codes.has(code)) fail(toRule(code), `missed:${code}`, `[${label}] the product does not detect ${code}`);
+        if (letter) {
+          // The letter driver reports what the product SENDS: a code still present means the product let the fault through.
+          if (!(prod as { refused?: boolean }).refused && prod.codes.has(code)) fail(toRule(code), `missed:${code}`, `[${label}] the product sends a letter that still has ${code}`);
+        } else if (!prod.codes.has(code)) fail(toRule(code), `missed:${code}`, `[${label}] the product does not detect ${code}`);
       }
       if (!letter && cand.notes?.length && want.has('notes')) {
         // route.ts:170 filters rule-talk only; spec S9 needs question-only notes.
         // (already counted via missed:notes above)
       }
     }
-    if (letter) for (const code of want) if (prod.unprobed.has(code)) skipped.push(`product detection of ${code}: inline validation block, src/app/api/generate-core-message/route.ts:416-513`);
   }
   return { id: def.id, area: areaOf(def), failures, selfCheck, skipped: [...new Set(skipped)], modelCalls: 0, replies: [] };
 }

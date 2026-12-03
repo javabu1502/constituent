@@ -49,8 +49,8 @@ Enforcement key: **C** = deterministic code. **P** = prompt. **R** = code check,
 | S2 | No added number, name, place, person, gender, frequency, duration, job status or household status. | R | drop the sentence unless it holds a stated specific |
 | S3 | No added feeling, consequence or claim. Feeling lexicon and consequence markers ("as a result", "which means", "so we") not in their words are flagged. | R, P for the rest | drop the sentence |
 | S4 | Hypotheticals stay hypothetical: a verb they used after "thinking of / might / would / if / considering" never appears as done. | R | drop or restore their wording |
-| S5 | Written fresh: 25% or less of the draft's 6-word runs are theirs (drafts of 60 words or more). | R | ship with log |
-| S6 | Fuller, not padded: 1.5 to 2 times their words, 60 minimum, 300 maximum. | R | ship |
+| S5 | Written fresh: 25% or less of the draft's 6-word runs are theirs. Applies only to drafts of 80 words or more; sentences kept in their words because of S13 or S1 are not counted. | R | ship with log |
+| S6 | A little fuller, not padded: 1.3 to 2 times their words, 40 minimum, 300 maximum. When they gave under 30 words there is no minimum ratio (a short honest draft is right), only the 40-word minimum. | R | ship |
 | S7 | No cadence shapes: not X but Y, "the question is", "that is the/what", "here is the", any colon, any dash, a list of three, a repeated sentence opener, a closing line that reframes. Title too. | R | drop the sentence; plain title from their words |
 | S8 | Useful to the organization, an office and the press: their role is in the first two sentences when they gave one; the campaign topic word appears; the last paragraph is their ask ("I want ...", 40% term overlap with their ask answer). | R | append "I want decision-makers to understand that <their ask answer>." |
 | S9 | Notes are questions for a missing detail only: 2 at most, end with "?", no "I", nothing about what was left out or about rules, nothing they declined. | C filter | drop the note |

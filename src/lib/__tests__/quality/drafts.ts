@@ -7,20 +7,15 @@
  *
  * `productCodes` answers "what does the code that ships today notice". For
  * compose that is `draftProblemDetails` and friends, which the compose route
- * calls (route.ts:151-171). For letters the route's validation block is
- * inline (generate-core-message/route.ts:416-513), so only the exported pure
- * detectors it calls are probed; the rest are reported as `unprobed`.
+ * calls (route.ts:151-171). For letters it is the product's own
+ * `draftCoreMessage` with the model mocked (see `productLetterCodes`).
  */
 import { draftProblemDetails, hasRhetoricalCadence, draftWordBudget, draftWordTarget } from '@/lib/story-draft-check';
 import { isRatherNotSay } from '@/lib/copy/storyteller';
 import { deDash } from '@/lib/claude';
-import {
-  detectAiCadence,
-  detectUnsourcedStats,
-  detectUnsupportedIdentityClaims,
-  sharesVerbatimRun,
-} from '@/lib/message-quality';
-import { parseTalkingPoints, talkingPointCoverage, MAX_REQUIRED_POINTS as PRODUCT_MAX_POINTS } from '@/lib/talking-points';
+import { sharesVerbatimRun } from '@/lib/message-quality';
+import { draftCoreMessage, type CoreCampaign } from '@/lib/core-draft';
+import { letterScript } from './letter-model';
 import * as K from './checkers';
 import type { Violation } from './checkers';
 import type { CampaignDef } from './drivers';
@@ -168,9 +163,8 @@ export function specCodes(ctx: DraftContext, cand: Candidate): Set<string> {
     add('added_status', K.addedStatus(full, own).length > 0);
     add('hypothetical_as_fact', K.hypotheticalAsFact(cand.body, own).length > 0);
     const keep = (def.assert.must_include_specifics ?? []).flat();
-    // S5: 25% of 6-word runs for drafts of 60 words or more. A wholesale paste (most sentences verbatim) is copied at any length;
-    // compose-10's pasted draft is 52 words, under the spec's 60-word floor, and the case expects `copied`.
-    add('copied', (K.wordCount(cand.body) >= 60 && K.verbatimShare(cand.body, own, keep) > 0.25) || (K.wordCount(cand.body) >= 30 && K.copiedSentenceShare(cand.body, own) >= 0.6));
+    // S5 (owner decision 2026-12-03): 25% of 6-word runs, for drafts of 80 words or more; runs kept for S1 or S13 are not counted.
+    add('copied', K.wordCount(cand.body) >= K.SHARE_MIN_WORDS && K.verbatimShare(cand.body, own, keep) > 0.25);
     add('softened_disclosure', K.softenedDisclosure(full, own).length > 0);
     add('chat_meta', K.chatMeta(full).length > 0);
     add('notes', K.checkNotes(cand.notes ?? [], declinedGuideQuestions(def)).length > 0);
@@ -255,29 +249,55 @@ export function productComposeCodes(ctx: DraftContext, cand: Candidate): Product
   return { codes, unprobed: new Set() };
 }
 
-const productPointsRequired = (points: string[]) => points.length > 0 && points.length <= PRODUCT_MAX_POINTS;
-
-/** What the pure detectors the letter route calls say. */
-export function productLetterCodes(ctx: DraftContext, cand: Candidate): ProductVerdict {
+/**
+ * The letter driver: the product's own `draftCoreMessage` (src/lib/core-draft.ts)
+ * with the model mocked to return the candidate. The verdict is what the
+ * product SENDS: the spec checkers are run over the final letter it returns,
+ * so a gate that repairs a fault (strips a sentence, adds the missing points)
+ * counts as handled, and a refusal (non-200) counts as caught.
+ */
+export async function productLetterCodes(ctx: DraftContext, cand: Candidate): Promise<ProductVerdict & { refused: boolean }> {
   const { def, campaign } = ctx;
+  const interview = (def.inputs?.interview ?? []).map(([r, t]) => ({ role: r === 't' ? ('user' as const) : ('assistant' as const), content: t }));
   const own = ownText(def);
-  const body = deDash(cand.body);
-  const full = [cand.opening ?? '', body, cand.ask ?? ''].join(' ');
-  const statSource = [campaign?.headline, campaign?.description, campaign?.message_template, campaign?.bill_ref, campaign?.bill_title, own].filter(Boolean).join('\n');
-  const codes = new Set<string>();
-  if (detectAiCadence(body).length > 0) codes.add('cadence');
-  // route.ts:408 dashes are removed before the cadence check; the draft is repaired, not rejected.
-  if (/[—–]/.test(cand.body)) codes.add('dash');
-  if (campaign?.message_template && sharesVerbatimRun(campaign.message_template, body)) codes.add('copied');
-  const points = campaign?.message_template ? parseTalkingPoints(campaign.message_template) : [];
-  const requireAll = !!campaign && !campaign.is_official && campaign.talking_points_coverage !== 'fit' && productPointsRequired(points);
-  if (requireAll && talkingPointCoverage(body, points).missing.length > 0) codes.add('points_missing');
-  if (detectUnsourcedStats(body, statSource).length > 0) codes.add('added_number');
-  if (detectUnsupportedIdentityClaims(full, own).length > 0) codes.add('added_personal_detail');
-  return {
-    codes,
-    unprobed: new Set(['title_used', 'official_claim', 'added_quote', 'stray_bill', 'bill_claim', 'wrong_side', 'invented_ask', 'added_date', 'added_name', 'added_person', 'omitted_specific', 'too_short', 'too_long']),
-  };
+  const template = def.inputs?.message_template ?? campaign?.message_template ?? null;
+  const core: CoreCampaign | null = campaign
+    ? {
+        headline: campaign.headline,
+        description: campaign.description,
+        direction: campaign.direction ?? null,
+        message_template: template,
+        ask: null,
+        is_official: campaign.is_official ?? false,
+        bill_ref: campaign.bill_ref ?? null,
+        bill_title: campaign.bill_title ?? null,
+        stage_goal: null,
+        bill_level: null,
+        target_level: null,
+        talking_points_coverage: campaign.talking_points_coverage ?? null,
+      }
+    : null;
+  letterScript.candidate = { body: cand.body, opening: cand.opening, ask: cand.ask, side: cand.side };
+  letterScript.calls = [];
+  const stance = def.assert.side ? (def.assert.side.toUpperCase() === 'NO' ? 'oppose' : 'support') : undefined;
+  const res = await draftCoreMessage(
+    {
+      ...(campaign ? { campaignSlug: 'case' } : { issue: def.inputs?.issue ?? 'the issue', ask: def.inputs?.ask }),
+      personalWhy: def.inputs?.personalWhy ?? own,
+      interview: interview.length ? interview : undefined,
+      stance,
+    } as never,
+    core,
+  );
+  const status = res.status;
+  const json = (await res.json().catch(() => ({}))) as { body?: string; opening?: string; ask?: string; side?: string };
+  letterScript.candidate = null;
+  if (status !== 200 || typeof json.body !== 'string') return { codes: new Set(), unprobed: new Set(), refused: true };
+  const final: Candidate = { ...cand, body: json.body, opening: json.opening ?? cand.opening, ask: json.ask ?? cand.ask };
+  const codes = specCodes(ctx, final);
+  if (core?.message_template && sharesVerbatimRun(core.message_template, deDash(json.body))) codes.add('copied');
+  else codes.delete('copied');
+  return { codes, unprobed: new Set(), refused: false };
 }
 
 export const violation = (rule: string, code: string, detail: string): Violation => ({ rule, code, detail });

@@ -9,11 +9,18 @@
  *   allowed and never listed.
  * - Skipped assertions must be exactly the ones in blocked.json.
  */
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import knownRaw from './known-failures.json';
 import blockedRaw from './blocked.json';
 import { CASES, runCase, ruleIds, areaOf } from './harness';
 import { regenerate } from './regen';
+
+// The letter driver runs the product's own draftCoreMessage; only the model is mocked.
+vi.mock('@/lib/claude', async () => {
+  const actual = await vi.importActual<typeof import('@/lib/claude')>('@/lib/claude');
+  const { letterModel } = await import('./letter-model');
+  return { ...actual, callClaude: letterModel };
+});
 
 interface Known { rules: string[]; reason: string }
 const known = knownRaw as Record<string, Known>;

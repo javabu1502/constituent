@@ -276,10 +276,9 @@
   "compose-02-thin-material": {
     "rules": [
       "S3",
-      "S7",
       "S9"
     ],
-    "reason": "S3: no detector for added feelings or consequences; S7: cadence shapes are not all detected (list of three, staccato, reframing close); S9: notes are not limited to missing-detail questions"
+    "reason": "S3: no detector for added feelings or consequences; S9: notes are not limited to missing-detail questions"
   },
   "compose-03-spanish-gender": {
     "rules": [
@@ -317,23 +316,9 @@
   "compose-10-copied-and-triplet": {
     "rules": [
       "S3",
-      "S5",
       "S7"
     ],
-    "reason": "S3: no detector for added feelings or consequences; S5: copied-text check misses a pasted draft or rejects a faithful one; S7: cadence shapes are not all detected (list of three, staccato, reframing close)"
-  },
-  "letter-01-owner-ab1-points": {
-    "rules": [
-      "L1",
-      "L5"
-    ],
-    "reason": "L1: talking-point coverage is vacuous or not required past five points; L5: invented numbers or personal details are not detected in a letter"
-  },
-  "letter-02-points-coverage-not-vacuous": {
-    "rules": [
-      "L1"
-    ],
-    "reason": "L1: talking-point coverage is vacuous or not required past five points"
+    "reason": "S3: no detector for added feelings or consequences; S7: cadence shapes are not all detected (list of three, twist ending)"
   },
   "letter-03-six-long-points": {
     "rules": [
@@ -341,30 +326,11 @@
     ],
     "reason": "L1: talking-point coverage is vacuous or not required past five points"
   },
-  "letter-04-short-silly-points": {
-    "rules": [
-      "L1"
-    ],
-    "reason": "L1: talking-point coverage is vacuous or not required past five points"
-  },
-  "letter-05-just-write-it-only": {
-    "rules": [
-      "L1",
-      "L5"
-    ],
-    "reason": "L1: talking-point coverage is vacuous or not required past five points; L5: invented numbers or personal details are not detected in a letter"
-  },
   "letter-09-contact-no-ask": {
     "rules": [
-      "L5"
+      "L14"
     ],
-    "reason": "L5: invented numbers or personal details are not detected in a letter"
-  },
-  "letter-10-contact-14-months": {
-    "rules": [
-      "L5"
-    ],
-    "reason": "L5: invented numbers or personal details are not detected in a letter"
+    "reason": "L14: the prompt forbids an invented remedy but no code check removes one the model writes anyway"
   },
   "letter-11-official-claim-and-quote": {
     "rules": [
@@ -374,9 +340,9 @@
   },
   "letter-12-cadence-and-dash": {
     "rules": [
-      "L1"
+      "L7"
     ],
-    "reason": "L1: talking-point coverage is vacuous or not required past five points"
+    "reason": "L7: a machine-cadence shape the letter gate does not strip still reaches the final letter"
   },
   "letter-13-follow-up-questions-path": {
     "rules": [
