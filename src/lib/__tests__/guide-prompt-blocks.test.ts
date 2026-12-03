@@ -28,7 +28,8 @@ function applyEdits(oldText: string): string {
 }
 function sameLines(oldText: string, newText: string) {
   const a = lines(applyEdits(oldText)).sort();
-  const b = lines(newText).sort();
+  // The first-follow-up rule is a new line, added on purpose after the fixtures were captured.
+  const b = lines(newText).filter((l) => !l.startsWith('This is your first follow-up:')).sort();
   expect(b).toEqual(a);
 }
 

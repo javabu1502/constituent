@@ -68,11 +68,30 @@ const BANNED_OPENER_RE =
 const REALIZE_RE = /\bfeel that way\b|\b(become|became|becomes) clear\b|\bdid you (first )?(realize|realise|notice)\b|\bse dio cuenta\b/i;
 const STANDS_OUT_RE = /\bis there (a|one) (time|moment|day)\b.{0,40}\b(stands?|stood) out\b|\balg[uú]n (momento|d[ií]a) que (le )?(destaque|recuerde)\b/i;
 
+// Phrasings that presuppose an event and are hard to answer. Banned in the first
+// follow-up, which must ask for one countable or nameable thing instead.
+const VAGUE_FIRST_RE =
+  /\bwhat happened\b|\ba (particular |specific |certain )?(time|moment)\b|\bmade you\b|\bshow(ed|s)? you\b|\brealiz|\brealis|\bqu[eé] pas[oó]\b|\bse dio cuenta\b|\bqu[eé] le hizo\b/i;
+
+/** True when no guide question has been asked yet after the greeting, so the
+ *  next reply is the first follow-up. */
+export function isFirstFollowup(messages: Msgs): boolean {
+  return earlierGuideQuestions(messages).length === 0;
+}
+
+/** A first follow-up that asks about an event, a time, or what made them see
+ *  something, instead of one concrete thing they just said. */
+export function vagueFirstFollowup(reply: string, messages: Msgs): boolean {
+  return isFirstFollowup(messages) && VAGUE_FIRST_RE.test(reply);
+}
+
 /** An interviewer-style opener or a presupposing clause the guide must not use.
  *  "Is there a time that stands out" is only banned when the teller's first
- *  answer already described their situation (10 or more words). */
+ *  answer already described their situation (10 or more words). The first
+ *  follow-up also may not ask "what happened", "a time", "made you",
+ *  "showed you" or "realize". */
 export function bannedQuestionShape(reply: string, messages: Msgs): boolean {
-  if (BANNED_OPENER_RE.test(reply) || REALIZE_RE.test(reply)) return true;
+  if (BANNED_OPENER_RE.test(reply) || REALIZE_RE.test(reply) || vagueFirstFollowup(reply, messages)) return true;
   if (STANDS_OUT_RE.test(reply)) {
     const first = messages.find((m) => m.role === 'user')?.content ?? '';
     return first.split(/\s+/).filter(Boolean).length >= 10;
@@ -84,5 +103,42 @@ export function bannedQuestionShape(reply: string, messages: Msgs): boolean {
 export function questionRetryDirective(messages: Msgs, why: { repeat: boolean; banned: boolean }): string {
   const asked = earlierGuideQuestions(messages).map((q) => `- ${q}`);
   const said = messages.filter((m) => m.role === 'user').map((m) => `- ${m.content.trim().replace(/\s+/g, ' ')}`);
-  return `\n\n## CORRECTION\n${why.repeat ? 'Your last attempt repeated a question already asked. Never ask any of these again, or anything close to them:\n' + asked.join('\n') + '\n' : ''}${why.banned ? 'Your last attempt used a banned shape ("Walk me through", "Tell me more about", "When did you realize", "Is there a time that stands out", or a clause about something they did or felt that they did not say). ' : ''}Ask one plain, concrete question, one sentence, answerable in a few words, built on their last answer, that mentions nothing they did not say. What they have said:\n${said.join('\n')}`;
+  return `\n\n## CORRECTION\n${why.repeat ? 'Your last attempt repeated a question already asked. Never ask any of these again, or anything close to them:\n' + asked.join('\n') + '\n' : ''}${why.banned ? 'Your last attempt used a banned shape ("Walk me through", "Tell me more about", "When did you realize", "Is there a time that stands out", "What happened", "a time", "made you", "showed you", or a clause about something they did or felt that they did not say). ' : ''}${why.banned && isFirstFollowup(messages) ? 'This is the first follow-up: ask for one concrete, countable or nameable thing about what they just said, answerable in a few words, such as "About how much does that cost you each month?" or "How many days a week is that?". ' : ''}Ask one plain, concrete question, one sentence, answerable in a few words, built on their last answer, that mentions nothing they did not say. What they have said:\n${said.join('\n')}`;
+}
+
+const hasAny = (t: string, re: RegExp) => re.test(t);
+
+interface ConcreteDetail {
+  key: 'cost' | 'often' | 'long' | 'who' | 'work';
+  en: string;
+  es: string;
+  /** True when the teller has not yet said this. */
+  missing: (said: string) => boolean;
+  /** True when the question may be asked at all (it names only what they said). */
+  eligible?: (said: string) => boolean;
+}
+
+// Fixed, plain, open questions. Each names nothing the teller did not say.
+const CONCRETE_DETAILS: ConcreteDetail[] = [
+  { key: 'cost', en: 'About how much does that cost you each month?', es: '¿Aproximadamente cuánto le cuesta eso cada mes?', missing: (s) => !hasAny(s, /\d|\$|\b(hundred|thousand|dollars?|cientos?|mil|d[oó]lares)\b/i) },
+  { key: 'often', en: 'How often does that come up?', es: '¿Con qué frecuencia pasa eso?', missing: (s) => !hasAny(s, /\b(every|each|daily|weekly|monthly|always|often|times? a|days? a|a (day|week|month)|per (day|week|month)|cada|diario|siempre|a la semana|al mes)\b/i) },
+  { key: 'long', en: 'How long has this been going on?', es: '¿Cuánto tiempo lleva esto?', missing: (s) => !hasAny(s, /\b(years?|months?|weeks?|since|ago|for a while|a\u00f1os?|meses|semanas?|desde)\b/i) },
+  { key: 'who', en: 'Who in your household does this affect?', es: '¿A quién de su hogar afecta esto?', missing: (s) => !hasAny(s, /\b(kids?|child|children|son|daughter|baby|husband|wife|partner|family|mom|dad|mother|father|grand\w+|hij[oa]s?|ni[ñn][oa]s?|esposo|esposa|familia)\b/i) },
+  { key: 'work', en: 'What has changed at work because of this?', es: '¿Qué ha cambiado en su trabajo por esto?', missing: () => true, eligible: (s) => hasAny(s, /\b(work|working|job|jobs|shift|shifts|hours|boss|manager|employer|trabajo|trabajar|empleo|turno|horas|jefe)\b/i) },
+];
+
+/** The next plain detail question the code can build when the model's first
+ *  follow-up is vague: the first of cost, how often, how long, who is
+ *  affected, what changed at work that the teller has not said and the guide
+ *  has not asked. Null when none is left. */
+export function nextConcreteQuestion(messages: Msgs, spanish: boolean): string | null {
+  const said = messages.filter((m) => m.role === 'user').map((m) => m.content).join(' ');
+  const asked = earlierGuideQuestions(messages);
+  for (const d of CONCRETE_DETAILS) {
+    const q = spanish ? d.es : d.en;
+    if (!d.missing(said) || (d.eligible && !d.eligible(said))) continue;
+    if (asked.some((a) => sameQuestion(q, a))) continue;
+    return q;
+  }
+  return null;
 }

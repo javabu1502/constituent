@@ -16,7 +16,7 @@ import { STORY_GUIDE_MAX_QUESTIONS } from '../../src/lib/story-interview-prompt'
 import { storyGuideReply } from '../../src/lib/story-guide-turn';
 import { deDash, extractJSON } from '../../src/lib/claude';
 import { STORY_COMPOSE_PROMPT } from '../../src/lib/story-interview-prompt';
-import { draftProblemDetails, draftWordBudget, draftWordTarget, hasRhetoricalCadence, verbatimShare } from '../../src/lib/story-draft-check';
+import { draftProblemDetails, draftWordBudget, draftWordTarget, hasRhetoricalCadence, repairDraft, verbatimShare } from '../../src/lib/story-draft-check';
 import { storytellerCopy, tellerWordCount, storyMinWords } from '../../src/lib/copy/storyteller';
 
 // Same as callClaudeStreamFast in src/lib/claude-stream.ts and the route.
@@ -151,7 +151,8 @@ const COMPOSE_MODEL = () => envVar('CLAUDE_MODEL') || 'claude-sonnet-4-6';
 
 
 /** Same steps as the compose route: prompt, length note, model, retry on draft problems. */
-async function compose(messages: Msg[]): Promise<{ title: string; body: string; notes: string[] } | null> {
+async function compose(messages: Msg[]): Promise<{ title: string; body: string; notes: string[]; log: string[] } | null> {
+  const log: string[] = [];
   const transcript = messages.map((m) => `${m.role === 'user' ? 'Storyteller' : 'Guide'}: ${m.content}`).join('\n\n');
   const tellerText = messages.filter((m) => m.role === 'user').map((m) => m.content).join('\n');
   const tellerWords = tellerWordCount(messages);
@@ -164,12 +165,16 @@ async function compose(messages: Msg[]): Promise<{ title: string; body: string; 
     const text = await claude(`${STORY_COMPOSE_PROMPT}${lengthNote}${correction ? `\n\n${correction}` : ''}`, [{ role: 'user', content: transcript }], 1600, COMPOSE_MODEL());
     json = extractJSON(text) as typeof json;
     if (!json || typeof json.body !== 'string' || json.body.trim().length < 20) break;
-    const problems = draftProblemDetails(json.body, tellerText, maxWords, target.low, { requireNumbers: true });
+    const problems = draftProblemDetails(json.body, tellerText, maxWords, target.low, { requireNumbers: true, title: json.title });
+    if (problems.length) log.push(`attempt ${attempt + 1} problems: ${problems.map((p) => p.message).join('; ')} | title: ${json.title} | body: ${json.body}`);
     if (problems.length === 0 || attempt === 1) break;
     correction = `YOUR PREVIOUS DRAFT HAD THESE PROBLEMS: ${problems.map((p) => p.message).join('; ')}. Rewrite it using only what the storyteller said, still as a written story.`;
   }
   if (!json || typeof json.body !== 'string') return null;
-  return { title: deDash(json.title ?? ''), body: deDash(json.body.trim()), notes: Array.isArray(json.notes) ? (json.notes as string[]).map(deDash) : [] };
+  // Same repair the route applies when a problem survives the retry.
+  const fixed = repairDraft(json.title ?? '', json.body.trim(), tellerText.split('\n'));
+  if (fixed.removed.length || fixed.titleReplaced) log.push(`repair: removed ${JSON.stringify(fixed.removed)}; title replaced ${fixed.titleReplaced}`);
+  return { title: deDash(fixed.title), body: deDash(fixed.body), notes: Array.isArray(json.notes) ? (json.notes as string[]).map(deDash) : [], log };
 }
 
 /** A strict second reader: every claim in the story that the teller's words do not support. */
@@ -252,12 +257,13 @@ async function run(p: Persona): Promise<{ md: string; summary: string }> {
       const tellerText = messages.filter((m) => m.role === 'user').map((m) => m.content).join('\n');
       const words = story.body.split(/\s+/).filter(Boolean).length;
       const share = verbatimShare(story.body, tellerText);
-      const claims = await unsupportedClaims(story.body, messages);
-      const verdicts = await readers(story, p.language);
+      const cheap = !!process.env.EVAL_CODE_CHECKS_ONLY;
+      const claims = cheap ? [] : await unsupportedClaims(story.body, messages);
+      const verdicts = cheap ? null : await readers(story, p.language);
       const cadence = hasRhetoricalCadence(`${story.title}\n${story.body}`);
       const readerLines = verdicts ? Object.entries(verdicts).map(([k, v]) => `- ${k}: usable=${v.usable}; placeable=${v.placeable}; policy=${v.policy_explicit}; ends on ask=${v.ends_on_ask}; repeatable: ${v.repeatable_specific}; missing: ${v.missing}`) : ['- (readers returned no JSON)'];
       const allUsable = !!verdicts && Object.values(verdicts).every((v) => v.usable);
-      lines.push('## Composed story', '', `**${story.title}**`, '', story.body, '', `Notes: ${story.notes.length ? story.notes.join(' | ') : 'none'}`, '', `Story words: ${words} (target ${draftWordTarget(tellerWordCount(messages)).low} to ${draftWordBudget(tellerWordCount(messages))})`, `Banned cadence: ${cadence}`, `Mentions 10k: ${/10,?000|10k/i.test(story.body)}; husband: ${/husband/i.test(story.body)}`, `Verbatim 6-gram share: ${(share * 100).toFixed(0)}% (target under 25%)`, `Unsupported claims: ${claims.length ? '' : 'none'}`, ...claims.map((c) => `- ${c}`), '', 'Three readers (first draft as it stands):', ...readerLines, `Usable gate: ${p.name.startsWith('6') ? 'n/a (decliner), notes present: ' + (story.notes.length > 0) : allUsable ? 'PASS' : 'FAIL'}`, '');
+      lines.push('## Composed story', '', `**${story.title}**`, '', story.body, '', `Notes: ${story.notes.length ? story.notes.join(' | ') : 'none'}`, '', `Story words: ${words} (target ${draftWordTarget(tellerWordCount(messages)).low} to ${draftWordBudget(tellerWordCount(messages))})`, `Banned cadence: ${cadence}`, `Mentions 10k: ${/10,?000|10k/i.test(story.body)}; husband: ${/husband/i.test(story.body)}`, `Verbatim 6-gram share: ${(share * 100).toFixed(0)}% (target under 25%)`, `Compose log: ${story.log.length ? '' : 'first draft clean'}`, ...story.log.map((l) => `- ${l}`), `Unsupported claims: ${cheap ? 'not run (code checks only)' : claims.length ? '' : 'none'}`, ...claims.map((c) => `- ${c}`), '', cheap ? 'Readers: not run' : 'Three readers (first draft as it stands):', ...(cheap ? [] : readerLines), `Usable gate: ${cheap ? 'not run' : p.name.startsWith('6') ? 'n/a (decliner), notes present: ' + (story.notes.length > 0) : allUsable ? 'PASS' : 'FAIL'}`, '');
       composeLine = ` | story ${words} words, verbatim ${(share * 100).toFixed(0)}%, unsupported ${claims.length}${claims.length ? ': ' + claims.join(' // ') : ''}, gate ${p.name.startsWith('6') ? 'n/a notes=' + story.notes.length : allUsable ? 'PASS' : 'FAIL: ' + Object.entries(verdicts ?? {}).filter(([, v]) => !v.usable).map(([k, v]) => `${k} missing ${v.missing}`).join('; ')}`;
     } else composeLine = ' | compose returned no story';
   }
