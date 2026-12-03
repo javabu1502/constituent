@@ -96,10 +96,10 @@ describe('guideGreeting', () => {
 describe('interview prompt', () => {
   const ctx = { headline: 'h', description: 'd', is_official: false, direction: 'support' as const };
   it('names the policy when there is a topic', () => {
-    const p = buildCampaignInterviewPrompt({ ...ctx, topic: 'free school breakfast' }, null, 1);
-    expect(p).toContain('when it comes to free school breakfast that you want in the letter');
+    const p = buildCampaignInterviewPrompt({ ...ctx, topic: 'free school breakfast' }, null);
+    expect(p).toContain('"free school breakfast"');
   });
   it('is generic without one', () => {
-    expect(buildCampaignInterviewPrompt(ctx, null, 1)).toContain('from your own life or your town that you want in the letter?');
+    expect(buildCampaignInterviewPrompt(ctx, null)).toContain('"h"');
   });
 });

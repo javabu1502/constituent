@@ -300,7 +300,7 @@ export function CampaignParticipate({
       setDraftNote(null);
       fireFunnel('participate_core_generated');
     } catch (err) {
-      // Never strand the person at "Draft my message". A refusal, a quota,
+      // Never strand the person at "Draft my letter". A refusal, a quota,
       // a CAPTCHA miss, or an outage all land on an editable starter core
       // built from their own words, with the reason as an amber note.
       console.error('[participate] core draft failed:', err);
