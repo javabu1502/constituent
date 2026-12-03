@@ -29,6 +29,11 @@ export const extraCopy = {
     notOnTitle: (n: string) => `Your officials are not on ${n}`,
     notOnBody: (n: string) => `Right now only the members of ${n} are deciding this, and they hear only from people they represent.`,
     broaderLink: 'Write to your own officials about this',
+    routedTo: (r: string) =>
+      r === 'members' ? 'Your letter goes to your legislators on this committee. It does not go to the committee address.'
+      : r === 'unplaced' ? 'We could not place your address, so your letter goes to the committee. Check your address if you want it to reach your own legislators.'
+      : r === 'roster_unavailable' ? 'We could not check who is on this committee, so your letter goes to the committee.'
+      : 'Your legislators are not on this committee, so your letter goes to the committee.',
     wrongStateTitle: (s: string) => `This one is for people who live in ${s}`,
     wrongStateBody: (s: string) => `It is about a bill in the ${s} legislature. Only ${s} legislators vote on it. You can pass it to someone in ${s}, or find an issue your own officials are deciding.`,
     pollFootnote: (n: number) => `${n.toLocaleString()} ${n !== 1 ? 'people have' : 'person has'} answered. This is not a scientific survey.`,
@@ -62,6 +67,11 @@ export const extraCopy = {
     notOnTitle: (n: string) => `Sus funcionarios no están en ${n}`,
     notOnBody: (n: string) => `Por ahora solo los miembros de ${n} deciden esto, y solo escuchan a las personas que representan.`,
     broaderLink: 'Escriba a sus propios funcionarios sobre esto',
+    routedTo: (r: string) =>
+      r === 'members' ? 'Su carta va a sus legisladores que están en este comité. No va a la dirección del comité.'
+      : r === 'unplaced' ? 'No pudimos ubicar su dirección, así que su carta va al comité. Revise su dirección si quiere que llegue a sus propios legisladores.'
+      : r === 'roster_unavailable' ? 'No pudimos comprobar quiénes están en este comité, así que su carta va al comité.'
+      : 'Sus legisladores no están en este comité, así que su carta va al comité.',
     wrongStateTitle: (s: string) => `Este tema es para personas que viven en ${s}`,
     wrongStateBody: (s: string) => `Trata de un proyecto de ley en la legislatura de ${s}. Solo los legisladores de ${s} votan sobre él. Puede compartirlo con alguien en ${s}, o buscar un tema que decidan sus propios funcionarios.`,
     pollFootnote: (n: number) => `${n.toLocaleString()} ${n !== 1 ? 'personas han respondido' : 'persona ha respondido'}. No es una encuesta científica.`,

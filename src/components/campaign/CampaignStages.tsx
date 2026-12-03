@@ -126,7 +126,7 @@ export async function CampaignStages({
       <h2 className="text-base font-semibold text-gray-900 dark:text-white mb-1">Actions</h2>
       <p className="text-xs text-gray-500 dark:text-gray-400 mb-4">
         An action is one way to take part in this campaign, and each has its own link.
-        {canAdd ? ' Add a letter step each time the bill moves, or add a story collection.' : ''}
+        {canAdd ? ' Add a letter action each time the bill moves, or add a story collection.' : ''}
       </p>
       {canAdd && (
         <details className="mb-4">
@@ -140,7 +140,7 @@ export async function CampaignStages({
             >
               <h3 className="text-base font-semibold text-gray-900 dark:text-white mb-1">{ACTION_KIND_LABELS.letter}</h3>
               <p className="text-sm text-gray-600 dark:text-gray-400">
-                Supporters write to their own elected officials. Each step has its own list of officials.
+                Supporters write to their own elected officials. Each action has its own list of officials.
               </p>
             </Link>
             <Link
@@ -190,7 +190,7 @@ export async function CampaignStages({
                   </Link>
                   <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
                     {actionKind(s.campaign_type) === 'letter'
-                      ? STAGE_GOAL_LABELS[(s.stage_goal ?? 'custom') as StageGoal] ?? 'Other step'
+                      ? STAGE_GOAL_LABELS[(s.stage_goal ?? 'custom') as StageGoal] ?? 'Other action'
                       : ACTION_KIND_LABELS[actionKind(s.campaign_type)]}
                     {committee ? ` · ${committee.name}` : ''}
                     {s.status === 'pending' ? ' · being reviewed by My Democracy' : ''}

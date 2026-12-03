@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { NextRequest } from 'next/server';
 
+vi.mock('@/lib/committees', () => ({ getCommitteeMembers: () => [{ bioguide: 'X000001' }] }));
+
 const mockGetUser = vi.fn();
 const mockInsert = vi.fn();
 const mockSelect = vi.fn();
@@ -202,6 +204,26 @@ describe('POST /api/campaigns: an action under a campaign', () => {
   it('keeps the stage goal of a letter step and gives it the campaign language too', async () => {
     await post({ ...validCampaign, parent_campaign_id: PARENT, stage_goal: 'floor_house', language: 'en' });
     expect(mockInsert.mock.calls[0][0]).toMatchObject({ stage_goal: 'floor_house', language: 'es' });
+  });
+
+  it('copies the campaign\'s bill onto an action created without one', async () => {
+    await post({ ...validCampaign, parent_campaign_id: PARENT, stage_goal: 'floor_house' });
+    expect(mockInsert.mock.calls[0][0]).toMatchObject({ bill_level: 'federal', bill_ref: 'HB 1', bill_title: 'A bill', direction: 'support' });
+  });
+
+  it('stores an extra recipient on the action\'s own targeting', async () => {
+    const extra = { name: 'Assembly Committee on Education', title: 'Public comment inbox', email: 'comment@example.org' };
+    await post({ ...validCampaign, parent_campaign_id: PARENT, stage_goal: 'floor_house', extra_recipients: [extra] });
+    expect(mockInsert.mock.calls[0][0].target_filter).toMatchObject({ recipients: [extra] });
+  });
+
+  it('stores the committee-inbox mode only for a committee action with an address', async () => {
+    const extra = { name: 'Assembly Committee on Education', email: 'comment@example.org' };
+    await post({ ...validCampaign, parent_campaign_id: PARENT, stage_goal: 'committee', target_committee: 'HSED', extra_recipients: [extra], recipients_mode: 'when_no_member' });
+    expect(mockInsert.mock.calls[0][0].target_filter).toMatchObject({ type: 'committee', recipients_mode: 'when_no_member' });
+    mockInsert.mockClear();
+    await post({ ...validCampaign, parent_campaign_id: PARENT, stage_goal: 'floor_house', extra_recipients: [extra], recipients_mode: 'when_no_member' });
+    expect(mockInsert.mock.calls[0][0].target_filter).not.toHaveProperty('recipients_mode');
   });
 
   it('rejects an action under an action', async () => {

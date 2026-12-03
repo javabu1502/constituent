@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { AddressAutocomplete } from '@/components/ui/AddressAutocomplete';
 import { createClient } from '@/lib/supabase/client';
 import { trackEvent } from '@/lib/analytics';
+import { decideCommitteeRecipients, recipientsMode, type RoutingReason } from '@/lib/committee-recipients';
 import type { Campaign } from '@/lib/types';
 import type { Official } from '@/lib/types';
 import { US_STATES } from '@/lib/constants';
@@ -218,6 +219,8 @@ export function CampaignParticipate({
   // False when the representatives lookup could not place the street. No
   // "Send to Congress" then: the office would refuse it after the fact.
   const [districtResolved, setDistrictResolved] = useState(true);
+  // Set when a committee action sent this letter by the 'when_no_member' rule.
+  const [routingNote, setRoutingNote] = useState<RoutingReason | null>(null);
   // One warning before the lookup for a street that looks like a dorm,
   // campus building, or PO Box; the person can edit it or go ahead.
   const [streetWarning, setStreetWarning] = useState(false);
@@ -559,6 +562,9 @@ export function CampaignParticipate({
     const stateCode = toStateCode(state);
     const zip5 = zip.trim().match(/^\d{5}/)?.[0] ?? zip.trim();
     let committeeName: string | null = null;
+    // Whether the organization's added addresses get this letter, and why.
+    let includeFixed = true;
+    let routingReason: RoutingReason | null = null;
 
     // State-bill campaigns are for that state's constituents: a Californian's
     // legislators have no vote on a Nevada bill, so their message would land
@@ -629,16 +635,34 @@ export function CampaignParticipate({
       }
       if (campaign.target_filter?.type === 'committee' && campaign.target_filter.committee_id) {
         const cmteState = campaign.target_filter.state;
-        const cmteRes = await fetch(
-          `/api/committees/${campaign.target_filter.committee_id}/members${cmteState ? `?state=${cmteState}` : ''}`
-        );
-        const cmteData = await cmteRes.json();
-        if (!cmteRes.ok) {
+        const mode = recipientsMode(campaign.target_filter);
+        let cmteData: { committee?: { name?: string }; memberIds?: string[] } = {};
+        let rosterIds: string[] | null = null;
+        try {
+          const cmteRes = await fetch(
+            `/api/committees/${campaign.target_filter.committee_id}/members${cmteState ? `?state=${cmteState}` : ''}`
+          );
+          cmteData = await cmteRes.json();
+          if (cmteRes.ok) rosterIds = cmteData.memberIds || [];
+        } catch (rosterErr) {
+          console.warn('[participate] committee roster fetch failed:', rosterErr);
+        }
+        // Today's behaviour: no roster, no letter. Only the new mode carries
+        // on without one, and then it sends to the committee address.
+        if (rosterIds === null && !(mode === 'when_no_member' && hasFixedRecipients)) {
           throw new FriendlyError(x.rosterFailed);
         }
         committeeName = cmteData.committee?.name ?? null;
-        const roster = new Set<string>(cmteData.memberIds || []);
-        filtered = filtered.filter((o: Official) => (cmteState ? o.level === 'state' : o.level === 'federal') && roster.has(o.id));
+        const decision = decideCommitteeRecipients({
+          mode,
+          candidates: filtered.filter((o: Official) => (cmteState ? o.level === 'state' : o.level === 'federal')),
+          roster: rosterIds,
+          hasAddresses: hasFixedRecipients,
+          placed: districtResolvedFrom(repData),
+        });
+        filtered = decision.officials;
+        includeFixed = decision.includeAddresses;
+        if (mode === 'when_no_member' && hasFixedRecipients) routingReason = decision.reason;
         if (filtered.length === 0 && !hasFixedRecipients) {
           setNoTargetName(cmteData.committee?.name || 'the targeted committee');
           setStep('noTarget');
@@ -719,7 +743,7 @@ export function CampaignParticipate({
             email: r.email,
           });
         }
-        if (fixed.length > 0) {
+        if (fixed.length > 0 && includeFixed) {
           const ids = new Set(fixed.map((f) => f.id));
           filtered = campaign.target_filter?.recipients_only
             ? fixed
@@ -790,6 +814,7 @@ export function CampaignParticipate({
       setIntentByOfficial(intents);
 
       setOfficials(filtered);
+      setRoutingNote(routingReason);
 
       // Message-first assembly: the constituent already approved their core
       // message on the compose step. Each official gets a deterministic
@@ -1643,6 +1668,12 @@ export function CampaignParticipate({
             <p className="text-xs text-amber-700 dark:text-amber-400 mt-1">
               {t.makeItYourOwn}
             </p>
+          </div>
+        )}
+
+        {routingNote && (
+          <div className="p-3 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-700 rounded-xl" data-testid="routing-note">
+            <p className="text-sm text-blue-800 dark:text-blue-300">{x.routedTo(routingNote)}</p>
           </div>
         )}
 
