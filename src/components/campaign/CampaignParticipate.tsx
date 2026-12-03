@@ -216,6 +216,8 @@ export function CampaignParticipate({
   // Why the AI draft failed, kept as an amber note next to the starter draft.
   const [draftNote, setDraftNote] = useState<string | null>(null);
   const [profileLoaded, setProfileLoaded] = useState(false);
+  // Whether the account had an address to fill. The banner says so either way.
+  const [profileHasAddress, setProfileHasAddress] = useState(false);
   // False when the representatives lookup could not place the street. No
   // "Send to Congress" then: the office would refuse it after the fact.
   const [districtResolved, setDistrictResolved] = useState(true);
@@ -458,6 +460,10 @@ export function CampaignParticipate({
           setName(user.user_metadata.full_name);
         }
 
+        // The email they signed in with. It was never filled, while the
+        // banner said their info had been.
+        if (user.email && !email) setEmail(user.email);
+
         // Fetch saved address from profile
         const res = await fetch('/api/profile');
         if (!res.ok) return;
@@ -467,6 +473,7 @@ export function CampaignParticipate({
         if (profile.city && !city) setCity(profile.city);
         if (profile.state && !state) setState(toStateCode(profile.state));
         if (profile.zip && !zip) setZip(profile.zip);
+        setProfileHasAddress(Boolean(profile.street && profile.zip));
         setProfileLoaded(true);
       } catch {
         // Not logged in or profile fetch failed - no problem
@@ -1372,7 +1379,7 @@ export function CampaignParticipate({
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
               </svg>
-              {t.prefilled}
+              {profileHasAddress ? t.prefilled : t.prefilledNoAddress}
             </p>
           </div>
         )}

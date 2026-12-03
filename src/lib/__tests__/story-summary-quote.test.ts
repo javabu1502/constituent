@@ -57,17 +57,17 @@ describe('the guide asks one question and never says "not enough yet" with quest
     const complete: Complete = async (system) => {
       if (/Answer with exactly one word/.test(system)) return 'NO';
       n++;
-      return n === 1 ? 'What happened that week, and what did you do about work?' : 'What happened that week?';
+      return n === 1 ? 'How many days did you miss, and what did you do about work?' : 'How many days did you miss?';
     };
     const turn = await storyGuideReply(campaign, msgs, complete);
-    expect(turn.reply).toBe('What happened that week?');
+    expect(turn.reply).toBe('How many days did you miss?');
     expect(turn.retries).toBe(1);
   });
   it('trims to the first question when the retry still joins two', async () => {
     const msgs = [{ role: 'assistant', content: 'Greeting?' }, { role: 'user', content: 'Day care closed on us in March.' }];
-    const complete: Complete = async (system) => (/Answer with exactly one word/.test(system) ? 'NO' : 'What happened that week, and what did you do about work?');
+    const complete: Complete = async (system) => (/Answer with exactly one word/.test(system) ? 'NO' : 'How many days did you miss, and what did you do about work?');
     const turn = await storyGuideReply(campaign, msgs, complete);
-    expect(turn.reply).toBe('What happened that week?');
+    expect(turn.reply).toBe('How many days did you miss?');
   });
   it('after a decline and under the minimum, a closing is replaced by a question, not the not-enough line', async () => {
     const msgs = [
