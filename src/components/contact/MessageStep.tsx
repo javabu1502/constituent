@@ -492,6 +492,14 @@ export function MessageStep({ state, dispatch, onBack }: MessageStepProps) {
               issue: state.issue || state.issueCategory || 'an issue that matters to me',
               ask: state.ask || undefined,
               personalWhy: state.personalWhy?.trim() || undefined,
+              // When the message came from the guided interview, the letter
+              // is drafted from the person's own turns in it. The fields
+              // above are the guide's short version: they still route the
+              // message and say whether a personal detail was shared, and
+              // the server does not also draft from them.
+              interview: state.interviewTranscript && state.interviewTranscript.length > 1 ? state.interviewTranscript.slice(-30) : undefined,
+              // So the opening can say where the writer lives.
+              city: address?.city?.trim() || undefined,
               turnstileToken: turnstileToken || undefined,
             }),
           });

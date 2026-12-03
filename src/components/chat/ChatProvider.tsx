@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useState, useCallback, useRef, type ReactNode } from 'react';
 import { useTurnstile } from '@/components/ui/Turnstile';
+import { tryParseInterviewResult, type InterviewResult } from '@/lib/interview-handoff';
 
 interface Message {
   id: string;
@@ -9,17 +10,8 @@ interface Message {
   content: string;
 }
 
-export interface InterviewResult {
-  ready: boolean;
-  issue: string;
-  issueCategory: string;
-  /** Retired 2026-12-02: the platform routes from the ask, not from a
-   *  question put to the person. Older payloads may still carry it. */
-  level?: 'federal' | 'state' | 'local' | 'both';
-  ask: string;
-  personalWhy: string;
-  suggestedTone: 'personal' | 'professional' | 'passionate';
-}
+export type { InterviewResult };
+export { tryParseInterviewResult };
 
 type ChatMode = 'general' | 'interview';
 
@@ -29,7 +21,9 @@ interface ChatContextValue {
   messages: Message[];
   isLoading: boolean;
   error: string | null;
-  sendMessage: (content: string) => void;
+  /** Resolves false when nothing came back, so the caller can put the
+   *  person's text back in the box instead of losing it. */
+  sendMessage: (content: string) => Promise<boolean>;
   clearChat: () => void;
   mode: ChatMode;
   setMode: (mode: ChatMode) => void;
@@ -47,20 +41,6 @@ export function useChatContext() {
 
 const RATE_LIMIT_MAX = 15;
 const RATE_LIMIT_WINDOW = 5 * 60 * 1000; // 5 minutes
-
-export function tryParseInterviewResult(content: string): InterviewResult | null {
-  const jsonMatch = content.match(/```json\s*([\s\S]*?)\s*```/);
-  if (!jsonMatch) return null;
-  try {
-    const parsed = JSON.parse(jsonMatch[1]);
-    if (parsed.ready && parsed.issue && parsed.ask) {
-      return parsed as InterviewResult;
-    }
-  } catch {
-    // not valid JSON yet
-  }
-  return null;
-}
 
 export function ChatProvider({ children }: { children: ReactNode }) {
   const [isOpen, setIsOpen] = useState(false);
@@ -89,7 +69,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
 
   const sendMessage = useCallback(async (content: string) => {
     const trimmed = content.trim();
-    if (!trimmed || isLoading) return;
+    if (!trimmed || isLoading) return false;
 
     // Client-side rate limiting
     const now = Date.now();
@@ -98,7 +78,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     );
     if (timestampsRef.current.length >= RATE_LIMIT_MAX) {
       setError('You\'re sending messages too fast. Please wait a few minutes.');
-      return;
+      return false;
     }
     timestampsRef.current.push(now);
 
@@ -125,6 +105,8 @@ export function ChatProvider({ children }: { children: ReactNode }) {
 
     const endpoint = mode === 'interview' ? '/api/chat/interview' : '/api/chat';
 
+    // Whether any of the reply arrived, which decides what a failure undoes.
+    let gotReply = false;
     try {
       const turnstileToken = await getToken();
       abortRef.current = new AbortController();
@@ -150,6 +132,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         if (done) break;
         const chunk = decoder.decode(value, { stream: true });
         fullContent += chunk;
+        if (chunk) gotReply = true;
         setMessages((prev) => {
           const updated = [...prev];
           const last = updated[updated.length - 1];
@@ -167,17 +150,22 @@ export function ChatProvider({ children }: { children: ReactNode }) {
           setInterviewResult(result);
         }
       }
+      return true;
     } catch (err) {
-      if (err instanceof DOMException && err.name === 'AbortError') return;
+      if (err instanceof DOMException && err.name === 'AbortError') return true;
       setError(err instanceof Error ? err.message : 'Something went wrong');
-      // Remove the empty assistant message on error
+      // A reply that broke off partway keeps what arrived. If nothing came
+      // back, undo the send (the empty reply and the person's own message) and
+      // hand the text back so it can be retried as typed.
+      if (gotReply) return true;
       setMessages((prev) => {
-        const last = prev[prev.length - 1];
-        if (last?.role === 'assistant' && !last.content) {
-          return prev.slice(0, -1);
-        }
-        return prev;
+        let out = prev;
+        const last = out[out.length - 1];
+        if (last?.role === 'assistant' && !last.content) out = out.slice(0, -1);
+        if (out[out.length - 1]?.id === userMsg.id) out = out.slice(0, -1);
+        return out;
       });
+      return false;
     } finally {
       setIsLoading(false);
       abortRef.current = null;

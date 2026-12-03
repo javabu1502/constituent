@@ -2,14 +2,10 @@ import { describe, it, expect } from 'vitest';
 import { detectIssueCategory, detectSpecificIssue } from '../interview-detect';
 
 /**
- * The guided interview enriches its prompt with real legislative data once a
- * category emerges, and these two functions decide what it looks up. They had
- * no coverage. A miscategorised conversation quietly researches the wrong
- * subject and the person never learns why the bills they were shown were
- * unrelated.
- *
- * Both are substring matchers over a keyword table, which is the kind of
- * thing that works until one word appears inside another.
+ * These decide what a conversation is about. The category matcher was a
+ * substring matcher over a keyword table, which works until one word appears
+ * inside another: "Nevada " contained "va " and "parent" contained "rent".
+ * It now matches whole words and reads only the person's own turns.
  */
 
 const user = (...contents: string[]) => contents.map((content) => ({ role: 'user', content }));
@@ -57,12 +53,26 @@ describe('detectIssueCategory', () => {
     expect(detectIssueCategory(msgs)).toBeNull();
   });
 
-  it('reads assistant turns too, since the assistant names the issue back', () => {
+  it('reads only the person, never the guide', () => {
     const msgs = [
       { role: 'user', content: 'it is the thing I mentioned' },
       { role: 'assistant', content: 'You mean the climate and emissions rules?' },
     ];
-    expect(detectIssueCategory(msgs)).toBe('Environment');
+    expect(detectIssueCategory(msgs)).toBeNull();
+  });
+
+  // Substring matching read these as Veterans and Housing.
+  it.each([
+    ['I live in Nevada and nothing here works', null],
+    ['I am a parent and the playground is unsafe', null],
+    ['my apparent problem is the fairway', null],
+    ['I maintain that the mountain trail needs work', null],
+    ['our schools need more teachers', 'Education'],
+    ['taxes keep going up', 'Economy'],
+    ['the va lost my paperwork', 'Veterans'],
+    ['ai is writing my kid\'s homework', 'Technology'],
+  ])('matches whole words only: %s -> %s', (text, expected) => {
+    expect(detectIssueCategory(user(text))).toBe(expected);
   });
 });
 

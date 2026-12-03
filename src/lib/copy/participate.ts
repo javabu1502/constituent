@@ -4,6 +4,8 @@
  * flat, declarative register. Add a key here and to both blocks; the type
  * keeps the two in step.
  */
+import { deliveryStatusLabel } from '@/lib/delivery-status';
+
 export type CampaignLanguage = 'en' | 'es';
 
 const en = {
@@ -85,6 +87,18 @@ const en = {
   // them by clicking and seeing his mail client open.
   messagesReady: (n: number) => `${n} message${n !== 1 ? 's' : ''} ready for you to send`,
   sendEachBelow: 'Each one opens in your own email. You press send from there.',
+  // The header line when the cards on screen are a mix, or all ours.
+  reviewMix: (ours: number, yours: number) =>
+    `We deliver ${ours} of these. ${yours === 1 ? 'The other one opens' : `The other ${yours} open`} in your email for you to send.`,
+  reviewAllDelivered: 'Press Send on each one. We deliver it to the office.',
+  // Group headings, by who presses send.
+  groupDeliveredHeading: 'We deliver these',
+  groupDeliveredHelp: 'We send these to the office for you.',
+  groupSelfHeading: 'You send these from your email',
+  groupSelfHelp: 'These open in your email app. Press send there.',
+  walkthrough: (total: number, position: number, name: string) => `${total} to send yourself. ${position} of ${total}: ${name}`,
+  walkthroughDone: (total: number) => `${total} of ${total} opened. Press send in your email to finish.`,
+  placeholderBlock: 'Replace the line in brackets with your own words before you send.',
   seeTalkingPoints: 'See the talking points your messages will include',
   everythingElseYourVoice: 'Everything else is written for your voice. Edit anything before you send.',
   aiUnavailable: 'We could not draft your message just now, so we started each one from your own words.',
@@ -96,6 +110,7 @@ const en = {
   sentToCongress: 'Sent to Congress',
   sending: 'Sending',
   sendToCongress: 'Send to Congress',
+  deliverSend: 'Send',
   sendEmail: 'Open in my email',
   openContactForm: 'Open Contact Form',
   visitWebsite: 'Visit Website',
@@ -121,6 +136,18 @@ const en = {
   nothingSentYet: 'Nothing sent yet',
   inTheCount: 'Offices tally constituent messages by issue. Yours is now in the count.',
   sendWhenReady: 'You can go back and send your message whenever you are ready.',
+  finishInEmail: 'Finish in your email',
+  // One line per official on the done screen.
+  doneSent: (name: string) => `Sent to ${name}’s office.`,
+  doneSending: (name: string) => `Sending to ${name}’s office.`,
+  doneLabelled: (name: string, label: string) => `${name}: ${label}.`,
+  doneOpened: (name: string) => `${name}: Opened in your email. Press send there to finish.`,
+  doneFormOpened: (name: string) => `${name}: Opened the office form. Submit it there to finish.`,
+  doneCopied: (name: string) => `${name}: Copied. Paste it into an email and send it to finish.`,
+  doneCalled: (name: string) => `${name}: Called the office.`,
+  doneNotSent: (name: string) => `${name}: Not sent yet.`,
+  doneGoBack: 'Go back to this message',
+  statusLabel: (status: string): string => deliveryStatusLabel(status),
   readersSoFar: 'How My Democracy readers have landed so far',
   beFirst: 'Be one of the first to weigh in. Results appear once more readers have.',
   youreWith: (pct: number) => `You’re with the ${pct}%.`,
@@ -212,6 +239,16 @@ const es: ParticipateCopy = {
 
   messagesReady: (n: number) => `${n} mensaje${n !== 1 ? 's' : ''} listo${n !== 1 ? 's' : ''} para que usted lo${n !== 1 ? 's' : ''} envíe`,
   sendEachBelow: 'Cada uno se abre en su propio correo. Usted lo envía desde ahí.',
+  reviewMix: (ours: number, yours: number) =>
+    `Nosotros entregamos ${ours} de estos. ${yours === 1 ? 'El otro se abre en su correo para que usted lo envíe' : `Los otros ${yours} se abren en su correo para que usted los envíe`}.`,
+  reviewAllDelivered: 'Presione Enviar en cada uno. Nosotros lo entregamos a la oficina.',
+  groupDeliveredHeading: 'Nosotros entregamos estos',
+  groupDeliveredHelp: 'Los enviamos a la oficina por usted.',
+  groupSelfHeading: 'Usted envía estos desde su correo',
+  groupSelfHelp: 'Se abren en su aplicación de correo. Presione enviar ahí.',
+  walkthrough: (total: number, position: number, name: string) => `${total} para enviar usted mismo. ${position} de ${total}: ${name}`,
+  walkthroughDone: (total: number) => `${total} de ${total} abiertos. Presione enviar en su correo para terminar.`,
+  placeholderBlock: 'Reemplace la línea entre corchetes con sus propias palabras antes de enviar.',
   seeTalkingPoints: 'Ver los puntos clave que incluirán sus mensajes',
   everythingElseYourVoice: 'Todo lo demás está escrito con su voz. Edite lo que quiera antes de enviar.',
   aiUnavailable: 'No pudimos redactar su mensaje en este momento, así que iniciamos cada uno con sus propias palabras.',
@@ -222,6 +259,7 @@ const es: ParticipateCopy = {
   sentToCongress: 'Enviado al Congreso',
   sending: 'Enviando',
   sendToCongress: 'Enviar al Congreso',
+  deliverSend: 'Enviar',
   sendEmail: 'Abrir en mi correo',
   openContactForm: 'Abrir formulario de contacto',
   visitWebsite: 'Visitar sitio web',
@@ -246,6 +284,22 @@ const es: ParticipateCopy = {
   nothingSentYet: 'Todavía no se ha enviado nada',
   inTheCount: 'Las oficinas cuentan los mensajes de constituyentes por tema. El suyo ya está en la cuenta.',
   sendWhenReady: 'Puede volver y enviar su mensaje cuando esté listo.',
+  finishInEmail: 'Termine en su correo',
+  doneSent: (name: string) => `Enviado a la oficina de ${name}.`,
+  doneSending: (name: string) => `Enviando a la oficina de ${name}.`,
+  doneLabelled: (name: string, label: string) => `${name}: ${label}.`,
+  doneOpened: (name: string) => `${name}: Abierto en su correo. Presione enviar ahí para terminar.`,
+  doneFormOpened: (name: string) => `${name}: Se abrió el formulario de la oficina. Envíelo ahí para terminar.`,
+  doneCopied: (name: string) => `${name}: Copiado. Péguelo en un correo y envíelo para terminar.`,
+  doneCalled: (name: string) => `${name}: Llamó a la oficina.`,
+  doneNotSent: (name: string) => `${name}: Todavía no se ha enviado.`,
+  doneGoBack: 'Volver a este mensaje',
+  statusLabel: (status: string): string =>
+    /held|review/.test(status) ? 'En revisión'
+      : status === 'cwc_refused' ? 'No se pudo verificar la dirección'
+      : /skipped/.test(status) ? 'No pudimos enviar esto'
+      : /blocked/.test(status) ? 'No enviado'
+      : 'No entregado',
   readersSoFar: 'Cómo se han posicionado los lectores de My Democracy hasta ahora',
   beFirst: 'Sea de los primeros en opinar. Los resultados aparecen cuando más lectores hayan participado.',
   youreWith: (pct: number) => `Usted está con el ${pct}%.`,

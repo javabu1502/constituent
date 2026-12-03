@@ -359,7 +359,8 @@ export function TopicStep({ state, dispatch, onBack }: TopicStepProps) {
       dispatch({ type: 'SET_PERSONAL_WHY', payload: interviewResult.personalWhy });
     }
     if (interviewResult.suggestedTone) {
-      dispatch({ type: 'SET_TONE', payload: interviewResult.suggestedTone });
+      // A suggestion only: it never replaces a tone the person picked.
+      dispatch({ type: 'SUGGEST_TONE', payload: interviewResult.suggestedTone });
     }
     clearInterviewResult();
     // Reset so it can apply again if user does another interview

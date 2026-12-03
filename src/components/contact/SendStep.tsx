@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useCallback } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { trackEvent } from '@/lib/analytics';
 import type { ContactState, ContactAction } from './ContactFlow';
@@ -18,6 +18,13 @@ import {
 } from '@/lib/delivery';
 import { PHONE_TIPS } from '@/lib/phone-tips';
 import { useTurnstile } from '@/components/ui/Turnstile';
+import { participateCopy } from '@/lib/copy/participate';
+import { isStrongerStatus } from '@/lib/delivery-status';
+import { sendGroupFor, groupOfficials, selfSendWalkthrough, hasStarterPlaceholder } from '@/lib/send-flow';
+
+// /contact is English only; the review and done strings are shared with the
+// campaign flow.
+const t = participateCopy('en');
 
 interface SendStepProps {
   state: ContactState;
@@ -113,9 +120,12 @@ interface OfficialCardProps {
   restored?: boolean;
   /** Present for a senator whose office is not on the CWC list. */
   adoptionAsk?: { participating: number; defaultChecked: boolean; onSign: () => void };
+  /** Told the card's state after each send click, so the send step can group
+   *  the card by the channel it ends up using. */
+  onCardState?: (state: CwcButtonState) => void;
 }
 
-function OfficialCard({ official, message, deliveryInfo, contactMethod, isCallComplete, onMarkCallComplete, onSend, cwcDelivery, priorStatus, checkingDelivery, restored, adoptionAsk }: OfficialCardProps) {
+function OfficialCard({ official, message, deliveryInfo, contactMethod, isCallComplete, onMarkCallComplete, onSend, cwcDelivery, priorStatus, checkingDelivery, restored, adoptionAsk, onCardState }: OfficialCardProps) {
   const [signChecked, setSignChecked] = useState(adoptionAsk?.defaultChecked ?? false);
   // Every email/form/website action: record the adoption signature when the
   // box is checked, then the normal tracking.
@@ -141,6 +151,12 @@ function OfficialCard({ official, message, deliveryInfo, contactMethod, isCallCo
   // Blocked and cooldown keep the CWC branch and show only the note.
   const showCwc = cwcDelivery && cwcState !== 'failed';
   const cwcLocked = cwcState === 'blocked' || cwcState === 'cooldown';
+  useEffect(() => {
+    onCardState?.(cwcState);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cwcState]);
+  // A starter draft still carrying its bracketed prompt is not a message yet.
+  const placeholderBlocked = cwcState !== 'sent' && cwcState !== 'held' && hasStarterPlaceholder(message.body);
   // The message already left through email, a form, a website, or a call.
   const openedBefore = isSentStatus(priorStatus) && priorCwcState === 'idle';
   const [sendAgain, setSendAgain] = useState(false);
@@ -293,7 +309,7 @@ function OfficialCard({ official, message, deliveryInfo, contactMethod, isCallCo
 
   // Render email card based on delivery method
   return (
-    <div className="p-4 rounded-xl border border-rule dark:border-gray-700">
+    <div id={`send-card-${official.id}`} className="p-4 rounded-xl border border-rule dark:border-gray-700">
       {/* Official info */}
       <div className="mb-3">
         <div className="flex items-center gap-2 mb-0.5">
@@ -345,6 +361,17 @@ function OfficialCard({ official, message, deliveryInfo, contactMethod, isCallCo
             </button>
             <p className="text-xs text-gray-500 dark:text-gray-400 text-center">One moment while we check how this office accepts messages.</p>
           </>
+        ) : placeholderBlocked ? (
+          <>
+            <button
+              type="button"
+              disabled
+              className="flex items-center justify-center gap-2 w-full py-2.5 rounded-lg text-sm font-medium bg-gray-200 dark:bg-gray-700 text-gray-500 dark:text-gray-400 cursor-not-allowed"
+            >
+              {showCwc ? t.deliverSend : t.sendEmail}
+            </button>
+            <p className="text-xs text-gray-600 dark:text-gray-400 text-center" role="status">{t.placeholderBlock}</p>
+          </>
         ) : showCwc && cwcLocked ? (
           // Refused by the content gate, or this person wrote this office
           // within the last week. No send actions of any kind.
@@ -370,7 +397,7 @@ function OfficialCard({ official, message, deliveryInfo, contactMethod, isCallCo
               className={`flex items-center justify-center gap-2 w-full py-2.5 rounded-lg text-sm font-medium transition-colors ${cwcState === 'sent' ? 'bg-green-600 text-white cursor-default' : cwcState === 'held' ? 'bg-amber-500 text-white cursor-default' : cwcState === 'sending' ? 'bg-purple-400 text-white cursor-wait' : 'bg-purple-600 hover:bg-purple-700 text-white'}`}
             >
               {cwcState === 'sent' ? <CheckIcon className="w-4 h-4" /> : cwcState === 'held' ? <WarningIcon className="w-4 h-4" /> : <EmailIcon className="w-4 h-4" />}
-              {cwcState === 'sent' ? 'Sent to Congress' : cwcState === 'held' ? 'Received, held for review' : cwcState === 'sending' ? 'Sending' : 'Send to Congress'}
+              {cwcState === 'sent' ? 'Sent to Congress' : cwcState === 'held' ? 'Received, held for review' : cwcState === 'sending' ? 'Sending' : t.deliverSend}
             </button>
             <p className="text-xs text-gray-500 dark:text-gray-400 text-center" aria-live="polite">{cwcNote}</p>
           </>
@@ -586,6 +613,17 @@ export function SendStep({ state, dispatch, onBack }: SendStepProps) {
   // A street the geocoder could not place never gets a congressional channel.
   const channelFor = (official: Official) => (contactMethod !== 'phone' ? congressChannel(official, cwcOffices, cwcFields, state.districtResolved) : null);
   const cwcDeliverable = (official: Official) => channelFor(official) !== null;
+  const undecidedFor = (official: Official) => contactMethod === 'email' && state.districtResolved && deliveryUndecided(official, cwcOffices);
+
+  // Each card's own state after a send click. A failed hand-off moves the
+  // card to the self-send group.
+  const [cardStates, setCardStates] = useState<Record<string, CwcButtonState>>({});
+  const reportCardState = useCallback((id: string, cardState: CwcButtonState) => {
+    setCardStates((m) => (m[id] === cardState ? m : { ...m, [id]: cardState }));
+  }, []);
+  const reviewable = selectedReps.filter((o) => messages[o.name] && deliveryInfoMap.get(o.id));
+  const sendGroups = groupOfficials(reviewable, (o) =>
+    sendGroupFor({ channel: channelFor(o), undecided: undecidedFor(o), cardState: cardStates[o.id] }));
 
   const markCallComplete = (officialId: string) => {
     setCompletedCalls(prev => new Set([...prev, officialId]));
@@ -614,6 +652,14 @@ export function SendStep({ state, dispatch, onBack }: SendStepProps) {
     const msg = messages[official.name];
     const deliveryInfo = deliveryInfoMap.get(official.id);
     if (!msg || !deliveryInfo) return { ok: false };
+
+    // Opening the email app, a form, or the dialer happened whether or not
+    // the record of it saves, so the card and the done screen say so now.
+    const isCongressSend = deliveryStatus === CWC_SUBMITTED_STATUS || deliveryStatus === WEBFORM_SUBMITTED_STATUS;
+    const prior = state.sentStatus?.[official.id];
+    if (!isCongressSend && (!prior || isStrongerStatus(deliveryStatus, prior))) {
+      dispatch({ type: 'SET_SENT_STATUS', payload: { officialId: official.id, status: deliveryStatus } });
+    }
 
     const turnstileToken = await getToken();
     try {
@@ -680,10 +726,7 @@ export function SendStep({ state, dispatch, onBack }: SendStepProps) {
       // held). Held is remembered as its own client-side status so a
       // refresh brings the card back in the held state, not green.
       const outcome: SendOutcome = { ok: true, cwc: data?.cwc };
-      const isCongress = deliveryStatus === CWC_SUBMITTED_STATUS || deliveryStatus === WEBFORM_SUBMITTED_STATUS;
-      if (!isCongress) {
-        dispatch({ type: 'SET_SENT_STATUS', payload: { officialId: official.id, status: deliveryStatus } });
-      } else if (cwcAccepted(outcome)) {
+      if (isCongressSend && cwcAccepted(outcome)) {
         dispatch({ type: 'SET_SENT_STATUS', payload: { officialId: official.id, status: data?.cwc?.status === 'held' ? CWC_HELD_STATUS : deliveryStatus } });
       }
       trackEvent('message_sent', {
@@ -706,27 +749,19 @@ export function SendStep({ state, dispatch, onBack }: SendStepProps) {
       <TurnstileWidget />
       {/* Header */}
       <div className="text-center mb-6">
-        <div className={`w-14 h-14 rounded-full flex items-center justify-center mx-auto mb-3 ${
-          contactMethod === 'phone' && completedCalls.size === selectedReps.length
-            ? 'bg-green-100 dark:bg-green-900'
-            : contactMethod === 'phone'
-            ? 'bg-purple-100 dark:bg-purple-900'
-            : 'bg-green-100 dark:bg-green-900'
-        }`}>
-          {contactMethod === 'phone' ? (
-            completedCalls.size === selectedReps.length ? (
+        {contactMethod === 'phone' && (
+          <div className={`w-14 h-14 rounded-full flex items-center justify-center mx-auto mb-3 ${
+            completedCalls.size === selectedReps.length ? 'bg-green-100 dark:bg-green-900' : 'bg-purple-100 dark:bg-purple-900'
+          }`}>
+            {completedCalls.size === selectedReps.length ? (
               <svg className="w-7 h-7 text-green-600 dark:text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
               </svg>
             ) : (
               <PhoneIcon className="w-7 h-7 text-purple-600 dark:text-purple-400" />
-            )
-          ) : (
-            <svg className="w-7 h-7 text-green-600 dark:text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-            </svg>
-          )}
-        </div>
+            )}
+          </div>
+        )}
         <h3 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-white">
           {contactMethod === 'phone'
             ? completedCalls.size === selectedReps.length
@@ -741,14 +776,12 @@ export function SendStep({ state, dispatch, onBack }: SendStepProps) {
             ? completedCalls.size > 0
               ? `${completedCalls.size} of ${selectedReps.length} calls complete`
               : 'Call each official and use your script'
-            : deliverySummary.cwcCount > 0 && deliverySummary.emailCount + deliverySummary.formCount === 0
-            ? 'Click "Send to Congress" to deliver each message'
-            : deliverySummary.cwcCount > 0
-            ? `${deliverySummary.cwcCount} go straight to Congress. The other ${deliverySummary.emailCount + deliverySummary.formCount} open in your own email or a contact form for you to send.`
-            : deliverySummary.emailCount > 0 && deliverySummary.formCount > 0
-            ? `${deliverySummary.emailCount} via email, ${deliverySummary.formCount} via contact form`
-            : deliverySummary.emailCount > 0
-            ? 'Each one opens in your own email. You press send from there.'
+            : sendGroups.delivered.length > 0 && sendGroups.self.length > 0
+            ? t.reviewMix(sendGroups.delivered.length, sendGroups.self.length)
+            : sendGroups.delivered.length > 0
+            ? t.reviewAllDelivered
+            : deliverySummary.emailCount > 0 && deliverySummary.formCount === 0
+            ? t.sendEachBelow
             : 'Each one opens in your own email or a contact form. You send it from there.'}
         </p>
       </div>
@@ -771,7 +804,8 @@ export function SendStep({ state, dispatch, onBack }: SendStepProps) {
 
       {/* Per-official cards */}
       <div className="space-y-4 mb-6">
-        {selectedReps.map(official => {
+        {(() => {
+          const renderCard = (official: Official) => {
           const msg = messages[official.name];
           const deliveryInfo = deliveryInfoMap.get(official.id);
 
@@ -780,6 +814,7 @@ export function SendStep({ state, dispatch, onBack }: SendStepProps) {
           return (
             <OfficialCard
               key={official.id}
+              onCardState={(cardState) => reportCardState(official.id, cardState)}
               official={official}
               message={msg}
               deliveryInfo={deliveryInfo}
@@ -789,7 +824,7 @@ export function SendStep({ state, dispatch, onBack }: SendStepProps) {
               onSend={(status) => trackSend(official, status)}
               cwcDelivery={channelFor(official)}
               priorStatus={state.sentStatus?.[official.id]}
-              checkingDelivery={contactMethod === 'email' && state.districtResolved && deliveryUndecided(official, cwcOffices)}
+              checkingDelivery={undecidedFor(official)}
               restored={state.restoredFromDraft}
               adoptionAsk={
                 contactMethod === 'email' && isNonParticipatingSenator(official, cwcOffices)
@@ -818,7 +853,34 @@ export function SendStep({ state, dispatch, onBack }: SendStepProps) {
               }
             />
           );
-        })}
+          };
+          // Phone calls are all made by the person: no groups.
+          if (contactMethod === 'phone') return selectedReps.map(renderCard);
+          const walk = selfSendWalkthrough(sendGroups.delivered, sendGroups.self, state.sentStatus ?? {}, cardStates);
+          // One keyed list, so a card that falls back to email keeps its
+          // state when it moves under the other heading.
+          return [
+            sendGroups.delivered.length > 0 && (
+              <div key="group-delivered" className="pt-2">
+                <h4 className="text-sm font-semibold text-gray-900 dark:text-white">{t.groupDeliveredHeading}</h4>
+                <p className="text-xs text-gray-500 dark:text-gray-400">{t.groupDeliveredHelp}</p>
+              </div>
+            ),
+            ...sendGroups.delivered.map(renderCard),
+            sendGroups.self.length > 0 && (
+              <div key="group-self" className="pt-2">
+                <h4 className="text-sm font-semibold text-gray-900 dark:text-white">{t.groupSelfHeading}</h4>
+                <p className="text-xs text-gray-500 dark:text-gray-400">{t.groupSelfHelp}</p>
+                {walk && (
+                  <p className="mt-1 text-sm text-gray-700 dark:text-gray-300" role="status">
+                    {walk.next ? t.walkthrough(walk.total, walk.position, walk.next.name) : t.walkthroughDone(walk.total)}
+                  </p>
+                )}
+              </div>
+            ),
+            ...sendGroups.self.map(renderCard),
+          ];
+        })()}
       </div>
 
       {/* Phone tips (phone only) */}

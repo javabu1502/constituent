@@ -1,11 +1,9 @@
-import { callClaudeStream, callClaudeStreamFast } from '@/lib/claude-stream';
-import { INTERVIEW_SYSTEM_PROMPT } from '@/lib/interview-system-prompt';
+import { callClaudeStreamFast } from '@/lib/claude-stream';
+import { planInterviewReply } from '@/lib/interview-system-prompt';
 import { chatRequestSchema, parseBody } from '@/lib/schemas';
 import { chatLimiter, getClientIp } from '@/lib/rate-limit';
 import { verifyTurnstile } from '@/lib/turnstile';
 import { enforceDailyQuota, resolveUsageIdentity } from '@/lib/usage-quota';
-import { buildResearchContext } from '@/lib/research';
-import { detectIssueCategory, detectSpecificIssue } from '@/lib/interview-detect';
 
 export async function POST(request: Request) {
   const ip = getClientIp(request);
@@ -55,20 +53,19 @@ export async function POST(request: Request) {
     return new Response('Last message must be from user', { status: 400 });
   }
 
-  // After a few exchanges, try to enrich with real legislative data
-  let researchContext = '';
-  if (messages.length >= 3) {
-    const category = detectIssueCategory(messages);
-    if (category) {
-      const issue = detectSpecificIssue(messages);
-      researchContext = await buildResearchContext(category, issue);
-    }
-  }
-
-  const systemPrompt = INTERVIEW_SYSTEM_PROMPT + researchContext;
+  // The turn budget is counted here, not judged by the model: at most two
+  // follow-up questions after the person's first message. On the turn after
+  // that the reply is seeded with the start of the hand-off block, so it can
+  // only be the hand-off. A written budget alone was ignored in live tests.
+  //
+  // No bill research is added to the prompt. The lookup returned the same
+  // five recent bills whatever the topic, and the guide presented them as
+  // related (live test, 2026-12-02). The guide now mentions no bill the
+  // person did not bring up.
+  const { systemPrompt, prefill } = planInterviewReply(messages);
 
   try {
-    const stream = callClaudeStreamFast(systemPrompt, messages, 800);
+    const stream = callClaudeStreamFast(systemPrompt, messages, 600, prefill);
 
     return new Response(stream, {
       headers: {

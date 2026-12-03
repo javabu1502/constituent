@@ -47,7 +47,7 @@ describe('POST /api/stories/compose', () => {
   });
 
   it('returns a clean draft with the model notes only', async () => {
-    const clean = `${words(160, 'care')} I pay 1200 and I want help with the cost. The Children's Cabinet listened.`;
+    const clean = `${words(80, 'care')} I pay 1200 and I want help with the cost. The Children's Cabinet listened.`;
     mockCallClaude.mockResolvedValue(draftOf(clean, ['I left out the line about the bus.']));
     const { POST } = await import('../stories/compose/route');
     const res = await POST(req({ campaignSlug: 'cc', messages: [{ role: 'user', content: teller }] }));

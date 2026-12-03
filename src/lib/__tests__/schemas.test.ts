@@ -104,11 +104,21 @@ describe('chatRequestSchema', () => {
     expect(result.success).toBe(false);
   });
 
-  it('rejects content exceeding 2000 chars', () => {
-    const result = chatRequestSchema.safeParse({
-      messages: [{ role: 'user', content: 'x'.repeat(2001) }],
+  it('accepts a long dictated message up to 4000 chars', () => {
+    for (const n of [2001, 2224, 4000]) {
+      const result = chatRequestSchema.safeParse({
+        messages: [{ role: 'user', content: 'x'.repeat(n) }],
+      });
+      expect(result.success).toBe(true);
+    }
+  });
+
+  it('rejects content exceeding 4000 chars with a plain sentence', () => {
+    const result = parseBody(chatRequestSchema, {
+      messages: [{ role: 'user', content: 'x'.repeat(4001) }],
     });
     expect(result.success).toBe(false);
+    if (!result.success) expect(result.error).toMatch(/under 4,000 characters/);
   });
 });
 

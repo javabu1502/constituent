@@ -8,7 +8,7 @@ import { enforceDailyQuota, resolveUsageIdentity } from '@/lib/usage-quota';
 import { verifyTurnstile } from '@/lib/turnstile';
 import { draftProblemDetails, draftWordBudget, draftWordFloor, tellerNotes, type DraftProblem } from '@/lib/story-draft-check';
 import { detectLanguage } from '@/lib/language';
-import { isRatherNotSay } from '@/lib/copy/storyteller';
+import { isRatherNotSay, STORY_MIN_TELLER_WORDS } from '@/lib/copy/storyteller';
 
 // Two drafting passes plus parsing can run past the default function limit.
 export const maxDuration = 60;
@@ -24,11 +24,13 @@ const COPY = {
     needMore: 'Could not compose a story yet. Try sharing a little more first.',
     editFailed: 'Could not make that edit. Try rewording the request.',
     failed: 'Something went wrong composing your story. Please try again.',
+    offTopic: 'There is no story about this campaign’s topic in what you wrote yet. Add a little about your own experience with it and try again.',
   },
   es: {
     needMore: 'Todavía no pudimos redactar una historia. Comparta un poco más primero.',
     editFailed: 'No pudimos hacer ese cambio. Intente expresar la solicitud de otra forma.',
     failed: 'Algo salió mal al redactar su historia. Inténtelo de nuevo.',
+    offTopic: 'Todavía no hay una historia sobre el tema de esta campaña en lo que escribió. Agregue un poco sobre su propia experiencia con el tema e inténtelo de nuevo.',
   },
 } as const;
 
@@ -104,8 +106,10 @@ export async function POST(request: Request) {
   }
   const copy = COPY[language];
 
-  // Matches the client's lowest hand-off path (guide said ready + 30 words).
-  if (!isRevision && tellerWords < 30) {
+  // Matches the client's lowest hand-off path (guide said ready + 15 words).
+  // It was 30 here and on the button while the guide could hand off at 21,
+  // which told the storyteller to press a button that stayed disabled.
+  if (!isRevision && tellerWords < STORY_MIN_TELLER_WORDS) {
     return NextResponse.json({ error: copy.needMore }, { status: 422 });
   }
   const maxWords = Math.max(draftWordBudget(tellerWords), draftWordFloor(tellerWords) + 60);
@@ -118,13 +122,20 @@ export async function POST(request: Request) {
       ? `INTERVIEW TRANSCRIPT (source of truth for facts):\n${transcript}\n\nCURRENT TITLE: ${currentTitle?.trim() || '(none)'}\n\nCURRENT DRAFT:\n${currentBody!.trim()}\n\nSTORYTELLER'S EDIT REQUEST: ${revisionNote!.trim()}`
       : transcript;
     const systemBase = isRevision ? STORY_REVISE_PROMPT : STORY_COMPOSE_PROMPT;
-    const lengthNote = isRevision ? '' : `\n\nThe storyteller wrote ${tellerWords} words. Write at least ${minWords} words and no more than ${maxWords}. Develop what they said; do not restate it.`;
+    const lengthNote = isRevision ? '' : `\n\nThe storyteller wrote ${tellerWords} words. Write at least ${minWords} words and no more than ${maxWords}. Use what they said and add nothing to reach a length.`;
     let json: { title?: string; body?: string; notes?: unknown } | null = null;
     let correction = '';
     let remaining: DraftProblem[] = [];
     for (let attempt = 0; attempt < 2; attempt++) {
       const text = await callClaude(`${systemBase}${lengthNote}${correction ? `\n\n${correction}` : ''}`, userContent, 1600);
       json = extractJSON(text) as { title?: string; body?: string; notes?: unknown } | null;
+      // An empty body is the composer saying the storyteller wrote nothing
+      // about the campaign's topic. That is an answer, not a failure: an
+      // off-topic rant used to come back as a memo titled "No usable story
+      // collected".
+      if (!isRevision && json && typeof json.body === 'string' && json.body.trim().length === 0) {
+        return NextResponse.json({ error: copy.offTopic }, { status: 422 });
+      }
       if (!json || typeof json.body !== 'string' || json.body.trim().length < 20) break;
       const problems = draftProblemDetails(json.body, tellerText, isRevision ? null : maxWords, isRevision ? null : minWords, { allow });
       remaining = problems;
@@ -146,6 +157,8 @@ export async function POST(request: Request) {
     }
     const modelNotes = Array.isArray(json.notes)
       ? (json.notes as unknown[]).filter((n): n is string => typeof n === 'string' && n.trim().length > 0).map((n) => deDash(n.trim()).slice(0, 240))
+          // A note is about their story. One that talks about our rules is dropped.
+          .filter((n) => !/\b(guidelines?|instructions?|system prompt|the prompt|not allowed|rules? (?:say|flag|require)|pautas|instrucciones)\b/i.test(n))
       : [];
     const notes = [...tellerNotes(remaining, language), ...modelNotes].slice(0, 8);
     return NextResponse.json({

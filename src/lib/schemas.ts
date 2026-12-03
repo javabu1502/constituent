@@ -46,7 +46,9 @@ export const chatRequestSchema = z.object({
     .array(
       z.object({
         role: z.enum(['user', 'assistant']),
-        content: z.string().min(1).max(2000),
+        // 4000, the same as the campaign and story chats. At 2000 a dictated
+        // first message was rejected and the person saw the raw validation text.
+        content: z.string().min(1).max(4000, 'That message is too long. Please keep it under 4,000 characters.'),
       })
     )
     .min(1)

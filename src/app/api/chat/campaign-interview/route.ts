@@ -1,5 +1,5 @@
-import { callClaudeStreamFast } from '@/lib/claude-stream';
-import { buildCampaignInterviewPrompt } from '@/lib/campaign-interview-prompt';
+import { callClaudeStreamFast, fixedTextStream } from '@/lib/claude-stream';
+import { buildCampaignInterviewPrompt, campaignGuideServerReply } from '@/lib/campaign-interview-prompt';
 import { campaignChatSchema, parseBody } from '@/lib/schemas';
 import { chatLimiter, getClientIp } from '@/lib/rate-limit';
 import { verifyTurnstile } from '@/lib/turnstile';
@@ -77,22 +77,23 @@ export async function POST(request: Request) {
     return new Response('Campaign not found', { status: 404 });
   }
 
-  // The turn budget is counted here, not judged by the model. The written
-  // intent was always two or three exchanges, but nothing enforced it, so a
-  // guide that found a hardship could spend every turn on it and never ask
-  // what the writer wanted done.
+  // The turn budget is counted here, not judged by the model. A written
+  // budget alone was ignored in live tests (five questions asked against a
+  // budget of three), so once it is spent the reply is the fixed hand-off
+  // sentence and the model is not called.
   const userTurns = messages.filter((m) => m.role === 'user').length;
+  const headers = {
+    'Content-Type': 'text/plain; charset=utf-8',
+    'Cache-Control': 'no-cache',
+  };
+  const fixed = campaignGuideServerReply(campaign, stance ?? null, messages);
+  if (fixed) return new Response(fixedTextStream(fixed), { headers });
 
   const systemPrompt = buildCampaignInterviewPrompt(campaign, stance ?? null, userTurns);
 
   try {
-    const stream = callClaudeStreamFast(systemPrompt, messages, 500);
-    return new Response(stream, {
-      headers: {
-        'Content-Type': 'text/plain; charset=utf-8',
-        'Cache-Control': 'no-cache',
-      },
-    });
+    const stream = callClaudeStreamFast(systemPrompt, messages, 300);
+    return new Response(stream, { headers });
   } catch (err) {
     console.error('Campaign interview chat API error:', err);
     return new Response('Something went wrong', { status: 500 });

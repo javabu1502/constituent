@@ -14,6 +14,7 @@ import { buildEnvelope } from '@/lib/envelope';
 import { participateCopy, type ParticipateCopy } from '@/lib/copy/participate';
 import { MicButton } from '@/components/chat/MicButton';
 import { CAMPAIGN_GUIDE_HANDOFF } from '@/lib/campaign-interview-prompt';
+import { cleanChatText } from '@/lib/interview-handoff';
 import { detectBillReferences, CURRENT_CONGRESS } from '@/lib/bills';
 import {
   determineDeliveryMethod,
@@ -27,6 +28,7 @@ import { CWC_PREFIXES, CWC_ENABLED } from '@/lib/cwc-prefixes';
 import { useCwcActiveOffices, loadCwcActiveOffices, isCwcDeliverable, congressChannel, isNonParticipatingSenator, participatingSenateCount, cwcOfficeCodeFor, submitAdoptionSignature, CWC_SUBMITTED_STATUS, WEBFORM_SUBMITTED_STATUS, CWC_HELD_STATUS, CWC_COPY, describeCwcOutcome, deliveryUndecided, isSentStatus, cwcStateFromStatus, cwcAccepted, streetLooksUndeliverable, districtResolvedFrom, type SendOutcome, type CwcButtonState } from '@/lib/cwc-client';
 import { CwcAdoptionAsk } from '@/components/ui/CwcAdoptionAsk';
 import { readParticipateSession, writeParticipateSession, clearParticipateSession } from '@/hooks/useAutoSave';
+import { sendGroupFor, groupOfficials, selfSendWalkthrough, summarizeDone, hasStarterPlaceholder, STARTER_PLACEHOLDER_EN, STARTER_PLACEHOLDER_ES } from '@/lib/send-flow';
 
 type Step = 'stance' | 'compose' | 'form' | 'loading' | 'review' | 'done' | 'noTarget' | 'wrongState';
 type Stance = 'support' | 'oppose' | 'undecided';
@@ -97,7 +99,7 @@ function buildFallbackCore(
         : stance === 'oppose'
           ? `Le escribo para expresar mi oposición a "${headline}".`
           : `Le escribo sobre "${headline}".`;
-    return [opening, why || '[Agregue una o dos oraciones sobre por qué esto le importa y qué le gustaría que hicieran.]'].join('\n\n');
+    return [opening, why || STARTER_PLACEHOLDER_ES].join('\n\n');
   }
   const opening =
     stance === 'support'
@@ -105,7 +107,7 @@ function buildFallbackCore(
       : stance === 'oppose'
         ? `I am writing to express my opposition to "${headline}".`
         : `I am writing about "${headline}".`;
-  return [opening, why || '[Add a sentence or two about why this matters to you and what you would like them to do.]'].join('\n\n');
+  return [opening, why || STARTER_PLACEHOLDER_EN].join('\n\n');
 }
 
 /** Map a full state name (bad autofill / legacy profile values) to its code. */
@@ -156,7 +158,7 @@ function buildFallbackMessage(
   const body = [
     `Dear ${salutation} ${lastName},`,
     `I am your constituent from ${opts.city}, ${opts.stateCode}. ${opening}`,
-    opts.personalWhy.trim() || '[Add a sentence or two about why this matters to you and what you would like them to do.]',
+    opts.personalWhy.trim() || STARTER_PLACEHOLDER_EN,
     'Thank you for your time and service.',
     `Sincerely,\n${opts.senderName}\n${opts.city}, ${opts.stateCode} ${opts.zip}`,
   ].join('\n\n');
@@ -359,6 +361,9 @@ export function CampaignParticipate({
     const next = [...chatMessages, { role: 'user' as const, content: text }];
     setChatMessages(next);
     setChatStreaming(true);
+    // Did any of the guide's reply arrive? If not, a failure undoes the send
+    // and puts the typed answer back in the box.
+    let gotReply = false;
     try {
       const turnstileToken = await getToken().catch(() => '');
       const res = await fetch('/api/chat/campaign-interview', {
@@ -380,7 +385,8 @@ export function CampaignParticipate({
         const { done, value } = await reader.read();
         if (done) break;
         acc += decoder.decode(value, { stream: true });
-        const shown = acc.replace(/\s*[—–]\s*/g, ', ').replace(/\*\*/g, '');
+        const shown = cleanChatText(acc);
+        if (shown) gotReply = true;
         setChatMessages((prev) => {
           const copy = [...prev];
           copy[copy.length - 1] = { role: 'assistant', content: shown };
@@ -389,7 +395,12 @@ export function CampaignParticipate({
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : t.draftFailed);
-      setChatMessages((prev) => (prev[prev.length - 1]?.content === '' ? prev.slice(0, -1) : prev));
+      setChatMessages((prev) => {
+        let out = prev[prev.length - 1]?.role === 'assistant' && prev[prev.length - 1]?.content === '' ? prev.slice(0, -1) : prev;
+        if (!gotReply && out[out.length - 1]?.role === 'user' && out[out.length - 1]?.content === text) out = out.slice(0, -1);
+        return out;
+      });
+      if (!gotReply) setChatInput((current) => current || text);
     } finally {
       setChatStreaming(false);
     }
@@ -401,7 +412,10 @@ export function CampaignParticipate({
   const chatWords = chatAnswers.reduce((n, a) => n + a.split(/\s+/).filter(Boolean).length, 0);
   const lastGuide = [...chatMessages].reverse().find((m) => m.role === 'assistant')?.content ?? '';
   const guideHandedOff = CAMPAIGN_GUIDE_HANDOFF.test(lastGuide);
-  const canDraftFromChat = chatWords >= 40 || (guideHandedOff && chatWords >= 15);
+  // Once the guide has handed off, the button works whatever the length. The
+  // hand-off is decided by the server after at most two questions, so a floor
+  // here left a terse person told to press a button that stayed disabled.
+  const canDraftFromChat = chatWords >= 40 || (guideHandedOff && chatWords >= 1);
   const draftFromChat = () => {
     const why = chatAnswers.join('\n\n').slice(0, 4000);
     setPersonalWhy(why);
@@ -504,6 +518,12 @@ export function CampaignParticipate({
   // email_opened...). Survives Back/Next and, through sessionStorage, a
   // refresh, so a button never re-arms after a send.
   const [sentStatus, setSentStatus] = useState<Record<string, string>>({});
+  // Each card's own state after a send click. A failed hand-off moves the
+  // card to the self-send group; blocked and cooldown end it with no action.
+  const [cardStates, setCardStates] = useState<Record<string, CwcButtonState>>({});
+  const reportCardState = useCallback((id: string, cardState: CwcButtonState) => {
+    setCardStates((m) => (m[id] === cardState ? m : { ...m, [id]: cardState }));
+  }, []);
   // Reader-poll aggregates, fetched fresh after this participant is counted.
   const [pollResults, setPollResults] = useState<{ support: number; oppose: number; undecided: number } | null>(null);
 
@@ -1019,6 +1039,19 @@ export function CampaignParticipate({
     return outcome;
   };
 
+  // The officials that have a card on the review step, and how they split by
+  // who presses send.
+  const reviewable = officials.filter((o) => messages[o.name] && deliveryInfoMap.get(o.id));
+  const undecidedFor = (official: Official) => cwcFields && districtResolved && deliveryUndecided(official, cwcOffices);
+  const sendGroups = groupOfficials(reviewable, (o) =>
+    sendGroupFor({ channel: channelFor(o), undecided: undecidedFor(o), cardState: cardStates[o.id] }));
+
+  // From a done-screen row back to its card on the review step.
+  const goBackToCard = (officialId: string) => {
+    setStep('review');
+    setTimeout(() => document.getElementById(`send-card-${officialId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60);
+  };
+
   // Complete participation
   const handleDone = async () => {
     // Engagements are normally already recorded per send click; this covers
@@ -1032,7 +1065,9 @@ export function CampaignParticipate({
     if (!actionIdRef.current && sentCount > 0) {
       await recordEngagement(sentCount);
     }
-    clearParticipateSession(campaign.slug);
+    // The session is what lets a refresh or a trip back to review keep its
+    // sent markers. Clear it only when nothing is left to send.
+    if (summarizeDone(reviewable, sentStatus, t).allActed) clearParticipateSession(campaign.slug);
     setStep('done');
 
     if (!isOfficial) return;
@@ -1610,10 +1645,14 @@ export function CampaignParticipate({
         <TurnstileWidget />
         <div className="text-center mb-2">
           <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
-            {t.messagesReady(officials.length)}
+            {t.messagesReady(reviewable.length || officials.length)}
           </h3>
           <p className="text-sm text-gray-500 dark:text-gray-400">
-            {t.sendEachBelow}
+            {sendGroups.delivered.length > 0 && sendGroups.self.length > 0
+              ? t.reviewMix(sendGroups.delivered.length, sendGroups.self.length)
+              : sendGroups.delivered.length > 0
+                ? t.reviewAllDelivered
+                : t.sendEachBelow}
           </p>
         </div>
 
@@ -1656,7 +1695,8 @@ export function CampaignParticipate({
           </div>
         )}
 
-        {officials.map((official) => {
+        {(() => {
+          const renderCard = (official: Official) => {
           const msg = messages[official.name];
           const deliveryInfo = deliveryInfoMap.get(official.id);
           if (!msg || !deliveryInfo) return null;
@@ -1668,6 +1708,7 @@ export function CampaignParticipate({
           return (
             <OfficialSendCard
               key={official.id}
+              onCardState={(cardState) => reportCardState(official.id, cardState)}
               ui={t}
               official={official}
               message={msg}
@@ -1678,7 +1719,7 @@ export function CampaignParticipate({
               startOpen={usedFallback}
               cwcDelivery={channelFor(official)}
               priorStatus={sentStatus[official.id]}
-              checkingDelivery={cwcFields && districtResolved && deliveryUndecided(official, cwcOffices)}
+              checkingDelivery={undecidedFor(official)}
               extra={x}
               adoptionAsk={
                 isNonParticipatingSenator(official, cwcOffices) && email.trim()
@@ -1710,7 +1751,32 @@ export function CampaignParticipate({
               }
             />
           );
-        })}
+          };
+          const walk = selfSendWalkthrough(sendGroups.delivered, sendGroups.self, sentStatus, cardStates);
+          // One keyed list, so a card that falls back to email keeps its
+          // state when it moves under the other heading.
+          return [
+            sendGroups.delivered.length > 0 && (
+              <div key="group-delivered" className="pt-2">
+                <h4 className="text-sm font-semibold text-gray-900 dark:text-white">{t.groupDeliveredHeading}</h4>
+                <p className="text-xs text-gray-500 dark:text-gray-400">{t.groupDeliveredHelp}</p>
+              </div>
+            ),
+            ...sendGroups.delivered.map(renderCard),
+            sendGroups.self.length > 0 && (
+              <div key="group-self" className="pt-2">
+                <h4 className="text-sm font-semibold text-gray-900 dark:text-white">{t.groupSelfHeading}</h4>
+                <p className="text-xs text-gray-500 dark:text-gray-400">{t.groupSelfHelp}</p>
+                {walk && (
+                  <p className="mt-1 text-sm text-gray-700 dark:text-gray-300" role="status">
+                    {walk.next ? t.walkthrough(walk.total, walk.position, walk.next.name) : t.walkthroughDone(walk.total)}
+                  </p>
+                )}
+              </div>
+            ),
+            ...sendGroups.self.map(renderCard),
+          ];
+        })()}
 
         <Button onClick={handleDone} className="w-full" size="lg">
           {t.done}
@@ -1719,23 +1785,45 @@ export function CampaignParticipate({
     );
   }
 
-  // Step 4: Done
+  // Step 4: Done. One line per official, saying what actually happened.
+  const done = summarizeDone(reviewable, sentStatus, t);
   return (
     <div className="text-center py-8">
-      <div className="w-20 h-20 bg-green-100 dark:bg-green-900 rounded-full flex items-center justify-center mx-auto mb-6">
-        <svg className="w-10 h-10 text-green-600 dark:text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-        </svg>
-      </div>
-      <h3 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">{sentCount > 0 || actionIdRef.current ? t.sent : t.nothingSentYet}</h3>
-      <p className="text-gray-600 dark:text-gray-300 mb-6">
-        {sentCount > 0 || actionIdRef.current
-          ? t.inTheCount
-          : t.sendWhenReady}
-      </p>
+      {done.anyActed && (
+        <div className="w-20 h-20 bg-green-100 dark:bg-green-900 rounded-full flex items-center justify-center mx-auto mb-6">
+          <svg className="w-10 h-10 text-green-600 dark:text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+          </svg>
+        </div>
+      )}
+      <h3 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">
+        {done.anyDeliveredByUs ? t.sent : done.anyActed ? t.finishInEmail : t.nothingSentYet}
+      </h3>
+      {!done.anyActed && (
+        <p className="text-gray-600 dark:text-gray-300 mb-4">{t.sendWhenReady}</p>
+      )}
+      <ul className="mb-6 space-y-1.5 text-left">
+        {done.lines.map((line) => (
+          <li key={line.id} className="text-sm text-gray-700 dark:text-gray-300">
+            {line.text}
+            {line.canGoBack && (
+              <>
+                {' '}
+                <button
+                  type="button"
+                  onClick={() => goBackToCard(line.id)}
+                  className="text-purple-600 dark:text-purple-400 hover:underline font-medium"
+                >
+                  {t.doneGoBack}
+                </button>
+              </>
+            )}
+          </li>
+        ))}
+      </ul>
 
       {/* Reader-poll results: revealed only AFTER this reader picked and acted */}
-      {stance && pollResults && (() => {
+      {done.anyActed && stance && pollResults && (() => {
         const total = pollResults.support + pollResults.oppose + pollResults.undecided;
         const rows: Array<{ key: Stance; label: string; count: number }> = [
           { key: 'support', label: t.stanceSupport, count: pollResults.support },
@@ -1789,10 +1877,11 @@ export function CampaignParticipate({
         );
       })()}
 
-      <SupportNudge />
+      {done.anyActed && <SupportNudge />}
 
-      {/* Share section: opt-in; shares your position, never your name */}
-      <div className="mb-6 text-left">
+      {/* Share section: opt-in; shares your position, never your name.
+          Not offered until something was sent: the share text says so. */}
+      {done.anyActed && <div className="mb-6 text-left">
         <SocialShare
           url={
             stance
@@ -1810,14 +1899,7 @@ export function CampaignParticipate({
           prompt="Share where you stand. Only your position is shared."
           appendUtmSource
         />
-      </div>
-
-      <Link
-        href="/campaign/create"
-        className="text-sm text-purple-600 dark:text-purple-400 hover:text-purple-700 dark:hover:text-purple-300 font-medium"
-      >
-        Start your own campaign
-      </Link>
+      </div>}
     </div>
   );
 }
@@ -1843,10 +1925,14 @@ function OfficialSendCard({
   priorStatus,
   checkingDelivery,
   adoptionAsk,
+  onCardState,
   ui,
   extra,
 }: {
   official: Official;
+  /** Told the card's state after each send click, so the review step can
+   *  group the card by the channel it ends up using. */
+  onCardState?: (state: CwcButtonState) => void;
   /** Copy in the campaign's language. */
   ui: ParticipateCopy;
   /** Copy this component needs that the shared participate copy lacks.
@@ -1887,6 +1973,10 @@ function OfficialSendCard({
   const restored = cwcStateFromStatus(priorStatus);
   const [cwcState, setCwcState] = useState<CwcButtonState>(restored);
   const [cwcNote, setCwcNote] = useState<string>(noteFor(restored, copy.idle));
+  useEffect(() => {
+    onCardState?.(cwcState);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cwcState]);
   // The email path has no server round trip, so a prior email status is all
   // we know: offer a deliberate second send rather than the primary button.
   const openedByEmailBefore = isSentStatus(priorStatus) && restored === 'idle';
@@ -1896,6 +1986,8 @@ function OfficialSendCard({
   // refused, or a duplicate inside the cooldown, should not be mailed instead.
   const showCwc = cwcDelivery && cwcState !== 'failed';
   const cwcDone = cwcState === 'sent' || cwcState === 'held';
+  // A starter draft still carrying its bracketed prompt is not a message yet.
+  const placeholderBlocked = !cwcDone && hasStarterPlaceholder(message.body);
   // Starter drafts open ready to write; AI drafts start collapsed. Track
   // open state ourselves so re-renders from typing don't fight the toggle.
   const [editOpen, setEditOpen] = useState(startOpen);
@@ -1912,7 +2004,7 @@ function OfficialSendCard({
   };
 
   return (
-    <div className="p-4 rounded-xl border border-rule dark:border-gray-700">
+    <div id={`send-card-${official.id}`} className="p-4 rounded-xl border border-rule dark:border-gray-700">
       {/* Official info */}
       <div className="mb-3">
         <div className="flex items-center gap-2 mb-0.5">
@@ -1949,6 +2041,17 @@ function OfficialSendCard({
             </button>
             <p className="text-xs text-gray-500 dark:text-gray-400" role="status">{extra.checkingHelp}</p>
           </>
+        ) : placeholderBlocked ? (
+          <>
+            <button
+              type="button"
+              disabled
+              className="flex items-center justify-center gap-2 w-full py-2.5 rounded-lg text-sm font-medium bg-gray-200 dark:bg-gray-700 text-gray-500 dark:text-gray-400 cursor-not-allowed"
+            >
+              {showCwc ? ui.deliverSend : ui.sendEmail}
+            </button>
+            <p className="text-xs text-gray-600 dark:text-gray-400" role="status">{ui.placeholderBlock}</p>
+          </>
         ) : showCwc ? (
           // Office participates in Communicating With Congress: one action,
           // delivered by us. No email app, no copy: sending it twice breaks
@@ -1978,7 +2081,7 @@ function OfficialSendCard({
                   ? extra.heldButton
                   : cwcState === 'sending'
                     ? ui.sending
-                    : ui.sendToCongress}
+                    : ui.deliverSend}
             </button>
             <p className="text-xs text-gray-500 dark:text-gray-400" role={cwcState === 'idle' ? undefined : 'status'}>{cwcNote}</p>
           </>
