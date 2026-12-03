@@ -68,7 +68,7 @@ export const NO_COMPOUND =
 export const NO_ABSTRACT =
   'Your last reply was abstract. Ask for something concrete they could know: what they saw, what someone told them, how often, how long, what it costs, what is different now.';
 
-const ABSTRACT = /\b(what does (this|it|that) mean to you|why does (this|it) matter|matters? to you personally|how (does|do) you feel)\b/i;
+const ABSTRACT = /\b(what does (this|it|that) mean to you|why does (this|it) matter|matters? to you personally|make(s)? a difference|would (this|it|the bill) (help|benefit)|how (does|do) you feel)\b/i;
 
 /** True when the question repeats an earlier one: same piece and target, or a near-repeat in wording. */
 export function repeatsEarlierQuestion(question: string, earlier: string[], subject: string): boolean {

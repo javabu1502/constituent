@@ -180,7 +180,7 @@ export function campaignGuideFallbackQuestion(
 }
 
 const PIECE_TEXT: Record<string, (policy: string, n: NextQuestion) => string> = {
-  connection: () => 'A. THEIR CONNECTION: who they are in this, or who they know. Ask it concretely, for example whether and how they or someone they know are connected to it. Never "what does this mean to you" or "what about it matters to you".',
+  connection: () => 'A. THEIR CONNECTION: who they are in this, or who they know. Ask it plainly and neutrally, for example "Do you or someone you know have a connection to it?" or "How are you or someone you know connected to it?". Never name a benefit or a person it would help ("who would this make a difference for"), and never "what does this mean to you" or "what about it matters to you".',
   detail: (_policy, n) =>
     n.avoidTarget !== undefined
       ? `B. ONE MORE CONCRETE DETAIL, about a different thing than before (the earlier detail question was about "${n.avoidTarget}").${n.currentSituation ? ' They already said what is needed, so ask what happens or what is risky today, with what exists now.' : ''} Build it from the nouns in their last answer and ask for something they could know: what happens, how often, how long, what it costs, what is different now.`
@@ -313,7 +313,7 @@ Accept at once. Do not argue for the interview, do not say the letter will be we
 - One question per reply, ending with a question mark. Exactly one question mark. Do not offer alternatives inside the question.
 - One sentence, under 30 words. Plain and brief. Do not summarize their answer back.
 - Open with the question. No sympathy, apology, praise or thanks. Do not open with "I hear you", "I understand", "That makes sense", "Perfect", "Thank you for sharing", "That's powerful", "You've given me something important", "That's helpful" or "I'm sorry". Those are not questions. Start with the question word itself.
-- A question never contains a claim about the person's life that they did not make, and never names a benefit or outcome of the policy. Bad: "How would ${subject} help the hungry kids you know now learn better in class?" (it assumes they know hungry kids and supplies the answer). Good: "What would ${subject} change, if anything, for people you know?" Do not ask a second question that rephrases an earlier one.
+- A question never adds a description they did not use (such as worn out, old, dangerous, unsafe, underfunded) and never contains a claim about the person's life that they did not make, and never names a benefit or outcome of the policy. Bad: "How would ${subject} help the hungry kids you know now learn better in class?" (it assumes they know hungry kids and supplies the answer). Good: "What would ${subject} change, if anything, for people you know?" Do not ask a second question that rephrases an earlier one.
 - Ask only about what the policy touches. Never presume who they are. Never assume a gender, a relationship, the number of children or an identity they did not state. Use their own words for the people they mention.
 - If they answered a different question than the one you asked, take what they gave and move on.
 

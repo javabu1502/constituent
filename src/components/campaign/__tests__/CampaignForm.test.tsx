@@ -46,7 +46,7 @@ describe('CampaignForm, a new campaign', () => {
 
   it('puts the extra email address block after the officials choice, with the new label', async () => {
     const html = await render('type=advocacy');
-    const extra = html.indexOf('Add a committee inbox or another email address');
+    const extra = html.indexOf('Send letters to a committee inbox or another address');
     expect(extra).toBeGreaterThan(html.indexOf('Target Representatives'));
     expect(html).toContain('+ Add an email address');
     expect(html).toContain('Send letters to a committee inbox or another address');
