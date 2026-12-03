@@ -16,7 +16,7 @@ vi.mock('@/lib/supabase', () => ({
   createAdminClient: () => ({
     from: (t: string) => {
       const q = query(t) as Record<string, unknown>;
-      q.delete = () => ({ eq: async () => ({ error: deleteError }) });
+      q.delete = () => ({ or: async () => ({ error: deleteError }) });
       return q;
     },
   }),

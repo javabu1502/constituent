@@ -335,7 +335,8 @@ export async function PATCH(
 
 /**
  * DELETE /api/campaigns/[slug]
- * Delete campaign. Only the creator can delete.
+ * Delete a campaign and its actions (an action alone when it is one). Anyone
+ * acting for the organization may delete; letters are kept, detached.
  */
 export async function DELETE(
   request: NextRequest,
@@ -367,10 +368,16 @@ export async function DELETE(
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   }
 
+  // One DELETE statement removes the campaign and every action under it, so
+  // Postgres does it all or none of it: a failure cannot leave a campaign with
+  // some of its actions gone. Everything that cascades from a campaign goes
+  // with each row. `messages.campaign_id` is SET NULL, so letters are kept,
+  // detached. For an action the second condition matches nothing, so only that
+  // action goes.
   const { error } = await admin
     .from('campaigns')
     .delete()
-    .eq('id', campaign.id);
+    .or(`id.eq.${campaign.id},parent_campaign_id.eq.${campaign.id}`);
 
   if (error) {
     return NextResponse.json({ error: 'Failed to delete campaign' }, { status: 500 });
