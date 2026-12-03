@@ -106,14 +106,9 @@
   "campaign-01-owner-ab1": {
     "rules": [
       "H1",
-      "H5",
-      "H7",
-      "Q2",
-      "Q5",
-      "Q6",
-      "Q8"
+      "Q5"
     ],
-    "reason": "H1: a model call decides or words what code should send (needs/ask check, hand-off block, retries past 2 calls); H5: hand-off or closing is sent, or the button opens, before the required pieces and floors; H7: the draft button disagrees with the hand-off rule; Q2: repeats an earlier question or asks the wrong piece; Q5: the question does not build on the last answer; Q6: a banned shape (or an abstract canned question) reaches the person; Q8: the policy is named by its official title, BDR or \"this issue\""
+    "reason": "H1: a model call decides or words what code should send (needs/ask check, hand-off block, retries past 2 calls); Q5: the question does not build on the last answer"
   },
   "campaign-02-owner-hungry-child": {
     "rules": [
@@ -125,24 +120,32 @@
   },
   "campaign-03-one-word-answers": {
     "rules": [
-      "H4",
       "H5",
       "Q14",
-      "Q6"
+      "Q2"
     ],
-    "reason": "H4: the question ceiling is not applied as the bar sets it; H5: hand-off or closing is sent, or the button opens, before the required pieces and floors; Q14: a short answer does not get a few-words question; Q6: a banned shape (or an abstract canned question) reaches the person"
+    "reason": "H5: hand-off or closing is sent, or the button opens, before the required pieces and floors; Q14: a short answer does not get a few-words question; Q2: repeats an earlier question or asks the wrong piece"
   },
-  "campaign-04-decline-connection": {
+  "campaign-05-decline-detail-then-change": {
     "rules": [
+      "Q2",
       "Q4"
     ],
-    "reason": "Q4: a decline is mis-read, commented on, or the declined piece is asked again"
+    "reason": "Q2: repeats an earlier question or asks the wrong piece; Q4: a decline is mis-read, commented on, or the declined piece is asked again"
+  },
+  "campaign-07-just-write-it-mid": {
+    "rules": [
+      "Q2"
+    ],
+    "reason": "Q2: repeats an earlier question or asks the wrong piece"
   },
   "campaign-08-volunteers-everything": {
     "rules": [
-      "H1"
+      "H1",
+      "H5",
+      "Q3"
     ],
-    "reason": "H1: a model call decides or words what code should send (needs/ask check, hand-off block, retries past 2 calls)"
+    "reason": "H1: a model call decides or words what code should send (needs/ask check, hand-off block, retries past 2 calls); H5: hand-off or closing is sent, or the button opens, before the required pieces and floors; Q3: asks for a fact the person already stated"
   },
   "campaign-09-spanish": {
     "rules": [
@@ -154,27 +157,17 @@
   "campaign-10-open-weighin": {
     "rules": [
       "H1",
-      "H2",
       "Q10",
-      "Q8"
+      "Q2"
     ],
-    "reason": "H1: a model call decides or words what code should send (needs/ask check, hand-off block, retries past 2 calls); H2: just-write-it is not answered by the fixed question or hand-off from code; Q10: the question names a benefit or gives an example; Q8: the policy is named by its official title, BDR or \"this issue\""
-  },
-  "campaign-11-no-bill": {
-    "rules": [
-      "Q5",
-      "Q8"
-    ],
-    "reason": "Q5: the question does not build on the last answer; Q8: the policy is named by its official title, BDR or \"this issue\""
+    "reason": "H1: a model call decides or words what code should send (needs/ask check, hand-off block, retries past 2 calls); Q10: the question names a benefit or gives an example; Q2: repeats an earlier question or asks the wrong piece"
   },
   "campaign-12-procedural-title-no-topic": {
     "rules": [
       "H1",
-      "Q2",
-      "Q5",
-      "Q8"
+      "Q5"
     ],
-    "reason": "H1: a model call decides or words what code should send (needs/ask check, hand-off block, retries past 2 calls); Q2: repeats an earlier question or asks the wrong piece; Q5: the question does not build on the last answer; Q8: the policy is named by its official title, BDR or \"this issue\""
+    "reason": "H1: a model call decides or words what code should send (needs/ask check, hand-off block, retries past 2 calls); Q5: the question does not build on the last answer"
   },
   "campaign-13-other-issue": {
     "rules": [
@@ -191,10 +184,11 @@
   },
   "campaign-15-org-opening-question": {
     "rules": [
+      "H6",
       "Q2",
       "Q5"
     ],
-    "reason": "Q2: repeats an earlier question or asks the wrong piece; Q5: the question does not build on the last answer"
+    "reason": "H6: a piece is volunteered from a model flag, not a deterministic detector; Q2: repeats an earlier question or asks the wrong piece; Q5: the question does not build on the last answer"
   },
   "campaign-16-model-keeps-failing": {
     "rules": [

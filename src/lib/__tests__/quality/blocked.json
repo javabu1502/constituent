@@ -1,38 +1,20 @@
 {
   "story-01-owner-child-care": {
-    "needs": "extract a pure piece-state function for the story guide (src/lib/story-interview-prompt.ts:156 StoryTurnState) and the campaign guide (src/lib/campaign-interview-prompt.ts:97 campaignGuideProgress)",
+    "needs": "extract a pure piece-state function for the story guide (src/lib/story-interview-prompt.ts:156 StoryTurnState)",
     "skipped": [
-      "state.pieces: no pure piece-state function exists for the story or campaign guide (story-guide-questions.ts askAnswered covers only the ask; the campaign guide keeps pieces in the prompt)"
+      "state.pieces: no pure piece-state function exists for the story guide (story-guide-questions.ts askAnswered covers only the ask)"
     ]
   },
   "story-08-volunteers-everything": {
-    "needs": "extract a pure piece-state function for the story guide (src/lib/story-interview-prompt.ts:156 StoryTurnState) and the campaign guide (src/lib/campaign-interview-prompt.ts:97 campaignGuideProgress)",
+    "needs": "extract a pure piece-state function for the story guide (src/lib/story-interview-prompt.ts:156 StoryTurnState)",
     "skipped": [
-      "state.pieces: no pure piece-state function exists for the story or campaign guide (story-guide-questions.ts askAnswered covers only the ask; the campaign guide keeps pieces in the prompt)"
-    ]
-  },
-  "campaign-01-owner-ab1": {
-    "needs": "extract a pure piece-state function for the story guide (src/lib/story-interview-prompt.ts:156 StoryTurnState) and the campaign guide (src/lib/campaign-interview-prompt.ts:97 campaignGuideProgress)",
-    "skipped": [
-      "state.pieces: no pure piece-state function exists for the story or campaign guide (story-guide-questions.ts askAnswered covers only the ask; the campaign guide keeps pieces in the prompt)"
-    ]
-  },
-  "campaign-08-volunteers-everything": {
-    "needs": "extract a pure piece-state function for the story guide (src/lib/story-interview-prompt.ts:156 StoryTurnState) and the campaign guide (src/lib/campaign-interview-prompt.ts:97 campaignGuideProgress)",
-    "skipped": [
-      "state.pieces: no pure piece-state function exists for the story or campaign guide (story-guide-questions.ts askAnswered covers only the ask; the campaign guide keeps pieces in the prompt)"
+      "state.pieces: no pure piece-state function exists for the story guide (story-guide-questions.ts askAnswered covers only the ask)"
     ]
   },
   "campaign-10-open-weighin": {
-    "needs": "extract a pure piece-state function for the story guide (src/lib/story-interview-prompt.ts:156 StoryTurnState) and the campaign guide (src/lib/campaign-interview-prompt.ts:97 campaignGuideProgress)",
+    "needs": "add view and officials_know pieces to campaignPieces (src/lib/campaign-guide-state.ts:92)",
     "skipped": [
-      "state.pieces: no pure piece-state function exists for the story or campaign guide (story-guide-questions.ts askAnswered covers only the ask; the campaign guide keeps pieces in the prompt)"
-    ]
-  },
-  "campaign-15-org-opening-question": {
-    "needs": "extract a pure piece-state function for the story guide (src/lib/story-interview-prompt.ts:156 StoryTurnState) and the campaign guide (src/lib/campaign-interview-prompt.ts:97 campaignGuideProgress)",
-    "skipped": [
-      "state.pieces: no pure piece-state function exists for the story or campaign guide (story-guide-questions.ts askAnswered covers only the ask; the campaign guide keeps pieces in the prompt)"
+      "state.pieces.view: the campaign guide keeps no state for it (campaignPieces has connection, detail, change, ask)"
     ]
   },
   "compose-05-off-topic": {

@@ -46,7 +46,8 @@ export const WHY: Record<string, string> = {
   S1: 'specifics omitted',
 };
 export const NEEDS: [RegExp, string][] = [
-  [/state\.pieces: no pure piece-state/, 'extract a pure piece-state function for the story guide (src/lib/story-interview-prompt.ts:156 StoryTurnState) and the campaign guide (src/lib/campaign-interview-prompt.ts:97 campaignGuideProgress)'],
+  [/state\.pieces: no pure piece-state/, 'extract a pure piece-state function for the story guide (src/lib/story-interview-prompt.ts:156 StoryTurnState)'],
+  [/state\.pieces\.\w+: the campaign guide keeps no state/, 'add view and officials_know pieces to campaignPieces (src/lib/campaign-guide-state.ts:92)'],
   [/state\.pieces\.\w+: the contact guide keeps no state/, 'add a detail piece to interviewPieces (src/lib/interview-system-prompt.ts:120)'],
   [/off_topic_422/, 'extract the empty-body branch from src/app/api/stories/compose/route.ts:119-128'],
   [/has_personal_content/, 'extract the own-words builder (src/components/campaign/CampaignParticipate.tsx:391) and the hasStory decision (src/app/api/generate-core-message/route.ts:203)'],

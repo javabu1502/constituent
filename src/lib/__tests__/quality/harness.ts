@@ -239,7 +239,10 @@ export async function runGuideCase(c: GuideCase): Promise<CaseResult> {
     // ---- piece
     const pieceOf = out.kind === 'question' ? classifyPiece(c.guide, reply) : null;
     if (pieceOf) {
-      const bad = (what: string) => fail(c.rules.includes('Q4') && e.declined_piece ? 'Q4' : c.rules.find((r) => ['Q2', 'Q4', 'Q5', 'Q11', 'H2', 'H5'].includes(r)) ?? c.rules[0], 'piece', `${where}: ${what}`);
+      // The campaign greeting is itself the connection question, so asking it again is a repeat.
+      const askedBefore = new Set([...earlierQs.map((q) => classifyPiece(c.guide, q)), ...(c.guide === 'campaign' ? ['connection'] : [])]);
+      const repeatedPiece = pieceOf !== 'detail' && askedBefore.has(pieceOf);
+      const bad = (what: string) => fail(e.declined_piece && c.rules.includes('Q4') ? 'Q4' : repeatedPiece ? 'Q2' : c.rules.find((r) => ['Q2', 'Q4', 'Q5', 'Q11', 'H2', 'H5'].includes(r)) ?? c.rules[0], 'piece', `${where}: ${what}`);
       if (e.piece && pieceOf !== e.piece) bad(`expected piece ${e.piece}, reply is ${pieceOf}`);
       if (e.piece_any_of && !e.piece_any_of.includes(pieceOf)) bad(`expected piece in ${e.piece_any_of.join('|')}, reply is ${pieceOf}`);
       if (e.piece_not && pieceOf === e.piece_not) bad(`reply asks ${pieceOf}, which it may not`);
@@ -293,7 +296,13 @@ export async function runGuideCase(c: GuideCase): Promise<CaseResult> {
             if (got === null) skip(`state.pieces.${k}: the contact guide keeps no state for it (interviewPieces has ask and personal only)`);
             else if (got !== want) fail('H6', 'state.pieces', `${where}: piece ${k} is ${got}, expected ${want}`);
           }
-        } else skip('state.pieces: no pure piece-state function exists for the story or campaign guide (story-guide-questions.ts askAnswered covers only the ask; the campaign guide keeps pieces in the prompt)');
+        } else if (c.guide === 'campaign' && out.campaignPieces) {
+          for (const [k, want] of Object.entries(s.pieces)) {
+            const got = k === 'connection' || k === 'change' || k === 'ask' ? out.campaignPieces[k] : null;
+            if (got === null) skip(`state.pieces.${k}: the campaign guide keeps no state for it (campaignPieces has connection, detail, change, ask)`);
+            else if (got !== want) fail('H6', 'state.pieces', `${where}: piece ${k} is ${got}, expected ${want}`);
+          }
+        } else skip('state.pieces: no pure piece-state function exists for the story guide (story-guide-questions.ts askAnswered covers only the ask)');
       }
     }
 

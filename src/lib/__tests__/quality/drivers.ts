@@ -7,7 +7,7 @@
  *            lookup around it. Called directly.
  *
  *   campaign MIRROR of src/app/api/chat/campaign-interview/route.ts lines
- *            75-135. The route's decision glue is inline; every piece it calls
+ *            97-150. The route's decision glue is inline; every piece it calls
  *            is imported from product code. Needs extraction into one exported
  *            function (suggested: `campaignGuideTurn(campaign, stance, messages, deps)`).
  *
@@ -29,11 +29,13 @@ import {
   buildCampaignInterviewBlocks,
   campaignGuideFixedHandoff,
   campaignGuideMayHandOff,
-  campaignGuideNeedsDecision,
+  campaignGuideDecision,
   campaignGuideProgress,
   campaignGuideServerReply,
 } from '@/lib/campaign-interview-prompt';
 import { guardedGuideReply } from '@/lib/campaign-guide-reply';
+import { campaignPieces, canDraftFromGuide, type CampaignPieces } from '@/lib/campaign-guide-state';
+import { guideSubject, openingQuestion, titleGuards } from '@/lib/opening-question';
 import { guardedContactQuestion, templatedQuestion } from '@/lib/contact-guide-reply';
 import { SAY_LINES, questionIntent as productIntent, hasRequest, type QuestionIntent } from '@/lib/guide-questions';
 import { looksSpanish } from '@/lib/interview-handoff';
@@ -64,6 +66,8 @@ export interface TurnOutput {
   calls: ModelCall[];
   /** The contact guide's piece states for the transcript, when it computed them. */
   contactPieces?: InterviewPieces;
+  /** The campaign guide's piece states for the transcript. */
+  campaignPieces?: CampaignPieces;
 }
 
 export interface CampaignDef {
@@ -93,8 +97,7 @@ export function greetingFor(guide: 'story' | 'campaign' | 'contact' | 'follow_up
     const t = storytellerCopy(c.language);
     return `${t.greetingLead}\n\n${t.toStart} ${c.story_prompt ?? ''}`;
   }
-  if (c.opening_question) return c.opening_question;
-  return participateCopy(c.language).guideGreeting(c.topic ?? null);
+  return participateCopy(c.language).guideGreeting(c.topic ?? null, { openingQuestion: c.opening_question ?? null, billRef: c.bill_ref ?? null });
 }
 
 // ------------------------------------------------------------------ story
@@ -123,33 +126,38 @@ export async function campaignTurn(c: CampaignDef, stance: 'support' | 'oppose' 
     bill_ref: c.bill_ref ?? null,
     bill_title: c.bill_title ?? null,
     stage_goal: null,
+    campaign_type: c.campaign_type,
+    story_prompt: c.opening_question ?? null,
   };
-  const out = (reply: string, kind: TurnKind): TurnOutput => ({ reply, kind, calls: model.calls });
+  const out = (reply: string, kind: TurnKind, needs: Parameters<typeof campaignPieces>[1] = null): TurnOutput => ({ reply, kind, calls: model.calls, campaignPieces: campaignPieces(messages, needs) });
   const fixed = campaignGuideServerReply(campaign, stance, messages);
   if (fixed) return out(fixed, HANDOFF_RE.test(fixed) ? 'handoff' : 'statement');
 
-  // route.ts: const subject = topic || campaign.bill_title || campaign.headline;
-  // `topic` is the cached topic phrase (null when that call failed).
+  // route.ts: `topic` is the cached topic phrase (null when that call failed);
+  // the subject is the topic, else the short bill reference, else "this".
   const topic = c.topic ?? null;
-  const subject = topic || campaign.bill_title || campaign.headline;
+  const subject = guideSubject({ topic, billRef: campaign.bill_ref }) || 'this';
   const progress = campaignGuideProgress(messages);
   const ownTurns = messages.filter((m) => m.role === 'user').map((m) => m.content);
   const ownWords = ownTurns.join(' ');
   const language: 'en' | 'es' = looksSpanish(ownWords) || (c.language === 'es' && !/\b(the|and|is|my|it|this|that)\b/i.test(ownWords)) ? 'es' : 'en';
   const needs = !progress.declined && progress.words >= 12 ? await assessGuideNeeds(subject, ownTurns, standInGuideNeeds(model)) : null;
-  const lastGuide = [...messages].reverse().find((m) => m.role === 'assistant')?.content ?? '';
-  if (campaignGuideNeedsDecision(progress, needs, lastGuide) === 'handoff') return out(campaignGuideFixedHandoff(language), 'handoff');
-  const system = buildCampaignInterviewBlocks({ ...campaign, topic }, stance, messages, needs);
+  const decision = campaignGuideDecision(campaign, stance, messages, needs);
+  if (decision.handoff) return out(campaignGuideFixedHandoff(language), 'handoff', needs);
+  const system = buildCampaignInterviewBlocks({ ...campaign, topic, opening_question: openingQuestion(campaign) }, stance, messages, needs);
   void systemText(system);
   const earlier = messages.filter((m) => m.role === 'assistant').map((m) => m.content);
   const reply = await guardedGuideReply({
-    handoffAllowed: campaignGuideMayHandOff(progress, needs),
+    handoffAllowed: campaignGuideMayHandOff(progress),
     earlier,
     subject,
     language,
+    next: decision.next,
+    ownTurns,
+    forbidden: titleGuards(campaign.bill_title),
     call: async () => model.wording('campaign-interview'),
   });
-  return out(reply, HANDOFF_RE.test(reply) ? 'handoff' : 'question');
+  return out(reply, HANDOFF_RE.test(reply) ? 'handoff' : 'question', needs);
 }
 
 // ---------------------------------------------------------------- contact
@@ -213,17 +221,11 @@ export function followUpQuestions(script: string[]): TurnOutput {
 // ------------------------------------------------ button state (can_draft)
 
 import { tellerWordCount, storyMinWords } from '@/lib/copy/storyteller';
-import { CAMPAIGN_GUIDE_HANDOFF } from '@/lib/campaign-interview-prompt';
 
 /** MIRROR of src/components/campaign/StorytellerFlow.tsx:554-557. Needs extraction. */
 export function storyCanDraft(messages: Msg[]): boolean {
   return tellerWordCount(messages) >= storyMinWords(messages);
 }
 
-/** MIRROR of src/components/campaign/CampaignParticipate.tsx:384-392. Needs extraction. */
-export function campaignCanDraft(messages: Msg[]): boolean {
-  const answers = messages.filter((m) => m.role === 'user').map((m) => m.content.trim()).filter(Boolean);
-  const words = answers.reduce((n, a) => n + a.split(/\s+/).filter(Boolean).length, 0);
-  const lastGuide = [...messages].reverse().find((m) => m.role === 'assistant')?.content ?? '';
-  return words >= 40 || (CAMPAIGN_GUIDE_HANDOFF.test(lastGuide) && words >= 1);
-}
+/** The Draft button for the campaign guide is the product's own exported rule. */
+export const campaignCanDraft = (messages: Msg[]): boolean => canDraftFromGuide(messages);
