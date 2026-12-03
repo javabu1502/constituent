@@ -6,6 +6,7 @@ import { updateCampaignSchema, parseBody } from '@/lib/schemas';
 import { profileLimiter, getClientIp } from '@/lib/rate-limit';
 import { sendAdminNotification } from '@/lib/resend';
 import { checkRedirectTarget } from '@/lib/redirect-target';
+import { revalidateCampaignViews } from '@/lib/revalidate-campaign';
 import { buildCountsIndex, fetchInitiativeSources, initiativeLinks, personKey } from '@/lib/campaign-counts';
 
 function publicCampaign(campaign: Record<string, unknown>) {
@@ -328,6 +329,7 @@ export async function PATCH(
 
   // No admin email on edits: campaigns stay live and Jared asked for less
   // inbox noise. Edits are visible in the DB if ever needed.
+  revalidateCampaignViews();
   return NextResponse.json(updated);
 }
 
@@ -374,5 +376,9 @@ export async function DELETE(
     return NextResponse.json({ error: 'Failed to delete campaign' }, { status: 500 });
   }
 
+  // The row is gone; every page that listed it must stop listing it. The
+  // client cannot do this: a route handler's revalidation is the only thing
+  // that reaches the server-side caches and the parent's hub.
+  revalidateCampaignViews();
   return NextResponse.json({ success: true });
 }
