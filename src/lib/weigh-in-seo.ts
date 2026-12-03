@@ -10,7 +10,6 @@
 import { formatBillRef, congressGovBillUrl } from '@/lib/congress-api';
 import { isBallotMeasure, outcomeStatement } from '@/lib/closed-notice';
 import { topicFor } from '@/lib/policy-topics';
-import { resolveCampaignSlug } from '@/lib/campaign-slug-redirects';
 
 export const SITE_URL = 'https://www.mydemocracy.app';
 export const SITE_NAME = 'My Democracy';
@@ -151,7 +150,7 @@ export function buildIssueDescription(row: Pick<WeighInSeoRow, 'description'> & 
 }
 
 export function canonicalIssueUrl(slug: string): string {
-  return `${SITE_URL}/campaign/${resolveCampaignSlug(slug)}`;
+  return `${SITE_URL}/campaign/${slug}`;
 }
 
 /** Closed issues stay indexable when they were decided. Any other closed campaign does not. */

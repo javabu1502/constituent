@@ -9,7 +9,7 @@ import { verifyTurnstile } from '@/lib/turnstile';
 import { draftProblemDetails, draftWordBudget, draftWordFloor, tellerNotes, type DraftProblem } from '@/lib/story-draft-check';
 import { detectLanguage } from '@/lib/language';
 import { isRatherNotSay } from '@/lib/copy/storyteller';
-import { resolveCampaignSlug } from '@/lib/campaign-slug-redirects';
+import { campaignSlugCandidates } from '@/lib/campaign-slug-redirects';
 
 // Two drafting passes plus parsing can run past the default function limit.
 export const maxDuration = 60;
@@ -96,7 +96,7 @@ export async function POST(request: Request) {
     const { data: campaign } = await admin
       .from('campaigns')
       .select('language, org_name, headline')
-      .eq('slug', resolveCampaignSlug(campaignSlug))
+      .in('slug', campaignSlugCandidates(campaignSlug))
       .single();
     if (campaign?.language === 'es' || campaign?.language === 'en') language = campaign.language;
     for (const v of [campaign?.org_name, campaign?.headline]) if (typeof v === 'string' && v.trim()) allow.push(v);

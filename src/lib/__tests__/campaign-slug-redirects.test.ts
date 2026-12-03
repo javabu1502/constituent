@@ -4,7 +4,9 @@ import path from 'path';
 import {
   CAMPAIGN_SLUG_REDIRECTS,
   SLUG_KEYED_PREFIXES,
-  campaignSlugRedirectRules,
+  assertValidSlugMap,
+  campaignSlugCandidates,
+  retiredSlugHit,
   isRetiredCampaignSlug,
   resolveCampaignSlug,
 } from '../campaign-slug-redirects';
@@ -37,74 +39,71 @@ describe('resolving a renamed slug', () => {
   });
 });
 
-describe('redirect rules for next.config', () => {
-  const rules = campaignSlugRedirectRules(MAP);
-
-  it('covers the page, the embed and the API, each with everything beneath', () => {
-    expect(rules).toHaveLength(Object.keys(MAP).length * SLUG_KEYED_PREFIXES.length);
-    expect(rules).toContainEqual({
-      source: '/campaign/demand-a-vote-on-tariffs-7p3q8w/:rest*',
-      destination: '/campaign/congressional-vote-on-tariffs-7p3q8w/:rest*',
-      permanent: true,
+describe('retiredSlugHit', () => {
+  it('finds a retired slug under each slug-keyed prefix and keeps the rest of the path', () => {
+    expect(retiredSlugHit('/campaign/no-data-centers-w7bwco', MAP)).toEqual({
+      oldSlug: 'no-data-centers-w7bwco',
+      newSlug: 'data-center-siting-w7bwco',
+      destinationPath: '/campaign/data-center-siting-w7bwco',
     });
-    expect(rules).toContainEqual({
-      source: '/embed/no-data-centers-w7bwco/:rest*',
-      destination: '/embed/data-center-siting-w7bwco/:rest*',
-      permanent: true,
-    });
-    expect(rules).toContainEqual({
-      source: '/api/campaigns/no-data-centers-w7bwco/:rest*',
-      destination: '/api/campaigns/data-center-siting-w7bwco/:rest*',
-      permanent: true,
-    });
-  });
-
-  it('is permanent everywhere, which Next answers with a 308', () => {
-    expect(rules.every((r) => r.permanent === true)).toBe(true);
-  });
-
-  it('matches the bare path and the sub-routes the way Next compiles them', async () => {
-    // The matcher Next itself uses for `source`.
-    // @ts-expect-error Next ships this compiled module without types.
-    const { pathToRegexp } = (await import('next/dist/compiled/path-to-regexp')) as {
-      pathToRegexp: (p: string) => RegExp;
-    };
-    const re = pathToRegexp('/campaign/no-data-centers-w7bwco/:rest*');
-    expect(re.test('/campaign/no-data-centers-w7bwco')).toBe(true);
-    expect(re.test('/campaign/no-data-centers-w7bwco/opengraph-image')).toBe(true);
-    expect(re.test('/campaign/no-data-centers-w7bwco/stance/support')).toBe(true);
-    expect(re.test('/campaign/no-data-centers-w7bwco-2')).toBe(false);
-    expect(re.test('/campaign/other')).toBe(false);
-  });
-
-  it('sends a chained rename straight to the final slug', () => {
-    const chained = campaignSlugRedirectRules({ a: 'b', b: 'c' });
-    expect(chained.find((r) => r.source === '/campaign/a/:rest*')?.destination).toBe('/campaign/c/:rest*');
-  });
-
-  it('refuses a loop or a value that is not a slug', () => {
-    expect(() => campaignSlugRedirectRules({ a: 'b', b: 'a' })).toThrow(/loop/);
-    expect(() => campaignSlugRedirectRules({ a: 'a' })).toThrow(/loop/);
-    expect(() => campaignSlugRedirectRules({ 'old-slug': '/campaign/new' })).toThrow(/not a pair of slugs/);
-    expect(() => campaignSlugRedirectRules({ 'Old Slug': 'new' })).toThrow(/not a pair of slugs/);
-  });
-
-  it('builds from the shipped map without throwing', () => {
-    expect(() => campaignSlugRedirectRules()).not.toThrow();
-    expect(campaignSlugRedirectRules()).toHaveLength(
-      Object.keys(CAMPAIGN_SLUG_REDIRECTS).length * SLUG_KEYED_PREFIXES.length
+    expect(retiredSlugHit('/campaign/no-data-centers-w7bwco/stance/support', MAP)?.destinationPath).toBe(
+      '/campaign/data-center-siting-w7bwco/stance/support'
     );
+    expect(retiredSlugHit('/embed/no-data-centers-w7bwco', MAP)?.destinationPath).toBe('/embed/data-center-siting-w7bwco');
+    expect(retiredSlugHit('/api/campaigns/no-data-centers-w7bwco/sign', MAP)?.destinationPath).toBe(
+      '/api/campaigns/data-center-siting-w7bwco/sign'
+    );
+  });
+
+  it('ignores other slugs, near-misses and other paths', () => {
+    expect(retiredSlugHit('/campaign/other', MAP)).toBeNull();
+    expect(retiredSlugHit('/campaign/no-data-centers-w7bwco-2', MAP)).toBeNull();
+    expect(retiredSlugHit('/org/no-data-centers-w7bwco', MAP)).toBeNull();
+    expect(retiredSlugHit('/campaign', MAP)).toBeNull();
+  });
+});
+
+describe('before and after the database rename', () => {
+  it('looks up both slugs for an old one, so it works in either state', () => {
+    expect(campaignSlugCandidates('no-data-centers-w7bwco', MAP)).toEqual([
+      'no-data-centers-w7bwco',
+      'data-center-siting-w7bwco',
+    ]);
+  });
+
+  it('looks up only the slug itself when it was never renamed', () => {
+    expect(campaignSlugCandidates('raise-federal-minimum-wage', MAP)).toEqual(['raise-federal-minimum-wage']);
+  });
+});
+
+describe('the middleware redirects only when the new slug exists', () => {
+  const src = readFileSync(path.resolve(__dirname, '../../middleware.ts'), 'utf8');
+  it('checks the new slug before redirecting, and the config no longer redirects unconditionally', () => {
+    expect(src).toMatch(/retiredSlugHit\(/);
+    expect(src).toMatch(/campaignSlugExists\(hit\.newSlug\)/);
+    const config = readFileSync(path.resolve(__dirname, '../../../next.config.ts'), 'utf8');
+    expect(config).not.toContain('campaignSlugRedirectRules');
+  });
+});
+
+describe('the map', () => {
+  it('is well formed', () => {
+    expect(() => assertValidSlugMap()).not.toThrow();
+    expect(() => assertValidSlugMap({ a: 'b', b: 'a' })).toThrow(/loop/);
+    expect(() => assertValidSlugMap({ a: 'a' })).toThrow(/loop/);
+    expect(() => assertValidSlugMap({ 'old-slug': '/campaign/new' })).toThrow(/not a pair of slugs/);
+  });
+
+  it('has the nine renames and not the retired issue', () => {
+    expect(Object.keys(CAMPAIGN_SLUG_REDIRECTS)).toHaveLength(9);
+    expect(CAMPAIGN_SLUG_REDIRECTS['humane-immigration-reform']).toBe('dignity-act-immigration-reform');
+    expect(CAMPAIGN_SLUG_REDIRECTS).not.toHaveProperty('develop-mixed-use-and-walkable-communities-co5nb4');
   });
 });
 
 describe('every public entry point is covered', () => {
   const root = path.resolve(__dirname, '../../..');
   const read = (rel: string) => readFileSync(path.join(root, rel), 'utf8');
-
-  it('next.config.ts installs the rules', () => {
-    const config = read('next.config.ts');
-    expect(config).toContain('campaignSlugRedirectRules()');
-  });
 
   it('every route with a campaign [slug] segment sits under a redirected prefix', () => {
     const found: string[] = [];
@@ -134,7 +133,7 @@ describe('every public entry point is covered', () => {
       'src/lib/campaign-captcha.ts',
     ]) {
       const src = read(rel);
-      expect(src, rel).toContain('resolveCampaignSlug(');
+      expect(src, rel).toContain('campaignSlugCandidates(');
       // No lookup by the raw body slug is left behind.
       expect(src, rel).not.toMatch(/\.eq\('slug', (?:parsed\.data\.)?campaignSlug\)/);
     }

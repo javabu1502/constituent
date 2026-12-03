@@ -83,6 +83,10 @@ export function CampaignClosedNotice({
         </div>
       )}
 
+      {/* An official issue ends at its notice: the page's own "Related issues"
+          list, matched by topic, is the way onward. Organization campaigns
+          keep their list of the organization's other open campaigns. */}
+      {!isOfficial && (
       <div className="mt-4 pt-4 border-t border-rule dark:border-gray-700">
         <p className="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
           {otherCampaigns.length > 0 && orgName ? t.closedMoreFrom(orgName) : t.closedOnwardHeading}
@@ -92,6 +96,7 @@ export function CampaignClosedNotice({
           {link('/issues', t.closedBrowseIssues, 'issues')}
         </div>
       </div>
+      )}
     </div>
   );
 }
