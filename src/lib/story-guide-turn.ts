@@ -18,7 +18,7 @@ import {
   CLOSING_EN,
   CLOSING_ES,
 } from './story-interview-prompt';
-import { askAnswered, bannedQuestionShape, isRepeatQuestion, questionRetryDirective, earlierGuideQuestions, sameQuestion } from './story-guide-questions';
+import { askAnswered, bannedQuestionShape, vagueFirstFollowup, nextConcreteQuestion, isRepeatQuestion, questionRetryDirective, earlierGuideQuestions, sameQuestion } from './story-guide-questions';
 
 type Msgs = ReadonlyArray<{ role: string; content: string }>;
 /** `system` is the whole prompt as one string. `blocks` is the same prompt as cache-ordered blocks, for a completer that talks to the API. */
@@ -148,6 +148,12 @@ export async function storyGuideReply(
       const again = clean(await ask(appendToSystem(system, questionRetryDirective(messages, { repeat, banned })), msgs));
       const againOne = again && !CLOSING_RE.test(again) && askedMoreThanOne(again) ? firstQuestionOnly(again) : again;
       if (againOne) text = againOne;
+      // The first follow-up still asks about an event after the retry: use a
+      // plain countable question the code builds from what is missing.
+      if (!CLOSING_RE.test(text) && vagueFirstFollowup(text, messages)) {
+        const concrete = nextConcreteQuestion(messages, spanishNow);
+        if (concrete) text = concrete;
+      }
       if (!CLOSING_RE.test(text) && isRepeatQuestion(text, messages)) {
         const enough = tellerWordCount(messages) >= storyMinWords(messages);
         if (enough && (hasAsk || askDeclined(messages))) {

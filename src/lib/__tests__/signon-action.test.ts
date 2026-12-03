@@ -22,7 +22,7 @@ vi.mock('next/navigation', () => ({
 }));
 vi.mock('next/cache', () => ({ unstable_cache: (fn: unknown) => fn }));
 vi.mock('@/lib/insights', () => ({ getCachedInsights: vi.fn(async () => null) }));
-vi.mock('@/lib/campaign-topic', () => ({ getCampaignTopic: vi.fn(async () => null) }));
+vi.mock('@/lib/campaign-topic', () => ({ getCampaignTopic: vi.fn(async () => null), getCampaignTopicWithParent: vi.fn(async () => null) }));
 vi.mock('@/components/campaign/SignOnChoice', () => ({ SignOnChoice: () => 'SIGN FLOW' }));
 vi.mock('@/components/campaign/CampaignParticipate', () => ({ CampaignParticipate: () => 'LETTER FLOW' }));
 vi.mock('@/components/campaign/CopyLinkButton', () => ({ CopyLinkButton: () => null }));

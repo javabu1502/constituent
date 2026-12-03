@@ -12,7 +12,7 @@
  */
 import { addedFrequencyWords } from './message-quality';
 
-export type DraftProblemCode = 'numbers' | 'too_long' | 'too_short' | 'dashes' | 'frequency' | 'gender' | 'names' | 'copied' | 'omitted_numbers' | 'cadence';
+export type DraftProblemCode = 'numbers' | 'too_long' | 'too_short' | 'dashes' | 'frequency' | 'gender' | 'names' | 'copied' | 'omitted_numbers' | 'cadence' | 'added_status';
 
 export interface DraftProblem {
   code: DraftProblemCode;
@@ -28,6 +28,10 @@ export interface DraftCheckOptions {
   allow?: string[];
   /** A first draft must carry every number the storyteller gave. Off for a revision. */
   requireNumbers?: boolean;
+  /** The draft's title, checked for added facts as well as the body. */
+  title?: string;
+  /** Check employment status, household status and durations the teller never stated. On for a first draft, off for a revision. */
+  addedStatus?: boolean;
 }
 
 const sixGrams = (text: string): string[] => {
@@ -176,19 +180,110 @@ const CADENCE_RES: RegExp[] = [
   /\b(that'?s|that is|it'?s|it is|this is) not (the|about|a|an|what)\b/i,
   /\bthe (real )?question is\b/i,
   /\bexactly that\b/i,
-  /:\s+(i|we|my)\b/i,
   /\b(isn'?t|is not|aren'?t|are not) (really |just )?about\b/i,
   /\bnot (a|an|the|just|only)\b[^.!?]{0,50}\bbut\b/i,
   /\bwhat i want (decision-?makers?|lawmakers?|them|officials?)[^.!?]{0,40}\bis\b/i,
   /\bat least that way\b/i,
-  /\bthat is the (trade-?off|choice|question)\b|\bthat'?s the (trade-?off|choice|question)\b/i,
+  // "That is the choice I am weighing", "That is the question", "That is what ..."
+  /\bthat(?:'s| is) (?:the (?:trade-?off|choice|question|decision|problem|reality|math|point)|what)\b/i,
+  /\bthat(?:'s| is) the [\p{L}-]+(?: [\p{L}-]+)? (?:i|we) (?:am|are|'m|have|had|face|must|keep|weigh)\b/iu,
+  // "Here is the ...", "Here's what ..."
+  /\bhere(?:'s| is) (?:the|what)\b/i,
   /\bhard to (argue|see) (with|the point)\b/i,
   /\bat the end of the day\b/i,
+  // A colon reveal: "<short clause>: <list or restatement>". No colon belongs in a story.
+  /[^\s:][^.!?:\n]{0,60}[\p{L}\p{N})"”']:\s+\S/u,
 ];
+
+/** The phrases in a text that match a rhetorical shape, for the retry line. */
+export function cadencePhrases(text: string): string[] {
+  const out: string[] = [];
+  for (const re of CADENCE_RES) {
+    const m = text.match(re);
+    if (m) out.push(m[0].replace(/\s+/g, ' ').trim().slice(0, 70));
+  }
+  return out;
+}
 
 /** The commonest rhetorical shapes: setup then reveal, colon reveals, "not X but Y". */
 export function hasRhetoricalCadence(text: string): boolean {
   return CADENCE_RES.some((re) => re.test(text));
+}
+
+// Employment status, household status and durations a draft must not state
+// unless the storyteller did. Each rule is tested on the draft and on the
+// teller's words with the same pattern: the phrase is added only if it is in
+// the draft and not in what they said.
+const STATUS_RULES: { label: string; re: RegExp }[] = [
+  { label: 'full time', re: /\bfull[- ]?time\b/i },
+  { label: 'part time', re: /\bpart[- ]?time\b/i },
+  { label: 'two jobs', re: /\b(two|2|three|multiple|second|extra) jobs?\b|\bsecond job\b/i },
+  { label: 'single parent', re: /\bsingle[- ](mom|mother|dad|father|parent|income|earner|paycheck)\b|\bsingle\b(?=[^.!?]{0,12}\b(mom|mother|dad|father|parent)\b)/i },
+  { label: 'alone', re: /(?<!\b(?:pay|income|salary|wages?|paycheck|earnings)\s)\balone\b|\bby myself\b|\bon my own\b/i },
+  { label: 'every day', re: /\bevery ?day\b|\bdaily\b|\beach day\b/i },
+  { label: 'each month', re: /\b(each|every|per|a) month\b|\bmonthly\b/i },
+  { label: 'for years', re: /\bfor years\b|\bfor (a|several|many|a few|a couple of) years?\b|\b(a few|several|a couple of|many) years\b/i },
+  { label: 'for months', re: /\bfor months\b|\bfor (a|several|many|a few|a couple of) months?\b|\b(a few|several|a couple of|many) months\b/i },
+  { label: 'for weeks', re: /\bfor weeks\b|\bfor (several|many|a few|a couple of) weeks\b|\b(a few|several|a couple of|many) weeks\b/i },
+  { label: 'present-tense work for a spouse', re: /\b(husband|wife|partner|spouse)\s+(also |still |currently )?(works|is working|has a job)\b|\b(husband|wife|partner|spouse) works too\b|\bwe both work\b|\bboth of us work\b/i },
+];
+
+/** Employment-status, household and duration phrases in the draft that the
+ *  storyteller never wrote. Each entry is the phrase as the draft has it. */
+export function addedStatusPhrases(draft: string, tellerText: string): string[] {
+  const out: string[] = [];
+  for (const rule of STATUS_RULES) {
+    const m = (draft || '').match(rule.re);
+    if (m && !rule.re.test(tellerText || '')) out.push(m[0].trim());
+  }
+  return out;
+}
+
+const SENTENCE_SPLIT = /(?<=[.!?])\s+/;
+
+/** The storyteller's own words as a plain title: the first clause of their
+ *  messages that reads as a statement of the issue (not "I ..."), 80
+ *  characters at most. */
+export function plainTitleFromTeller(tellerMsgs: string[]): string {
+  const clauses = tellerMsgs
+    .flatMap((m) => m.split(/[.!?\n]+/))
+    .map((c) => c.trim().replace(/[,;:\s]+$/, ''))
+    .filter((c) => c.split(/\s+/).length >= 3 && c.length <= 80);
+  const pick = clauses.find((c) => !/^(i|i'm|i've|we|we're|we've|my|just|that)\b/i.test(c)) ?? clauses[0] ?? (tellerMsgs[0] ?? '').trim().slice(0, 80);
+  return pick ? pick.charAt(0).toUpperCase() + pick.slice(1) : '';
+}
+
+/** After the corrective retry: remove each body sentence that still carries an
+ *  added status phrase or a banned shape (only when it loses no number the
+ *  teller gave that the rest of the story lacks), and replace a flagged title
+ *  with a plain one built from the teller's own words. */
+export function repairDraft(title: string, body: string, tellerMsgs: string[]): { title: string; body: string; removed: string[]; titleReplaced: boolean } {
+  const tellerText = tellerMsgs.join('\n');
+  const bad = (t: string) => addedStatusPhrases(t, tellerText).length > 0 || hasRhetoricalCadence(t);
+  const removed: string[] = [];
+  const paragraphs = body.split(/\n{2,}/).map((para) => {
+    const sentences = para.split(SENTENCE_SPLIT);
+    const kept: string[] = [];
+    sentences.forEach((sent, i) => {
+      if (!bad(sent)) return void kept.push(sent);
+      const rest = [...kept, ...sentences.slice(i + 1)].join(' ') + ' ' + body.replace(para, '');
+      const restNums = numbersIn(rest);
+      const loses = [...numbersIn(sent)].some((n) => !restNums.has(n));
+      if (loses) kept.push(sent);
+      else removed.push(sent);
+    });
+    return kept.join(' ');
+  });
+  let titleReplaced = false;
+  let nextTitle = title;
+  if (title && bad(title)) {
+    const plain = plainTitleFromTeller(tellerMsgs);
+    if (plain) {
+      nextTitle = plain;
+      titleReplaced = true;
+    }
+  }
+  return { title: nextTitle, body: paragraphs.filter((p) => p.trim()).join('\n\n'), removed, titleReplaced };
 }
 
 export function draftProblemDetails(
@@ -211,8 +306,18 @@ export function draftProblemDetails(
     const detail = omitted.slice(0, 5).join(', ');
     problems.push({ code: 'omitted_numbers', detail, message: `numbers the storyteller gave that the story leaves out: ${detail} (every number, amount, duration and count they stated goes in, with their own "about")` });
   }
-  if (hasRhetoricalCadence(body)) {
-    problems.push({ code: 'cadence', detail: '', message: 'rhetorical shapes ("That is not the question", "The question is", "exactly that", a colon before a reveal, "not X but Y", "What I want decision-makers to understand is"): write plain first-person sentences instead' });
+  const cadence = cadencePhrases(body);
+  if (cadence.length) {
+    const detail = cadence.join(' | ');
+    problems.push({ code: 'cadence', detail, message: `rhetorical shapes in your draft, which you must not use: ${cadence.map((c) => `"${c}"`).join(', ')} (no "That is the choice", "That is the question", "That is what", "Here is the", "The question is", "exactly that", no colon before a reveal or a list, no "not X but Y", no "What I want decision-makers to understand is"): write plain first-person sentences instead, one fact per sentence` });
+  }
+  if (opts.addedStatus !== false) {
+    const inBody = addedStatusPhrases(body, tellerText);
+    const inTitle = opts.title ? addedStatusPhrases(opts.title, tellerText) : [];
+    if (inBody.length || inTitle.length) {
+      const named = [...inTitle.map((p) => `"${p}" (in the title)`), ...inBody.map((p) => `"${p}"`)];
+      problems.push({ code: 'added_status', detail: [...inTitle, ...inBody].join(', '), message: `facts the storyteller never stated: ${named.join(', ')}. Remove them from the title and the story. Say nothing about whether they work full or part time, how many jobs, who lives with them, or how long or how often something happens unless they said it, and keep a hypothetical a hypothetical ("just have my husband work" becomes "we would live on my husband's pay", never "my husband works")` });
+    }
   }
   const words = body.split(/\s+/).filter(Boolean).length;
   if (maxWords && words > Math.round(maxWords * 1.15)) {

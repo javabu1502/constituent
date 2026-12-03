@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { LETTER_BODY_MIN, LETTER_BODY_MAX } from '@/lib/letter-body';
 import { isPlaceholderUrl } from '@/lib/campaign-branding';
+import { normalizeOpeningQuestion, OPENING_QUESTION_MAX } from '@/lib/opening-question';
 
 // --- Shared sub-schemas ---
 
@@ -118,6 +119,17 @@ export const trackSendSchema = z.object({
     .optional(),
 });
 
+// The organization's own first question for a letter campaign or action.
+// Stored in campaigns.story_prompt for letter campaigns (see opening-question.ts).
+const openingQuestionField = z
+  .string()
+  .trim()
+  .refine((v) => !/[\r\n]/.test(v), 'Use one line')
+  .transform((v) => normalizeOpeningQuestion(v))
+  .refine((v) => v === null || v.length <= OPENING_QUESTION_MAX, `Keep it to ${OPENING_QUESTION_MAX} characters`)
+  .nullish();
+
+
 export const createCampaignSchema = z.object({
   campaign_type: z.enum(['advocacy', 'storytelling', 'signon', 'topic']).default('advocacy'),
   visibility: z.enum(['public', 'unlisted']).optional(),
@@ -150,6 +162,7 @@ export const createCampaignSchema = z.object({
   letter_body: z.string().trim().max(LETTER_BODY_MAX).nullish(),
   // Storytelling fields
   story_prompt: z.string().max(2000).nullish(),
+  opening_question: openingQuestionField,
   usage_statement: z.string().max(3000).nullish(),
   usage_tags: z.array(z.string().max(60)).max(20).optional(),
   attribution_options: z.array(z.enum(['named', 'first_name_only', 'anonymous'])).optional(),
@@ -271,7 +284,7 @@ export const createCampaignSchema = z.object({
     const actionOnly: Array<keyof typeof data> = [
       'parent_campaign_id', 'stage_goal', 'target_committee', 'target_committee_state', 'target_officials',
       'target_party', 'extra_recipients', 'recipients_mode', 'notify_supporters', 'message_template', 'ask',
-      'story_prompt', 'usage_statement', 'usage_tags', 'attribution_options', 'edit_revoke_policy',
+      'story_prompt', 'opening_question', 'usage_statement', 'usage_tags', 'attribution_options', 'edit_revoke_policy',
       'story_questions', 'recipient_email', 'talking_points_coverage', 'distribution_plan', 'redirect_url',
     ];
     for (const key of actionOnly) {
@@ -341,6 +354,7 @@ export const updateCampaignSchema = z
     bill_title: z.string().max(500).nullish(),
     bill_url: z.string().max(1000).nullish(),
     story_prompt: z.string().max(2000).nullish(),
+    opening_question: openingQuestionField,
     usage_statement: z.string().max(3000).nullish(),
     usage_tags: z.array(z.string().max(60)).max(20).optional(),
     org_name: z.string().max(120).nullish(),

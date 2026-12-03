@@ -16,6 +16,7 @@ import { MAX_EXTRA_RECIPIENTS, extraRecipientsPayload, validateExtraRecipients }
 import { billLevelAllowed as isBillLevelAllowed, billLevelAfterTargetChange } from '@/lib/campaign-targets';
 import { LETTER_BODY_MIN, LETTER_BODY_MAX } from '@/lib/letter-body';
 import { STORY_USAGE_OPTIONS } from '@/lib/story-usage';
+import { OPENING_QUESTION_MAX, shortBillRef } from '@/lib/opening-question';
 import { TargetPicker, type TargetMode, type TargetOfficial, type TargetParty } from '@/components/campaign/TargetPicker';
 import { SupporterEmailPreview } from '@/components/campaign/SupporterEmailPreview';
 
@@ -49,6 +50,8 @@ export interface CampaignEditInitial {
   storyQuestions?: { id: string; text: string }[];
   talkingPointsCoverage?: 'all' | 'fit';
   storyPrompt: string;
+  /** The organization's own first guide question (letter campaigns only). */
+  openingQuestion?: string;
   usageStatement: string;
   usageTags: string[];
   resolvedBill: ResolvedBill | null;
@@ -182,6 +185,7 @@ export function CampaignForm({
 
   // Storytelling fields
   const [storyPrompt, setStoryPrompt] = useState(edit?.initial.storyPrompt ?? '');
+  const [openingQ, setOpeningQ] = useState(edit?.initial.openingQuestion ?? '');
   const [usageStatement, setUsageStatement] = useState(edit?.initial.usageStatement ?? '');
   const [usageTags, setUsageTags] = useState<string[]>(edit?.initial.usageTags ?? []);
 
@@ -221,6 +225,12 @@ export function CampaignForm({
   );
   const [billQuery, setBillQuery] = useState(edit?.initial.resolvedBill?.ref ?? '');
   const [resolvedBill, setResolvedBill] = useState<ResolvedBill | null>(edit?.initial.resolvedBill ?? null);
+  // What the default first question would be for this campaign, as the placeholder.
+  const openingRef = shortBillRef(resolvedBill?.ref ?? (parentBill ? parentBill.split(',')[0] : null));
+  const openingQuestionPlaceholder = openingRef
+    ? `How would ${openingRef} affect you or people you know?`
+    : 'How would free school breakfast change things for your family?';
+
   const [billStatus, setBillStatus] = useState<'idle' | 'resolving' | 'notfound' | 'error'>('idle');
 
   // Suggestion from headline/description text
@@ -567,6 +577,7 @@ export function CampaignForm({
             direction: direction || undefined,
             message_template: messageTemplate.trim() || null,
             ask: ask.trim() || null,
+            opening_question: openingQ.trim() || null,
             talking_points_coverage: talkingPointsCoverage,
             ...(edit ? {} : targetingBody),
             // The same list the edit form sends, so an address can be set
@@ -648,6 +659,7 @@ export function CampaignForm({
             ...(direction ? { direction } : {}),
             message_template: messageTemplate.trim() || null,
             ask: ask.trim() || null,
+            opening_question: openingQ.trim() || null,
             redirect_url: redirectUrl.trim() || null,
             talking_points_coverage: talkingPointsCoverage,
             // Explicit nulls clear a previously linked bill.
@@ -1050,14 +1062,12 @@ export function CampaignForm({
 
       {/* An address the organization supplies, for a body we cannot look up. */}
       {campaignType === 'advocacy' && !isTopic && (
-        <div className="p-4 border border-gray-200 dark:border-gray-700 rounded-xl bg-gray-50 dark:bg-gray-900/30" data-field="extraRecipients">
-          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-            Send letters to a committee inbox or another address{' '}
-            <span className="font-normal text-gray-500 dark:text-gray-400">(optional)</span>
-          </label>
-          <p className="text-sm text-gray-500 dark:text-gray-400 mb-3">
-            Each letter also goes to this address, as well as to the officials above. Supporters see its name in the list of who their letter goes to. The letter is addressed to this name.
-          </p>
+        <div data-field="extraRecipients">
+          {extraRecipients.length > 0 && (
+            <p className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+              Each letter also goes to this address
+            </p>
+          )}
 
           {extraRecipients.map((r, i) => {
             const set = (key: 'name' | 'title' | 'email', value: string) => {
@@ -1067,15 +1077,11 @@ export function CampaignForm({
             const input = 'w-full rounded-xl border border-gray-300 dark:border-gray-600 bg-surface dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white';
             const label = 'block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1';
             return (
-              <div key={i} className="mb-3 grid gap-3 sm:grid-cols-[1fr_1fr_1.2fr_auto] items-start">
+              <div key={i} className="mb-3 grid gap-3 sm:grid-cols-[1fr_1fr_auto] items-start">
                 <div data-field={`extra-${i}-name`}>
                   <label htmlFor={`extra-${i}-name`} className={label}>Name on the letter</label>
                   <input id={`extra-${i}-name`} className={input} placeholder="Assembly Committee on Education" value={r.name} onChange={(e) => set('name', e.target.value)} />
                   <FieldError field={`extra-${i}-name`} />
-                </div>
-                <div>
-                  <label htmlFor={`extra-${i}-title`} className={label}>Description (optional)</label>
-                  <input id={`extra-${i}-title`} className={input} placeholder="Public comment inbox" value={r.title} onChange={(e) => set('title', e.target.value)} />
                 </div>
                 <div data-field={`extra-${i}-email`}>
                   <label htmlFor={`extra-${i}-email`} className={label}>Email address</label>
@@ -1116,13 +1122,23 @@ export function CampaignForm({
           )}
 
           {extraRecipients.length < MAX_EXTRA_RECIPIENTS ? (
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => setExtraRecipients((prev) => [...prev, { name: '', title: '', email: '' }])}
-            >
-              {extraRecipients.length === 0 ? '+ Add an email address' : '+ Add another'}
-            </Button>
+            extraRecipients.length === 0 ? (
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => setExtraRecipients((prev) => [...prev, { name: '', title: '', email: '' }])}
+              >
+                + Add a committee inbox or other email address
+              </Button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setExtraRecipients((prev) => [...prev, { name: '', title: '', email: '' }])}
+                className="text-sm font-medium text-purple-700 dark:text-purple-300 hover:underline"
+              >
+                + Add another
+              </button>
+            )
           ) : (
             <p className="text-sm text-gray-500 dark:text-gray-400">You can add up to {MAX_EXTRA_RECIPIENTS} addresses.</p>
           )}
@@ -1370,6 +1386,27 @@ export function CampaignForm({
             </p>
           )}
         </div>
+
+        {campaignType === 'advocacy' && (
+          <div className="mb-6">
+            <label htmlFor="campaign-opening-question" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+              First question supporters are asked <span className="text-gray-400 dark:text-gray-500 font-normal">(optional)</span>
+            </label>
+            <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">
+              Leave blank and we ask how the bill or topic affects them.
+            </p>
+            <input
+              id="campaign-opening-question"
+              type="text"
+              value={openingQ}
+              onChange={(e) => setOpeningQ(e.target.value.replace(/[\r\n]+/g, ' '))}
+              maxLength={OPENING_QUESTION_MAX}
+              placeholder={openingQuestionPlaceholder}
+              className="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-600 focus:border-transparent bg-surface dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500"
+            />
+            <FieldError field="opening_question" />
+          </div>
+        )}
 
         <label htmlFor="campaign-talking-points" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
           {parentCampaignId ? 'Talking points for this action' : 'Talking points'}{' '}
