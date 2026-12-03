@@ -20,8 +20,15 @@ const campaign = {
   created_at: '2026-07-01T00:00:00Z',
 };
 
-function msg(overrides: Partial<ReportSourceRows['messages'][number]> = {}) {
+let seq = 0;
+/** One counted row. Each call is a different person unless `advocate_email` is given. */
+function msg(overrides: Partial<ReportSourceRows['messages'][number]> = {}): ReportSourceRows['messages'][number] {
+  seq += 1;
   return {
+    campaign_id: 'c1',
+    advocate_name: `Person ${seq}`,
+    advocate_email: null,
+    legislator_id: 'L1',
     legislator_name: 'Rep. Jane Doe',
     legislator_party: 'Democratic',
     legislator_level: 'federal',
@@ -29,6 +36,8 @@ function msg(overrides: Partial<ReportSourceRows['messages'][number]> = {}) {
     advocate_city: 'Reno',
     advocate_state: 'NV',
     delivery_method: 'email',
+    delivery_status: 'email_opened',
+    bucket: 'own_email',
     message_intent: null,
     created_at: '2026-08-09T00:00:00Z',
     ...overrides,
@@ -36,7 +45,7 @@ function msg(overrides: Partial<ReportSourceRows['messages'][number]> = {}) {
 }
 
 function emptyRows(): ReportSourceRows {
-  return { messages: [], actions: [], stories: null, socialPosts: [], insights: null, stages: null, orgEffort: null, coalition: null };
+  return { messages: [], stories: null, socialPosts: [], insights: null, stages: null, orgEffort: null, coalition: null };
 }
 
 describe('assembleCampaignReport', () => {
@@ -69,28 +78,33 @@ describe('assembleCampaignReport', () => {
   it('counts distinct officials by level, not messages', () => {
     const rows = emptyRows();
     rows.messages = [
-      msg({ legislator_name: 'Sen. A', legislator_level: 'federal' }),
-      msg({ legislator_name: 'Sen. A', legislator_level: 'federal' }),
-      msg({ legislator_name: 'Rep. B', legislator_level: 'federal' }),
-      msg({ legislator_name: 'Asm. C', legislator_level: 'state' }),
+      msg({ legislator_id: 'A', legislator_name: 'Sen. A', legislator_level: 'federal' }),
+      msg({ legislator_id: 'A', legislator_name: 'Sen. A', legislator_level: 'federal' }),
+      msg({ legislator_id: 'B', legislator_name: 'Rep. B', legislator_level: 'federal' }),
+      msg({ legislator_id: 'C', legislator_name: 'Asm. C', legislator_level: 'state' }),
+      msg({ legislator_id: 'D', legislator_name: 'Cm. D', legislator_level: 'local' }),
     ];
     const report = assembleCampaignReport(campaign, rows, NOW);
-    expect(report.officialLevels).toEqual({ federal: 2, state: 1 });
+    expect(report.officialLevels).toEqual({ federal: 2, state: 1, local: 1 });
+    // The parts add up to the tile they sit under.
+    expect(report.reach.officialsContacted).toBe(4);
   });
 
   it('aggregates delivery channels descending and drops untracked messages', () => {
     const rows = emptyRows();
     rows.messages = [
-      msg({ delivery_method: 'webform' }),
-      msg({ delivery_method: 'email' }),
-      msg({ delivery_method: 'email' }),
+      msg({ delivery_status: 'webform_delivered', bucket: 'delivered' }),
+      msg(),
+      msg(),
       msg({ delivery_method: null }),
     ];
     const report = assembleCampaignReport(campaign, rows, NOW);
+    // Letters only, so the channels add up to "Letters sent".
     expect(report.delivery).toEqual([
-      { method: 'email', count: 2 },
+      { method: 'email', count: 3 },
       { method: 'webform', count: 1 },
     ]);
+    expect(report.delivery.reduce((n, d) => n + d.count, 0)).toBe(report.reach.messages);
   });
 
   it('splits message intents and stays null when untracked', () => {
@@ -157,12 +171,14 @@ describe('assembleCampaignReport', () => {
     expect(report.social).toEqual({ posts: 3, likes: 8, reposts: 2, replies: 1 });
   });
 
-  it('builds a cumulative growth series ending at the participation total', () => {
+  it('builds a cumulative growth series of people, ending at the people total', () => {
     const rows = emptyRows();
-    rows.actions = [
-      { participant_city: 'Reno', participant_state: 'NV', messages_sent: 1, created_at: '2026-07-02T00:00:00Z' },
-      { participant_city: 'Reno', participant_state: 'NV', messages_sent: 1, created_at: '2026-07-15T00:00:00Z' },
-      { participant_city: 'Vegas', participant_state: 'NV', messages_sent: 1, created_at: '2026-08-09T00:00:00Z' },
+    rows.messages = [
+      msg({ advocate_email: 'a@x.org', created_at: '2026-07-02T00:00:00Z' }),
+      // The same person again: one person, not two.
+      msg({ advocate_email: 'a@x.org', created_at: '2026-07-15T00:00:00Z' }),
+      msg({ advocate_email: 'b@x.org', created_at: '2026-07-15T00:00:00Z' }),
+      msg({ advocate_email: 'c@x.org', created_at: '2026-08-09T00:00:00Z', advocate_city: 'Vegas' }),
     ];
     const report = assembleCampaignReport(campaign, rows, NOW);
     expect(report.growth.length).toBeGreaterThan(0);
@@ -172,7 +188,9 @@ describe('assembleCampaignReport', () => {
       expect(report.growth[i].cumulative).toBeGreaterThanOrEqual(report.growth[i - 1].cumulative);
     }
     expect(report.growth[report.growth.length - 1].cumulative).toBe(3);
-    expect(report.reach.last30Days).toBe(2);
+    expect(report.reach.constituents).toBe(3);
+    // People active in the last 30 days: b and c (a's last row is 07-15, which is 26 days ago, so a too).
+    expect(report.reach.last30Days).toBe(3);
   });
 
   it('passes the stage funnel through for parent campaigns', () => {

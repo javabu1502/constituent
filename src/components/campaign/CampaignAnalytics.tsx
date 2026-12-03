@@ -1,6 +1,6 @@
 'use client';
 
-import { deliveryStatusLabel, deliveryStatusInfo, deliveryOutcomeBarClass } from '@/lib/delivery-status';
+import { deliveryStatusLabel, deliveryStatusInfo, deliveryOutcomeBarClass, deliveryMethodLabel } from '@/lib/delivery-status';
 import { CampaignNotLaunched } from '@/components/campaign/CampaignNotLaunched';
 import { useMemo, useState, type ReactNode } from 'react';
 import { STORY_USAGE_OPTIONS } from '@/lib/story-usage';
@@ -37,6 +37,10 @@ interface AdvocacyAnalytics {
   party_split: Record<string, number>;
   top_states: Array<{ state: string; count: number }>;
   top_cities: Array<{ city: string; state: string | null; count: number }>;
+  /** Every official with at least one letter. `officials_contacted` is the longest-first list shown. */
+  officials_total: number;
+  /** What is not a letter, for the line under the status bars. */
+  letters_note: { calls: number; copied_or_form: number; failed: number };
   officials_contacted: OfficialContacted[];
   recent_actions: RecentAction[];
   cities_count: number;
@@ -845,7 +849,7 @@ function MessageBrowser({ messages, slug, isDemo = false }: { messages: NonNulla
                 them otherwise. The campaign gets who took part, who they
                 reached, and whether it arrived. */}
             <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
-              {[m.official && `Sent to ${m.official}`, m.party, m.method && `via ${m.method}`, m.status && deliveryStatusLabel(m.status)]
+              {[m.official && `To ${m.official}`, m.party, m.method && deliveryMethodLabel(m.method), m.status && deliveryStatusLabel(m.status)]
                 .filter(Boolean)
                 .join(' · ')}
             </p>
@@ -896,20 +900,7 @@ export function CampaignAnalytics({ analytics, campaignName, insightsPanel, hide
   const partyEntries = Object.entries(analytics.party_split).sort((a, b) => b[1] - a[1]);
   const partyTotal = partyEntries.reduce((sum, [, n]) => sum + n, 0);
 
-  function formatDeliveryMethod(method: string): string {
-    switch (method) {
-      case 'email':
-        return 'Email';
-      case 'phone':
-        return 'Phone Call';
-      case 'form':
-        return 'Web Form';
-      case 'website':
-        return 'Website';
-      default:
-        return method.charAt(0).toUpperCase() + method.slice(1);
-    }
-  }
+  const formatDeliveryMethod = (method: string): string => deliveryMethodLabel(method);
 
   // One shared vocabulary with the constituent's dashboard and the report,
   // so a refused message cannot read as a delivered one here.
@@ -954,17 +945,17 @@ export function CampaignAnalytics({ analytics, campaignName, insightsPanel, hide
         <div className="bg-surface dark:bg-gray-800 rounded-xl border border-rule dark:border-gray-700 p-4">
           <p className="text-xs text-gray-500 dark:text-gray-400">Officials written to</p>
           <p className="text-2xl font-bold text-gray-900 dark:text-white mt-1">
-            {analytics.officials_contacted.length}
+            {analytics.officials_total.toLocaleString()}
           </p>
         </div>
         <div className="bg-surface dark:bg-gray-800 rounded-xl border border-rule dark:border-gray-700 p-4">
-          <p className="text-xs text-gray-500 dark:text-gray-400">States people wrote from</p>
+          <p className="text-xs text-gray-500 dark:text-gray-400">States people took part from</p>
           <p className="text-2xl font-bold text-gray-900 dark:text-white mt-1">
             {analytics.states_represented.length}
           </p>
         </div>
         <div className="bg-surface dark:bg-gray-800 rounded-xl border border-rule dark:border-gray-700 p-4">
-          <p className="text-xs text-gray-500 dark:text-gray-400">Cities people wrote from</p>
+          <p className="text-xs text-gray-500 dark:text-gray-400">Cities people took part from</p>
           <p className="text-2xl font-bold text-gray-900 dark:text-white mt-1">
             {analytics.cities_count}
           </p>
@@ -1023,10 +1014,13 @@ export function CampaignAnalytics({ analytics, campaignName, insightsPanel, hide
       {/* Officials contacted — where this campaign's pressure is landing.
           Hidden on parents: the whip board is the one legislators section. */}
       {!hideOfficialsPanel && analytics.officials_contacted.length > 0 && (
-        <CollapsibleSection title="Officials written to" badge={`${analytics.officials_contacted.length}`} defaultOpen={false}>
+        <CollapsibleSection title="Officials written to" badge={`${analytics.officials_total}`} defaultOpen={false}>
         <div className="bg-surface dark:bg-gray-800 rounded-xl border border-rule dark:border-gray-700 p-5">
           <p className="text-xs text-gray-500 dark:text-gray-400 mb-3">
             The officials your supporters wrote to, with the number of letters addressed to each.
+            {analytics.officials_total > analytics.officials_contacted.length
+              ? ` Showing the ${analytics.officials_contacted.length} with the most letters.`
+              : ''}
           </p>
           {partyTotal > 0 && partyEntries.length > 1 && (
             <div className="mb-4">
@@ -1093,7 +1087,10 @@ export function CampaignAnalytics({ analytics, campaignName, insightsPanel, hide
         <div className="bg-surface dark:bg-gray-800 rounded-xl border border-rule dark:border-gray-700 p-5">
           <h3 className="text-base font-semibold text-gray-900 dark:text-white mb-1">Letter status</h3>
           <p className="text-xs text-gray-500 dark:text-gray-400 mb-4">
-            How far each letter got. Some were delivered by us. Others were handed to the person to send, and we cannot confirm those arrived.
+            How far each letter got. Letters are the ones delivered by us and the ones opened in the person&apos;s own email app.
+            {analytics.letters_note.calls > 0 ? ` Calls: ${analytics.letters_note.calls.toLocaleString()}.` : ''}
+            {analytics.letters_note.copied_or_form > 0 ? ` Text copied or office form opened: ${analytics.letters_note.copied_or_form.toLocaleString()}.` : ''}
+            {analytics.letters_note.failed > 0 ? ` ${analytics.letters_note.failed.toLocaleString()} failed and ${analytics.letters_note.failed === 1 ? 'is' : 'are'} not counted.` : ''}
           </p>
           {statusEntries.length === 0 ? (
             <p className="text-sm text-gray-500 dark:text-gray-400">Nothing to show yet. This fills in after people take part.</p>

@@ -35,6 +35,9 @@ const STATUSES: Record<string, DeliveryStatusInfo> = {
   // Accepted by the pipeline, not yet confirmed by the office.
   cwc_submitted: { label: 'Sending to Congress', outcome: 'in_flight' },
   webform_submitted: { label: 'Sending to the office', outcome: 'in_flight' },
+  // Queued for the send worker, so on its way and not yet submitted.
+  cwc_queued: { label: 'Sending to Congress', outcome: 'in_flight' },
+  webform_queued: { label: 'Sending to the office', outcome: 'in_flight' },
   cwc_held: { label: 'Held for review', outcome: 'in_flight' },
   webform_held: { label: 'Held for review', outcome: 'in_flight' },
   pending_review: { label: 'Held for review', outcome: 'in_flight' },
@@ -158,4 +161,45 @@ export function deliveryStatusRank(status: string | null | undefined): number {
 /** True when `next` says more than `current` and should replace it. */
 export function isStrongerStatus(next: string | null | undefined, current: string | null | undefined): boolean {
   return deliveryStatusRank(next) > deliveryStatusRank(current);
+}
+
+/**
+ * Plain words for how a letter travelled, for every screen and file that
+ * shows it. `phone` and `webform` are stored values; a reader never sees them.
+ */
+const METHOD_LABELS: Record<string, string> = {
+  email: "From the person's own email",
+  webform: "Through the office's web form",
+  form: "Through the office's web form",
+  website: "Through the office's website",
+  phone: 'By phone',
+  cwc: 'Delivered to Congress by My Democracy',
+};
+
+export function deliveryMethodLabel(method: string | null | undefined): string {
+  const key = (method ?? '').trim();
+  return METHOD_LABELS[key] ?? (key ? key.replace(/_/g, ' ') : 'Not recorded');
+}
+
+/** "federal" is the level a person reads. Anything else prints as a plain word. */
+export function officialLevelLabel(level: string | null | undefined): string {
+  switch ((level ?? '').trim()) {
+    case 'federal': return 'Federal';
+    case 'state': return 'State';
+    case 'local': return 'Local';
+    case '': return '';
+    default: return String(level).replace(/_/g, ' ');
+  }
+}
+
+/** Stored chamber values are `senate`, `house`, `upper` and `lower`. */
+export function officialChamberLabel(chamber: string | null | undefined): string {
+  switch ((chamber ?? '').trim()) {
+    case 'senate':
+    case 'upper': return 'Senate';
+    case 'house': return 'House';
+    case 'lower': return 'House or Assembly';
+    case '': return '';
+    default: return String(chamber).replace(/_/g, ' ');
+  }
 }

@@ -3,6 +3,7 @@ import { createAdminClient } from '@/lib/supabase';
 import { createClient } from '@/lib/supabase/server';
 import { toCSV } from '@/lib/csv';
 import { collectSupporters } from '@/lib/org-supporters';
+import { resolveOrgContext } from '@/lib/org-context';
 import { UPDATES_LIST } from '@/lib/campaign-updates';
 
 export const runtime = 'nodejs';
@@ -35,16 +36,20 @@ export async function GET() {
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
   const admin = createAdminClient();
+  // The same check the supporters page makes: resolve the signed-in person to
+  // the organization they act for. Checking the person's own profile refused
+  // every teammate, who is not an organization account themselves.
+  const orgCtx = await resolveOrgContext(user.id);
   const { data: profile } = await admin
     .from('profiles')
     .select('account_type, org_name, org_slug')
-    .eq('user_id', user.id)
+    .eq('user_id', orgCtx.orgUserId)
     .single();
   if (profile?.account_type !== 'organization') {
     return NextResponse.json({ error: 'Organization accounts only' }, { status: 403 });
   }
 
-  const { supporters } = await collectSupporters(admin, user.id);
+  const { supporters } = await collectSupporters(admin, orgCtx.orgUserId);
 
   // One query for the whole list rather than per person. Chunked because a
   // long .in() becomes a URL PostgREST will not accept.

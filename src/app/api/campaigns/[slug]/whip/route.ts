@@ -9,6 +9,7 @@ import { getStateCommittee } from '@/lib/state-committees';
 import { getCommittee, getCommitteeMembers } from '@/lib/committees';
 import { openstatesRestFetch } from '@/lib/openstates-api';
 import { isDemoCampaign } from '@/lib/demo';
+import { buildCountsIndex, fetchMessageRows, isLetterBucket } from '@/lib/campaign-counts';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -85,7 +86,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ slu
 
   const { data: children } = await admin
     .from('campaigns')
-    .select('id, stage_goal, target_filter')
+    .select('id, slug, stage_goal, target_filter')
     .eq('parent_campaign_id', campaign.id);
   const initiativeIds = [campaign.id, ...(children ?? []).map((c) => c.id as string)];
 
@@ -130,7 +131,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ slu
   const [{ data: positions }, { data: rawNotes }, { data: msgs }, { data: orgCampaigns }, sponsorIds] = await Promise.all([
     admin.from('legislator_positions').select('legislator_id, legislator_name, legislator_party, legislator_chamber, position, updated_at').eq('campaign_id', campaign.id),
     admin.from('campaign_notes').select('id, campaign_id, legislator_id, legislator_name, body, hours, created_at').eq('creator_id', res.userId).not('legislator_id', 'is', null).order('created_at', { ascending: false }).limit(500),
-    admin.from('messages').select('legislator_id').in('campaign_id', initiativeIds).limit(10000),
+    fetchMessageRows(admin, initiativeIds).then((rows) => ({ data: rows })),
     admin.from('campaigns').select('id, bill_ref, parent_campaign_id').eq('org_user_id', res.userId),
     stateCode && campaign.bill_ref ? stateSponsorIds(stateCode, campaign.bill_ref) : Promise.resolve(new Set<string>()),
   ]);
@@ -148,8 +149,20 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ slu
     }
   }
 
+  // Letters per official, by the same definition as every report: no drafts,
+  // calls, copied text, failures or test sends. Read a page at a time.
+  if (msgs === null) return NextResponse.json({ error: 'Could not read the letters' }, { status: 500 });
+  const letterRows = buildCountsIndex(
+    [
+      { id: campaign.id, slug: slug },
+      ...(children ?? []).map((c) => ({ id: c.id as string, slug: c.slug as string, parent_campaign_id: campaign.id as string })),
+    ],
+    msgs,
+  )
+    .initiativeRows(campaign.id as string)
+    .filter((m) => isLetterBucket(m.bucket));
   const msgCounts = new Map<string, number>();
-  for (const m of msgs ?? []) {
+  for (const m of letterRows) {
     if (m.legislator_id) msgCounts.set(m.legislator_id, (msgCounts.get(m.legislator_id) || 0) + 1);
   }
   const noteCounts = new Map<string, number>();

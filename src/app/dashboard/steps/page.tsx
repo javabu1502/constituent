@@ -56,7 +56,7 @@ export default async function DashboardStepsPage() {
   // Messages sent on each action, counted from rows like every other screen.
   const index = await getCountsIndex(
     admin,
-    all.map((c) => ({ id: String(c.id), parent_campaign_id: (c.parent_campaign_id as string | null) ?? null })),
+    all.map((c) => ({ id: String(c.id), slug: String(c.slug), parent_campaign_id: (c.parent_campaign_id as string | null) ?? null })),
   );
 
   const positions = await resolveBillPositions(

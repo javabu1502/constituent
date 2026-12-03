@@ -30,10 +30,10 @@ export default async function DemoDashboardPage() {
 
   const all = campaigns ?? [];
   const orgName = DEMO_ORG_NAME;
-  const index = await getCountsIndex(admin, all.map((c) => ({ id: c.id as string, parent_campaign_id: (c.parent_campaign_id as string | null) ?? null })));
-  const portfolio = index?.portfolio ?? null;
+  const index = await getCountsIndex(admin, all.map((c) => ({ id: c.id as string, slug: (c.slug as string | null) ?? null, parent_campaign_id: (c.parent_campaign_id as string | null) ?? null })));
+  const portfolio = index ? { participants: index.portfolio.participants, messages: index.portfolio.messages } : null;
   const counts = index
-    ? Object.fromEntries(all.filter((c) => !c.parent_campaign_id).map((c) => [c.id as string, index.initiative(c.id as string)]))
+    ? Object.fromEntries(all.filter((c) => !c.parent_campaign_id).map((c) => [c.id as string, { participants: index.initiative(c.id as string).participants, messages: index.initiative(c.id as string).messages }]))
     : undefined;
 
   // The demo is where this gets walked through, so the tracks have to be

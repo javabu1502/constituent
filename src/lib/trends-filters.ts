@@ -55,6 +55,34 @@ export function realSends<T>(q: T, demoFilter: string | null): T {
     .or(`delivery_status.is.null,delivery_status.not.in.(${NOT_SENT_STATUSES.join(',')})`);
 }
 
+/**
+ * The same exclusions as realSends, applied to a row already in memory. The
+ * organization screens read rows and count them in code, so they cannot chain
+ * the PostgREST filters above. They call this instead, and it reads the same
+ * OPERATOR_EMAILS and TEST_NAMES, so the public count and an organization's
+ * count cannot disagree about who is a test.
+ *
+ * True means leave the row out: one of our own addresses, a test name, an
+ * address with no "@", or a reconstructed backfill row with a blank name. An
+ * anonymous send (no address, or no name recorded at all) is a real send.
+ */
+export function isOperatorOrTestSender(row: {
+  advocate_email?: string | null;
+  advocate_name?: string | null;
+}): boolean {
+  const email = (row.advocate_email ?? '').trim().toLowerCase();
+  if (email) {
+    if (OPERATOR_EMAILS.includes(email)) return true;
+    if (!email.includes('@')) return true;
+  }
+  if (row.advocate_name !== null && row.advocate_name !== undefined) {
+    const name = row.advocate_name.trim();
+    if (name === '') return true;
+    if (TEST_NAMES.includes(name)) return true;
+  }
+  return false;
+}
+
 /** Who sent it, as well as we can tell without storing anything new. */
 export function senderKey(row: {
   advocate_email?: string | null;

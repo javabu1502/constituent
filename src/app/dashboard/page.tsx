@@ -242,12 +242,12 @@ export default async function DashboardPage() {
     // engaged rather than people, and label the result as supporters.
     const index = await getCountsIndex(
       admin,
-      allCampaigns.map((c) => ({ id: c.id as string, parent_campaign_id: (c.parent_campaign_id as string | null) ?? null })),
+      allCampaigns.map((c) => ({ id: c.id as string, slug: (c.slug as string | null) ?? null, parent_campaign_id: (c.parent_campaign_id as string | null) ?? null })),
     );
-    const portfolio = index?.portfolio ?? null;
+    const portfolio = index ? { participants: index.portfolio.participants, messages: index.portfolio.messages } : null;
     const counts = index
       ? Object.fromEntries(
-          allCampaigns.filter((c) => !c.parent_campaign_id).map((c) => [c.id as string, index.initiative(c.id as string)]),
+          allCampaigns.filter((c) => !c.parent_campaign_id).map((c) => [c.id as string, { participants: index.initiative(c.id as string).participants, messages: index.initiative(c.id as string).messages }]),
         )
       : undefined;
     return (

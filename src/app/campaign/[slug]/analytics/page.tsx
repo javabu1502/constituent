@@ -24,7 +24,15 @@ import { CampaignHubToolbar } from '@/components/campaign/CampaignHubToolbar';
 import { SignatoryRolls } from '@/components/campaign/SignatoryRolls';
 import { isCampaignClosed } from '@/lib/campaign-close';
 import { withCurrentBranding } from '@/lib/campaign-branding';
-import { getInitiativeCounts } from '@/lib/campaign-counts';
+import {
+  buildCountsIndex,
+  fetchMessageRows,
+  isLetterBucket,
+  peopleInWindow,
+  personActivity,
+  personKey,
+  type CampaignLink,
+} from '@/lib/campaign-counts';
 import { decidedLabel } from '@/lib/campaign-phase';
 
 interface PageProps {
@@ -288,9 +296,13 @@ export default async function CampaignAnalyticsPage({ params }: PageProps) {
   // activity plus every stage's, matching the impact report's roll-up.
   const { data: childCampaigns } = await admin
     .from('campaigns')
-    .select('id, target_filter')
+    .select('id, slug, target_filter')
     .eq('parent_campaign_id', campaign.id);
-  const analyticsCampaignIds = [campaign.id, ...(childCampaigns ?? []).map((c) => c.id as string)];
+  const countLinks: CampaignLink[] = [
+    { id: campaign.id as string, slug: campaign.slug as string },
+    ...(childCampaigns ?? []).map((c) => ({ id: c.id as string, slug: c.slug as string, parent_campaign_id: campaign.id as string })),
+  ];
+  const analyticsCampaignIds = countLinks.map((l) => l.id);
 
   // An action belongs to a bill. Its page should say which, and link back.
   const { data: parentCampaign } = campaign.parent_campaign_id
@@ -316,136 +328,79 @@ export default async function CampaignAnalyticsPage({ params }: PageProps) {
   const hasWhipBoard =
     !campaign.parent_campaign_id && campaign.campaign_type !== 'storytelling' && hasBill;
 
-  const [messagesResult, actionsResult] = await Promise.all([
-    admin
-      .from('messages')
-      .select('advocate_name, delivery_method, delivery_status, legislator_name, legislator_party, legislator_level, legislator_chamber, advocate_city, advocate_state, message_body, created_at')
-      .in('campaign_id', analyticsCampaignIds)
-      .order('created_at', { ascending: false })
-      .limit(10000),
-    admin
-      .from('campaign_actions')
-      .select('participant_name, participant_city, participant_state, messages_sent, created_at')
-      .in('campaign_id', analyticsCampaignIds)
-      .order('created_at', { ascending: false })
-      .limit(10000),
-  ]);
+  // One read, one set of rules. Every number on this page is computed from
+  // these rows by the same function the dashboard, the steps list and both
+  // reports use, so the same campaign reads the same everywhere.
+  const messageRows = await fetchMessageRows(admin, analyticsCampaignIds);
+  if (!messageRows) throw new Error('Could not read the letters for this campaign.');
+  const countsIndex = buildCountsIndex(countLinks, messageRows);
+  const counted = countsIndex.initiativeRows(campaign.id as string);
+  const summary = countsIndex.initiative(campaign.id as string);
+  const people = personActivity(counted);
 
-  const campaignMessages = messagesResult.data || [];
-  const actions = actionsResult.data || [];
-
-  // Daily counts (last 30 days) + weekly momentum
-  const thirtyDaysAgo = Date.now() - 30 * 24 * 60 * 60 * 1000;
-  const sevenDaysAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
-  const fourteenDaysAgo = Date.now() - 14 * 24 * 60 * 60 * 1000;
-  const dailyCounts: Record<string, number> = {};
-  let thisWeek = 0;
-  let prevWeek = 0;
-  for (const action of actions) {
-    const ts = new Date(action.created_at).getTime();
-    if (ts >= thirtyDaysAgo) {
-      const date = new Date(action.created_at).toISOString().split('T')[0];
-      dailyCounts[date] = (dailyCounts[date] || 0) + 1;
-    }
-    if (ts >= sevenDaysAgo) thisWeek += 1;
-    else if (ts >= fourteenDaysAgo) prevWeek += 1;
+  // Daily and weekly momentum: people, not visits.
+  const now = Date.now();
+  const thirtyDaysAgo = now - 30 * 24 * 60 * 60 * 1000;
+  const dayPeople = new Map<string, Set<string>>();
+  for (const r of counted) {
+    if (r.bucket === 'failed' || !r.created_at) continue;
+    if (new Date(r.created_at).getTime() < thirtyDaysAgo) continue;
+    const date = new Date(r.created_at).toISOString().split('T')[0];
+    const set = dayPeople.get(date) ?? new Set<string>();
+    set.add(personKey(r));
+    dayPeople.set(date, set);
   }
+  const dailyCounts: Record<string, number> = {};
+  for (const [date, set] of dayPeople) dailyCounts[date] = set.size;
+  const thisWeek = peopleInWindow(counted, now - 7 * 24 * 60 * 60 * 1000, now + 1);
+  const prevWeek = peopleInWindow(counted, now - 14 * 24 * 60 * 60 * 1000, now - 7 * 24 * 60 * 60 * 1000);
 
-  // Delivery breakdown (how) + outcome breakdown (how far it got)
+  // How letters were sent, and how far each got. Letters only, so the parts
+  // add up to "Letters sent" at the top.
   const deliveryBreakdown: Record<string, number> = {};
+  for (const d of summary.deliveryMethods) deliveryBreakdown[d.method] = d.count;
   const statusBreakdown: Record<string, number> = {};
-  for (const msg of campaignMessages) {
-    const method = msg.delivery_method || 'unknown';
-    deliveryBreakdown[method] = (deliveryBreakdown[method] || 0) + 1;
-    const status = msg.delivery_status || 'unknown';
+  for (const r of counted) {
+    if (!isLetterBucket(r.bucket)) continue;
+    const status = r.delivery_status || 'unknown';
     statusBreakdown[status] = (statusBreakdown[status] || 0) + 1;
   }
 
-  // Officials contacted — which lawmakers this campaign's messages went to,
-  // with level/chamber so the creator can see where pressure is landing.
-  const officialCounts = new Map<string, { name: string; party: string | null; level: string | null; chamber: string | null; count: number }>();
-  for (const msg of campaignMessages) {
-    const name = (msg.legislator_name || '').trim();
-    if (!name) continue;
-    const existing = officialCounts.get(name);
-    if (existing) {
-      existing.count += 1;
-    } else {
-      officialCounts.set(name, {
-        name,
-        party: msg.legislator_party || null,
-        level: msg.legislator_level || null,
-        chamber: msg.legislator_chamber || null,
-        count: 1,
-      });
-    }
-  }
-  const officialsContacted = Array.from(officialCounts.values())
-    .sort((a, b) => b.count - a.count)
-    .slice(0, 15);
-
-  // Party split of contacted officials' messages (is the pressure bipartisan?)
+  // Officials written to: the full count, and the longest list of letters.
+  const OFFICIALS_SHOWN = 15;
+  const officialsContacted = summary.topOfficials
+    .slice(0, OFFICIALS_SHOWN)
+    .map((o) => ({ name: o.name, party: o.party, level: o.level, chamber: o.chamber, count: o.letters }));
   const partySplit: Record<string, number> = {};
-  for (const msg of campaignMessages) {
-    const p = (msg.legislator_party || '').trim();
-    if (!p) continue;
-    partySplit[p] = (partySplit[p] || 0) + 1;
-  }
+  if (summary.parties.democratic) partySplit.Democratic = summary.parties.democratic;
+  if (summary.parties.republican) partySplit.Republican = summary.parties.republican;
+  if (summary.parties.other) partySplit.Other = summary.parties.other;
 
-  // Top states + cities (reach)
-  const stateCounts: Record<string, number> = {};
-  const cityCounts = new Map<string, { city: string; state: string | null; count: number }>();
-  for (const action of actions) {
-    const state = action.participant_state;
-    if (state) stateCounts[state] = (stateCounts[state] || 0) + 1;
-    const city = (action.participant_city || '').trim();
-    if (city) {
-      const key = `${city.toLowerCase()}|${state ?? ''}`;
-      const existing = cityCounts.get(key);
-      if (existing) existing.count += 1;
-      else cityCounts.set(key, { city, state: state ?? null, count: 1 });
-    }
-  }
-  const topStates = Object.entries(stateCounts)
-    .map(([state, count]) => ({ state, count }))
-    .sort((a, b) => b.count - a.count)
-    .slice(0, 10);
-  const topCities = Array.from(cityCounts.values())
-    .sort((a, b) => b.count - a.count)
-    .slice(0, 10);
+  const topStates = summary.states.slice(0, 10).map((s) => ({ state: s.state, count: s.people }));
+  const topCities = summary.cities.slice(0, 10).map((c) => ({ city: c.city, state: c.state, count: c.people }));
 
-  // Recent activity pulse — first name + last initial only.
-  const recentActions = actions.slice(0, 8).map((a) => {
-    const raw = (a.participant_name || '').trim();
-    const parts = raw.split(/\s+/).filter(Boolean);
-    const display = parts.length === 0
-      ? 'Someone'
-      : parts.length === 1
-        ? parts[0]
-        : `${parts[0]} ${parts[parts.length - 1].charAt(0)}.`;
-    return {
-      name: display,
-      city: a.participant_city ?? null,
-      state: a.participant_state ?? null,
-      messages_sent: Number(a.messages_sent) || 0,
-      created_at: a.created_at as string,
-    };
-  });
+  // Recent activity pulse: first name + last initial only.
+  const recentActions = [...people]
+    .sort((a, b) => b.lastMs - a.lastMs)
+    .slice(0, 8)
+    .map((p) => {
+      const parts = (p.name || '').split(/\s+/).filter(Boolean);
+      const display = parts.length === 0
+        ? 'Someone'
+        : parts.length === 1
+          ? parts[0]
+          : `${parts[0]} ${parts[parts.length - 1].charAt(0)}.`;
+      return { name: display, city: p.city, state: p.state, messages_sent: p.letters, created_at: new Date(p.lastMs).toISOString() };
+    });
 
-  // The headline numbers come from the shared counting module so they match
-  // the dashboard, the manage page and the reports: messages sent (not drafts
-  // or failed deliveries) and distinct people, across the campaign and its
-  // steps. The row lists above still feed the breakdowns, which is why the
-  // status breakdown can show failures the headline leaves out.
-  const initiativeCounts = await getInitiativeCounts(admin, campaign.id);
-  const totalMessages = initiativeCounts.messages;
-  const totalActions = initiativeCounts.participants;
+  const totalMessages = summary.messages;
+  const totalActions = summary.participants;
 
   const analytics = {
     kind: 'advocacy' as const,
     total_actions: totalActions,
     total_messages: totalMessages,
-    states_represented: Object.keys(stateCounts),
+    states_represented: summary.states.map((s) => s.state),
     daily_counts: dailyCounts,
     this_week: thisWeek,
     prev_week: prevWeek,
@@ -454,9 +409,15 @@ export default async function CampaignAnalyticsPage({ params }: PageProps) {
     party_split: partySplit,
     top_states: topStates,
     top_cities: topCities,
+    officials_total: summary.officials,
+    letters_note: {
+      calls: summary.calls,
+      copied_or_form: summary.copiedOrFormOpened,
+      failed: summary.notDelivered,
+    },
     officials_contacted: officialsContacted,
     recent_actions: recentActions,
-    cities_count: cityCounts.size,
+    cities_count: summary.cities.length,
     avg_messages_per_action: totalActions > 0 ? Math.round((totalMessages / totalActions) * 10) / 10 : 0,
     // Where participants landed. Only official weigh-ins run the stance step, so
     // this is 0/0 (hidden) for directional user campaigns.
@@ -465,16 +426,20 @@ export default async function CampaignAnalyticsPage({ params }: PageProps) {
       oppose: Number(campaign.oppose_count) || 0,
     },
     campaign_slug: campaign.slug as string,
-    // Individual messages for the browser + CSV export ("dig deeper").
-    messages: campaignMessages.map((m) => ({
+    // Individual rows for the browser + CSV export ("dig deeper"): the same
+    // counted rows as above, so no drafts and no test sends. Letters, calls,
+    // copies and failed deliveries each carry their own plain status.
+    messages: [...counted]
+      .sort((a, b) => String(b.created_at ?? '').localeCompare(String(a.created_at ?? '')))
+      .map((m) => ({
       created_at: m.created_at as string,
-      name: (m.advocate_name as string | null) ?? null,
-      city: (m.advocate_city as string | null) ?? null,
-      state: (m.advocate_state as string | null) ?? null,
-      official: (m.legislator_name as string | null) ?? null,
-      party: (m.legislator_party as string | null) ?? null,
-      method: (m.delivery_method as string | null) ?? null,
-      status: (m.delivery_status as string | null) ?? null,
+      name: m.advocate_name ?? null,
+      city: m.advocate_city ?? null,
+      state: m.advocate_state ?? null,
+      official: m.legislator_name ?? null,
+      party: m.legislator_party ?? null,
+      method: m.delivery_method ?? null,
+      status: m.delivery_status ?? null,
       // The message text is deliberately NOT sent to the organization's
       // browser. See the note in MessageBrowser: the privacy policy promises
       // a constituent's letter is never handed to a political organization,

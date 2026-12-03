@@ -231,7 +231,9 @@ async function campaignDetail(ctx: ToolContext, slug: string) {
       delivered: counts.delivered,
       in_flight: counts.inFlight,
       not_delivered: counts.notDelivered,
-      sent_by_the_constituent_themselves: counts.selfSent,
+      opened_in_their_own_email_app: counts.selfSent,
+      calls: counts.calls,
+      text_copied_or_office_form_opened: counts.copiedOrFormOpened,
       stories: counts.stories,
     },
   };
