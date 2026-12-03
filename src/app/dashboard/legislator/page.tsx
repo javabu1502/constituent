@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase';
+import { resolveOrgContext } from '@/lib/org-context';
 import { LegislatorIntelView } from '@/components/dashboard/LegislatorIntelView';
 
 export const metadata: Metadata = { title: 'Legislator Intel | My Democracy', robots: { index: false } };
@@ -23,8 +24,9 @@ export default async function LegislatorIntelPage({
   if (!user) redirect('/login');
 
   const admin = createAdminClient();
-  const { data: profile } = await admin.from('profiles').select('account_type').eq('user_id', user.id).single();
+  const orgCtx = await resolveOrgContext(user.id);
+  const { data: profile } = await admin.from('profiles').select('account_type').eq('user_id', orgCtx.orgUserId).single();
   if (profile?.account_type !== 'organization') redirect('/dashboard');
 
-  return <LegislatorIntelView orgUserId={user.id} legislatorId={id} />;
+  return <LegislatorIntelView orgUserId={orgCtx.orgUserId} legislatorId={id} />;
 }

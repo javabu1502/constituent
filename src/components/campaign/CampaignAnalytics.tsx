@@ -691,7 +691,7 @@ function AdvocateOverview({
   const fmt = (d: Date) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
   const firstName = advocate.name.split(' ')[0];
 
-  const shoutOut = `Thank you to ${firstName}${advocate.city ? ` from ${advocate.city}` : ''}, who has sent ${theirs.length} message${theirs.length !== 1 ? 's' : ''} to ${officials.length} lawmaker${officials.length !== 1 ? 's' : ''} in this campaign.`;
+  const shoutOut = `Thank you to ${firstName}${advocate.city ? ` from ${advocate.city}` : ''}, who has sent ${theirs.length} letter${theirs.length !== 1 ? 's' : ''} to ${officials.length} lawmaker${officials.length !== 1 ? 's' : ''} in this campaign.`;
 
   return (
     <div className="mb-4 p-4 rounded-xl border-2 border-purple-200 dark:border-purple-800 bg-purple-50/50 dark:bg-purple-900/10">
@@ -702,7 +702,7 @@ function AdvocateOverview({
             {advocate.city && <span className="font-normal text-gray-500 dark:text-gray-400"> · {advocate.city}</span>}
           </h4>
           <p className="text-xs text-gray-500 dark:text-gray-400">
-            {theirs.length} message{theirs.length !== 1 ? 's' : ''} to {officials.length} official{officials.length !== 1 ? 's' : ''}
+            {theirs.length} letter{theirs.length !== 1 ? 's' : ''} to {officials.length} official{officials.length !== 1 ? 's' : ''}
             {first && last && ` · active ${fmt(first)}${+first !== +last ? ` – ${fmt(last)}` : ''}`}
           </p>
         </div>
@@ -776,7 +776,7 @@ function MessageBrowser({ messages, slug, isDemo = false }: { messages: NonNulla
   return (
     <div className="bg-surface dark:bg-gray-800 rounded-xl border border-rule dark:border-gray-700 p-5">
       <div className="flex items-center justify-between gap-3 mb-1">
-        <h3 className="text-base font-semibold text-gray-900 dark:text-white">Messages</h3>
+        <h3 className="text-base font-semibold text-gray-900 dark:text-white">Letters</h3>
         {!isDemo && (
           <a
             href={exportHref}
@@ -929,13 +929,13 @@ export function CampaignAnalytics({ analytics, campaignName, insightsPanel, hide
       {/* Stats cards row — use, impact, reach */}
       <div className="grid grid-cols-2 lg:grid-cols-6 gap-3">
         <div className="bg-surface dark:bg-gray-800 rounded-xl border border-rule dark:border-gray-700 p-4">
-          <p className="text-xs text-gray-500 dark:text-gray-400">Total Actions</p>
+          <p className="text-xs text-gray-500 dark:text-gray-400">People who took part</p>
           <p className="text-2xl font-bold text-gray-900 dark:text-white mt-1">
             {analytics.total_actions.toLocaleString()}
           </p>
         </div>
         <div className="bg-surface dark:bg-gray-800 rounded-xl border border-rule dark:border-gray-700 p-4">
-          <p className="text-xs text-gray-500 dark:text-gray-400">Total Messages</p>
+          <p className="text-xs text-gray-500 dark:text-gray-400">Letters sent</p>
           <p className="text-2xl font-bold text-gray-900 dark:text-white mt-1">
             {analytics.total_messages.toLocaleString()}
           </p>
@@ -994,7 +994,7 @@ export function CampaignAnalytics({ analytics, campaignName, insightsPanel, hide
           <div className="bg-surface dark:bg-gray-800 rounded-xl border border-rule dark:border-gray-700 p-5">
             <h3 className="text-base font-semibold text-gray-900 dark:text-white mb-1">Where participants stand</h3>
             <p className="text-xs text-gray-500 dark:text-gray-400 mb-4">
-              The position each participant chose before their message was written. {total.toLocaleString()} took a position.
+              The position each participant chose before their letter was written. {total.toLocaleString()} took a position.
             </p>
             <div className="flex h-3 w-full overflow-hidden rounded-full">
               <div className="bg-emerald-500" style={{ width: `${supportPct}%` }} />
@@ -1019,7 +1019,7 @@ export function CampaignAnalytics({ analytics, campaignName, insightsPanel, hide
       {/* Daily activity chart */}
       <CollapsibleSection title="Daily Activity" defaultOpen={false}>
         <div className="bg-surface dark:bg-gray-800 rounded-xl border border-rule dark:border-gray-700 p-5">
-          <DailyBarChart counts={analytics.daily_counts} unit="action" />
+          <DailyBarChart counts={analytics.daily_counts} unit="participant" />
         </div>
       </CollapsibleSection>
 
@@ -1029,7 +1029,7 @@ export function CampaignAnalytics({ analytics, campaignName, insightsPanel, hide
         <CollapsibleSection title="Officials Contacted" badge={`${analytics.officials_contacted.length}`} defaultOpen={false}>
         <div className="bg-surface dark:bg-gray-800 rounded-xl border border-rule dark:border-gray-700 p-5">
           <p className="text-xs text-gray-500 dark:text-gray-400 mb-3">
-            Which lawmakers your campaign&rsquo;s messages went to. Use this to see where pressure is landing and
+            Which lawmakers your campaign&rsquo;s letters went to. Use this to see where pressure is landing and
             which offices to target next.
           </p>
           {partyTotal > 0 && partyEntries.length > 1 && (
@@ -1074,7 +1074,7 @@ export function CampaignAnalytics({ analytics, campaignName, insightsPanel, hide
                     )}
                   </span>
                   <span className="text-gray-500 dark:text-gray-400 shrink-0 ml-2">
-                    {count} message{count !== 1 ? 's' : ''}
+                    {count} letter{count !== 1 ? 's' : ''}
                   </span>
                 </div>
                 <div className="w-full bg-gray-100 dark:bg-gray-700 rounded-full h-2">
@@ -1093,11 +1093,11 @@ export function CampaignAnalytics({ analytics, campaignName, insightsPanel, hide
       {/* Outcomes and Delivery methods side by side */}
       <CollapsibleSection title="Outcomes and Delivery" defaultOpen={false}>
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {/* Message outcomes — how far each message got */}
+        {/* Message outcomes — how far each letter got */}
         <div className="bg-surface dark:bg-gray-800 rounded-xl border border-rule dark:border-gray-700 p-5">
-          <h3 className="text-base font-semibold text-gray-900 dark:text-white mb-1">Message Outcomes</h3>
+          <h3 className="text-base font-semibold text-gray-900 dark:text-white mb-1">Letter Outcomes</h3>
           <p className="text-xs text-gray-500 dark:text-gray-400 mb-4">
-            How far messages got, from opening a contact form to confirmed delivery.
+            How far letters got, from opening a contact form to confirmed delivery.
           </p>
           {statusEntries.length === 0 ? (
             <p className="text-sm text-gray-500 dark:text-gray-400">No data yet</p>
@@ -1110,7 +1110,7 @@ export function CampaignAnalytics({ analytics, campaignName, insightsPanel, hide
                       {formatStatus(status)}
                     </span>
                     <span className="text-gray-500 dark:text-gray-400">
-                      {count} message{count !== 1 ? 's' : ''}
+                      {count} letter{count !== 1 ? 's' : ''}
                     </span>
                   </div>
                   <div className="w-full bg-gray-100 dark:bg-gray-700 rounded-full h-2">
@@ -1142,7 +1142,7 @@ export function CampaignAnalytics({ analytics, campaignName, insightsPanel, hide
                       {formatDeliveryMethod(method)}
                     </span>
                     <span className="text-gray-500 dark:text-gray-400">
-                      {count} message{count !== 1 ? 's' : ''}
+                      {count} letter{count !== 1 ? 's' : ''}
                     </span>
                   </div>
                   <div className="w-full bg-gray-100 dark:bg-gray-700 rounded-full h-2">
@@ -1175,7 +1175,7 @@ export function CampaignAnalytics({ analytics, campaignName, insightsPanel, hide
                   <div className="flex items-center justify-between text-sm mb-1">
                     <span className="font-medium text-gray-700 dark:text-gray-300">{state}</span>
                     <span className="text-gray-500 dark:text-gray-400">
-                      {count} action{count !== 1 ? 's' : ''}
+                      {count} participant{count !== 1 ? 's' : ''}
                     </span>
                   </div>
                   <div className="w-full bg-gray-100 dark:bg-gray-700 rounded-full h-2">
@@ -1205,7 +1205,7 @@ export function CampaignAnalytics({ analytics, campaignName, insightsPanel, hide
                       {city}{state ? `, ${state}` : ''}
                     </span>
                     <span className="text-gray-500 dark:text-gray-400">
-                      {count} action{count !== 1 ? 's' : ''}
+                      {count} participant{count !== 1 ? 's' : ''}
                     </span>
                   </div>
                   <div className="w-full bg-gray-100 dark:bg-gray-700 rounded-full h-2">
@@ -1222,7 +1222,7 @@ export function CampaignAnalytics({ analytics, campaignName, insightsPanel, hide
       </div>
       </CollapsibleSection>
 
-      {/* Message browser + CSV export — read every message, dig deeper */}
+      {/* Message browser + CSV export — read every letter, dig deeper */}
       {analytics.campaign_slug && analytics.messages && analytics.messages.length > 0 && (
         <MessageBrowser messages={analytics.messages} slug={analytics.campaign_slug} isDemo={isDemo} />
       )}
@@ -1239,7 +1239,7 @@ export function CampaignAnalytics({ analytics, campaignName, insightsPanel, hide
                   {(a.city || a.state) && (
                     <span className="text-gray-500 dark:text-gray-400"> from {[a.city, a.state].filter(Boolean).join(', ')}</span>
                   )}{' '}
-                  took action{a.messages_sent > 0 ? `, ${a.messages_sent} message${a.messages_sent !== 1 ? 's' : ''}` : ''}
+                  took part{a.messages_sent > 0 ? `, ${a.messages_sent} letter${a.messages_sent !== 1 ? 's' : ''}` : ''}
                 </span>
                 <span className="text-xs text-gray-400 dark:text-gray-500 shrink-0">
                   {new Date(a.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}

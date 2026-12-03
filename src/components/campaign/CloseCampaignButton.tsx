@@ -77,7 +77,7 @@ export function CloseCampaignButton({
               <p className="text-sm text-gray-600 dark:text-gray-400 text-center mb-6">
                 {isStory
                   ? 'The campaign stops collecting stories.'
-                  : 'The campaign stops collecting messages.'}{' '}
+                  : 'The campaign stops collecting letters.'}{' '}
                 The public page and the embed say it is closed and show your recorded outcome.
                 Nothing is deleted, and you can reopen it.
                 {stepCount > 0 ? ` This closes its ${steps} too.` : ''}

@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { titleWithBill } from '@/lib/bill-title';
 import { createAdminClient } from '@/lib/supabase';
 import { listStateCommittees } from '@/lib/state-committees';
 import { getCommitteesForMember } from '@/lib/legislators';
@@ -186,11 +187,11 @@ export async function LegislatorIntelView({
               <li key={c.id as string} className="py-2.5 flex items-center justify-between gap-3">
                 <div className="min-w-0">
                   <Link href={`/campaign/${c.slug}/analytics`} className="text-sm font-medium text-gray-900 dark:text-white hover:underline">
-                    {c.bill_ref ? `${c.bill_ref}: ` : ''}{c.headline}
+                    {titleWithBill(c.bill_ref as string | null, String(c.headline))}
                   </Link>
                   <p className="text-xs text-gray-500 dark:text-gray-400">
                     {c.outcome ? OUTCOME_LABELS[c.outcome as string] ?? c.outcome : 'Ongoing'}
-                    {mc > 0 ? ` · ${mc} constituent message${mc !== 1 ? 's' : ''} to them` : ' · no constituent messages to them'}
+                    {mc > 0 ? ` · ${mc} constituent letter${mc !== 1 ? 's' : ''} to them` : ' · no constituent letters to them'}
                   </p>
                 </div>
                 {p ? (
@@ -212,7 +213,7 @@ export async function LegislatorIntelView({
       <section className="mb-8 rounded-xl border border-rule dark:border-gray-700 bg-surface dark:bg-gray-800 p-5">
         <h2 className="text-base font-semibold text-gray-900 dark:text-white mb-1">Constituent pressure</h2>
         <p className="text-xs text-gray-500 dark:text-gray-400 mb-3">
-          {msgs.length.toLocaleString()} message{msgs.length !== 1 ? 's' : ''} from constituents across your campaigns
+          {msgs.length.toLocaleString()} letter{msgs.length !== 1 ? 's' : ''} from constituents across your campaigns
           {thankCount > 0 ? ` (${thankCount} thank-you${thankCount !== 1 ? 's' : ''})` : ''}. Cite this number in meetings.
         </p>
         {msgs.length > 0 && (

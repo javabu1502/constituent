@@ -58,7 +58,7 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body
-        className={`${archivo.variable} ${plexMono.variable} antialiased min-h-screen flex flex-col bg-background dark:bg-gray-900`}
+        className={`${archivo.variable} ${plexMono.variable} antialiased min-h-screen flex flex-col pb-16 sm:pb-0 bg-background dark:bg-gray-900`}
       >
         <a
           href="#main-content"

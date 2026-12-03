@@ -7,16 +7,17 @@ import { createAdminClient } from '@/lib/supabase';
 import { isCampaignClosed } from '@/lib/campaign-close';
 import { STAGE_GOAL_LABELS, stageOrder, type StageGoal } from '@/lib/stages';
 import { resolveBillPositions } from '@/lib/card-bill-position';
+import { getCountsIndex } from '@/lib/campaign-counts';
 
-export const metadata: Metadata = { title: 'Your advocacy actions | My Democracy', robots: { index: false } };
+export const metadata: Metadata = { title: 'Your steps | My Democracy', robots: { index: false } };
 
 type Row = Record<string, string | number | null>;
 
 /**
- * Every advocacy action an organization is running, on one page.
+ * Every step an organization is running, on one page.
  *
  * Until now each view was scoped to one campaign. An organization with a
- * dozen campaigns and twenty actions could see any single one of them and
+ * dozen campaigns and twenty steps could see any single one of them and
  * could not answer the question they actually open the dashboard with on a
  * Monday: what is live, what is quiet, and what needs me today.
  *
@@ -27,7 +28,7 @@ type Row = Record<string, string | number | null>;
  * forgotten, and both deserve a look. Closed actions sit at the bottom as a
  * record.
  */
-export default async function DashboardActionsPage() {
+export default async function DashboardStepsPage() {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect('/login');
@@ -51,6 +52,12 @@ export default async function DashboardActionsPage() {
   const all = (campaigns ?? []) as Row[];
   const parents = new Map(all.filter((c) => !c.parent_campaign_id).map((c) => [String(c.id), c]));
   const actions = all.filter((c) => c.parent_campaign_id);
+
+  // Messages sent on each action, counted from rows like every other screen.
+  const index = await getCountsIndex(
+    admin,
+    all.map((c) => ({ id: String(c.id), parent_campaign_id: (c.parent_campaign_id as string | null) ?? null })),
+  );
 
   const positions = await resolveBillPositions(
     [...parents.values()].map((c) => ({
@@ -92,8 +99,8 @@ export default async function DashboardActionsPage() {
       id: String(a.id),
       slug: String(a.slug),
       headline: String(a.headline ?? ''),
-      goalLabel: STAGE_GOAL_LABELS[goal] ?? 'Custom action',
-      messages: Number(a.action_count) || 0,
+      goalLabel: STAGE_GOAL_LABELS[goal] ?? 'Custom step',
+      messages: index ? index.own(String(a.id)).messages : Number(a.action_count) || 0,
       closed,
       behind,
       parentSlug: parent ? String(parent.slug) : null,
@@ -128,23 +135,23 @@ export default async function DashboardActionsPage() {
         <p className={`text-base font-bold ${dim ? 'text-gray-500 dark:text-gray-400' : 'text-gray-900 dark:text-white'}`}>
           {r.messages.toLocaleString()}
         </p>
-        <p className="text-xs text-gray-500 dark:text-gray-400">message{r.messages === 1 ? '' : 's'}</p>
+        <p className="text-xs text-gray-500 dark:text-gray-400">letter{r.messages === 1 ? '' : 's'}</p>
       </div>
     </div>
   );
 
   return (
     <div className="max-w-4xl mx-auto px-4 py-8">
-      <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Your advocacy actions</h1>
+      <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Your steps</h1>
       <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
-        Actions from all your campaigns. {live.length} live, {closed.length} closed.
+        Steps from all your campaigns. {live.length} live, {closed.length} closed.
       </p>
 
       {rows.length === 0 && (
         <div className="mt-6 bg-surface dark:bg-gray-800 rounded-xl border border-rule dark:border-gray-700 p-8 text-center">
           <p className="text-gray-600 dark:text-gray-400">
-            An action is one ask inside a campaign, such as recruiting cosponsors. You add
-            them from a campaign&rsquo;s page.
+            A step is one ask inside a campaign, such as recruiting cosponsors. You add steps
+            from a campaign&rsquo;s page.
           </p>
           <Link href="/dashboard" className="inline-block mt-4 px-5 py-2.5 bg-purple-600 hover:bg-purple-700 text-white text-sm font-medium rounded-lg">
             Go to your campaigns

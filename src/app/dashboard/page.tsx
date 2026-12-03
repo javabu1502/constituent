@@ -14,7 +14,7 @@ import { RepActivitySection } from '@/components/dashboard/RepActivitySection';
 import { VoterInfoCard } from '@/components/dashboard/VoterInfoCard';
 import { CampaignCard } from '@/components/dashboard/CampaignCard';
 import { OrgDashboard } from '@/components/dashboard/OrgDashboard';
-import { getPortfolioCounts } from '@/lib/campaign-counts';
+import { getCountsIndex } from '@/lib/campaign-counts';
 import { CollapsibleSection } from '@/components/ui/CollapsibleSection';
 import { GettingStartedChecklist } from '@/components/dashboard/GettingStartedChecklist';
 import { WelcomeTour } from '@/components/dashboard/WelcomeTour';
@@ -23,7 +23,7 @@ import { MyStoriesSection } from '@/components/dashboard/MyStoriesSection';
 
 export const metadata: Metadata = {
   title: 'Dashboard | My Democracy',
-  description: 'Your elected officials, their latest activity, and your message history in one place.',
+  description: 'Your elected officials, their latest activity, and your letter history in one place.',
 };
 
 function getPartyBadgeClass(party: string) {
@@ -240,12 +240,22 @@ export default async function DashboardPage() {
     // Exact counts across every campaign the org runs, steps included. The
     // tile used to sum `campaigns.action_count`, which counts officials
     // engaged rather than people, and label the result as supporters.
-    const portfolio = await getPortfolioCounts(admin, allCampaigns.map((c) => c.id as string));
+    const index = await getCountsIndex(
+      admin,
+      allCampaigns.map((c) => ({ id: c.id as string, parent_campaign_id: (c.parent_campaign_id as string | null) ?? null })),
+    );
+    const portfolio = index?.portfolio ?? null;
+    const counts = index
+      ? Object.fromEntries(
+          allCampaigns.filter((c) => !c.parent_campaign_id).map((c) => [c.id as string, index.initiative(c.id as string)]),
+        )
+      : undefined;
     return (
       <OrgDashboard
         displayName={(orgProfile?.org_name as string) || (orgProfile?.name as string) || user.email || 'Your organization'}
         campaigns={allCampaigns}
         portfolio={portfolio}
+        counts={counts}
         billPositions={billPositions}
         identityComplete={
           !!(orgProfile as Record<string, unknown> | null)?.org_logo_url &&
@@ -296,7 +306,7 @@ export default async function DashboardPage() {
           <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">What you&rsquo;ve done so far.</p>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             <a href="#messages" className="bg-surface dark:bg-gray-800 rounded-xl border border-rule dark:border-gray-700 p-4 hover:border-purple-300 dark:hover:border-purple-600 transition-colors">
-              <p className="text-sm text-gray-500 dark:text-gray-400">Messages Sent</p>
+              <p className="text-sm text-gray-500 dark:text-gray-400">Letters Sent</p>
               <p className="text-3xl font-bold text-gray-900 dark:text-white mt-1">{totalMessages}</p>
               <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">
                 {emailsSent} email{emailsSent !== 1 ? 's' : ''} · {callsMade} call{callsMade !== 1 ? 's' : ''}
@@ -349,7 +359,7 @@ export default async function DashboardPage() {
       {/* Messages I've Sent */}
       <section id="messages" className="mb-10 scroll-mt-24">
         <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-1">
-          Messages I&rsquo;ve Sent{totalMessages > 0 ? ` (${totalMessages})` : ''}
+          Letters I&rsquo;ve Sent{totalMessages > 0 ? ` (${totalMessages})` : ''}
         </h2>
         <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">Your outreach history.</p>
         {!messages || messages.length === 0 ? (
@@ -359,8 +369,8 @@ export default async function DashboardPage() {
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
                 </svg>
               </div>
-              <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">No messages yet</h3>
-              <p className="text-gray-600 dark:text-gray-400 mb-4">Send a message to your officials to see your history here.</p>
+              <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">No letters yet</h3>
+              <p className="text-gray-600 dark:text-gray-400 mb-4">Write to your officials to see your history here.</p>
               <Link
                 href="/contact"
                 className="inline-block px-6 py-2.5 bg-purple-600 hover:bg-purple-700 text-white font-medium rounded-lg transition-colors"

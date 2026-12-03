@@ -52,6 +52,11 @@ export default async function EditCampaignPage({
     targetLevel: (campaign.target_level as 'federal' | 'state' | 'both' | 'local') ?? 'federal',
     direction: (campaign.direction as 'support' | 'oppose' | null) ?? '',
     messageTemplate: campaign.message_template ?? '',
+    ask: campaign.ask ?? '',
+    redirectUrl: campaign.redirect_url ?? '',
+    extraRecipients: (
+      ((campaign.target_filter as { recipients?: Array<{ name?: string; title?: string; email?: string }> } | null)?.recipients) ?? []
+    ).map((r) => ({ name: r.name ?? '', title: r.title ?? '', email: r.email ?? '' })),
     talkingPointsCoverage: campaign.talking_points_coverage === 'fit' ? 'fit' : 'all',
     storyPrompt: campaign.story_prompt ?? '',
     usageStatement: campaign.usage_statement ?? '',
@@ -70,8 +75,8 @@ export default async function EditCampaignPage({
   return (
     <div className="max-w-2xl mx-auto px-4 py-8">
       <div className="mb-6">
-        <Link href="/dashboard" className="text-sm text-purple-600 dark:text-purple-400 hover:underline">
-          &larr; Dashboard
+        <Link href={`/campaign/${slug}/analytics`} className="text-sm text-purple-600 dark:text-purple-400 hover:underline">
+          &larr; Campaign hub
         </Link>
         <h1 className="text-2xl font-bold text-gray-900 dark:text-white mt-2">Edit Campaign</h1>
         <p className="text-gray-600 dark:text-gray-400 mt-1">{campaign.headline}</p>

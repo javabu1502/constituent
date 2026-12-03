@@ -27,7 +27,7 @@ const steps = [
     key: 'message',
     title: 'Send your first message',
     description: 'Pick an issue, say why you care, and edit the draft before it goes out.',
-    doneText: 'First message sent',
+    doneText: 'First letter sent',
     href: '/contact',
   },
 ] as const;

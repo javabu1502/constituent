@@ -99,7 +99,7 @@ export function CoalitionPanel({ slug, initialOutcome, isDemo = false }: { slug:
               <div className="flex items-center justify-between gap-2">
                 <span className="text-sm font-medium text-gray-900 dark:text-white">{s.name}</span>
                 <button type="button" onClick={() => { setOpen(open === s.id ? null : s.id); setNoteDraft(''); }} className="text-xs text-purple-600 dark:text-purple-400 hover:underline shrink-0">
-                  Convos{convos.length ? ` (${convos.length})` : ''}
+                  Conversations{convos.length ? ` (${convos.length})` : ''}
                 </button>
               </div>
               {s.statement && <p className="text-xs text-gray-600 dark:text-gray-400 italic mt-1">&ldquo;{s.statement}&rdquo;</p>}

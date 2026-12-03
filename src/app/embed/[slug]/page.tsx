@@ -1,3 +1,4 @@
+import { withCurrentBranding } from '@/lib/campaign-branding';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { createAdminClient } from '@/lib/supabase';
@@ -46,7 +47,8 @@ export default async function CampaignEmbedPage({ params }: PageProps) {
     notFound();
   }
 
-  const campaign = data as Campaign;
+  // The organisation's branding as it is now, not as it was at creation.
+  const campaign = (await withCurrentBranding(admin, data as Campaign)) as Campaign;
   const isStory = campaign.campaign_type === 'storytelling';
 
   let parentCampaign: { slug: string; headline: string } | null = null;
