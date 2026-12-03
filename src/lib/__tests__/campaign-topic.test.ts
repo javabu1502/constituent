@@ -42,7 +42,7 @@ describe('validateTopic', () => {
     expect(validateTopic('los permisos de trabajo', 'es')).toBe('los permisos de trabajo');
   });
   it('keeps child support, which contains a verb-like word', () => {
-    expect(validateTopic('child support payments')).toBe('child support payments');
+    expect(validateTopic('child support enforcement')).toBe('child support enforcement');
   });
 });
 
