@@ -194,4 +194,20 @@ describe('one fixture through every loader', () => {
     expect(html).toContain('This is an action in');
     expect(html).not.toContain('own link');
   });
+
+  it('the public progress line and the people figure are the people count, in both languages', async () => {
+    const { publicCampaignCounts, proofFigures } = await import('../public-counts');
+    const { campaignPageCopy } = await import('../copy/campaign-page');
+    const pub = await publicCampaignCounts('p');
+    const f = proofFigures(false, pub, { actionCount: 999, storyCount: 999 });
+    expect(f.progress).toBe(EXPECTED.people);
+    expect(f.letters).toBe(EXPECTED.letters);
+    expect(campaignPageCopy('en').progressLetters(f.progress)).toBe('4 people have written so far');
+    expect(campaignPageCopy('es').progressLetters(f.progress)).toBe('4 personas han escrito hasta ahora');
+    expect(campaignPageCopy('en').progressLetters(1)).toBe('1 person has written so far');
+    expect(campaignPageCopy('es').progressLetters(1)).toBe('1 persona ha escrito hasta ahora');
+    // A story page counts storytellers, and an official weigh-in keeps its counters.
+    expect(proofFigures(true, pub, { actionCount: 999, storyCount: 999 }).storytellers).toBe(pub!.participants);
+    expect(proofFigures(false, null, { actionCount: 7, storyCount: 3 }).progress).toBe(7);
+  });
 });

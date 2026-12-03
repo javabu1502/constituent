@@ -20,7 +20,7 @@ import { participateCopy } from '@/lib/copy/participate';
 import { campaignPageCopy } from '@/lib/copy/campaign-page';
 import { US_STATES } from '@/lib/constants';
 import { countCampaignParticipants } from '@/lib/campaign-counts';
-import { publicCampaignCounts } from '@/lib/public-counts';
+import { proofFigures, publicCampaignCounts } from '@/lib/public-counts';
 import type { Campaign } from '@/lib/types';
 import { JsonLd } from '@/components/seo/JsonLd';
 import {
@@ -158,8 +158,10 @@ export default async function CampaignPage({ params }: PageProps) {
     : isStory || isSignOn
       ? 0
       : await countCampaignParticipants(admin, campaign.id);
-  const lettersCount = shared ? shared.messages : campaign.action_count;
-  const storiesCount = shared ? shared.stories : campaign.story_count;
+  const figures = proofFigures(isStory, shared, { actionCount: campaign.action_count, storyCount: campaign.story_count });
+  const lettersCount = figures.letters;
+  const storiesCount = figures.stories;
+  const storytellers = figures.storytellers;
 
   // A sign-on letter counts signatures, and shows only the names whose owners
   // asked for that. The address every signer gives is evidence for the office,
@@ -533,10 +535,10 @@ export default async function CampaignPage({ params }: PageProps) {
               {isStory ? (
                 <>
                   <span className="text-lg font-bold text-purple-700 dark:text-purple-300">
-                    {storiesCount}
+                    {storytellers}
                   </span>
                   <span className="text-sm text-purple-600 dark:text-purple-400">
-                    {pg.personHasShared(storiesCount)}
+                    {pg.personHasShared(storytellers)}
                   </span>
                 </>
               ) : (
@@ -553,7 +555,8 @@ export default async function CampaignPage({ params }: PageProps) {
           </div>
           {/* Progress bar toward next milestone */}
           {(() => {
-            const count = isStory ? storiesCount : lettersCount;
+            // The line under the bar counts people, so the bar does too.
+            const count = figures.progress;
             const milestones = [10, 25, 50, 100, 250, 500, 1000];
             const next = milestones.find(m => m > count) ?? milestones[milestones.length - 1];
             const pct = Math.min((count / next) * 100, 100);
