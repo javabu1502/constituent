@@ -73,3 +73,11 @@ describe('CampaignForm, an extra address row', () => {
     expect(html).toContain('+ Add another');
   });
 });
+
+describe('CampaignForm, committee action address mode', () => {
+  const q = 'type=advocacy&parent=p1&goal=committee';
+  it('is hidden until an address is entered', async () => {
+    const html = await render(q, { parentBill: null });
+    expect(html).not.toContain('Send here only when the supporter has no legislator on the committee');
+  });
+});

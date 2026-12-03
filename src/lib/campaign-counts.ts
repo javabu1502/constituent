@@ -361,6 +361,12 @@ function methodOf(row: CountedRow): string {
   return 'email';
 }
 
+/** Ids the participate flow gives to addresses an organization added. */
+export function isAddedAddress(id: string | null | undefined): boolean {
+  const v = (id ?? '').trim();
+  return v.startsWith('fixed:') || v.startsWith('case-contact:');
+}
+
 function partyBucket(raw: string | null | undefined): 'democratic' | 'republican' | 'other' | null {
   const p = (raw ?? '').trim();
   if (!p) return null;
@@ -467,7 +473,10 @@ export function summarizeRows(rows: CountedRow[]): CountSummary {
     }
     if (!isLetterBucket(r.bucket)) continue;
 
-    const party = partyBucket(r.legislator_party);
+    // A letter to an address the organization added (a committee inbox) is a
+    // letter sent and is listed under the name given, but it is not a
+    // legislator, so it has no party.
+    const party = isAddedAddress(r.legislator_id) ? null : partyBucket(r.legislator_party);
     if (party) parties[party] += 1;
     if (r.message_intent === 'persuade') intents.persuade += 1;
     else if (r.message_intent === 'thank') intents.thank += 1;

@@ -237,6 +237,8 @@ export const createCampaignSchema = z.object({
     )
     .max(10)
     .optional(),
+  // Committee actions: 'always' (default) or 'when_no_member'.
+  recipients_mode: z.enum(['always', 'when_no_member']).optional(),
   // Stage creation: email everyone who already acted on the initiative.
   notify_supporters: z.boolean().optional(),
 }).superRefine((data, ctx) => {
@@ -337,6 +339,8 @@ export const updateCampaignSchema = z
       )
       .max(10)
       .optional(),
+    // Committee actions: when the added addresses get the letter.
+    recipients_mode: z.enum(['always', 'when_no_member']).optional(),
   })
   .refine((data) => Object.values(data).some((v) => v !== undefined), {
     message: 'At least one field is required',
