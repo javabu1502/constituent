@@ -126,20 +126,24 @@ export async function CampaignStages({
     campaign.campaign_type === 'topic' && !campaign.direction ? '&needs_direction=1' : ''
   }`;
   const storyHref = `/campaign/create?type=storytelling&${parentQuery}`;
+  // A sign-on action lists its signers by the same chambers as the campaign.
+  const signonHref = `/campaign/create?type=signon&${parentQuery}&target=${campaign.target_level ?? 'federal'}${
+    campaign.bill_level === 'state' && campaign.bill_state ? `&state=${campaign.bill_state}` : ''
+  }`;
 
   return (
     <div className="mb-8 rounded-xl border border-rule dark:border-gray-700 bg-surface dark:bg-gray-800 p-5">
       <h2 className="text-base font-semibold text-gray-900 dark:text-white mb-1">Actions</h2>
       <p className="text-xs text-gray-500 dark:text-gray-400 mb-4">
         An action is one way to take part in this campaign, and each has its own link.
-        {canAdd ? ' Add a letter action each time the bill moves, or add a story collection.' : ''}
+        {canAdd ? ' Add a letter action each time the bill moves, a story collection, or a letter to sign.' : ''}
       </p>
       {canAdd && (
         <details className="mb-4">
           <summary className="inline-block list-none cursor-pointer text-sm font-medium px-3 py-1.5 rounded-lg border border-purple-300 dark:border-purple-700 text-purple-700 dark:text-purple-300 hover:bg-purple-50 dark:hover:bg-purple-900/20 transition-colors [&::-webkit-details-marker]:hidden">
             + Add an action
           </summary>
-          <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-4">
             <Link
               href={letterHref}
               className="bg-surface dark:bg-gray-800 rounded-2xl border-2 border-rule dark:border-gray-700 hover:border-purple-500 dark:hover:border-purple-500 p-5 transition-colors"
@@ -156,6 +160,15 @@ export async function CampaignStages({
               <h3 className="text-base font-semibold text-gray-900 dark:text-white mb-1">{ACTION_KIND_LABELS.story}</h3>
               <p className="text-sm text-gray-600 dark:text-gray-400">
                 Collect personal stories from your supporters. Each story is saved with the storyteller&apos;s permissions.
+              </p>
+            </Link>
+            <Link
+              href={signonHref}
+              className="bg-surface dark:bg-gray-800 rounded-2xl border-2 border-rule dark:border-gray-700 hover:border-purple-500 dark:hover:border-purple-500 p-5 transition-colors"
+            >
+              <h3 className="text-base font-semibold text-gray-900 dark:text-white mb-1">{ACTION_KIND_LABELS.signon}</h3>
+              <p className="text-sm text-gray-600 dark:text-gray-400">
+                Supporters sign one letter that you write. You send it to each office with its signers attached.
               </p>
             </Link>
           </div>

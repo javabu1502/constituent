@@ -172,10 +172,10 @@ describe('the same campaign on every organization screen', () => {
     const { buildCampaignReport } = await import('../report');
     const { CampaignStages } = await import('@/components/campaign/CampaignStages');
     const report = await buildCampaignReport((tables.campaigns as Row[])[0] as never, NOW);
-    const byGoal = Object.fromEntries((report.stages ?? []).map((s) => [s.slug, s]));
+    const byGoal = Object.fromEntries((report.actions ?? []).map((s) => [s.slug, s]));
     // Step 1: ann (letter), eve (copy), fay (form), zed (participation only) -> 4 people, 1 letter. Step 2: gil -> 1 person, 1 letter.
-    expect(byGoal['hb-1-committee']).toMatchObject({ constituents: 4, messages: 1 });
-    expect(byGoal['hb-1-floor']).toMatchObject({ constituents: 1, messages: 1 });
+    expect(byGoal['hb-1-committee']).toMatchObject({ people: 4, letters: 1 });
+    expect(byGoal['hb-1-floor']).toMatchObject({ people: 1, letters: 1 });
 
     const el = await CampaignStages({ campaign: { id: 'p', slug: 'hb-1', headline: 'HB 1', parent_campaign_id: null } });
     const html = renderToStaticMarkup(el as never).replace(/<!-- -->/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');

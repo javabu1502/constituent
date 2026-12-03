@@ -112,6 +112,30 @@ describe('PATCH /api/campaigns/[slug]', () => {
     expect(mockUpdatePayload.value).not.toHaveProperty('issue_area');
   });
 
+  it('lets a sign-on action be edited: its letter changes, its level, bill and position stay with its campaign', async () => {
+    mockSelectSingle.mockResolvedValue({
+      data: { ...ownedCampaign, campaign_type: 'signon', parent_campaign_id: 'parent-1' },
+      error: null,
+    });
+    const res = await callPatch({
+      headline: 'New headline', letter_body: 'Dear Chair Smith, please fund child care.', issue_area: 'Other',
+      target_level: 'state', bill_ref: 'HB 9', direction: 'oppose', message_template: 'sneaky', story_prompt: 'sneaky',
+    });
+    expect(res.status).toBe(200);
+    expect(mockUpdatePayload.value).toEqual({ headline: 'New headline', letter_body: 'Dear Chair Smith, please fund child care.' });
+  });
+
+  it('lets a top-level sign-on letter change its level and bill as well', async () => {
+    mockSelectSingle.mockResolvedValue({ data: { ...ownedCampaign, campaign_type: 'signon' }, error: null });
+    await callPatch({ letter_body: 'Dear Chair Smith, please fund child care.', target_level: 'state', bill_level: 'state', bill_state: 'NV', bill_ref: 'AB 156' });
+    expect(mockUpdatePayload.value).toMatchObject({ target_level: 'state', bill_ref: 'AB 156', letter_body: 'Dear Chair Smith, please fund child care.' });
+  });
+
+  it('ignores a letter sent for any other kind of campaign', async () => {
+    await callPatch({ headline: 'New headline', letter_body: 'Dear Chair Smith, please fund child care.' });
+    expect(mockUpdatePayload.value).not.toHaveProperty('letter_body');
+  });
+
   it('edits apply in place: the campaign stays live (orgs are account-vetted)', async () => {
     const res = await callPatch({ headline: 'New headline' });
     expect(res.status).toBe(200);
@@ -124,6 +148,21 @@ describe('PATCH /api/campaigns/[slug]', () => {
     await callPatch({ headline: 'New headline', story_prompt: 'sneaky', usage_tags: ['shared_with_media'] });
     expect(mockUpdatePayload.value).not.toHaveProperty('story_prompt');
     expect(mockUpdatePayload.value).not.toHaveProperty('usage_tags');
+  });
+
+  it('stores a letter campaign\'s opening question in story_prompt, normalised, and can clear it', async () => {
+    await callPatch({ headline: 'New headline', opening_question: ' How does the clinic help you ' });
+    expect(mockUpdatePayload.value).toMatchObject({ story_prompt: 'How does the clinic help you?' });
+    expect(mockUpdatePayload.value).not.toHaveProperty('opening_question');
+    await callPatch({ headline: 'New headline', opening_question: null });
+    expect(mockUpdatePayload.value).toMatchObject({ story_prompt: null });
+  });
+
+  it('never lets an opening question touch a story campaign\'s prompt', async () => {
+    mockSelectSingle.mockResolvedValue({ data: { ...ownedCampaign, campaign_type: 'storytelling' }, error: null });
+    await callPatch({ headline: 'New headline', opening_question: 'Sneaky?' });
+    expect(mockUpdatePayload.value).not.toHaveProperty('story_prompt');
+    expect(mockUpdatePayload.value).not.toHaveProperty('opening_question');
   });
 
   it('saves the details of a campaign made of actions and drops the rest', async () => {

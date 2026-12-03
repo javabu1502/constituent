@@ -50,7 +50,7 @@ export function CampaignCard({
   const isTopic = campaign.campaign_type === 'topic';
   const showLetters = isTopic
     ? (counts?.messages ?? 0) > 0 || hasKind('advocacy')
-    : !isStory || (counts?.messages ?? 0) > 0;
+    : (!isStory && campaign.campaign_type !== 'signon') || (counts?.messages ?? 0) > 0;
   const showStories = isStory || (counts?.stories ?? 0) > 0 || hasKind('storytelling');
   const showSignatures = campaign.campaign_type === 'signon' || (counts?.signatures ?? 0) > 0 || hasKind('signon');
   const slug = String(campaign.slug);

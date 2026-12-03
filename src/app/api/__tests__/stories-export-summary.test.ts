@@ -12,7 +12,7 @@ vi.mock('@/lib/supabase', () => ({
   createAdminClient: vi.fn(() => ({
     from: (table: string) => {
       if (table === 'campaigns') {
-        return { select: () => ({ eq: () => ({ single: async () => ({ data: { id: 'c1', slug: 's', creator_id: 'u1', org_user_id: null, campaign_type: 'storytelling' }, error: null }) }) }) };
+        return { select: () => ({ eq: () => ({ single: async () => ({ data: { id: 'c1', slug: 's', creator_id: 'u1', org_user_id: null, campaign_type: 'storytelling', parent_campaign_id: 'p1' }, error: null }) }) }) };
       }
       return {
         select: (cols: string) => {
