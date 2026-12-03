@@ -1,10 +1,14 @@
 import { callClaudeStreamFast, fixedTextStream } from '@/lib/claude-stream';
-import { buildCampaignInterviewPrompt, campaignGuideServerReply } from '@/lib/campaign-interview-prompt';
+import { buildCampaignInterviewPrompt, campaignGuideFixedHandoff, campaignGuideMayHandOff, campaignGuideNeedsDecision, campaignGuideProgress, campaignGuideServerReply } from '@/lib/campaign-interview-prompt';
+import { assessGuideNeeds } from '@/lib/campaign-guide-needs';
+import { guardedGuideReply } from '@/lib/campaign-guide-reply';
+import { looksSpanish } from '@/lib/interview-handoff';
 import { campaignChatSchema, parseBody } from '@/lib/schemas';
 import { chatLimiter, getClientIp } from '@/lib/rate-limit';
 import { verifyTurnstile } from '@/lib/turnstile';
 import { captchaStrictFor } from '@/lib/campaign-captcha';
 import { enforceDailyQuota, resolveUsageIdentity } from '@/lib/usage-quota';
+import { getCampaignTopic } from '@/lib/campaign-topic';
 import { createAdminClient } from '@/lib/supabase';
 import { campaignSlugCandidates } from '@/lib/campaign-slug-redirects';
 
@@ -68,7 +72,7 @@ export async function POST(request: Request) {
   const admin = createAdminClient();
   const { data: campaign } = await admin
     .from('campaigns')
-    .select('headline, description, is_official, direction, language, campaign_type, approval_status, bill_ref, stage_goal')
+    .select('id, headline, description, is_official, issue_area, issue_subtopic, bill_title, ask, parent_campaign_id, direction, language, campaign_type, approval_status, bill_ref, stage_goal')
     .in('slug', campaignSlugCandidates(campaignSlug))
     .eq('approval_status', 'approved')
     .neq('campaign_type', 'storytelling')
@@ -78,11 +82,10 @@ export async function POST(request: Request) {
     return new Response('Campaign not found', { status: 404 });
   }
 
-  // The turn budget is counted here, not judged by the model. A written
-  // budget alone was ignored in live tests (five questions asked against a
-  // budget of three), so once it is spent the reply is the fixed hand-off
-  // sentence and the model is not called.
-  const userTurns = messages.filter((m) => m.role === 'user').length;
+  // The turns, words and declines are counted here, not judged by the model.
+  // A written budget alone was ignored in live tests, so the fixed hand-off
+  // is sent without a model call when the guide is done, and a hand-off the
+  // transcript does not support is refused below.
   const headers = {
     'Content-Type': 'text/plain; charset=utf-8',
     'Cache-Control': 'no-cache',
@@ -90,11 +93,55 @@ export async function POST(request: Request) {
   const fixed = campaignGuideServerReply(campaign, stance ?? null, messages);
   if (fixed) return new Response(fixedTextStream(fixed), { headers });
 
-  const systemPrompt = buildCampaignInterviewPrompt(campaign, stance ?? null, userTurns);
+  let parentHeadline: string | null = null;
+  if (campaign.parent_campaign_id) {
+    const { data: parent } = await admin
+      .from('campaigns')
+      .select('headline')
+      .eq('id', campaign.parent_campaign_id)
+      .single();
+    parentHeadline = parent?.headline ?? null;
+  }
+  // Cached per campaign, so this is a lookup after the page has loaded once.
+  const topic = await getCampaignTopic({ ...campaign, parentHeadline });
+
+  const progress = campaignGuideProgress(messages);
+  const subject = topic || campaign.bill_title || campaign.headline;
+  const ownTurns = messages.filter((m) => m.role === 'user').map((m) => m.content);
+  const ownWords = ownTurns.join(' ');
+  const language: 'en' | 'es' = looksSpanish(ownWords) || (campaign.language === 'es' && !/\b(the|and|is|my|it|this|that)\b/i.test(ownWords)) ? 'es' : 'en';
+
+  // Has the person already said what a letter needs? One cheap check on
+  // their own words, so a long first message is not asked about again.
+  const needs = !progress.declined && progress.words >= 12 ? await assessGuideNeeds(subject, ownTurns) : null;
+  const lastGuide = [...messages].reverse().find((m) => m.role === 'assistant')?.content ?? '';
+  if (campaignGuideNeedsDecision(progress, needs, lastGuide) === 'handoff') {
+    return new Response(fixedTextStream(campaignGuideFixedHandoff(language)), { headers });
+  }
+  const systemPrompt = buildCampaignInterviewPrompt({ ...campaign, topic }, stance ?? null, messages, needs);
+  const earlier = messages.filter((m) => m.role === 'assistant').map((m) => m.content);
+
+  const readAll = async (stream: ReadableStream<Uint8Array>) => {
+    const reader = stream.getReader();
+    const decoder = new TextDecoder();
+    let out = '';
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      out += decoder.decode(value, { stream: true });
+    }
+    return out;
+  };
 
   try {
-    const stream = callClaudeStreamFast(systemPrompt, messages, 300);
-    return new Response(stream, { headers });
+    const reply = await guardedGuideReply({
+      handoffAllowed: campaignGuideMayHandOff(progress, needs),
+      earlier,
+      subject,
+      language,
+      call: (extra) => readAll(callClaudeStreamFast(extra ? `${systemPrompt}\n\n## CORRECTION\n${extra}` : systemPrompt, messages as { role: 'user' | 'assistant'; content: string }[], 300)),
+    });
+    return new Response(fixedTextStream(reply), { headers });
   } catch (err) {
     console.error('Campaign interview chat API error:', err);
     return new Response('Something went wrong', { status: 500 });

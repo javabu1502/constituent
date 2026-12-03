@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { createAdminClient } from '@/lib/supabase';
 import { CAMPAIGN_PAGE_COLUMNS } from '@/lib/campaign-columns';
 import { CampaignParticipate } from '@/components/campaign/CampaignParticipate';
+import { getCampaignTopic } from '@/lib/campaign-topic';
 import { StorytellerFlow } from '@/components/campaign/StorytellerFlow';
 import { SignOnChoice } from '@/components/campaign/SignOnChoice';
 import { publicSignatories } from '@/lib/signon';
@@ -178,6 +179,13 @@ export default async function CampaignPage({ params }: PageProps) {
       .single();
     parentCampaign = parentRow ?? null;
   }
+
+  // What the campaign is about, in a few words, for the letter guide's first
+  // question. Cached per campaign; null falls back to the generic greeting.
+  const topic =
+    isStory || (campaign.campaign_type === 'signon' && !campaign.message_template)
+      ? null
+      : await getCampaignTopic({ ...campaign, parentHeadline: parentCampaign?.headline ?? null });
 
   // A campaign that stopped collecting still renders: the link has been
   // shared and people will keep arriving on it. The participate flow does
@@ -625,9 +633,9 @@ export default async function CampaignPage({ params }: PageProps) {
         {isStory ? (
           <StorytellerFlow campaign={campaign} />
         ) : isSignOn ? (
-          <SignOnChoice campaign={campaign} parentCampaign={parentCampaign} />
+          <SignOnChoice campaign={campaign} parentCampaign={parentCampaign} topic={topic} />
         ) : (
-          <CampaignParticipate campaign={campaign} parentCampaign={parentCampaign} />
+          <CampaignParticipate campaign={campaign} parentCampaign={parentCampaign} topic={topic} />
         )}
       </div>
       </>

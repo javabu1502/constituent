@@ -132,9 +132,12 @@ function buildFallbackMessage(
 export function CampaignParticipate({
   campaign,
   parentCampaign = null,
+  topic = null,
 }: {
   campaign: Campaign;
   parentCampaign?: { slug: string; headline: string } | null;
+  /** Short phrase naming the policy, for the guide's first question. */
+  topic?: string | null;
 }) {
   // Official weigh-ins are neutral: the participant picks their OWN position
   // first and the message carries that stance. User-created campaigns are
@@ -192,7 +195,7 @@ export function CampaignParticipate({
   // "why", so nothing we asked can be mistaken for something they said.
   const [composeMode, setComposeMode] = useState<'chat' | 'write'>('chat');
   const [chatMessages, setChatMessages] = useState<{ role: 'user' | 'assistant'; content: string }[]>(() => [
-    { role: 'assistant', content: t.guideGreeting() },
+    { role: 'assistant', content: t.guideGreeting(topic) },
   ]);
   const [chatInput, setChatInput] = useState('');
   const [chatStreaming, setChatStreaming] = useState(false);
@@ -297,7 +300,7 @@ export function CampaignParticipate({
       setDraftNote(null);
       fireFunnel('participate_core_generated');
     } catch (err) {
-      // Never strand the person at "Draft my message". A refusal, a quota,
+      // Never strand the person at "Draft my letter". A refusal, a quota,
       // a CAPTCHA miss, or an outage all land on an editable starter core
       // built from their own words, with the reason as an amber note.
       console.error('[participate] core draft failed:', err);
