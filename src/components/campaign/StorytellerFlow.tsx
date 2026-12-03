@@ -10,7 +10,7 @@ import { SocialShare } from '@/components/ui/SocialShare';
 import { MicButton } from '@/components/chat/MicButton';
 import { AddressAutocomplete, type ParsedAddress } from '@/components/ui/AddressAutocomplete';
 import { STORY_USAGE_OPTIONS } from '@/lib/story-usage';
-import { storytellerCopy, tellerWordCount, STORY_MIN_TELLER_WORDS, type StorytellerCopy } from '@/lib/copy/storyteller';
+import { storytellerCopy, tellerWordCount, storyMinWords, type StorytellerCopy } from '@/lib/copy/storyteller';
 import { cleanChatText } from '@/lib/interview-handoff';
 import type { Campaign, AttributionLevel, Official } from '@/lib/types';
 
@@ -551,11 +551,9 @@ export function StorytellerFlow({ campaign }: { campaign: Campaign }) {
     // isn't thin — the guide gathers a moment, its impact, and their ask.
     // "Rather not say" is a button, not their words, so it does not count.
     const answerWords = tellerWordCount(messages);
-    const lastGuide = [...messages].reverse().find((m) => m.role === 'assistant')?.content ?? '';
-    const guideSaidReady = /Turn this into my story|Convertir esto en mi historia/i.test(lastGuide);
-    // Substance, not turn count: a real draft needs about 60 of their own words,
-    // or the guide's explicit hand-off.
-    const canCompose = answerWords >= 60 || (guideSaidReady && answerWords >= STORY_MIN_TELLER_WORDS);
+    // Substance, not turn count: 40 of their own words, or 15 when they have
+    // said they would rather not say more. The compose route uses the same rule.
+    const canCompose = answerWords >= storyMinWords(messages);
     const declineAnswer = () => { setInput(t.ratherNotSayInput); };
     return (
       <div className="space-y-4">
