@@ -130,6 +130,67 @@
       "label": "reject",
       "code": "banned_shape",
       "was": "a clause put after dealing with: ungrammatical, built from a phrase that is not a noun"
+    },
+    {
+      "guide": "contact",
+      "lang": "en",
+      "turns": [
+        "everything costs more"
+      ],
+      "first": "the economy is bad",
+      "plan": [
+        "personal",
+        ""
+      ],
+      "question": "What has everything costs more cost you each month?",
+      "label": "reject",
+      "code": "clause_subject",
+      "was": "side-by-side 2026-12-03, contact persona 4: a whole clause of theirs inserted as the subject"
+    },
+    {
+      "guide": "contact",
+      "lang": "en",
+      "turns": [],
+      "first": "I have been waiting five months for the city of Reno to approve a sign permit for my bakery and nobody at the building department will call me back. This is ridiculous.",
+      "plan": [
+        "tried",
+        ""
+      ],
+      "question": "You have contacted the building department about the sign permit already?",
+      "label": "reject",
+      "code": "not_a_question",
+      "was": "side-by-side 2026-12-03, contact persona 2: a statement with a question mark, about something she had said"
+    },
+    {
+      "guide": "contact",
+      "lang": "en",
+      "turns": [
+        "cap how much it can go up each year"
+      ],
+      "first": "rent is too high",
+      "plan": [
+        "personal",
+        ""
+      ],
+      "question": "How long have you been dealing with rent?",
+      "label": "reject",
+      "code": "banned_shape",
+      "was": "side-by-side 2026-12-03, contact personas 1 and 5: the clumsy fixed shape"
+    },
+    {
+      "guide": "contact",
+      "lang": "en",
+      "turns": [
+        "cap how much it can go up each year"
+      ],
+      "first": "rent is too high",
+      "plan": [
+        "personal",
+        ""
+      ],
+      "question": "What has rent changed for you?",
+      "label": "keep",
+      "was": "the personal question about what it has changed, on their noun"
     }
   ]
 }

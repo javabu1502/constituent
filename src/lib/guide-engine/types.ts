@@ -59,6 +59,10 @@ export interface PieceDef {
    * answer nor a decline: the piece stays open for its next target (the contact ask question, asked once more in other words).
    */
   answerOk?: (reply: string) => boolean;
+  /** The piece is a question built on one noun of theirs (a slot question): with no plain noun to anchor it (the subject is "costs" or "everything") the piece is skipped before any model call, never asked as a stock line. */
+  needsAnchor?: boolean;
+  /** A worded question may not insert a clause of theirs as its subject (their whole message, or a run of their words with a verb in it: "What has everything costs more cost you"). */
+  slotSubject?: boolean;
   /** Recognises a question for this piece (English and Spanish). */
   match: RegExp[];
   /** The target of a recognised question (default: ''). */

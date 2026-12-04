@@ -4,7 +4,7 @@
  * retry with a correction naming it, and a second failure falls to the
  * generator. Hand-offs and fixed lines cost no model call.
  */
-import { generateQuestion } from './generate';
+import { generateQuestion, hasAnchor } from './generate';
 import { ackAllowed, splitClause, validAck } from './ack';
 import { buildJudgeInput, buildJudgeSystem, parseVerdict } from './judge';
 import { needsJudge, planFromState } from './plan';
@@ -75,6 +75,11 @@ export async function runTurn(opts: { def: GuideDef; ctx: GuideCtx; messages: Re
     const plan = planFromState(def, ctx, state, skip, verdict);
     if (plan.kind !== 'question') {
       return { reply: fixedText(def, ctx, plan, state.users[state.users.length - 1]?.text), kind: plan.kind === 'handoff' ? 'handoff' : 'say', source: 'code', plan, state, failures, modelCalls, judgeCalls, verdict, judgeNote };
+    }
+    // A slot question with no plain noun of theirs to build on is skipped before any model call: the model would invent a subject from a clause.
+    if (def.pieces.find((p) => p.id === plan.piece)?.needsAnchor && !hasAnchor(ctx)) {
+      skip.push(plan.piece);
+      continue;
     }
     // "One more question." is added by code in front of the one question, only when the plan says no question can follow.
     const lastLine = plan.last ? def.lines.lastQuestion?.[ctx.lang] : undefined;
