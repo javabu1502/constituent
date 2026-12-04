@@ -10,7 +10,7 @@
  * fails is dropped; the retry loop in core-draft.ts names it first.
  */
 import { classifyAnswer } from './answer-kind';
-import { detectAiCadence, detectUnsourcedStats, dropSentences } from './message-quality';
+import { detectAiCadence, detectUnsourcedStats, dropSentences, licensedNumbers } from './message-quality';
 import { splitSentences, talkingPointCoverage } from './talking-points';
 
 const FILLER = new Set([
@@ -92,7 +92,37 @@ function supportUnits(ctx: LetterContext): Set<string>[] {
   return units.map((u) => new Set(stems4(u)));
 }
 
-/** A sentence that joins two clauses with a cause ("is why", "because", "which means"), where no one unit of what they said or the organization said holds both sides. */
+/**
+ * A clause is supported when, taken as a whole, one of these holds it: any one organization point, the campaign description or
+ * bill summary, everything the person said (all their turns joined), or all of those together. The check never asks for one
+ * sentence to hold both halves of a claim, so the second half of an organization point ("..., so veterans do not have to prove the
+ * cause themselves") stands when a letter words it its own way.
+ */
+function clauseSupported(clause: string, ctx: LetterContext): boolean {
+  const st = stems4(clause);
+  if (st.length === 0) return true;
+  const units = [...(ctx.points ?? []), ctx.material, ctx.supporter, ...ctx.material.split(/(?<=[.!?])\s+|\n+/)];
+  if (units.some((u) => u.trim() && coverage(st, new Set(stems4(u))) >= 0.5)) return true;
+  return coverage(st, new Set(stems4(`${ctx.supporter} ${ctx.material} ${(ctx.points ?? []).join(' ')}`))) >= 0.6;
+}
+
+/**
+ * The second half of an organization point: the sentence before the clause makes one of the points, and the clause shares a content
+ * word with that same point ("..., so the cost would not fall on parents" after the point "paid by the state fund, not by raising
+ * what parents pay"). A letter words the end of a point its own way, and that is never a cause nobody stated.
+ */
+function continuesPoint(s: string, cutAt: number, clauseText: string, ctx: LetterContext): boolean {
+  if (!ctx.points?.length) return false;
+  const head = new Set(stems4(s.slice(0, cutAt)));
+  const clause = stems4(clauseText);
+  return ctx.points.some((pt) => {
+    const ps = stems4(pt);
+    // The sentence before the clause is, in substance, this point (three content words in common), and the clause brings a word of the point that the sentence before it did not.
+    return ps.filter((x) => head.has(x)).length >= 3 && clause.some((x) => ps.includes(x) && !head.has(x));
+  });
+}
+
+/** A sentence that joins two clauses with a cause ("is why", "because", "which means"), where neither the person nor the organization said it. When unsure the sentence stands. */
 function causalProblem(s: string, ctx: LetterContext): { cutAt: number } | null {
   const m = CAUSAL_MARKER.exec(s);
   if (!m) return null;
@@ -103,13 +133,14 @@ function causalProblem(s: string, ctx: LetterContext): { cutAt: number } | null 
   if (before.length < 2 || rest.length < 1) return null;
   // "..., which matters because my company has 22 people": a cause that is a first-person fact of theirs, held in their own words, is theirs.
   if (/^\s*(?:my|our|i|we)\b/i.test(after) && coverage(rest, new Set(stems4(ctx.supporter))) >= 0.6) return null;
-  const ok = supportUnits(ctx).some((u) => coverage(before, u) >= 0.6 && coverage(rest, u) >= 0.6);
   // Cut at the comma that opens the unsupported clause (", and that shortfall is why ..."), else at the marker itself.
   const comma = s.lastIndexOf(',', m.index);
-  return ok ? null : { cutAt: comma >= 0 ? comma : m.index };
+  const cutAt = comma >= 0 ? comma : m.index;
+  const ok = supportUnits(ctx).some((u) => coverage(before, u) >= 0.6 && coverage(rest, u) >= 0.6) || clauseSupported(s.slice(cutAt), ctx) || continuesPoint(s, cutAt, after, ctx);
+  return ok ? null : { cutAt };
 }
 
-/** "..., and the harm to their lives keeps going", "..., so the money does not have to come from somewhere else": a trailing clause with no support. */
+/** "..., and the harm to their lives keeps going", "..., so the money does not have to come from somewhere else": a trailing clause with next to nothing behind it. */
 function trailingProblem(s: string, ctx: LetterContext): { cutAt: number } | null {
   const m = /,\s+(?:and|so|which is|which are)\s+/i.exec(s);
   if (!m) return null;
@@ -117,8 +148,8 @@ function trailingProblem(s: string, ctx: LetterContext): { cutAt: number } | nul
   if (ASK_CLAUSE.test(tail) || /\bwhy\s+(?:i|we)\s+(?:am\s+|are\s+)?(?:ask|want|urge|support|writ|hope)/i.test(tail)) return null;
   const st = stems4(tail);
   if (st.length < 3) return null;
-  const all = new Set(stems4(`${ctx.supporter} ${ctx.material}`));
-  return coverage(st, all) < 0.34 ? { cutAt: m.index } : null;
+  const all = new Set(stems4(`${ctx.supporter} ${ctx.material} ${(ctx.points ?? []).join(' ')}`));
+  return coverage(st, all) < 0.34 && !clauseSupported(tail, ctx) && !continuesPoint(s, m.index, tail, ctx) ? { cutAt: m.index } : null;
 }
 
 /** "Part-time rentals like mine add income for homeowners": a general claim drawn from their own case. */
@@ -282,21 +313,23 @@ export function stripCadence(body: string): string {
   return text;
 }
 
+const FIGURE = /\$\s?\d[\d,]*(?:\.\d+)?|\d[\d,]*(?:\.\d+)?\s*(?:%|percent|miles?|hours?|minutes?|days?|weeks?|months?|years?)\b/gi;
+const figureValue = (f: string): number => parseFloat(f.replace(/[^\d.]/g, ''));
+
 /**
- * Figures the supporter gave (dollar amounts, durations, percents) that the
- * letter lost. Their sentence is added back, so a specific they gave is never
- * replaced by a vaguer one.
+ * Sentences of the supporter's that hold a figure (a dollar amount, a duration, a percent) the letter does not have, compared by
+ * value: "9 years" and "nine years" are one figure, so are "$140" and "one forty". Nothing is ever added to the letter from this;
+ * the caller asks the model to include the fact once and otherwise leaves the letter alone.
  */
-export function restoreSupporterFigures(body: string, supporterTurns: string[]): string {
-  let out = body;
+export function missingSupporterFigures(letter: string, supporterTurns: string[]): string[] {
+  const have = licensedNumbers(letter);
+  const out: string[] = [];
   for (const turn of supporterTurns) {
     for (const sentence of turn.split(/(?<=[.!?])\s+|\n+/).map((x) => x.trim()).filter(Boolean)) {
-      const figures = (sentence.match(/\$\s?\d[\d,]*(?:\.\d+)?|\d[\d,.]*\s*(?:%|percent|miles?|hours?|minutes?|days?|weeks?|months?|years?)\b/gi) ?? []).map((f) => f.toLowerCase().replace(/\s+/g, ' '));
+      const figures = sentence.match(FIGURE) ?? [];
       if (figures.length === 0) continue;
-      const hay = out.toLowerCase().replace(/\s+/g, ' ');
-      if (figures.every((f) => hay.includes(f))) continue;
-      const end = /[.!?]$/.test(sentence) ? sentence : `${sentence}.`;
-      out = `${out.trimEnd()} ${end.charAt(0).toUpperCase()}${end.slice(1)}`;
+      if (figures.every((f) => have.has(figureValue(f)))) continue;
+      if (!out.includes(sentence)) out.push(sentence);
     }
   }
   return out;
@@ -321,6 +354,16 @@ export function supporterStanding(turns: string[]): { sentence: string; anchor: 
   return out;
 }
 
+/** "9 years" is in a text that says "nine years": same number, same unit. */
+function durationPresent(hay: string, anchor: string): boolean {
+  const unit = /\b(years?|decades?)\b/.exec(anchor)?.[1]?.replace(/s$/, '');
+  if (!unit) return false;
+  const want = [...licensedNumbers(anchor)];
+  if (want.length === 0) return false;
+  const have = licensedNumbers(hay);
+  return want.every((n) => have.has(n)) && new RegExp(`\\b${unit}s?\\b`).test(hay);
+}
+
 /**
  * Their standing is in the letter, in the opening or the body. When the model
  * dropped it, their sentence goes back in after the body's first sentence (the
@@ -330,7 +373,7 @@ export function restoreSupporterStanding(body: string, opening: string, turns: s
   let out = body;
   for (const { sentence, anchor } of supporterStanding(turns)) {
     const hay = `${opening} ${out}`.toLowerCase();
-    if (hay.includes(anchor)) continue;
+    if (hay.includes(anchor) || durationPresent(hay, anchor)) continue;
     const cap = `${sentence.charAt(0).toUpperCase()}${sentence.slice(1)}`;
     const m = out.match(/^[^.!?]*[.!?]\s+/);
     out = m ? `${out.slice(0, m[0].length)}${cap} ${out.slice(m[0].length)}` : `${out} ${cap}`;
