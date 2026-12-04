@@ -107,6 +107,9 @@ export interface GuideCtx {
   flags: Record<string, boolean>;
   /** A short reference for the campaign's subject (a bill number), when there is one. */
   ref?: string | null;
+  /** The campaign's headline and the organization's name, for the line sent to someone on the other side. */
+  headline?: string | null;
+  org?: string | null;
   /** Patterns a guide line may never contain (the long bill title, a BDR number). */
   forbidden: RegExp[];
 }

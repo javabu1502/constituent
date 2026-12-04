@@ -205,8 +205,8 @@ export interface CampaignGuideFlags {
   openingQuestion: boolean;
 }
 
-export function campaignGuideCtx(opts: { lang: Lang; subject: string | null; flags: Partial<CampaignGuideFlags> & { contrary?: boolean; campaignOpposes?: boolean; surfaceEmbed?: boolean; surfaceCustom?: boolean }; forbidden?: RegExp[]; ref?: string | null }): GuideCtx {
-  return { lang: opts.lang, subject: opts.subject, ref: opts.ref ?? null, flags: { positionOpen: false, openingQuestion: false, ...opts.flags }, forbidden: opts.forbidden ?? [] };
+export function campaignGuideCtx(opts: { lang: Lang; subject: string | null; flags: Partial<CampaignGuideFlags> & { contrary?: boolean; campaignOpposes?: boolean; surfaceEmbed?: boolean; surfaceCustom?: boolean }; forbidden?: RegExp[]; ref?: string | null; headline?: string | null; org?: string | null }): GuideCtx {
+  return { lang: opts.lang, subject: opts.subject, ref: opts.ref ?? null, headline: opts.headline ?? null, org: opts.org ?? null, flags: { positionOpen: false, openingQuestion: false, ...opts.flags }, forbidden: opts.forbidden ?? [] };
 }
 
 /** Where the guide is running: My Democracy's own page, an embed in an organization's site (iframe), or an organization's custom domain. Set by the server component, never inferred in the browser. */
@@ -226,9 +226,37 @@ export const CONTRARY_HINT: Record<Lang, string> = {
  * has two sentences and links to the writing page; in an embed or on an organization's domain it is the first sentence
  * only, with no link and no other page (the visitor belongs to the organization, and a link inside an iframe is awkward).
  */
+/** A headline longer than this is not quoted back; the line names the organization instead. */
+export const CONTRARY_HEADLINE_MAX = 80;
+
+/**
+ * What the campaign asks for, in words that cannot be mistaken for the topic. The topic phrase names a thing
+ * ("gas leaf blowers"); the proposal is what the campaign wants done to it. So: the bill, when there is one;
+ * else the headline, when it is short enough to state the proposal; else "what {organization} is asking for".
+ */
+function contraryFirst(ctx: GuideCtx, opposes: boolean): string {
+  const es = ctx.lang === 'es';
+  const verb = es ? (opposes ? 'se oponen a' : 'apoyan') : opposes ? 'oppose' : 'support';
+  const lead = es ? 'Esta campaña es para personas que' : 'This campaign is for people who';
+  const ref = ctx.ref?.trim();
+  if (ref) return `${lead} ${verb} ${ref}.`;
+  const headline = (ctx.headline ?? '').trim().replace(/[\s.!?:;,]+$/, '');
+  if (headline && headline.length <= CONTRARY_HEADLINE_MAX && !opposes) {
+    return es ? `${lead} apoyan esta propuesta: ${headline}.` : `${lead} support this proposal: ${headline}.`;
+  }
+  const org = (ctx.org ?? '').trim();
+  if (es) return `${lead} apoyan lo que ${org || 'esta campaña'} pide aquí.`;
+  return `${lead} support what ${org || 'this campaign'} is asking for here.`;
+}
+
+/**
+ * The one fixed line sent when their stated view is against a fixed-position campaign. On My Democracy's own page it
+ * has two sentences and links to the writing page; in an embed or on an organization's domain it is the first sentence
+ * only, with no link and no other page (the visitor belongs to the organization, and a link inside an iframe is awkward).
+ * `opposes` is the campaign's own direction, so with a bill it reads "who oppose SB 190".
+ */
 export function contraryLine(ctx: GuideCtx, opposes: boolean, surface: GuideSurface = 'page'): string {
-  const what = ctx.ref ?? ctx.subject ?? (ctx.lang === 'es' ? 'esta campaña' : 'this');
-  const first = ctx.lang === 'es' ? `Esta campaña es para personas que ${opposes ? 'se oponen a' : 'apoyan'} ${what}.` : `This campaign is for people who ${opposes ? 'oppose' : 'support'} ${what}.`;
+  const first = contraryFirst(ctx, opposes);
   return surface === 'page' ? `${first} ${CONTRARY_HINT[ctx.lang]}` : first;
 }
 
