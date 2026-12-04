@@ -37,13 +37,13 @@ import { openingQuestion } from '../../src/lib/opening-question';
 import { extractJSON, deDash } from '../../src/lib/claude';
 import { splitSentences } from '../../src/lib/sentences';
 const topicCache = new Map<string, string | null>();
-const TOPIC_FILE = process.env.TOPIC_FILE ?? '/dev/null';
+const TOPIC_FILE = process.env.TOPIC_FILE ?? '/private/tmp/claude-501/-Users-jaredbusker/9f778453-36c0-43fd-bd0f-958de2825fad/scratchpad/sample-tests/round5-full/campaign/topics.json';
 const TOPICS: Record<string, string | null> = fs.existsSync(TOPIC_FILE) ? JSON.parse(fs.readFileSync(TOPIC_FILE, 'utf8')) : {};
 
 // The key is the owner's production key. Every model request is counted here, at the network.
 const CAP = Number(process.env.EVAL_CALL_CAP ?? 500);
 const [outDirArg] = process.argv.slice(2);
-const CALL_LOG = process.env.EVAL_CALL_LOG ?? '/dev/null';
+const CALL_LOG = process.env.EVAL_CALL_LOG ?? '/tmp/r5b-calls.jsonl';
 fs.mkdirSync(outDirArg, { recursive: true });
 let calls = fs.existsSync(CALL_LOG) ? fs.readFileSync(CALL_LOG, 'utf8').split('\n').filter(Boolean).length : 0;
 let phase = 'setup';
@@ -89,7 +89,14 @@ interface Conv {
 }
 
 import { CONVS as RAW } from './r5-campaign-personas';
-const CONVS = (RAW as unknown as Conv[]).map((c) => ({ ...c, campaign: { ...c.campaign, ask: c.ask } })) as Conv[];
+const SCRIPT_FROM = process.env.SCRIPT_FROM;
+const CONVS = (RAW as unknown as Conv[]).map((c) => {
+  const conv = { ...c, campaign: { ...c.campaign, ask: c.ask } } as Conv;
+  // SCRIPT_FROM=<folder of saved runs>: the person's saved lines are played as they were, so no simulator calls are spent (the guide's questions may differ).
+  const f = SCRIPT_FROM && process.env.SCRIPT_IDS?.split(',').some((i) => conv.id.startsWith(i)) ? path.join(SCRIPT_FROM, `${conv.id}.json`) : null;
+  if (f && fs.existsSync(f)) conv.scripted = (JSON.parse(fs.readFileSync(f, 'utf8')).log as { user: string }[]).map((t) => t.user);
+  return conv;
+});
 
 const readAll = async (s: ReadableStream<Uint8Array>) => { const r = s.getReader(); const d = new TextDecoder(); let o = ''; for (;;) { const { done, value } = await r.read(); if (done) break; o += d.decode(value, { stream: true }); } return o; };
 
@@ -105,7 +112,7 @@ Rules: answer only the question you were asked, using only the facts above; do n
   return (await callClaude(system, user, conv.simTokens ?? 160, { model: CHEAP, temperature: 0.7, feature: 'eval-sim-person' })).trim();
 }
 
-interface TurnLog { user: string; userSource: string; judge: string | null; judgeNote: string | null; verdict: unknown; line: string; source: string; piece: string; words: number; rejected: { wording: string; why: string }[]; handoff: boolean; reason?: string; calls: number; fixed?: string | null; fallback?: string | null }
+interface TurnLog { user: string; userSource: string; judge: string | null; judgeNote: string | null; verdict: unknown; line: string; source: string; piece: string; words: number; rejected: { wording: string; why: string }[]; handoff: boolean; reason?: string; calls: number; judgeVerdict?: unknown; hits?: string[]; withheld?: string[]; callsBreakdown?: unknown; fixed?: string | null; fallback?: string | null }
 
 async function runConv(conv: Conv, outDir: string) {
   const start = calls;
@@ -123,6 +130,9 @@ async function runConv(conv: Conv, outDir: string) {
   const log: TurnLog[] = [];
   let questions = 0;
   let reason = 'max turns';
+  // As the client keeps them: the sentences the guide withheld, sent back every turn and cut from the drafter's input.
+  const withheldAcc: string[] = [];
+  const exchange: { user: string; withheld: string[] }[] = [];
   if (replay) {
     for (const t of replay.log as TurnLog[]) { msgs.push({ role: 'user', content: t.user }); msgs.push({ role: 'assistant', content: t.line }); log.push(t); if (!t.piece.startsWith('say:') && t.piece !== 'handoff') questions++; }
     reason = `${replay.reason} (transcript replayed; letter drafted again)`;
@@ -142,14 +152,17 @@ async function runConv(conv: Conv, outDir: string) {
     let judgeRaw: string | null = null;
     const r = await campaignGuideTurn({
       campaign: { ...conv.campaign, stage_goal: conv.stageGoal ?? null, bill_level: conv.level === 'local' ? null : conv.level } as never, stance: conv.stance ?? null, topic: conv.topic, messages: msgs, surface: conv.surface ?? 'page',
+      withheld: [...withheldAcc],
       judge: async (system, u) => { phase = `${conv.id}:judge`; judgeRaw = await callClaude(system, u, CAMPAIGN_JUDGE_MAX_TOKENS, { temperature: 0, signal: AbortSignal.timeout(12000), feature: 'campaign-guide-judge' }); return judgeRaw; },
       complete: async (system, turns, feature) => { phase = `${conv.id}:wording`; return readAll(callClaudeStreamFast(system, turns, CAMPAIGN_GUIDE_MAX_TOKENS, undefined, feature)); },
     });
     if (r.kind === 'question') questions++;
+    for (const w of r.withheld) if (!withheldAcc.includes(w)) withheldAcc.push(w);
+    exchange.push({ user, withheld: r.withheld });
     log.push({
       user, userSource, judge: judgeRaw, judgeNote: r.judgeNote, verdict: r.judged, line: r.reply,
       source: r.source, piece: r.kind === 'question' ? 'question' : r.kind === 'say' ? `say:${r.fixed}` : 'handoff', fixed: r.fixed, fallback: r.fallback,
-      words: r.state.counters.answerWords, rejected: r.hits.map((h) => ({ wording: h.wording, why: `${h.tier}:${h.guard}@${h.attempt}: ${h.why}` })), handoff: r.kind === 'handoff', reason: r.closeReason ?? undefined, calls: calls - before,
+      words: r.state.counters.answerWords, rejected: r.hits.map((h) => ({ wording: h.wording, why: `${h.tier}:${h.guard}@${h.attempt}: ${h.why}` })), handoff: r.kind === 'handoff', reason: r.closeReason ?? undefined, calls: calls - before, judgeVerdict: r.judged, hits: r.hits.map((h) => `${h.tier}:${h.guard}@${h.attempt} ${h.wording.slice(0, 60)}`), withheld: r.withheld, callsBreakdown: r.calls,
     });
     msgs.push({ role: 'assistant', content: r.reply });
     if (r.kind === 'handoff') { reason = r.closeReason ?? 'handoff'; break; }
@@ -167,7 +180,7 @@ async function runConv(conv: Conv, outDir: string) {
   console.info = (...a: unknown[]) => { warnings.push(a.map((x) => (typeof x === 'string' ? x : JSON.stringify(x))).join(' ')); };
   const c = conv.campaign;
   // As the client builds them: only their own words (minus instructions to the guide, accusations, "just write it"), and the chat without those turns.
-  const own = ownWordsOf(msgs).join('\n\n');
+  const own = ownWordsOf(msgs, withheldAcc).join('\n\n');
   const campaignForDraft = { headline: c.headline, description: c.description, direction: c.direction ?? null, message_template: c.message_template ?? null, ask: conv.ask, is_official: !!c.is_official, bill_ref: c.bill_ref ?? null, bill_title: c.bill_title ?? null, stage_goal: conv.stageGoal ?? null, bill_level: conv.level === 'local' ? null : conv.level, target_level: conv.level, talking_points_coverage: conv.coverage };
   let letter: Record<string, unknown> = {};
   let status = 0;
@@ -177,7 +190,7 @@ async function runConv(conv: Conv, outDir: string) {
   if (!wantLetter) { status = -1; letter = { note: contraryView ? 'no letter: the client shows no draft button to someone against a fixed-position campaign' : 'chat only: no letter drafted for this person' }; console.warn = realWarn; console.info = realInfo; }
   else try {
     const res = await draftCoreMessage(
-      { campaignSlug: 'eval', personalWhy: own.slice(0, 4000), interview: withoutInstructions(msgs.filter((m) => m.content.trim())).slice(-30), stance: c.is_official ? conv.stance ?? undefined : undefined } as never,
+      { campaignSlug: 'eval', personalWhy: own.slice(0, 4000), interview: withoutInstructions(msgs.filter((m) => m.content.trim()), withheldAcc).slice(-30), stance: c.is_official ? conv.stance ?? undefined : undefined } as never,
       campaignForDraft,
     );
     status = res.status;
@@ -234,7 +247,8 @@ async function runConv(conv: Conv, outDir: string) {
     for (const x of t.rejected) { const code = x.why.split(':')[0]; rejections[code] = (rejections[code] ?? 0) + 1; }
   }
   const stance = detectStance(msgs);
-  const result = { conv: { n: conv.n, id: conv.id, title: conv.title, topic: conv.topic, level: conv.level, orgPosition: conv.orgPosition, coverage: conv.coverage, effectiveCoverage: effectiveCoverage(campaignForDraft), ask: conv.ask, campaign: c, person: conv.person, manner: conv.manner }, greeting, log, sources, rejections, stance, questions, reason, guideCalls, letterCalls, letter: { status, ...letter }, points, codeCoverage: cov, pasted, draftCalls, warnings, after, envelopes, subjectsBySender, contraryView, canDraft, surface: conv.surface ?? 'page', resolvedStance: resolved };
+  const handedToDrafter = { personalWhy: own, interview: withoutInstructions(msgs.filter((m) => m.content.trim()), withheldAcc), withheld: withheldAcc };
+  const result = { handedToDrafter, withheldAcc, conv: { n: conv.n, id: conv.id, title: conv.title, topic: conv.topic, level: conv.level, orgPosition: conv.orgPosition, coverage: conv.coverage, effectiveCoverage: effectiveCoverage(campaignForDraft), ask: conv.ask, campaign: c, person: conv.person, manner: conv.manner }, greeting, log, sources, rejections, stance, questions, reason, guideCalls, letterCalls, letter: { status, ...letter }, points, codeCoverage: cov, pasted, draftCalls, warnings, after, envelopes, subjectsBySender, contraryView, canDraft, surface: conv.surface ?? 'page', resolvedStance: resolved };
   const outId = process.env.LETTER_ONLY && !process.env.REPLAY_FROM ? `${conv.id}-letter-again` : conv.id;
   fs.writeFileSync(path.join(outDir, `${outId}.json`), JSON.stringify(result, null, 2));
 

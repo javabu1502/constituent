@@ -338,6 +338,8 @@ export function CampaignParticipate({
     chatScrollRef.current?.scrollTo({ top: chatScrollRef.current.scrollHeight, behavior: 'smooth' });
   }, [chatMessages, chatStreaming]);
 
+  // Sentences of theirs the guide withheld from the letter (an accusation about a named person), as its replies return them.
+  const [withheldSentences, setWithheldSentences] = useState<string[]>([]);
   const sendChat = async () => {
     const text = chatInput.trim();
     if (!text || chatStreaming) return;
@@ -359,10 +361,16 @@ export function CampaignParticipate({
           stance: isOfficial ? stance ?? undefined : undefined,
           surface,
           messages: next.slice(-30),
+          withheld: withheldSentences.length ? withheldSentences.slice(-20) : undefined,
           turnstileToken: turnstileToken || undefined,
         }),
       });
       if (!res.ok || !res.body) throw new Error((await res.text().catch(() => '')) || t.draftFailed);
+      try {
+        const h = res.headers.get('X-Guide-Withheld');
+        const got = h ? (JSON.parse(decodeURIComponent(h)) as unknown) : null;
+        if (Array.isArray(got) && got.length) setWithheldSentences((prev) => [...new Set([...prev, ...got.filter((x): x is string => typeof x === 'string')])]);
+      } catch { /* an unreadable header withholds nothing more; the pattern still applies */ }
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
       let acc = '';
@@ -394,7 +402,7 @@ export function CampaignParticipate({
 
   // The participant's own chat turns become their "why": minus instructions to the guide, accusations about a named
   // person, "just write it" and other chat about the letter, which are never their words for the letter.
-  const chatAnswers = ownWordsOf(chatMessages);
+  const chatAnswers = ownWordsOf(chatMessages, withheldSentences);
   // The same engine function the server plans its hand-off with, given the
   // same two facts about the campaign, so the button is never enabled before
   // the rule and never disabled after a hand-off.
@@ -410,7 +418,7 @@ export function CampaignParticipate({
     const why = chatAnswers.join('\n\n').slice(0, 4000);
     setPersonalWhy(why);
     fireFunnel('participate_guide_completed');
-    void draftCore(why, withoutInstructions(chatMessages.filter((m) => m.content.trim())));
+    void draftCore(why, withoutInstructions(chatMessages.filter((m) => m.content.trim()), withheldSentences));
   };
 
   // Between the why-input and drafting: fetch 1-4 short follow-up questions.
@@ -1380,7 +1388,7 @@ export function CampaignParticipate({
               </Button>
               <button
                 type="button"
-                onClick={() => void draftCore(undefined, composeMode === 'chat' ? withoutInstructions(chatMessages.filter((m) => m.content.trim())) : undefined)}
+                onClick={() => void draftCore(undefined, composeMode === 'chat' ? withoutInstructions(chatMessages.filter((m) => m.content.trim()), withheldSentences) : undefined)}
                 disabled={coreStatus === 'drafting'}
                 className="px-4 py-2 border border-gray-300 dark:border-gray-600 text-sm text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700"
               >
