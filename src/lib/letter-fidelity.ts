@@ -80,7 +80,7 @@ export interface LetterContext {
 export const CAUSAL_WHY = 'cause or general fact nobody stated';
 export const PERSONAL_WHY = 'organization point written as their own experience';
 
-const CAUSAL_MARKER = /\b(?:that(?:'s| is) why|this is why|which is why|is why|exists? because|because|which means|is the reason(?: why| that)?|the reason (?:why|that|is))\b/i;
+const CAUSAL_MARKER = /\b(?:is what (?:drove|caused|led to|forced|made)|(?:drove|caused|led to|forced|resulted in) the|that(?:'s| is) why|this is why|which is why|is why|exists? because|because|which means|is the reason(?: why| that)?|the reason (?:why|that|is))\b/i;
 /** A clause that only states what the writer wants or asks is not a claim about the world. */
 const ASK_CLAUSE = /^\W*(?:(?:i|we)\s+(?:am|are|\'m|\'re)?\s*(?:ask\w*|want\w*|urge|hope|support|write|writ\w+|believe|am writing)\b|please\b)/i;
 const stems4 = (t: string): string[] => [...new Set((t.toLowerCase().match(/[a-z][a-z'-]{2,}/g) ?? []).map((w) => w.replace(/'s$/, '')).filter((w) => !FILLER.has(w) && !['they', 'them', 'their', 'thos', 'these', 'those', 'what', 'were', 'does', 'did'].includes(w)).map((w) => w.slice(0, 4)))];
@@ -100,7 +100,7 @@ function causalProblem(s: string, ctx: LetterContext): { cutAt: number } | null 
   if (ASK_CLAUSE.test(after)) return null;
   const before = stems4(s.slice(0, m.index));
   const rest = stems4(after);
-  if (before.length < 2 || rest.length < 2) return null;
+  if (before.length < 2 || rest.length < 1) return null;
   // "..., which matters because my company has 22 people": a cause that is a first-person fact of theirs, held in their own words, is theirs.
   if (/^\s*(?:my|our|i|we)\b/i.test(after) && coverage(rest, new Set(stems4(ctx.supporter))) >= 0.6) return null;
   const ok = supportUnits(ctx).some((u) => coverage(before, u) >= 0.6 && coverage(rest, u) >= 0.6);
@@ -111,12 +111,12 @@ function causalProblem(s: string, ctx: LetterContext): { cutAt: number } | null 
 
 /** "..., and the harm to their lives keeps going", "..., so the money does not have to come from somewhere else": a trailing clause with no support. */
 function trailingProblem(s: string, ctx: LetterContext): { cutAt: number } | null {
-  const m = /,\s+(?:and|so)\s+/i.exec(s);
+  const m = /,\s+(?:and|so|which is|which are)\s+/i.exec(s);
   if (!m) return null;
   const tail = s.slice(m.index + m[0].length);
   if (ASK_CLAUSE.test(tail) || /\bwhy\s+(?:i|we)\s+(?:am\s+|are\s+)?(?:ask|want|urge|support|writ|hope)/i.test(tail)) return null;
   const st = stems4(tail);
-  if (st.length < 4) return null;
+  if (st.length < 3) return null;
   const all = new Set(stems4(`${ctx.supporter} ${ctx.material}`));
   return coverage(st, all) < 0.34 ? { cutAt: m.index } : null;
 }
@@ -174,6 +174,9 @@ function cutBack(s: string, cutAt: number): string | null {
 export function letterSentenceProblem(sentence: string, ctx: LetterContext): string | null {
   const s = sentence.trim();
   const said = `${ctx.supporter} ${ctx.material}`;
+  // A study nobody cited: the organization's points are the only licence for "research shows".
+  const study = /\b(?:research|studies|a study|experts?|data|evidence)\s+(?:shows?|has shown|have shown|finds?|suggests?|proves?)\b/i.exec(s);
+  if (study && !new RegExp(study[0].replace(/\s+/g, '\\s+'), 'i').test(said)) return 'invented study';
   if (causalProblem(s, ctx) || trailingProblem(s, ctx) || likeMineProblem(s, ctx)) return CAUSAL_WHY;
   if (personalPointProblem(s, ctx)) return PERSONAL_WHY;
   if (/\bBDR\b/.test(s)) return 'official drafting number';
