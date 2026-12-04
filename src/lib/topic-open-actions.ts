@@ -38,8 +38,8 @@ const words = (t: string) => t.toLowerCase().replace(/[^a-z0-9áéíóúñü ]+/
 
 /**
  * The line under an action's title. The action's own description when it
- * says something the title does not; otherwise the first sentence of the
- * campaign's description, which is where the organization explains the bill.
+ * says something the title does not; otherwise nothing. What the bill is
+ * comes from `listIntro`, shown once above the list.
  * An older action's description is often its title again plus "A stage of
  * the ... campaign", which tells a visitor nothing.
  */
@@ -54,10 +54,18 @@ export function actionSummary(
     const extra = words(own.replace(/a (stage|step) of the .* campaign\.?/i, '')).filter((w) => !title.has(w));
     if (extra.length >= 4) return clipAtSentence(own, 160);
   }
-  return clipAtSentence((campaignDescription ?? '').trim(), 160);
+  // The actions of one campaign are about the same bill, so the campaign's
+  // description is shown once above the list, not under every row.
+  void campaignDescription;
+  return null;
 }
 
 /** The label under an action's name, in the campaign's language. */
 export function kindLabel(kind: ActionKind, copy: CampaignPageCopy): string {
   return kind === 'story' ? copy.kindStory : kind === 'signon' ? copy.kindSignon : copy.kindLetter;
+}
+
+/** One line above the list saying what these actions are about. */
+export function listIntro(campaignDescription: string | null | undefined): string | null {
+  return clipAtSentence((campaignDescription ?? '').trim(), 160);
 }
