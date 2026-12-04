@@ -69,13 +69,16 @@ const NOW = /\b(right now|now|today|currently|at the moment|these days|still|as 
 const EVENT = /\b(closed|lost|cut|raised|moved|quit|fired|laid off|sent home|had to|went|started|stopped|left|missed|waited|called|applied|found|took|paid|spent|cerr[oó]|perd[ií]|tuve que|dej[eé]|llam[eé]|pagu[eé])\b/i;
 
 /** A concrete moment or situation: they say when, or what happened, in the first person. */
+// "closed on us", "for us", "our": the teller as one of the people it happened to.
+const WE_OBJECT = /\b(on|for|to|with|by) (us|me)\b|\b(we|our|nosotros|nuestr[oa]s?)\b/i;
 const momentIn = (t: string): boolean => {
   const sp = specificsIn(t);
-  return sp.dates.length > 0 || sp.durations.length > 0 || (hasFirstPersonSituation(t) && EVENT.test(t)) || (hasRelation(t) && EVENT.test(t));
+  return sp.dates.length > 0 || sp.durations.length > 0 || ((hasFirstPersonSituation(t) || WE_OBJECT.test(t)) && EVENT.test(t)) || (hasRelation(t) && EVENT.test(t));
 };
 // A bare one-word answer is not a role here ("expensive"): the teller says who they are in a sentence.
-const roleIn = (t: string): boolean => hasRelation(t) || hasFirstPersonSituation(t) || (t.trim().split(/\s+/).length > 1 && specificsIn(t).roles.length > 0);
+const roleIn = (t: string): boolean => hasRelation(t) || hasFirstPersonSituation(t) || (t.trim().split(/\s+/).length > 3 && WE_OBJECT.test(t)) || (t.trim().split(/\s+/).length > 1 && specificsIn(t).roles.length > 0);
 
+const CHILD_RELATION = /^(daughter|son|child|children|kid|kids|baby|babies|grand\w*|niece|nephew|boy|girl|hij[oa]s?|beb[eé]|nieto|nieta)$/i;
 const DETAIL_RELATION = /\byour\s+(\w+)\b.*\b(told you)\b/i;
 const targetOfDetail = (text: string): string => (/seen or been told|visto|ha escuchado/i.test(text) ? 'seen' : DETAIL_RELATION.test(text) ? (DETAIL_RELATION.exec(text)?.[1].toLowerCase() ?? 'self') : 'self');
 
@@ -85,18 +88,25 @@ const pieces: PieceDef[] = [
     required: true,
     exemptFromBuildsOn: true,
     volunteeredBy: [roleIn],
-    match: [/\bconnection to\b|\bhow are you (connected|involved)\b|\brelaci[oó]n tiene usted con\b/i],
-    templates: [{ needs: ['subject'], text: { en: 'What is your own connection to {subject}?', es: '¿Qué relación tiene usted con {subject}?' } }],
+    match: [/\bconnection to\b|\bhow are you (connected|involved)\b|\brelaci[oó]n tiene usted con\b|\bc[oó]mo est[aá] usted (conectad|relacionad)/i],
+    // Built from the campaign's subject, else the teller's own noun, else what they just described: a missing topic phrase never skips the piece.
+    templates: [
+      { needs: ['subject'], text: { en: 'What is your own connection to {subject}?', es: '¿Qué relación tiene usted con {subject}?' } },
+      { needs: ['noun'], text: { en: 'What is your own connection to {noun}?', es: '¿Qué relación tiene usted con {noun}?' } },
+      { text: { en: 'What is your own connection to what you just described?', es: '¿Qué relación tiene usted con lo que acaba de describir?' } },
+    ],
   },
   {
     id: 'moment',
     required: true,
     exemptFromBuildsOn: true,
     volunteeredBy: [momentIn],
-    match: [/\ba time when\b|\bsurgi[oó]\b/i],
+    // Any "when" question or "a time when" is a moment question: natural wordings such as "When did the day care close?" are recognised.
+    match: [/\b(a|one)\s+(specific |particular |recent )?(time|moment)\b|\bsurgi[oó](?![\p{L}])|\bwhen (did|was|were)\b|\bwhat was going on\b|\bcu[aá]ndo (pas[oó]|empez[oó]|comenz[oó]|cerr[oó]|fue|se|ocurri[oó])(?![\p{L}])/iu],
     templates: [
       { needs: ['subject'], text: { en: 'What is a time when {subject} came up for you?', es: '¿Cuándo surgió {subject} para usted?' } },
       { needs: ['noun'], text: { en: 'What is a time when {noun} came up for you?', es: '¿Cuándo surgió {noun} para usted?' } },
+      { text: { en: 'What is one time this came up for you?', es: '¿Cuándo surgió esto para usted?' } },
     ],
   },
   {
@@ -108,13 +118,16 @@ const pieces: PieceDef[] = [
     volunteeredBy: [(t) => { const sp = specificsIn(t); return sp.numbers.size >= 2 || sp.durations.length + sp.money.length + sp.counts.length + sp.dates.length >= 2; }],
     match: [],
     targetOf: targetOfDetail,
-    targets: (s) => (s.relation ? [s.relation, 'self'] : ['self', 'seen']),
+    // A relation is asked about only when it is someone who could have told them something; a child is not asked what they "told" the teller.
+    targets: (s) => (s.relation && !CHILD_RELATION.test(s.relation) ? [s.relation, 'self'] : ['self', 'seen']),
     templates: [
-      { target: '@relation', needs: ['relation', 'subject'], text: { en: 'What has your {relation} told you about {subject}?', es: '¿Qué le ha contado su {relation} sobre {subject}?' } },
+      { target: '@relation', needs: ['relation'], text: { en: 'What has your {relation} told you about {noun}?', es: '¿Qué le ha contado su {relation} sobre {noun}?' } },
       { target: 'self', needs: ['subject'], text: { en: 'How long have you dealt with {subject}?', es: '¿Cuánto tiempo lleva usted con {subject}?' } },
       { target: 'self', needs: ['noun'], text: { en: 'How long have you dealt with {noun}?', es: '¿Cuánto tiempo lleva usted con {noun}?' } },
+      { target: 'self', text: { en: 'How long has this been going on?', es: '¿Cuánto tiempo lleva esto?' } },
       { target: 'seen', needs: ['subject'], text: { en: 'What have you seen or been told about {subject}?', es: '¿Qué ha visto o qué le han contado sobre {subject}?' } },
       { target: 'seen', needs: ['noun'], text: { en: 'What have you seen or been told about {noun}?', es: '¿Qué ha visto o qué le han contado sobre {noun}?' } },
+      { target: 'seen', text: { en: 'What have you seen or been told about this?', es: '¿Qué ha visto o qué le han contado sobre esto?' } },
     ],
   },
   {
@@ -125,6 +138,7 @@ const pieces: PieceDef[] = [
     templates: [
       { needs: ['subject'], text: { en: 'What is happening with {subject} now?', es: '¿Qué está pasando con {subject} ahora?' } },
       { needs: ['noun'], text: { en: 'What is happening with {noun} now?', es: '¿Qué está pasando con {noun} ahora?' } },
+      { text: { en: 'What is happening with this now?', es: '¿Qué está pasando con esto ahora?' } },
     ],
   },
   {
@@ -132,6 +146,7 @@ const pieces: PieceDef[] = [
     required: true,
     gatesHandoff: true,
     exemptFromBuildsOn: true,
+    lastPiece: true,
     fixedOnWriteIt: () => true,
     volunteeredBy: [volunteeredAsk],
     // A reply that is not an ask leaves the ask open for one more question in other words; a decline closes it.
@@ -205,7 +220,7 @@ export const storyGuideDef: GuideDef = {
   handoffPattern: STORY_HANDOFF_PATTERN,
   // Anchored: the greeting also says "Nothing is shared until you read the final story", and must not read as a redirect.
   redirectPattern: /^(This campaign is collecting stories about|Esta campaña recopila historias sobre|Nothing is shared until you have read your final story|No se comparte nada hasta que usted lea su historia final)/i,
-  lexicon: 'quiere quienes diria sobre tema historia relación momento recuerda conexión conoce experiencia entiendan hagan toman decisiones supieran tenemos stories story connection moment remember decision makers understand know stand',
+  lexicon: 'quiere quienes diria sobre tema historia relación momento recuerda conexión conoce experiencia entiendan hagan toman decisiones supieran tenemos stories story connection moment remember decision makers understand know stand legislator legislators lawmaker lawmakers leaders representatives thing legislador legisladores legisladora legisladoras entienda entendieran hicieran haga gustaría diría',
 };
 
 export function storyGuideCtx(opts: { lang: Lang; subject: string | null }): GuideCtx {

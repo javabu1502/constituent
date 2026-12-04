@@ -372,7 +372,7 @@ export function declinedQuestions(messages: Msgs): string[] {
   return out;
 }
 
-export const ASK_QUESTION_RE = /decision-?makers?|lawmakers?|legislators?|officials?|policy ?makers?|tomadores? de decisiones|quienes toman decisiones|legisladore?s?|legisladoras?|funcionarios/i;
+export const ASK_QUESTION_RE = /decision-?makers?|\bin (government|power|charge)\b|\bpoliticians?\b|\belected (officials|leaders)\b|\bthe government\b|\bautoridades\b|\bel gobierno\b|\bpol[ií]ticos\b|lawmakers?|legislators?|officials?|policy ?makers?|tomadores? de decisiones|quienes toman decisiones|legisladore?s?|legisladoras?|funcionarios/i;
 
 /** True when they declined the question that asked what they want done. */
 export function askDeclined(messages: Msgs): boolean {

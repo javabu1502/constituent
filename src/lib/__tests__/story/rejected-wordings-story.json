@@ -1,0 +1,216 @@
+{
+  "note": "Real wordings the live runs of 2026-12-03 rejected (runs engine-story/run2-run4, engine-contact/run2), each labelled by hand: keep = a good wording the validators must pass, reject = a wording they must stop, with the code that stops it. The test requires every label to agree with validateQuestion.",
+  "cases": [
+    {
+      "guide": "story",
+      "lang": "en",
+      "subject": "child care",
+      "turns": [
+        "I am raising my two grandkids. Day care is hard to pay for."
+      ],
+      "plan": [
+        "moment",
+        ""
+      ],
+      "question": "What is a specific time when day care costs came up for you?",
+      "label": "keep",
+      "was": "wrong_piece (a specific time when)"
+    },
+    {
+      "guide": "story",
+      "lang": "en",
+      "subject": "child care",
+      "turns": [
+        "I am raising my two grandkids. Day care is hard to pay for."
+      ],
+      "plan": [
+        "moment",
+        ""
+      ],
+      "question": "When did you first need to find child care for your grandkids?",
+      "label": "keep",
+      "was": "model line, kept"
+    },
+    {
+      "guide": "story",
+      "lang": "en",
+      "subject": "child care",
+      "turns": [
+        "I've been working and am struggling to make ends meet. child care is just too much"
+      ],
+      "plan": [
+        "moment",
+        ""
+      ],
+      "question": "When did child care costs come up for you?",
+      "label": "keep",
+      "was": "wrong_piece (a plain when question was not read as the moment piece)"
+    },
+    {
+      "guide": "story",
+      "lang": "en",
+      "subject": "child care",
+      "turns": [
+        "I've been working and am struggling to make ends meet. child care is just too much"
+      ],
+      "plan": [
+        "moment",
+        ""
+      ],
+      "question": "When did child care first become a real problem for you?",
+      "label": "reject",
+      "code": "presupposes",
+      "was": "presupposes (problem)"
+    },
+    {
+      "guide": "story",
+      "lang": "en",
+      "subject": "child care",
+      "turns": [
+        "I've been working and am struggling to make ends meet. child care is just too much"
+      ],
+      "plan": [
+        "moment",
+        ""
+      ],
+      "question": "How often have you had to choose between paying for child care and paying for something else?",
+      "label": "reject",
+      "code": "wrong_piece",
+      "was": "wrong_piece (and a presupposed choice)"
+    },
+    {
+      "guide": "story",
+      "lang": "en",
+      "subject": "child care",
+      "turns": [
+        "Day care closed on us."
+      ],
+      "plan": [
+        "detail",
+        "self"
+      ],
+      "question": "How long ago did that happen?",
+      "label": "keep",
+      "was": "builds_on (a question that points back at the answer with that)"
+    },
+    {
+      "guide": "story",
+      "lang": "en",
+      "subject": "child care",
+      "turns": [
+        "Day care closed on us."
+      ],
+      "plan": [
+        "detail",
+        "self"
+      ],
+      "question": "How long have you dealt with child care?",
+      "label": "keep",
+      "was": "the generator line this replaced"
+    },
+    {
+      "guide": "story",
+      "lang": "en",
+      "subject": "child care",
+      "turns": [
+        "I am raising my two grandkids. Day care is hard to pay for.",
+        "They are 3 and 5. I have had them two years.",
+        "I would rather not get into that."
+      ],
+      "plan": [
+        "ask",
+        ""
+      ],
+      "question": "What do you want someone in government to understand about child care?",
+      "label": "keep",
+      "was": "wrong_piece (government was not read as the ask)"
+    },
+    {
+      "guide": "story",
+      "lang": "en",
+      "subject": "child care",
+      "turns": [
+        "I am raising my two grandkids. Day care is hard to pay for.",
+        "They are 3 and 5. I have had them two years.",
+        "I would rather not get into that.",
+        "I am on social security. Day care is 900 a month for the little one."
+      ],
+      "plan": [
+        "ask",
+        "again"
+      ],
+      "question": "What do you want lawmakers to understand about child care costs?",
+      "label": "keep",
+      "was": "stated_fact (the word costs read as a how-much question)"
+    },
+    {
+      "guide": "story",
+      "lang": "en",
+      "subject": "child care",
+      "turns": [
+        "I've been working and am struggling to make ends meet. child care is just too much",
+        "Just that when I go to work almost all of my salary goes to child care. I'm almost thinking of leaving my job and staying home.",
+        "We're paying about 10k a year"
+      ],
+      "plan": [
+        "ask",
+        "again"
+      ],
+      "question": "If you could tell lawmakers one thing about child care, what would it be?",
+      "label": "reject",
+      "was": "was rejected as presupposes (lawmakers, thing: now in the lexicon); it still fails Q14, a short answer needs a question that opens with what, how or who",
+      "code": "few_words"
+    },
+    {
+      "guide": "story",
+      "lang": "en",
+      "subject": "child care",
+      "turns": [
+        "I've been working and am struggling to make ends meet. child care is just too much",
+        "Just that when I go to work almost all of my salary goes to child care. I'm almost thinking of leaving my job and staying home.",
+        "We're paying about 10k a year"
+      ],
+      "plan": [
+        "ask",
+        "again"
+      ],
+      "question": "What have you seen child care cost doing to families like yours?",
+      "label": "reject",
+      "code": "presupposes",
+      "was": "presupposes (families)"
+    },
+    {
+      "guide": "story",
+      "lang": "es",
+      "subject": null,
+      "turns": [
+        "La guardería de mi hija cerró en marzo y solo nos avisaron con una semana de anticipación. No sabía qué hacer.",
+        "Ahora paga $1,350 al mes en una guardería en casa. Es casi la mitad de mi sueldo como asistente dental."
+      ],
+      "plan": [
+        "ask",
+        ""
+      ],
+      "question": "¿Qué quiere que entiendan los legisladores sobre la guardería?",
+      "label": "keep",
+      "was": "presupposes (legisladores, sobre)"
+    },
+    {
+      "guide": "story",
+      "lang": "es",
+      "subject": null,
+      "turns": [
+        "La guardería de mi hija cerró en marzo y solo nos avisaron con una semana de anticipación. No sabía qué hacer.",
+        "Ahora paga $1,350 al mes en una guardería en casa. Es casi la mitad de mi sueldo como asistente dental."
+      ],
+      "plan": [
+        "ask",
+        ""
+      ],
+      "question": "¿Qué necesitaría cambiar para que el cuidado de su hija no le quitara tanto de lo que gana?",
+      "label": "reject",
+      "code": "presupposes",
+      "was": "presupposes"
+    }
+  ]
+}

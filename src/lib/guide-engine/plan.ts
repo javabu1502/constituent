@@ -138,17 +138,35 @@ function planInner(def: GuideDef, ctx: GuideCtx, s: State, skip: ReadonlyArray<s
     if (verdict.enough) {
       // Enough, but the code gate is still open: ask that piece first, whatever the judge says.
       const gate = gatePiece(def, ctx, s, skip);
-      return gate ? { kind: 'question', piece: gate.piece, target: gate.target, fixed: false } : { kind: 'handoff', reason: 'judge' };
+      if (gate && def.pieces.find((p) => p.id === gate.piece)?.lastPiece && def.handoffMinWords && (def.ownWords?.(s) ?? s.counters.answerWords) < def.handoffMinWords(s) && s.counters.questions + 1 < def.ceiling(ctx, s)) {
+        // The draft step still needs more of their words, and the ask is the guide's last question: one more detail first, so no question follows the ask.
+        const more = nextPiece(def, ctx, s, [...skip, gate.piece], true);
+        if (more) return { kind: 'question', piece: more.piece, target: more.target, fixed: false };
+      }
+      if (!gate) return { kind: 'handoff', reason: 'judge' };
+      const gq: QuestionPlan = { kind: 'question', piece: gate.piece, target: gate.target, fixed: false };
+      // The guide's last piece, asked once nothing else is left to ask: "One more question.".
+      return def.pieces.find((p) => p.id === gate.piece)?.lastPiece ? markLast(def, ctx, s, gq, s.counters.questions + 1 >= def.ceiling(ctx, s), true) : gq;
     }
     const named = verdict.missing ? def.pieces.find((p) => p.id === verdict.missing) : undefined;
-    const pick = named && isOpen(named, ctx, s, skip) ? { piece: named.id, target: openTargets(named, s)[0] } : nextPiece(def, ctx, s, skip, true) ?? anyOpen(def, ctx, s, skip);
+    let pick = named && isOpen(named, ctx, s, skip) ? { piece: named.id, target: openTargets(named, s)[0] } : nextPiece(def, ctx, s, skip, true) ?? anyOpen(def, ctx, s, skip);
+    // The guide's last piece (the ask) comes after every other required piece has been asked or volunteered, whatever the judge names.
+    if (pick && def.pieces.find((p) => p.id === pick!.piece)?.lastPiece) {
+      const before = def.pieces.find((p) => p.id !== pick!.piece && !skip.includes(p.id) && (!p.enabled || p.enabled(ctx)) && !s.blocked[p.id] && s.pieces[p.id] === 'not_asked' && isRequired(p, ctx) && openTargets(p, s).length > 0);
+      // A teller still under the word floor gets the piece's extra detail question first too: the ask is never followed by a question the floor forces.
+      const extra = before ? null : !s.floorsMet && s.counters.declines === 0 ? nextPiece(def, ctx, s, [...skip, pick.piece], false) : null;
+      if (before) pick = { piece: before.id, target: openTargets(before, s)[0] };
+      else if (extra) pick = extra;
+    }
     if (!pick) return { kind: 'handoff', reason: 'judge_exhausted' };
     const about = aboutPhrase(verdict, s);
     // The last one: this question reaches the ceiling, or it is the only piece and target left to ask.
-    const rest = nextPiece(def, ctx, s, [pick.piece], true) ?? anyOpen(def, ctx, s, [pick.piece]);
     const pd = def.pieces.find((p) => p.id === pick.piece);
+    // The guide's last piece (the ask) is the last question once nothing required is left unasked; its conditional second target does not count as more to come.
+    const unasked = def.pieces.some((p) => p.id !== pick.piece && (!p.enabled || p.enabled(ctx)) && !s.blocked[p.id] && s.pieces[p.id] === 'not_asked' && isRequired(p, ctx) && openTargets(p, s).length > 0);
+    const rest = pd?.lastPiece ? (unasked ? { piece: '', target: '' } : null) : nextPiece(def, ctx, s, [pick.piece], true) ?? anyOpen(def, ctx, s, [pick.piece]);
     // The judge may take a piece past its usual extra asks, so any further open target means more can follow.
-    const moreOfPiece = !!pd && openTargets(pd, s).length > 1;
+    const moreOfPiece = !pd?.lastPiece && !!pd && openTargets(pd, s).length > 1;
     const reaches = s.counters.questions + 1 >= def.ceiling(ctx, s);
     return markLast(def, ctx, s, { kind: 'question', piece: pick.piece, target: pick.target, fixed: false, about }, reaches, !rest && !moreOfPiece && !gatePiece(def, ctx, s, [pick.piece]));
   }

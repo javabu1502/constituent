@@ -11,7 +11,7 @@
  *
  * The compose and revise prompts (the story itself) are below, unchanged.
  */
-import type { QuestionPlan, State } from './guide-engine';
+import { cleanPhrase, type QuestionPlan, type State } from './guide-engine';
 import { systemText, type SystemBlock } from './system-blocks';
 
 export interface StoryCampaignContext {
@@ -29,9 +29,9 @@ export { STORY_HANDOFF_EN as CLOSING_EN, STORY_HANDOFF_ES as CLOSING_ES } from '
 /** A reply is one question under 30 words: about 70 tokens; 200 leaves room for Spanish. */
 export const STORY_GUIDE_MAX_TOKENS = 200;
 
-const PIECE_TEXT: Record<string, (plan: QuestionPlan, state: State, subject: string | null) => string> = {
+const PIECE_TEXT: Record<string, (plan: QuestionPlan, state: State, subject: string | null, lang?: 'en' | 'es') => string> = {
   role: (_p, _s, subject) => `WHO THEY ARE IN THIS: their own connection to ${subject ? `"${subject}"` : 'the topic'}. Ask it plainly; never ask for what they have made plain ("my daughter" already means a parent), and never offer a choice ("a parent or a provider"). English: "What is your own connection to <their topic>?" Spanish: "¿Qué relación tiene usted con <su tema>?"`,
-  moment: (_p, _s, subject) => `ONE CONCRETE MOMENT: a specific time or situation with ${subject ? `"${subject}"` : 'the topic'}, in their own terms. No examples, never suggest what might have happened, and never "what happened" or "what did you do". English: "What is a time when <their topic> came up for you?" Spanish: "¿Cuándo surgió <su tema> para usted?"`,
+  moment: (_p, _s, subject) => `ONE CONCRETE MOMENT: when something happened, or a specific time or situation, about the thing they named, in their own words. No examples, never suggest what might have happened, and never "what happened" or "what did you do". Good shapes: "When did <the thing they named> start?" or "What is a time when <their topic> came up for you?" Spanish: "¿Cuándo empezó <lo que mencionó>?" or "¿Cuándo surgió <su tema> para usted?"${subject ? ` The campaign's topic is "${subject}".` : ''}`,
   detail: (plan, state) =>
     plan.target === 'seen'
       ? 'ONE MORE CONCRETE DETAIL: something they have seen themselves, or been told, about the specific thing they just named. English: "What have you seen or been told about <their topic>?" Spanish: "¿Qué ha visto o qué le han contado sobre <su tema>?"'
@@ -39,26 +39,31 @@ const PIECE_TEXT: Record<string, (plan: QuestionPlan, state: State, subject: str
       ? 'ONE CONCRETE DETAIL about the specific thing they just named: how long, how many, when, who. English: "How long have you dealt with <their topic>?" Spanish: "¿Cuánto tiempo lleva usted con <su tema>?" Never ask what it cost or how often if they described a hardship, and never ask for something they already stated.'
       : `ONE CONCRETE DETAIL about their ${state.relation ?? plan.target}: what the ${state.relation ?? plan.target} told them or what they saw. English: "What has your ${plan.target} told you about <their topic>?" Spanish: "¿Qué le ha contado su ${plan.target} sobre <su tema>?" Use "your ${plan.target}".`,
   now: () => 'WHERE THINGS STAND NOW: what is happening today with the thing they named. English: "What is happening with <their topic> now?" Spanish: "¿Qué está pasando con <su tema> ahora?"',
-  ask: (plan, _s, subject) =>
+  ask: (plan, _s, subject, lang) =>
     plan.target === 'again'
-      ? `WHAT THEY WANT, ASKED A SECOND TIME in different words: they did not say what they want a decision-maker to understand or do. Ask what they would want decision-makers to know about ${subject ? `"${subject}"` : 'this'}. No examples, no suggested answer.`
-      : `WHAT THEY WANT A DECISION-MAKER TO UNDERSTAND OR DO about ${subject ? `"${subject}"` : 'the topic'}. Ask it directly, in one sentence, naming the subject in those words. No examples, no suggested answer.`,
+      ? `WHAT THEY WANT, ASKED A SECOND TIME in different words: they did not say what they want a decision-maker to understand or do. Use this shape and no other: ${lang === 'es' ? `"¿Qué le diría usted a un legislador sobre ${subject ?? 'esto'}?"` : `"What would you tell a legislator about ${subject ?? 'this'}?"`} No examples, no suggested answer.`
+      : `WHAT THEY WANT A DECISION-MAKER TO UNDERSTAND OR DO about ${subject ? `"${subject}"` : 'the topic'}. Ask it directly, in one sentence, naming the subject in those words. Use this shape: ${lang === 'es' ? `"¿Qué quiere que entiendan o hagan quienes toman decisiones sobre ${subject ?? 'esto'}?"` : `"What do you want decision-makers to understand or do about ${subject ?? 'this'}?"`} No examples, no suggested answer.`,
 };
 
 /** What this reply is: one planned question, worded fresh. The plan is code's; the model only words it. */
-export function storyTurnDirective(request: { plan: QuestionPlan; state: State; subject: string | null; correction?: string | null; ack?: boolean }): string {
-  const { plan, state, subject, correction, ack } = request;
+export function storyTurnDirective(request: { plan: QuestionPlan; state: State; subject: string | null; correction?: string | null; ack?: boolean; lang?: 'en' | 'es' }): string {
+  const { plan, state, subject, correction, ack, lang } = request;
   const turns = state.counters.userTurns;
   const facts = `They have taken ${turns} turn${turns === 1 ? '' : 's'} and written ${state.counters.answerWords} words of their own so far.`;
   const asked = state.asked.filter((a) => !a.synthetic).map((a) => `${a.piece}${a.target ? ` (${a.target})` : ''}`);
   const done = asked.length ? ` Already asked, never ask again in any wording: ${asked.join(', ')}.` : '';
   const stated = [...state.specifics.durations, ...state.specifics.money, ...state.specifics.counts, ...state.specifics.dates];
   const known = stated.length ? ` They already told you: ${stated.slice(0, 6).join('; ')}. Never ask for those again.` : '';
-  const about = plan.about ? ` Ask it about "${plan.about}", their own words.` : '';
+  // Only a plain noun phrase of theirs is put back as the thing to ask about; a clause ("day care closed") makes an ungrammatical question.
+  const aboutPhrase = cleanPhrase(plan.about);
+  const about = aboutPhrase ? ` Ask it about "${aboutPhrase}", their own words.` : '';
   const hardship = state.hardship ? ' They described a hardship. Do not ask what it cost, how often it happened or how bad it was, and do not ask them to describe it.' : '';
   const ackText = ack ? ' They just shared something personal. You may begin with ONE short clause of at most 8 words, ending in a period, that repeats a fact they gave using only their own words (for example "Two years, on Social Security."), then the one question. No sympathy, praise or evaluation in it. If you are unsure, skip the clause.' : '';
   const fix = correction ? `\n\n## CORRECTION\n${correction}` : '';
-  const piece = PIECE_TEXT[plan.piece]?.(plan, state, subject) ?? '';
+  // Only the shapes in the teller's language: an English teller is never shown a Spanish shape to copy.
+  const other = lang === 'es' ? 'English' : lang === 'en' ? 'Spanish' : null;
+  const raw = PIECE_TEXT[plan.piece]?.(plan, state, subject, lang) ?? '';
+  const piece = other ? raw.replace(new RegExp(`\\s*(?:or )?${other}: "[^"]*"(?: or "[^"]*")?\\.?`, 'g'), '') : raw;
   return `${facts} The closing sentence is never allowed in your reply. Ask exactly one question, one sentence, for this piece only: ${piece}${about}${hardship}${ackText}${done}${known} Do not repeat or rephrase any earlier question of yours. Name the thing you ask about only in their own words, and assert nothing they did not say: no problem, condition, cause or outcome, no new person.${fix}`;
 }
 
@@ -83,7 +88,7 @@ This is a rule about word choice. It never adds content. Do not add a hopeful pl
 
 export function buildStoryInterviewBlocks(
   campaign: StoryCampaignContext,
-  request: { plan: QuestionPlan; state: State; subject: string | null; correction?: string | null; ack?: boolean },
+  request: { plan: QuestionPlan; state: State; subject: string | null; correction?: string | null; ack?: boolean; lang?: 'en' | 'es' },
 ): SystemBlock[] {
   const topic = campaign.story_prompt?.trim() ? campaign.story_prompt.trim() : `their personal story about "${campaign.headline}"`;
   // Ordered for prompt caching (see system-blocks.ts): (a) rules identical for every conversation, (b) the campaign, stable for the whole conversation, (c) the per-turn directive, last.

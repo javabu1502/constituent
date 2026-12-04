@@ -31,20 +31,40 @@ export interface StoryCampaign {
   language?: 'en' | 'es' | null;
 }
 
-/**
- * How a question names the campaign's subject: its topic phrase (cached per campaign), else the headline with its instruction and "story"
- * taken off ("Share your child care story" becomes "child care"), else null ("this"). The topic call is built for policy campaigns and
- * answers null for a storytelling headline that names no policy, so the headline fallback is the common path for those.
- */
-export function storySubject(campaign: Pick<StoryCampaign, 'headline'>, topic: string | null | undefined): string | null {
-  const t = topic?.trim();
-  if (t) return t;
-  const h = (campaign.headline ?? '')
-    .replace(/^(?:share|tell|add|submit|send|give|help|join|stand|speak|urge|ask|call|demand|save|end|ban|pass|support|vote|write|stop|fund|protect|oppose|sign|take|make)\b\s*(?:with\s+us\s+)?(?:about\s+)?(?:us\s+)?(?:your|our|the|a|an|my)?\s*/i, '')
-    .replace(/\b(?:stories|story|experiences?|testimony|voices?)\b\s*$/i, '')
+const SPANISH_TEXT = /[áéíóúñ¿¡]|\b(el|la|los|las|de|del|en|su|sus|para|con|una?|sobre|nuestr[oa]s?|cuidado|historia)\b/i;
+const ENGLISH_TEXT = /\b(the|and|your|our|for|of|child|care|story|with|about)\b/i;
+/** A phrase in the campaign's language is safe to put in a question; an English headline on a Spanish campaign (or the reverse) is not. */
+const inLanguage = (phrase: string, lang: 'en' | 'es'): boolean => (lang === 'es' ? SPANISH_TEXT.test(phrase) && !/\b(the|and|child|care|story)\b/i.test(phrase) : !SPANISH_TEXT.test(phrase) || ENGLISH_TEXT.test(phrase));
+
+const IMPERATIVE_HEAD = /^(?:share|tell|add|submit|send|give|help|join|stand|speak|urge|ask|call|demand|save|end|ban|pass|support|vote|write|stop|fund|protect|oppose|sign|take|make|describe|comparta|cuente|cu[eé]ntenos|d[ií]ganos)\b\s*(?:with\s+us\s+)?(?:about\s+)?(?:us\s+)?(?:your|our|the|a|an|my|su|sus)?\s*/i;
+const plainPhrase = (raw: string): string | null => {
+  const h = raw
+    .replace(IMPERATIVE_HEAD, '')
+    .replace(/^(?:historias?|experiencias?)\s+(?:de|sobre|acerca de)\s+/i, '')
+    .replace(/\b(?:stories|story|experiences?|testimony|voices?|historias?|experiencias?)\b\s*$/i, '')
     .replace(/[.!?:\s]+$/, '')
     .trim();
   return h && h.split(/\s+/).length <= 6 && /\p{L}{3}/u.test(h) ? h : null;
+};
+/** "Tell us about a time finding or paying for child care affected your family": the subject is what sits between "about (a time)" and the verb. */
+const fromPrompt = (prompt: string): string | null => {
+  const m = /\b(?:about|sobre)\s+(?:a time (?:when |that )?|una vez que )?(.{3,60}?)\s+(?:affected|changed|impacted|has|have|is|are|afect[oó]|cambi[oó])\b/i.exec(prompt);
+  const p = m ? m[1].replace(/^(?:you|your|us)\s+/i, '').trim() : null;
+  return p && p.split(/\s+/).length <= 6 && /\p{L}{3}/u.test(p) ? p : null;
+};
+
+/**
+ * How a question names the campaign's subject: its topic phrase (cached per campaign), else the headline with its instruction and
+ * "story" taken off ("Share your child care story" becomes "child care"), else a phrase from the story prompt, else null (the
+ * question says "this"). The topic call is built for policy campaigns and answers null for a storytelling headline that names no
+ * policy, so the headline fallback is the common path. A fallback in the other language than the teller's is never used: a Spanish
+ * question does not name "child care".
+ */
+export function storySubject(campaign: Pick<StoryCampaign, 'headline'> & { story_prompt?: string | null }, topic: string | null | undefined, lang: 'en' | 'es' = 'en'): string | null {
+  const t = topic?.trim();
+  if (t) return t;
+  const found = plainPhrase(campaign.headline ?? '') ?? (campaign.story_prompt ? fromPrompt(campaign.story_prompt) : null);
+  return found && inLanguage(found, lang) ? found : null;
 }
 
 export interface StoryTurn {
@@ -71,7 +91,7 @@ export async function storyGuideTurn(opts: {
   const campaignLang = campaign.language === 'es' ? 'es' : 'en';
   const lang = guideLanguage(own, campaignLang);
   // The topic phrase is in the campaign's language: a teller who switches language gets questions built from their own nouns instead.
-  const ctx = storyGuideCtx({ lang, subject: lang === campaignLang ? storySubject(campaign, opts.topic) : null });
+  const ctx = storyGuideCtx({ lang, subject: lang === campaignLang ? storySubject(campaign, opts.topic, lang) : null });
   const judgeContext = `## CAMPAIGN\nTitle: ${campaign.headline}. About: ${campaign.description}\nWhat the organization asked storytellers: ${campaign.story_prompt ?? campaign.headline}\nSubject: ${ctx.subject ?? 'unnamed'}.`;
   const turn = await runTurn({
     def: storyGuideDef,
@@ -81,7 +101,7 @@ export async function storyGuideTurn(opts: {
     judge: judge ? (req) => judge(req.system, req.user) : undefined,
     complete: (req) =>
       complete(
-        buildStoryInterviewBlocks(campaign, { plan: req.plan, state: req.state, subject: ctx.subject, correction: req.correction, ack: ackAllowed(storyGuideDef, req.state, messages) }),
+        buildStoryInterviewBlocks(campaign, { plan: req.plan, state: req.state, subject: ctx.subject, correction: req.correction, ack: ackAllowed(storyGuideDef, req.state, messages), lang }),
         [...messages],
         STORY_GUIDE_MAX_TOKENS,
         'story-interview',

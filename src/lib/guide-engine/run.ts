@@ -78,7 +78,9 @@ export async function runTurn(opts: { def: GuideDef; ctx: GuideCtx; messages: Re
     }
     // "One more question." is added by code in front of the one question, only when the plan says no question can follow.
     const lastLine = plan.last ? def.lines.lastQuestion?.[ctx.lang] : undefined;
-    const done = (reply: string, source: Source): TurnResult => ({ reply: lastLine ? `${lastLine} ${onlyQuestion(reply)}` : reply, kind: 'question', source, plan, state, failures, modelCalls, judgeCalls, verdict, judgeNote });
+    // A definition's fixed first-question sentence (two issues: the other can be its own letter): one sentence, then the one question, only before the first question and never beside "One more question.".
+    const prefix = ctx.prefix && !lastLine && !state.asked.some((a) => !a.synthetic) ? ctx.prefix : undefined;
+    const done = (reply: string, source: Source): TurnResult => ({ reply: lastLine ? `${lastLine} ${onlyQuestion(reply)}` : prefix ? `${prefix} ${onlyQuestion(reply)}` : reply, kind: 'question', source, plan, state, failures, modelCalls, judgeCalls, verdict, judgeNote });
 
     if (plan.fixed) {
       const q = generateQuestion(def, ctx, plan, state);

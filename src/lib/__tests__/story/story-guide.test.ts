@@ -131,3 +131,53 @@ describe('questions', () => {
     expect(t.reply).not.toMatch(/\b(tu|tus|te)\b/i);
   });
 });
+
+describe('order: the ask is the last piece', () => {
+  const judge = (verdict: object) => async () => JSON.stringify(verdict);
+  const turn = (msgs: T[], model: string[], verdict: object) => {
+    let i = 0;
+    return storyGuideTurn({ campaign, topic: null, messages: msgs, complete: async () => model[Math.min(i++, model.length - 1)], judge: judge(verdict) });
+  };
+  it('a judge that names the ask first still gets the unasked pieces before it', async () => {
+    const msgs = [A('Hi.'), U('Day care closed on us.')];
+    const t = await turn(msgs, ['How long ago did that happen?'], { enough: false, missing: 'ask', about: null, why: 'x' });
+    expect(t.plan).not.toMatchObject({ piece: 'ask' });
+  });
+  it('a judge that says enough, with the draft step still needing words, gets one more detail before the ask, never a question after it', async () => {
+    const msgs = [A('Hi.'), U('Day care closed on us.'), A('How long ago did that happen?'), U('march of this year'), A('What is happening with child care now?'), U("my daughter's in home daycare now, thirteen fifty monthly")];
+    const t = await turn(msgs, ['What have you seen or been told about child care?'], { enough: true, missing: null, about: null, why: 'x' });
+    expect(t.kind).toBe('question');
+    expect(t.plan).toMatchObject({ kind: 'question', piece: 'detail' });
+  });
+  it('the ask is "One more question." when nothing else is left to ask', async () => {
+    const msgs = [A('Hi.'), U(`I am a mom of two and day care closed on us in March, then I cut my hours. ${words(30)}`), A('What is happening with child care now?'), U('she is in a home day care now and it costs 1350 a month')];
+    const t = await turn(msgs, ['What do you want decision-makers to understand or do about child care?'], { enough: true, missing: null, about: null, why: 'x' });
+    expect(t.plan).toMatchObject({ piece: 'ask' });
+    expect(t.reply).toMatch(/^One more question\. What do you want/);
+  });
+});
+
+describe('a missing topic phrase never skips a piece', () => {
+  const nullCtx = storyGuideCtx({ lang: 'en', subject: null });
+  const plan = (piece: string, target = ''): QuestionPlan => ({ kind: 'question', piece, target, fixed: false });
+  const st = (...u: string[]) => deriveState(storyGuideDef, nullCtx, [A('Hi.'), ...u.map(U)]);
+  it('role, moment, detail and now are built with no subject at all', () => {
+    const s = st('Day care closed on us.');
+    for (const [piece, target] of [['role', ''], ['moment', ''], ['detail', 'self'], ['detail', 'seen'], ['now', '']] as const) {
+      const q = generateQuestion(storyGuideDef, nullCtx, plan(piece, target), s);
+      expect(q, `${piece}/${target}`).toBeTruthy();
+      expect(q).not.toMatch(/\{/);
+    }
+  });
+  it('only the ask names a subject, and falls back to "this"', () => {
+    expect(generateQuestion(storyGuideDef, nullCtx, plan('ask'), st('Day care closed on us.'))).toBe('What do you want decision-makers to understand or do about this?');
+  });
+  it('the subject falls back to the headline, then the story prompt, then null; a Spanish teller is never given an English one', async () => {
+    const { storySubject } = await import('@/lib/story-guide-turn');
+    expect(storySubject({ headline: 'Share your child care story' }, null)).toBe('child care');
+    expect(storySubject({ headline: 'Tell us', story_prompt: 'Tell us about a time finding or paying for child care affected your family or your work.' }, null)).toBe('finding or paying for child care');
+    expect(storySubject({ headline: 'Tell us', story_prompt: null }, null)).toBeNull();
+    expect(storySubject({ headline: 'Share your child care story' }, null, 'es')).toBeNull();
+    expect(storySubject({ headline: 'Comparta su historia sobre el cuidado infantil' }, null, 'es')).toBe('el cuidado infantil');
+  });
+});

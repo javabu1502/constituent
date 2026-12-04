@@ -183,7 +183,8 @@ export function checkOneQuestion(text: string, lang: Lang = 'en'): Violation[] {
   if (marks !== 1) out.push(v('Q1', 'question_marks', `${marks} question marks`));
   // One sentence, or an acknowledgement clause (8 words or fewer, no question mark) and then the question.
   const parts = sentences(text);
-  const ack = parts.length === 2 && !/[?¿]/.test(parts[0]) && wordCount(parts[0]) <= 8;
+  // The contact guide's fixed sentence before the first of two issues is allowed whatever its length.
+  const ack = parts.length === 2 && !/[?¿]/.test(parts[0]) && (wordCount(parts[0]) <= 8 || /\b(can be its own letter|puede ser su propia carta)\.?$/i.test(parts[0]));
   if (parts.length > 1 && !ack) out.push(v('Q1', 'sentences', `${parts.length} sentences`));
   const q = ack ? parts[1] : text;
   if (wordCount(q) > MAX_QUESTION_WORDS[lang]) out.push(v('Q1', 'too_long', `${wordCount(q)} words`));
@@ -408,7 +409,7 @@ const FEW_WORDS_OPENER = /^\W*(how many|how much|how long|how often|who|what|cu�
 export function checkFewWordsQuestion(question: string, lastAnswer: string): Violation[] {
   if (wordCount(lastAnswer) >= 12) return [];
   // The exact "One more question." / "Una pregunta más." sentence before the question is allowed.
-  const q = question.replace(/^\s*(One more question\.|Una pregunta más\.)\s+/, '');
+  const q = question.replace(/^\s*(One more question\.|Una pregunta más\.|[^.?!]{3,60} (?:can be its own letter|puede ser su propia carta)\.)\s+/, '');
   return FEW_WORDS_OPENER.test(q) ? [] : [v('Q14', 'not_few_words', 'a short answer must get a few-words question')];
 }
 

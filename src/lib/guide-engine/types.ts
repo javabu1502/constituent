@@ -24,7 +24,7 @@ export interface Template {
   /** Only for this target; '@relation' means the target is the person's relation; omitted = any. */
   target?: string;
   /** Slots that must be known for the template to be used. */
-  needs?: ('relation' | 'noun' | 'role' | 'self' | 'phrase' | 'subject')[];
+  needs?: ('relation' | 'noun' | 'role' | 'self' | 'phrase' | 'subject' | 'money' | 'anchor')[];
   text: Record<Lang, string>;
   /** The wording when their last answer is about the past ("I was a child that was hungry"): the question follows their tense. */
   past?: Record<Lang, string>;
@@ -44,6 +44,8 @@ export interface PieceDef {
   volunteeredBy?: Detector[];
   /** The hand-off is impossible in code until this piece is volunteered, asked and answered, or declined, whatever the judge says. The judge is told it is still needed. */
   gatesHandoff?: boolean;
+  /** The piece is the guide's last: when the plan names it and no other required piece is still unasked, it is the last question (a second target, asked only after a reply that was not an answer, does not count as more to come). */
+  lastPiece?: boolean;
   /** A disclosed hardship closes the piece as no_probe. */
   noProbe?: boolean;
   /** The question need not share a word with their last answer (it names the topic instead). */
@@ -123,6 +125,8 @@ export interface GuideCtx {
   flags: Record<string, boolean>;
   /** Patterns a guide line may never contain (the long bill title, a BDR number). */
   forbidden: RegExp[];
+  /** One short fixed sentence code puts in front of the guide's FIRST question (the contact guide's "The price of gas can be its own letter."). Never in the model's wording; validators run on the question alone. */
+  prefix?: string;
 }
 
 export type AnswerKind = 'answer' | 'decline' | 'just_write' | 'redirect' | 'crisis';

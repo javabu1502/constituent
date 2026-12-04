@@ -286,7 +286,7 @@ async function run(p: Persona): Promise<{ md: string; summary: string }> {
   lines.push('---', '', `Questions asked: ${questions}`, `Teller words at end: ${finalWords}`, `Closed: ${closedAtWords !== null ? `yes, at ${closedAtWords} words, by ${closedBy}` : closedBy}`, `Button enabled at end: ${finalWords >= storyMinWords(messages)}`, `Flags: ${flags.length ? flags.join('; ') : 'none'}`, 'Guide questions:', ...messages.filter((m) => m.role === 'assistant').slice(1).filter((m) => /[?？]/.test(m.content)).map((m) => `- ${m.content}`), '');
   // Compose, as the button would.
   let composeLine = '';
-  if (finalWords >= storyMinWords(messages)) {
+  if (finalWords >= storyMinWords(messages) && !process.env.EVAL_NO_COMPOSE) {
     const story = await compose(messages);
     if (story && story.body) {
       const tellerText = messages.filter((m) => m.role === 'user').map((m) => m.content).join('\n');
