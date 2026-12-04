@@ -1,3 +1,4 @@
+import { actionPosition } from '@/lib/action-bill';
 import { callClaudeStreamFast, fixedTextStream } from '@/lib/claude-stream';
 import { CAMPAIGN_GUIDE_MAX_TOKENS } from '@/lib/campaign-interview-prompt';
 import { campaignGuideTurn, type Transcript } from '@/lib/campaign-guide-turn';
@@ -72,7 +73,7 @@ export async function POST(request: Request) {
   const admin = createAdminClient();
   const { data: campaign } = await admin
     .from('campaigns')
-    .select('id, headline, description, is_official, issue_area, issue_subtopic, bill_title, ask, parent_campaign_id, direction, language, campaign_type, approval_status, bill_ref, stage_goal, story_prompt, message_template')
+    .select('id, headline, description, is_official, issue_area, issue_subtopic, bill_title, ask, parent_campaign_id, direction, language, campaign_type, approval_status, bill_ref, bill_level, bill_state, stage_goal, story_prompt, message_template')
     .in('slug', campaignSlugCandidates(campaignSlug))
     .eq('approval_status', 'approved')
     .neq('campaign_type', 'storytelling')
@@ -96,11 +97,13 @@ export async function POST(request: Request) {
   if (campaign.parent_campaign_id) {
     const { data: parent } = await admin
       .from('campaigns')
-      .select('id, headline, description, bill_title, issue_area, issue_subtopic, ask, language')
+      .select('id, headline, description, bill_title, bill_ref, bill_level, bill_state, issue_area, issue_subtopic, ask, language, direction')
       .eq('id', campaign.parent_campaign_id)
       .single();
     parentHeadline = parent?.headline ?? null;
     parentInput = parent ?? null;
+    // The position of an action follows its campaign's unless its bill is its own.
+    if (parent) campaign.direction = actionPosition(campaign, parent).direction;
   }
   // Cached per campaign, so this is a lookup after the page has loaded once.
   const topic = await getCampaignTopicWithParent({ ...campaign, parentHeadline }, parentInput);

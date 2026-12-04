@@ -1,3 +1,4 @@
+import { isNeutralAction } from '@/lib/action-bill';
 import { NextResponse } from 'next/server';
 import { clipAtSentence } from '@/lib/clip-sentence';
 import { buildAskInstruction, deterministicAsk } from '@/lib/campaign-ask';
@@ -74,6 +75,8 @@ export type CoreCampaign = {
   headline: string;
   description: string;
   direction: string | null;
+  /** Set on an action of a campaign. */
+  parent_campaign_id?: string | null;
   message_template: string | null;
   ask?: string | null;
   is_official: boolean | null;
@@ -202,7 +205,7 @@ export async function draftCoreMessage(data: CoreInput, campaignIn: CoreCampaign
     ? inputGoal
       ? "THE CONSTITUENT'S GOAL is their position. Argue for it and only for it. If their story seems to cut against the goal, keep the goal, use only the parts of the story that fit, and never write an ask they did not state."
       : "The constituent did not say what they want done. Describe their concern from their own words, and ask the official to look into it and to respond. Do not invent a policy, a bill, a remedy or a position they did not state."
-    : campaign.is_official
+    : campaign.is_official || isNeutralAction(campaign)
     ? officialStance
       ? `The constituent was asked "${campaign.headline}" and answered ${officialStance === 'support' ? 'YES' : 'NO'}. Write the case for that answer and only that answer.${
           officialStance === 'oppose'
@@ -314,7 +317,7 @@ Return ONLY JSON. Never explain, refuse, or add notes: {"body": "...", "subject"
   const stanceVerb =
     campaign?.is_official && officialStance
       ? officialStance
-      : campaign && !campaign.is_official
+      : campaign && !campaign.is_official && !isNeutralAction(campaign)
       ? campaign.direction === 'oppose' ? 'oppose' : 'support'
       : null;
   const askInstruction = buildAskInstruction({

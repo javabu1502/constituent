@@ -55,16 +55,21 @@ export interface CampaignEditInitial {
   usageStatement: string;
   usageTags: string[];
   resolvedBill: ResolvedBill | null;
+  /** An action: true when its bill is not its campaign's. */
+  ownBill?: boolean;
 }
 
 export function CampaignForm({
   initialType,
   edit,
   parentBill = null,
+  parentDirection = null,
 }: {
   initialType?: 'advocacy' | 'storytelling' | 'signon' | 'topic';
   /** The campaign's bill, "AB 156, Title", shown when adding an action. */
   parentBill?: string | null;
+  /** The campaign's position, which an action about its own bill starts from. */
+  parentDirection?: 'support' | 'oppose' | null;
   edit?: { slug: string; initial: CampaignEditInitial };
 } = {}) {
   const router = useRouter();
@@ -93,7 +98,7 @@ export function CampaignForm({
   const [targetMode, setTargetMode] = useState<TargetMode>('all');
   const [targetOfficials, setTargetOfficials] = useState<TargetOfficial[]>([]);
   const [targetParty, setTargetParty] = useState<TargetParty>({ party: 'D', chamber: 'both', level: 'federal' });
-  const [direction, setDirection] = useState<'support' | 'oppose' | ''>(edit?.initial.direction ?? '');
+  const [direction, setDirection] = useState<'support' | 'oppose' | ''>(edit?.initial.direction ?? (searchParams.get('parent') ? parentDirection ?? '' : ''));
   const [messageTemplate, setMessageTemplate] = useState(edit?.initial.messageTemplate ?? '');
   // The one sentence saying what the official should DO. Empty falls back to
   // the sentence stage_goal implies, which is what every campaign did before.
@@ -150,6 +155,12 @@ export function CampaignForm({
   const isAction = !!parentCampaignId && !edit;
   // A sign-on action keeps its campaign's level and bill, new or edited.
   const signonInherits = isSignon && (isAction || !!edit?.initial.isChild);
+  // A letter or sign-on action takes its campaign's bill unless it is given
+  // one of its own. A story collection has no bill.
+  const actionBillMode = !isTopic && campaignType !== 'storytelling' && (isAction || (isSignon && !!edit?.initial.isChild));
+  const [differentBill, setDifferentBill] = useState(edit?.initial.ownBill ?? false);
+  // With no campaign bill the picker is simply there, and optional.
+  const pickerOpen = !actionBillMode || !parentBill || differentBill;
   const sectionTitles =
     isTopic
       ? ['The campaign']
@@ -171,13 +182,6 @@ export function CampaignForm({
   // Preselected by the live-bill-status "Add this stage" suggestion.
   const [targetCommittee, setTargetCommittee] = useState(searchParams.get('committee') || '');
   const [committees, setCommittees] = useState<{ id: string; name: string; chamber: string }[]>([]);
-  useEffect(() => {
-    if (stageGoal !== 'committee' || committees.length > 0) return;
-    fetch(`/api/committees${stageState ? `?state=${stageState}` : ''}`)
-      .then((r) => r.json())
-      .then((d) => setCommittees((d.committees || []).filter((c: { chamber: string }) => c.chamber !== 'joint')))
-      .catch(() => {});
-  }, [stageGoal, committees.length, stageState]);
 
   // Branding is NOT collected here — campaigns automatically carry the org's
   // identity from /dashboard/settings, and orgs wanting the flow on their own
@@ -198,7 +202,7 @@ export function CampaignForm({
 
   // A campaign made of actions can link a bill at either level; its letter
   // actions pick who they write to.
-  const billLevelAllowed = (level: BillLevel): boolean => isTopic || isBillLevelAllowed(targetLevel, level);
+  const billLevelAllowed = (level: BillLevel): boolean => isTopic || actionBillMode || isBillLevelAllowed(targetLevel, level);
 
   /** Changing who we write to drops a bill that no longer belongs to them. */
   const chooseTargetLevel = (level: 'federal' | 'state' | 'both' | 'local') => {
@@ -233,6 +237,56 @@ export function CampaignForm({
 
   const [billStatus, setBillStatus] = useState<'idle' | 'resolving' | 'notfound' | 'error'>('idle');
 
+  // An action about its own bill writes to that bill's legislature: Congress
+  // for a federal bill, that state's legislature for a state bill. Its
+  // committees and its list of officials follow.
+  const ownBillActive = actionBillMode && pickerOpen && !!resolvedBill;
+  const ownLevel: 'federal' | 'state' | undefined = ownBillActive ? resolvedBill!.level : undefined;
+  const ownBillState = ownLevel === 'state' ? resolvedBill!.state : undefined;
+  const actionTarget = ownLevel ?? targetLevel;
+  const committeeState = ownBillActive ? (ownBillState ?? '') : stageState;
+  const ownLevelKey = ownLevel ? `${ownLevel}:${ownBillState ?? ''}` : '';
+  // An action about its own bill has its own position, which starts as the campaign's.
+  const showOwnStand = actionBillMode && pickerOpen;
+  const resetToCampaignBill = () => {
+    setDifferentBill(false);
+    setBillLevel('');
+    setBillState('');
+    setBillQuery('');
+    setResolvedBill(null);
+    setBillStatus('idle');
+    clearFieldError('actionBill');
+    setDirection(parentDirection ?? '');
+  };
+
+  // The list is the committees of the legislature this action writes to: its
+  // own bill's, or its campaign's.
+  useEffect(() => {
+    if (stageGoal !== 'committee') return;
+    let current = true;
+    setCommittees([]);
+    fetch(`/api/committees${committeeState ? `?state=${committeeState}` : ''}`)
+      .then((r) => r.json())
+      .then((d) => {
+        if (!current) return;
+        const list = (d.committees || []).filter((c: { chamber: string }) => c.chamber !== 'joint');
+        setCommittees(list);
+        // A committee from the other legislature is no longer a choice.
+        setTargetCommittee((picked) => (picked && !list.some((c: { id: string }) => c.id === picked) ? '' : picked));
+      })
+      .catch(() => {});
+    return () => { current = false; };
+  }, [stageGoal, committeeState]);
+
+  // A different level of government means a different list of officials.
+  useEffect(() => {
+    if (!actionBillMode) return;
+    setTargetMode('all');
+    setTargetOfficials([]);
+    if (ownLevel) setTargetParty((p) => ({ ...p, level: ownLevel, state: undefined }));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ownLevelKey]);
+
   // Suggestion from headline/description text
   const [suggestion, setSuggestion] = useState<
     { detectedRaw: string; ref: string; level: 'federal' | 'state'; title?: string; url?: string; state?: string; needsState?: boolean } | null
@@ -260,6 +314,38 @@ export function CampaignForm({
     fieldErrors[field] ? (
       <p className="text-sm text-red-600 dark:text-red-400 mt-1">{fieldErrors[field]}</p>
     ) : null;
+
+  const renderStand = (label: React.ReactNode, help: string) => (
+    <div data-field="direction">
+        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+          {label}
+        </label>
+        <div className="grid grid-cols-3 gap-3">
+          {([['support', 'Support'], ['oppose', 'Oppose'], ['', 'Neutral']] as const).map(([d, lbl]) => (
+            <button
+              key={d || 'neutral'}
+              type="button"
+              aria-pressed={direction === d}
+              onClick={() => { setDirection(d); clearFieldError('direction'); }}
+              className={`px-4 py-3 rounded-xl border-2 text-left transition-colors ${
+                direction === d
+                  ? d === 'support'
+                    ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-900/20'
+                    : d === 'oppose'
+                      ? 'border-rose-500 bg-rose-50 dark:bg-rose-900/20'
+                      : 'border-purple-500 bg-purple-50 dark:bg-purple-900/20'
+                  : 'border-gray-200 dark:border-gray-600 hover:border-gray-300 dark:hover:border-gray-500'
+              }`}
+            >
+              <span className="block text-base font-semibold text-gray-900 dark:text-white">{lbl}</span>
+            </button>
+          ))}
+        </div>
+        <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+          {help}
+        </p>
+      </div>
+  );
 
   // Draft persistence — a refresh or crash shouldn't cost the org its work.
   // Stage mode is skipped: those forms carry URL context (parent, goal,
@@ -496,16 +582,22 @@ export function CampaignForm({
       if (billLevel && !billLevelAllowed(billLevel)) {
         errs.targetLevel = targetLevel === 'federal' ? 'This campaign writes to Congress, so it can only link a bill in Congress.' : 'This campaign writes to state legislators, so it can only link a state bill.';
       }
+      if (actionBillMode && parentBill && differentBill && !resolvedBill) {
+        errs.actionBill = 'Look up the bill for this action, or use the campaign\u2019s bill.';
+      }
       if (needsLocTopic && !issueArea.trim() && !parentCampaignId) {
         errs.issueArea = 'Choose a topic. Offices in Congress sort mail by topic.';
       }
       // Stages inherit the parent's position — only standalone campaigns pick.
-      if (!direction && (!parentCampaignId || needsOwnDirection)) {
+      if (!direction && (!parentCampaignId || needsOwnDirection) && !(ownBillActive && showOwnStand)) {
         errs.direction = 'Choose whether this campaign asks people to support or oppose';
       }
     } else if (isSignon) {
       if (!signonInherits && billLevel && !billLevelAllowed(billLevel)) {
         errs.targetLevel = targetLevel === 'federal' ? 'This letter goes to Congress, so it can only link a bill in Congress.' : 'This letter goes to state legislators, so it can only link a state bill.';
+      }
+      if (actionBillMode && parentBill && differentBill && !resolvedBill) {
+        errs.actionBill = 'Look up the bill for this action, or use the campaign\u2019s bill.';
       }
       if (letterBody.trim().length < LETTER_BODY_MIN) {
         errs.letterBody = 'Write the letter people will sign';
@@ -564,17 +656,19 @@ export function CampaignForm({
         ? {
             ...sharedBody,
             letter_body: letterBody.trim(),
-            target_level: targetLevel,
+            target_level: actionTarget,
             ...(targetLevel === 'local' && localState ? { bill_state: localState } : {}),
             ...topicBill,
+            ...(ownBillActive ? { direction: direction || null } : {}),
             ...(parentCampaignId ? { parent_campaign_id: parentCampaignId } : {}),
           }
         : campaignType === 'advocacy'
         ? {
             ...sharedBody,
-            target_level: targetLevel,
+            target_level: actionTarget,
             ...(targetLevel === 'local' && localState ? { bill_state: localState } : {}),
-            direction: direction || undefined,
+            // On its own bill an action may take no position: null says so.
+            direction: ownBillActive ? direction || null : direction || undefined,
             message_template: messageTemplate.trim() || null,
             ask: ask.trim() || null,
             opening_question: openingQ.trim() || null,
@@ -592,7 +686,7 @@ export function CampaignForm({
                   stage_goal: stageGoal || 'custom',
                   notify_supporters: notifySupporters,
                   ...(stageGoal === 'committee' && targetCommittee
-                    ? { target_committee: targetCommittee, ...(stageState ? { target_committee_state: stageState } : {}) }
+                    ? { target_committee: targetCommittee, ...(committeeState ? { target_committee_state: committeeState } : {}) }
                     : {}),
                 }
               : {}),
@@ -639,7 +733,16 @@ export function CampaignForm({
             ...sharedBody,
             letter_body: letterBody.trim(),
             ...(signonInherits
-              ? {}
+              ? ownBillActive
+                ? {
+                    bill_level: resolvedBill!.level,
+                    bill_state: resolvedBill!.level === 'state' ? resolvedBill!.state : undefined,
+                    bill_ref: resolvedBill!.ref,
+                    bill_title: resolvedBill!.title,
+                    bill_url: resolvedBill!.url,
+                    direction: direction || null,
+                  }
+                : { use_campaign_bill: true }
               : {
                   target_level: targetLevel,
                   // Explicit nulls clear a previously linked bill.
@@ -1053,7 +1156,9 @@ export function CampaignForm({
           mode={targetMode}
           officials={targetOfficials}
           party={targetParty}
-          billState={billState || stageState || undefined}
+          key={ownLevelKey || 'campaign'}
+          billState={ownBillActive ? ownBillState : billState || stageState || undefined}
+          level={ownLevel}
           onModeChange={setTargetMode}
           onOfficialsChange={setTargetOfficials}
           onPartyChange={setTargetParty}
@@ -1145,49 +1250,43 @@ export function CampaignForm({
         </div>
       )}
 
-      {isTopic && (
-      <div data-field="direction">
-        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-          Where you stand <span className="text-gray-400 dark:text-gray-500 font-normal">(optional)</span>
-        </label>
-        <div className="grid grid-cols-3 gap-3">
-          {([['support', 'Support'], ['oppose', 'Oppose'], ['', 'Neutral']] as const).map(([d, lbl]) => (
-            <button
-              key={d || 'neutral'}
-              type="button"
-              aria-pressed={direction === d}
-              onClick={() => { setDirection(d); clearFieldError('direction'); }}
-              className={`px-4 py-3 rounded-xl border-2 text-left transition-colors ${
-                direction === d
-                  ? d === 'support'
-                    ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-900/20'
-                    : d === 'oppose'
-                      ? 'border-rose-500 bg-rose-50 dark:bg-rose-900/20'
-                      : 'border-purple-500 bg-purple-50 dark:bg-purple-900/20'
-                  : 'border-gray-200 dark:border-gray-600 hover:border-gray-300 dark:hover:border-gray-500'
-              }`}
-            >
-              <span className="block text-base font-semibold text-gray-900 dark:text-white">{lbl}</span>
-            </button>
-          ))}
-        </div>
-        <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-          A letter action asks officials to take this position. With no position, you choose one when you add a letter action.
-        </p>
-      </div>
+      {isTopic && renderStand(
+        <>Where you stand <span className="text-gray-400 dark:text-gray-500 font-normal">(optional)</span></>,
+        'A letter action asks officials to take this position. With no position, you choose one when you add a letter action.',
       )}
 
       {/* Related Bill (optional). An action uses the campaign's bill. */}
-      {isAction && parentBill && (
-        <p data-field="parent-bill" className="text-sm text-gray-600 dark:text-gray-400">
-          This action uses the campaign&apos;s bill: {parentBill}.
-        </p>
+      {actionBillMode && parentBill && !differentBill && (
+        <div data-field="parent-bill" className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <p className="text-sm text-gray-600 dark:text-gray-400">
+            This action uses the campaign&apos;s bill: {parentBill}.
+          </p>
+          <button
+            type="button"
+            onClick={() => setDifferentBill(true)}
+            className="text-sm font-medium text-purple-700 dark:text-purple-300 hover:underline"
+          >
+            Use a different bill
+          </button>
+        </div>
       )}
-      {!isAction && !signonInherits && (
-      <div>
-        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-          Bill <span className="text-gray-400 dark:text-gray-500 font-normal">(optional)</span>
-        </label>
+      {pickerOpen && (!signonInherits || actionBillMode) && (
+      <div data-field="actionBill">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 mb-2">
+          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+            {actionBillMode ? 'Bill for this action' : 'Bill'}{' '}
+            {(!actionBillMode || !parentBill) && <span className="text-gray-400 dark:text-gray-500 font-normal">(optional)</span>}
+          </label>
+          {actionBillMode && parentBill && (
+            <button
+              type="button"
+              onClick={resetToCampaignBill}
+              className="text-sm font-medium text-purple-700 dark:text-purple-300 hover:underline"
+            >
+              Use the campaign&apos;s bill
+            </button>
+          )}
+        </div>
         <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">
           {isSignon ? 'Link a bill to show its status on your campaign page.' : 'Link a bill so each letter names it. Linking a bill also shows the bill&apos;s status on your campaign page.'}
         </p>
@@ -1227,7 +1326,7 @@ export function CampaignForm({
         )}
 
         <div className="flex gap-2 mb-3">
-          {([['', 'None'], ['federal', 'Federal'], ['state', 'State']] as const).map(([val, lbl]) => {
+          {([['', 'None'], ['federal', 'Federal'], ['state', 'State']] as const).filter(([val]) => !(actionBillMode && parentBill && val === '')).map(([val, lbl]) => {
             const allowed = billLevelAllowed(val);
             return (
               <label
@@ -1255,7 +1354,7 @@ export function CampaignForm({
             );
           })}
         </div>
-        {targetLevel !== 'both' && !isTopic && (
+        {targetLevel !== 'both' && !isTopic && !actionBillMode && (
           <p className="text-xs text-gray-500 dark:text-gray-400 -mt-2 mb-3">
             {targetLevel === 'federal'
               ? 'This campaign writes to Congress, so it can only link a bill in Congress.'
@@ -1311,13 +1410,21 @@ export function CampaignForm({
             )}
             {billLevel === 'state' && (
               <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
-                State bills apply to a single state. This campaign will be limited to {billState || 'that state'}.
+                State bills apply to a single state. {actionBillMode ? `This action writes to ${billState || 'that state'} legislators.` : `This campaign will be limited to ${billState || 'that state'}.`}
               </p>
+            )}
+            {billLevel === 'federal' && actionBillMode && (
+              <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">This action writes to Congress.</p>
             )}
           </>
         )}
+        <FieldError field="actionBill" />
       </div>
 
+      )}
+      {showOwnStand && renderStand(
+        'Where you stand on this bill',
+        'The letters for this action ask officials to take this position. With no position, the guide asks each supporter where they stand.',
       )}
 
       {isTopic && languageField}
@@ -1325,7 +1432,7 @@ export function CampaignForm({
       {/* Direction — advocacy campaigns are one-way by design. Stages don't
           ask: a cosponsor push or a thank-you can't "oppose" its own
           initiative — the position carries over from the parent campaign. */}
-      {(needsOwnDirection || (!parentCampaignId && !isTopic && !isSignon)) && (
+      {((needsOwnDirection && !showOwnStand) || (!parentCampaignId && !isTopic && !isSignon)) && (
       <div data-field="direction">
         <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
           What position is this campaign taking? <span className="text-red-500">*</span>

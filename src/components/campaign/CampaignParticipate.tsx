@@ -1,5 +1,6 @@
 'use client';
 
+import { isNeutralAction } from '@/lib/action-bill';
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import Link from 'next/link';
 import { AddressAutocomplete } from '@/components/ui/AddressAutocomplete';
@@ -393,7 +394,7 @@ export function CampaignParticipate({
   // Their stated view is against a fixed-position campaign: no draft under this campaign's ask (the latest statement wins, so it can resume).
   const contraryView = isContraryToCampaign(chatMessages, { is_official: isOfficial, direction: campaign.direction });
   const canDraftFromChat = canDraftFromGuide(chatMessages, {
-    open: isOfficial && !campaign.direction && stance !== 'support' && stance !== 'oppose',
+    open: (isOfficial || isNeutralAction(campaign)) && !campaign.direction && stance !== 'support' && stance !== 'oppose',
     openingQuestion: !!openingQuestion(campaign),
     contrary: contraryView,
   });
@@ -843,7 +844,7 @@ export function CampaignParticipate({
           : null);
       const verb: 'support' | 'oppose' | null = isOfficial
         ? stance === 'oppose' ? 'oppose' : stance === 'support' ? 'support' : null
-        : campaign.direction === 'oppose' ? 'oppose' : 'support';
+        : isNeutralAction(campaign) ? null : campaign.direction === 'oppose' ? 'oppose' : 'support';
 
       // The signature decision needs the office list: a CWC-bound letter
       // carries name and address in separate fields, so no signature in the

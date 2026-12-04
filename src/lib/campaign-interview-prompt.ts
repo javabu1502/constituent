@@ -11,6 +11,7 @@
  * but only the constituent's own turns count as their words.
  */
 
+import { isNeutralAction } from '@/lib/action-bill';
 import { classifyAnswer, wordCount } from './answer-kind';
 import { CAMPAIGN_GUIDE_HANDOFF } from './campaign-guide-state';
 import { cleanPhrase, type QuestionPlan, type State } from './guide-engine';
@@ -24,6 +25,8 @@ export interface CampaignInterviewContext {
   description: string;
   is_official?: boolean | null;
   direction?: 'support' | 'oppose' | null;
+  /** Set on an action of a campaign. */
+  parent_campaign_id?: string | null;
   language?: 'en' | 'es' | null;
   /** The bill and stage, when the campaign sets a concrete ask. */
   bill_ref?: string | null;
@@ -44,11 +47,11 @@ export const CAMPAIGN_GUIDE_FLOOR_WORDS = 12;
 /** True when the campaign leaves the person's position open: an official
  *  weigh-in where they have not picked a side. */
 export function campaignLeavesPositionOpen(
-  campaign: Pick<CampaignInterviewContext, 'is_official' | 'direction'>,
+  campaign: Pick<CampaignInterviewContext, 'is_official' | 'direction' | 'parent_campaign_id'>,
   stance?: 'support' | 'oppose' | 'undecided' | null,
 ): boolean {
   // A campaign with a fixed direction never leaves the position open.
-  return Boolean(campaign.is_official) && !campaign.direction && stance !== 'support' && stance !== 'oppose';
+  return (Boolean(campaign.is_official) || isNeutralAction(campaign)) && !campaign.direction && stance !== 'support' && stance !== 'oppose';
 }
 
 type Turn = { role: string; content: string };
@@ -125,10 +128,12 @@ export function buildCampaignInterviewBlocks(
       : stance === 'oppose'
       ? `They were asked "${campaign.headline}" and answered NO. Do not argue the other side and do not try to change their mind.`
       : 'They have not taken a side yet. Do not push them either way.'
+    : isNeutralAction(campaign)
+    ? 'This action takes no position on the bill. Do not push them either way.'
     : `The campaign asks officials to ${campaign.direction === 'oppose' ? 'OPPOSE' : 'SUPPORT'} it. The constituent has chosen to take part.`;
 
   // On an organization's campaign the ask belongs to the campaign (the bill, the vote, the cosponsor push). The guide never makes them invent one.
-  const campaignAsk = !campaign.is_official
+  const campaignAsk = !campaign.is_official && !isNeutralAction(campaign)
     ? campaign.bill_ref
       ? campaign.stage_goal === 'cosponsor'
         ? `ask the official to cosponsor ${campaign.bill_ref}`

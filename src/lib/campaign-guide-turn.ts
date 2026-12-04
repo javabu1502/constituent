@@ -8,6 +8,7 @@
  * a normal question, 2 when the first wording fails a validator, and never
  * more (a second failure falls to the code-built generator).
  */
+import { isNeutralAction } from '@/lib/action-bill';
 import { campaignGuideCtx, campaignGuideDef, isContraryToCampaign, type GuideSurface } from './campaign-guide-state';
 import {
   buildCampaignInterviewBlocks,
@@ -67,11 +68,13 @@ export async function campaignGuideTurn(opts: {
   const withOpening = { ...campaign, topic, opening_question: openingQuestion(campaign) };
   const ask = campaign.is_official
     ? 'An official weigh-in: the organization asks a yes or no question and takes no side.'
+    : isNeutralAction(campaign)
+    ? 'This action takes no position on the bill. The constituent says where they stand.'
     : `The organization asks officials to ${campaign.direction === 'oppose' ? 'OPPOSE' : 'SUPPORT'} it${campaign.bill_ref ? ` (${campaign.bill_ref})` : ''}.`;
   const judgeContext = `## CAMPAIGN
 Policy: ${ctx.subject ?? 'unnamed'}. Headline: ${campaign.headline}. ${campaign.description}
 ${ask}
-Position: ${campaign.is_official ? `the constituent's stance is ${stance ?? 'not given'}` : 'the constituent chose to take part'}.
+Position: ${campaign.is_official || isNeutralAction(campaign) ? `the constituent's stance is ${stance ?? 'not given'}` : 'the constituent chose to take part'}.
 The organization's own talking points: ${campaign.message_template?.trim() ? 'yes, they will be added to the letter' : 'none'}.`;
   return runTurn({
     def: campaignGuideDef,

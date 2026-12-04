@@ -17,6 +17,7 @@ import { detectStance } from './guide-engine';
 export interface StanceCampaign {
   is_official?: boolean | null;
   direction?: string | null;
+  parent_campaign_id?: string | null;
 }
 
 export type Resolved =
@@ -39,7 +40,8 @@ export function resolveCampaignStance(
     const dir = campaign.direction as 'support' | 'oppose';
     return said !== null && said !== dir ? { kind: 'contrary', stance: said } : { kind: 'campaign', stance: dir };
   }
-  if (!campaign.is_official) return { kind: 'none', stance: null };
+  // An official weigh-in, or an action that takes no position, leaves the view to the person.
+  if (!campaign.is_official && !campaign.parent_campaign_id) return { kind: 'none', stance: null };
   const own = recorded === 'support' || recorded === 'oppose' ? recorded : said;
   return own ? { kind: 'person', stance: own } : { kind: 'none', stance: null };
 }
