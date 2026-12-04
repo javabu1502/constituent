@@ -9,6 +9,7 @@ import { resolveOfficeCode } from '@/lib/cwc/offices';
 import { verifyConstituentForOffice } from '@/lib/cwc/verify';
 import { WEBFORM_MESSAGE_STATUS, setMessageDeliveryStatus } from '@/lib/cwc/message-status';
 import { notifyConstituent } from '@/lib/cwc/notify';
+import { isValidFederalBasis, logFederalBlock, type FederalBasis } from '@/lib/cwc/federal-gate';
 import { reviewRejectedKeys } from '@/lib/cwc/review-rejected';
 import { hasWorkingRecipe } from '@/lib/webform/recipe-eligibility';
 import { dispatchWebformDrain } from '@/lib/webform/dispatch';
@@ -142,6 +143,8 @@ export interface WebformQueueItem {
   formUrl: string;
   constituent: { prefix: string; firstName: string; lastName: string; email: string; phone?: string; street: string; city: string; state: string; zip: string };
   message: { subject: string; body: string; topic: string };
+  /** Why this letter may go to Congress. Without it the item is never queued. */
+  federalBasis?: FederalBasis;
 }
 
 export type WebformBuild = { ok: true; item: WebformQueueItem } | { ok: false; skip: string };
@@ -150,7 +153,7 @@ export type WebformBuild = { ok: true; item: WebformQueueItem } | { ok: false; s
 export async function buildWebformQueueItem(body: {
   legislator_id: string; legislator_name: string; legislator_level: string; legislator_chamber?: string;
   advocate_name: string; advocate_city: string; advocate_state: string; message_body: string; issue_area: string;
-}, cwc: { prefix: string; street: string; zip: string; email: string; subject: string }, campaignRef: string, activeCodes?: ReadonlySet<string>, messageId?: string): Promise<WebformBuild> {
+}, cwc: { prefix: string; street: string; zip: string; email: string; subject: string }, campaignRef: string, activeCodes?: ReadonlySet<string>, messageId?: string, federalBasis?: FederalBasis): Promise<WebformBuild> {
   if (!webformDeliveryEnabled()) return { ok: false, skip: 'WEBFORM_DELIVERY_ENABLED is not true' };
   if (body.legislator_level !== 'federal' || body.legislator_chamber !== 'senate') return { ok: false, skip: 'webform delivery is Senate-only' };
   const state = body.advocate_state.trim().toUpperCase().slice(0, 2);
@@ -190,6 +193,7 @@ export async function buildWebformQueueItem(body: {
     item: {
       messageKey: stableMessageKey({ email: cwc.email, campaignRef, body: body.message_body }),
       messageId,
+      federalBasis,
       officialId: senator.id,
       officialName: senator.name,
       formUrl,
@@ -201,7 +205,7 @@ export async function buildWebformQueueItem(body: {
 
 /** The webform_send_queue row for an item. Shared with the canary's round trip. */
 export function webformQueueRow(item: WebformQueueItem, status: 'queued' | 'held') {
-  const message = item.messageId ? { ...item.message, messageId: item.messageId } : item.message;
+  const message = { ...item.message, ...(item.messageId ? { messageId: item.messageId } : {}), ...(item.federalBasis ? { federalBasis: item.federalBasis } : {}) };
   return {
     message_key: item.messageKey, official_id: item.officialId, official_name: item.officialName,
     form_url: item.formUrl, constituent: item.constituent, message, status,
@@ -214,7 +218,7 @@ export interface WebformEnqueueResult {
    * a new attempt. already_delivered / already_in_progress: a row already
    * existed and nothing new was queued, which used to be reported as queued.
    */
-  status: 'queued' | 'held' | 'blocked' | 'already_delivered' | 'already_in_progress';
+  status: 'queued' | 'held' | 'blocked' | 'not_federal' | 'already_delivered' | 'already_in_progress';
 }
 
 /**
@@ -225,6 +229,12 @@ export interface WebformEnqueueResult {
  */
 export async function enqueueWebformDelivery(item: WebformQueueItem, opts: { ipHash?: string | null } = {}): Promise<WebformEnqueueResult> {
   const db = clientFactory();
+  // Federal-matter gate first. Fail closed.
+  if (!isValidFederalBasis(item.federalBasis)) {
+    logFederalBlock('no_basis', { channel: 'webform', campaign: false, office: item.officialId });
+    await setMessageDeliveryStatus(db, item.messageId, WEBFORM_MESSAGE_STATUS.blocked);
+    return { status: 'not_federal' };
+  }
   const delivery: CwcDelivery = {
     chamber: 'senate',
     officeCode: 'SXX00',
@@ -252,7 +262,7 @@ export async function enqueueWebformDelivery(item: WebformQueueItem, opts: { ipH
     return { status: 'blocked' };
   }
   const status = decision === 'pass' ? 'queued' : 'held';
-  const message = item.messageId ? { ...item.message, messageId: item.messageId } : item.message;
+  const message = webformQueueRow(item, status).message;
 
   if (prior) {
     if ((await reviewRejectedKeys(db, [item.messageKey])).has(item.messageKey)) {

@@ -5,6 +5,7 @@ import { sendCwcDelivery, type SendCwcOptions, type SendCwcOutcome } from './sen
 import { screenMessageForCwc, screeningKeyFor, type GateOutcome, type ScreenSibling } from './compliance-gate';
 import { CwcValidationError } from './xml';
 import { CWC_MESSAGE_STATUS, WEBFORM_MESSAGE_STATUS, setMessageDeliveryStatus } from './message-status';
+import { isValidFederalBasis, logFederalBlock, type FederalBasis } from './federal-gate';
 import { reviewRejectedKeys, REVIEW_REJECTED } from './review-rejected';
 import { dispatchWebformDrain } from '@/lib/webform/dispatch';
 import { rerouteToWebform } from '@/lib/webform/reroute';
@@ -57,6 +58,8 @@ export interface QueueItem {
   messageKey: string;
   /** Fail-closed: only explicitly sendable levels can enqueue. */
   billLevel: 'federal' | 'none';
+  /** Positive evidence the matter is federal. Without it the item is never queued. */
+  federalBasis?: FederalBasis;
 }
 
 export interface SendQueueJob {
@@ -94,6 +97,8 @@ export interface EnqueueResult {
   held: number;
   /** Message keys the content gate refused outright — nothing enqueued. */
   blockedKeys: string[];
+  /** Message keys refused because nothing marked them a federal matter. Nothing enqueued. */
+  notFederalKeys: string[];
   /**
    * What happened to each row that already existed. An empty list means every
    * row was new. A resend used to be an upsert that ignored the duplicate, so
@@ -139,10 +144,11 @@ const RETRYABLE = ['refused', 'failed'];
  * message emails the constituent once per logical message.
  */
 export async function enqueueCwcDeliveries(
-  items: QueueItem[],
+  allItems: QueueItem[],
   environment: CwcEnvironment,
   opts: { ipHash?: string | null } = {},
 ): Promise<EnqueueResult> {
+  let items = allItems;
   for (const item of items) {
     assertCwcSendable({
       message: item.delivery.message,
@@ -151,6 +157,18 @@ export async function enqueueCwcDeliveries(
     });
   }
   const db = clientFactory();
+
+  // The federal-matter gate, before anything is read, screened or queued.
+  // Fail closed: no valid basis, no delivery to Congress.
+  const notFederalKeys: string[] = [];
+  const federalItems: QueueItem[] = [];
+  for (const item of items) {
+    if (isValidFederalBasis(item.federalBasis)) { federalItems.push(item); continue; }
+    notFederalKeys.push(item.messageKey);
+    logFederalBlock('no_basis', { channel: 'cwc', campaign: false, office: item.delivery.officeCode });
+    await setMessageDeliveryStatus(db, item.delivery.messageId, CWC_MESSAGE_STATUS.blocked);
+  }
+  items = federalItems;
 
   // Rows that already exist are not silently dropped, and are not screened
   // again: a letter that is delivered or on its way needs no second model call
@@ -300,7 +318,7 @@ export async function enqueueCwcDeliveries(
     await setMessageDeliveryStatus(db, item.delivery.messageId, CWC_MESSAGE_STATUS.blocked);
   }
   for (const e of existing) if (e.outcome === 'blocked' && !blockedKeys.includes(e.messageKey)) blockedKeys.push(e.messageKey);
-  return { enqueued, held, blockedKeys, existing };
+  return { enqueued, held, blockedKeys, notFederalKeys, existing };
 }
 
 export interface HeldResolution {

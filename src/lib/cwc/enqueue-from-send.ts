@@ -5,6 +5,7 @@ import { houseOfficeCode, senateOfficeCode } from './offices';
 import { CWC_STATE_CODES } from './constants';
 import type { CwcBill, CwcDelivery } from './types';
 import type { QueueItem } from './queue';
+import type { FederalBasis } from './federal-gate';
 import type { BillTypeKey } from './constants';
 
 /**
@@ -159,6 +160,8 @@ export function buildCwcQueueItem(opts: {
   /** messages.id — carried on the delivery so the drain can write the
    *  outcome back; NOT the queue identity (see stableMessageKey). */
   messageId: string;
+  /** Why this letter may go to Congress. See federal-gate.ts. */
+  federalBasis?: FederalBasis;
 }): BuildResult {
   const { body, cwc, campaign } = opts;
 
@@ -206,6 +209,7 @@ export function buildCwcQueueItem(opts: {
     campaignId: buildCampaignId({ campaignRef, bill: bill ?? undefined, stance }),
     // Delivery truth: the drain writes the outcome back to this messages row.
     messageId: opts.messageId,
+    ...(opts.federalBasis ? { federalBasis: opts.federalBasis } : {}),
     officialName: body.legislator_name?.trim() || undefined,
     constituent: {
       prefix: cwc.prefix,
@@ -233,6 +237,7 @@ export function buildCwcQueueItem(opts: {
       delivery,
       messageKey: stableMessageKey({ email: cwc.email, campaignRef, body: body.message_body }),
       billLevel,
+      federalBasis: opts.federalBasis,
     },
   };
 }

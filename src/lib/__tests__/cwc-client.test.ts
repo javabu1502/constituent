@@ -184,3 +184,12 @@ describe('a letter that was already in the queue', () => {
     expect(describeOutcomeNew({ ok: true, cwc: { status: 'queued' } }, 'es').note).toMatch(/^En camino/);
   });
 });
+
+describe('not a federal matter', () => {
+  it('falls back to the writer\'s own email with a truthful line, in both languages', () => {
+    const o = { ok: true, cwc: { status: 'not_federal' as const } };
+    expect(describeOutcomeNew(o)).toMatchObject({ state: 'failed', note: 'We could not deliver this to Congress because it is not a federal matter. Your letter is below to send yourself.' });
+    expect(describeOutcomeNew(o, 'es').note).toMatch(/no es un asunto federal/);
+    expect(cwcAcceptedNew(o)).toBe(false);
+  });
+});

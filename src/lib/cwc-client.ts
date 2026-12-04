@@ -247,7 +247,7 @@ export interface SendOutcome {
   ok: boolean;
   /** Server-provided error text (cooldown, validation), shown to the user. */
   error?: string;
-  cwc?: { status: 'queued' | 'held' | 'blocked' | 'skipped' | 'error' | 'already_delivered' | 'already_in_progress'; reason?: string };
+  cwc?: { status: 'queued' | 'held' | 'blocked' | 'skipped' | 'error' | 'already_delivered' | 'already_in_progress' | 'not_federal'; reason?: string };
 }
 
 /**
@@ -319,6 +319,9 @@ export function describeCwcOutcome(outcome: SendOutcome | void, lang: string | n
   if (status === 'already_delivered') return { state: 'sent', note: c ? c.cwcAlreadyDelivered : CWC_COPY.alreadyDelivered, already: true };
   if (status === 'already_in_progress') return { state: 'sent', note: c ? c.cwcAlreadyInProgress : CWC_COPY.alreadyInProgress, already: true };
   if (status === 'blocked') return { state: 'blocked', note: c ? c.cwcBlocked : CWC_COPY.blocked };
+  // Not a federal matter: the card falls back to the writer's own email and Copy,
+  // with a plain line saying why. Nothing was queued.
+  if (status === 'not_federal') return { state: 'failed', note: n.notFederal };
   const reason = outcome.cwc?.reason ?? '';
   if (/no last name/i.test(reason)) return { state: 'failed', note: n.noLastName };
   return { state: 'failed', note: generic };

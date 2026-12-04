@@ -9,6 +9,8 @@ import { RatePermitBackpressureError } from '../rate-permit';
 import type { CwcDelivery } from '../types';
 import type { SendCwcOutcome } from '../send';
 
+const FB = { source: 'campaign', evidence: 'campaign:federal' } as const;
+
 const delivery: CwcDelivery = {
   chamber: 'senate',
   officeCode: 'SNY01',
@@ -141,7 +143,7 @@ describe('cwc send queue', () => {
 
     it('upserts with ignoreDuplicates on the queue identity (idempotent re-enqueue)', async () => {
       const { enqueued } = await enqueueCwcDeliveries(
-        [{ delivery, messageKey: 'u1:c1', billLevel: 'none' }],
+        [{ delivery, messageKey: 'u1:c1', billLevel: 'none', federalBasis: FB }],
         'test',
       );
       expect(enqueued).toBe(1);
@@ -163,9 +165,9 @@ describe('cwc send queue', () => {
       const otherLetter = withBody(delivery, 'Dear Senator Warner,\n\nI am writing about the cost of childcare in my county.');
       await enqueueCwcDeliveries(
         [
-          { delivery: toWarner, messageKey: 'u1:c1', billLevel: 'none' },
-          { delivery: toKaine, messageKey: 'u1:c1', billLevel: 'none' },
-          { delivery: otherLetter, messageKey: 'u2:c1', billLevel: 'none' },
+          { delivery: toWarner, messageKey: 'u1:c1', billLevel: 'none', federalBasis: FB },
+          { delivery: toKaine, messageKey: 'u1:c1', billLevel: 'none', federalBasis: FB },
+          { delivery: otherLetter, messageKey: 'u2:c1', billLevel: 'none', federalBasis: FB },
         ],
         'test',
       );
@@ -177,8 +179,8 @@ describe('cwc send queue', () => {
       setEnqueueComplianceGate(async () => gateOutcome('review'));
       const result = await enqueueCwcDeliveries(
         [
-          { delivery, messageKey: 'u1:c1', billLevel: 'none' },
-          { delivery: { ...delivery, officeCode: 'SNY02' }, messageKey: 'u1:c1', billLevel: 'none' },
+          { delivery, messageKey: 'u1:c1', billLevel: 'none', federalBasis: FB },
+          { delivery: { ...delivery, officeCode: 'SNY02' }, messageKey: 'u1:c1', billLevel: 'none', federalBasis: FB },
         ],
         'test',
       );
@@ -192,11 +194,12 @@ describe('cwc send queue', () => {
       );
       const result = await enqueueCwcDeliveries(
         [
-          { delivery: withBody(delivery, 'You will regret ignoring this.'), messageKey: 'bad:msg', billLevel: 'none' },
+          { delivery: withBody(delivery, 'You will regret ignoring this.'), messageKey: 'bad:msg', billLevel: 'none', federalBasis: FB },
           {
             delivery: { ...withBody(delivery, 'As a nurse, I see insulin costs hurt my patients.'), officeCode: 'SNY02' },
             messageKey: 'ok:msg',
             billLevel: 'none',
+            federalBasis: FB,
           },
         ],
         'test',

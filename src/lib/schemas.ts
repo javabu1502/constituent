@@ -106,6 +106,9 @@ export const trackSendSchema = z.object({
   // fields feed the send queue's delivery record; they are NOT written to
   // the messages table (the queue is service-role-only and needs the full
   // address for constituent verification + the XML payload).
+  // The /contact router's decision that the matter is federal. Optional: the
+  // server also derives one, and a campaign's comes from its own row.
+  federal_basis: z.object({ source: z.literal('router'), evidence: z.string().min(1).max(100) }).optional(),
   cwc: z
     .object({
       prefix: z.enum(['Mr.', 'Mrs.', 'Miss', 'Ms.', 'Dr.']),

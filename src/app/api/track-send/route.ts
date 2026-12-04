@@ -10,6 +10,7 @@ import { recordSendRefusal } from '@/lib/send-refusals';
 import { verifyTurnstile } from '@/lib/turnstile';
 import { captchaStrictFor } from '@/lib/campaign-captcha';
 import { enqueueCwcDeliveries } from '@/lib/cwc';
+import { decideFederalMatter, logFederalBlock, type FederalBasis, type FederalGateResult } from '@/lib/cwc/federal-gate';
 import { cwcQueueRow } from '@/lib/cwc/queue';
 import { buildCwcQueueItem, shouldEnqueueCwc, type CampaignBillContext } from '@/lib/cwc/enqueue-from-send';
 import { buildWebformQueueItem, enqueueWebformDelivery, webformQueueRow } from '@/lib/webform/queue';
@@ -29,7 +30,9 @@ export type CwcSendStatus =
   | 'queued' | 'held' | 'blocked' | 'skipped' | 'error'
   // The letter was already in the queue, so nothing new was queued and the
   // writer is told which of the two is true rather than "queued".
-  | 'already_delivered' | 'already_in_progress';
+  | 'already_delivered' | 'already_in_progress'
+  // Nothing marked the letter a federal matter, so it was not queued for Congress.
+  | 'not_federal';
 
 /**
  * POST /api/track-send
@@ -440,12 +443,51 @@ export async function POST(request: NextRequest) {
     const alreadyDelivered = /_delivered$/.test(existing?.delivery_status ?? '');
     const markFailure = (id: string | undefined, status: Parameters<typeof setMessageDeliveryStatus>[2]) =>
       alreadyDelivered ? Promise.resolve(false) : setMessageDeliveryStatus(supabase, id, status);
-    if (shouldEnqueueCwc(body) && body.cwc && data?.id) {
+    // Federal-matter gate, independent of the UI. Only letters marked federal
+    // on positive evidence may be queued for platform delivery to Congress.
+    // Fail closed: an error deciding is a block.
+    let federalBasis: FederalBasis | undefined;
+    let preloadedCampaign: CampaignBillContext | null = null;
+    const wantsPlatformDelivery =
+      !!body.cwc && body.legislator_level === 'federal' && !!data?.id &&
+      (body.delivery_status === 'cwc_submitted' || body.delivery_status === 'webform_submitted');
+    if (wantsPlatformDelivery) {
+      let gate: FederalGateResult;
+      try {
+        let campRow: (CampaignBillContext & { target_level?: string | null }) | null = null;
+        if (body.campaign_id) {
+          const { data: c } = await supabase
+            .from('campaigns')
+            .select('slug, bill_level, bill_congress, bill_type, bill_number, direction, headline, target_level')
+            .eq('id', body.campaign_id)
+            .single();
+          campRow = (c as typeof campRow) ?? null;
+          preloadedCampaign = campRow;
+        }
+        gate = decideFederalMatter({
+          campaign: campRow, hasCampaignId: !!body.campaign_id, clientBasis: body.federal_basis,
+          issueText: `${body.issue_area} ${body.issue_subtopic}`, subject: body.cwc?.subject, message: body.message_body,
+        });
+      } catch (e) {
+        gate = { ok: false, code: 'error', detail: (e as Error).message.slice(0, 100) };
+      }
+      if (gate.ok) {
+        federalBasis = gate.basis;
+      } else {
+        const webform = body.delivery_status === 'webform_submitted';
+        logFederalBlock(gate.code, { channel: webform ? 'webform' : 'cwc', campaign: !!body.campaign_id, office: null });
+        if (!/_delivered$/.test(existing?.delivery_status ?? '')) {
+          await setMessageDeliveryStatus(supabase, data!.id as string, webform ? WEBFORM_MESSAGE_STATUS.blocked : CWC_MESSAGE_STATUS.blocked);
+        }
+        cwc = { status: 'not_federal', reason: gate.code };
+      }
+    }
+    if (!cwc && shouldEnqueueCwc(body) && body.cwc && data?.id) {
       const cwcPayload = body.cwc;
       const messageId = data.id as string;
       try {
-        let campaign: CampaignBillContext | null = null;
-        if (body.campaign_id) {
+        let campaign: CampaignBillContext | null = preloadedCampaign;
+        if (body.campaign_id && !campaign) {
           const { data: c } = await supabase
             .from('campaigns')
             .select('slug, bill_level, bill_congress, bill_type, bill_number, direction, headline')
@@ -453,7 +495,7 @@ export async function POST(request: NextRequest) {
             .single();
           campaign = (c as CampaignBillContext | null) ?? null;
         }
-        const built = buildCwcQueueItem({ body, cwc: cwcPayload, campaign, messageId });
+        const built = buildCwcQueueItem({ body, cwc: cwcPayload, campaign, messageId, federalBasis });
         if (!built.ok) {
           console.log(`[track-send] cwc skip (${messageId}): ${built.skip}`);
           cwc = { status: 'skipped', reason: built.skip };
@@ -463,7 +505,8 @@ export async function POST(request: NextRequest) {
           console.log(`[track-send] cwc enqueue (${messageId}):`, JSON.stringify(result));
           const prior = result.existing.find((e) => e.outcome === 'already_delivered' || e.outcome === 'already_in_progress');
           cwc =
-            result.blockedKeys.length > 0 ? { status: 'blocked' }
+            result.notFederalKeys.length > 0 ? { status: 'not_federal' }
+            : result.blockedKeys.length > 0 ? { status: 'blocked' }
             : prior ? { status: prior.outcome as 'already_delivered' | 'already_in_progress' }
             : result.held > 0 ? { status: 'held' }
             : { status: 'queued' };
@@ -480,7 +523,7 @@ export async function POST(request: NextRequest) {
     if (!cwc && body.delivery_status === 'webform_submitted' && body.cwc && body.legislator_level === 'federal' && data?.id) {
       try {
         const campaignRef = body.campaign_id ? `campaign-${body.campaign_id}` : `contact-${(body.issue_area + '-' + body.issue_subtopic).toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
-        const built = await buildWebformQueueItem(body, body.cwc, campaignRef, undefined, data.id as string);
+        const built = await buildWebformQueueItem(body, body.cwc, campaignRef, undefined, data.id as string, federalBasis);
         if (!built.ok) {
           console.log(`[track-send] webform skip (${data.id}): ${built.skip}`);
           cwc = { status: 'skipped', reason: built.skip };

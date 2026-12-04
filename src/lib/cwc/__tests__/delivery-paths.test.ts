@@ -20,7 +20,9 @@ import { memDb } from './mem-db';
  * in-memory fake and fetch is stubbed.
  */
 
+const FB = { source: 'campaign', evidence: 'campaign:federal' } as const;
 const delivery: CwcDelivery = {
+  federalBasis: FB,
   chamber: 'senate',
   officeCode: 'SNY01',
   campaignId: 'campaign-1',
@@ -35,7 +37,7 @@ const gate = (decision: GateOutcome['decision']) => async (): Promise<GateOutcom
   decision,
   verdict: { decision, reasons: [], categories: { fakeIdentity: false, threat: false, spam: false, gibberish: false, splitAbuse: false, jurisdiction: false, other: false }, model: 'm', promptVersion: 'v' },
 });
-const item = { delivery, messageKey: 'k1', billLevel: 'none' as const };
+const item = { delivery, messageKey: 'k1', billLevel: 'none' as const, federalBasis: FB };
 
 let fetchMock: ReturnType<typeof vi.fn>;
 beforeEach(() => {
@@ -132,7 +134,7 @@ describe('CWC resend', () => {
 
 describe('web-form resend', () => {
   const wf = {
-    messageKey: 'k1', messageId: 'msg-1', officialId: 'W000779', officialName: 'Ron Wyden', formUrl: 'recipe:W000779',
+    federalBasis: FB, messageKey: 'k1', messageId: 'msg-1', officialId: 'W000779', officialName: 'Ron Wyden', formUrl: 'recipe:W000779',
     constituent: { prefix: 'Mr.', firstName: 'J', lastName: 'B', email: 'j@x.org', street: '1 Main', city: 'Portland', state: 'OR', zip: '97201' },
     message: { subject: 'Hi', body: 'Please act on housing costs.', topic: 'Housing' },
   };

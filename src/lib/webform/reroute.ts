@@ -2,6 +2,7 @@ import type { createAdminClient } from '@/lib/supabase';
 import { findSenators } from '@/lib/legislators';
 import { resolveOfficeCode } from '@/lib/cwc/offices';
 import { WEBFORM_MESSAGE_STATUS, setMessageDeliveryStatus } from '@/lib/cwc/message-status';
+import { isValidFederalBasis } from '@/lib/cwc/federal-gate';
 import type { CwcDelivery } from '@/lib/cwc/types';
 import { filableFormFor, webformDeliveryEnabled } from '@/lib/webform/queue';
 
@@ -26,6 +27,9 @@ export async function rerouteToWebform(
   job: { message_key: string; delivery: CwcDelivery },
 ): Promise<RerouteResult> {
   const d = job.delivery;
+  // A letter with no federal basis was never allowed to reach Congress, and
+  // moving it to another channel does not change that.
+  if (!isValidFederalBasis(d.federalBasis)) return { ok: false, reason: 'no federal basis on this letter' };
   if (!webformDeliveryEnabled()) return { ok: false, reason: 'web-form delivery is switched off' };
   if (d.chamber !== 'senate') return { ok: false, reason: 'House offices have no web-form route' };
   const senator = findSenators(d.constituent.state).find((s) => {
@@ -52,6 +56,7 @@ export async function rerouteToWebform(
         body: d.message.constituentMessage,
         topic: d.message.topics?.[0] ?? 'Government Operations and Politics',
         ...(d.messageId ? { messageId: d.messageId } : {}),
+        federalBasis: d.federalBasis,
       },
       status: 'queued',
     },
