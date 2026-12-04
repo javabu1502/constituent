@@ -17,7 +17,7 @@ import { participateCopy, type ParticipateCopy } from '@/lib/copy/participate';
 import { extraCopy, type ExtraStrings } from '@/lib/copy/participate-extra';
 import { campaignPageCopy } from '@/lib/copy/campaign-page';
 import { MicButton } from '@/components/chat/MicButton';
-import { canDraftFromGuide } from '@/lib/campaign-guide-state';
+import { canDraftFromGuide, isContraryToCampaign, contraryLinks, CONTRARY_HINT, CONTRARY_PAGE, type GuideSurface } from '@/lib/campaign-guide-state';
 import { openingQuestion } from '@/lib/opening-question';
 import { cleanChatText } from '@/lib/interview-handoff';
 import { detectBillReferences, CURRENT_CONGRESS } from '@/lib/bills';
@@ -136,8 +136,11 @@ export function CampaignParticipate({
   campaign,
   parentCampaign = null,
   topic = null,
+  surface = 'page',
 }: {
   campaign: Campaign;
+  /** Set by the server component: 'embed' inside an iframe on another site, 'custom' on an organization's own domain. */
+  surface?: GuideSurface;
   parentCampaign?: { slug: string; headline: string } | null;
   /** Short phrase naming the policy, for the guide's first question. */
   topic?: string | null;
@@ -348,6 +351,7 @@ export function CampaignParticipate({
         body: JSON.stringify({
           campaignSlug: campaign.slug,
           stance: isOfficial ? stance ?? undefined : undefined,
+          surface,
           messages: next.slice(-30),
           turnstileToken: turnstileToken || undefined,
         }),
@@ -387,10 +391,14 @@ export function CampaignParticipate({
   // The same engine function the server plans its hand-off with, given the
   // same two facts about the campaign, so the button is never enabled before
   // the rule and never disabled after a hand-off.
+  // Their stated view is against a fixed-position campaign: no draft under this campaign's ask (the latest statement wins, so it can resume).
+  const contraryView = isContraryToCampaign(chatMessages, { is_official: isOfficial, direction: campaign.direction });
   const canDraftFromChat = canDraftFromGuide(chatMessages, {
-    open: (isOfficial || isNeutralAction(campaign)) && stance !== 'support' && stance !== 'oppose',
+    open: (isOfficial || isNeutralAction(campaign)) && !campaign.direction && stance !== 'support' && stance !== 'oppose',
     openingQuestion: !!openingQuestion(campaign),
+    contrary: contraryView,
   });
+  const guideLang = campaign.language === 'es' ? 'es' : 'en';
   const draftFromChat = () => {
     const why = chatAnswers.join('\n\n').slice(0, 4000);
     setPersonalWhy(why);
@@ -863,6 +871,7 @@ export function CampaignParticipate({
             coreSubject,
             coreOpening,
             coreAsk,
+            campaignText: [campaign.description, campaign.ask, campaign.message_template].filter(Boolean).join(' '),
             originalWords: coreOriginal,
             // CWC carries name and address in separate fields: no signature in the text.
             signature: !cwcBound(o),
@@ -1204,7 +1213,15 @@ export function CampaignParticipate({
                         : 'bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-100 rounded-bl-sm'
                     }`}
                   >
-                    {m.content || (chatStreaming ? '…' : '')}
+                    {m.role === 'assistant' && contraryLinks(surface) && m.content.includes(CONTRARY_PAGE.name[guideLang]) ? (
+                      <>
+                        {m.content.split(CONTRARY_PAGE.name[guideLang])[0]}
+                        <a href={CONTRARY_PAGE.path} className="underline font-medium">{CONTRARY_PAGE.name[guideLang]}</a>
+                        {m.content.split(CONTRARY_PAGE.name[guideLang]).slice(1).join(CONTRARY_PAGE.name[guideLang])}
+                      </>
+                    ) : (
+                      m.content || (chatStreaming ? '…' : '')
+                    )}
                   </div>
                 </div>
               ))}
@@ -1247,16 +1264,23 @@ export function CampaignParticipate({
                 {coreStatus === 'drafting' ? t.writing : t.draftMyMessage}
               </Button>
               <p className="text-xs text-gray-400 dark:text-gray-500 text-center mt-1.5">
-                {canDraftFromChat ? t.guideReadyHint : t.guideMoreHint}
+                {contraryView ? (contraryLinks(surface) ? CONTRARY_HINT[guideLang] : '') : canDraftFromChat ? t.guideReadyHint : t.guideMoreHint}
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => setComposeMode('write')}
-              className="block mx-auto text-xs text-gray-500 dark:text-gray-400 underline"
-            >
-              {t.writeItMyself}
-            </button>
+            {contraryView && !contraryLinks(surface) ? null : contraryView ? (
+              // A blank letter here would carry this campaign's ask for someone who said the opposite: send them to their own letter instead.
+              <a href={CONTRARY_PAGE.path} className="block mx-auto text-xs text-gray-500 dark:text-gray-400 underline text-center">
+                {CONTRARY_PAGE.name[guideLang]}
+              </a>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setComposeMode('write')}
+                className="block mx-auto text-xs text-gray-500 dark:text-gray-400 underline"
+              >
+                {t.writeItMyself}
+              </button>
+            )}
           </>
         ) : !coreDraft ? (
           <>

@@ -11,6 +11,7 @@
  */
 import { classifyAnswer } from './answer-kind';
 import { detectAiCadence, detectUnsourcedStats, dropSentences } from './message-quality';
+import { splitSentences, talkingPointCoverage } from './talking-points';
 
 const FILLER = new Set([
   'the', 'and', 'for', 'that', 'this', 'with', 'from', 'have', 'has', 'are', 'was', 'were', 'will', 'would', 'should', 'could',
@@ -70,12 +71,114 @@ export interface LetterContext {
   billTitle?: string | null;
   /** No campaign and no stated goal: the letter may not invent a remedy. */
   noGoal?: boolean;
+  /** The organization's talking points, one per entry (round 2: carried points are checked sentence by sentence). */
+  points?: string[];
+}
+
+// ---- round 2: a cause or a general fact nobody stated (B7), an organization point written as their own experience (B6), and a block of points (B1)
+
+export const CAUSAL_WHY = 'cause or general fact nobody stated';
+export const PERSONAL_WHY = 'organization point written as their own experience';
+
+const CAUSAL_MARKER = /\b(?:is what (?:drove|caused|led to|forced|made)|(?:drove|caused|led to|forced|resulted in) the|that(?:'s| is) why|this is why|which is why|is why|exists? because|because|which means|is the reason(?: why| that)?|the reason (?:why|that|is))\b/i;
+/** A clause that only states what the writer wants or asks is not a claim about the world. */
+const ASK_CLAUSE = /^\W*(?:(?:i|we)\s+(?:am|are|\'m|\'re)?\s*(?:ask\w*|want\w*|urge|hope|support|write|writ\w+|believe|am writing)\b|please\b)/i;
+const stems4 = (t: string): string[] => [...new Set((t.toLowerCase().match(/[a-z][a-z'-]{2,}/g) ?? []).map((w) => w.replace(/'s$/, '')).filter((w) => !FILLER.has(w) && !['they', 'them', 'their', 'thos', 'these', 'those', 'what', 'were', 'does', 'did'].includes(w)).map((w) => w.slice(0, 4)))];
+const coverage = (side: string[], unit: Set<string>): number => (side.length ? side.filter((x) => unit.has(x)).length / side.length : 1);
+
+/** The units a causal claim may rest on: everything they said as one, and each sentence or point of the organization's material. */
+function supportUnits(ctx: LetterContext): Set<string>[] {
+  const units = [ctx.supporter, ...ctx.material.split(/(?<=[.!?])\s+|\n+/), ...(ctx.points ?? [])].filter((u) => u.trim());
+  return units.map((u) => new Set(stems4(u)));
+}
+
+/** A sentence that joins two clauses with a cause ("is why", "because", "which means"), where no one unit of what they said or the organization said holds both sides. */
+function causalProblem(s: string, ctx: LetterContext): { cutAt: number } | null {
+  const m = CAUSAL_MARKER.exec(s);
+  if (!m) return null;
+  const after = s.slice(m.index + m[0].length);
+  if (ASK_CLAUSE.test(after)) return null;
+  const before = stems4(s.slice(0, m.index));
+  const rest = stems4(after);
+  if (before.length < 2 || rest.length < 1) return null;
+  // "..., which matters because my company has 22 people": a cause that is a first-person fact of theirs, held in their own words, is theirs.
+  if (/^\s*(?:my|our|i|we)\b/i.test(after) && coverage(rest, new Set(stems4(ctx.supporter))) >= 0.6) return null;
+  const ok = supportUnits(ctx).some((u) => coverage(before, u) >= 0.6 && coverage(rest, u) >= 0.6);
+  // Cut at the comma that opens the unsupported clause (", and that shortfall is why ..."), else at the marker itself.
+  const comma = s.lastIndexOf(',', m.index);
+  return ok ? null : { cutAt: comma >= 0 ? comma : m.index };
+}
+
+/** "..., and the harm to their lives keeps going", "..., so the money does not have to come from somewhere else": a trailing clause with no support. */
+function trailingProblem(s: string, ctx: LetterContext): { cutAt: number } | null {
+  const m = /,\s+(?:and|so|which is|which are)\s+/i.exec(s);
+  if (!m) return null;
+  const tail = s.slice(m.index + m[0].length);
+  if (ASK_CLAUSE.test(tail) || /\bwhy\s+(?:i|we)\s+(?:am\s+|are\s+)?(?:ask|want|urge|support|writ|hope)/i.test(tail)) return null;
+  const st = stems4(tail);
+  if (st.length < 3) return null;
+  const all = new Set(stems4(`${ctx.supporter} ${ctx.material}`));
+  return coverage(st, all) < 0.34 ? { cutAt: m.index } : null;
+}
+
+/** "Part-time rentals like mine add income for homeowners": a general claim drawn from their own case. */
+function likeMineProblem(s: string, ctx: LetterContext): boolean {
+  return /\b[a-z]+s\s+like\s+(?:mine|ours|us)\b/i.test(s) && coverage(stems4(s), new Set(stems4(`${ctx.supporter} ${ctx.material}`))) < 0.7;
+}
+
+/** Content stems only the supporter used (not the organization's material): what makes a sentence theirs. */
+export function personalStems(supporter: string, material: string): Set<string> {
+  const org = new Set(stems4(material));
+  return new Set(stems4(supporter).filter((x) => !org.has(x) && x.length >= 4));
+}
+const hasPersonal = (sentence: string, ctx: LetterContext, personal: Set<string>): boolean =>
+  stems4(sentence).some((x) => personal.has(x)) || (sentence.match(/\d[\d,.]*/g) ?? []).some((n) => ctx.supporter.includes(n));
+
+const EXPERIENCE =
+  /\b(?:i|we)\s+(?:have\s+|often\s+|also\s+|always\s+)?(?:see|saw|seen|watch\w*|know|work\w*|treat\w*|deal\w*|hear\w*|experienc\w*|witness\w*|live|lived)\b|\bin my (?:work|job|experience|practice|years|career|unit|hospital|town|county)\b|\b(?:keeps?|leaves?|puts?|costs?|hurts?|forces?|makes?)\s+(?:me|us)\b|\b\w+s\s+like\s+(?:mine|ours)\b|\bour\s+(?:hospital|unit|clinic|school|district|county|employer)\b/i;
+
+/** The talking point a sentence carries, when it carries exactly the words of one. */
+export function pointCarried(sentence: string, points: string[]): string | null {
+  const { covered } = talkingPointCoverage(sentence, points);
+  return covered.length === 1 ? covered[0] : null;
+}
+
+function personalPointProblem(s: string, ctx: LetterContext): boolean {
+  if (!ctx.points?.length || !EXPERIENCE.test(s) || !pointCarried(s, ctx.points)) return false;
+  return !hasPersonal(s, ctx, personalStems(ctx.supporter, ctx.material));
+}
+
+/**
+ * Three or more consecutive sentences that are each a talking point with nothing from the person in them: the points were
+ * appended as a block instead of worked into what they said. Only when the person gave content of their own.
+ */
+export function pointBlockRun(body: string, ctx: LetterContext): string[] | null {
+  if (!ctx.points?.length || ctx.supporter.trim().split(/\s+/).length < 8) return null;
+  const personal = personalStems(ctx.supporter, ctx.material);
+  const flags = body.split(/\n\s*\n/).flatMap((para) => splitSentences(para)).map((sent) => ({ sent, pointy: talkingPointCoverage(sent, ctx.points!).covered.length > 0 && !hasPersonal(sent, ctx, personal) }));
+  let run: string[] = [];
+  for (const f of flags) {
+    run = f.pointy ? [...run, f.sent] : [];
+    if (run.length >= 3) return run;
+  }
+  return null;
+}
+
+/** The sentence cut back to the part that stands (before the unsupported clause), or null when too little is left. */
+function cutBack(s: string, cutAt: number): string | null {
+  const head = s.slice(0, cutAt).replace(/[,;\s]+$/, '');
+  return head.split(/\s+/).length >= 5 ? `${head}.` : null;
 }
 
 /** Why a sentence may not stand, or null. */
 export function letterSentenceProblem(sentence: string, ctx: LetterContext): string | null {
   const s = sentence.trim();
   const said = `${ctx.supporter} ${ctx.material}`;
+  // A study nobody cited: the organization's points are the only licence for "research shows".
+  const study = /\b(?:research|studies|a study|experts?|data|evidence)\s+(?:shows?|has shown|have shown|finds?|suggests?|proves?)\b/i.exec(s);
+  if (study && !new RegExp(study[0].replace(/\s+/g, '\\s+'), 'i').test(said)) return 'invented study';
+  if (causalProblem(s, ctx) || trailingProblem(s, ctx) || likeMineProblem(s, ctx)) return CAUSAL_WHY;
+  if (personalPointProblem(s, ctx)) return PERSONAL_WHY;
   if (/\bBDR\b/.test(s)) return 'official drafting number';
   if (ctx.billTitle && titleRun(s, ctx.billTitle)) return 'official title pasted';
   if (OFFICIAL_CLAIM.test(s)) return 'claim about the official';
@@ -117,7 +220,7 @@ function titleRun(sentence: string, title: string, minWords = 6): string | null 
 export function letterProblems(body: string, ctx: LetterContext): { sentence: string; why: string }[] {
   const out: { sentence: string; why: string }[] = [];
   for (const para of body.split(/\n\s*\n/)) {
-    for (const sentence of para.split(/(?<=[.!?])\s+/).filter(Boolean)) {
+    for (const sentence of splitSentences(para)) {
       const why = letterSentenceProblem(sentence, ctx);
       if (why) out.push({ sentence, why });
     }
@@ -125,9 +228,36 @@ export function letterProblems(body: string, ctx: LetterContext): { sentence: st
   return out;
 }
 
-/** Drop the failing sentences. A sentence that only pastes the title keeps what came before the pasted run. */
+/**
+ * Fix the failing sentences. An unsupported cause is cut back to the clause that stands (or the sentence goes when too little
+ * is left); an organization point written as their own experience is rewritten in neutral form, as the point itself; every
+ * other problem drops the sentence. A sentence that only pastes the title keeps what came before the pasted run.
+ */
 export function stripLetterProblems(body: string, ctx: LetterContext): string {
-  return dropSentences(body, (s) => letterSentenceProblem(s, ctx) !== null);
+  const toDrop = new Set<string>();
+  const fixed = body.split(/\n\s*\n/).map((para) => {
+    const out: string[] = [];
+    for (const sentence of splitSentences(para)) {
+      const why = letterSentenceProblem(sentence, ctx);
+      if (!why) { out.push(sentence); continue; }
+      if (why === CAUSAL_WHY) {
+        const cut = causalProblem(sentence.trim(), ctx) ?? trailingProblem(sentence.trim(), ctx);
+        const kept = cut ? cutBack(sentence.trim(), cut.cutAt) : null;
+        if (kept && !letterSentenceProblem(kept, ctx)) out.push(kept);
+        continue;
+      }
+      if (why === PERSONAL_WHY) {
+        const point = ctx.points ? pointCarried(sentence, ctx.points) : null;
+        if (point) { const t = point.trim().replace(/\s+/g, ' ').replace(/[.!?]+$/, ''); out.push(`${t.charAt(0).toUpperCase()}${t.slice(1)}.`); }
+        continue;
+      }
+      toDrop.add(sentence.trim());
+      out.push(sentence);
+    }
+    return out.join(' ');
+  }).join('\n\n');
+  // Sentences marked for the ordinary drop go through dropSentences, which also removes a follow-on that leans on them.
+  return dropSentences(fixed, (x) => toDrop.has(x.trim()));
 }
 
 /** Drop sentences (or adjacent pairs) that read as machine writing, when a retry did not fix them. */

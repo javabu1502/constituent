@@ -257,10 +257,10 @@ export function AddressStep({ state, dispatch }: AddressStepProps) {
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
-          <div className={`mb-5 ${cwcRequired ? 'grid grid-cols-[7.5rem_1fr] gap-3' : ''}`}>
+          <div className={`mb-4 ${cwcRequired ? 'grid grid-cols-[6.5rem_1fr] gap-3 items-end' : ''}`}>
             {cwcRequired && (
               <div>
-                <label htmlFor="contact-prefix" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                <label htmlFor="contact-prefix" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 whitespace-nowrap">
                   {pc.title} <span className="text-red-500">*</span>
                 </label>
                 <select
@@ -314,6 +314,8 @@ export function AddressStep({ state, dispatch }: AddressStepProps) {
           initialAddress={state.address || undefined}
           onAddressChange={onAddressChange}
           label={d.addressLabel}
+          labelClassName="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2"
+          required
           lang={lang}
         />
 
