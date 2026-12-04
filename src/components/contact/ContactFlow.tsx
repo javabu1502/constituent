@@ -70,6 +70,10 @@ export interface ContactState {
    *  a recipient is added later so every letter shares one voice. */
   coreFrame: {
     subject: string | null;
+    /** The drafted subject when it is true to the person's own words (state and local letters use it). */
+    subjectPersonal?: string | null;
+    /** True when `subject` is the model's own line. */
+    subjectDrafted?: boolean;
     opening: string | null;
     ask: string | null;
     /** Spanish reading copy of the core, for the sender's review only. */

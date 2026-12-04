@@ -162,6 +162,8 @@ export function CampaignParticipate({
   // ref), opening, and validated ask — per-sender variance so a hundred
   // participants don't share one template frame.
   const [coreSubject, setCoreSubject] = useState<string | null>(null);
+  const [personalSubj, setPersonalSubj] = useState<string | null>(null);
+  const [subjectDrafted, setSubjectDrafted] = useState(false);
   const [coreOpening, setCoreOpening] = useState<string | null>(null);
   const [coreAsk, setCoreAsk] = useState<string | null>(null);
   // Bilingual: a Spanish reading copy of the core (review only) and the
@@ -302,6 +304,8 @@ export function CampaignParticipate({
       if (!res.ok) throw new FriendlyError(data.error || 'Drafting failed');
       setCoreDraft(data.body);
       setCoreSubject(typeof data.subject === 'string' ? data.subject : null);
+      setPersonalSubj(typeof data.subject_personal === 'string' ? data.subject_personal : null);
+      setSubjectDrafted(data.subject_drafted === true);
       setCoreOpening(typeof data.opening === 'string' ? data.opening : null);
       setCoreAsk(typeof data.ask === 'string' ? data.ask : null);
       setCoreBodyEs(typeof data.body_es === 'string' ? data.body_es : null);
@@ -317,6 +321,8 @@ export function CampaignParticipate({
       const why = (whyOverride ?? personalWhy).trim();
       setCoreDraft(buildFallbackCore(campaign, isOfficial ? stance : null, why, lang));
       setCoreSubject(null);
+      setPersonalSubj(null);
+      setSubjectDrafted(false);
       setCoreOpening(null);
       setCoreAsk(null);
       setCoreBodyEs(null);
@@ -869,6 +875,10 @@ export function CampaignParticipate({
             stateCode,
             zip: zip5,
             coreSubject,
+            personalSubject: personalSubj,
+            coreSubjectDrafted: subjectDrafted,
+            senderKey: email.trim() || name.trim(),
+            subjectLanguage: 'en',
             coreOpening,
             coreAsk,
             campaignText: [campaign.description, campaign.ask, campaign.message_template].filter(Boolean).join(' '),
@@ -1107,6 +1117,8 @@ export function CampaignParticipate({
           if (stance && stance !== value) {
             setCoreDraft('');
             setCoreSubject(null);
+            setPersonalSubj(null);
+            setSubjectDrafted(false);
             setCoreOpening(null);
             setCoreAsk(null);
             setCoreBodyEs(null);

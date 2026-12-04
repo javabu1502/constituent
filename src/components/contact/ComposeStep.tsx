@@ -45,6 +45,8 @@ export function ComposeStep({
         type: 'SET_CORE_FRAME',
         payload: {
           subject: typeof data.subject === 'string' ? data.subject : null,
+          subjectPersonal: typeof data.subject_personal === 'string' ? data.subject_personal : null,
+          subjectDrafted: data.subject_drafted === true,
           opening: typeof data.opening === 'string' ? data.opening : null,
           ask: typeof data.ask === 'string' ? data.ask : null,
           bodyEs: typeof data.body_es === 'string' ? data.body_es : null,

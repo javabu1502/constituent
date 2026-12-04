@@ -15,6 +15,7 @@
  */
 import { writerStandings, standingOpening } from './letter-fidelity';
 import { inOtherChamber, companionFor } from './bill-chamber';
+import { pooledSubject, withBillRef, type SubjectLang } from './subject-line';
 import type { Official } from '@/lib/types';
 import { lowerChamberName } from '@/lib/chambers';
 import { salutationTitle } from '@/lib/utils';
@@ -255,6 +256,14 @@ export function buildEnvelope(
     /** AI-drafted subject from the core pass — used only when no bill ref
      * gives us a precise ask to put in the subject line. */
     coreSubject?: string | null;
+    /** The drafted subject when it passed the truth check against the person's own words (core-draft decides), else null. */
+    personalSubject?: string | null;
+    /** True when coreSubject is the model's own line (not one built in code). A model line that is not personalSubject is never sent to Congress. */
+    coreSubjectDrafted?: boolean;
+    /** Email, else name: picks the variant for state and local letters. Falls back to senderName. */
+    senderKey?: string;
+    /** Language of the subject pool for state and local letters. Default English. */
+    subjectLanguage?: SubjectLang;
     /** AI-drafted opening in the sender's voice (no official facts). Used
      * outside committee/floor contexts, where facts require the pools. */
     coreOpening?: string | null;
@@ -299,16 +308,34 @@ export function buildEnvelope(
     opener = pick(THANKS_OPENERS)(target);
     closer = pick(THANKS_CLOSERS);
   } else {
-    subject = opts.billRef
+    // Congress (CWC and web form) keeps the code-built subject exactly as it was; a model line that is not true to the person never goes there.
+    const legacy = opts.billRef
       ? otherChamber
         ? `Please support ${opts.billRef}`
         : opts.stageGoal === 'cosponsor'
         ? `Please cosponsor ${opts.billRef}`
         : `Please ${opts.verb === 'oppose' ? 'oppose' : 'support'} ${opts.billRef}`
-      : opts.coreSubject?.trim() ||
+      : (opts.coreSubjectDrafted && !opts.personalSubject ? '' : opts.coreSubject?.trim()) ||
         (opts.city
           ? `From your constituent in ${opts.city}: ${opts.headline.slice(0, 60)}`
           : `From your constituent: ${opts.headline.slice(0, 60)}`);
+    if (official.level === 'federal') {
+      subject = legacy;
+    } else {
+      // State and local (email): their own true line, with the bill in front; otherwise a plain variant picked per sender.
+      const personal = opts.personalSubject?.trim() ? (opts.billRef ? withBillRef(opts.personalSubject.trim(), opts.billRef) : opts.personalSubject.trim()) : null;
+      subject =
+        personal ??
+        pooledSubject({
+          senderKey: opts.senderKey?.trim() || opts.senderName,
+          billRef: opts.billRef,
+          verb: opts.billRef ? (otherChamber ? 'support' : opts.stageGoal === 'cosponsor' ? 'cosponsor' : opts.verb) : opts.verb,
+          topic: opts.headline,
+          city: opts.city,
+          language: opts.subjectLanguage,
+          canVote: !isExecutive,
+        });
+    }
 
     // Openers: committee/floor lines carry real facts, so they come from the
     // seeded pools; everywhere else the sender's own AI-written opening wins.

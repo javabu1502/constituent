@@ -1,0 +1,345 @@
+/**
+ * Subject lines for letters to state legislators and local officials (the ones that go by email).
+ * Pure and client-safe. Federal recipients (CWC, web form) never come through here.
+ *
+ * 1. The person's own drafted subject is kept only when every content word and number in it comes from what they said, the bill
+ *    reference, the campaign topic or the stance verb. When unsure, it is not kept (personalSubject returns null).
+ * 2. A kept subject that does not name the bill gets the reference in front ("SB 121: ...").
+ * 3. Otherwise a plain subject from a small pool, picked from a hash of the sender so one person always gets the same one and
+ *    different people spread across the pool.
+ */
+
+export type SubjectLang = 'en' | 'es';
+export type SubjectVerb = 'support' | 'oppose' | 'cosponsor' | null;
+
+const MAX_LEN = 90;
+
+const FUNCTION_WORDS = new Set(
+  ('a an the and or but nor so yet of to in on at by for from with without into onto over under about as than then that this these those it its ' +
+    'is are was were be been being am do does did done has have had having will would can could should shall may might must not no t s d ll re ve m ' +
+    'i me my mine we us our ours you your he him his she her hers they them their theirs who whom whose which what when where why how ' +
+    'there here very just also too if up out off all any each some more most such only own same other another both few much many ' +
+    'please thank thanks vote yes support oppose cosponsor').split(' ')
+);
+
+const NUMBER_WORDS: Record<string, number> = {
+  zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12,
+  thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20, thirty: 30,
+  forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90, hundred: 100, thousand: 1000, million: 1000000,
+};
+
+const HARDSHIP = /\b(?:die[sd]?|dying|death|deaths|dead|deceased|funeral|passed away|cancer|illness|ill|sick|disease|terminal|diagnos\w*|hospice|stroke|suicide|suicidal|overdos\w*|shot|shooting|shootings|killed|killing|murder\w*|violen\w*|assault\w*|abus\w*|rape[sd]?|stabb\w*|victim\w*|burying|buried|grief|grieving|tragedy|tragic)\b/i;
+const ACCUSATION = /\b(?:lied|lie|lies|lying|liar|liars|corrupt\w*|betray\w*|shame|shameful|failed|failing|failure|ignor\w*|refus\w*|criminal\w*|crimin\w*|greed\w*|steal\w*|stole|fraud\w*|bribe\w*|coward\w*|hypocrit\w*|disgrace\w*|disgust\w*|you (?:have|are|did|do|don't|never|won't|will)|your (?:failure|lies|greed|silence))\b/i;
+const TITLED_NAME = /\b(?:Sen(?:ator)?|Rep(?:resentative)?|Mr|Mrs|Ms|Dr|Gov(?:ernor)?|Mayor|President|Speaker|Chair(?:man|woman)?|Commissioner|Councilm\w+|Judge)\.?\s+[A-Z][a-z]+/;
+
+function stem(w: string): string {
+  let s = w.toLowerCase().replace(/'s$/, '').replace(/[^a-z0-9]/g, '');
+  if (/^\d+$/.test(s)) return s;
+  if (s.length > 4 && s.endsWith('ies')) s = s.slice(0, -3) + 'y';
+  else if (s.length > 4 && /(?:ches|shes|sses|xes|zes)$/.test(s)) s = s.slice(0, -2);
+  else if (s.length > 3 && s.endsWith('s') && !s.endsWith('ss')) s = s.slice(0, -1);
+  if (s.length > 5 && s.endsWith('ing')) s = s.slice(0, -3);
+  else if (s.length > 4 && s.endsWith('ed')) s = s.slice(0, -2);
+  else if (s.length > 5 && s.endsWith('ly')) s = s.slice(0, -2);
+  if (s.length > 3 && s.endsWith('e')) s = s.slice(0, -1);
+  if (/(.)\1$/.test(s) && s.length > 3) s = s.slice(0, -1);
+  return s;
+}
+
+/** Content stems of a text: numbers by value (digits or words), everything else lightly stemmed. Function words are dropped. */
+function contentStems(text: string): string[] {
+  const t = text.replace(/(\d),(?=\d{3}\b)/g, '$1').replace(/(\d)\s*(?:k)\b/gi, (_m, d) => `${d}000`);
+  const out: string[] = [];
+  for (const raw of t.match(/[A-Za-z0-9]+(?:'[a-z]+)?|\d+(?:\.\d+)?/g) ?? []) {
+    const lower = raw.toLowerCase();
+    if (/^\d/.test(lower)) { out.push(String(Number(lower))); continue; }
+    if (lower in NUMBER_WORDS) { out.push(String(NUMBER_WORDS[lower])); continue; }
+    const base = lower.replace(/'s$/, '');
+    if (FUNCTION_WORDS.has(base) || FUNCTION_WORDS.has(lower)) continue;
+    const st = stem(base);
+    if (st.length > 0) out.push(st);
+  }
+  return out;
+}
+
+export interface SubjectTruthContext {
+  /** Everything the person wrote themselves: chat turns, their own words, their why. */
+  supporter: string;
+  billRef?: string | null;
+  /** Campaign topic: the headline, the bill's title, the issue the person picked. */
+  topic?: string;
+  /** Where they live (their city is theirs to state). */
+  city?: string;
+  /** Names that may appear: the bill's sponsors. */
+  sponsors?: string[];
+}
+
+/** Empty when the subject is true to the person; otherwise the reasons it is not kept. */
+export function subjectProblems(subject: string, ctx: SubjectTruthContext): string[] {
+  const s = subject.trim();
+  const problems: string[] = [];
+  if (s.length < 8) problems.push('too short');
+  if (s.length > MAX_LEN) problems.push('over 90 characters');
+  if (/\?/.test(s) || /^(?:why|how|what|when|who|where|which|do|does|did|is|are|was|were|will|would|can|could|should|have|has)\b/i.test(s)) problems.push('a question');
+  if (/!/.test(s)) problems.push('exclamation');
+  if (/[—–]|\s-{1,2}\s|--/.test(s)) problems.push('dash');
+  if (ACCUSATION.test(s)) problems.push('accusation');
+  if (HARDSHIP.test(s)) problems.push('hardship word');
+  const sponsorText = (ctx.sponsors ?? []).join(' ').toLowerCase();
+  if (TITLED_NAME.test(s)) {
+    const m = s.match(TITLED_NAME)![0].toLowerCase();
+    if (!sponsorText || !sponsorText.includes(m.split(/\s+/).pop()!)) problems.push('names a person');
+  }
+  // Two capitalized words in a row after the first word read as a person's name unless they are a place or topic the person owns.
+  const allowedText = `${ctx.topic ?? ''} ${ctx.city ?? ''} ${ctx.billRef ?? ''}`.toLowerCase();
+  for (const m of s.slice(1).matchAll(/\b([A-Z][a-z]{2,})\s+([A-Z][a-z]{2,})\b/g)) {
+    const pair = `${m[1]} ${m[2]}`.toLowerCase();
+    const place = /^(?:street|st|avenue|ave|road|rd|drive|boulevard|blvd|lane|way|park|lake|valley|county|city|hospital|school|center|river|creek|bridge|heights|springs)$/i.test(m[2]) && ctx.supporter.toLowerCase().includes(pair);
+    if (!place && !allowedText.includes(pair) && !sponsorText.includes(m[2].toLowerCase())) { problems.push('names a person'); break; }
+  }
+  const have = new Set(contentStems(`${ctx.supporter} ${ctx.topic ?? ''} ${ctx.city ?? ''} ${ctx.billRef ?? ''} ${(ctx.sponsors ?? []).join(' ')}`));
+  const missing = contentStems(s).filter((w) => !have.has(w));
+  if (missing.length) problems.push(`not theirs: ${[...new Set(missing)].join(', ')}`);
+  return problems;
+}
+
+/** The drafted subject when it is true to the person, else null with the reason. */
+export function personalSubject(raw: string | null | undefined, ctx: SubjectTruthContext): { subject: string | null; reason: string } {
+  const s = (raw ?? '').replace(/^["'\s]+|["'\s]+$/g, '').replace(/\s+/g, ' ');
+  if (!s) return { subject: null, reason: 'none drafted' };
+  const problems = subjectProblems(s, ctx);
+  return problems.length ? { subject: null, reason: problems.join('; ') } : { subject: s, reason: 'true to their words' };
+}
+
+const normRef = (r: string) => r.toLowerCase().replace(/[^a-z0-9]/g, '');
+
+/** A personal subject with the bill reference in front when it does not name the bill. Null when it would not fit. */
+export function withBillRef(personal: string, billRef: string | null | undefined): string | null {
+  if (!billRef) return personal;
+  if (normRef(personal).includes(normRef(billRef))) return personal;
+  const out = `${billRef}: ${personal}`;
+  return out.length <= MAX_LEN ? out : null;
+}
+
+/** Deterministic, well-mixed 32-bit hash (FNV-1a with a final avalanche). */
+export function subjectHash(seed: string): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < seed.length; i++) { h ^= seed.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+  h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b) >>> 0; h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35) >>> 0; h ^= h >>> 16;
+  return h >>> 0;
+}
+
+function clipWords(text: string, max: number): string {
+  // A headline with a colon keeps its first part, so the subject does not carry two colons.
+  const head = text.split(':')[0];
+  const t = (head.trim().length >= 4 ? head : text).replace(/[—–]/g, ',').replace(/\s+/g, ' ').trim().replace(/[.!?:;,]+$/, '');
+  if (t.length <= max) return t;
+  const cut = t.slice(0, max);
+  const sp = cut.lastIndexOf(' ');
+  return (sp > max * 0.5 ? cut.slice(0, sp) : cut).replace(/[,;:\s]+$/, '');
+}
+const lowerFirst = (t: string) => (/^[A-Z][a-z]/.test(t) ? t[0].toLowerCase() + t.slice(1) : t);
+
+type Variant = (x: { ref: string; topic: string; city: string }) => string | null;
+
+// English pools, bill present. {ref} is the bill reference. Vote variants are left out for officials who do not vote on bills.
+const EN_BILL: Record<'support' | 'oppose' | 'cosponsor', { plain: Variant[]; vote: Variant[] }> = {
+  support: {
+    plain: [
+      ({ ref }) => `Please support ${ref}`,
+      ({ ref }) => `I support ${ref}`,
+      ({ ref }) => `A constituent in support of ${ref}`,
+      ({ ref, topic }) => (topic ? `Support ${ref}, ${lowerFirst(topic)}` : null),
+      ({ ref }) => `${ref}: please support`,
+      ({ ref }) => `Constituent letter in support of ${ref}`,
+      ({ ref, city }) => (city ? `A ${city} constituent in support of ${ref}` : null),
+    ],
+    vote: [
+      ({ ref }) => `Vote yes on ${ref}`,
+      ({ ref }) => `${ref}: please vote yes`,
+      ({ ref }) => `Please vote yes on ${ref}`,
+    ],
+  },
+  oppose: {
+    plain: [
+      ({ ref }) => `Please oppose ${ref}`,
+      ({ ref }) => `I oppose ${ref}`,
+      ({ ref }) => `A constituent in opposition to ${ref}`,
+      ({ ref, topic }) => (topic ? `Oppose ${ref}, ${lowerFirst(topic)}` : null),
+      ({ ref }) => `${ref}: please oppose`,
+      ({ ref }) => `Constituent letter in opposition to ${ref}`,
+      ({ ref, city }) => (city ? `A ${city} constituent in opposition to ${ref}` : null),
+    ],
+    vote: [
+      ({ ref }) => `Vote no on ${ref}`,
+      ({ ref }) => `${ref}: please vote no`,
+      ({ ref }) => `Please vote no on ${ref}`,
+    ],
+  },
+  cosponsor: {
+    plain: [
+      ({ ref }) => `Please cosponsor ${ref}`,
+      ({ ref }) => `Cosponsor ${ref}`,
+      ({ ref }) => `A constituent asks you to cosponsor ${ref}`,
+      ({ ref, topic }) => (topic ? `Cosponsor ${ref}, ${lowerFirst(topic)}` : null),
+      ({ ref }) => `${ref}: please cosponsor`,
+      ({ ref }) => `Please add your name to ${ref}`,
+      ({ ref, city }) => (city ? `A ${city} constituent asks you to cosponsor ${ref}` : null),
+    ],
+    vote: [],
+  },
+};
+
+const ES_BILL: typeof EN_BILL = {
+  support: {
+    plain: [
+      ({ ref }) => `Por favor apoye ${ref}`,
+      ({ ref }) => `Apoyo ${ref}`,
+      ({ ref }) => `Un constituyente a favor de ${ref}`,
+      ({ ref, topic }) => (topic ? `Apoye ${ref}, ${lowerFirst(topic)}` : null),
+      ({ ref }) => `${ref}: por favor apoye`,
+      ({ ref }) => `Carta de un constituyente a favor de ${ref}`,
+      ({ ref, city }) => (city ? `Un constituyente de ${city} a favor de ${ref}` : null),
+    ],
+    vote: [
+      ({ ref }) => `Vote a favor de ${ref}`,
+      ({ ref }) => `${ref}: por favor vote a favor`,
+      ({ ref }) => `Por favor vote a favor de ${ref}`,
+    ],
+  },
+  oppose: {
+    plain: [
+      ({ ref }) => `Por favor rechace ${ref}`,
+      ({ ref }) => `Me opongo a ${ref}`,
+      ({ ref }) => `Un constituyente en contra de ${ref}`,
+      ({ ref, topic }) => (topic ? `Rechace ${ref}, ${lowerFirst(topic)}` : null),
+      ({ ref }) => `${ref}: por favor rechace`,
+      ({ ref }) => `Carta de un constituyente en contra de ${ref}`,
+      ({ ref, city }) => (city ? `Un constituyente de ${city} en contra de ${ref}` : null),
+    ],
+    vote: [
+      ({ ref }) => `Vote en contra de ${ref}`,
+      ({ ref }) => `${ref}: por favor vote en contra`,
+      ({ ref }) => `Por favor vote en contra de ${ref}`,
+    ],
+  },
+  cosponsor: {
+    plain: [
+      ({ ref }) => `Por favor copatrocine ${ref}`,
+      ({ ref }) => `Copatrocine ${ref}`,
+      ({ ref }) => `Un constituyente le pide copatrocinar ${ref}`,
+      ({ ref, topic }) => (topic ? `Copatrocine ${ref}, ${lowerFirst(topic)}` : null),
+      ({ ref }) => `${ref}: por favor copatrocine`,
+      ({ ref }) => `Por favor sume su nombre a ${ref}`,
+      ({ ref, city }) => (city ? `Un constituyente de ${city} le pide copatrocinar ${ref}` : null),
+    ],
+    vote: [],
+  },
+};
+
+// No bill: the campaign topic carries the subject. Open weigh-ins (no position) have their own pool.
+const EN_TOPIC: Record<'support' | 'oppose' | 'open', Variant[]> = {
+  support: [
+    ({ topic }) => `In support: ${topic}`,
+    ({ topic }) => `A constituent in support: ${topic}`,
+    ({ topic }) => `I support this: ${topic}`,
+    ({ topic }) => `${topic}: a constituent in support`,
+    ({ topic }) => `Constituent letter in support: ${topic}`,
+    ({ topic }) => `Writing in support: ${topic}`,
+    ({ topic, city }) => (city ? `A ${city} constituent in support: ${topic}` : null),
+  ],
+  oppose: [
+    ({ topic }) => `In opposition: ${topic}`,
+    ({ topic }) => `A constituent in opposition: ${topic}`,
+    ({ topic }) => `I oppose this: ${topic}`,
+    ({ topic }) => `${topic}: a constituent in opposition`,
+    ({ topic }) => `Constituent letter in opposition: ${topic}`,
+    ({ topic }) => `Writing in opposition: ${topic}`,
+    ({ topic, city }) => (city ? `A ${city} constituent in opposition: ${topic}` : null),
+  ],
+  open: [
+    ({ topic }) => `From a constituent: ${topic}`,
+    ({ topic }) => `Constituent letter: ${topic}`,
+    ({ topic }) => `A constituent writes: ${topic}`,
+    ({ topic }) => `${topic}: a constituent writes`,
+    ({ topic }) => `Letter from a constituent: ${topic}`,
+    ({ topic }) => `A constituent's view: ${topic}`,
+    ({ topic, city }) => (city ? `From a ${city} constituent: ${topic}` : null),
+  ],
+};
+
+const ES_TOPIC: typeof EN_TOPIC = {
+  support: [
+    ({ topic }) => `A favor: ${topic}`,
+    ({ topic }) => `Un constituyente a favor: ${topic}`,
+    ({ topic }) => `Apoyo esto: ${topic}`,
+    ({ topic }) => `${topic}: un constituyente a favor`,
+    ({ topic }) => `Carta de un constituyente a favor: ${topic}`,
+    ({ topic }) => `Le escribo a favor: ${topic}`,
+    ({ topic, city }) => (city ? `Un constituyente de ${city} a favor: ${topic}` : null),
+  ],
+  oppose: [
+    ({ topic }) => `En contra: ${topic}`,
+    ({ topic }) => `Un constituyente en contra: ${topic}`,
+    ({ topic }) => `Me opongo a esto: ${topic}`,
+    ({ topic }) => `${topic}: un constituyente en contra`,
+    ({ topic }) => `Carta de un constituyente en contra: ${topic}`,
+    ({ topic }) => `Le escribo en contra: ${topic}`,
+    ({ topic, city }) => (city ? `Un constituyente de ${city} en contra: ${topic}` : null),
+  ],
+  open: [
+    ({ topic }) => `De un constituyente: ${topic}`,
+    ({ topic }) => `Carta de un constituyente: ${topic}`,
+    ({ topic }) => `Un constituyente escribe: ${topic}`,
+    ({ topic }) => `${topic}: un constituyente escribe`,
+    ({ topic }) => `Carta de un constituyente sobre: ${topic}`,
+    ({ topic }) => `La opinion de un constituyente: ${topic}`,
+    ({ topic, city }) => (city ? `De un constituyente de ${city}: ${topic}` : null),
+  ],
+};
+
+export interface PooledSubjectOptions {
+  /** Email, else name: what makes the pick stable for one person. */
+  senderKey: string;
+  billRef: string | null;
+  verb: SubjectVerb;
+  /** The campaign's short topic (headline). */
+  topic: string;
+  city?: string;
+  language?: SubjectLang;
+  /** False for mayors, executives and others who do not vote on bills: "vote yes" variants are left out. */
+  canVote?: boolean;
+}
+
+/** All variants that apply, in pool order. */
+export function subjectPool(o: Omit<PooledSubjectOptions, 'senderKey'>): string[] {
+  const es = o.language === 'es';
+  const city = clipWords(o.city ?? '', 30);
+  const out: string[] = [];
+  const push = (v: Variant, x: { ref: string; topic: string; city: string }) => {
+    const s = v(x);
+    if (s && s.length <= MAX_LEN && !/[—–!?]/.test(s)) out.push(s);
+  };
+  if (o.billRef) {
+    const dir = o.verb === 'oppose' ? 'oppose' : o.verb === 'cosponsor' ? 'cosponsor' : 'support';
+    const pool = (es ? ES_BILL : EN_BILL)[dir];
+    const topic = clipWords(o.topic, 40);
+    const x = { ref: o.billRef, topic: topic.length >= 4 ? topic : '', city };
+    for (const v of pool.plain) push(v, x);
+    if (o.canVote !== false) for (const v of pool.vote) push(v, x);
+  } else {
+    const dir = o.verb === 'oppose' ? 'oppose' : o.verb === 'support' || o.verb === 'cosponsor' ? 'support' : 'open';
+    const room = MAX_LEN - 40;
+    const topic = clipWords(o.topic, Math.max(20, Math.min(60, room + 20)));
+    if (topic.length < 4) return [es ? 'Carta de un constituyente' : 'A letter from a constituent'];
+    for (const v of (es ? ES_TOPIC : EN_TOPIC)[dir]) push(v, { ref: '', topic, city });
+  }
+  return out;
+}
+
+/** The pool variant for this sender: the same person always gets the same one. */
+export function pooledSubject(o: PooledSubjectOptions): string {
+  const pool = subjectPool(o);
+  if (pool.length === 0) return o.language === 'es' ? 'Carta de un constituyente' : 'A letter from a constituent';
+  return pool[subjectHash(`${o.senderKey.trim().toLowerCase()}|${o.billRef ?? ''}`) % pool.length];
+}

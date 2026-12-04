@@ -1,4 +1,5 @@
 import { isNeutralAction } from '@/lib/action-bill';
+import { personalSubject } from '@/lib/subject-line';
 import { NextResponse } from 'next/server';
 import { clipAtSentence } from '@/lib/clip-sentence';
 import { buildAskInstruction, deterministicAsk } from '@/lib/campaign-ask';
@@ -757,6 +758,16 @@ Draft the core message.`;
     }
     // Never lose the subject: the bill reference or the topic, alone.
     let subjectFinal: string | null = subject;
+    // The model's own line goes to state and local recipients only when it is true to the person (every word and number theirs, the
+    // bill, the topic or the stance verb). Congress keeps the code-built subject; see buildEnvelope.
+    const truth = personalSubject(rawSubject, {
+      supporter: letterCtx.supporter,
+      billRef: campaign?.bill_ref ?? null,
+      topic: [campaign?.headline, campaign?.bill_title, inputIssue, inputGoal].filter(Boolean).join(' '),
+      city,
+    });
+    const subjectDrafted = !!subject;
+    if (!truth.subject) console.info('[generate-core] subject not kept as theirs:', rawSubject, truth.reason);
     if (!subjectFinal && campaign) {
       // A rebuilt subject is the bill reference or the topic alone, in the campaign's direction: never a fragment of the person's sentence.
       const verb = campaign.stage_goal === 'cosponsor' ? 'cosponsor' : stanceVerb === 'oppose' ? 'oppose' : 'support';
@@ -794,7 +805,7 @@ Draft the core message.`;
       console.warn('[generate-core] refused: an official title or drafting number is in the text after repair');
       return NextResponse.json({ error: 'Could not draft a message. Please try again' }, { status: 502 });
     }
-    return NextResponse.json({ body, subject: subjectFinal, opening: openingFinal, ask: askFinal, jurisdiction, jurisdiction_reason, federal_chamber, jurisdiction_source: routingSource, body_es, original });
+    return NextResponse.json({ body, subject: subjectFinal, subject_drafted: subjectDrafted && !!subjectFinal, subject_personal: truth.subject, subject_reason: truth.reason, opening: openingFinal, ask: askFinal, jurisdiction, jurisdiction_reason, federal_chamber, jurisdiction_source: routingSource, body_es, original });
   } catch (err) {
     console.error('[generate-core] failed:', err);
     return NextResponse.json({ error: 'Message drafting is unavailable right now' }, { status: 503 });
