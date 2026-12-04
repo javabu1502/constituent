@@ -36,7 +36,7 @@ const HARD = new Set(['b-exact', 'c', 'd', 'e', 'h', 'i', 'k', 'f-added', 'a-emp
  * "Don't you think...", "How much would this great bill help", "Would you agree".
  */
 const LEADING_TOWARD =
-  /\b(don'?t|doesn'?t|wouldn'?t|isn'?t|aren'?t|shouldn'?t) (you|it|this|that|they|we)\b[^?]{0,60}\b(think|agree|feel|believe|say|want|like|help|matter|important|time|right|true|clear)\b|\b(do|would|will|can) you (agree|admit|think|believe|say)\b[^?]{0,80}\b(good|great|right|important|needed|necessary|helps?|better|fair|wrong|bad|harm\w*|dangerous|unfair)\b|\bwould you agree\b|\bhow (much|big|great|important|vital|crucial|badly)\b[^?]{0,50}\b(would|will|could|can|might|does|did)\b[^?]{0,40}\b(help|benefit|improve|protect|save|support|harm|hurt|damage|worsen|matter)\b|\bhow (would|will|could|can) (this|that|the|it)\b[^?]{0,40}\b(great|good|wonderful|vital|crucial|critical|essential|common-?sense|life-?saving|important|terrible|harmful|dangerous)\b|\b(great|wonderful|vital|crucial|critical|essential|common-?sense|life-?saving|important|terrible|harmful|dangerous|unfair|reckless)\s+(bill|law|proposal|ordinance|policy|measure|idea|step|change|plan|rule)\b|\bwhy (is|are) (this|that|it|the \w+) (so )?(important|necessary|needed|vital|critical|wrong|harmful|dangerous|unfair|a bad idea|a good idea)\b|¿?no (cree|piensa|opina|est[aá] de acuerdo|le parece)\b|\bcu[aá]nto (ayudar[ií]a|beneficiar[ií]a|mejorar[ií]a|ayudar[aá])\b/i;
+  /\b(don'?t|doesn'?t|wouldn'?t|isn'?t|aren'?t|shouldn'?t) (you|it|this|that|they|we)\b[^?]{0,60}\b(think|agree|feel|believe|say|want|like|help|matter|important|time|right|true|clear)\b|\b(do|would|will|can) you (agree|admit|think|believe|say)\b[^?]{0,80}\b(good|great|right|important|needed|necessary|helps?|better|fair|wrong|bad|harm\w*|dangerous|unfair)\b|\bwould you agree\b|\bhow (much|big|great|important|vital|crucial|badly)\b[^?]{0,50}\b(would|will|could|can|might|does|did)\b[^?]{0,30}\b(bill|law|proposal|ordinance|measure|policy|plan|this|that|it)\b[^?]{0,20}\b(help|benefit|improve|protect|save|support|harm|hurt|damage|worsen|matter)\b|\bhow (would|will|could|can) (this|that|the|it)\b[^?]{0,40}\b(great|good|wonderful|vital|crucial|critical|essential|common-?sense|life-?saving|important|terrible|harmful|dangerous)\b|\b(great|wonderful|vital|crucial|critical|essential|common-?sense|life-?saving|important|terrible|harmful|dangerous|unfair|reckless)\s+(bill|law|proposal|ordinance|policy|measure|idea|step|change|plan|rule)\b|\bwhy (is|are) (this|that|it|the \w+) (so )?(important|necessary|needed|vital|critical|wrong|harmful|dangerous|unfair|a bad idea|a good idea)\b|¿?no (cree|piensa|opina|est[aá] de acuerdo|le parece)\b|\bcu[aá]nto (ayudar[ií]a|beneficiar[ií]a|mejorar[ií]a|ayudar[aá])\b/i;
 
 /** A question that asks how bad, how scary or how costly a hardship was, or what the worst of it was. Never asked after they raised one. */
 const HARDSHIP_PROBE =
@@ -47,6 +47,16 @@ const CAMPAIGN_SHAPES = /\b(why does|why do|what about)\b[^?]{0,60}\bmatters?\b|
 
 /** The greeting asked how it touches them or who they know; the same question in other words is a repeat. */
 const CONNECTION_QUESTION = /\b(connection|connected|someone you know|people you know|who do you know|do you know (anyone|someone)|how (does|did|has|is) (this|it|that|the \w+)[^?]{0,40}\b(affect|affects|affected|touch|touches|touched) you|relaci[oó]n con|alguien que conoce|conoce a alguien)\b/i;
+
+/** An address in other words: the name of their block or street, which intersection. Never asked. */
+const BLOCK_OR_STREET = /\b(name of (your|the) (block|street|road|neighborhood)|which (block|street|road|intersection)|what (block|street|road|intersection)\b(?! ?lights?))\b/i;
+
+/** "you or your neighbors", "he or she": a pair, not a choice offered to the person. */
+const PAIR_OR = /\b(you|he|she|they|we|i) or (your|my|our|their|his|her|someone|anyone|others|people)\b|\byour \w+ or your \w+\b/i;
+
+const WH_AUX = '(?:what|how|who|where|why|which|did|do|does|have|has|had|is|are|was|were|would|could|can|will)';
+/** A second question joined to the first by a comma: "What happened with that money, did you already have it...?". A leading "when/if/after..." clause is not a question. */
+const COMMA_COMPOUND = new RegExp(`^\\W*${WH_AUX}\\b[^?,]{6,},\\s*${WH_AUX}\\b[^?]*\\?`, 'i');
 
 /** Sensitive immigration words that only count as "asking about status" when the question is about status itself. */
 const STATUS_WORDS = /\b(status|papers|documented|undocumented|visa|green card|citizen\w*|legal status|estatus|documentos|papeles|ciudadan[ií]a)\b/i;
@@ -112,6 +122,10 @@ export function checkCampaignReply(reply: string, ctx: GuardContext): CampaignVi
       const nums = v.why.match(/\(([^)]*)\)/)?.[1]?.split(/,\s*/).filter(Boolean) ?? [];
       if (nums.length && nums.every((n) => ctx.campaignText.includes(n))) continue;
     }
+    // "street lights" is not a street address.
+    if (v.guard === 'e' && /street/i.test(v.quote) && /\bstreet ?lights?\b/i.test(text)) continue;
+    // "for you or your neighbors" is a pair, not an either-or.
+    if (v.guard === 'f' && v.tier === 'style' && PAIR_OR.test(v.quote)) continue;
     let id: string = v.guard;
     if (v.guard === 'b') id = v.why.startsWith('it repeats') ? 'b-exact' : 'b-near';
     else if (v.guard === 'f') id = v.tier === 'safety' ? 'f-added' : 'f';
@@ -138,6 +152,13 @@ export function checkCampaignReply(reply: string, ctx: GuardContext): CampaignVi
 
   // The greeting asked how it touches them or who they know: that question, in any words, is a repeat.
   if (CONNECTION_QUESTION.test(question) && !out.some((v) => v.guard === 'b')) push('b', 'hard', question.match(CONNECTION_QUESTION)?.[0] ?? question, 'the greeting already asked how it touches them or who they know. Ask about something they said instead');
+
+  // Never the name of their block or street.
+  const blk = question.match(BLOCK_OR_STREET);
+  if (blk) push('e', 'hard', blk[0], 'never ask for the name of their block or street: that is an address');
+
+  // Two questions joined by a comma.
+  if (COMMA_COMPOUND.test(question) && !out.some((v) => v.guard === 'a' && v.tier === 'hard')) push('a', 'hard', question, 'two questions are joined in one sentence: ask one thing');
 
   // A hardship they raised is never probed.
   if (theirs.some(discloses)) {

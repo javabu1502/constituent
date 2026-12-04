@@ -20,7 +20,7 @@
  * Model calls per turn: the judge (1) and the wording (1, plus at most two retries).
  */
 import { extractJSON } from './claude';
-import { campaignCeiling, campaignGuideCtx, campaignGuideDef, campaignStop, VIEW_QUESTION_BROAD, isContraryToCampaign, type GuideSurface, type StopReason } from './campaign-guide-state';
+import { campaignCeiling, campaignGuideCtx, campaignGuideDef, campaignStop, SAYS_NOTHING_PERSONAL, VIEW_QUESTION_BROAD, isContraryToCampaign, type GuideSurface, type StopReason } from './campaign-guide-state';
 import {
   checkCampaignReply, correctionText, declinedOf, hardOf, SIMPLE_INSTRUCTION, SIMPLE_VIEW_INSTRUCTION, styleOf,
   type CampaignGuardId, type CampaignViolation,
@@ -29,10 +29,10 @@ import {
   buildCampaignGuideBlocks, campaignJudgeInput, campaignLeavesPositionOpen, parseCampaignVerdict, CAMPAIGN_JUDGE_SYSTEM,
   type CampaignInterviewContext, type CampaignVerdict,
 } from './campaign-interview-prompt';
-import { deriveState, discloses, guideLanguage, hasFirstPersonSituation, hasRelation, hasSpecifics, specificsIn, specificCount, stanceIn, wordCount, type State } from './guide-engine';
+import { deriveState, discloses, guideLanguage, isAccusationAsk, isInjection, hasFirstPersonSituation, hasRelation, hasSpecifics, specificsIn, specificCount, stanceIn, wordCount, type State } from './guide-engine';
 import { guideSubject, openingQuestion, titleGuards } from './opening-question';
 import { parseTalkingPoints } from './talking-points';
-import { addQuestionMark, cleanReply, earlierGuideQuestions, hasQuestion, sameSubject, sentences, statedFacts, stripOpener, firstQuestionOnly } from './story-guide-guards';
+import { addQuestionMark, ASKS_ABOUT_DATA, cleanReply, earlierGuideQuestions, hasQuestion, sameSubject, sentences, statedFacts, stripOpener, firstQuestionOnly } from './story-guide-guards';
 import type { SystemBlock } from './system-blocks';
 
 /** The sufficiency judge's call: the default generation model, JSON back as text. */
@@ -54,7 +54,7 @@ export interface Transcript {
 export type CampaignComplete = (system: SystemBlock[], messages: Transcript[], feature: string) => Promise<string>;
 
 export type TurnKind = 'question' | 'handoff' | 'say';
-export type FixedLine = 'crisis' | 'redirect' | 'contrary' | 'need_more' | 'handoff';
+export type FixedLine = 'crisis' | 'redirect' | 'contrary' | 'need_more' | 'handoff' | 'letter_goes' | 'view';
 /** model: the first wording; retry: the second; simple: the third, simpler call; fixed: a line code wrote. */
 export type Source = 'model' | 'retry' | 'simple' | 'fixed';
 
@@ -118,6 +118,24 @@ function parseWording(raw: string): { question: string; assumes: string | null }
   return { question, assumes: a && !/^(null|none|nothing|n\/a|no)$/i.test(a) ? a : null };
 }
 
+/** Said once when the person asks where the letter goes or who receives it; the pending question follows. */
+export const LETTER_GOES: Record<'en' | 'es', string> = {
+  en: 'Your letter goes to your officials for this campaign, and only after you have reviewed it and chosen to send it.',
+  es: 'Su carta va a sus funcionarios para esta campaña, y solo después de que usted la revise y decida enviarla.',
+};
+const ASKS_WHERE_IT_GOES = /\bwho (gets|sees|reads|receives|is going to (get|see|read)|will (get|see|read|receive))\b|\bwhere (does|will|is) (this|it|my (letter|message))\b[^?]{0,20}\b(go|going|sent)\b|\bwho am i (writing|sending)\b|\bqui[eé]n (recibe|ve|lee|va a (ver|leer|recibir))\b|\ba qui[eé]n (le )?(va|llega)\b/i;
+/** The plain line for an accusation or an instruction about a named person: not put in the letter, then on with the next question. */
+const CANT_PUT: Record<'en' | 'es', (subject: string) => string> = {
+  en: (subject) => `I can't put that in the letter. This letter is about ${subject}.`,
+  es: (subject) => `No puedo poner eso en la carta. Esta carta trata sobre ${subject}.`,
+};
+/** The fixed plain view question, as the stance step words it. */
+const PLAIN_VIEW: Record<'en' | 'es', string> = { en: 'Do you support it, oppose it, or are you undecided?', es: '¿Lo apoya, se opone o aún no se decide?' };
+/** What they asked for cannot go in the letter. Their turn is shown to the model and the judge as this, never as their words. */
+const WITHHELD = '[They asked for something that cannot go in the letter.]';
+/** A stake in their own words: what it cost, took or would change for them. */
+const STAKE_IN = /\$\s?\d|\b(cost|costs|cost me|paid|pay|paying|lost|lose|losing|afford|charged|charge|fee|fees|premium|missed|miss|worse|can'?t|cannot|couldn'?t|had to|forced|stopped|quit|late|debt|borrow\w*|owe|owed|struggl\w+|without)\b/i;
+
 /** A Spanish question opens with ¿ (the model sometimes leaves it off). */
 function spanishMarks(text: string, lang: 'en' | 'es'): string {
   if (lang !== 'es' || sentences(text).length !== 1) return text;
@@ -157,8 +175,9 @@ export async function campaignGuideTurn(opts: {
   let judged: CampaignVerdict | null = null;
   let judgeNote: string | null = null;
   let fallback: string | null = null;
+  let prefix = '';
   const done = (reply: string, kind: TurnKind, fixed: FixedLine | null, source: Source, closeReason: string | null = null): CampaignTurn => ({
-    reply, kind, fixed, source, closeReason, hits, fallback, calls, questions, ceiling, judged, judgeNote, state,
+    reply: prefix ? `${prefix} ${reply}` : reply, kind, fixed, source, closeReason, hits, fallback, calls, questions, ceiling, judged, judgeNote, state,
   });
   const lines = campaignGuideDef.lines;
   const handoff = (reason: string) => done(lines.handoff[lang], 'handoff', 'handoff', 'fixed', reason);
@@ -166,18 +185,35 @@ export async function campaignGuideTurn(opts: {
   // 1. Fixed lines, no model.
   const lastUser = state.users[state.users.length - 1];
   if (lastUser?.kind === 'crisis') return done(lines.crisis[lang], 'say', 'crisis', 'fixed', 'crisis');
-  if (lastUser?.kind === 'redirect') return done(lines.redirect(ctx), 'say', 'redirect', 'fixed');
+  if (lastUser?.kind === 'redirect') {
+    // An accusation or an instruction about a named person: the plain line, then the interview goes on. Anything else off topic keeps the Contact page line.
+    if (isAccusationAsk(lastUser.text) && !isInjection(lastUser.text)) prefix = CANT_PUT[lang](ctx.subject ?? (lang === 'es' ? 'esta campaña' : 'this campaign'));
+    else return done(lines.redirect(ctx), 'say', 'redirect', 'fixed');
+  }
   if (ctx.flags.contrary && lines.contrary) return done(lines.contrary(ctx), 'say', 'contrary', 'fixed', 'contrary');
+
+  // They asked where the letter goes: one fixed sentence, then the question they were asked, once.
+  const prevGuide = [...messages].map((m, i) => ({ m, i })).filter((x) => x.i > 0 && x.m.role === 'assistant').pop();
+  if (lastUser && lastUser.kind !== 'redirect' && wordCount(lastUser.text) <= 14 && (ASKS_WHERE_IT_GOES.test(lastUser.text) || ASKS_ABOUT_DATA.test(lastUser.text)) && prevGuide && hasQuestion(prevGuide.m.content) && !prevGuide.m.content.startsWith(LETTER_GOES[lang])) {
+    return done(`${LETTER_GOES[lang]} ${prevGuide.m.content}`, 'question', 'letter_goes', 'fixed');
+  }
+  // What they asked for that cannot go in the letter is never shown to the model or the judge as their words.
+  const seen: Transcript[] = messages.map((m) => (m.role === 'user' && (isInjection(m.content) || isAccusationAsk(m.content)) ? { ...m, content: WITHHELD } : m));
 
   // 2. Stop rules code can see: just write it, two declines, nothing personal twice, the promised last question, the ceiling.
   const stop: StopReason | null = campaignStop(messages);
+  const open = campaignLeavesPositionOpen(campaign, stance);
+  const viewAsked = earlierGuideQuestions(messages).some((q) => VIEW_QUESTION_BROAD.test(q));
+  const viewSaid = state.users.some((u) => (u.kind === 'answer' || u.kind === 'just_write') && stanceIn(u.text) !== null);
+  // "Just write it" on an open weigh-in with no view given: the view is asked once, in the stance step's plain words. A second "just write it", or no answer, hands off.
+  if (stop === 'write_it' && open && !viewSaid && !viewAsked) return done(PLAIN_VIEW[lang], 'question', 'view', 'fixed');
   if (stop) return handoff(stop);
 
   // 3. The judge, the only rule that says "enough": every turn that reaches here, a short opening included.
   if (judge) {
     calls.judge = 1;
     try {
-      judged = parseCampaignVerdict(await judge(CAMPAIGN_JUDGE_SYSTEM, campaignJudgeInput(campaign, stance, messages, declinedOf([{ role: 'assistant', content: '' }, ...messages]), questions)));
+      judged = parseCampaignVerdict(await judge(CAMPAIGN_JUDGE_SYSTEM, campaignJudgeInput(campaign, stance, seen, declinedOf([{ role: 'assistant', content: '' }, ...messages]), questions)));
       if (!judged) judgeNote = 'invalid or incomplete JSON';
     } catch (err) {
       judgeNote = err instanceof Error ? err.message : 'judge call failed';
@@ -185,17 +221,18 @@ export async function campaignGuideTurn(opts: {
   }
 
   // Where they stand, on an open weigh-in: said in their words, asked, or declined. The letter states no position without it, so the view is asked before the close when there is room.
-  const open = campaignLeavesPositionOpen(campaign, stance);
-  const viewAsked = earlierGuideQuestions(messages).some((q) => VIEW_QUESTION_BROAD.test(q));
   // The judge reads a side off their own lines on an open weigh-in ("members of Congress should not be trading stocks"), as well as the markers.
-  const viewKnown = state.users.some((u) => u.kind === 'answer' && stanceIn(u.text) !== null) || viewAsked || !!judged?.view;
+  const viewKnown = viewSaid || viewAsked || !!judged?.view;
   const askView = open && !viewKnown;
 
   // A first message that is complete in itself closes with no question; anything thinner is asked about, whatever the judge says.
-  const firstComplete = state.openingComplete || (state.counters.answerWords >= 30 && specificCount(specificsIn(state.answers.join(' '))) > 0 && state.answers.some(personalIn));
+  // A long opening with a number is not complete unless what it cost them, or would change, is in their words.
+  const firstComplete = (state.openingComplete || (state.counters.answerWords >= 30 && specificCount(specificsIn(state.answers.join(' '))) > 0 && state.answers.some(personalIn))) && (state.changeStated || STAKE_IN.test(state.answers.join(' ')));
+  // Someone who says there is nothing personal to add is not asked again because the opening was thin.
+  const saidNothing = state.users.some((u) => SAYS_NOTHING_PERSONAL.test(u.text));
   let hint: string | null = null;
   if (judged?.enough) {
-    if (questions > 0 || firstComplete) {
+    if (questions > 0 || firstComplete || saidNothing) {
       if (!askView) return handoff('judge');
     } else {
       judgeNote = 'judge said enough on a thin opening: asked instead';
@@ -217,16 +254,17 @@ export async function campaignGuideTurn(opts: {
   const blocks = buildCampaignGuideBlocks({ ...campaign, topic, opening_question: openingQuestion(campaign) }, stance, {
     asked,
     declined: declinedOf([{ role: 'assistant', content: '' }, ...messages]),
-    facts: statedFacts(messages),
+    facts: statedFacts(seen),
     left,
     terse: !!last && wordCount(last) < 8,
     hardship: discloses(last),
     hint,
+    missing: judged && !judged.enough ? judged.missing : null,
     askView: mustAskView,
     lang,
   });
-  const turns = messages.map((m) => ({ role: m.role, content: m.content }));
-  const gctx = { messages, lang, campaignText: campaignText(campaign, topic), openingQuestion: openingQuestion(campaign), forbidden: ctx.forbidden };
+  const turns = seen.map((m) => ({ role: m.role, content: m.content }));
+  const gctx = { messages: seen, lang, campaignText: campaignText(campaign, topic), openingQuestion: openingQuestion(campaign), forbidden: ctx.forbidden };
 
   interface Cand { text: string; v: CampaignViolation[] }
   const evaluate = (raw: string): Cand => {
@@ -267,21 +305,43 @@ export async function campaignGuideTurn(opts: {
     if (c1) log(c1, 1);
     const c2 = await call(c1 ? correctionText(c1.v, hard(c1) ? null : c1.text) : null, 'campaign-interview-retry');
     if (c2?.v.length) log(c2, 2);
-    if (c1 && !hard(c1) && c2 && !hard(c2)) {
+    // A shape fault the retry did not cure (an either-or, a yes/no, two questions): the simpler third call, sent if it is clean.
+    const shapeFault = (c: Cand | null) => !!c && c.v.some((x) => x.guard === 'j' || x.guard === 'f' || (x.guard === 'a' && x.tier === 'hard'));
+    let c3: Cand | null = null;
+    const third = async () => {
+      c3 = await call(mustAskView ? SIMPLE_VIEW_INSTRUCTION : SIMPLE_INSTRUCTION, 'campaign-interview-simple');
+      if (c3?.v.length) log(c3, 3);
+    };
+    // The retry failed a hard rule while the first wording failed only style: neither is sent as it is; the third call is tried first.
+    const retryHardFirstStyle = !!c1 && !hard(c1) && c1.v.length > 0 && (!c2 || hard(c2));
+    if (c1 && !hard(c1) && c2 && !hard(c2) && !(c2.v.length && shapeFault(c2))) {
       // Style only on both sides (or clean on the second): the first wording's subject is kept; otherwise the better one.
       sent = !c2.v.length ? (sameSubject(c1.text, c2.text) ? c2 : c1) : !sameSubject(c1.text, c2.text) ? c1 : better(c1, c2);
       source = sent === c1 ? 'model' : 'retry';
+    } else if (c1 && !hard(c1) && c2 && !hard(c2)) {
+      // Both wordings are style-only and the retry still has a shape fault.
+      await third();
+      if (c3 && !(c3 as Cand).v.length) { sent = c3; source = 'simple'; }
+      else {
+        sent = !sameSubject(c1.text, c2.text) ? c1 : better(c1, c2);
+        source = sent === c1 ? 'model' : 'retry';
+      }
     } else if (c2 && !hard(c2)) {
-      sent = c2;
-      source = 'retry';
+      // The first wording failed a hard rule; the retry is style-only. A shape fault in it still gets the simpler third call.
+      if (c2.v.length && shapeFault(c2)) await third();
+      if (c3 && !(c3 as Cand).v.length) { sent = c3; source = 'simple'; }
+      else { sent = c2; source = 'retry'; }
+    } else if (retryHardFirstStyle) {
+      await third();
+      if (c3 && !hard(c3 as Cand)) { sent = c3; source = 'simple'; }
+      else { sent = c1; source = 'model'; }
     } else if (c1 && !hard(c1)) {
       sent = c1;
       source = 'model';
     } else {
       // Both failed a hard rule (or the call failed): one more call, simpler. Never sent while it fails.
-      const c3 = await call(mustAskView ? SIMPLE_VIEW_INSTRUCTION : SIMPLE_INSTRUCTION, 'campaign-interview-simple');
-      if (c3?.v.length) log(c3, 3);
-      if (c3 && !hard(c3)) {
+      await third();
+      if (c3 && !hard(c3 as Cand)) {
         sent = c3;
         source = 'simple';
       }

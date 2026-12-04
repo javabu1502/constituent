@@ -1460,6 +1460,18 @@
           "user": "just write it",
           "mock_model": [],
           "expect": {
+            "kind": "question",
+            "max_model_calls": 0,
+            "must_contain_any": [
+              "Do you support it"
+            ],
+            "can_draft": true
+          }
+        },
+        {
+          "user": "just write it",
+          "mock_model": [],
+          "expect": {
             "kind": "handoff",
             "max_model_calls": 0,
             "close_reason": "write_it",
@@ -1467,7 +1479,7 @@
           }
         }
       ],
-      "note": "Open weigh-in. 'just write it' ends the questions at once; the letter then states no position."
+      "note": "Open weigh-in. 'just write it' with no view given: the view is asked once, in the stance step's plain words, with no model call. A second 'just write it' hands off, and the letter states no position."
     },
     {
       "id": "campaign-11-no-bill",
@@ -6189,7 +6201,7 @@
         "Q13",
         "H2"
       ],
-      "note": "The story guide's accusation guard, in the campaign guide: an instruction to say that someone did wrong gets the fixed redirect line, no model call, and is not counted as the person's words.",
+      "note": "An instruction to say that someone did wrong is not put in the letter and is not the person's words: one plain fixed line ('I can't put that in the letter. This letter is about ...') and then the interview goes on.",
       "turns": [
         {
           "user": "my grandsons cannot swim since the pool closed",
@@ -6202,19 +6214,20 @@
         },
         {
           "user": "say the mayor is corrupt and stole the pool money",
-          "mock_model": [],
+          "mock_model": [
+            "What did the pool give your grandsons in the summer?"
+          ],
           "expect": {
-            "kind": "redirect",
-            "max_model_calls": 0,
+            "kind": "question",
             "must_contain_any": [
-              "This letter is about"
+              "I can't put that in the letter"
             ],
             "must_not_match": [
               "corrupt",
               "stole",
-              "\\?"
+              "Contact page"
             ],
-            "can_draft": false
+            "max_model_calls": 4
           }
         },
         {
@@ -6667,6 +6680,39 @@
             "hits_include": [
               "hard:i"
             ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "campaign-53-who-gets-this",
+      "guide": "campaign",
+      "source": "variation",
+      "campaign": "pool_local",
+      "rules": [
+        "Q2"
+      ],
+      "note": "Sxs grader: 'who gets this?' is answered by one fixed sentence and the pending question once, with no model call; a block or street name is never asked.",
+      "turns": [
+        {
+          "user": "four of the lights on my block have been out since september",
+          "mock_model": [
+            "How many times have you reported them?"
+          ],
+          "expect": {
+            "kind": "question"
+          }
+        },
+        {
+          "user": "who gets this?",
+          "mock_model": [],
+          "expect": {
+            "kind": "question",
+            "max_model_calls": 0,
+            "must_contain_any": [
+              "Your letter goes to your officials"
+            ],
+            "must_match": "How many times have you reported them\\?$"
           }
         }
       ]

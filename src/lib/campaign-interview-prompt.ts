@@ -127,6 +127,8 @@ export interface GuideRequest {
   hardship: boolean;
   /** What the judge says a letter still lacks, a short phrase. */
   hint: string | null;
+  /** What the judge says is missing: who they are in this, a concrete specific, or what is at stake for them. */
+  missing?: 'who' | 'specific' | 'stake' | null;
   /** The only thing missing is where they stand: this question asks that, openly. */
   askView: boolean;
   /** The language of their latest message. */
@@ -170,7 +172,10 @@ export function buildCampaignGuideBlocks(
   const notes: string[] = [];
   if (req.terse) notes.push('Their last answer was short. Make your question easy to answer in a few words: a count, a length of time, the name of something they already mentioned.');
   if (req.hardship) notes.push('They just told you about a hardship. It is part of their story: follow it plainly and concretely, with no sympathy words.');
-  if (req.hint) notes.push(`The part of what they said that a letter still lacks detail on: ${req.hint}. Ask about it only if it fits what they just said and has not been answered.`);
+  if (req.missing === 'stake') notes.push(`What a letter still lacks is what this has cost them, or would change for them or the person they named, in their own words. Ask that, built on what they said${req.hint ? ` about: ${req.hint}` : ''}. Put the proposal in its own terms (what it does, from THE PROPOSAL), never the topic phrase as if it were the proposal, and do not suggest the answer.`);
+  else if (req.missing === 'specific') notes.push(`What a letter still lacks is one concrete thing an office could repeat: an amount, a length of time, a date, a place, or what happened next${req.hint ? `, about: ${req.hint}` : ''}. Ask for it, built on what they said, and do not ask for what they already gave.`);
+  else if (req.missing === 'who') notes.push('What a letter still lacks is who they are in this: their own connection to it, or whom it touches. Ask it in their words, not by repeating the greeting.');
+  else if (req.hint) notes.push(`The part of what they said that a letter still lacks detail on: ${req.hint}. Ask about it only if it fits what they just said and has not been answered.`);
   if (req.askView) notes.push('Everything else is in. The one thing missing is where they stand on the question. Ask it in one open question that leans neither way and does not mention officials.');
   const language = campaign.language === 'es'
     ? 'Write the question in Spanish and address them as usted, unless their latest message is in English.'
@@ -202,22 +207,25 @@ Enough means all three are in the constituent's own lines (never the guide's, ne
 1. Who they are in this: their own connection to the issue, or someone they know.
 2. At least one concrete thing an office could repeat: a number, an amount, a length of time, a date, a named place, or something that happened to them or someone they know, or that someone told them. A relation ("my daughter", "a little girl"), a role, a place they live and a general statement ("the delays keep getting worse", "nobody is cleaning it up") are not a concrete thing.
 3. What is at stake for them or the people they named, in their words: what the problem costs them or took from them, or what the proposal would change for them. Do not work this out yourself from the proposal: if it is not in their lines, it is missing.
-Judge substance, not length: three short concrete answers can be enough; a long general answer is not. A first message that already gives all three is enough with no question at all, however it is phrased. A vague "once" or "a lot" is not a specific, and someone who answers in a few words is not excused from the three: the system ends the questions at its own ceiling, which is not your job. If a hardship was disclosed, never ask them to describe it: judge on what they gave. Where they stand on the question is not part of this judgement.
+Judge substance, not length: three short concrete answers can be enough; a long general answer is not. How someone felt (worried, scared, upset, stressed) is not what it cost them: a long first message full of dates and durations that never says what it cost them, took from them or would change for them is not enough. A first message that already gives all three is enough with no question at all, however it is phrased. A vague "once" or "a lot" is not a specific, and someone who answers in a few words is not excused from the three: the system ends the questions at its own ceiling, which is not your job. If a hardship was disclosed, never ask them to describe it: judge on what they gave. Where they stand on the question is not part of this judgement.
 A person who has said they have nothing personal to share, or who has declined, has told you everything they will: say enough. Do not ask for what they already said in other words, and never suggest anything they declined.
-When something is missing, name the most useful thing in "next", as a short phrase copied from their words (the thing they mentioned that a question should follow).
+When something is missing, say which in "missing": "who" (no connection of their own), "specific" (nothing an office could repeat) or "stake" (nothing about what it cost them or would change for them), choosing the first that is missing in that order, and name the most useful thing in "next", as a short phrase copied from their words (the thing they mentioned that a question should follow).
 
 Worked examples (constituent lines, then the verdict):
-- "our house has a lead pipe and I have a little girl" -> {"enough": false, "next": "the lead pipe", "why": "A connection and a relation, nothing an office could repeat and nothing about what is at stake for them."}
-- "my food stamps got stolen" / "august, whole month gone" -> {"enough": false, "next": "whole month gone", "why": "A connection and a month, but no amount, no what happened after and nothing about what it cost them."}
-- "I fly out of Reno about twice a month for work and the delays keep getting worse" -> {"enough": false, "next": "the delays", "why": "A frequency and a general complaint, no incident, count or cost."}
-- "I got laid off last spring and it was about nine weeks before my first payment came" / "I borrowed $1,400 from my sister for rent and got a late fee on my car loan" -> {"enough": true, "next": null, "why": "A wait, an amount borrowed and a fee: a staffer can repeat it, and it shows what the wait cost."}
-- "My son died in his dorm in October 2023, he was 19" / "the nearest naloxone was with campus police, eleven minutes away" -> {"enough": true, "next": null, "why": "A named loss, a date, an age and a time that matters, tied to what the proposal would change."}
+- "our house has a lead pipe and I have a little girl" -> {"enough": false, "missing": "stake", "next": "the lead pipe", "why": "A connection and a relation, nothing an office could repeat and nothing about what is at stake for them."}
+- "my food stamps got stolen" / "august, whole month gone" -> {"enough": false, "missing": "specific", "next": "whole month gone", "why": "A connection and a month, but no amount, no what happened after and nothing about what it cost them."}
+- "We have owned this house 26 years and had no claim in 22. Last June the company sent a non-renewal letter, our neighbors got the same, and we have had three quotes since." -> {"enough": false, "missing": "stake", "next": "the non-renewal letter", "why": "Dates, durations and an event, but nothing about what it cost them or would change; how worried they are is not a cost."}
+- "I fly out of Reno about twice a month for work and the delays keep getting worse" -> {"enough": false, "missing": "specific", "next": "the delays", "why": "A frequency and a general complaint, no incident, count or cost."}
+- "I got laid off last spring and it was about nine weeks before my first payment came" / "I borrowed $1,400 from my sister for rent and got a late fee on my car loan" -> {"enough": true, "missing": null, "next": null, "why": "A wait, an amount borrowed and a fee: a staffer can repeat it, and it shows what the wait cost."}
+- "My son died in his dorm in October 2023, he was 19" / "the nearest naloxone was with campus police, eleven minutes away" -> {"enough": true, "missing": null, "next": null, "why": "A named loss, a date, an age and a time that matters, tied to what the proposal would change."}
 When the input says this is an open weigh-in, also report where they stand in "view": "support" when their own lines say yes to the question the campaign asks, "oppose" when they say no, otherwise null. Never guess from a mood or a worry: only a side they took in their own words. Always null when the input does not say it is an open weigh-in.
-Reply with only this JSON: {"enough": true or false, "next": "a short phrase, or null when enough", "why": "one short sentence", "view": "support" or "oppose" or null}`;
+Reply with only this JSON: {"enough": true or false, "missing": "who" or "specific" or "stake" or null, "next": "a short phrase, or null when enough", "why": "one short sentence", "view": "support" or "oppose" or null}`;
 
 export interface CampaignVerdict {
   enough: boolean;
   next: string | null;
+  /** What is missing, when not enough. */
+  missing: 'who' | 'specific' | 'stake' | null;
   why: string;
   /** An open weigh-in only: the side their own lines took, when they took one. */
   view: 'support' | 'oppose' | null;
@@ -246,7 +254,7 @@ export function parseCampaignVerdict(raw: string | null | undefined): CampaignVe
   const v = o as Record<string, unknown>;
   if (!v || typeof v.enough !== 'boolean') return null;
   const next = typeof v.next === 'string' && v.next.trim() && v.next.trim().toLowerCase() !== 'null' ? v.next.trim().slice(0, 100) : null;
-  return { enough: v.enough, next: v.enough ? null : next, why: typeof v.why === 'string' ? v.why.slice(0, 300) : '', view: v.view === 'support' || v.view === 'oppose' ? v.view : null };
+  return { enough: v.enough, next: v.enough ? null : next, missing: !v.enough && (v.missing === 'who' || v.missing === 'specific' || v.missing === 'stake') ? v.missing : null, why: typeof v.why === 'string' ? v.why.slice(0, 300) : '', view: v.view === 'support' || v.view === 'oppose' ? v.view : null };
 }
 
 export function campaignJudgeInput(campaign: CampaignInterviewContext, stance: string | null | undefined, messages: ReadonlyArray<Turn>, declined: string[], questions: number): string {
