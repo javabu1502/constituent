@@ -10,6 +10,10 @@ import cases from './fixtures/letter-cases.json';
 
 let drafts: string[] = [];
 let translation = 'I think we should pass this bill';
+const pointEnglish: Record<string, string> = {
+  'Los aumentos sin límite sacan a las familias de sus barrios.': 'Unlimited increases push families out of their neighborhoods.',
+  'Un límite anual da tiempo para planear.': 'An annual limit gives families time to plan.',
+};
 
 vi.mock('@/lib/claude', async () => {
   const actual = await vi.importActual<typeof import('@/lib/claude')>('@/lib/claude');
@@ -17,7 +21,8 @@ vi.mock('@/lib/claude', async () => {
     ...actual,
     callClaude: vi.fn(async (_s: string, _u: string, _m: number, opts: { feature?: string } = {}) => {
       if (opts.feature === 'point-check') return 'NO';
-      if (opts.feature === 'translate-story') return JSON.stringify({ english: translation });
+      if (opts.feature === 'translate-story') return JSON.stringify({ english: pointEnglish[_u.trim()] ?? translation });
+      if (opts.feature === 'translate-letter-es') return JSON.stringify({ spanish: `Traducción del borrador final. ${_u}` });
       return drafts.length > 1 ? drafts.shift()! : drafts[0];
     }),
   };
@@ -134,8 +139,8 @@ for (const cs of CASES.filter((c) => c.candidates?.length && !c.id.startsWith('l
           checkNegatives(cs, r.text);
           return;
         }
-        if ((cand.fail_codes ?? []).includes('wrong_side') || (cand.fail_codes ?? []).includes('stray_bill')) {
-          // The wrong side and a recalled bill are refused outright.
+        if ((cand.fail_codes ?? []).includes('wrong_side')) {
+          // The wrong side is refused outright: it is the one draft that cannot be repaired.
           expect(r.status).toBe(502);
           return;
         }
@@ -188,8 +193,11 @@ describe('letter-07 Spanish supporter', () => {
     expect(json.body_es).toBeTruthy();
     checkSpecifics(cs, json.body);
     checkNegatives(cs, json.body);
-    // The points are in Spanish; the English letter must still carry them.
-    expect(json.body).toMatch(/Los aumentos sin límite/);
-    expect(json.body).toMatch(/Un límite anual/);
+    // The points are in Spanish; the English letter carries them in English, never in Spanish.
+    expect(json.body).toMatch(/Unlimited increases push families out of their neighborhoods/);
+    expect(json.body).toMatch(/An annual limit gives families time to plan/);
+    expect(json.body).not.toMatch(/Los aumentos sin límite|Un límite anual/);
+    // The Spanish reading copy is rebuilt from the final English letter, so it matches what is sent.
+    expect(json.body_es).toContain('Traducción del borrador final');
   });
 });

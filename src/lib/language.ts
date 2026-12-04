@@ -79,6 +79,27 @@ Return ONLY JSON: {"english": "..."}`;
   }
 }
 
+/**
+ * Faithful Spanish rendering of the English letter, for the reading copy a Spanish-speaking participant reviews. Same facts, same
+ * order, nothing added. Returns null when the model fails.
+ */
+export async function translateToSpanish(text: string): Promise<string | null> {
+  const system = `You translate a letter from English to Spanish so the person who is sending it can read exactly what goes out in their name.
+Rules:
+- Translate faithfully, sentence for sentence. Keep every fact, number, name and meaning. Add nothing, remove nothing, soften nothing, explain nothing.
+- First person, "usted" where an official is addressed. Keep paragraph breaks. Plain Spanish, no dashes.
+Return ONLY JSON: {"spanish": "..."}`;
+  try {
+    const raw = await callClaude(system, text, 2500, { feature: 'translate-letter-es' });
+    const out = extractJSON(raw) as { spanish?: unknown } | null;
+    const spanish = typeof out?.spanish === 'string' ? out.spanish.trim() : '';
+    return spanish.length >= 3 ? spanish : null;
+  } catch (err) {
+    console.error('[language] translate to Spanish failed:', err);
+    return null;
+  }
+}
+
 /** Heading that introduces the participant's original words inside the letter. */
 export const ORIGINAL_WORDS_HEADING: Record<SupportedLanguage, string> = {
   en: 'In my own words:',

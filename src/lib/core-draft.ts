@@ -6,8 +6,8 @@ import { z } from 'zod';
 import { callClaude, deDash, extractJSON } from '@/lib/claude';
 import { sanitizeAiJurisdiction, getJurisdiction, jurisdictionSource } from '@/lib/issue-jurisdiction';
 import { validateCampaignAsk } from '@/lib/envelope';
-import { detectLanguage, translateToEnglish, type SupportedLanguage } from '@/lib/language';
-import { cleanBillTitle, answerTurns, letterProblems, pointBlockRun, stripLetterProblems, stripCadence, restoreSupporterFigures, restoreSupporterStanding, supporterStanding, type LetterContext } from '@/lib/letter-fidelity';
+import { detectLanguage, translateToEnglish, translateToSpanish, type SupportedLanguage } from '@/lib/language';
+import { cleanBillTitle, answerTurns, letterProblems, pointBlockRun, stripLetterProblems, stripCadence, missingSupporterFigures, restoreSupporterStanding, supporterStanding, type LetterContext } from '@/lib/letter-fidelity';
 import { detectStance } from '@/lib/guide-engine';
 import { hasFixedPosition, resolveCampaignStance } from '@/lib/campaign-stance';
 import { classifyAnswer } from '@/lib/answer-kind';
@@ -25,6 +25,8 @@ import {
   detectUnsupportedIdentityClaims,
   detectUnsourcedStats,
   stripUnsourcedStats,
+  scrubUnsupportedIdentityClaims,
+  dropSentences,
   sharesVerbatimRun,
 } from '@/lib/message-quality';
 
@@ -363,6 +365,7 @@ Draft the core message.`;
     ].filter(Boolean).join(' ');
 
     const supporterTurns = interview.filter((m) => m.role === 'user').map((m) => m.content.trim());
+    const figureTurns = supporterTurns.length ? supporterTurns : [inOwn].filter(Boolean);
     const letterCtx: LetterContext = {
       supporter: [userOwnWords, inOwn, inWhy, ...supporterTurns, original?.text ?? ''].filter(Boolean).join(' '),
       material: [campaign?.headline, campaign?.description, billTitleClean, campaign?.message_template].filter(Boolean).join('\n'),
@@ -372,6 +375,7 @@ Draft the core message.`;
       noGoal: !campaign && !inputGoal,
     };
     let lettersRetried = false;
+    let figuresRetried = false;
     let blockRetried = false;
 
     const suppliedBills = new Set(billNumbers(`${statSource} ${inOwn} ${inIssue} ${inGoal}`));
@@ -380,14 +384,20 @@ Draft the core message.`;
     let out: CoreOut = null;
     let body = '';
     let correction = '';
-    // The best draft that cleared every integrity gate and failed only a
-    // style, length or frequency one. Those are worth a rewrite when there
-    // is time, and worth shipping when there is not: the person edits the
-    // draft before it goes anywhere, and a flawed draft they can fix beats
-    // an error after a minute of waiting.
-    let soft: { body: string; out: CoreOut } | null = null;
-    const keepSoft = (b: string, o: CoreOut) => {
-      if (!soft && b) soft = { body: b, out: o };
+    // Every draft the model produced that a person could be shown (JSON, long enough, the right side, nothing a security
+    // filter blocks), with the number of hard failures it has: a fabricated identity, a figure nobody gave, a bill number or
+    // an act nobody named. When every attempt fails a check, the draft with the fewest hard failures is the one that goes
+    // (the first when tied) after the failing sentences are repaired. Checks disagreeing with a draft never end in an error
+    // for the person: they edit the draft before it goes anywhere, and a flawed draft they can fix beats a refusal.
+    type Candidate = { body: string; out: CoreOut; hard: number };
+    const candidates: Candidate[] = [];
+    const registerCandidate = (b: string, o: CoreOut) => {
+      if (auditMessageQuality(b, { source: 'ai' }).some((i) => i.level === 'block')) return;
+      const full = [String(o?.opening ?? ''), b, String(o?.ask ?? '')].join(' ');
+      const act = [...full.matchAll(/\b((?:[A-Z][\w'-]*\s+){1,7}Act)\b/g)].map((m) => m[1]).some((n) => !statSource.toLowerCase().includes(n.toLowerCase()));
+      const stray = billNumbers(full).some((n) => !suppliedBills.has(n));
+      const hard = detectUnsupportedIdentityClaims(full, userOwnWords).length + detectUnsourcedStats(b, statSource).length + (act ? 1 : 0) + (stray ? 1 : 0);
+      candidates.push({ body: b, out: o, hard });
     };
     // Each attempt is a model call of roughly twenty seconds against a sixty
     // second function limit, so a third attempt usually cannot finish. Stop
@@ -437,13 +447,13 @@ Draft the core message.`;
           continue;
         }
       }
+      registerCandidate(body, out);
       // On the cleaned body, not the raw one. deDash has already turned the
       // dashes into commas, and a dash counts as a cadence tell, so checking
       // the raw text sent almost every draft back for a rewrite it did not
       // need: the model reaches for a dash most times it writes a paragraph.
       const cadence = detectAiCadence(body);
       if (attempt === 0 && cadence.length > 0) {
-        keepSoft(body, out);
         correction = `YOUR PREVIOUS DRAFT used machine-writing shapes: ${cadence.slice(0, 3).map((c) => `"${c}"`).join(', ')}. Rewrite in flat declarative sentences with none of them.`;
         rejects.push(`attempt ${attempt}: ${correction.slice(0, 120)}`);
         body = '';
@@ -457,7 +467,6 @@ Draft the core message.`;
       // sits well above a normal letter, so it only catches a runaway.
       const fullWords = draftFull.split(/\s+/).filter(Boolean).length;
       if (body.split(/\s+/).length > longWords || fullWords > longWordsFull) {
-        keepSoft(body, out);
         correction = `Your previous draft ran long. Rewrite it UNDER ${longTarget} words, keeping the strongest details of the story.`;
         rejects.push(`attempt ${attempt}: ${correction.slice(0, 120)} (body ${body.split(/\s+/).length}w, whole letter ${fullWords}w)`);
         body = '';
@@ -480,7 +489,6 @@ Draft the core message.`;
           pointsRetried = true;
           correction = `YOUR PREVIOUS DRAFT LEFT OUT ${missing.length === 1 ? 'this talking point' : 'these talking points'}: ${missing.map((m) => `"${m}"`).join(' ')}. The organization asked that every point be in every letter, whatever it says. Add ${missing.length === 1 ? 'it' : 'them'} in your own words, each as at least one sentence, worked into the letter where it reads naturally, keeping everything else.`;
           rejects.push(`attempt ${attempt}: ${correction.slice(0, 120)}`);
-          keepSoft(body, out);
           body = '';
           continue;
         }
@@ -492,7 +500,6 @@ Draft the core message.`;
           blockRetried = true;
           correction = `YOUR PREVIOUS DRAFT PASTED THE ORGANIZATION'S POINTS AS A BLOCK: ${run.length} sentences in a row that hold only the organization's points and nothing the constituent said: ${run.map((r) => `"${r}"`).join(' ')} Work each point into the letter by attaching it to the nearest related thing the constituent said, in the same sentence or the next. Points that connect to nothing they said go together in one short paragraph before the ask. Never three point sentences in a row. Keep every point and every detail of theirs.`;
           rejects.push(`attempt ${attempt}: ${correction.slice(0, 120)}`);
-          keepSoft(body, out);
           body = '';
           continue;
         }
@@ -518,7 +525,6 @@ Draft the core message.`;
       }
       const freq = addedFrequencyWords(draftFull, `${userOwnWords} ${campaign?.message_template ?? ''}`);
       if (freq.length > 0 && attempt < 2) {
-        keepSoft(body, out);
         correction = `YOUR PREVIOUS DRAFT ADDED frequency words the constituent never used: ${freq.map((f) => `"${f}"`).join(', ')}. Remove them. Say only how often they said it happens, or leave frequency out.`;
         rejects.push(`attempt ${attempt}: ${correction.slice(0, 120)}`);
         body = '';
@@ -558,7 +564,18 @@ Draft the core message.`;
           lettersRetried = true;
           correction = `YOUR PREVIOUS DRAFT said things nobody gave you. Remove ${problems.length === 1 ? 'this sentence' : 'these sentences'} and do not replace ${problems.length === 1 ? 'it' : 'them'} with other claims: ${problems.slice(0, 4).map((x) => `"${x.sentence}" (${x.why})`).join(' ')} Connecting sentences that explain what the constituent said, the talking points, or what the bill is about as the campaign states it are fine. Invented numbers, dates, quotes, relatives, jobs, events, claims about what the bill does beyond the campaign material, and claims about the official are not.`;
           rejects.push(`attempt ${attempt}: ${correction.slice(0, 120)}`);
-          keepSoft(body, out);
+          body = '';
+          continue;
+        }
+      }
+      // A figure of theirs the letter lost, compared by value ("9 years" is "nine years"): one retry asks for the fact. Nothing of theirs
+      // is ever pasted in by code; a figure still missing after the retry is logged and the letter is left as the model wrote it.
+      if (!figuresRetried && attempt < 2) {
+        const lost = missingSupporterFigures(`${String(out?.opening ?? '')} ${body}`, figureTurns);
+        if (lost.length > 0) {
+          figuresRetried = true;
+          correction = `YOUR PREVIOUS DRAFT LEFT OUT ${lost.length === 1 ? 'a fact' : 'facts'} the constituent gave, with ${lost.length === 1 ? 'its figure' : 'their figures'}: ${lost.slice(0, 3).map((x) => `"${x}"`).join(' ')} Put ${lost.length === 1 ? 'it' : 'them'} in the letter in the constituent's own terms, with the figure exactly as they gave it, and keep everything else.`;
+          rejects.push(`attempt ${attempt}: ${correction.slice(0, 120)}`);
           body = '';
           continue;
         }
@@ -591,38 +608,58 @@ Draft the core message.`;
       rejects.push(`attempt ${attempt}: ${correction.slice(0, 120)}`);
       body = '';
     }
-    if (!body && soft) {
-      // Integrity gates all passed on this one. It is a style miss, and the
-      // person is about to edit it anyway.
-      console.warn('[generate-core] shipping a draft that failed a style gate:', rejects);
-      body = (soft as { body: string; out: CoreOut }).body;
-      out = (soft as { body: string; out: CoreOut }).out;
+    let shippedAfterFailure = false;
+    if (!body && candidates.length > 0) {
+      // Every attempt failed a check. Ship the draft with the fewest hard failures (the first when tied), repaired below.
+      const best = candidates.reduce((a, c) => (c.hard < a.hard ? c : a));
+      console.warn('[generate-core] shipping the best draft after every attempt failed a check:', rejects);
+      body = best.body;
+      out = best.out;
+      shippedAfterFailure = true;
+      // Repair what is genuinely wrong in it; keep the rest. A repair that would leave nothing is not made.
+      const unnamedAct = (t: string) => [...t.matchAll(/\b((?:[A-Z][\w'-]*\s+){1,7}Act)\b/g)].some((m) => !statSource.toLowerCase().includes(m[1].toLowerCase()));
+      const repairedBody = dropSentences(
+        scrubUnsupportedIdentityClaims(stripUnsourcedStats(body, statSource), userOwnWords),
+        (x) => billNumbers(x).some((n) => !suppliedBills.has(n)) || unnamedAct(x),
+      );
+      if (repairedBody.trim().length >= 40) body = repairedBody;
     }
     if (!body) {
       console.warn('[generate-core] refused:', rejects.length ? rejects : ['empty or short body on every attempt']);
       return NextResponse.json({ error: 'Could not draft a message. Please try again' }, { status: 502 });
     }
-    if (rejects.length) console.info('[generate-core] retried:', rejects);
+    if (rejects.length && !shippedAfterFailure) console.info('[generate-core] retried:', rejects);
+    const bodyAsModelWrote = body;
     // Backstops after the retries, in order: sentences that say things nobody
     // gave, machine-writing shapes, figures the supporter gave that were lost,
     // and then the organization's points.
+    const beforeStrip = body;
     body = stripLetterProblems(body, letterCtx);
     body = stripCadence(body);
     // "I want Congress to cosponsor H.R. 3390": members cosponsor, bodies do not, and this body goes to both chambers.
     body = body.replace(/\b(?:I|we)\s+(?:want|ask|urge|hope)\s+(?:Congress|the Senate|the House|lawmakers|the Legislature|you|them)\s+to\s+co-?sponsor\s+([^.]+)\./gi, (_m, what: string) => `I support ${what.trim()}.`);
-    body = restoreSupporterFigures(body, supporterTurns.length ? supporterTurns : [inOwn].filter(Boolean));
     if (body.trim().length < 15) {
-      console.warn('[generate-core] refused: nothing left after the fidelity checks');
-      return NextResponse.json({ error: 'Could not draft a message. Please try again' }, { status: 502 });
+      // The checks must not leave a person without a letter: keep what the model wrote.
+      console.warn('[generate-core] the fidelity checks left nothing; keeping the draft as written');
+      body = beforeStrip;
     }
+    const stillLost = missingSupporterFigures(`${String(out?.opening ?? '')} ${body}`, figureTurns);
+    if (stillLost.length > 0) console.info('[generate-core] a figure the writer gave is not in the letter (left as is):', stillLost);
     // The guarantee behind "every point": whatever the model did, a point that
     // is still missing is added as a plain sentence in a last paragraph, which
     // sits before the closing ask.
     if (requireAllPoints) {
       const stillMissing = await missingPoints(body, points, judgePoint);
       if (stillMissing.length > 0) {
-        console.info('[generate-core] adding talking points the draft left out:', stillMissing);
-        body = appendMissingPoints(body, stillMissing);
+        // The letter is in English. A point in another language goes in as its English rendering, or not at all.
+        const toAppend: string[] = [];
+        for (const pt of stillMissing) {
+          const english = detectLanguage(pt) === 'es' ? await translateToEnglish(pt) : pt;
+          if (english) toAppend.push(english);
+          else console.warn('[generate-core] a talking point is missing and has no English rendering; not appended:', pt);
+        }
+        console.info('[generate-core] adding talking points the draft left out:', toAppend);
+        body = appendMissingPoints(body, toAppend);
       }
     }
     // Frame fields are best-effort: null (deterministic seeded pools
@@ -634,7 +671,7 @@ Draft the core message.`;
         : null;
     const rawOpening = deDash(String(out?.opening ?? '').trim());
     const opening =
-      rawOpening.length >= 20 && rawOpening.length <= 400 && !/^dear\b/i.test(rawOpening) && !/i am writing to you as your constituent because your vote/i.test(rawOpening) && detectUnsourcedStats(rawOpening, statSource).length === 0 && !openingRepeatsBody(rawOpening, body, campaign?.headline ?? '')
+      rawOpening.length >= 20 && rawOpening.length <= 400 && !/^dear\b/i.test(rawOpening) && detectUnsupportedIdentityClaims(rawOpening, userOwnWords).length === 0 && !/i am writing to you as your constituent because your vote/i.test(rawOpening) && detectUnsourcedStats(rawOpening, statSource).length === 0 && !openingRepeatsBody(rawOpening, body, campaign?.headline ?? '')
         ? rawOpening
         : null;
     // Who the writer is must be in the letter. A null opening is built from their own sentence when they gave one; a dropped standing is put back.
@@ -692,8 +729,20 @@ Draft the core message.`;
       console.info('[jurisdiction]', JSON.stringify({ text: routingText.slice(0, 160), hint: routingHint ? routingHintWeights : null, source: routingSource, ai: jurisdiction, reason: jurisdiction_reason }));
     }
     // Spanish reading copy of the core: for the participant's eyes, never sent.
-    const rawBodyEs = original ? deDash(String(out?.body_es ?? '').trim()) : '';
+    // The reading copy is of the letter that is sent. When code changed the English after the model translated it, the Spanish is
+    // made again from the final English; when that fails there is no reading copy rather than one that disagrees.
+    let rawBodyEs = original ? deDash(String(out?.body_es ?? '').trim()) : '';
+    if (original && body !== bodyAsModelWrote) {
+      rawBodyEs = (await translateToSpanish(body)) ?? '';
+      if (!rawBodyEs) console.warn('[generate-core] the Spanish reading copy could not be rebuilt after a change to the English letter; none is returned');
+    }
     const body_es = rawBodyEs.length >= 40 ? rawBodyEs : null;
+    // The deliberate refusal: an official's drafting number or long title that survived the repairs is never sent.
+    const finalText = [body, openingFinal, askFinal, subjectFinal].filter(Boolean).join(' ');
+    if (/\bBDR\b/.test(finalText) || (billTitleClean && sharesVerbatimRun(billTitleClean, finalText, 6))) {
+      console.warn('[generate-core] refused: an official title or drafting number is in the text after repair');
+      return NextResponse.json({ error: 'Could not draft a message. Please try again' }, { status: 502 });
+    }
     return NextResponse.json({ body, subject: subjectFinal, opening: openingFinal, ask: askFinal, jurisdiction, jurisdiction_reason, federal_chamber, jurisdiction_source: routingSource, body_es, original });
   } catch (err) {
     console.error('[generate-core] failed:', err);

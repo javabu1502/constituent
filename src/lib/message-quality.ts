@@ -1,3 +1,4 @@
+import { numbersIn as storyNumbersIn } from './story-numbers';
 import { splitSentences } from './talking-points';
 /**
  * Best-practice quality gate for constituent messages.
@@ -273,7 +274,8 @@ const IDENTITY_CLAIMS: { label: string; claim: RegExp; support: RegExp }[] = [
   {
     label: 'renter / homeowner',
     claim: /\bmy (?:landlord|lease|mortgage|property tax(?:es)?|hoa)\b|\bmy rent (?:went up|jumped|doubled|increase)\b|\bi(?:'m| am) a (?:renter|tenant|homeowner)\b|\bi (?:own|rent) (?:my|an?) (?:apartment|home|house|place)\b/i,
-    support: /(?:\bi\b|\bmy\b|\bour\b)[^.!?\n]{0,40}\b(?:rent\w*|lease|landlord|tenant|mortgage|homeowner|property tax\w*|evict\w*)|\b(?:mi|nuestra)[^.!?\n]{0,20}\b(?:renta|alquiler|casero|casa|apartamento)\b/i,
+    // "rent went up one forty monthly" is a renter speaking, with no "I" or "my" in it. When unsure, the claim stands.
+    support: /(?:\bi\b|\bmy\b|\bour\b)[^.!?\n]{0,40}\b(?:rent\w*|lease|landlord|tenant|mortgage|homeowner|property tax\w*|evict\w*)|\b(?:rent|landlord|lease|mortgage)\b[^.!?\n]{0,40}\b(?:went up|goes up|gone up|jumped|doubled|increas\w*|rais\w*|hike\w*|due|late)\b|\b(?:the|our)\s+(?:rent|landlord)\b|\b(?:mi|nuestra)[^.!?\n]{0,20}\b(?:renta|alquiler|casero|casa|apartamento)\b/i,
   },
   {
     label: 'student loan borrower',
@@ -384,7 +386,7 @@ export function dropSentences(text: string, bad: (sentence: string) => boolean):
 // been caught inventing (audit 2026-09-29, "1 hour 20 minutes" became "80
 // miles").
 const STAT_SHAPE =
-  /\$\s?\d[\d,]*(?:\.\d+)?\s*(?:trillion|billion|million|thousand)?|\d[\d,]*(?:\.\d+)?\s*%|\d[\d,]*(?:\.\d+)?\s*percent\b|\d[\d,]*(?:\.\d+)?\s*(?:trillion|billion|million)\b|\d[\d,]*(?:\.\d+)?\s*(?:miles?|hours?|minutes?|days?|weeks?|months?|years?)\b|\b\d{2,}(?:,\d{3})*\s+(?:(?!(?:and|or|of|in|on|at|to)\b)[a-z]+\s+){0,2}[a-z]{3,}s\b/gi;
+  /\$\s?\d[\d,]*(?:\.\d+)?\s*(?:trillion|billion|million|thousand)?|\d[\d,]*(?:\.\d+)?\s*%|\d[\d,]*(?:\.\d+)?\s*percent\b|\d[\d,]*(?:\.\d+)?\s*(?:trillion|billion|million)\b|\d[\d,]*(?:\.\d+)?\s*(?:miles?|hours?|minutes?|days?|weeks?|months?|years?)\b|(?<![\d,.])(?:\d{1,3}(?:,\d{3})+|\d{2,})(?:\.\d+)?\s+(?:(?!(?:and|or|of|in|on|at|to)\b)[a-z]+\s+){0,2}[a-z]{3,}s\b/gi;
 
 const WORD_NUMBERS: Record<string, number> = {
   one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
@@ -428,15 +430,58 @@ function numbersIn(text: string): Set<string> {
   return out;
 }
 
+// Spoken amounts a person types: "one forty" is 140, "two fifty" is 250 (and 2.5), "twenty nineteen" is 2019.
+const SP_ONES = 'one|two|three|four|five|six|seven|eight|nine';
+const SP_TEENS = 'ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen';
+const SP_TENS = 'twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety';
+const SP_VAL: Record<string, number> = {
+  one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14,
+  fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90,
+};
+const ONES_TENS_RE = new RegExp(`\\b(${SP_ONES})[\\s-]+(${SP_TENS})(?:[\\s-]+(${SP_ONES}))?\\b`, 'gi');
+const YEAR_RE = new RegExp(`\\btwenty[\\s-]+(?:(${SP_TEENS})|(${SP_TENS})(?:[\\s-]+(${SP_ONES}))?|(?:oh[\\s-]+)?(${SP_ONES}))\\b`, 'gi');
+const VAGUE_RE = /\b(?:couple|few|several)\s+(?:of\s+)?(hundred|thousand|million|k|grand)\b/gi;
+
+/**
+ * Every number a text licenses, by value: digits, spelled numbers, and the spoken forms people type ("one forty", "a hundred
+ * forty", "thirteen fifty", "ten k", "twenty nineteen"). Compared by value, so "9 years" and "nine years" are the same figure.
+ */
+export function licensedNumbers(text: string): Set<number> {
+  const out = new Set<number>();
+  const add = (v: number | string) => { const n = typeof v === 'number' ? v : parseFloat(v); if (Number.isFinite(n)) out.add(n); };
+  for (const n of numbersIn(text)) add(n);
+  for (const n of storyNumbersIn(text)) add(n.replace(/[,$]/g, ''));
+  const lower = (text || '').toLowerCase();
+  for (const m of lower.matchAll(ONES_TENS_RE)) {
+    const h = SP_VAL[m[1]] * 100 + SP_VAL[m[2]] + (m[3] ? SP_VAL[m[3]] : 0);
+    add(h);
+    if (!m[3]) add(SP_VAL[m[1]] + SP_VAL[m[2]] / 100);
+  }
+  for (const m of lower.matchAll(YEAR_RE)) add(2000 + SP_VAL[(m[1] || m[2] || m[4]) as string] + (m[3] ? SP_VAL[m[3]] : 0));
+  return out;
+}
+
+/** Magnitudes a person left vague ("a couple thousand"): any round number at that scale is theirs, not an invention. */
+function vagueScales(text: string): number[] {
+  return [...(text || '').matchAll(VAGUE_RE)].map((m) => ({ hundred: 100, thousand: 1000, million: 1e6, k: 1000, grand: 1000 } as Record<string, number>)[m[1].toLowerCase()]);
+}
+
 /** Returns the statistic-shaped claims in `draft` whose numbers do not appear
  * anywhere in `allowedSource` (the data we supplied plus the constituent's own
- * words). Any result means the model recalled or invented a figure. */
+ * words). Compared by value, with spoken forms; a figure that might be a spoken
+ * form is left alone. Any result means the model recalled or invented a figure. */
 export function detectUnsourcedStats(draft: string, allowedSource: string): string[] {
-  const allowed = numbersIn(allowedSource);
+  const allowed = licensedNumbers(allowedSource);
+  const scales = vagueScales(allowedSource);
   const out: string[] = [];
   for (const m of (draft || '').match(STAT_SHAPE) || []) {
-    const digits = m.replace(/[^\d.]/g, '');
-    if (digits.length === 0 || !allowed.has(digits)) out.push(m.trim());
+    const digits = m.replace(/[^\d.]/g, '').replace(/\.$/, '');
+    const v = parseFloat(digits);
+    if (!Number.isFinite(v)) { out.push(m.trim()); continue; }
+    const scaleWord = /\b(million|billion|trillion)\b/i.exec(m);
+    const scaled = scaleWord ? v * ({ million: 1e6, billion: 1e9, trillion: 1e12 } as Record<string, number>)[scaleWord[1].toLowerCase()] : v;
+    const vague = scales.some((s) => scaled >= s && scaled % s === 0 && scaled / s <= 20);
+    if (!allowed.has(v) && !allowed.has(scaled) && !vague) out.push(m.trim());
   }
   return out;
 }

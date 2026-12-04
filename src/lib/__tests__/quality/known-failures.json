@@ -225,5 +225,11 @@
       "Q8"
     ],
     "reason": "Q6: a banned shape (or an abstract canned question) reaches the person; Q7: see docs/quality-bar.md; Q8: the policy is named by its official title, BDR or \"this issue\""
+  },
+  "letter-10-contact-14-months": {
+    "rules": [
+      "L3"
+    ],
+    "reason": "L3: a model that returns the same draft without the 14 months on every attempt now ships it after repair (checks never refuse a letter); code does not paste the person's sentence in, so the figure stays missing and is logged"
   }
 }

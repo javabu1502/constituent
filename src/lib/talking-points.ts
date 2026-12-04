@@ -47,13 +47,19 @@ export function splitSentences(text: string): string[] {
   return out.filter(Boolean);
 }
 
+/**
+ * A list marker: a bullet, "1." or "2)", "a)" or "B)", or a lowercase "a.". An upper-case letter and a period is never a marker:
+ * "S. 1972 adds..." and "H. Res. 5 ..." start with the bill, not a list item.
+ */
+const LIST_MARKER = /^\s*(?:[-*•▪·]|\d+[.)]|[A-Za-z]\)|[a-z]\.(?!\s*\d))\s+/;
+
 /** Split a template into points: one per line, bullet, or numbered item; sentences as a fallback. */
 export function parseTalkingPoints(template: string | null | undefined): string[] {
   const text = (template || '').replace(/\r/g, '').trim();
   if (!text) return [];
   const lines = text
     .split(/\n+/)
-    .map((l) => l.replace(/^\s*(?:[-*•▪·]|\d+[.)]|[a-z][.)])\s+/i, '').trim())
+    .map((l) => l.replace(LIST_MARKER, '').trim())
     .filter((l) => contentChars(l) >= 3);
   if (lines.length >= 2) return lines;
   // One paragraph: fall back to sentences.
