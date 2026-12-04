@@ -18,6 +18,8 @@ import {
   CLOSING_EN,
   CLOSING_ES,
 } from './story-interview-prompt';
+import { askQuestionCount, askReplyWasNotAsk, tellerGaveAsk } from './story-ask';
+import { storyQuestionBudget } from './copy/storyteller';
 import { askAnswered, bannedQuestionShape, vagueFirstFollowup, nextConcreteQuestion, isRepeatQuestion, questionRetryDirective, earlierGuideQuestions, sameQuestion } from './story-guide-questions';
 
 type Msgs = ReadonlyArray<{ role: string; content: string }>;
@@ -36,6 +38,8 @@ const CLOSING_RE = /Turn this into my story|Convertir esto en mi historia/i;
 const ASK_EN = 'What do you want decision-makers to understand or do about this?';
 const ASK_ES = '¿Qué quiere que entiendan o hagan quienes toman decisiones sobre esto?';
 const NEED_MORE_EN = 'There is not enough here yet to draft from. Add a few more sentences in your own words whenever you are ready.';
+const ASK_AGAIN_EN = 'What would you want a legislator to do about this?';
+const ASK_AGAIN_ES = '¿Qué le gustaría que hiciera un legislador al respecto?';
 const ELSE_EN = 'Is there anything else about this that you would like to add, in your own words?';
 const ELSE_ES = '¿Hay algo más sobre esto que le gustaría agregar, con sus propias palabras?';
 const NEED_MORE_ES = 'Todavía no hay suficiente para redactar. Agregue unas cuantas frases más con sus propias palabras cuando quiera.';
@@ -85,7 +89,17 @@ export async function storyGuideReply(
   const words = tellerWordCount(messages);
   // The ask piece is closed once its question was asked and answered, whatever
   // the cheap model check says (it answers "understand", not only "do").
-  const hasAsk = askAnswered(messages) || (await tellerHasAsk(messages, complete));
+  // Decided in code first: a reply to the ask question that is a request, or a
+  // want volunteered anywhere. The model check only runs while the ask has not
+  // been asked at all, and never overrules a reply that was not an ask.
+  const askQs = askQuestionCount(messages);
+  const hasAsk = askAnswered(messages) || tellerGaveAsk(messages) || (askQs === 0 && (await tellerHasAsk(messages, complete)));
+  const spanishEarly = campaign.language === 'es' || /[¿¡áéíóúñ]/i.test(messages.filter((m) => m.role === 'user').map((m) => m.content).join(' '));
+  // The reply to the ask question was not an ask: ask once more, in other
+  // words, if the question budget allows. Then close with no ask.
+  if (askQs === 1 && askReplyWasNotAsk(messages) && userTurns <= storyQuestionBudget(messages)) {
+    return { reply: spanishEarly ? ASK_AGAIN_ES : ASK_AGAIN_EN, source: 'server', first: null, retries: 0 };
+  }
   const system: SystemPrompt = buildStoryInterviewBlocks(campaign, userTurns, words, messages, hasAsk);
   const ask = (sys: SystemPrompt, m: { role: 'user' | 'assistant'; content: string }[]) =>
     complete(systemText(sys), m, GUIDE_MAX_TOKENS, 'story-interview', typeof sys === 'string' ? undefined : sys);

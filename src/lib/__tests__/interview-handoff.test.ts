@@ -160,8 +160,18 @@ describe('closing too early', () => {
     return out;
   };
 
-  it('blocks the closing under 70 words with questions left', () => {
-    const msgs = convo([30, 25]);
+  // Plain words with no number, date or amount in them: nothing concrete yet.
+  const plainConvo = (userWords: number[]) => {
+    const out: { role: string; content: string }[] = [{ role: 'assistant', content: 'Greeting?' }];
+    userWords.forEach((n) => {
+      out.push({ role: 'user', content: new Array(n).fill('word').join(' ') });
+      out.push({ role: 'assistant', content: 'Q?' });
+    });
+    return out;
+  };
+
+  it('blocks the closing under 70 words with questions left when nothing concrete was given', () => {
+    const msgs = plainConvo([30, 25]);
     expect(storyGuideClosedTooEarly(CLOSING, msgs)).toBe(true);
     expect(storyGuideClosedTooEarly('What happened that day?', msgs)).toBe(false);
   });
@@ -185,9 +195,17 @@ describe('closing too early', () => {
   });
 
   it('the last resort (retries spent) accepts 40 words with the ask', () => {
-    expect(storyClosingAllowed(convo([25, 20]), true)).toBe(false);
-    expect(storyClosingAllowed(convo([25, 20]), true, true)).toBe(true);
-    expect(storyClosingAllowed(convo([25, 20]), false, true)).toBe(false);
+    expect(storyClosingAllowed(plainConvo([25, 20]), true)).toBe(false);
+    expect(storyClosingAllowed(plainConvo([25, 20]), true, true)).toBe(true);
+    expect(storyClosingAllowed(plainConvo([25, 20]), false, true)).toBe(false);
+  });
+
+  it('closes under 70 words once the ask is in hand and one concrete detail exists', () => {
+    // convo() puts a number in every message, so this has a concrete detail at 45 words.
+    expect(storyClosingAllowed(convo([25, 20]), true)).toBe(true);
+    expect(storyClosingAllowed(convo([25, 20]), false)).toBe(false);
+    // Still not under the 40-word compose floor.
+    expect(storyClosingAllowed(convo([15, 10]), true)).toBe(false);
   });
 
   it('allows the closing under 70 words once they have asked to just write it, after the ask was asked for', () => {

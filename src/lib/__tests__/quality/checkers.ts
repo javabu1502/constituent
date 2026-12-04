@@ -73,9 +73,39 @@ function stem(w: string): string {
 
 const NUM_WORDS: Record<string, number> = {
   one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12,
-  fourteen: 14, fifteen: 15, twenty: 20, thirty: 30, forty: 40, fifty: 50, hundred: 100,
+  thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19,
+  twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90, hundred: 100,
   dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10,
 };
+const SPOKEN_TENS = ['twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+const SPOKEN_ONES = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
+const SPOKEN_TEENS = ['ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
+
+/** Spoken English amounts as digits: "thirteen fifty" 1350, "nine hundred" 900, "ten k" 10000, "twenty one" 21. Returns the text with those phrases replaced. */
+function spokenAmounts(text: string, out: Set<string>): string {
+  let t = text.toLowerCase();
+  const one = SPOKEN_ONES.join('|');
+  const tens = SPOKEN_TENS.join('|');
+  const teens = SPOKEN_TEENS.join('|');
+  t = t.replace(new RegExp(`\\b(${teens}|${tens}|${one})\\s+(?:hundred)(?:\\s+(?:and\\s+)?(${tens})(?:[ -](${one}))?)?\\b`, 'g'), (_m, a: string, b?: string, c?: string) => {
+    const base = (NUM_WORDS[a] ?? 0) * 100;
+    out.add(String(base + (b ? NUM_WORDS[b] : 0) + (c ? NUM_WORDS[c] : 0)));
+    return ' ';
+  });
+  t = t.replace(new RegExp(`\\b(${teens}|${tens}|${one})\\s+(?:k|thousand|grand)\\b`, 'g'), (_m, a: string) => {
+    out.add(String((NUM_WORDS[a] ?? 0) * 1000));
+    return ' ';
+  });
+  t = t.replace(new RegExp(`\\b(${teens})[ -](${tens})(?:[ -](${one}))?\\b`, 'g'), (_m, a: string, b: string, c?: string) => {
+    out.add(String(NUM_WORDS[a] * 100 + NUM_WORDS[b] + (c ? NUM_WORDS[c] : 0)));
+    return ' ';
+  });
+  t = t.replace(new RegExp(`\\b(${tens})[ -](${one})\\b`, 'g'), (_m, a: string, b: string) => {
+    out.add(String(NUM_WORDS[a] + NUM_WORDS[b]));
+    return ' ';
+  });
+  return t;
+}
 
 /**
  * Numbers as normalised digit strings. "$10,000", "10k", "10,000 dollars" are
@@ -84,11 +114,12 @@ const NUM_WORDS: Record<string, number> = {
  */
 export function numbersIn(text: string): Set<string> {
   const out = new Set<string>();
-  const t = text.replace(/\$?(\d[\d,]*(?:\.\d+)?)\s?k\b/gi, (_m, d: string) => ` ${Math.round(parseFloat(d.replace(/,/g, '')) * 1000)} `);
-  for (const m of t.match(/\d[\d,]*(?:\.\d+)?/g) ?? []) {
+  const t0 = text.replace(/\$?(\d[\d,]*(?:\.\d+)?)\s?k\b/gi, (_m, d: string) => ` ${Math.round(parseFloat(d.replace(/,/g, '')) * 1000)} `);
+  for (const m of t0.match(/\d[\d,]*(?:\.\d+)?/g) ?? []) {
     const n = m.replace(/,/g, '').replace(/\.$/, '');
     if (n) out.add(n);
   }
+  const t = spokenAmounts(t0, out);
   const words = t.toLowerCase().match(/[a-záéíóú]+/g) ?? [];
   words.forEach((w, i) => {
     if (!(w in NUM_WORDS)) return;
@@ -519,17 +550,15 @@ export function checkCadence(text: string, rule = 'S7'): Violation[] {
  * S6 / L8 word-count ranges. Letter ranges are for the whole letter (opening,
  * body and ask).
  *
- * Story (S6, owner decision 2026-12-03): 1.3 to 2 times the teller's own
- * words, minimum 40, maximum 300. When the teller gave under 30 words no
- * minimum ratio applies (a short honest draft is right), only the 40-word
- * floor. The ceiling is 2 times their words, never under 40, never over 300.
+ * Story (S6, owner decision 2026-12-03, faithful wins over fuller): as long as
+ * the facts allow, 300 words at most. No minimum and no ratio: a teller who
+ * gave 40 words may get a 45-word draft. The only floor is that an empty or
+ * near-empty body (under 8 words) is not a draft.
  */
-export function checkWordRange(words: number, kind: 'story' | 'letter_plain' | 'letter_personal' | 'letter_points', own = 0): Violation[] {
+export function checkWordRange(words: number, kind: 'story' | 'letter_plain' | 'letter_personal' | 'letter_points', _own = 0): Violation[] {
   if (kind === 'story') {
-    const floor = own < 30 ? 40 : Math.max(40, Math.ceil(own * 1.3));
-    const ceiling = Math.min(300, Math.max(40, Math.round(own * 2)));
-    if (words < floor) return [v('S6', 'too_short', `${words} words, floor ${floor}`)];
-    if (words > ceiling) return [v('S6', 'too_long', `${words} words, ceiling ${ceiling}`)];
+    if (words < 8) return [v('S6', 'too_short', `${words} words, not a draft`)];
+    if (words > 300) return [v('S6', 'too_long', `${words} words, ceiling 300`)];
     return [];
   }
   const range = { letter_plain: [110, 160], letter_personal: [150, 220], letter_points: [150, 260] }[kind];
@@ -573,8 +602,8 @@ export function checkPoints(body: string, points: string[]): Violation[] {
 
 // ---------------------------------------------------------- added-material checks
 
-const FEELINGS = /\b(hopeless|tired|worried|afraid|scared|terrified|exhausted|angry|furious|frustrat\w+|anxious|anxiety|desperate|heartbroken|devastat\w+|stress\w*|overwhelm\w+|helpless|ashamed|sad|depress\w+|lonely|guilty|cry|cried|crying|sleepless|nowhere to turn|deserve\w*|burn(ed|t) through|heartbreaking|terrible|awful|nightmare)\b|\bI feel\b|\bfelt\b/i;
-const CLAIM_LINKS = /\b(as a result|which means|so we|too little time|too short|too late|during that time|that is why|that'?s why|therefore|because of this|left (me|us) with)\b/i;
+const FEELINGS = /\b(hopeless|tired|worried|afraid|scared|terrified|exhausted|angry|furious|frustrat\w+|anxious|anxiety|desperate|heartbroken|devastat\w+|stress\w*|overwhelm\w+|helpless|ashamed|sad|depress\w+|lonely|guilty|cry|cried|crying|sleepless|nowhere to turn|deserve\w*|burn(ed|t) through|heartbreaking|terrible|awful|nightmare|weight|burden|heavy|absorb)\b|\bI feel\b|\bfelt\b/i;
+const CLAIM_LINKS = /\b(to help cover|as a result|which means|so we|too little time|too short|too late|during that time|that is why|that'?s why|therefore|because of this|left (me|us) with)\b/i;
 
 /** S3: feeling lexicon and consequence markers not in their words. */
 export function addedFeelings(draft: string, own: string): string[] {
@@ -595,7 +624,12 @@ const STATUS = [
 
 /** S2: employment, household and frequency statements the person never made. */
 export function addedStatus(draft: string, own: string): string[] {
-  return STATUS.map((re) => draft.match(re)?.[0]).filter((m): m is string => !!m && !STATUS.some((re) => re.test(m) && re.test(own)));
+  const found = STATUS.map((re) => draft.match(re)?.[0]).filter((m): m is string => !!m && !STATUS.some((re) => re.test(m) && re.test(own)));
+  // An age stated in the present ("I am 67 years old") when they gave it only as something that happened at that age.
+  for (const m of draft.matchAll(/\bI(?:'m| am)\s+(\d{2,3})\b/g)) {
+    if (!new RegExp(`\\bI(?:'m| am)\\s+${m[1]}\\b|\\b${m[1]}\\s+years?\\s+old\\b`, 'i').test(own)) found.push(m[0]);
+  }
+  return found;
 }
 
 const PERSON_RE = /\b(son|daughter|husband|wife|brother|sister|grandson|granddaughter|boys?|girls?|mother|father|mom|dad|boyfriend|girlfriend|baby|toddler|niece|nephew|neighbou?r|hijos?|hijas?|esposo|esposa|hermano|hermana)s?\b/gi;
@@ -719,6 +753,7 @@ export function checkNotes(notes: string[] = [], declinedTopics: string[] = []):
   for (const n of notes) {
     const t = n.trim();
     if (!/\?\s*$/.test(t)) out.push(v('S9', 'notes', `note is not a question: ${t.slice(0, 50)}`));
+    else if ((t.match(/\?/g) ?? []).length > 1 || /\b(and|or) (what|how|why|who|which|when|where|is|are|do|does|did|can|would)\b/i.test(t)) out.push(v('S9', 'notes', `note is more than one question: ${t.slice(0, 50)}`));
     else if (/\bI\b/.test(t) || /\b(left out|omitted|rules?|stronger|more useful|did not (write|say))\b/i.test(t)) out.push(v('S9', 'notes', `note talks about the writer or the rules: ${t.slice(0, 50)}`));
     else if (declinedTopics.some((d) => d && norm(t).includes(norm(d)))) out.push(v('S9', 'notes', `note asks for a declined detail: ${t.slice(0, 50)}`));
   }
@@ -823,4 +858,40 @@ export function titleUsed(text: string, billTitle: string | null): string[] {
 /** Plain count of ALL-CAPS words (3+ letters) that are not bill numbers or the usual acronyms. */
 export function allCapsWords(text: string): string[] {
   return (text.match(/\b[A-Z]{4,}\b/g) ?? []).filter((w) => !['BDR', 'AB'].includes(w));
+}
+
+/** S8: did the teller give an ask? The reply to the question about what they want done is a request or a statement of what they want understood (a want, need or should marker, or a bare request), or one is volunteered. */
+export function askGiven(transcript: [string, string][]): boolean {
+  const REQ = /\b(want|wants|need|needs|should|must|understand|please|help|fund|pass|stop|cap|lower|raise|increase|reduce|expand|ban|require|let|quiero|necesit\w*|ayuden|financien)\b|^\W*(more|fewer|better|free|cheaper|affordable)\b/i;
+  const TO_WHO = /decision|lawmaker|legislator|official|toman decisiones|funcionarios/i;
+  const sentences = (t: string) => t.split(/(?<=[.!?])\s+|\n+/);
+  for (let i = 0; i < transcript.length; i++) {
+    const [role, text] = transcript[i];
+    if (role !== 't') continue;
+    const prev = transcript[i - 1];
+    const declined = /\b(rather not|prefer not|skip|pass|no thanks)\b/i.test(text) && text.split(/\s+/).length <= 8;
+    if (prev && prev[0] === 'g' && TO_WHO.test(prev[1]) && !declined) {
+      const rest = sentences(text).filter((x) => !/\b(just write|rather not)\b/i.test(x));
+      if (rest.some((x) => REQ.test(x))) return true;
+    }
+    if (sentences(text).some((x) => /\bI (want|would like|need)\b[^.!?]{0,60}\b(legislat\w+|lawmakers?|decision|officials?|them to)/i.test(x) || /^\W*(help|fund|stop|cap|lower|pass)\b/i.test(x))) return true;
+  }
+  return false;
+}
+
+/** S8: a sentence that says what the writer wants decision-makers (or lawmakers, legislators, officials) to understand or do. */
+export function hasAskSentence(body: string): boolean {
+  return /\bI (want|would like|hope|ask)\b[^.!?]{0,40}\b(decision-?makers?|lawmakers?|legislators?|officials?|leaders?)\b|\bquiero que (los |las )?(legisladores|funcionarios|quienes toman decisiones)/i.test(body);
+}
+
+/** S2: a hedge ("about", "around", "roughly", "approximately") in front of a number the teller did not hedge. */
+export function addedHedge(draft: string, own: string): string[] {
+  const out: string[] = [];
+  for (const m of draft.matchAll(/\b(about|around|roughly|approximately)\s+\$?([\d][\d,.]*)/gi)) {
+    const n = m[2].replace(/,/g, '');
+    const said = new RegExp(`\\b(about|around|roughly|approximately)\\s+\\$?${n.replace(/[.]/g, '\\.')}`, 'i');
+    const ownN = own.replace(/(\d[\d,]*(?:\.\d+)?)\s?k\b/gi, (_x, d: string) => String(Math.round(parseFloat(d.replace(/,/g, '')) * 1000))).replace(/,/g, '');
+    if (!said.test(ownN)) out.push(m[0]);
+  }
+  return out;
 }
