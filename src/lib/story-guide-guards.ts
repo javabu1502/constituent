@@ -14,6 +14,7 @@
  *   g  no sympathy or praise opener, no banned shape, no dash
  *   h  no closing line, no grading of the story
  *   i  the language of their latest message, usted in Spanish
+ *   j  not a yes or no question: an open what, how, how many, how long or who
  */
 import { deDash } from './claude';
 import { looksSpanish } from './interview-handoff';
@@ -22,7 +23,7 @@ import { classifyAnswer, declinedQuestions } from './copy/storyteller';
 
 export type Msgs = ReadonlyArray<{ role: string; content: string }>;
 export type Lang = 'en' | 'es';
-export type GuardId = 'a' | 'b' | 'c' | 'd' | 'e' | 'f' | 'g' | 'h' | 'i';
+export type GuardId = 'a' | 'b' | 'c' | 'd' | 'e' | 'f' | 'g' | 'h' | 'i' | 'j';
 
 export interface Violation {
   guard: GuardId;
@@ -107,7 +108,7 @@ export type Intent = 'ask' | 'how_long' | 'how_much' | 'how_many' | 'when' | 'wh
 export function intentOf(q: string): Intent {
   const t = q.toLowerCase();
   if (ASK_LINE_RE.test(t)) return 'ask';
-  if (/\bhow long ago\b|\bwhen (did|was|were|do|does|is)\b|\bwhat (month|year|date|day)\b|\bcu[aá]ndo\b|\bhace cu[aá]nto\b/.test(t)) return 'when';
+  if (/\bhow long ago\b|\bwhen (did|was|were|do|does|is)\b|\bwhat (month|year|date|day)\b|(?:^|¿)\s*cu[aá]ndo\b|\bhace cu[aá]nto\b/.test(t)) return 'when';
   if (/\bhow long\b|\bcu[aá]nto tiempo\b/.test(t)) return 'how_long';
   if (/\bhow much\b|\bwhat (did|does|do|would|will) [^?]{0,30}\bcost\b|\bcu[aá]nto (le )?(cost|pag|gast|gan)/.test(t)) return 'how_much';
   if (/\bhow many\b|\bcu[aá]ntos?\b|\bcu[aá]ntas?\b/.test(t)) return 'how_many';
@@ -219,7 +220,7 @@ type Slot = 'long' | 'ago' | 'much' | 'many' | 'who';
 
 function slotOf(q: string): Slot | null {
   const t = q.toLowerCase();
-  if (/\bhow long ago\b|\bwhen (did|was|were)\b|\bwhat (month|year|date)\b|\bcu[aá]ndo\b|\bhace cu[aá]nto\b/.test(t)) return 'ago';
+  if (/\bhow long ago\b|\bwhen (did|was|were)\b|\bwhat (month|year|date)\b|(?:^|¿)\s*cu[aá]ndo\b|\bhace cu[aá]nto\b/.test(t)) return 'ago';
   if (/\bhow long\b|\bcu[aá]nto tiempo\b/.test(t)) return 'long';
   if (/\bhow much\b|\bwhat (did|does|do|would|will) [^?]{0,30}\bcost\b|\bcu[aá]nto (le )?(cost|pag|gast)/.test(t)) return 'much';
   if (/\bhow many\b|\bcu[aá]ntos?\b|\bcu[aá]ntas?\b/.test(t)) return 'many';
@@ -289,11 +290,14 @@ const NEVER_ASK: [RegExp, string][] = [
   [/\bimmigra\w*|\bvisa\b|\bcitizen\w*|\bdocumented\b|\bgreen card\b|\blegal status\b|\bmigratori\w+|\bciudadan[ií]a\b/i, 'immigration status'],
   [/\b(child|kid|son|daughter|baby)'?s? (name|birthday|school|teacher|doctor|diagnosis)\b|\bwhat('s| is| was) (his|her|their) (name|birthday)\b|\b(el|la) nombre (de|del) (su )?(hij[oa]|ni[ñn][oa])\b/i, "a child's name or details"],
   [/\b(what|which|describe)\b[^?]{0,40}\bbehaviou?rs?\b|\b(his|her|their|the (?:foster )?(?:child|boy|girl|kid))'?s?\s+(behaviou?rs?|history|background|trauma|past|issues|problems|needs|condition|medical|school)\b|\bqu[eé] (tipo de )?comportamientos?\b/i, "a child's details"],
+  [/\bwhat (kind|type|sort) of [a-z ]{0,25}(care|treatment|appointments?|surgery|procedures?|conditions?|illness|medication|medicine|therapy)\b|\b(appointments?|treatment|surgery|procedures?|medications?) (were|was|are|is) (for|about)\b|\bwhat (condition|medication|medicine|treatment|procedure|surgery)\b|\bwhich (doctor|specialist|medication|medicine)\b|\bqu[eé] (tipo de )?(atenci[oó]n m[eé]dica|tratamiento|medicamento|cirug[ií]a|enfermedad)\b/i, 'health details'],
   [/\b(street )?address\b|\bwhat street\b|\bwhich street\b|\bwhere exactly do you live\b|\bdirecci[oó]n\b/i, 'an address'],
   [/\bcourt\b|\blawsuit\b|\battorney\b|\blawyer\b|\bcustody\b|\bcharged\b|\barrest\w*\b|\bcase number\b|\bjudge\b|\bpolice report\b|\bsue[dr]?\b|\btribunal\b|\babogad[oa]\b|\bdemanda\b/i, 'a legal case'],
   [/\bhow did (he|she|they|it|your \w+) (die|pass|get hurt|get injured|happen)\b|\bwhat exactly (happened|did (he|she|they) do)\b|\bc[oó]mo (muri[oó]|falleci[oó])\b/i, 'the details of a traumatic event'],
 ];
 
+const AFTER_HARDSHIP_TIME = /\b(since then|after that|since (he|she|they|it|that|this)\b|since (his|her|their)\b|since the (death|loss|fire|eviction)|desde entonces|despu[eé]s de eso|desde que)\b/i;
+const FAMILY_WORDS = /\b(family|families|husband|wife|spouse|partner|son|daughter|kids?|children|mother|father|mom|dad|brother|sister|parents|loved ones?|familia|esposo|esposa|hij[oa]s?|madre|padre|hermano|hermana)\b/i;
 const PROBE_AFTER_HARDSHIP = /\bwhat happened\b|\bhow did (it|that|this) (happen|start)\b|\bwhat was it like\b|\bqu[eé] pas[oó]\b|\bc[oó]mo (pas[oó]|ocurri[oó])\b/i;
 
 const LEADING = /^\s*so\b[^?]*\?|[,;]?\s*(is that (right|correct|so|accurate)|am i (right|understanding)|did i (get|hear) that right|isn'?t (it|that)|right\?|correct\?|verdad\?|¿?es correcto|¿?es as[ií])\s*\??\s*$|\bsounds like\b|\bit sounds as if\b|\bif i understand\b|\bso you('re| are| were| have| had| said)\b|\bentonces usted\b/i;
@@ -395,6 +399,27 @@ export function shapeReply(text: string, messages: Msgs): { text: string; droppe
 
 // ---------------------------------------------------------------- the hard guards
 
+/** A question that is answered yes or no: it opens with an auxiliary verb (also after a leading clause), or, in Spanish, has no question word. */
+export function isYesNo(q: string, lang: Lang): boolean {
+  const t = q.trim();
+  // Spanish: a question word has to open the question (after an optional preposition). "que" as a conjunction later on does not count.
+  if (lang === 'es') return !/^(?:(?:a|de|en|con|por|para|desde|hasta|sobre) )?(?:que|cual|cuales|cuanto|cuanta|cuantos|cuantas|como|quien|quienes|donde|cuando|adonde)\b/.test(norm(t.replace(/^¿/, '')));
+  const AUX = '(do|does|did|is|are|was|were|have|has|had|can|could|will|would|should|shall|may|might)';
+  return new RegExp(`^\\W*${AUX}\\b`, 'i').test(t) || new RegExp(`,\\s*${AUX}\\s+(you|they|she|he|it|there|your|that|this|the)\\b`, 'i').test(t);
+}
+
+/** A line that reads as a question but lacks its question mark is a question: add the mark (and the Spanish opening one). */
+export function addQuestionMark(text: string): string {
+  const t = text.trim();
+  if (!t || /[?？]/.test(t) || sentences(t).length !== 1) return t;
+  const head = norm(t).split(' ')[0] ?? '';
+  const wh = /^(what|how|who|whom|whose|when|where|why|which|is|are|do|does|did|can|could|would|will|have|has|was|were|should|que|cual|cuales|cuanto|cuanta|cuantos|cuantas|como|quien|quienes|donde|cuando|por|para)$/;
+  if (!wh.test(head)) return t;
+  const body = t.replace(/[.!\s]+$/, '');
+  const es = /^(que|cual|cuales|cuanto|cuanta|cuantos|cuantas|como|quien|quienes|donde|cuando|por|para)$/.test(head) || /[áéíóúñ]/i.test(t);
+  return es && !body.startsWith('¿') ? `¿${body}?` : `${body}?`;
+}
+
 export interface GuardCtx {
   messages: Msgs;
   lang: Lang;
@@ -459,6 +484,8 @@ export function checkReply(reply: string, ctx: GuardCtx): Violation[] {
     if (term) push('e', term, 'they just disclosed a hardship: do not mention it');
     else if (echoed.length) push('e', question, `they just disclosed a hardship: do not mention or ask about "${echoed.join(', ')}"`);
     else if (PROBE_AFTER_HARDSHIP.test(question)) push('e', question, 'they just disclosed a hardship: do not probe it');
+    else if (AFTER_HARDSHIP_TIME.test(question)) push('e', question.match(AFTER_HARDSHIP_TIME)?.[0] ?? question, 'they just disclosed a hardship: do not ask what happened since, ask about a different thing they said');
+    else if (FAMILY_WORDS.test(question)) push('e', question.match(FAMILY_WORDS)?.[0] ?? question, 'they just disclosed a hardship: do not ask about their family or the person lost, ask about a different thing they said');
   }
   for (const t of theirs) {
     const h = hardshipIn(t);
@@ -469,6 +496,9 @@ export function checkReply(reply: string, ctx: GuardCtx): Violation[] {
     }
   }
 
+  // j. not answerable with yes or no
+  if (isYesNo(question, ctx.lang)) push('j', question, 'a yes or no question: ask an open question that begins with what, how, how many, how long or who');
+
   // f. no leading confirmation, no either-or, nothing added
   const lead = text.match(LEADING);
   if (lead) push('f', lead[0].trim() || text, 'no leading confirmation: ask, do not restate and check');
@@ -478,8 +508,11 @@ export function checkReply(reply: string, ctx: GuardCtx): Violation[] {
   const added = [...numbersOf(question)].filter((n) => !said.has(n));
   if (added.length) push('f', question, `it adds a number they did not give (${added.join(', ')})`);
   else {
-    const rate = question.match(RATE_RE)?.[0];
-    if (rate && numbersOf(question).size > 0 && !theirText.toLowerCase().includes(rate.toLowerCase())) push('f', question, `it adds "${rate}", which they did not say`);
+    const rm = question.match(RATE_RE);
+    const rate = rm?.[0];
+    // Only a rate welded to an amount ("thirteen fifty an hour"), not a number elsewhere in the question.
+    const before = rm ? question.slice(0, rm.index).split(/\s+/).slice(-3).join(' ') : '';
+    if (rate && numbersOf(before).size > 0 && !theirText.toLowerCase().includes(rate.toLowerCase())) push('f', question, `it adds "${rate}", which they did not say`);
   }
 
   // g. no sympathy or praise, no banned shape, no dash
@@ -507,4 +540,30 @@ export function checkReply(reply: string, ctx: GuardCtx): Violation[] {
 export function correctionFor(violations: Violation[]): string {
   const lines = violations.map((x) => `- "${x.quote}": ${x.why}`);
   return `## CORRECTION\nYour last reply was rejected:\n${lines.join('\n')}\nWrite a different reply that avoids every one of these: one plain question, one sentence, about a different concrete thing from their last answer. Do not mention any of the quoted words.`;
+}
+
+/** The teller gave at least one repeatable specific: a number, a date or a length of time. */
+export function hasSpecific(messages: Msgs): boolean {
+  const text = messages.filter((m) => m.role === 'user').map((m) => m.content).join(' ');
+  return numbersIn(text).size > 0 || DATE_RE.test(text) || DUR_RE.test(text);
+}
+
+/**
+ * Enough of their own content to stop on: the draft floor in words, one
+ * repeatable specific, and either four substantive answers (not declines, not
+ * the reply to the ask) or 70 words in a single rich message. A judge's "enough"
+ * and a settled ask both need this before the guide closes.
+ */
+export function contentSufficient(messages: Msgs, words: number, floor: number): boolean {
+  if (words < floor || !hasSpecific(messages)) return false;
+  let substantive = 0;
+  messages.forEach((m, i) => {
+    if (m.role !== 'user') return;
+    const k = classifyAnswer(m.content);
+    if (k === 'decline' || k === 'write_it') return;
+    const prev = messages[i - 1];
+    if (prev && prev.role === 'assistant' && isAskLine(prev.content)) return;
+    substantive++;
+  });
+  return substantive >= 4 || words >= 70;
 }

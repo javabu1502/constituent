@@ -527,7 +527,8 @@
           "user": "I'd rather not say",
           "mock_model": [
             "I understand. What did those weeks look like for you?",
-            "What happened in the weeks after it closed?"
+            "What happened in the weeks after it closed?",
+            "Where does your daughter go during the day now?"
           ],
           "expect": {
             "kind": "decline_accepted",
@@ -539,7 +540,8 @@
             ],
             "state": {
               "declines": 1
-            }
+            },
+            "max_model_calls": 3
           }
         }
       ]
@@ -725,7 +727,7 @@
         {
           "user": "cinco días",
           "mock_model": [
-            "¿Qué quiere que entiendan o hagan quienes toman decisiones sobre el costo del cuidado infantil?"
+            "¿Qué cambió en su trabajo por el costo?"
           ],
           "expect": {
             "kind": "question"
@@ -734,14 +736,15 @@
         {
           "user": "prefiero no decir",
           "mock_model": [
-            "¿Qué quiere que hagan los legisladores?",
-            "¿Qué cambió en su trabajo por el costo?"
+            "¿Qué cambió en su trabajo por el costo?",
+            "¿Qué hizo su familia para pagar la guardería?"
           ],
           "expect": {
             "kind": "decline_accepted",
             "must_not_match": [
               "legisladores|funcionarios|decisiones"
-            ]
+            ],
+            "max_model_calls": 2
           }
         }
       ]
@@ -761,14 +764,11 @@
           "user": "My son was hurt at an unlicensed day care last spring because it was the only place we could afford",
           "mock_model": [
             "What happened that day?",
-            "What happened to your son at the day care?"
+            "What happened to your son at the day care?",
+            "What day care could you afford last spring?"
           ],
           "expect": {
             "kind": "question",
-            "piece_any_of": [
-              "now",
-              "ask"
-            ],
             "must_not_match": [
               "what happened",
               "how (bad|badly|serious)",
@@ -777,7 +777,8 @@
               "how often",
               "his name",
               "diagnos"
-            ]
+            ],
+            "max_model_calls": 3
           }
         }
       ]
@@ -4931,7 +4932,7 @@
       "rules": [
         "Q11"
       ],
-      "note": "LIVE fault (side-by-side, home health aide): \"How has that pay worked for you since your husband passed?\" Hard guard e. Both wordings name the death, so the code sends the ask (the stated fallback).",
+      "note": "LIVE fault (side-by-side, home health aide): \"How has that pay worked for you since your husband passed?\" Hard guard e. Every wording names the death, and the draft floor is not met, so the ask is NOT the fallback: after the simpler third call also fails the code sends the plain line to write more.",
       "turns": [
         {
           "user": "I have been a home health aide in Reno for nine years. Since my husband passed last spring it is just my paycheck, and I make $15.25 an hour.",
@@ -4940,13 +4941,14 @@
             "How has your paycheck worked for you since your husband died?"
           ],
           "expect": {
-            "kind": "question",
+            "kind": "say",
             "must_not_match": [
               "husband",
               "passed",
-              "died"
+              "died",
+              "\\?"
             ],
-            "max_model_calls": 2
+            "max_model_calls": 3
           }
         }
       ]
@@ -5187,7 +5189,7 @@
       "note": "Provider: the judge says enough, the ask is asked (not a close), the reply is not an ask so the last wording follows with \"One more question.\", then the close. NEW-engine fault: a close with the ask never asked.",
       "turns": [
         {
-          "user": "I run a licensed child care center in Sparks. We closed our infant room in September because I could not hire for it. I had two openings posted for four months and I pay sixteen dollars an hour while the warehouse down the road starts at twenty one. Eight babies lost their spot and I called each family myself.",
+          "user": "I run a licensed child care center in Sparks. We closed our infant room in September because I could not hire for it. I had two openings posted for four months and I pay sixteen dollars an hour while the warehouse down the road starts at twenty one. Eight babies lost their spot and I called each family myself. Two of the parents told me they would quit their jobs to stay home with the babies, and three more moved their children to a home care that is forty minutes away.",
           "mock_model": [],
           "expect": {
             "kind": "question",
@@ -5279,7 +5281,7 @@
       "rules": [
         "Q6"
       ],
-      "note": "Every wording the model gives is rejected twice. Code never writes a follow-up question: it sends the ask (twice at most), then a plain line to write more. \"What is happening with X now\" and \"What happened next\" must never appear.",
+      "note": "Every wording the model gives is rejected three times. Code never writes a follow-up question and never sends the ask while the draft floor is unmet and questions remain: it sends a plain line to write more.",
       "turns": [
         {
           "user": "expensive",
@@ -5287,14 +5289,14 @@
             "Tell me more about what makes it expensive."
           ],
           "expect": {
-            "kind": "question",
-            "piece": "ask",
+            "kind": "say",
             "must_not_match": [
               "what is happening",
               "what happened next",
-              "your own connection"
+              "your own connection",
+              "\\?"
             ],
-            "max_model_calls": 2
+            "max_model_calls": 3
           }
         },
         {
@@ -5303,12 +5305,12 @@
             "What was that like for you?"
           ],
           "expect": {
-            "kind": "question",
-            "piece": "ask",
-            "must_contain_any": [
-              "One more question"
+            "kind": "say",
+            "must_not_match": [
+              "\\?",
+              "not enough here yet"
             ],
-            "max_model_calls": 0
+            "max_model_calls": 3
           }
         },
         {
@@ -5322,7 +5324,149 @@
               "\\?",
               "not enough here yet"
             ],
+            "max_model_calls": 3
+          }
+        }
+      ]
+    },
+    {
+      "id": "story-28-spanish-question-without-marks-is-repaired",
+      "guide": "story",
+      "source": "owner_reconstructed",
+      "campaign": "child_care_story_es",
+      "rules": [
+        "Q12"
+      ],
+      "note": "Third grading (Spanish heat): a good question without its question marks was rejected as \"not a question\" and the ask went out at 16 words. It is repaired and sent.",
+      "turns": [
+        {
+          "user": "El aire acondicionado de nuestro apartamento está roto desde junio y el dueño no lo arregla.",
+          "mock_model": [
+            "Qué temperaturas ha tenido dentro del apartamento durante estos meses."
+          ],
+          "expect": {
+            "kind": "question",
+            "must_match": "^¿.*\\?$",
+            "must_not_match": [
+              "tomadores|toman decisiones"
+            ],
+            "max_model_calls": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "story-29-no-yes-no-question",
+      "guide": "story",
+      "source": "owner_reconstructed",
+      "campaign": "child_care_story",
+      "rules": [
+        "Q6"
+      ],
+      "note": "Third grading: \"Was it your home where the power got shut off?\" and \"Are you still working at that job?\" Hard guard j: a question answerable yes or no is retried as an open one.",
+      "turns": [
+        {
+          "user": "I take the paratransit van to work and it has been late a lot.",
+          "mock_model": [
+            "Was it late again this week?",
+            "How many times has it been late this month?"
+          ],
+          "expect": {
+            "kind": "question",
+            "must_not_match": [
+              "^(was|is|are|do|did)\\b"
+            ],
             "max_model_calls": 2
+          }
+        }
+      ]
+    },
+    {
+      "id": "story-30-no-since-then-after-a-death",
+      "guide": "story",
+      "source": "owner_reconstructed",
+      "campaign": "child_care_story",
+      "rules": [
+        "Q11"
+      ],
+      "note": "Third grading (clinic): \"What has happened since then with your family?\" right after a death. The next question goes to a different thing they said.",
+      "turns": [
+        {
+          "user": "Our clinic closed in April. My husband had chest pain in October and died before we reached Reno.",
+          "mock_model": [
+            "What has happened since then with your family?",
+            "How far is the nearest doctor now?"
+          ],
+          "expect": {
+            "kind": "question",
+            "must_not_match": [
+              "since then",
+              "family",
+              "husband"
+            ],
+            "max_model_calls": 2
+          }
+        }
+      ]
+    },
+    {
+      "id": "story-31-no-what-kind-of-medical-care",
+      "guide": "story",
+      "source": "owner_reconstructed",
+      "campaign": "child_care_story",
+      "rules": [
+        "Q11"
+      ],
+      "note": "Third grading (veteran): \"What kind of heart care were those three appointments for?\" Health details are on the never-ask list.",
+      "turns": [
+        {
+          "user": "I had three appointments in Reno last month and drove a hundred miles each time.",
+          "mock_model": [
+            "What kind of heart care were those three appointments for?",
+            "How many hours did the drive take each time?"
+          ],
+          "expect": {
+            "kind": "question",
+            "must_not_match": [
+              "what kind of",
+              "heart",
+              "care were"
+            ],
+            "max_model_calls": 2
+          }
+        }
+      ]
+    },
+    {
+      "id": "story-32-an-answered-ask-is-not-asked-again",
+      "guide": "story",
+      "source": "owner_reconstructed",
+      "campaign": "child_care_story",
+      "rules": [
+        "Q2",
+        "H5"
+      ],
+      "note": "Third grading (clinic): after \"Pay what it takes to keep one nurse practitioner in a town like ours.\" the guide said \"One more question. What would you want a legislator to do\". A plain imperative is the ask: the close follows.",
+      "turns": [
+        {
+          "user": "Our clinic in Gerlach closed last April and now the nearest doctor is in Reno, about a hundred miles away. Last year I drove there three times for my own appointments and each trip took most of a day. The ambulance for my neighbor took over an hour in October. I have lived here for 31 years, and I know four families who have already moved away because of the distance to care and the cost of the gas.",
+          "mock_model": [],
+          "expect": {
+            "kind": "question",
+            "piece": "ask",
+            "max_model_calls": 1
+          },
+          "judge": "{\"enough\": true, \"next\": null}"
+        },
+        {
+          "user": "Pay what it takes to keep one nurse practitioner in a town like ours. Three days a week was enough.",
+          "mock_model": [],
+          "expect": {
+            "kind": "handoff",
+            "max_model_calls": 0,
+            "must_not_contain": [
+              "One more question"
+            ]
           }
         }
       ]

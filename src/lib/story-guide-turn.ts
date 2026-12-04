@@ -17,7 +17,7 @@ import type { SystemBlock } from './system-blocks';
 import { classifyAnswer, isRatherNotSay, storyMinWords, storyTellerDeclined, tellerWordCount, type AnswerKind } from './copy/storyteller';
 import { isAskReply, volunteeredAsk } from './story-ask';
 import {
-  checkReply, cleanReply, correctionFor, earlierGuideQuestions, firstQuestionOnly, hardshipIn, isAskLine, langOf, shapeReply, statedFacts,
+  addQuestionMark, contentSufficient, checkReply, cleanReply, correctionFor, earlierGuideQuestions, firstQuestionOnly, hardshipIn, isAskLine, langOf, shapeReply, statedFacts,
   type Lang, type Violation, type GuardId,
 } from './story-guide-guards';
 import { buildGuideBlocks, GUIDE_MAX_TOKENS, JUDGE_MAX_TOKENS, JUDGE_SYSTEM, judgeInput, type GuideCampaign } from './story-guide-prompt';
@@ -59,6 +59,8 @@ export function topicFromHeadline(headline: string): string | null {
     .trim();
   return t.length >= 3 && t.length <= 60 ? t : null;
 }
+/** The last simpler instruction when two wordings failed a hard guard. */
+const SIMPLE_INSTRUCTION = '## CORRECTION\nTwo earlier replies were rejected. Write one easy, open question that begins with "what", "how", "who" or "how many", built on their last answer, about what happened next or where things stand now. One short sentence, no "or", nothing that can be answered yes or no.';
 const subject = (topic: string | null, lang: Lang) => (topic?.trim() ? topic.trim() : lang === 'es' ? 'esto' : 'this');
 export const askFirst = (topic: string | null, lang: Lang) =>
   lang === 'es' ? `¿Qué quiere que entiendan o hagan quienes toman decisiones sobre ${subject(topic, lang)}?` : `What do you want decision-makers to understand or do about ${subject(topic, lang)}?`;
@@ -87,7 +89,7 @@ export interface GuardHit {
   wording: string;
   why: string;
   /** 1 = the first reply, 2 = the retry. */
-  attempt: 1 | 2;
+  attempt: 1 | 2 | 3;
 }
 
 export interface StoryTurn {
@@ -197,6 +199,7 @@ export async function storyGuideTurn(input: StoryTurnInput): Promise<StoryTurn> 
   const heard = lang === 'es' ? HEARD_ES : HEARD_EN;
   const oneMore = lang === 'es' ? ONE_MORE_ES : ONE_MORE_EN;
   const ask1 = askFirst(topic, lang);
+  const sufficient = contentSufficient(messages, words, minWords);
 
   /** The ask when it is owed, else the close (or, below the draft floor, the plain line). Never a close with the ask unsettled. */
   const askOrClose = (reason: string, prefix = ''): StoryTurn => {
@@ -224,7 +227,7 @@ export async function storyGuideTurn(input: StoryTurnInput): Promise<StoryTurn> 
   // 5. Their reply to the ask was not an ask: one more wording, the last, so the close follows.
   if (info.second) return done(`${oneMore} ${askSecond(topic, lang)}`, 'ask', 'fixed');
   // The ask was answered (or declined) and there is enough to draft from: close. No second judgement.
-  if (info.lastIsAsk && (info.gave || info.declined || info.times >= 2) && words >= minWords) return done(closing, 'close', 'fixed', info.declined ? 'ask_declined' : info.gave ? 'ask_answered' : 'ask_asked_twice');
+  if (info.lastIsAsk && (info.gave || info.declined || info.times >= 2) && sufficient) return done(closing, 'close', 'fixed', info.declined ? 'ask_declined' : info.gave ? 'ask_answered' : 'ask_asked_twice');
 
   // 6. The ceiling. The ask takes the last slot when it is still owed.
   const qAsked = asked.length;
@@ -234,7 +237,7 @@ export async function storyGuideTurn(input: StoryTurnInput): Promise<StoryTurn> 
 
   // 7. One judgement: is there enough for a story a reader could use? Only once the draft floor is met.
   let hint: string | null = null;
-  if (judge && words >= minWords) {
+  if (judge && sufficient) {
     try {
       calls.judge++;
       judged = parseJudge(await judge(JUDGE_SYSTEM, judgeInput(campaign, messages, declinedQuestions(messages))));
@@ -243,6 +246,8 @@ export async function storyGuideTurn(input: StoryTurnInput): Promise<StoryTurn> 
     }
     if (judged?.enough) return askOrClose('judge');
     hint = judged?.next ?? null;
+  } else if (words >= minWords) {
+    hint = 'what happened as a result, or where things stand now';
   }
 
   // 8. The model words the next question; the hard guards check it.
@@ -260,13 +265,13 @@ export async function storyGuideTurn(input: StoryTurnInput): Promise<StoryTurn> 
   });
   const msgs = messages.map((m) => ({ role: m.role as 'user' | 'assistant', content: m.content }));
 
-  const judgeWording = (raw: string, attempt: 1 | 2): { text: string | null; why: Violation[] } => {
-    const shaped = shapeReply(cleanReply(raw), messages).text;
+  const judgeWording = (raw: string, attempt: 1 | 2 | 3): { text: string | null; why: Violation[] } => {
+    const shaped = addQuestionMark(shapeReply(cleanReply(raw), messages).text);
     const ctx = { messages, lang };
     const v = checkReply(shaped, ctx);
     if (!v.length) return { text: shaped, why: [] };
     // A second question tacked on: keep the first one, then judge it again.
-    if (attempt === 2 && v.some((x) => x.guard === 'a')) {
+    if (attempt >= 2 && v.some((x) => x.guard === 'a')) {
       const cut = firstQuestionOnly(shaped);
       if (cut !== shaped && !checkReply(cut, ctx).length) return { text: cut, why: [] };
     }
@@ -286,17 +291,29 @@ export async function storyGuideTurn(input: StoryTurnInput): Promise<StoryTurn> 
     const second = judgeWording(raw2, 2);
     text = second.text;
     source = 'retry';
-    if (text === null) for (const x of second.why) hits.push({ guard: x.guard, wording: x.quote, why: x.why, attempt: 2 });
+    if (text === null) {
+      for (const x of second.why) hits.push({ guard: x.guard, wording: x.quote, why: x.why, attempt: 2 });
+      // Both wordings failed. While their content is thin and questions remain, one more call with a simpler
+      // instruction (an easy open question about what happened next or where things stand), before moving on.
+      if (!sufficient) {
+        calls.wording++;
+        const simple = [...blocks, { text: SIMPLE_INSTRUCTION }];
+        const raw3 = await complete(simple, msgs, GUIDE_MAX_TOKENS, 'story-interview');
+        const third = judgeWording(raw3, 3);
+        text = third.text;
+        if (text === null) for (const x of third.why) hits.push({ guard: x.guard, wording: x.quote, why: x.why, attempt: 3 });
+      }
+    }
   }
 
-  // The retry failed a hard guard too: the ask if it is owed, else the close. Below the draft floor with questions
-  // left, a plain invitation to write more (never "not enough yet" and never a code-written question).
+  // Every wording failed a hard guard. The ask is never the fallback while the draft floor is unmet and questions
+  // remain; then a plain invitation to write more (never "not enough yet", never a code-written question).
   if (text === null) {
-    if (info.pending) {
+    if (info.pending && words >= minWords) {
       fallback = 'ask';
       return done(ask1, 'ask', 'fixed');
     }
-    if (words >= minWords) {
+    if (!info.pending && words >= minWords) {
       fallback = 'close';
       return done(closing, 'close', 'fixed', 'guard_fallback');
     }

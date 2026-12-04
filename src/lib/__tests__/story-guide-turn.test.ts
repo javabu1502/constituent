@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { storyGuideTurn, topicFromHeadline, askFirst, askSecond, askInfo, questionCeiling, CLOSING_EN, CLOSING_ES, NEED_MORE_EN, type Complete, type StoryTurn } from '../story-guide-turn';
-import { checkReply, shapeReply, statedFactAsked, sameQuestion, validAck } from '../story-guide-guards';
+import { tellerGaveAsk, tellerAskText } from '../story-ask';
+import { titleProblems } from '../story-faithful';
+import { addQuestionMark, isYesNo, checkReply, shapeReply, statedFactAsked, sameQuestion, validAck } from '../story-guide-guards';
 import { storyCanDraft, tellerWordCount } from '../copy/storyteller';
 
 const campaign = {
@@ -26,7 +28,7 @@ const turn = (messages: { role: string; content: string }[], lines: string[], ju
   return storyGuideTurn({ campaign, topic: TOPIC, messages, complete: s.complete, judge }).then((r) => ({ r, calls: s.calls() }));
 };
 
-const words = (n: number) => Array.from({ length: n }, (_, i) => `w${i}`).join(' ');
+const words = (n: number) => 'In 2024 ' + Array.from({ length: n }, (_, i) => `w${i}`).join(' ');
 
 describe('the hard guards, on the quoted faults', () => {
   const ctx = (messages: { role: string; content: string }[], lang: 'en' | 'es' = 'en') => ({ messages, lang });
@@ -163,7 +165,7 @@ describe('what the code decides', () => {
   });
 
   it('a reply to the ask that is not an ask gets one second wording with "One more question.", then the close', async () => {
-    const base = [GREETING, t(words(50)), g(askFirst(TOPIC, 'en')), t('The room is still empty.')];
+    const base = [GREETING, t(words(75)), g(askFirst(TOPIC, 'en')), t('The room is still empty.')];
     const a = await turn(base, []);
     expect(a.r.reply).toBe(`One more question. ${askSecond(TOPIC, 'en')}`);
     const b = await turn([...base, g(a.r.reply), t('Just how things stand.')], []);
@@ -172,7 +174,7 @@ describe('what the code decides', () => {
   });
 
   it('the judge says enough: the ask first, never a close with the ask unsettled', async () => {
-    const msgs = [GREETING, t(words(60))];
+    const msgs = [GREETING, t(words(75))];
     const { r, calls } = await turn(msgs, [], ENOUGH);
     expect(r.kind).toBe('ask');
     expect(calls).toBe(0);
@@ -180,13 +182,13 @@ describe('what the code decides', () => {
   });
 
   it('a volunteered ask is not asked again', async () => {
-    const msgs = [GREETING, t(words(45) + ' I want legislators to fund more child care slots.')];
+    const msgs = [GREETING, t(words(75) + ' I want legislators to fund more child care slots.')];
     const { r } = await turn(msgs, [], ENOUGH);
     expect(r.reply).toBe(CLOSING_EN);
   });
 
   it('a failed or malformed judge means "continue"', async () => {
-    const msgs = [GREETING, t(words(60))];
+    const msgs = [GREETING, t(words(75))];
     for (const judge of [async () => { throw new Error('timeout'); }, async () => 'not json', async () => '{"enough":']) {
       const { r } = await turn(msgs, ['What did you do about the cribs?'], judge as never);
       expect(r.kind).toBe('question');
@@ -238,7 +240,7 @@ describe('what the code decides', () => {
 
   it('Spanish: usted, the Spanish ask, the Spanish close', async () => {
     const es = { ...campaign, language: 'es' as const };
-    const base = [GREETING, t('La guardería de mi hija cerró en marzo y solo avisaron con una semana. ' + words(40))];
+    const base = [GREETING, t('La guardería de mi hija cerró en marzo y solo avisaron con una semana. ' + words(75))];
     const s = script([]);
     const a = await storyGuideTurn({ campaign: es, topic: 'el cuidado infantil', messages: base, complete: s.complete, judge: ENOUGH });
     expect(a.reply).toBe(askFirst('el cuidado infantil', 'es'));
@@ -254,19 +256,35 @@ describe('what the code decides', () => {
     expect(other.r.reply).toBe('What did you do for care after it closed?');
   });
 
-  it('a wording the guards reject is retried once with the failing words quoted, then replaced by the fixed ask', async () => {
+  it('a wording the guards reject is retried once with the failing words quoted, then replaced by the fixed ask (enough content)', async () => {
     const seen: string[] = [];
     const complete: Complete = async (blocks) => {
       seen.push(blocks.map((b) => b.text).join('\n'));
       return 'What was that like for you?';
     };
-    const r = await storyGuideTurn({ campaign, topic: TOPIC, messages: [GREETING, t('Our day care closed last spring.')], complete, judge: NOT });
+    const r = await storyGuideTurn({ campaign, topic: TOPIC, messages: [GREETING, t(words(75)), g('Q one?'), t('It was bad.'), g('Q two?'), t('Still is.')], complete, judge: NOT });
     expect(seen).toHaveLength(2);
     expect(seen[1]).toContain('## CORRECTION');
     expect(seen[1]).toContain('what was that like');
     expect(r.reply).toBe(askFirst(TOPIC, 'en'));
     expect(r.fallback).toBe('ask');
     expect(r.hits.map((h) => h.guard)).toContain('g');
+  });
+
+  it('thin content: a third, simpler call before moving on, and the ask is never the fallback below the draft floor', async () => {
+    const seen: string[] = [];
+    const complete: Complete = async (blocks) => {
+      seen.push(blocks.map((b) => b.text).join('\n'));
+      return seen.length < 3 ? 'What was that like for you?' : 'What happened after the day care closed?';
+    };
+    const ok = await storyGuideTurn({ campaign, topic: TOPIC, messages: [GREETING, t('Our day care closed last spring.')], complete, judge: NOT });
+    expect(seen).toHaveLength(3);
+    expect(seen[2]).toContain('easy, open question');
+    expect(ok.reply).toBe('What happened after the day care closed?');
+    const bad = await storyGuideTurn({ campaign, topic: TOPIC, messages: [GREETING, t('Our day care closed last spring.')], complete: async () => 'What was that like for you?', judge: NOT });
+    expect(bad.reply).not.toBe(askFirst(TOPIC, 'en'));
+    expect(bad.kind).toBe('say');
+    expect(bad.reply).not.toMatch(/\?/);
   });
 });
 
@@ -318,5 +336,100 @@ describe('the topic phrase', () => {
     expect(topicFromHeadline('Share your child care story')).toBe('child care');
     expect(topicFromHeadline('Comparta su historia sobre el cuidado infantil')).toBe('el cuidado infantil');
     expect(topicFromHeadline('Stories')).toBeNull();
+  });
+});
+
+describe('coordinator fixes after the third grading', () => {
+  const ctx = (messages: { role: string; content: string }[], lang: 'en' | 'es' = 'en') => ({ messages, lang });
+
+  it('1: a question without its marks is repaired, not rejected', () => {
+    expect(addQuestionMark('Qué temperaturas ha tenido dentro del apartamento durante estos meses.')).toBe('¿Qué temperaturas ha tenido dentro del apartamento durante estos meses?');
+    expect(addQuestionMark('Cuántas personas viven en el apartamento con usted.')).toBe('¿Cuántas personas viven en el apartamento con usted?');
+    expect(addQuestionMark('How many people live there.')).toBe('How many people live there?');
+    expect(addQuestionMark('El aire está roto.')).toBe('El aire está roto.');
+  });
+
+  it('1: the Spanish question reaches the person, not the ask at 16 words', async () => {
+    const es = { ...campaign, language: 'es' as const };
+    const msgs = [GREETING, t('El aire acondicionado de nuestro apartamento está roto desde junio y el dueño no lo arregla.')];
+    const r = await storyGuideTurn({ campaign: es, topic: 'el calor', messages: msgs, complete: async () => 'Qué temperaturas ha tenido dentro del apartamento durante estos meses.', judge: NOT });
+    expect(r.reply).toBe('¿Qué temperaturas ha tenido dentro del apartamento durante estos meses?');
+    expect(r.source).toBe('model');
+  });
+
+  it('1: the ask is never the fallback below the draft floor while questions remain', async () => {
+    const calls: string[] = [];
+    const r = await storyGuideTurn({ campaign, topic: TOPIC, messages: [GREETING, t('Our clinic closed last April.')], complete: async (b) => { calls.push(b[b.length - 1].text); return 'Is it far?'; }, judge: NOT });
+    expect(calls).toHaveLength(3);
+    expect(r.kind).toBe('say');
+    expect(r.reply).not.toBe(askFirst(TOPIC, 'en'));
+  });
+
+  const ASK_REPLIES = [
+    'Pay what it takes to keep one nurse practitioner in a town like ours. Three days a week was enough.',
+    'Speed up the permits for people rebuilding the same house on the same lot.',
+    'Keep the clinic open.',
+    'Hire more drivers.',
+    'More slots so nobody waits.',
+    'Que la ley obligue a los dueños a arreglar el aire en pocos días.',
+  ];
+  it('2: a plain imperative reply to the ask is the ask, for the guide and for the draft', async () => {
+    for (const reply of ASK_REPLIES) {
+      const msgs = [GREETING, t(words(75)), g(askFirst(TOPIC, 'en')), t(reply)];
+      expect(askInfo(msgs).gave, reply).toBe(true);
+      expect(tellerGaveAsk(msgs), reply).toBe(true);
+      expect(tellerAskText(msgs), reply).toBe(reply);
+      const { r } = await turn(msgs, []);
+      expect(r.reply, reply).not.toMatch(/One more question/);
+    }
+  });
+  it('2: "I don\'t know" and a description are not the ask', () => {
+    for (const reply of ['idk', 'idk really, thats not my area', 'The room is still empty with its cribs.']) {
+      expect(askInfo([GREETING, t(words(75)), g(askFirst(TOPIC, 'en')), t(reply)]).gave, reply).toBe(false);
+    }
+  });
+
+  it('3: after a death, no "since then", no family, no person lost', () => {
+    const m = [GREETING, t('Our clinic in Gerlach closed. My husband had chest pain in October. He died before we reached Reno.')];
+    for (const q of ['What has happened since then with your family?', 'How is your family doing after that?', 'What was your husband like?']) {
+      expect(checkReply(q, ctx(m)).map((v) => v.guard), q).toContain('e');
+    }
+    expect(checkReply('Are you still living in Gerlach?', ctx(m)).map((v) => v.guard)).not.toContain('e');
+    expect(checkReply('How far is the nearest doctor now?', ctx(m)).map((v) => v.guard)).not.toContain('e');
+  });
+
+  it('4: yes/no questions are rejected, in English and Spanish', () => {
+    for (const q of ['Was it your home where the power got shut off?', 'Are you still working at that job?', 'When the van came late, did you tell your manager?']) {
+      expect(isYesNo(q, 'en'), q).toBe(true);
+    }
+    for (const q of ['What happened at work?', 'How many times was it late?', 'Who watched the kids?']) expect(isYesNo(q, 'en'), q).toBe(false);
+    expect(isYesNo('¿Todavía vive en el apartamento?', 'es')).toBe(true);
+    expect(isYesNo('¿Cuántas personas viven allí?', 'es')).toBe(false);
+    expect(isYesNo('¿Ha llamado al dueño para pedirle que lo arregle?', 'es')).toBe(true);
+    expect(checkReply('Are you still working at that job?', ctx([GREETING, t('I take the van to work.')])).map((v) => v.guard)).toContain('j');
+  });
+
+  it('5: a decline or a thin teller does not end the interview; idk to the ask still gets story questions', async () => {
+    const thin = [GREETING, t('Our house burned in the Davis Fire in September 2024. We are still living in a trailer on the lot.'), g('How long have you been in the trailer?'), t("We've been in that 28 foot trailer for 14 months now and it has been tough on all of us."), g('What has changed for your son?'), t("I'd rather not say.")];
+    const { r } = await turn(thin, ['What is your situation now with the rebuild?'], ENOUGH);
+    expect(r.kind).toBe('question');
+    expect(r.reply).toBe('What is your situation now with the rebuild?');
+    // the judge's "enough" is not accepted before the content is sufficient
+    const idk = [GREETING, t('I use a wheelchair and take the paratransit van to work. It has been late a lot.'), g('How many times has it been late?'), t('three times in october it came more than an hour late'), g('Are you still working?'), t('yeah but one more time and i lose the job'), g(askFirst(TOPIC, 'en')), t('idk'), g(`One more question. ${askSecond(TOPIC, 'en')}`), t('idk really')];
+    const b = await turn(idk, ['What happened at work when it came late?'], ENOUGH);
+    expect(b.r.kind).toBe('question');
+  });
+
+  it('6: no "what kind of care" question', () => {
+    const m = [GREETING, t('I had three appointments in Reno last month and drove a hundred miles each time.')];
+    for (const q of ['What kind of heart care were those three appointments for?', 'What condition were the appointments for?', 'Which doctor did you see?']) {
+      expect(checkReply(q, ctx(m)).map((v) => v.guard), q).toContain('e');
+    }
+  });
+
+  it('7: a title that adds an event they did not state is a problem', () => {
+    const said = ['Our house burned in the Davis Fire in September 2024. We are still living in a trailer on the lot.', 'Seven months of waiting was seven months of rent on a trailer.', 'Speed up the permits for people rebuilding.'];
+    expect(titleProblems('Still in a Trailer Seven Months After Permits Were Filed', said).length).toBeGreaterThan(0);
+    expect(titleProblems('Seven Months of Waiting Was Seven Months of Rent on a Trailer', said)).toEqual([]);
   });
 });

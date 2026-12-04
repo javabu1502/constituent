@@ -199,11 +199,24 @@ export function addedPresentAge(draft: string, tellerText: string): string[] {
 /** Title problems: a number or duration bound to words the teller did not
  *  bind it to ("Infant room closed four months" when the jobs were posted
  *  four months), and an evaluation word they never used. */
+
 export function titleProblems(title: string, tellerMsgs: string[], topic: ReadonlySet<string> = new Set()): string[] {
   const out: string[] = [];
   const tellerText = tellerMsgs.join('\n');
   const ev = addedEvaluation(title, tellerText);
   if (ev.length) out.push(`"${ev[0]}" is not something they said`);
+  // The title goes through the same supported-facts check as the draft: an event or a link it adds ("after permits were filed",
+  // "because of") is a claim they did not make. A new plain noun or a paraphrase is allowed.
+  const theirStems = new Set(contentStems(tellerText));
+  const tws = (title || '').split(/\s+/).filter(Boolean);
+  tws.forEach((w, i) => {
+    const bare = w.replace(/[^\p{L}'’-]/gu, '');
+    const st = contentStems(bare, topic)[0];
+    if (!st || theirStems.has(st)) return;
+    const afterLink = tws.slice(Math.max(0, i - 4), i).some((x) => /^(after|before|since|because|once|until|when|despite|tras|porque|desde|despu[eé]s)$/i.test(x.replace(/[^\p{L}]/gu, '')));
+    const eventVerb = /^[a-z]{4,}ed$/i.test(bare);
+    if (afterLink || eventVerb) out.push(`the title says "${bare}", which they did not say`);
+  });
   const tw = (title || '').split(/\s+/).filter(Boolean);
   const theirNums = numbersIn(tellerText);
   tw.forEach((tok, i) => {
