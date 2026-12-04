@@ -45,6 +45,7 @@ export function TargetPicker({
   officials,
   party,
   billState,
+  level,
   onModeChange,
   onOfficialsChange,
   onPartyChange,
@@ -53,12 +54,14 @@ export function TargetPicker({
   officials: TargetOfficial[];
   party: TargetParty;
   billState?: string;
+  /** An action about its own bill writes only to that bill's legislature. */
+  level?: 'federal' | 'state';
   onModeChange: (m: TargetMode) => void;
   onOfficialsChange: (o: TargetOfficial[]) => void;
   onPartyChange: (p: TargetParty) => void;
 }) {
   // Browsable roster: people pick from checkboxes, they don't recall names.
-  const [scope, setScope] = useState<'us-senate' | 'us-house' | 'state'>(billState ? 'state' : 'us-senate');
+  const [scope, setScope] = useState<'us-senate' | 'us-house' | 'state'>(level === 'state' || (!level && billState) ? 'state' : 'us-senate');
   const [rosterState, setRosterState] = useState(billState || '');
   const [stateFilter, setStateFilter] = useState('');
   const [nameFilter, setNameFilter] = useState('');
@@ -177,9 +180,9 @@ export function TargetPicker({
               className={inputClass}
               aria-label="Which body"
             >
-              <option value="us-senate">U.S. Senate</option>
-              <option value="us-house">U.S. House</option>
-              <option value="state">A state legislature</option>
+              {level !== 'state' && <option value="us-senate">U.S. Senate</option>}
+              {level !== 'state' && <option value="us-house">U.S. House</option>}
+              {level !== 'federal' && <option value="state">A state legislature</option>}
             </select>
             {scope === 'state' ? (
               <select value={rosterState} onChange={(e) => setRosterState(e.target.value)} className={inputClass} aria-label="State">
@@ -293,8 +296,8 @@ export function TargetPicker({
               <option value="senate">Senate only</option>
             </select>
             <select value={party.level} onChange={(e) => onPartyChange({ ...party, level: e.target.value as TargetParty['level'] })} className={inputClass} aria-label="Level">
-              <option value="federal">Federal</option>
-              <option value="state">State</option>
+              {level !== 'state' && <option value="federal">Federal</option>}
+              {level !== 'federal' && <option value="state">State</option>}
             </select>
             <select value={party.state || ''} onChange={(e) => onPartyChange({ ...party, state: e.target.value || undefined })} className={inputClass} aria-label="Limit to one state">
               <option value="">Any state</option>

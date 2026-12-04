@@ -10,6 +10,7 @@
 import { createHash } from 'crypto';
 import { unstable_cache } from 'next/cache';
 import { callClaude, extractJSON } from './claude';
+import { actionBill } from './action-bill';
 
 /** The cheapest model this codebase already uses for small tasks. */
 export const CAMPAIGN_TOPIC_MODEL = 'claude-haiku-4-5-20251001';
@@ -27,6 +28,10 @@ export interface CampaignTopicInput {
   issue_subtopic?: string | null;
   ask?: string | null;
   language?: 'en' | 'es' | null;
+  /** Not in the prompt. They tell an action about its own bill from one that takes its campaign's. */
+  bill_ref?: string | null;
+  bill_level?: string | null;
+  bill_state?: string | null;
   /** A step (sub-campaign) names its own subject; the parent adds context. */
   parentHeadline?: string | null;
 }
@@ -148,7 +153,7 @@ export type ParentTopicInput = Omit<CampaignTopicInput, 'parentHeadline'>;
 /**
  * An action's own phrase, else its parent campaign's. An action often says
  * only "write to the committee", while the campaign above it names the
- * policy. `get` is injectable for tests.
+ * policy. An action about a bill of its own has no such fallback. `get` is injectable for tests.
  */
 export async function getCampaignTopicWithParent(
   c: CampaignTopicInput,
@@ -157,5 +162,8 @@ export async function getCampaignTopicWithParent(
 ): Promise<string | null> {
   const own = await get(c);
   if (own || !parent) return own;
+  // The campaign's phrase names the campaign's bill. An action about a
+  // different bill must not borrow it.
+  if (actionBill(c, parent).own) return own;
   return get({ ...parent, parentHeadline: null });
 }
