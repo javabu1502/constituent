@@ -2,6 +2,7 @@ import { createAdminClient } from '@/lib/supabase';
 import Link from 'next/link';
 import { stageOrder, type StageGoal } from '@/lib/stages';
 import { campaignPageCopy, type CampaignPageCopy } from '@/lib/copy/campaign-page';
+import { actionBill, sameBill, type BillFields } from '@/lib/action-bill';
 
 /**
  * "Where the bill stands" — the parent campaign's public journey tracker.
@@ -24,6 +25,13 @@ interface JourneyProps {
   };
   /** The campaign's language; Spanish campaigns get the tracker in Spanish. */
   language?: string | null;
+  /**
+   * An action about a bill of its own shows that bill's journey: the id of the
+   * campaign that holds it, whose actions on the same bill are its steps.
+   * Without it, `campaign` is the campaign and its steps are the actions that
+   * take the campaign's own bill.
+   */
+  holderId?: string;
 }
 
 type StageRow = {
@@ -33,7 +41,7 @@ type StageRow = {
   stage_goal: string | null;
   status: string | null;
   created_at: string;
-};
+} & BillFields;
 
 // Plain-language step names + a "right now" sentence per stage, written for
 // someone who has never followed a bill before.
@@ -59,18 +67,22 @@ function happeningNow(goal: StageGoal, c: CampaignPageCopy): string {
   }
 }
 
-export async function BillJourney({ campaign, language }: JourneyProps) {
+export async function BillJourney({ campaign, language, holderId }: JourneyProps) {
   const c = campaignPageCopy(language);
   const admin = createAdminClient();
   const { data } = await admin
     .from('campaigns')
-    .select('id, slug, headline, stage_goal, status, created_at')
-    .eq('parent_campaign_id', campaign.id)
+    .select('id, slug, headline, stage_goal, status, created_at, bill_level, bill_state, bill_ref')
+    .eq('parent_campaign_id', holderId ?? campaign.id)
     // Letter steps only: a story collection is not a step on the bill.
     .eq('campaign_type', 'advocacy')
     .eq('approval_status', 'approved')
     .order('created_at', { ascending: true });
-  const stages = ((data ?? []) as StageRow[]).sort(
+  // The steps of THIS bill. A campaign's journey leaves out the actions about
+  // other bills; an action's own journey is the actions about its bill.
+  const stages = ((data ?? []) as StageRow[])
+    .filter((row) => (holderId ? !!row.bill_ref && sameBill(row, campaign) : !actionBill(row, campaign).own))
+    .sort(
     (a, b) => stageOrder(a.stage_goal) - stageOrder(b.stage_goal) || a.created_at.localeCompare(b.created_at)
   );
   if (stages.length === 0) return null;

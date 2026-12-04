@@ -95,6 +95,7 @@ export default async function CreateCampaignPage({
   // The campaign's bill, for the line that replaces the bill picker when an
   // action is added. Read only after the person is checked against the campaign.
   let parentBill: string | null = null;
+  let parentDirection: 'support' | 'oppose' | null = null;
   if (user) {
     const admin = createAdminClient();
     // A teammate acts for their organization, so its account type decides.
@@ -134,9 +135,12 @@ export default async function CreateCampaignPage({
     if (parent) {
       const { data: parentRow } = await admin
         .from('campaigns')
-        .select('creator_id, org_user_id, bill_ref, bill_title')
+        .select('creator_id, org_user_id, bill_ref, bill_title, direction')
         .eq('id', parent)
         .maybeSingle();
+      if (parentRow && (parentRow.direction === 'support' || parentRow.direction === 'oppose') && (await canActForCampaign(user.id, parentRow))) {
+        parentDirection = parentRow.direction;
+      }
       if (parentRow && parentRow.bill_ref && (await canActForCampaign(user.id, parentRow))) {
         parentBill = parentRow.bill_title ? `${parentRow.bill_ref}, ${parentRow.bill_title}` : String(parentRow.bill_ref);
       }
@@ -211,7 +215,7 @@ export default async function CreateCampaignPage({
       </div>
 
       <div className="bg-surface dark:bg-gray-800 rounded-2xl border border-rule dark:border-gray-700 p-6 sm:p-8">
-        <CampaignForm initialType={isTopic ? 'topic' : isSignon ? 'signon' : isStory ? 'storytelling' : 'advocacy'} parentBill={parentBill} />
+        <CampaignForm initialType={isTopic ? 'topic' : isSignon ? 'signon' : isStory ? 'storytelling' : 'advocacy'} parentBill={parentBill} parentDirection={parentDirection} />
       </div>
     </div>
   );

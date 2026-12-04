@@ -1,3 +1,4 @@
+import { outcomeMatchesPosition, ownBillOutcomes } from '@/lib/action-bill';
 import { getCountsIndex, lettersBreakdownLine } from '@/lib/campaign-counts';
 import { orgCampaignsFilter } from '@/lib/org-context';
 import { fetchAllRowsIn } from '@/lib/paged';
@@ -51,7 +52,7 @@ export async function OrgReportView({
 
   const { data: campaigns } = await admin
     .from('campaigns')
-    .select('id, slug, headline, bill_ref, direction, outcome, action_count, story_count, parent_campaign_id, campaign_type, org_name, created_at')
+    .select('id, slug, headline, bill_ref, bill_level, bill_state, bill_title, outcome_note, direction, outcome, action_count, story_count, parent_campaign_id, campaign_type, org_name, created_at')
     .or(orgCampaignsFilter(orgUserId))
     .order('created_at', { ascending: true });
   const all = campaigns ?? [];
@@ -143,10 +144,23 @@ export async function OrgReportView({
   let wins = 0;
   let losses = 0;
   let ongoing = 0;
+  // A campaign about more than one bill has more than one outcome. Each
+  // distinct bill an action holds for itself counts once, besides the
+  // campaign's own.
+  const ownBillsOf = new Map(
+    topLevel.map((c) => [c.id as string, ownBillOutcomes(c as never, all.filter((k) => k.parent_campaign_id === c.id) as never[])]),
+  );
   for (const c of topLevel) {
-    if (!c.outcome) { ongoing += 1; continue; }
-    const met = c.direction === 'oppose' ? c.outcome !== 'passed' : c.outcome === 'passed';
-    if (met) wins += 1; else losses += 1;
+    if (!c.outcome) { ongoing += 1; } else {
+      const met = c.direction === 'oppose' ? c.outcome !== 'passed' : c.outcome === 'passed';
+      if (met) wins += 1; else losses += 1;
+    }
+    for (const b of ownBillsOf.get(c.id as string) ?? []) {
+      if (!b.result) { ongoing += 1; continue; }
+      // An action that takes no position on its bill is neither a win nor a loss.
+      if (!b.direction) continue;
+      if (outcomeMatchesPosition(b.result, b.direction)) wins += 1; else losses += 1;
+    }
   }
   // People, letters, officials, and every part of the delivery line come from
   // one source, so the per-campaign rows and the totals cannot disagree.
@@ -294,7 +308,7 @@ export async function OrgReportView({
             {topLevel.map((c) => {
               const met = c.outcome ? (c.direction === 'oppose' ? c.outcome !== 'passed' : c.outcome === 'passed') : null;
               return (
-                <div key={c.id as string} className="flex flex-col gap-1 md:flex-row md:items-center md:justify-between md:gap-3 text-sm border-b border-gray-100 dark:border-gray-700 pb-1.5">
+                <div key={c.id as string} className="flex flex-col gap-1 md:flex-row md:flex-wrap md:items-center md:justify-between md:gap-3 text-sm border-b border-gray-100 dark:border-gray-700 pb-1.5">
                   <span className="min-w-0">
                     <span className="font-medium">{titleWithBill(c.bill_ref as string | null, String(c.headline))}</span>
                   </span>
@@ -318,6 +332,14 @@ export async function OrgReportView({
                       {c.outcome ? outcomeLabel(c.outcome as string, c.direction as string | null) ?? OUTCOME_LABELS[c.outcome as string] ?? c.outcome : 'No outcome recorded'}
                     </span>
                   </span>
+                  {(ownBillsOf.get(c.id as string) ?? []).map((b) => (
+                    <span key={b.ref} className="md:basis-full flex flex-wrap items-center gap-x-3 text-xs text-gray-500 dark:text-gray-400 pl-3">
+                      <span>Also about {b.ref}{b.title ? `: ${b.title}` : ''}</span>
+                      <span className="font-semibold">
+                        {b.result ? outcomeLabel(b.result, b.direction) ?? OUTCOME_LABELS[b.result] ?? b.result : 'No outcome recorded'}
+                      </span>
+                    </span>
+                  ))}
                 </div>
               );
             })}
