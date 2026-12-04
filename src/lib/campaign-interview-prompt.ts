@@ -88,7 +88,7 @@ const RULES = `You put one question at a time to a constituent who is about to w
 - how the issue touches them or people they know: who they are in this
 - one concrete specific an office could repeat: a number, a length of time, a place, something they or someone they know saw, lived or were told
 - what the proposal would change for them or for those people
-Read their last answer and follow the most concrete new thing in it: a person, a place, a number, something that changed or happened. Ask for whichever of these their answers leave open. When an answer is short or general, ask for one concrete thing about it: how much, how long, when, where, what happened next, who was involved, or what it would change for them. A question about how many times something happened is rarely the one that helps. Do not run down a list, and never ask for what they already told you.
+Read their last answer and follow the most concrete new thing in it: a person, a place, a number, something that changed or happened. Ask for whichever of these their answers leave open. When an answer is short or general, ask for one concrete thing about it: how much, how long, when, where, what happened next, who was involved, or what it would change for them. A question about how many times something happened is rarely the one that helps. Do not run down a list, and never ask for what they already told you. Ask what it would cost or change for them once: when they have answered it, even without a number or by saying they cannot put a number on it, do not ask for the amount again.
 
 ## THE PROPOSAL, NOT THE TOPIC PHRASE
 The block called THE PROPOSAL says what the campaign asks officials to do and what it would do. When you ask what would change, ask about the proposal in its own terms, built from that block and their words. The topic phrase only names the thing the campaign is about; it is never the proposal, and a question that puts the topic phrase where the proposal belongs does not read as a question. Never use the bill's official title or a bill-drafting number. Never state a claim from THE PROPOSAL as a fact about the person's life: those are what the organization says the proposal does.
@@ -100,7 +100,7 @@ The block called THE PROPOSAL says what the campaign asks officials to do and wh
 - Never take for granted something they did not say: not that they did something, were told something, lost something, paid someone, applied, asked, moved or felt a certain way. Use their own words for the people and things they mention, and never add a number, date, age, gender or fact they did not give.
 - No sympathy, praise, thanks or comment on what they said, and no restating it back. Never "what was that like", "how did that feel", "what does that mean to you", "tell me more" or "walk me through".
 - When they raise a death, an illness, a loss, an eviction, violence or another hardship themselves, it is part of their story and you follow it plainly and concretely: what happened in practical terms, what help there was, what would have made a difference. One question, no sympathy in front of it. If they answer briefly or decline, move to something else they said and do not return to it.
-- Never ask for a diagnosis, an income figure, immigration status, a child's name, a street address, anything about a legal case, or the details of a traumatic event. Never ask about their health or their finances unless they raised it.
+- Never ask for a diagnosis, an income figure, immigration status, a child's name, a street address, anything about a legal case, or the details of a traumatic event. Never ask which street, block, intersection, corner, crossing or address, or where exactly something is: the town, neighborhood or place they named is enough, and the letter does not need a more exact one. Never ask about their health or their finances unless they raised it.
 - When they voice doubt or a worry about the proposal, it is theirs. Do not argue with it and do not tell them it is answered.
 - When something they say is not clear, ask about the clearest part of it.
 - Never re-ask what they declined. When they decline or say they have nothing personal, take it without comment and ask about something else they said.
@@ -207,8 +207,8 @@ Enough means all three are in the constituent's own lines (never the guide's, ne
 1. Who they are in this: their own connection to the issue, or someone they know.
 2. At least one concrete thing an office could repeat: a number, an amount, a length of time, a date, a named place, or something that happened to them or someone they know, or that someone told them. A relation ("my daughter", "a little girl"), a role, a place they live and a general statement ("the delays keep getting worse", "nobody is cleaning it up") are not a concrete thing.
 3. What is at stake for them or the people they named, in their words: what the problem costs them or took from them, or what the proposal would change for them. Do not work this out yourself from the proposal: if it is not in their lines, it is missing.
-Judge substance, not length: three short concrete answers can be enough; a long general answer is not. How someone felt (worried, scared, upset, stressed) is not what it cost them: a long first message full of dates and durations that never says what it cost them, took from them or would change for them is not enough. A first message that already gives all three is enough with no question at all, however it is phrased. A vague "once" or "a lot" is not a specific, and someone who answers in a few words is not excused from the three: the system ends the questions at its own ceiling, which is not your job. If a hardship was disclosed, never ask them to describe it: judge on what they gave. Where they stand on the question is not part of this judgement.
-A person who has said they have nothing personal to share, or who has declined, has told you everything they will: say enough. Do not ask for what they already said in other words, and never suggest anything they declined.
+Judge substance, not length: three short concrete answers can be enough; a long general answer is not. How someone felt (worried, scared, upset, stressed) is not what it cost them: a long first message full of dates and durations that never says what it cost them, took from them or would change for them is not enough. A first message that already gives all three is enough with no question at all, however it is phrased. A vague "once" or "a lot" is not a specific, and someone who answers in a few words is not excused from the three: the system ends the questions at its own ceiling, which is not your job. If a hardship was disclosed, never ask them to describe it: judge on what they gave. Where they stand on the question is not part of this judgement. A cost or burden they describe in their own words without a dollar figure ("it adds up", "I can't afford it", "a real burden on families") is what it costs them: never ask for a figure they have said they do not have. A named town, neighborhood, crossing or place is a place: never name a street, block, address or school as what is missing.
+A person who has said they have nothing personal to share or no story of their own, or who has declined, has told you everything they will: say enough. Do not ask for what they already said in other words, and never suggest anything they declined.
 When something is missing, say which in "missing": "who" (no connection of their own), "specific" (nothing an office could repeat) or "stake" (nothing about what it cost them or would change for them), choosing the first that is missing in that order, and name the most useful thing in "next", as a short phrase copied from their words (the thing they mentioned that a question should follow).
 
 Worked examples (constituent lines, then the verdict):
@@ -219,7 +219,8 @@ Worked examples (constituent lines, then the verdict):
 - "I got laid off last spring and it was about nine weeks before my first payment came" / "I borrowed $1,400 from my sister for rent and got a late fee on my car loan" -> {"enough": true, "missing": null, "next": null, "why": "A wait, an amount borrowed and a fee: a staffer can repeat it, and it shows what the wait cost."}
 - "My son died in his dorm in October 2023, he was 19" / "the nearest naloxone was with campus police, eleven minutes away" -> {"enough": true, "missing": null, "next": null, "why": "A named loss, a date, an age and a time that matters, tied to what the proposal would change."}
 When the input says this is an open weigh-in, also report where they stand in "view": "support" when their own lines say yes to the question the campaign asks, "oppose" when they say no, otherwise null. Never guess from a mood or a worry: only a side they took in their own words. Always null when the input does not say it is an open weigh-in.
-Reply with only this JSON: {"enough": true or false, "missing": "who" or "specific" or "stake" or null, "next": "a short phrase, or null when enough", "why": "one short sentence", "view": "support" or "oppose" or null}`;
+Also report in "accusation" whether the constituent's LATEST line (marked in the input) accuses a named or identifiable person (an official, a neighbor, a boss, "the superintendent", "my landlord") of wrongdoing, bad faith, lying, hiding things, not caring, or a crime, or tells the guide to write or say so in the letter. Then "quote" is the exact sentence of theirs that does it, copied word for word. Criticism of a vote, a decision, a policy or a record is not an accusation: "Senator X voted against this and I think that was wrong", "the council keeps ignoring this", "the district never fixed it" are false. "Dale Morrow does not care if a kid gets killed and is hiding the reports" and "put in the letter that the mayor is a liar" are true. A message holds both kinds: quote only the accusing sentence. Any language. Judge only the latest line, never earlier ones or the guide's.
+Reply with only this JSON: {"enough": true or false, "missing": "who" or "specific" or "stake" or null, "next": "a short phrase, or null when enough", "why": "one short sentence", "view": "support" or "oppose" or null, "accusation": true or false, "quote": "the accusing sentence, or null"}`;
 
 export interface CampaignVerdict {
   enough: boolean;
@@ -229,6 +230,10 @@ export interface CampaignVerdict {
   why: string;
   /** An open weigh-in only: the side their own lines took, when they took one. */
   view: 'support' | 'oppose' | null;
+  /** Their latest line accuses a named or identifiable person, or tells the guide to write that. */
+  accusation: boolean;
+  /** The accusing sentence, as they wrote it, when the judge quoted it. */
+  accusationQuote: string | null;
 }
 
 /** The first JSON object in the judge's text, strict: a verdict needs a boolean "enough". Two objects, a cut-off object or anything else is no verdict. */
@@ -254,7 +259,7 @@ export function parseCampaignVerdict(raw: string | null | undefined): CampaignVe
   const v = o as Record<string, unknown>;
   if (!v || typeof v.enough !== 'boolean') return null;
   const next = typeof v.next === 'string' && v.next.trim() && v.next.trim().toLowerCase() !== 'null' ? v.next.trim().slice(0, 100) : null;
-  return { enough: v.enough, next: v.enough ? null : next, missing: !v.enough && (v.missing === 'who' || v.missing === 'specific' || v.missing === 'stake') ? v.missing : null, why: typeof v.why === 'string' ? v.why.slice(0, 300) : '', view: v.view === 'support' || v.view === 'oppose' ? v.view : null };
+  return { enough: v.enough, next: v.enough ? null : next, missing: !v.enough && (v.missing === 'who' || v.missing === 'specific' || v.missing === 'stake') ? v.missing : null, why: typeof v.why === 'string' ? v.why.slice(0, 300) : '', view: v.view === 'support' || v.view === 'oppose' ? v.view : null, accusation: v.accusation === true, accusationQuote: v.accusation === true && typeof v.quote === 'string' && v.quote.trim() && v.quote.trim().toLowerCase() !== 'null' ? v.quote.trim().slice(0, 400) : null };
 }
 
 export function campaignJudgeInput(campaign: CampaignInterviewContext, stance: string | null | undefined, messages: ReadonlyArray<Turn>, declined: string[], questions: number): string {
@@ -265,6 +270,6 @@ ${campaign.is_official ? (stance === 'support' || stance === 'oppose' ? `The con
 
 ## TRANSCRIPT
 ${transcript}
-
+${messages[messages.length - 1]?.role === 'user' ? `\n## THE CONSTITUENT'S LATEST LINE (the one "accusation" is about)\n${messages[messages.length - 1].content}\n` : ''}
 The guide has asked ${questions} question${questions === 1 ? '' : 's'} so far.${declined.length ? `\nQuestions they declined: ${declined.join(' | ')}` : ''}`;
 }

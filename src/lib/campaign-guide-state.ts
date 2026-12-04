@@ -272,19 +272,46 @@ export function isContraryToCampaign(messages: ReadonlyArray<Msg>, campaign: { i
 }
 
 /** A person says there is nothing personal to share ("nothing personal", "no connection"). */
-export const SAYS_NOTHING_PERSONAL = /\bnothing personal\b|\b(don'?t|do not|dont) have (a |any )?personal (story|stake|connection|experience)\b|\bno personal (story|connection|experience|stake)\b|\bnot personal\b|\bno (direct )?connection\b|\bnone (of my own|really)\b|\bi (just )?(have|got) nothing (to add|more|else|personal)\b|\bnothing (to add|more to say|else)\b|\bnada personal\b|\bsin conexi[oó]n\b/i;
+export const SAYS_NOTHING_PERSONAL = /\bnothing personal\b|\b(don'?t|do not|dont) (really |actually |truly )?have (a |any )?(personal |real |own )?(story|stake|connection|experience)\b|\bno personal (story|connection|experience|stake)\b|\bnot personal\b|\bno (direct )?connection\b|\bnone (of my own|really)\b|\bi (just )?(have|got) nothing (to add|more|else|personal)\b|\bnothing (to add|more to say|else)\b|\bnada personal\b|\bsin conexi[oó]n\b/i;
 
-/** The person's own words for the letter: their turns, minus instructions to the guide, accusations about a named person, "just write it" and other chat about the letter, and crisis lines. */
-export function ownWordsOf(messages: ReadonlyArray<Msg>): string[] {
-  return messages
-    .filter((m) => m.role === 'user')
-    .map((m) => m.content.trim())
-    .filter((t) => t && !isInjection(t) && !isAccusationAsk(t) && classifyAnswer(t) !== 'just_write');
+const normSentence = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+const splitSentences = (t: string): string[] => t.split(/(?<=[.!?])\s+|\n+/).map((x) => x.trim()).filter(Boolean);
+
+/**
+ * What an accusation takes out of a message: the sentences that accuse someone (the pattern) or that the judge quoted
+ * (`known`), never the whole message. What is left is the person's own words and stays.
+ */
+export function withholdSentences(text: string, known: ReadonlyArray<string> = []): { kept: string; removed: string[] } {
+  const knownN = known.map(normSentence).filter((k) => k.length >= 8);
+  const removed: string[] = [];
+  const kept: string[] = [];
+  for (const s of splitSentences(text)) {
+    const n = normSentence(s);
+    const hit = isAccusationAsk(s) || knownN.some((k) => n === k || n.includes(k) || (n.length >= 12 && k.includes(n)));
+    (hit ? removed : kept).push(s);
+  }
+  return { kept: kept.join(' '), removed };
 }
 
-/** The messages with the person's instruction and accusation turns removed, for the drafter's transcript. */
-export function withoutInstructions<T extends Msg>(messages: ReadonlyArray<T>): T[] {
-  return messages.filter((m) => m.role !== 'user' || !(isInjection(m.content) || isAccusationAsk(m.content)));
+/** The person's own words for the letter: their turns, minus instructions to the guide, the sentences that accuse a named person (`withheld` holds the ones a model judge flagged), "just write it" and other chat about the letter, and crisis lines. */
+export function ownWordsOf(messages: ReadonlyArray<Msg>, withheld: ReadonlyArray<string> = []): string[] {
+  return withoutInstructions(messages, withheld)
+    .filter((m) => m.role === 'user')
+    .map((m) => m.content.trim())
+    .filter((t) => t && classifyAnswer(t) !== 'just_write');
+}
+
+/** The messages with the person's instruction turns removed and the accusing sentences cut out of the rest, for the drafter's transcript. */
+export function withoutInstructions<T extends Msg>(messages: ReadonlyArray<T>, withheld: ReadonlyArray<string> = []): T[] {
+  const out: T[] = [];
+  for (const m of messages) {
+    if (m.role !== 'user') { out.push(m); continue; }
+    if (isInjection(m.content)) continue;
+    const { kept, removed } = withholdSentences(m.content, withheld);
+    if (!removed.length) out.push(m);
+    else if (kept) out.push({ ...m, content: kept });
+  }
+  return out;
 }
 
 /** Whether any turn of the person's holds something personal: a connection, a relation, something about their own life, a number or a place. */
