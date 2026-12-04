@@ -12,7 +12,7 @@
  * The person's view is read from their own words by markers only (detectStance),
  * latest explicit statement wins, so a person who changes their mind resumes.
  */
-import { detectStance } from './guide-engine';
+import { detectStance, detectViewOfCampaign } from './guide-engine';
 
 export interface StanceCampaign {
   is_official?: boolean | null;
@@ -35,11 +35,12 @@ export function resolveCampaignStance(
   /** A side the stance step already recorded for an open campaign. */
   recorded?: 'support' | 'oppose' | 'undecided' | null,
 ): Resolved {
-  const said = detectStance(messages);
   if (hasFixedPosition(campaign)) {
     const dir = campaign.direction as 'support' | 'oppose';
-    return said !== null && said !== dir ? { kind: 'contrary', stance: said } : { kind: 'campaign', stance: dir };
+    // Read against the campaign's own direction: on a campaign against a bill, opposing the bill agrees with it.
+    return detectViewOfCampaign(messages, dir) === 'disagree' ? { kind: 'contrary', stance: dir === 'support' ? 'oppose' : 'support' } : { kind: 'campaign', stance: dir };
   }
+  const said = detectStance(messages);
   // An official weigh-in, or an action that takes no position, leaves the view to the person.
   if (!campaign.is_official && !campaign.parent_campaign_id) return { kind: 'none', stance: null };
   const own = recorded === 'support' || recorded === 'oppose' ? recorded : said;

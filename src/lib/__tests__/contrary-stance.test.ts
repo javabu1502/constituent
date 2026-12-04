@@ -131,10 +131,65 @@ describe('where the guide runs decides the second sentence', () => {
     expect(t.reply).toBe('This campaign is for people who support H.R. 2184.');
     expect(t.reply).not.toMatch(/Write to Your Officials|contact/i);
   });
-  it('uses the topic phrase when there is no bill', async () => {
-    const t = await turn(camp({ bill_ref: null }), msgs(FIRST), 'embed');
-    expect(t.reply).toBe('This campaign is for people who support school meal reimbursements.');
+  it('with no bill, names the proposal in the headline, never the bare topic phrase', async () => {
+    const t = await turn(camp({ bill_ref: null, headline: 'Pass H.R. 2184: Modernize School Meals' }), msgs(FIRST), 'embed');
+    expect(t.reply).toBe('This campaign is for people who support this proposal: Pass H.R. 2184: Modernize School Meals.');
+    expect(t.reply).not.toMatch(/support school meal reimbursements/);
   });
+});
+
+describe('the line for someone on the other side names what the campaign asks for', () => {
+  const lb = (lang: 'en' | 'es', over: { headline?: string | null; org?: string | null; ref?: string | null } = {}) =>
+    campaignGuideCtx({ lang, subject: 'gas leaf blowers in residential areas', ref: over.ref ?? null, headline: 'headline' in over ? over.headline : 'Phase out gas leaf blowers', org: 'org' in over ? over.org : 'Quiet Reno', flags: {} });
+  it('leaf blowers, owner case: never "support gas leaf blowers"', () => {
+    expect(contraryLine(lb('en'), false, 'embed')).toBe('This campaign is for people who support this proposal: Phase out gas leaf blowers.');
+    expect(contraryLine(lb('en'), false, 'page')).toBe('This campaign is for people who support this proposal: Phase out gas leaf blowers. To share a different view, write to your officials from the Write to Your Officials page.');
+    expect(contraryLine(lb('en'), false, 'embed')).not.toMatch(/support gas leaf blowers/);
+  });
+  it('a support-bill campaign names the bill', () => { expect(contraryLine(lb('en', { ref: 'H.R. 2184' }), false, 'embed')).toBe('This campaign is for people who support H.R. 2184.'); });
+  it('an oppose-bill campaign names the bill in its own direction', () => { expect(contraryLine(lb('en', { ref: 'SB 190' }), true, 'custom')).toBe('This campaign is for people who oppose SB 190.'); });
+  it('a headline over 80 characters, or none, names the organization instead', () => {
+    const long = 'Phase out gas-powered leaf blowers across every residential neighborhood in the city by the end of next year';
+    expect(contraryLine(lb('en', { headline: long }), false, 'embed')).toBe('This campaign is for people who support what Quiet Reno is asking for here.');
+    expect(contraryLine(lb('en', { headline: null }), false, 'embed')).toBe('This campaign is for people who support what Quiet Reno is asking for here.');
+    expect(contraryLine(lb('en', { headline: null, org: null }), false, 'embed')).toBe('This campaign is for people who support what this campaign is asking for here.');
+  });
+  it('a campaign against something with no bill does not say "support" its headline', () => {
+    expect(contraryLine(lb('en', { headline: 'Stop the landfill' }), true, 'embed')).toBe('This campaign is for people who support what Quiet Reno is asking for here.');
+  });
+  it('Spanish, with usted, on the page and in an embed', () => {
+    expect(contraryLine(lb('es'), false, 'embed')).toBe('Esta campaña es para personas que apoyan esta propuesta: Phase out gas leaf blowers.');
+    expect(contraryLine(lb('es', { headline: null }), false, 'embed')).toBe('Esta campaña es para personas que apoyan lo que Quiet Reno pide aquí.');
+    expect(contraryLine(lb('es', { ref: 'SB 190' }), true, 'page')).toMatch(/^Esta campaña es para personas que se oponen a SB 190\. Para compartir otra opinión, escriba a sus funcionarios/);
+  });
+  it('the route path: an opposer on the leaf-blower campaign gets the proposal, both surfaces', async () => {
+    const c = camp({ bill_ref: null, headline: 'Phase out gas leaf blowers', org_name: 'Quiet Reno' });
+    const page = await turn(c, msgs("I'm against it, I run a landscaping crew and need my blowers"), 'page', 'gas leaf blowers in residential areas');
+    expect(page.reply).toMatch(/^This campaign is for people who support this proposal: Phase out gas leaf blowers\. To share a different view/);
+    const embed = await turn(c, msgs("I'm against it, I run a landscaping crew and need my blowers"), 'embed', 'gas leaf blowers in residential areas');
+    expect(embed.reply).toBe('This campaign is for people who support this proposal: Phase out gas leaf blowers.');
+  });
+});
+
+describe('the stance is read against the campaign direction', () => {
+  const against = { direction: 'oppose' as const };
+  const m = (t: string) => [{ role: 'assistant', content: GREETING }, { role: 'user', content: t }];
+  it.each([
+    ['I oppose this bill, we have a little girl in a 1948 house', 'campaign'],
+    ["I'm against it", 'campaign'],
+    ['I support what you are doing here', 'campaign'],
+    ['I support this campaign', 'campaign'],
+    ['I support this bill', 'contrary'],
+    ["I don't support what you are doing", 'contrary'],
+    ["I wouldn't say I'm against it, I just worry about emergencies", 'campaign'],
+    ["Part of me thinks it's a bad idea to take them away completely", 'campaign'],
+  ] as const)('oppose-bill campaign: %s -> %s', (text, kind) => { expect(resolveCampaignStance(against, m(text)).kind).toBe(kind); });
+  it.each([
+    ['I support what you are doing here', 'campaign'],
+    ['I oppose this bill', 'contrary'],
+    ["I'm against this campaign", 'contrary'],
+    ["I wouldn't say I'm against it", 'campaign'],
+  ] as const)('support-bill campaign: %s -> %s', (text, kind) => { expect(resolveCampaignStance({ direction: 'support' }, m(text)).kind).toBe(kind); });
 });
 
 describe('the generator never sends a noun in a fixed frame (owner transcript)', () => {
