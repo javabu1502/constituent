@@ -85,7 +85,10 @@ export function reorderBlock(body: string, plan: WeaveItem[], ctx: LetterContext
       const score = overlap(pairedTerms, terms(f.sent));
       if (score >= 2 && (!target || score > target.score)) target = { s: f.sent, score };
     }
-    if (target) moves.push({ sent, target: target.s });
+    // A sentence that leans on the one before it ("It also requires...") or is leaned on by the one after it stays where it is.
+    const i = flat.findIndex((f) => f.sent === sent);
+    const leansOn = /^(?:it|this|that|these|those|they|its|he|she|the bill also|also)\b/i;
+    if (target && !leansOn.test(sent) && !(flat[i + 1] && leansOn.test(flat[i + 1].sent))) moves.push({ sent, target: target.s });
   }
   if (moves.length === 0) return body;
   let work = paras.map((p) => [...p]);

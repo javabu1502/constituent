@@ -56,15 +56,15 @@ describe('h: the opening names who the writer is, from their own words', () => {
   const camp = { ...base, headline: 'More counselors in Nevada schools', description: 'Ask your state legislators to support SB 121, which funds more school counselors.', bill_ref: 'SB 121', ask: 'Vote yes on SB 121.', message_template: 'SB 121 pays for 300 more school counselors over two years.' };
   const body = 'I support SB 121. Our counselors are stretched too thin and students end up talking to me after class. SB 121 pays for 300 more school counselors over two years.';
   it('replaces the generic opening a model wrote with one built from the standing', async () => {
-    queue.push(out({ body, subject: 'SB 121 and our counselors', opening: 'I am writing as your constituent about school counselors.', ask: 'Please vote yes on SB 121.' }));
+    queue.push(out({ body, subject: 'SB 121 and our counselors', opening: 'I am writing as your constituent about school counselors.', standing: 'I teach high school English', ask: 'Please vote yes on SB 121.' }));
     const r = await run(camp, ['I teach high school English and our counselors are stretched too thin. Students end up talking to me after class.'], { city: 'Reno' });
     expect(r.json.opening).toBe('I teach high school English in Reno and I am writing about school counselors.');
   });
   it('keeps a model opening that already carries it', async () => {
-    queue.push(out({ body, subject: 'SB 121 and our counselors', opening: 'I teach high school English in Reno and I am writing about school counselors.', ask: 'Please vote yes on SB 121.' }));
+    queue.push(out({ body, subject: 'SB 121 and our counselors', opening: 'I teach high school English in Reno and I am writing about school counselors.', standing: 'I teach high school English', ask: 'Please vote yes on SB 121.' }));
     const r = await run(camp, ['I teach high school English and our counselors are stretched too thin.']);
     expect(r.json.opening).toBe('I teach high school English in Reno and I am writing about school counselors.');
-    expect(systems[0]).toContain('"I teach high school English"');
+    expect(systems[0]).toContain('"standing"');
   });
   it('a local official gets where they live and who they are in one opening', () => {
     const o = { id: 'a', name: 'Casey Lund', lastName: 'Lund', title: 'Council Member', level: 'local', party: 'I', state: 'NV' } as never;
@@ -88,7 +88,7 @@ describe('g: the subject goes through the supported-claim check', () => {
     const camp = { ...base, bill_level: 'federal', target_level: 'federal', headline: 'Veterans should not wait years for care', description: 'Ask your senators to cosponsor S. 1972.', bill_ref: 'S. 1972', ask: 'Cosponsor S. 1972.', message_template: 'Veterans exposed to burn pits wait an average of 14 months for a decision on their claims.' };
     queue.push(out({ body: 'I support S. 1972. My dad served two tours in Iraq and got sick a few years after he came home. Veterans exposed to burn pits wait an average of 14 months for a decision on their claims.', subject: "My dad's VA claims take over a year", opening: 'I am writing as your constituent about veterans.', ask: 'Please cosponsor S. 1972.' }));
     const r = await run(camp, ['My dad served two tours in Iraq and got sick a few years after he came home.']);
-    expect(r.json.subject).toMatch(/^S\. 1972/);
+    expect(r.json.subject).toBe('Please support S. 1972');
     expect(r.json.subject).not.toMatch(/over a year/);
   });
 });

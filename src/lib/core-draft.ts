@@ -7,7 +7,7 @@ import { callClaude, deDash, extractJSON } from '@/lib/claude';
 import { sanitizeAiJurisdiction, getJurisdiction, jurisdictionSource } from '@/lib/issue-jurisdiction';
 import { validateCampaignAsk } from '@/lib/envelope';
 import { detectLanguage, translateToEnglish, translateToSpanish, type SupportedLanguage } from '@/lib/language';
-import { cleanBillTitle, answerTurns, letterProblems, pointBlockRun, stripLetterProblems, stripCadence, missingSupporterFigures, writerStandings, standingOpening, openingHasStanding, statedDoubt, subjectUnsupported, cutBackKeepsPoint, dedupeStanding, CAUSAL_WHY, ADDRESSED_WHY, type LetterContext } from '@/lib/letter-fidelity';
+import { cleanBillTitle, answerTurns, letterProblems, pointBlockRun, stripLetterProblems, stripCadence, missingSupporterFigures, standingFromPhrase, standingOpening, openingHasStanding, statedDoubt, subjectUnsupported, cutBackKeepsPoint, dedupeStanding, CAUSAL_WHY, ADDRESSED_WHY, type LetterContext } from '@/lib/letter-fidelity';
 import { weavePlan, weavePlanText, reorderBlock } from '@/lib/letter-weave';
 import { detectStance } from '@/lib/guide-engine';
 import { hasFixedPosition, resolveCampaignStance } from '@/lib/campaign-stance';
@@ -261,10 +261,8 @@ export async function draftCoreMessage(data: CoreInput, campaignIn: CoreCampaign
 
   // Who the writer says they are, from their own words (the English translation when they wrote in Spanish).
   const standingSource = original ? [personalWhy] : (interview.filter((m) => m.role === 'user').map((m) => m.content.trim()).length ? interview.filter((m) => m.role === 'user').map((m) => m.content.trim()) : [inOwn].filter(Boolean));
-  const standing = writerStandings(standingSource)[0] ?? null;
-  const standingRule = standing
-    ? `The writer's own words give their standing: "${standing.phrase}". The opening carries it, in their words, for example "${standingOpening(standing, { city, topic: '[the topic in at most three words]' })}". Do NOT open with the generic "I am writing as your constituent about..." line, and the body must not repeat the standing.`
-    : '';
+  // The model reads who they say they are; code checks that every content word and number is in their own words.
+  const modelStanding = (o: { standing?: unknown } | null) => standingFromPhrase(o?.standing, standingSource.join(' '));
   const weaveText = requireAllPoints && hasStory ? weavePlanText(weavePlan(points, standingSource.length ? standingSource : [inOwn])) : '';
 
   const judgePoint: PointJudge = async (point, letter) => {
@@ -305,7 +303,9 @@ ${campaign ? "- If the constituent shared no personal story, build the letter fr
 
 Also write "subject": an email subject line in the constituent's own voice, specific to their actual concern, under 80 characters, no official's name. The subject may only contain facts and numbers the constituent wrote. Never generic labels like "A constituent message", "Regarding my concerns", or a bare topic word. Good: "Groceries in our house cost a third more than in 2022". Bad: "A constituent message: Inflation".
 
-Also write "opening": exactly one sentence that opens the email, before the body. It says the writer is a constituent${city ? `, says they live in ${city},` : ''} and names the topic in at most three words ("about Medicaid", "about rent", "about my street"), ${standing ? '' : 'for example "I live in Sparks and I am writing as your constituent about Medicaid." '}${standingRule} The topic is a subject, never a number, a bill, or the thing they want done. ${city ? '' : 'No city was given, so do not name one. '}Do not put the position, the bill or the story in the opening: the body's first sentence carries the position. No official's name, title, chamber, or committee (unknown at this point). In their own voice, and worded for this person rather than copied from the example. The opening and the body are read back to back: the body must NOT repeat the opening's facts, credentials, or phrasing. If the opening gives the constituent's job, family role, or town, the body must not give it again in any wording.
+Also write "opening": exactly one sentence that opens the email, before the body. It says the writer is a constituent${city ? `, says they live in ${city},` : ''} and names the topic in at most three words ("about Medicaid", "about rent", "about my street"), for example "I live in Sparks and I am writing as your constituent about Medicaid." When you give a non-empty "standing" (below), the opening carries it instead, in their words: "I teach high school English in Reno and I am writing about school counselors." Never use the generic constituent line when a standing exists. The topic is a subject, never a number, a bill, or the thing they want done. ${city ? '' : 'No city was given, so do not name one. '}Do not put the position, the bill or the story in the opening: the body's first sentence carries the position. No official's name, title, chamber, or committee (unknown at this point). In their own voice, and worded for this person rather than copied from the example. The opening and the body are read back to back: the body must NOT repeat the opening's facts, credentials, or phrasing. If the opening gives the constituent's job, family role, or town, the body must not give it again in any wording.
+
+Also write "standing": the short phrase, quoted exactly from the constituent's own lines, in which they say who they are: their job or role, how long they have done it, or who they are to the people the issue touches ("I've been roofing for 22 years", "I run a childcare center", "My dad served two tours in Iraq"). First person or "my ...", at most 12 words, no word that is not theirs. It is who they ARE (a job, a role, years doing it, a relation to the affected), never something that happened to them or something they did once (not "I filed a records request", not "my son lost his route"). Empty string when they said nothing of the kind. Never build it from the campaign or from what the Guide said.
 
 Also write "ask": the closing request of the email, one sentence, or two when the constituent's goal has two parts, in the constituent's voice and matching their position exactly. The ask is addressed to the ELECTED OFFICIAL who is reading the email, so it asks THEM to act. When the constituent's goal names an agency, department, company, or other third party (for example "Urge HHS to rescind the rule"), the ask must request that the official press that party: "Please urge HHS to rescind the proposed rule and preserve the Head Start standards." Never write the ask as if the reader were the third party ("I urge HHS to..."). Cover every part of the constituent's goal; do not drop the second half. No greeting, no sign-off, no official's name.${!campaign && !inputGoal ? ' The constituent stated no goal, so the ask is only a request that the official look into this concern and respond. Propose no policy, no bill and no remedy.' : ''}
 
@@ -329,7 +329,7 @@ unless one chamber plainly cannot act. Never contradict what you wrote in
 jurisdiction_reason: if the reason names senators, this is "senate".
 
 ${officialStance ? '\nAlso write "side": the answer you argued for, exactly "YES" or "NO".\n' : ''}${weaveText ? `\n${weaveText}\n` : ''}${original ? '\nThe constituent wrote in Spanish, but the letter goes to an English-speaking office: "body", "subject", "opening" and "ask" are all in ENGLISH. Also write "body_es": a faithful Spanish rendering of "body", sentence for sentence, so they can read what is being sent in their name. Same facts, same order, nothing added. No dashes.\n' : ''}
-Return ONLY JSON. Never explain, refuse, or add notes: {"body": "...", "subject": "...", "opening": "...", "ask": "..."${officialStance ? ', "side": "YES"|"NO"' : ''}${original ? ', "body_es": "..."' : ''}, "jurisdiction_reason": "...", "federal_chamber": "senate"|"house"|"both", "jurisdiction": {"federal": 0|1|2, "state": 0|1|2, "local": 0|1|2}}`;
+Return ONLY JSON. Never explain, refuse, or add notes: {"body": "...", "subject": "...", "opening": "...", "standing": "...", "ask": "..."${officialStance ? ', "side": "YES"|"NO"' : ''}${original ? ', "body_es": "..."' : ''}, "jurisdiction_reason": "...", "federal_chamber": "senate"|"house"|"both", "jurisdiction": {"federal": 0|1|2, "state": 0|1|2, "local": 0|1|2}}`;
 
   // The precise action the ask sentence must carry (validated after).
   const stanceVerb =
@@ -398,7 +398,7 @@ Draft the core message.`;
 
     const suppliedBills = new Set(billNumbers(`${statSource} ${inOwn} ${inIssue} ${inGoal}`));
 
-    type CoreOut = { body?: string; subject?: unknown; opening?: unknown; ask?: unknown; side?: unknown; body_es?: unknown; jurisdiction?: unknown; jurisdiction_reason?: unknown; federal_chamber?: unknown } | null;
+    type CoreOut = { body?: string; standing?: unknown; subject?: unknown; opening?: unknown; ask?: unknown; side?: unknown; body_es?: unknown; jurisdiction?: unknown; jurisdiction_reason?: unknown; federal_chamber?: unknown } | null;
     let out: CoreOut = null;
     let body = '';
     let correction = '';
@@ -619,7 +619,7 @@ Draft the core message.`;
       }
       const openingText = String(out?.opening ?? '').trim();
       // An opening that carries the writer's standing and a body that says it again is fixed in code below, not with another draft.
-      if (attempt === 0 && openingText && !(standing && openingHasStanding(openingText, standing)) && openingRepeatsBody(openingText, body, campaign?.headline ?? '')) {
+      if (attempt === 0 && openingText && !(modelStanding(out) && openingHasStanding(openingText, modelStanding(out)!)) && openingRepeatsBody(openingText, body, campaign?.headline ?? '')) {
         correction = 'YOUR PREVIOUS DRAFT repeated the opening sentence inside the body. The opening and the body are read together: state the constituent\'s background ONCE. Rewrite the body so it starts with the case, not with the same introduction.';
         rejects.push(`attempt ${attempt}: ${correction.slice(0, 120)}`);
         body = '';
@@ -696,11 +696,12 @@ Draft the core message.`;
     }
     // Frame fields are best-effort: null (deterministic seeded pools
     // client-side) beats a generic or wrong one slipping through.
+    const standing = modelStanding(out);
     // The letter is in English: a Spanish frame field from the model is rebuilt below.
     const english = (t: string) => !original || detectLanguage(t) === 'en';
     const rawSubject = deDash(String(out?.subject ?? '')).replace(/^["'\s]+|["'\s]+$/g, '');
     // The subject goes through the same supported-claim check as the body: the bill reference, the topic and facts they stated.
-    const subjectClaims = subjectUnsupported(rawSubject, { supporter: letterCtx.supporter, allowed: [campaign?.bill_ref, campaign?.headline, campaign?.description, inputIssue, inputGoal].filter(Boolean).join(' ') });
+    const subjectClaims = subjectUnsupported(rawSubject, { supporter: letterCtx.supporter, allowed: [campaign?.bill_ref, campaign?.headline, campaign?.description, campaign?.message_template, campaign?.ask, inputIssue, inputGoal].filter(Boolean).join(' ') });
     if (subjectClaims.length > 0) console.info('[generate-core] subject states what they did not give; rebuilt:', rawSubject, subjectClaims);
     const subject =
       rawSubject.length >= 8 && english(rawSubject) && subjectClaims.length === 0 && !/constituent message/i.test(rawSubject) && detectUnsourcedStats(rawSubject, statSource).length === 0
@@ -754,14 +755,12 @@ Draft the core message.`;
       askFinal = deterministicAsk({ ask: campaign.ask, billRef: campaign.bill_ref, stageGoal: campaign.stage_goal, stance: stanceVerb === 'oppose' ? 'oppose' : 'support' });
       if (askFinal) repaired.push('ask');
     }
-    // Never lose the subject: from the bill reference and the first fact of theirs that carries a figure or a standing.
+    // Never lose the subject: the bill reference or the topic, alone.
     let subjectFinal: string | null = subject;
     if (!subjectFinal && campaign) {
-      const facts = [...standingSource, inOwn].filter(Boolean).flatMap((t) => t.split(/(?<=[.!?])\s+|\n+/)).map((x) => x.trim().replace(/[.!?]+$/, '')).filter((x) => x.length >= 12 && x.length <= 70);
-      // One stated fact: a figure first, then who they are.
-      const fact = facts.find((x) => /\d/.test(x)) ?? facts.find((x) => writerStandings([x]).length > 0) ?? facts.find((x) => /\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|forty|fifty)\b/i.test(x));
-      const stated = fact ?? standing?.phrase ?? null;
-      const made = clipAtSentence(deDash([campaign.bill_ref, stated ?? (campaign.bill_ref ? campaign.headline : null)].filter(Boolean).join(': ') || campaign.headline), 90);
+      // A rebuilt subject is the bill reference or the topic alone, in the campaign's direction: never a fragment of the person's sentence.
+      const verb = campaign.stage_goal === 'cosponsor' ? 'cosponsor' : stanceVerb === 'oppose' ? 'oppose' : 'support';
+      const made = campaign.bill_ref && !campaign.is_official && !isNeutralAction(campaign) ? `Please ${verb} ${campaign.bill_ref}` : clipAtSentence(deDash(campaign.headline), 90);
       if (made && made.length >= 8) { subjectFinal = made; repaired.push('subject'); }
     }
     if (repaired.length) console.info('[generate-core] repaired in code:', repaired.join(', '));
