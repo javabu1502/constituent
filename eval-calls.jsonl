@@ -1,0 +1,7 @@
+{"n":1,"script":"r7-campaign.ts","side":"after","phase":"01-deposits-terse-embed:letter","model":"claude-sonnet-4-6","stream":false,"at":"2026-12-04T22:57:36.898Z"}
+{"n":2,"script":"r7-campaign.ts","side":"after","phase":"12-moho-es-tenia-hesitant:letter","model":"claude-sonnet-4-6","stream":false,"at":"2026-12-04T22:57:41.684Z"}
+{"n":3,"script":"r7-campaign.ts","side":"after","phase":"12-moho-es-tenia-hesitant:letter","model":"claude-sonnet-4-6","stream":false,"at":"2026-12-04T22:57:44.599Z"}
+{"n":4,"script":"r7-campaign.ts","side":"after","phase":"12-moho-es-tenia-hesitant:letter","model":"claude-haiku-4-5-20251001","stream":false,"at":"2026-12-04T22:57:55.382Z"}
+{"n":5,"script":"r7-campaign.ts","side":"after","phase":"12-moho-es-tenia-hesitant:letter","model":"claude-haiku-4-5-20251001","stream":false,"at":"2026-12-04T22:57:55.818Z"}
+{"n":6,"script":"r7-campaign.ts","side":"after","phase":"12-moho-es-tenia-hesitant:letter","model":"claude-haiku-4-5-20251001","stream":false,"at":"2026-12-04T22:57:56.348Z"}
+{"n":7,"script":"r7-campaign.ts","side":"after","phase":"12-moho-es-tenia-hesitant:letter","model":"claude-haiku-4-5-20251001","stream":false,"at":"2026-12-04T22:57:56.897Z"}

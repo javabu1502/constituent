@@ -58,6 +58,8 @@ export interface ContactState {
   userPrefix: string;
   userEmail: string;
   issue: string;
+  /** The issue label in English when the person wrote in Spanish; used for the subject and the opening of an English letter. */
+  issueEnglish: string;
   issueCategory: string;
   ask: string;
   personalWhy: string;
@@ -106,7 +108,7 @@ type ContactAction =
   | { type: 'PREFILL_USER_NAME'; payload: string }
   | { type: 'SET_USER_PREFIX'; payload: string }
   | { type: 'SET_USER_EMAIL'; payload: string }
-  | { type: 'SET_ISSUE'; payload: { issue: string; category: string } }
+  | { type: 'SET_ISSUE'; payload: { issue: string; category: string; issueEnglish?: string } }
   | { type: 'SET_ASK'; payload: string }
   | { type: 'SET_PERSONAL_WHY'; payload: string }
   | { type: 'SET_CORE'; payload: string }
@@ -138,6 +140,7 @@ const initialState: ContactState = {
   userPrefix: '',
   userEmail: '',
   issue: '',
+  issueEnglish: '',
   issueCategory: '',
   ask: '',
   personalWhy: '',
@@ -195,6 +198,7 @@ function contactReducer(state: ContactState, action: ContactAction): ContactStat
       return {
         ...state,
         issue: action.payload.issue,
+        issueEnglish: action.payload.issue === state.issue ? action.payload.issueEnglish ?? state.issueEnglish : action.payload.issueEnglish ?? '',
         issueCategory: action.payload.category,
         interviewTranscript: action.payload.issue === state.issue ? state.interviewTranscript : null,
       };
