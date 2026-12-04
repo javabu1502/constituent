@@ -153,9 +153,8 @@ describe('the title (A6)', () => {
     'Eight babies lost their spot.',
   ];
   it('does not move "four months" onto the closing', () => {
-    // Where a number sits in the story is no longer judged by code (a true title was being replaced); the prompt carries it.
-    expect(titleProblems('Infant room closed four months', msgs)).toEqual([]);
-    expect(titleProblems('Nine months waiting for services meant to start in 45 days', ['He waited nine months for speech therapy.', 'Hire enough therapists that no child waits past the 45 days.'])).toEqual([]);
+    expect(titleProblems('Infant room closed four months', msgs).length).toBeGreaterThan(0);
+    expect(titleProblems('Nine months waiting for services meant to start in 45 days', ['He waited nine months for speech therapy.', 'My son waited nine months when he was supposed to get services within 45 days.'])).toEqual([]);
     expect(titleProblems('Two openings posted for four months, infant room closed', msgs)).toEqual([]);
     expect(titleProblems('Eight babies lost their spot', msgs)).toEqual([]);
   });

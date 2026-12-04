@@ -39,7 +39,7 @@ describe('round five: the fallback title', () => {
   const therapy = [
     'My son has Down syndrome and he waited nine months for speech therapy through the state program.',
     "He's three now and doing pretty well with his communication. He uses about 20 signs and five words.",
-    'Hire enough therapists that no child waits past the 45 days.',
+    'My son waited nine months when he was supposed to get services within 45 days.',
   ];
   it('keeps the model title that moves 45 days next to a new verb', () => {
     expect(titleProblems('Nine Months Waiting for Services Meant to Start in 45 Days', therapy)).toEqual([]);

@@ -225,6 +225,12 @@ const HARDSHIP_CLAIMS: { label: string; re: RegExp }[] = [
   { label: 'assaulted', re: /\b(assault\w*|attacked|raped|beaten|abused|agredid\w*|asalt\w*|violad\w*)/i },
 ];
 
+/** A teller sentence that gives a number as a quote or an expectation, not as what happened. */
+const NUMBER_QUOTE_RE = /\b(told|tell|said|says|quoted|promised|promise|estimated|estimate|expected|supposed|would|should|shouldn't|must|ought|meant|going to|was to|were to|prometieron|dijeron|deber[ií]a|debe|deben)\b/i;
+
+/** "Nine weeks is too long.": the number leads a general statement, not an event. */
+const NUMBER_LED_RE = /^\W*\$?[\d,.]+\s+\w+\s+(?:is|are|was|were)\b|^\W*(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|forty|fifty|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez)\s+\w+\s+(?:is|are|was|were|es|son)\b/i;
+
 export function titleProblems(title: string, tellerMsgs: string[], topic: ReadonlySet<string> = new Set()): string[] {
   const out: string[] = [];
   const tellerText = tellerMsgs.join('\n');
@@ -267,13 +273,33 @@ export function titleProblems(title: string, tellerMsgs: string[], topic: Readon
     });
     if (!hit) out.push(`"${twm.slice(Math.max(0, i - 2), i + 2).join(' ')}" puts "${bare}" with words they did not put it with`);
   });
-  // A number in the title has to be one they gave. Where in the story it sits is not judged: a true title that moves a
-  // number next to a new verb ("Meant to Start in 45 Days") is still their number.
+  // A number in the title has to be one they gave, and it has to count what they said it counts (a number moved from one
+  // event to another is a false claim: "died waiting nine weeks" when nine weeks was the quoted wait and six was his).
   const tw = (title || '').split(/\s+/).filter(Boolean);
   const theirNums = numbersIn(tellerText);
-  tw.forEach((tok) => {
+  // Clause by clause: "on the list for six weeks, but they told him it would be nine weeks" gives each number its own clause.
+  const tellerSents = tellerMsgs.flatMap((m) => splitSentences(m)).flatMap((x) => x.split(/,\s+|;\s+|\s+(?:but|and|pero)\s+/i)).map((x) => x.replace(/^\s*(?:but|and|pero|y)\s+/i, ''));
+  const titleHasMarker = NUMBER_QUOTE_RE.test(title || '');
+  tw.forEach((tok, i) => {
     const n = [...numbersIn(tok.replace(/[,.]$/, ''))][0];
-    if (n && !theirNums.has(n)) out.push(`"${tok}" is not a number they gave`);
+    if (!n) return;
+    if (!theirNums.has(n)) {
+      out.push(`"${tok}" is not a number they gave`);
+      return;
+    }
+    const where = tellerSents.filter((x) => numbersIn(x).has(n));
+    if (!where.length) return;
+    // (i) the words the title puts around it share a content word with a sentence where they gave it.
+    const near = contentStems(tw.slice(Math.max(0, i - 5), i + 6).filter((_, j) => j !== Math.min(i, 5)).join(' '), topic).filter((x) => !UNIT_NOUNS.has(x));
+    const ok = !near.length || where.some((x) => { const set = new Set(contentStems(x)); return near.some((st) => hasNear(set, st)); });
+    if (!ok) {
+      out.push(`the title puts "${tok}" with words they did not put it with. They said: "${where[0].trim()}"`);
+      return;
+    }
+    // (ii) a number they gave only as what they were told, or what should be, is not what happened.
+    if (where.every((x) => NUMBER_QUOTE_RE.test(x) || NUMBER_LED_RE.test(x)) && !titleHasMarker) {
+      out.push(`the title states "${tok}" as what happened, but they gave it as what they were told or what should be. They said: "${where[0].trim()}"`);
+    }
   });
   return out;
 }

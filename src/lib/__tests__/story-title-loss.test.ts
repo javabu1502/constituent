@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { composeStory, declinedNoteFor, declinedExchanges } from '../story-compose';
 import { STORY_COMPOSE_PROMPT } from '../story-interview-prompt';
 import { titleProblems } from '../story-faithful';
+import { repairDraft } from '../story-draft-check';
 import type { SystemBlock } from '../system-blocks';
 
 const g = (content: string) => ({ role: 'assistant', content });
@@ -93,5 +94,39 @@ describe('story titles may name a loss the teller stated', () => {
       expect(ex, reply).toHaveLength(1);
       expect(ex[0].before).toContain('My husband died');
     }
+  });
+});
+
+describe('a number in the title counts what the teller said it counts', () => {
+  const bed = [
+    'My son overdosed and died while he was on the waiting list for a treatment bed.',
+    'He was on the list for six weeks, but they told him the wait would be nine weeks when he first asked for help in January.',
+    'Nine weeks is too long. When somebody asks for help there should be a bed that week.',
+  ];
+  const dialysis = ['My husband Ray applied for disability in 2023. He died last March, still waiting for his hearing.', 'Nobody on dialysis should wait 19 months for a hearing. People that sick need to be moved to the front of the line.'];
+  it('flags nine weeks given as a quote and put on the wait that ended in a death', () => {
+    expect(titleProblems('My son died waiting nine weeks for a treatment bed', bed).join()).toMatch(/nine weeks/);
+    expect(titleProblems('My son died after six weeks on the list for a treatment bed', bed)).toEqual([]);
+    expect(titleProblems('My son died waiting for a treatment bed', bed)).toEqual([]);
+    expect(titleProblems('They told my son the wait would be nine weeks', bed)).toEqual([]);
+  });
+  it('flags 19 months stated as how long he waited', () => {
+    expect(titleProblems('My husband died waiting 19 months for his disability hearing', dialysis).join()).toMatch(/19 months/);
+    expect(titleProblems('My husband died still waiting for his hearing', dialysis)).toEqual([]);
+  });
+  it('does one recompose with the teller sentence quoted, then drops the number only when the title stays grammatical', async () => {
+    const msgs = [GREETING, t(bed[0]), g('What happened next?'), t(bed[1]), g('What do you want decision-makers to understand or do?'), t(bed[2])];
+    const body = 'My son overdosed and died while he was on the waiting list for a treatment bed. He was on the list for six weeks, but they told him the wait would be nine weeks when he first asked for help in January. I want decision-makers to put a bed within the week.';
+    const seen: string[] = [];
+    const r = await composeStory({ messages: msgs, language: 'en', topic: ['addiction treatment'], complete: async (b) => (seen.push(b.map((x) => x.text).join('\n')), JSON.stringify({ title: 'My son died waiting nine weeks for a treatment bed', body, notes: [] })) });
+    expect(seen.length).toBe(2);
+    expect(seen[1]).toContain('They said: "they told him the wait would be nine weeks');
+    expect(r.ok && r.title).toBe('My son died waiting for a treatment bed');
+  });
+  it('uses the fallback when dropping the number would leave an ungrammatical title', () => {
+    const r = repairDraft('Posted for nine weeks', 'Body.', ['He was on the list for six weeks, but they told him the wait would be nine weeks.', 'I want a bed that week.']);
+    expect(r.titleReplaced).toBe(true);
+    expect(r.title).not.toBe('Posted for');
+    expect(r.title).not.toBe('Posted for nine weeks');
   });
 });

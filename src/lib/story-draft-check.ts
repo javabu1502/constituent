@@ -214,6 +214,28 @@ export function addedStatusPhrases(draft: string, tellerText: string): string[] 
   return out;
 }
 
+const TITLE_FUNCTION = new Set('a an the and or of to in on for with at by from is are was were be been that this his her their my our your over after within past about but as'.split(' '));
+
+/** The model's own title with a misplaced number and its unit taken out ("My son died waiting nine weeks for a treatment
+ *  bed" becomes "My son died waiting for a treatment bed"). Null when that would not leave a grammatical title. */
+export function dropNumberFromTitle(title: string): string | null {
+  const toks = title.trim().split(/\s+/);
+  const idx = toks.findIndex((t) => numbersIn(t.replace(/[,.]$/, '')).size > 0);
+  if (idx < 0) return null;
+  const unit = /^(days?|weeks?|months?|years?|hours?|minutes?|miles?|times|dollars?|a[nñ]os|meses|semanas|d[ií]as|horas)\b/i.test(toks[idx + 1] ?? '') ? 1 : 0;
+  let from = idx;
+  // "for nine weeks" / "in 45 days": the little word before it goes too, unless a little word follows ("waiting for" stays one).
+  const next = toks[idx + 1 + unit];
+  if (from > 0 && /^(for|in|over|after|within|past|about)$/i.test(toks[from - 1]) && (!next || TITLE_FUNCTION.has(next.toLowerCase().replace(/[^\p{L}]/gu, '')) === false)) from -= 1;
+  const out = [...toks.slice(0, from), ...toks.slice(idx + 1 + unit)];
+  if (out.length < 4) return null;
+  const word = (t: string) => t.toLowerCase().replace(/[^\p{L}]/gu, '');
+  if (TITLE_FUNCTION.has(word(out[out.length - 1]))) return null;
+  for (let i = 1; i < out.length; i++) if (TITLE_FUNCTION.has(word(out[i])) && TITLE_FUNCTION.has(word(out[i - 1])) && !/^(of|to|in|for|on|with)$/.test(word(out[i])) ) return null;
+  const joined = out.join(' ').replace(/\s+([,.])/g, '$1');
+  return joined.charAt(0).toUpperCase() + joined.slice(1);
+}
+
 /** The storyteller's own words as a plain title, for when the model's title carried a claim they did not make. It comes
  *  from their FIRST message that has a statement (never a later sentence about how things are now): its clauses
  *  (a long sentence is split at commas and "and"/"but"), the one that carries a number or the campaign topic first,
@@ -308,6 +330,13 @@ export function repairDraft(
     addedPeopleWords(t, tellerText).length > 0 ||
     titleProblems(t, tellerMsgs, topicStems(opts.topic ?? [])).length > 0;
   if (title && titleBad(title)) {
+    // A number moved from one event to another: take the number out of the model's own title when what is left is a
+    // grammatical title that passes the same checks. Never swaps in other words.
+    const onlyNumber = titleProblems(title, tellerMsgs, topicStems(opts.topic ?? [])).every((p) => /^the title (puts|states) "/.test(p));
+    const dropped = onlyNumber && !addedStatusPhrases(title, tellerText).length && !hasRhetoricalCadence(title) ? dropNumberFromTitle(title) : null;
+    if (dropped && !titleBad(dropped)) {
+      return { title: dropped, body: nextBody, removed, titleReplaced: true };
+    }
     const plain = plainTitleFromTeller(tellerMsgs, opts.topic ?? []);
     if (plain) {
       nextTitle = plain;

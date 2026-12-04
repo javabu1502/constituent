@@ -110,6 +110,7 @@ The title states the heart of the story in the teller's own terms, plainly, the 
 - Exactness: the title uses only facts in the teller's own turns, with the same actors and the same order of events ("he died before we reached Reno" is never "before the ambulance reached Reno"). Do not add a reason, a cause, an absence ("no reason", "no warning", "no help") or a party they did not state. When unsure, say less.
 - Name a death, illness, eviction, firing or violence only in the terms the teller stated it. Never infer it: no "died" unless they said died, passed, lost him or her or the like.
 - No rhetorical shape: no colon reveal, no list of three, no question, no setup then reveal.
+- A number in the title must describe the same thing the teller attached it to, in their sentence. Never move a number from one event to another ("He was on the list for six weeks, but they told him nine weeks" is never "died waiting nine weeks"), and never state as what happened a number they gave only as what they were told or what should be. When two numbers are close in meaning, leave the number out of the title.
 - It must not misstate a fact or attach a number or length of time to something other than what they attached it to (wrong: "Infant room closed four months" when the jobs were posted for four months). It passes the same no-added-fact rule as the story.
 
 ## NOTES
