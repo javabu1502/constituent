@@ -1,3 +1,4 @@
+import { actionPosition } from '@/lib/action-bill';
 import { NextRequest, NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase';
 import { verifyTurnstile } from '@/lib/turnstile';
@@ -42,11 +43,21 @@ export async function POST(request: NextRequest) {
     const admin = createAdminClient();
     const { data } = await admin
       .from('campaigns')
-      .select('headline, description, direction, message_template, is_official, bill_ref, bill_title, issue_area, stage_goal, bill_level, target_level, talking_points_coverage, ask')
+      .select('headline, description, direction, message_template, is_official, bill_ref, bill_title, issue_area, stage_goal, bill_level, bill_state, target_level, talking_points_coverage, ask, parent_campaign_id')
       .in('slug', campaignSlugCandidates(parsed.data.campaignSlug))
       .eq('approval_status', 'approved')
       .single();
     if (!data) return NextResponse.json({ error: 'Campaign not found' }, { status: 404 });
+    // An action on its campaign's bill takes the campaign's position as it is
+    // now; one on its own bill keeps its own, which may be none.
+    if (data.parent_campaign_id) {
+      const { data: parentRow } = await admin
+        .from('campaigns')
+        .select('direction, bill_level, bill_state, bill_ref')
+        .eq('id', data.parent_campaign_id)
+        .maybeSingle();
+      if (parentRow) data.direction = actionPosition(data, parentRow).direction;
+    }
     campaign = data;
   }
 

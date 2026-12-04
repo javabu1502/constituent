@@ -1,5 +1,6 @@
 'use client';
 
+import { isNeutralAction } from '@/lib/action-bill';
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import Link from 'next/link';
 import { AddressAutocomplete } from '@/components/ui/AddressAutocomplete';
@@ -387,7 +388,7 @@ export function CampaignParticipate({
   // same two facts about the campaign, so the button is never enabled before
   // the rule and never disabled after a hand-off.
   const canDraftFromChat = canDraftFromGuide(chatMessages, {
-    open: isOfficial && stance !== 'support' && stance !== 'oppose',
+    open: (isOfficial || isNeutralAction(campaign)) && stance !== 'support' && stance !== 'oppose',
     openingQuestion: !!openingQuestion(campaign),
   });
   const draftFromChat = () => {
@@ -835,7 +836,7 @@ export function CampaignParticipate({
           : null);
       const verb: 'support' | 'oppose' | null = isOfficial
         ? stance === 'oppose' ? 'oppose' : stance === 'support' ? 'support' : null
-        : campaign.direction === 'oppose' ? 'oppose' : 'support';
+        : isNeutralAction(campaign) ? null : campaign.direction === 'oppose' ? 'oppose' : 'support';
 
       // The signature decision needs the office list: a CWC-bound letter
       // carries name and address in separate fields, so no signature in the

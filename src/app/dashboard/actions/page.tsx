@@ -1,3 +1,4 @@
+import { actionBill, inheritingRows } from '@/lib/action-bill';
 import type { Metadata } from 'next';
 import { resolveOrgContext } from '@/lib/org-context';
 import { redirect } from 'next/navigation';
@@ -71,7 +72,7 @@ export default async function DashboardStepsPage() {
       bill_type: (c.bill_type as string | null) ?? null,
       bill_number: (c.bill_number as string | null) ?? null,
     })),
-    all.map((c) => ({
+    inheritingRows(all).map((c) => ({
       parent_campaign_id: (c.parent_campaign_id as string | null) ?? null,
       stage_goal: (c.stage_goal as string | null) ?? null,
       created_at: (c.created_at as string | null) ?? null,
@@ -88,12 +89,14 @@ export default async function DashboardStepsPage() {
     const goal = (a.stage_goal ?? '') as StageGoal;
 
     const kind = actionKind(a.campaign_type as string | null);
+    // An action about its own bill is not behind its campaign's bill.
+    const ownBill = !!parent && actionBill(a as never, parent as never).own;
     let behind: string | null = null;
-    if (kind === 'letter' && !closed && pos?.behind && parent) {
+    if (kind === 'letter' && !closed && !ownBill && pos?.behind && parent) {
       // Only the newest action carries the parent's warning; an older one
       // being behind is expected, not a problem.
       const newest = actions
-        .filter((x) => x.parent_campaign_id === a.parent_campaign_id && actionKind(x.campaign_type as string | null) === 'letter')
+        .filter((x) => x.parent_campaign_id === a.parent_campaign_id && actionKind(x.campaign_type as string | null) === 'letter' && !actionBill(x as never, parent as never).own)
         .sort((x, y) => stageOrder((y.stage_goal as string) || null) - stageOrder((x.stage_goal as string) || null))[0];
       if (newest && newest.id === a.id) behind = pos.behind;
     }
@@ -102,6 +105,7 @@ export default async function DashboardStepsPage() {
       id: String(a.id),
       slug: String(a.slug),
       headline: String(a.headline ?? ''),
+      billRef: ownBill ? String(a.bill_ref) : null,
       goalLabel: kind === 'letter' ? STAGE_GOAL_LABELS[goal] ?? 'Other action' : ACTION_KIND_LABELS[kind],
       count: actionCounts ? actionCountLine(kind, actionCounts[String(a.id)] ?? { messages: 0, stories: 0, signatures: 0 }) : null,
       closed,
@@ -126,6 +130,7 @@ export default async function DashboardStepsPage() {
         </Link>
         <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
           {r.goalLabel}
+          {r.billRef ? ` · ${r.billRef}` : ''}
           {r.parentSlug ? ' · ' : ''}
           {r.parentSlug && (
             <Link href={`/campaign/${r.parentSlug}/analytics`} className="hover:underline">
