@@ -367,6 +367,10 @@ describe('the second round of fixes (sxs grader)', () => {
     const r = await run(camp({ is_official: false }), m('Members of Congress should not trade stocks. Nothing personal to add, it is a matter of principle.'), { judge: enough });
     expect(r).toMatchObject({ kind: 'handoff', closeReason: 'judge' });
   });
+  it('5: "I don\'t have a personal story" counts as nothing personal (sxs person 12)', async () => {
+    const r = await run(camp(), m("I don't have a personal story here. I just think the justices should follow the same ethics rules as every other federal judge."), { judge: enough });
+    expect(r).toMatchObject({ kind: 'handoff', closeReason: 'judge' });
+  });
   it('6: "medical help" is not leading and "for you or your neighbors" is not an either-or', () => {
     const c = (t: string) => checkCampaignReply(t, { messages: m('there is no nurse most days'), lang: 'en', campaignText: '' });
     expect(c('How much medical help does a child need on a day the nurse is out?')).toEqual([]);

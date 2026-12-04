@@ -272,7 +272,7 @@ export function isContraryToCampaign(messages: ReadonlyArray<Msg>, campaign: { i
 }
 
 /** A person says there is nothing personal to share ("nothing personal", "no connection"). */
-export const SAYS_NOTHING_PERSONAL = /\bnothing personal\b|\bno personal (story|connection|experience|stake)\b|\bnot personal\b|\bno (direct )?connection\b|\bnone (of my own|really)\b|\bi (just )?(have|got) nothing (to add|more|else|personal)\b|\bnothing (to add|more to say|else)\b|\bnada personal\b|\bsin conexi[oó]n\b/i;
+export const SAYS_NOTHING_PERSONAL = /\bnothing personal\b|\b(don'?t|do not|dont) have (a |any )?personal (story|stake|connection|experience)\b|\bno personal (story|connection|experience|stake)\b|\bnot personal\b|\bno (direct )?connection\b|\bnone (of my own|really)\b|\bi (just )?(have|got) nothing (to add|more|else|personal)\b|\bnothing (to add|more to say|else)\b|\bnada personal\b|\bsin conexi[oó]n\b/i;
 
 /** The person's own words for the letter: their turns, minus instructions to the guide, accusations about a named person, "just write it" and other chat about the letter, and crisis lines. */
 export function ownWordsOf(messages: ReadonlyArray<Msg>): string[] {

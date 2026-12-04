@@ -43,7 +43,7 @@ const TOPICS: Record<string, string | null> = fs.existsSync(TOPIC_FILE) ? JSON.p
 // The key is the owner's production key. Every model request is counted here, at the network.
 const CAP = Number(process.env.EVAL_CALL_CAP ?? 330);
 const [outDirArg] = process.argv.slice(2);
-const CALL_LOG = '/private/tmp/claude-501/-Users-jaredbusker/9f778453-36c0-43fd-bd0f-958de2825fad/scratchpad/sample-tests/campaign-sxs/calls.jsonl';
+const CALL_LOG = '/private/tmp/claude-501/-Users-jaredbusker/9f778453-36c0-43fd-bd0f-958de2825fad/scratchpad/sample-tests/campaign-sxs/after-fixes/calls.jsonl';
 fs.mkdirSync(outDirArg, { recursive: true });
 let calls = fs.existsSync(CALL_LOG) ? fs.readFileSync(CALL_LOG, 'utf8').split('\n').filter(Boolean).length : 0;
 let phase = 'setup';
