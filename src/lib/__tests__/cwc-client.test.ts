@@ -166,3 +166,30 @@ describe('non-participating senator detection', () => {
     expect(participatingSenateCount(offices)).toBe(2);
   });
 });
+
+import { describeCwcOutcome as describeOutcomeNew, cwcAccepted as cwcAcceptedNew } from '../cwc-client';
+describe('a letter that was already in the queue', () => {
+  it('says which, in both languages, and counts as accepted so the count is not given back', () => {
+    const delivered = { ok: true, cwc: { status: 'already_delivered' as const } };
+    const inFlight = { ok: true, cwc: { status: 'already_in_progress' as const } };
+    expect(cwcAcceptedNew(delivered)).toBe(true);
+    expect(cwcAcceptedNew(inFlight)).toBe(true);
+    expect(describeOutcomeNew(delivered)).toMatchObject({ state: 'sent', already: true, note: expect.stringContaining('already delivered') });
+    expect(describeOutcomeNew(inFlight)).toMatchObject({ state: 'sent', already: true, note: expect.stringContaining('already have this letter') });
+    expect(describeOutcomeNew(delivered, 'es').note).toMatch(/Ya entregamos/);
+    expect(describeOutcomeNew(inFlight, 'es').note).toMatch(/Ya tenemos/);
+  });
+  it('a queued letter is "on its way", never "Sent"', () => {
+    expect(describeOutcomeNew({ ok: true, cwc: { status: 'queued' } }).note).toMatch(/^On its way/);
+    expect(describeOutcomeNew({ ok: true, cwc: { status: 'queued' } }, 'es').note).toMatch(/^En camino/);
+  });
+});
+
+describe('not a federal matter', () => {
+  it('falls back to the writer\'s own email with a truthful line, in both languages', () => {
+    const o = { ok: true, cwc: { status: 'not_federal' as const } };
+    expect(describeOutcomeNew(o)).toMatchObject({ state: 'failed', note: 'We could not deliver this to Congress because it is not a federal matter. Your letter is below to send yourself.' });
+    expect(describeOutcomeNew(o, 'es').note).toMatch(/no es un asunto federal/);
+    expect(cwcAcceptedNew(o)).toBe(false);
+  });
+});

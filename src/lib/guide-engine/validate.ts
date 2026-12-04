@@ -39,7 +39,14 @@ export function cleanQuestion(raw: string, keepClause = false): string | null {
     .replace(/\s+/g, ' ')
     .trim();
   // A question the model ended with a period ("What would it change for you.") is the same question: fix the mark in code instead of burning the retry.
-  if (!/[?¿]/.test(t) && sentences(t).length === 1 && /^\s*(what|how|who|when|where|which|why|do|does|did|would|could|can|have|has|is|are|qué|cómo|cuánt[oa]s?|quién|cuándo|dónde)\b/i.test(t)) t = t.replace(/[.\s]+$/, '') + '?';
+  // Also when a clause comes first ("Thirty years driving school buses. What would change for you if ... in."): the last sentence is the question.
+  if (!/[?¿]/.test(t)) {
+    const all = sentences(t);
+    const lastS = all[all.length - 1] ?? '';
+    if (all.length >= 1 && /^\s*(what|how|who|when|where|which|why|do|does|did|would|could|can|have|has|is|are|qué|cómo|cuánt[oa]s?|quién|cuándo|dónde)\b/i.test(lastS)) {
+      t = `${all.slice(0, -1).join(' ')}${all.length > 1 ? ' ' : ''}${lastS.replace(/[.\s]+$/, '')}?`;
+    }
+  }
   // Cut to the first sentence that asks.
   const parts = sentences(t);
   const firstAsk = parts.find((s) => /[?¿]/.test(s));
@@ -194,6 +201,11 @@ const GENERIC_LEXICON =
 const lexiconStems = (extra: string): Set<string> =>
   new Set(contentStems(`${GENERIC_LEXICON} ${extra}`));
 
+/** Words that only name the policy as a hypothetical (passed, in place, existed), allowed in a change question. */
+export const CHANGE_LEXICON =
+  'pass passed passes passing become became law place adopted adopt enacted enact signed approved approve exist exists existed existing available ' +
+  'aprobara aprobaran aprobado existieran existiera existiese hubieran hubiera llegado llegaran llegara sido diferente lugar ley';
+
 /** Q7: content words nobody said (not in their words, the subject, or the lexicon). */
 export function presupposedWords(question: string, their: string, subject: string, extraLexicon = '', lang: Lang = 'en'): string[] {
   const ok = new Set([...contentStems(their), ...contentStems(subject), ...lexiconStems(extraLexicon)]);
@@ -322,6 +334,7 @@ export const CORRECTIONS: Record<string, string> = {
   handoff_not_allowed: 'Your last reply was the hand-off sentence, which is not allowed. Ask the one question.',
   sensitive: 'Your last reply asked for sensitive detail. Never ask for a diagnosis, income, status, a name, an address, a legal case or details of a hard event.',
   banned_shape: 'Your last reply used a stock shape ("tell me more", "walk me through", "what does it mean to you", "what happened"). Ask for something concrete they could know.',
+  ungrammatical: 'Your last reply pasted a fragment of their words into the sentence. Name a noun of theirs inside a complete, ordinary question.',
   presupposes: 'Your last reply used words the person never said. Use only their own words, the policy phrase and plain question words.',
   not_a_question: 'Your last reply was a statement with a question mark. Open with a question word (what, how, who, when) or an auxiliary in question order (do you, have you).',
   clause_subject: 'Your last reply put a whole sentence of theirs into the question as if it were a noun ("What has everything costs more cost you"). Name one plain noun of theirs, such as "rent" or "groceries", or ask the next thing instead.',
@@ -381,8 +394,10 @@ export function validateQuestion(text: string, v: ValidateInput): Failure | null
   if (shape) return fail('banned_shape', shape.name);
   // A statement with a question mark ("You have contacted the building department already?") is not a question: it opens with an auxiliary or a preposition, or holds a question word ("If it closed, what would change?").
   if (lang === 'en' && !QUESTION_OPENER.test(text) && !/\b(what|how|who|whom|whose|when|where|which|why)\b/i.test(text)) return fail('not_a_question', 'does not open as a question');
-  // Q7
-  const pre = presupposes(text, their, subject, def.lexicon, lang);
+  // A fragment of theirs pasted into the sentence ("How much would only gone down about nine hundred change").
+  if (/\bwould\s+(?:only\s+|just\s+)?(?:gone|been|done|had|got|gotten)\b/i.test(text)) return fail('ungrammatical', 'their fragment pasted into the sentence');
+  // Q7. A change question may name the policy as a hypothetical ("if it passed"), so the verbs of enactment are not an assertion.
+  const pre = presupposes(text, their, subject, plan.piece === 'change' ? `${def.lexicon} ${CHANGE_LEXICON}` : def.lexicon, lang);
   if (pre) return { ...fail('presupposes', `${pre.reason}: ${pre.quoted.map((q) => `"${q}"`).join(', ')}`), quoted: pre.quoted };
   // A slot question names one plain noun of theirs, never their whole message or a clause of it.
   if (def.pieces.find((p) => p.id === plan.piece)?.slotSubject) {

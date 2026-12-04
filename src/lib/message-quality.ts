@@ -1,3 +1,4 @@
+import { splitSentences } from './talking-points';
 /**
  * Best-practice quality gate for constituent messages.
  *
@@ -357,7 +358,7 @@ export function dropSentences(text: string, bad: (sentence: string) => boolean):
   const paragraphs = (text || '').split(/\n\s*\n/);
   const outParas: string[] = [];
   for (const para of paragraphs) {
-    const sentences = para.trim().split(/(?<=[.!?])\s+/).filter(Boolean);
+    const sentences = splitSentences(para.trim());
     const kept: string[] = [];
     let dropped = false;
     for (const sentence of sentences) {
@@ -407,6 +408,23 @@ function numbersIn(text: string): Set<string> {
       out.add(String(WORD_NUMBERS[tens] + WORD_NUMBERS[ones]));
     }
   }
+  // Runs of spelled numbers: "nine hundred" is 900, "thirty eight thousand" is 38000, "two hundred fifty" is 250.
+  let total = 0;
+  let current = 0;
+  let run = 0;
+  const flush = () => { if (run > 1) out.add(String(total + current)); total = 0; current = 0; run = 0; };
+  for (const w of (text || '').toLowerCase().match(/[a-z]+|[^a-z\s]+/g) || []) {
+    const parts = w.split('-');
+    const vals = parts.every((p) => p in WORD_NUMBERS) ? parts.map((p) => WORD_NUMBERS[p]) : null;
+    if (!vals) { flush(); continue; }
+    for (const v of vals) {
+      run++;
+      if (v === 100) current = (current || 1) * 100;
+      else if (v === 1000) { total += (current || 1) * 1000; current = 0; }
+      else current += v;
+    }
+  }
+  flush();
   return out;
 }
 
@@ -506,13 +524,15 @@ export function addedFrequencyWords(draft: string, source: string): string[] {
   return [...new Set(found.map((w) => w.toLowerCase()))].filter((w) => !said.has(w));
 }
 
-export function openingRepeatsBody(opening: string, body: string): boolean {
+export function openingRepeatsBody(opening: string, body: string, topicText = ''): boolean {
   if (sharesVerbatimRun(opening, body, 8)) return true;
   // Same credentials restated in new words ("I am a renter in Reno" then
   // "I have rented the same apartment in Reno for six years"): the opening
   // and the body's first sentence share most of their content words.
   const firstSentence = (body || '').trim().split(/(?<=[.!?])\s+/)[0] || '';
-  const shared = contentWords(opening).filter((w) => contentWords(firstSentence).includes(w));
+  // The campaign's own topic words ("paid family leave", "Nevada") are not a repeated introduction.
+  const topic = new Set([...contentWords(topicText), 'constituent', 'writing', 'write']);
+  const shared = contentWords(opening).filter((w) => !topic.has(w) && contentWords(firstSentence).includes(w));
   // Three shared content words is already "I drive a school bus" twice.
   return shared.length >= 3;
 }

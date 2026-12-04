@@ -50,7 +50,8 @@ describe('locTopicsForIssueArea', () => {
     expect(locTopicsForIssueArea('Families', undefined, 'abortion')).toEqual(['Families']);
   });
   it('falls back via keywords, then to Government Operations', () => {
-    expect(locTopicsForIssueArea('School Meals Access')).toEqual(['Education']);
+    // CRS files school meals (child nutrition) under Agriculture and Food.
+    expect(locTopicsForIssueArea('School Meals Access')).toEqual(['Agriculture and Food']);
     expect(locTopicsForIssueArea('zzz nothing', 'zzz')).toEqual(['Government Operations and Politics']);
     expect(locTopicsForIssueArea(null)).toEqual(['Government Operations and Politics']);
   });

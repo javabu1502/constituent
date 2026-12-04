@@ -167,6 +167,21 @@ function markLast(def: GuideDef, ctx: GuideCtx, s: State, q: QuestionPlan, ceili
   return ceilingHit || finalWording || (!def.minBeforeAsk && onlyOpen) ? { ...q, last: true } : q;
 }
 
+/** The hand-off is too early: fewer than the guide's minimum of questions asked and answered, and nothing excuses it. */
+export function belowMinimum(def: GuideDef, s: State): boolean {
+  const min = def.minAnsweredQuestions ?? 0;
+  return min > 0 && s.answeredQuestions < min && s.counters.declines === 0 && !s.counters.wroteIt && !s.openingComplete;
+}
+
+/** The next question when the minimum is not met: a required piece nobody has asked comes before a second question about a piece already answered. */
+function minimumPick(def: GuideDef, ctx: GuideCtx, s: State, skip: ReadonlyArray<string>): { piece: string; target: string } | null {
+  for (const p of def.pieces) {
+    if (!isOpen(p, ctx, s, skip) || s.pieces[p.id] !== 'not_asked' || !isRequired(p, ctx)) continue;
+    return { piece: p.id, target: openTargets(p, s)[0] };
+  }
+  return nextPiece(def, ctx, s, skip, true) ?? anyOpen(def, ctx, s, skip);
+}
+
 const answeredQuestion = (s: State): boolean => s.asked.some((a) => a.reply?.kind === 'answer');
 
 /** The judge's noun phrase, when it is in their words and not first person ("doing everything myself" cannot be put back to them). */
@@ -180,6 +195,8 @@ function guardPlan(def: GuideDef, ctx: GuideCtx, s: State, skip: ReadonlyArray<s
   const last = s.users[s.users.length - 1];
   if (last?.kind === 'crisis') return { kind: 'say', line: 'crisis' };
   if (last?.kind === 'redirect') return { kind: 'say', line: 'redirect' };
+  // Their stated view is against a fixed-position campaign: one neutral line, no questions, no draft.
+  if (ctx.flags.contrary && def.lines.contrary) return { kind: 'say', line: 'contrary' };
   if (s.counters.wroteIt) {
     const p = def.pieces.find((x) => x.fixedOnWriteIt?.(ctx) && (!x.enabled || x.enabled(ctx)) && s.pieces[x.id] === 'not_asked' && !s.blocked[x.id] && !skip.includes(x.id));
     if (p) return { kind: 'question', piece: p.id, target: openTargets(p, s)[0] ?? '', fixed: true };
@@ -188,6 +205,8 @@ function guardPlan(def: GuideDef, ctx: GuideCtx, s: State, skip: ReadonlyArray<s
   if (s.counters.declines >= 2) return { kind: 'handoff', reason: 'declines' };
   // "One more question." was sent: whatever the reply, the only next move is the hand-off (no judge, no extra piece).
   if (def.minBeforeAsk && saidLast(def, s)) return { kind: 'handoff', reason: 'last_said' };
+  // "One more question." was said and answered: the promise is kept, whatever the judge would say now (a gate piece is still asked).
+  if (s.asked.some((a) => a.lastSaid && a.reply?.kind === 'answer') && !gatePiece(def, ctx, s, skip)) return { kind: 'handoff', reason: 'last_question' };
   if (s.counters.questions > 0 && def.closeWhen?.(s, ctx) && depthMet(def, ctx, s)) return { kind: 'handoff', reason: 'close' };
   if (s.counters.questions >= def.ceiling(ctx, s)) {
     // A gating piece (the view, on an open campaign) is asked once more even at the ceiling: no hand-off without it.
@@ -236,8 +255,12 @@ function planInner(def: GuideDef, ctx: GuideCtx, s: State, skip: ReadonlyArray<s
       }
       // Enough, but the code gate is still open: ask that piece first, whatever the judge says.
       const gate = gatePiece(def, ctx, s, skip);
-      if (!gate) return { kind: 'handoff', reason: 'judge' };
-      return markLast(def, ctx, s, toQuestion(gate), reaches, true);
+      if (gate) return def.minBeforeAsk ? markLast(def, ctx, s, toQuestion(gate), reaches, true) : { kind: 'question', piece: gate.piece, target: gate.target, fixed: false };
+      // Too early: the guide's minimum of answered questions is not met. Ask the next open piece, whatever the judge says.
+      const more = belowMinimum(def, s) ? minimumPick(def, ctx, s, skip) : null;
+      if (!more) return { kind: 'handoff', reason: 'judge' };
+      // The judge already said enough: this question only brings the conversation to the minimum, so code promises it is the last ("One more question.") and keeps the promise (guardPlan hands off after it).
+      return markLast(def, ctx, s, { kind: 'question', piece: more.piece, target: more.target, fixed: false, about: null }, true, false);
     }
     const named = verdict.missing ? def.pieces.find((p) => p.id === verdict.missing) : undefined;
     // A late or last piece the judge names waits for its turn (the interview rule); a follow-up is chosen by code from their answer.
@@ -258,6 +281,9 @@ function planInner(def: GuideDef, ctx: GuideCtx, s: State, skip: ReadonlyArray<s
 function planByCode(def: GuideDef, ctx: GuideCtx, s: State, skip: ReadonlyArray<string>): Plan {
   const next = nextPiece(def, ctx, s, skip);
   if (next) return markLast(def, ctx, s, toQuestion(next), s.counters.questions + 1 >= def.ceiling(ctx, s), false);
+  // Nothing left by the code rule, but the minimum is not met: one more question, and it is the last.
+  const forced = belowMinimum(def, s) ? minimumPick(def, ctx, s, skip) : null;
+  if (forced) return markLast(def, ctx, s, { kind: 'question', piece: forced.piece, target: forced.target, fixed: false }, true, false);
   return underMinimum(def, s) && s.counters.needMore === 0 ? { kind: 'say', line: 'need_more' } : { kind: 'handoff', reason: 'done' };
 }
 
@@ -272,6 +298,7 @@ export function planTurn(def: GuideDef, ctx: GuideCtx, messages: ReadonlyArray<M
  * question ceiling was reached. The server always hands off in those cases.
  */
 export function canDraft(def: GuideDef, ctx: GuideCtx, messages: ReadonlyArray<Msg>): boolean {
+  if (ctx.flags.contrary && def.lines.contrary) return false;
   let lastUser = -1;
   messages.forEach((m, i) => { if (m.role === 'user') lastUser = i; });
   if (lastUser < 0) return false;

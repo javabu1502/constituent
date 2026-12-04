@@ -67,6 +67,7 @@ export const researchLimiter = rateLimit({ windowMs: 60_000, maxRequests: 10 });
 export const generateLimiter = rateLimit({ windowMs: 60_000, maxRequests: 5 });     // expensive generation
 export const summaryLimiter = rateLimit({ windowMs: 60_000, maxRequests: 15 });     // has Supabase cache
 export const writeLimiter = rateLimit({ windowMs: 60_000, maxRequests: 40 });      // track-send, message-feedback, participate, stories; per IP
+export const routeLimiter = rateLimit({ windowMs: 60_000, maxRequests: 20 });      // routing decision (two haiku calls at most)
 export const lookupLimiter = rateLimit({ windowMs: 60_000, maxRequests: 15 });     // representatives
 // Legislator activity: one call per legislator page, each an uncached Open
 // States call plus two Google News RSS calls. A person reads a handful of

@@ -38,6 +38,9 @@ vi.mock('@/lib/cwc', () => ({
   enqueueCwcDeliveries: (...args: unknown[]) => mockEnqueue(...args),
 }));
 
+const mockRouter = vi.fn(async (_i?: unknown) => null as null | { source: 'router'; evidence: string });
+vi.mock('@/lib/cwc/router-basis', () => ({ routerFederalBasis: (i: unknown) => mockRouter(i) }));
+
 vi.mock('@/lib/turnstile', () => ({
   verifyTurnstile: vi.fn(() => Promise.resolve(true)),
 }));
@@ -138,6 +141,7 @@ describe('POST /api/track-send', () => {
       ...validBody,
       delivery_method: 'cwc',
       delivery_status: 'cwc_submitted',
+      federal_basis: { source: 'router', evidence: 'rule:bill' },
       cwc: { prefix: 'Mr.', street: '1 Main St', zip: '95814', email: 'john@example.com', subject: 'Please act on climate', senate_class: 1 },
     };
     const post = async (body: unknown, ip: string) => {
@@ -153,13 +157,15 @@ describe('POST /api/track-send', () => {
     beforeEach(() => {
       process.env.CWC_DELIVERY_ENABLED = 'true';
       mockEnqueue.mockReset();
+      mockRouter.mockReset();
+      mockRouter.mockResolvedValue(null);
     });
     afterEach(() => {
       delete process.env.CWC_DELIVERY_ENABLED;
     });
 
     it('reports queued when the content gate passes and the row is enqueued', async () => {
-      mockEnqueue.mockResolvedValue({ enqueued: 1, held: 0, blockedKeys: [] });
+      mockEnqueue.mockResolvedValue({ enqueued: 1, held: 0, blockedKeys: [], existing: [], notFederalKeys: [] });
       const { status, data } = await post(cwcBody, '10.8.0.1');
       expect(status).toBe(200);
       expect(mockEnqueue).toHaveBeenCalledTimes(1);
@@ -167,10 +173,64 @@ describe('POST /api/track-send', () => {
     });
 
     it('reports held / blocked from the content gate', async () => {
-      mockEnqueue.mockResolvedValueOnce({ enqueued: 0, held: 1, blockedKeys: [] });
+      mockEnqueue.mockResolvedValueOnce({ enqueued: 0, held: 1, blockedKeys: [], existing: [], notFederalKeys: [] });
       expect((await post(cwcBody, '10.8.0.2')).data.cwc).toEqual({ status: 'held' });
-      mockEnqueue.mockResolvedValueOnce({ enqueued: 0, held: 0, blockedKeys: ['k'] });
+      mockEnqueue.mockResolvedValueOnce({ enqueued: 0, held: 0, blockedKeys: ['k'], existing: [], notFederalKeys: [] });
       expect((await post(cwcBody, '10.8.0.3')).data.cwc).toEqual({ status: 'blocked' });
+    });
+
+    it('says so when the letter was already in the queue, instead of reporting it queued', async () => {
+      mockEnqueue.mockResolvedValueOnce({ enqueued: 0, held: 0, blockedKeys: [], notFederalKeys: [], existing: [{ messageKey: 'k', officeCode: 'SCA01', outcome: 'already_delivered' }] });
+      expect((await post(cwcBody, '10.8.0.20')).data.cwc).toEqual({ status: 'already_delivered' });
+      mockEnqueue.mockResolvedValueOnce({ enqueued: 0, held: 0, blockedKeys: [], notFederalKeys: [], existing: [{ messageKey: 'k', officeCode: 'SCA01', outcome: 'already_in_progress' }] });
+      expect((await post(cwcBody, '10.8.0.21')).data.cwc).toEqual({ status: 'already_in_progress' });
+    });
+
+    it('a resend that was requeued reads as queued', async () => {
+      mockEnqueue.mockResolvedValueOnce({ enqueued: 1, held: 0, blockedKeys: [], notFederalKeys: [], existing: [{ messageKey: 'k', officeCode: 'SCA01', outcome: 'requeued' }] });
+      expect((await post(cwcBody, '10.8.0.22')).data.cwc).toEqual({ status: 'queued' });
+    });
+
+    it('a contact letter with no federal basis is NOT queued for Congress and says why', async () => {
+      const { federal_basis: _drop, ...noBasis } = cwcBody as typeof cwcBody & { federal_basis?: unknown };
+      void _drop;
+      const { status, data } = await post({ ...noBasis, issue_area: 'zzz', issue_subtopic: 'zzz unknown', message_body: 'Please look into the thing that bothers me about zzz.' }, '10.8.0.30');
+      expect(status).toBe(200);
+      expect(mockEnqueue).not.toHaveBeenCalled();
+      expect(data.cwc).toEqual({ status: 'not_federal', reason: 'no_basis' });
+    });
+
+    it('a basis from the client does not rescue a letter that reads as a city matter', async () => {
+      const { data } = await post({ ...cwcBody, message_body: 'Dear Representative, the city council should repave Elm Street and fix trash pickup.' }, '10.8.0.31');
+      expect(mockEnqueue).not.toHaveBeenCalled();
+      expect(data.cwc).toEqual({ status: 'not_federal', reason: 'outside_federal' });
+    });
+
+    // A deep link that preselects a representative, and a restored draft, reach
+    // the send step with Congress selected and NO routing decision. The server
+    // decides from the issue itself, so the client's silence is never a pass.
+    it('deep link / restored draft: no client basis, federal issue with positive evidence is queued', async () => {
+      const { federal_basis: _d, ...noBasis } = cwcBody as typeof cwcBody & { federal_basis?: unknown };
+      void _d;
+      mockEnqueue.mockResolvedValueOnce({ enqueued: 1, held: 0, blockedKeys: [], notFederalKeys: [], existing: [] });
+      mockRouter.mockResolvedValueOnce({ source: 'router', evidence: 'rule:medicare' });
+      const { data } = await post({ ...noBasis, issue_area: 'Social Security', issue_subtopic: 'Medicare coverage for seniors', message_body: 'Please protect Medicare coverage for seniors.' }, '10.8.0.40');
+      expect(data.cwc).toEqual({ status: 'queued' });
+      expect(mockEnqueue.mock.calls[0][0][0].federalBasis).toMatchObject({ source: 'router', evidence: 'rule:medicare' });
+      expect(mockRouter).toHaveBeenCalledTimes(1);
+    });
+
+    it('deep link / restored draft: no client basis and a local issue is not queued', async () => {
+      const { federal_basis: _d, ...noBasis } = cwcBody as typeof cwcBody & { federal_basis?: unknown };
+      void _d;
+      const { data } = await post({ ...noBasis, issue_area: 'Potholes', issue_subtopic: 'potholes on my street', message_body: 'Please fix the potholes on my street.' }, '10.8.0.41');
+      expect(mockEnqueue).not.toHaveBeenCalled();
+      expect(data.cwc).toMatchObject({ status: 'not_federal' });
+    });
+
+    it('reports not_federal when the queue layer refuses the item', async () => {
+      mockEnqueue.mockResolvedValueOnce({ enqueued: 0, held: 0, blockedKeys: [], notFederalKeys: ['k'], existing: [] });
+      expect((await post(cwcBody, '10.8.0.32')).data.cwc).toEqual({ status: 'not_federal' });
     });
 
     it('reports skipped with the reason when the payload cannot be built (single-token name)', async () => {

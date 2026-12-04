@@ -1,5 +1,6 @@
 'use client';
 
+import type { RoutingDecision } from '@/lib/routing/types';
 import { useReducer, useCallback, useEffect, useRef, useState, useMemo } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
@@ -62,6 +63,8 @@ export interface ContactState {
   personalWhy: string;
   // Message-first: the approved core message, drafted before address/officials.
   coreMessage: string;
+  /** Who the letter goes to and why, decided at the address step. Null for the old path and for restored drafts. */
+  routing: RoutingDecision | null;
   /** Level the guided interview decided on; null when the person wrote the form by hand. */
   /** AI-drafted frame from the core pass (subject/opening/ask), reused when
    *  a recipient is added later so every letter shares one voice. */
@@ -103,6 +106,7 @@ type ContactAction =
   | { type: 'SET_ASK'; payload: string }
   | { type: 'SET_PERSONAL_WHY'; payload: string }
   | { type: 'SET_CORE'; payload: string }
+  | { type: 'SET_ROUTING'; payload: RoutingDecision | null }
   | { type: 'SET_MESSAGE'; payload: { officialName: string; message: OfficialMessage } }
   | { type: 'SET_MESSAGES'; payload: Record<string, OfficialMessage> }
   | { type: 'UPDATE_MESSAGE'; payload: { officialName: string; field: 'subject' | 'body'; value: string } }
@@ -134,6 +138,7 @@ const initialState: ContactState = {
   ask: '',
   personalWhy: '',
   coreMessage: '',
+  routing: null,
   coreFrame: null,
   messages: {},
   loadingIds: new Set(),
@@ -191,6 +196,8 @@ function contactReducer(state: ContactState, action: ContactAction): ContactStat
       };
     case 'SET_ASK':
       return { ...state, ask: action.payload, interviewTranscript: action.payload === state.ask ? state.interviewTranscript : null };
+    case 'SET_ROUTING':
+      return { ...state, routing: action.payload };
     case 'SET_CORE':
       return { ...state, coreMessage: action.payload };
     case 'SET_CORE_FRAME':

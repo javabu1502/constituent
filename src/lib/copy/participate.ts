@@ -5,7 +5,7 @@
  * keeps the two in step.
  */
 import { USEFUL_ANSWER } from '../campaign-guide-state';
-import { deliveryStatusLabel } from '@/lib/delivery-status';
+import { deliveryStatusLabel, deliveryNextStep } from '@/lib/delivery-status';
 import { shortBillRef } from '@/lib/opening-question';
 
 export type CampaignLanguage = 'en' | 'es';
@@ -80,7 +80,7 @@ const en = {
   errZip: 'Please enter your 5-digit ZIP code. ZIP+4 is welcome.',
   prefilled: 'Your info has been filled from your account. Edit if needed.',
   prefilledNoAddress: 'Your name and email are filled from your account. Add your address below.',
-  title: 'Title (Mr., Ms., Dr.)',
+  title: 'Title',
   choose: 'Choose',
   yourName: 'Your Name',
   yourNamePlaceholder: 'Your full name',
@@ -129,7 +129,9 @@ const en = {
 
   // Send card
   stateBadge: 'State',
-  sentToCongress: 'Sent to Congress',
+  // The button after the queue accepted the letter. It is not delivered yet,
+  // so it does not say sent.
+  sentToCongress: 'On its way to Congress',
   sending: 'Sending',
   sendToCongress: 'Send to Congress',
   deliverSend: 'Send now',
@@ -145,13 +147,15 @@ const en = {
   message: 'Letter',
   cwcIdle: 'We deliver this to the office as soon as you press Send. Your name and address go with it.',
   cwcSending: 'Sending your letter.',
-  cwcSent: 'Sent. It usually reaches the office within minutes. A letter sent overnight can arrive the next morning.',
-  cwcHeld: 'We check some letters before they go to the office. This usually takes less than a day. We will email you when it is delivered.',
+  cwcSent: 'On its way. It usually reaches the office within minutes. A letter sent overnight can arrive the next morning. Sign in with this email address to see when it has arrived.',
+  cwcAlreadyDelivered: 'We already delivered this letter to the office. There is nothing more to send.',
+  cwcAlreadyInProgress: 'We already have this letter and are delivering it. There is nothing more to send.',
+  cwcHeld: 'We check some letters before they go to the office. This usually takes less than a day. Sign in with this email address to see where it stands.',
   cwcBlocked: 'We could not deliver this letter. You can copy it and send it from your own email.',
   webformIdle: 'We deliver this through the office’s own contact form. Your name and address go with it.',
   webformSending: 'Sending your letter.',
-  webformSent: 'We will deliver it through the office’s contact form within about an hour.',
-  webformHeld: 'We check some letters before they go to the office. This usually takes less than a day. We will email you when it is delivered.',
+  webformSent: 'We are filing it through the office’s contact form. This can take a few hours. Sign in with this email address to see when it has been filed.',
+  webformHeld: 'We check some letters before they go to the office. This usually takes less than a day. Sign in with this email address to see where it stands.',
 
   // Done step
   sent: 'Sent',
@@ -160,10 +164,13 @@ const en = {
   inTheCount: 'Offices tally letters from people in their district by issue. Yours is now in the count.',
   sendWhenReady: 'Nothing was sent. Press Go back to this letter below to send it.',
   finishInEmail: 'Finish in your email',
+  onItsWay: 'On its way',
   // One line per official on the done screen.
-  doneSent: (name: string) => `Sent to ${name}’s office.`,
-  doneSending: (name: string) => `On its way to ${name}’s office. We will email you when it arrives.`,
+  doneSent: (name: string) => `Delivered to ${name}’s office.`,
+  doneSending: (name: string) => `On its way to ${name}’s office. Sign in with this email address to see when it arrives.`,
   doneLabelled: (name: string, label: string) => `${name}: ${label}.`,
+  doneNotDelivered: (name: string, label: string, next: string | null) => `${name}: ${label}.${next ? ` ${next}` : ''}`,
+  nextStep: (status: string): string | null => deliveryNextStep(status),
   doneOpened: (name: string) => `${name}: Opened in your email. It is not sent until you press send there.`,
   doneFormOpened: (name: string) => `${name}: Opened the office’s form. Press send there to finish.`,
   doneCopied: (name: string) => `${name}: Copied. Paste it into an email and send it to finish.`,
@@ -262,7 +269,7 @@ const es: ParticipateCopy = {
   errZip: 'Escriba su código postal de 5 dígitos. También puede incluir los 4 dígitos extra.',
   prefilled: 'Sus datos se completaron desde su cuenta. Edítelos si hace falta.',
   prefilledNoAddress: 'Su nombre y correo se completaron desde su cuenta. Agregue su dirección abajo.',
-  title: 'Tratamiento (Sr., Sra., Dr.)',
+  title: 'Tratamiento',
   choose: 'Elegir',
   yourName: 'Su nombre',
   yourNamePlaceholder: 'Su nombre completo',
@@ -303,7 +310,7 @@ const es: ParticipateCopy = {
   done: 'Ver qué se envió',
 
   stateBadge: 'Estatal',
-  sentToCongress: 'Enviada al Congreso',
+  sentToCongress: 'En camino al Congreso',
   sending: 'Enviando',
   sendToCongress: 'Enviar al Congreso',
   deliverSend: 'Enviar ahora',
@@ -319,13 +326,15 @@ const es: ParticipateCopy = {
   message: 'Carta',
   cwcIdle: 'La entregamos a la oficina en cuanto usted presiona Enviar. Su nombre y dirección van con la carta.',
   cwcSending: 'Enviando su carta.',
-  cwcSent: 'Enviada. Normalmente llega a la oficina en minutos. Una carta enviada de noche puede llegar a la mañana siguiente.',
-  cwcHeld: 'Revisamos algunas cartas antes de que lleguen a la oficina. Normalmente toma menos de un día. Le enviaremos un correo cuando se entregue.',
+  cwcSent: 'En camino. Normalmente llega a la oficina en minutos. Una carta enviada de noche puede llegar a la mañana siguiente. Inicie sesión con este correo para ver cuándo llegó.',
+  cwcAlreadyDelivered: 'Ya entregamos esta carta a la oficina. No hay nada más que enviar.',
+  cwcAlreadyInProgress: 'Ya tenemos esta carta y la estamos entregando. No hay nada más que enviar.',
+  cwcHeld: 'Revisamos algunas cartas antes de que lleguen a la oficina. Normalmente toma menos de un día. Inicie sesión con este correo para ver cómo va.',
   cwcBlocked: 'No pudimos entregar esta carta. Puede copiarla y enviarla desde su propio correo.',
   webformIdle: 'La entregamos por el formulario de contacto de la oficina. Su nombre y dirección van con la carta.',
   webformSending: 'Enviando su carta.',
-  webformSent: 'La entregaremos por el formulario de contacto de la oficina en aproximadamente una hora.',
-  webformHeld: 'Revisamos algunas cartas antes de que lleguen a la oficina. Normalmente toma menos de un día. Le enviaremos un correo cuando se entregue.',
+  webformSent: 'La estamos presentando en el formulario de contacto de la oficina. Puede tardar algunas horas. Inicie sesión con este correo para ver cuándo se presentó.',
+  webformHeld: 'Revisamos algunas cartas antes de que lleguen a la oficina. Normalmente toma menos de un día. Inicie sesión con este correo para ver cómo va.',
 
   sent: 'Enviado',
   sentCount: (sent: number, total: number) => `${sent} de ${total} enviadas o abiertas en su correo`,
@@ -333,9 +342,17 @@ const es: ParticipateCopy = {
   inTheCount: 'Las oficinas cuentan por tema las cartas de personas de su distrito. La suya ya está en la cuenta.',
   sendWhenReady: 'No se envió nada. Presione Volver a esta carta abajo para enviarla.',
   finishInEmail: 'Termine en su correo',
-  doneSent: (name: string) => `Enviado a la oficina de ${name}.`,
-  doneSending: (name: string) => `En camino a la oficina de ${name}. Le enviaremos un correo cuando llegue.`,
+  onItsWay: 'En camino',
+  doneSent: (name: string) => `Entregada a la oficina de ${name}.`,
+  doneSending: (name: string) => `En camino a la oficina de ${name}. Inicie sesión con este correo para ver cuándo llega.`,
   doneLabelled: (name: string, label: string) => `${name}: ${label}.`,
+  doneNotDelivered: (name: string, label: string, next: string | null) => `${name}: ${label}.${next ? ` ${next}` : ''}`,
+  nextStep: (status: string): string | null =>
+    /refused/.test(status) ? 'La oficina no pudo confirmar su dirección. Revise el número de la casa y vuelva a escribirles.'
+      : /held|review/.test(status) ? 'La estamos revisando primero. No tiene que hacer nada.'
+      : /skipped/.test(status) ? 'No pudimos preparar esta carta para entregarla. Vuelva a escribirles y use Abrir en mi correo.'
+      : /blocked/.test(status) ? 'Esta carta no se entregó. Puede enviarla usted desde su correo.'
+      : 'No pudimos entregar esta carta. Vuelva a escribirles y presione Abrir en mi correo para enviarla usted.',
   doneOpened: (name: string) => `${name}: Abierta en su correo. No se envía hasta que usted presione enviar ahí.`,
   doneFormOpened: (name: string) => `${name}: Se abrió el formulario de la oficina. Presione enviar ahí para terminar.`,
   doneCopied: (name: string) => `${name}: Copiada. Péguela en un correo y envíela para terminar.`,

@@ -48,7 +48,7 @@ export const extraCopy = {
     openedBefore: 'Abierta. Ahora envíela desde su correo.',
     openedEarlier: 'Abierta antes. Envíela desde su correo.',
     sendAgain: 'Abrirla de nuevo',
-    lockedNote: 'Enviada. Los cambios aquí ya no modifican lo que recibe la oficina.',
+    lockedNote: 'En camino. Los cambios aquí ya no modifican lo que recibe la oficina.',
     streetWarning: 'Esta dirección parece una residencia estudiantil, un edificio de campus, un apartado postal, o no tiene número de casa. Las oficinas del Congreso solo aceptan cartas que traen un domicilio. Escriba la calle donde vive si puede.',
     editAddress: 'Editar mi dirección',
     useAnyway: 'Usar esta dirección de todos modos',

@@ -5,6 +5,7 @@ import { houseOfficeCode, senateOfficeCode } from './offices';
 import { CWC_STATE_CODES } from './constants';
 import type { CwcBill, CwcDelivery } from './types';
 import type { QueueItem } from './queue';
+import type { FederalBasis } from './federal-gate';
 import type { BillTypeKey } from './constants';
 
 /**
@@ -41,6 +42,8 @@ export interface TrackSendLike {
   issue_subtopic: string;
   message_body: string;
   campaign_id?: string;
+  /** A policy area a model chose at draft time. */
+  loc_topic?: string;
 }
 
 export interface CampaignBillContext {
@@ -51,6 +54,8 @@ export interface CampaignBillContext {
   bill_number: string | number | null;
   direction: string | null;
   headline: string | null;
+  /** congress.gov policy area of the bill. Not stored today; see the PR for the migration. */
+  bill_policy_area?: string | null;
 }
 
 export type BuildResult =
@@ -159,6 +164,8 @@ export function buildCwcQueueItem(opts: {
   /** messages.id — carried on the delivery so the drain can write the
    *  outcome back; NOT the queue identity (see stableMessageKey). */
   messageId: string;
+  /** Why this letter may go to Congress. See federal-gate.ts. */
+  federalBasis?: FederalBasis;
 }): BuildResult {
   const { body, cwc, campaign } = opts;
 
@@ -188,7 +195,10 @@ export function buildCwcQueueItem(opts: {
   if (nameParts.length < 2) return { ok: false, skip: 'advocate name has no last name' };
   const name = splitConstituentName(nameParts);
 
-  const topics = locTopicsForIssueArea(body.issue_area, campaign?.headline ?? undefined, body.issue_subtopic);
+  const topics = locTopicsForIssueArea(body.issue_area, campaign?.headline ?? undefined, body.issue_subtopic, {
+    billPolicyArea: campaign?.bill_policy_area,
+    aiTopic: body.loc_topic,
+  });
   // CampaignId is how an office rolls our deliveries up. A campaign has a
   // stable slug. The contact flow has no campaign, and it used to build the
   // ref out of the free-text issue and subtopic, so five ways of saying one
@@ -206,6 +216,7 @@ export function buildCwcQueueItem(opts: {
     campaignId: buildCampaignId({ campaignRef, bill: bill ?? undefined, stance }),
     // Delivery truth: the drain writes the outcome back to this messages row.
     messageId: opts.messageId,
+    ...(opts.federalBasis ? { federalBasis: opts.federalBasis } : {}),
     officialName: body.legislator_name?.trim() || undefined,
     constituent: {
       prefix: cwc.prefix,
@@ -233,6 +244,7 @@ export function buildCwcQueueItem(opts: {
       delivery,
       messageKey: stableMessageKey({ email: cwc.email, campaignRef, body: body.message_body }),
       billLevel,
+      federalBasis: opts.federalBasis,
     },
   };
 }

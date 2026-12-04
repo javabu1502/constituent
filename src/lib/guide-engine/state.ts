@@ -144,7 +144,15 @@ export function deriveState(def: GuideDef, ctx: GuideCtx, messages: ReadonlyArra
     blocked[p.id] = declined || (!!p.noProbe && hardship);
   }
 
+  const answeredQuestions = asked.filter((a) => !a.synthetic && a.reply?.kind === 'answer').length;
+  // The first message alone gave every required piece (the pieces' own detectors, never a model).
+  const firstAnswer = answers[0] ?? '';
+  const requiredHere = def.pieces.filter((p) => (!p.enabled || p.enabled(ctx)) && (typeof p.required === 'function' ? p.required(ctx) : p.required));
+  const openingComplete = !!firstAnswer && requiredHere.length > 0 && requiredHere.every((p) => !!p.volunteeredBy?.length && p.volunteeredBy.some((d) => runDetector(d, firstAnswer)));
+
   return {
+    answeredQuestions,
+    openingComplete,
     pieces,
     counts,
     blocked,

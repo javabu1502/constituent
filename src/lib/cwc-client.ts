@@ -239,7 +239,7 @@ export function isSentStatus(status: string | null | undefined): boolean {
 
 /** True when the queue took the message (queued or held for review). */
 export function cwcAccepted(outcome: SendOutcome | void | undefined): boolean {
-  return !!outcome && outcome.ok && (outcome.cwc?.status === 'queued' || outcome.cwc?.status === 'held');
+  return !!outcome && outcome.ok && (outcome.cwc?.status === 'queued' || outcome.cwc?.status === 'held' || outcome.cwc?.status === 'already_delivered' || outcome.cwc?.status === 'already_in_progress');
 }
 
 /** What a send click learned from /api/track-send. */
@@ -247,7 +247,7 @@ export interface SendOutcome {
   ok: boolean;
   /** Server-provided error text (cooldown, validation), shown to the user. */
   error?: string;
-  cwc?: { status: 'queued' | 'held' | 'blocked' | 'skipped' | 'error'; reason?: string };
+  cwc?: { status: 'queued' | 'held' | 'blocked' | 'skipped' | 'error' | 'already_delivered' | 'already_in_progress' | 'not_federal'; reason?: string };
 }
 
 /**
@@ -264,19 +264,21 @@ export type CwcButtonState = 'idle' | 'sending' | 'sent' | 'held' | 'failed' | '
 export const WEBFORM_COPY = {
   idle: 'We deliver this through the office\'s own contact form. Your name and address go with it.',
   sending: 'Sending your letter.',
-  sent: 'We will deliver it through the office\'s contact form within about an hour.',
-  held: 'We check some letters before they go to the office. This usually takes less than a day. We will email you when it is delivered.',
+  sent: 'We are filing it through the office\'s contact form. This can take a few hours. Sign in with this email address to see when it has been filed.',
+  held: 'We check some letters before they go to the office. This usually takes less than a day. Sign in with this email address to see where it stands.',
 } as const;
 
 export const CWC_COPY = {
   idle: 'We deliver this to the office as soon as you press Send. Your name and address go with it.',
   sending: 'Sending your letter.',
-  sent: 'Sent. It usually reaches the office within minutes. A letter sent overnight can arrive the next morning.',
-  held: 'We check some letters before they go to the office. This usually takes less than a day. We will email you when it is delivered.',
+  sent: 'On its way. It usually reaches the office within minutes. A letter sent overnight can arrive the next morning. Sign in with this email address to see when it has arrived.',
+  held: 'We check some letters before they go to the office. This usually takes less than a day. Sign in with this email address to see where it stands.',
+  alreadyDelivered: 'We already delivered this letter to the office. There is nothing more to send.',
+  alreadyInProgress: 'We already have this letter and are delivering it. There is nothing more to send.',
   blocked: 'We could not deliver this letter. You can copy it and send it from your own email.',
   fallbackPrefix: 'We could not deliver this letter.',
   checking: 'Checking delivery options',
-  lockedNote: 'Sent. Edits here no longer change what the office receives.',
+  lockedNote: 'On its way. Edits here no longer change what the office receives.',
   unresolvedAddress: 'We could not find this street address. Offices in Congress only accept letters that come with a home address. If you use a dorm or PO Box, enter the street where you live.',
   streetWarning: 'This looks like a dorm, a campus building or a PO Box, or it has no house number. Offices in Congress only accept letters that come with a home address. Enter the street where you live if you can.',
 } as const;
@@ -302,7 +304,7 @@ export function describeSendError(error: string | undefined, lang: string | null
 }
 
 /** Turn a send outcome into the card state + note the constituent sees. */
-export function describeCwcOutcome(outcome: SendOutcome | void, lang: string | null | undefined = 'en'): { state: CwcButtonState; note: string } {
+export function describeCwcOutcome(outcome: SendOutcome | void, lang: string | null | undefined = 'en'): { state: CwcButtonState; note: string; /** Set when the letter was already in the queue: the note is final and the card must not swap in its generic copy. */ already?: boolean } {
   const n = sendNotes(lang);
   const generic = `${n.fallbackPrefix} ${n.openInEmail}`;
   if (!outcome) return { state: 'failed', note: generic };
@@ -313,7 +315,13 @@ export function describeCwcOutcome(outcome: SendOutcome | void, lang: string | n
   const c = lang === 'es' ? participateCopy('es') : null;
   if (status === 'queued') return { state: 'sent', note: c ? c.cwcSent : CWC_COPY.sent };
   if (status === 'held') return { state: 'held', note: c ? c.cwcHeld : CWC_COPY.held };
+  // Already in the queue: say which, and show the card as done. Nothing new was queued.
+  if (status === 'already_delivered') return { state: 'sent', note: c ? c.cwcAlreadyDelivered : CWC_COPY.alreadyDelivered, already: true };
+  if (status === 'already_in_progress') return { state: 'sent', note: c ? c.cwcAlreadyInProgress : CWC_COPY.alreadyInProgress, already: true };
   if (status === 'blocked') return { state: 'blocked', note: c ? c.cwcBlocked : CWC_COPY.blocked };
+  // Not a federal matter: the card falls back to the writer's own email and Copy,
+  // with a plain line saying why. Nothing was queued.
+  if (status === 'not_federal') return { state: 'failed', note: n.notFederal };
   const reason = outcome.cwc?.reason ?? '';
   if (/no last name/i.test(reason)) return { state: 'failed', note: n.noLastName };
   return { state: 'failed', note: generic };

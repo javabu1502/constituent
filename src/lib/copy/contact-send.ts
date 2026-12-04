@@ -15,7 +15,6 @@ const en = {
   levelCongress: 'Congress',
   levelState: 'State Legislature',
   levelLocal: 'Local',
-  alsoWriteTo: 'Also write to:',
 
   // Errors the step writes itself
   draftFailedLetters: 'We could not draft your letters just now. Press Try Again.',
@@ -149,7 +148,6 @@ const es: ContactSendCopy = {
   levelCongress: 'El Congreso',
   levelState: 'Legislatura estatal',
   levelLocal: 'Local',
-  alsoWriteTo: 'También escribir a:',
 
   draftFailedLetters: 'No pudimos redactar sus cartas en este momento. Presione Intentar de nuevo.',
   wentWrong: 'Algo salió mal. Inténtelo de nuevo.',

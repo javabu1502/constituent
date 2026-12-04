@@ -44,18 +44,18 @@ describe('generator', () => {
     const msgs: Msg[] = [G, { role: 'user', content: 'my dad drives the vans and they break down a lot' }];
     const s = deriveState(campaignGuideDef, ctx, msgs);
     const q = generateQuestion(campaignGuideDef, ctx, plan('detail', 'current', 'the vans'), s);
-    expect(q).toMatch(/the vans/);
+    expect(q).toBe('How often do the vans break down?');
     expect(validateQuestion(q!, { def: campaignGuideDef, ctx, plan: plan('detail', 'current', 'the vans'), state: s })).toBeNull();
     const c = generateQuestion(campaignGuideDef, ctx, plan('change', '', 'the vans'), s);
-    expect(c).toBe('What would library funding change about the vans?');
+    expect(c).toBe('What would change for your dad when it comes to library funding?');
   });
 
   it('opens with their own fact (the one acknowledgement) when the phrase is a duration', () => {
     const msgs: Msg[] = [G, { role: 'user', content: 'I have been going to the library every Saturday for eleven years' }];
     const s = deriveState(campaignGuideDef, ctx, msgs);
     const p = plan('change', '', 'every Saturday for eleven years');
-    expect(generateQuestion(campaignGuideDef, ctx, p, s, true)).toBe('Every Saturday for eleven years. What would library funding change for you?');
-    expect(generateQuestion(campaignGuideDef, ctx, p, s, false)).toBe('What would library funding change for you?');
+    expect(generateQuestion(campaignGuideDef, ctx, p, s, true)).toBe('Every Saturday for eleven years. What would change for you when it comes to library funding?');
+    expect(generateQuestion(campaignGuideDef, ctx, p, s, false)).toBe('What would change for you when it comes to library funding?');
   });
 
   it('never asks from a family role ("as a mom")', () => {

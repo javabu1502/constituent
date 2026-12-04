@@ -25,7 +25,7 @@ import { storyCanDraft as engineStoryCanDraft } from '@/lib/story-guide-state';
 import { storytellerCopy } from '@/lib/copy/storyteller';
 import { participateCopy } from '@/lib/copy/participate';
 import { campaignGuideTurn } from '@/lib/campaign-guide-turn';
-import { canDraftFromGuide } from '@/lib/campaign-guide-state';
+import { canDraftFromGuide, isContraryToCampaign } from '@/lib/campaign-guide-state';
 import { openingQuestion } from '@/lib/opening-question';
 import { INTERVIEW_GREETING } from '@/lib/interview-system-prompt';
 import { contactGuideTurn } from '@/lib/contact-guide-turn';
@@ -177,6 +177,7 @@ export const storyCanDraft = (messages: Msg[], lang: 'en' | 'es' = 'en'): boolea
 /** The Draft button for the campaign guide is the product's own exported rule, called as the component calls it. */
 export const campaignCanDraft = (messages: Msg[], c: CampaignDef, stance: 'support' | 'oppose' | 'undecided' | null): boolean =>
   canDraftFromGuide(messages, {
-    open: !!c.is_official && stance !== 'support' && stance !== 'oppose',
+    open: !!c.is_official && !c.direction && stance !== 'support' && stance !== 'oppose',
+    contrary: isContraryToCampaign(messages, c),
     openingQuestion: !!openingQuestion({ campaign_type: c.campaign_type, story_prompt: c.opening_question ?? null }),
   });
