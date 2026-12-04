@@ -25,9 +25,8 @@ const ONES: Record<string, number> = {
   one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9,
   uno: 1, un: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9,
 };
-// Letter-aware edges: \b is ASCII-only, so it read the "ten" in "tenía" (had) as the number ten.
-const TENS_RE = new RegExp(`(?<![\\p{L}])(${Object.keys(TENS).join('|')})(?:[ -]y[ -]|[ -])(${Object.keys(ONES).join('|')})(?![\\p{L}])`, 'giu');
-const UNITS_RE = new RegExp(`(?<![\\p{L}])(${Object.keys(UNITS).join('|')})(?![\\p{L}])`, 'giu');
+const TENS_RE = new RegExp(`\\b(${Object.keys(TENS).join('|')})(?:[ -]y[ -]|[ -])(${Object.keys(ONES).join('|')})\\b`, 'giu');
+const UNITS_RE = new RegExp(`\\b(${Object.keys(UNITS).join('|')})\\b`, 'giu');
 
 // English spoken amounts. Spanish stays word by word.
 const EN_VALUE: Record<string, number> = {

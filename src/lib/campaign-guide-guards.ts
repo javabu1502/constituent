@@ -73,6 +73,9 @@ const BLOCK_OR_STREET = new RegExp([
   '\\bdirecci[oó]n exacta\\b',
 ].join('|'), 'iu');
 
+/** "Where do/did your child or you cross, live, wait, catch, walk, go to school, work": a more exact place than they gave. */
+const WHERE_EXACT = /\bwhere (?:on|along|about|specifically)\b|\bwhere (?:did|does|do) (?:that|it|this) (?:happen|occur|take place)\b|\bwhere (?:do|does|did|will|would|can|could)\b[^?]{0,40}\b(?:cross|crosses|crossed|live|lives|lived|wait|waits|waited|catch|catches|caught the bus|walk|walks|walked|work|works|worked|park|parks|parked|go to school|goes to school|attend|attends)\b|\bwhere (?:is|was|are|were) (?:the |that |this |your |their |his |her )?(?:\w+ ){0,2}(?:school|bus stop|stop sign|building|home|house|apartment|workplace|job)\b|\bd[oó]nde (?:cruza|cruzan|cruz[oó]|vive|viven|espera|esperan|toma|toman|camina|caminan|trabaja|trabajan|estudia|estudian|queda|est[aá]) (?:su |sus |el |la )?(?:\w+ )?(?:hij[oa]s?|ni[ñn][oa]s?|escuela|parada|casa|trabajo|cruce)\b/i;
+
 /** "you or your neighbors", "he or she": a pair, not a choice offered to the person. */
 const PAIR_OR = /\b(you|he|she|they|we|i) or (your|my|our|their|his|her|someone|anyone|others|people)\b|\byour \w+ or your \w+\b/i;
 
@@ -188,8 +191,8 @@ export function checkCampaignReply(reply: string, ctx: GuardContext): CampaignVi
     if (probe) push('e', 'hard', probe[0], 'they raised a hardship: never ask how bad it was, how scary, what it cost or what the worst part was. Ask what happened in practical terms, who helped, or what would have made a difference');
   }
 
-  // "Where ...?" draws a street name or an address, and a reworded retry asks the same thing: a hard fault, so the retry is a different question.
-  if (/^\W*(where|d[oó]nde)\b(?![^?]*\b(stand|se ubica|se sit[uú]a)\b)/i.test(question) && !out.some((v) => v.guard === 'e')) push('e', 'hard', question.slice(0, 60), 'never ask where something is or where it happened: it draws a street name or an address. Ask what happened, how often, how long or what it would change instead');
+  // "Where does/did/do [they or their child] cross, live, wait, catch, walk, go to school" asks for a place more exact than the one they gave.
+  if (WHERE_EXACT.test(question) && !out.some((v) => v.guard === 'e')) push('e', 'hard', question.slice(0, 60), 'never ask for a more exact place than they gave (a street, corner, crossing, building, school or stop). Ask instead what they have seen happen there, how often, or what it would change. Do not ask for a child\'s age or name');
 
   const shape = text.match(CAMPAIGN_SHAPES);
   if (shape) push('g', 'style', shape[0], 'a banned shape: ask for something concrete they saw, lived or were told');
