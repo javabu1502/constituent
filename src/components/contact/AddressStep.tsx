@@ -3,7 +3,10 @@
 import { useState, useCallback } from 'react';
 import type { ContactState, ContactAction } from './ContactFlow';
 import { chooseRecipientLevels, type GovLevel } from '@/lib/issue-jurisdiction';
-import { chooseLocalOfficials } from '@/lib/local-routing';
+import { chooseLocalOfficials, localBodyKind } from '@/lib/local-routing';
+import { requestRouting } from '@/lib/routing/client';
+import { officialsForTargets } from '@/lib/routing/apply';
+import type { LocalBody } from '@/lib/routing/types';
 import type { Official } from '@/lib/types';
 import { Button } from '@/components/ui/Button';
 import { AddressAutocomplete, type ParsedAddress } from '@/components/ui/AddressAutocomplete';
@@ -152,18 +155,42 @@ export function AddressStep({ state, dispatch }: AddressStepProps) {
       // rules, which meant a second copy of the jurisdiction logic lived in
       // prose inside the system prompt — and it disagreed. That prose filed
       // federal student aid under the states.
-      const levels = new Set(
-        chooseRecipientLevels({ issue: state.issue, issueCategory: state.issueCategory, ask: state.ask, personalWhy: state.personalWhy }),
-      );
       const all = data.officials as Official[];
-      // Within the local level, only the body that owns the issue (school board
-      // vs city council vs county commission) receives it.
-      const issueText = `${state.issue || ''} ${state.issueCategory || ''} ${state.ask || ''} ${state.personalWhy || ''}`;
-      const relevant = chooseLocalOfficials(all.filter((o) => levels.has((o.level as GovLevel) ?? 'federal')), issueText);
-      // Fallback ladder: jurisdiction match -> non-local officials -> everyone.
-      // Never blast local officials with an issue we couldn't classify.
-      const nonLocal = all.filter((o) => o.level !== 'local');
-      dispatch({ type: 'SELECT_REPS', payload: relevant.length > 0 ? relevant : nonLocal.length > 0 ? nonLocal : all });
+      // One decision, made from the ask and the issue only (the story never
+      // routes): the body that holds the power, double checked. See
+      // src/lib/routing. With no issue or ask to read, the old rules apply.
+      const askText = [state.issue, state.ask].filter(Boolean).join(' ').trim();
+      let relevant: Official[];
+      if (askText.length >= 3) {
+        const kinds = { school_district: 'school', city: 'city', county: 'county' } as const;
+        const localBodies = [...new Set(all.filter((o) => o.level === 'local').map((o) => kinds[localBodyKind(o) as keyof typeof kinds]).filter(Boolean))] as LocalBody[];
+        const decision = await requestRouting({
+          issue: state.issue || state.ask,
+          ask: state.issue ? state.ask || undefined : undefined,
+          category: state.issueCategory || undefined,
+          state: address.state,
+          city: address.city,
+          localBodies,
+          lang,
+          draftReason: state.coreFrame?.jurisdictionReason || undefined,
+        });
+        dispatch({ type: 'SET_ROUTING', payload: decision });
+        relevant = officialsForTargets(all, decision.targets);
+        // A body the product cannot reach has no recipients: the letter step
+        // drafts it for the person to send themselves.
+        const noRecipients = decision.status === 'unreachable' && decision.targets.levels.length === 0;
+        const nonLocal = all.filter((o) => o.level !== 'local');
+        dispatch({ type: 'SELECT_REPS', payload: noRecipients ? [] : relevant.length > 0 ? relevant : nonLocal.length > 0 ? nonLocal : all });
+      } else {
+        dispatch({ type: 'SET_ROUTING', payload: null });
+        const levels = new Set(
+          chooseRecipientLevels({ issue: state.issue, issueCategory: state.issueCategory, ask: state.ask, personalWhy: state.personalWhy }),
+        );
+        const issueText = `${state.issue || ''} ${state.issueCategory || ''} ${state.ask || ''} ${state.personalWhy || ''}`;
+        relevant = chooseLocalOfficials(all.filter((o) => levels.has((o.level as GovLevel) ?? 'federal')), issueText);
+        const nonLocal = all.filter((o) => o.level !== 'local');
+        dispatch({ type: 'SELECT_REPS', payload: relevant.length > 0 ? relevant : nonLocal.length > 0 ? nonLocal : all });
+      }
 
       // Save address + officials to profile for logged-in users (fire-and-forget)
       fetch('/api/profile', {

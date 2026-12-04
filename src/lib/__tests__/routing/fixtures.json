@@ -1,0 +1,3644 @@
+[
+ {
+  "id": "fp01",
+  "group": "federal_policy",
+  "text": "Please vote to extend the enhanced ACA premium tax credits. my premium is going from $380 to over $900 a month next year and we cant absorb that",
+  "userState": "NV",
+  "category": "Healthcare",
+  "expect": {
+   "primary": [
+    "federal"
+   ],
+   "forbid": [
+    "state",
+    "local"
+   ],
+   "kind": "policy",
+   "chamber": "both",
+   "localBody": "none",
+   "note": "ACA premium tax credits are set in federal tax law; only Congress can extend them.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "fp02",
+  "group": "federal_policy",
+  "text": "social security needs to be protected not cut. i paid in for 41 years. dont raise the retirement age",
+  "userState": "GA",
+  "category": "Seniors",
+  "expect": {
+   "primary": [
+    "federal"
+   ],
+   "forbid": [
+    "state",
+    "local"
+   ],
+   "kind": "policy",
+   "localBody": "none",
+   "note": "Social Security benefits and retirement age are purely federal.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "fp03",
+  "group": "federal_policy",
+  "text": "Stop the tariffs. Im a small business owner in Sparks and my costs on imported parts went up 30 percent since spring. Congress needs to take back its trade authority",
+  "userState": "NV",
+  "category": "Economy",
+  "expect": {
+   "primary": [
+    "federal"
+   ],
+   "forbid": [
+    "state",
+    "local"
+   ],
+   "kind": "policy",
+   "localBody": "none",
+   "note": "Tariffs and trade authority are federal; states and cities have no role.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "fp04",
+  "group": "federal_policy",
+  "text": "Raise the federal minimum wage. 7.25 is a joke nobody can live on that",
+  "userState": "NV",
+  "category": "Jobs",
+  "expect": {
+   "primary": [
+    "federal"
+   ],
+   "forbid": [
+    "state",
+    "local"
+   ],
+   "kind": "policy",
+   "localBody": "none",
+   "note": "The ask names the FEDERAL minimum wage (FLSA); the state wage floor is a different ask.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "fp05",
+  "group": "federal_policy",
+  "text": "student loan forgiveness.. I've been paying for 22 yrs on income driven repayment and still owe more than i borrowed. fix the interest",
+  "userState": "GA",
+  "category": "Education",
+  "expect": {
+   "primary": [
+    "federal"
+   ],
+   "forbid": [
+    "state",
+    "local"
+   ],
+   "kind": "policy",
+   "localBody": "none",
+   "note": "Federal student loans, IDR and interest are set by Congress and the Education Department.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "fp06",
+  "group": "federal_policy",
+  "text": "Medicare should cover dental, hearing, and vision. My mother pulled her own tooth last winter because she couldnt afford the dentist.",
+  "userState": "OH",
+  "category": "Healthcare",
+  "expect": {
+   "primary": [
+    "federal"
+   ],
+   "forbid": [
+    "state",
+    "local"
+   ],
+   "kind": "policy",
+   "localBody": "none",
+   "note": "Medicare benefit design is federal statute; a state legislature cannot add Medicare benefits.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "fp07",
+  "group": "federal_policy",
+  "text": "Please oppose any cuts to SNAP in the farm bill. the work requirement changes would kick people in my church food pantry line off benefits",
+  "userState": "NV",
+  "category": "Social Welfare",
+  "expect": {
+   "primary": [
+    "federal"
+   ],
+   "forbid": [
+    "local"
+   ],
+   "kind": "policy",
+   "localBody": "none",
+   "note": "SNAP eligibility and funding are set in the federal farm bill; states only administer, so state is tolerated but not primary.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "fp08",
+  "group": "federal_policy",
+  "text": "Members of congress should not be allowed to trade stocks. period. pass the ban",
+  "userState": "GA",
+  "category": "Government Ethics",
+  "expect": {
+   "primary": [
+    "federal"
+   ],
+   "forbid": [
+    "state",
+    "local"
+   ],
+   "kind": "policy",
+   "localBody": "none",
+   "note": "Only Congress can regulate its own members.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "fp09",
+  "group": "federal_policy",
+  "text": "Por favor apoyen una reforma migratoria. Mi esposo lleva 15 años aquí trabajando y pagando impuestos y todavía no hay camino a la ciudadanía.",
+  "userState": "GA",
+  "category": "Immigration",
+  "expect": {
+   "primary": [
+    "federal"
+   ],
+   "forbid": [
+    "state",
+    "local"
+   ],
+   "kind": "policy",
+   "localBody": "none",
+   "note": "Immigration reform and a path to citizenship are exclusively federal. (Spanish)",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "fp10",
+  "group": "federal_policy",
+  "text": "air traffic control is understaffed and my flights out of RNO get delayed constantly. fund the FAA",
+  "userState": "NV",
+  "category": "Transportation",
+  "expect": {
+   "primary": [
+    "federal"
+   ],
+   "forbid": [
+    "state",
+    "local"
+   ],
+   "kind": "policy",
+   "localBody": "none",
+   "note": "FAA and air traffic control are federal; the airport authority does not staff towers.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "fp11",
+  "group": "federal_policy",
+  "text": "Lower the price of insulin and prescription drugs, let Medicare negotiate more of them",
+  "userState": "GA",
+  "category": "Healthcare",
+  "expect": {
+   "primary": [
+    "federal"
+   ],
+   "forbid": [
+    "local"
+   ],
+   "kind": "policy",
+   "localBody": "none",
+   "note": "Medicare negotiation is federal. States can cap copays on state-regulated plans, so state is tolerated.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "sp01",
+  "group": "state_policy",
+  "text": "Nevada teachers are leaving in droves. Raise per pupil funding and teacher pay in the next session",
+  "userState": "NV",
+  "category": "Education",
+  "expect": {
+   "primary": [
+    "state"
+   ],
+   "forbid": [
+    "federal"
+   ],
+   "kind": "policy",
+   "localBody": "none",
+   "note": "Per-pupil funding is set by the Legislature ('next session'). Districts negotiate pay, so local is tolerated.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "sp02",
+  "group": "state_policy",
+  "text": "Georgia needs to fully expand Medicaid. We are one of ten states that havent and rural hospitals keep closing",
+  "userState": "GA",
+  "category": "Healthcare",
+  "expect": {
+   "primary": [
+    "state"
+   ],
+   "forbid": [
+    "local"
+   ],
+   "kind": "policy",
+   "localBody": "none",
+   "note": "Medicaid expansion is a state decision (legislature and governor). Congress already authorized it.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "sp03",
+  "group": "state_policy",
+  "text": "car insurance rates in Las Vegas are out of control, mine went up 40% with no accidents. the insurance commissioner needs to do something",
+  "userState": "NV",
+  "category": "Insurance",
+  "expect": {
+   "primary": [
+    "state"
+   ],
+   "forbid": [
+    "federal",
+    "local"
+   ],
+   "kind": "policy",
+   "localBody": "none",
+   "note": "Auto insurance rates are regulated by the state Division of Insurance (McCarran-Ferguson leaves it to states).",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "sp04",
+  "group": "state_policy",
+  "text": "End the state income tax like Tennessee and Florida did",
+  "userState": "GA",
+  "category": "Taxes",
+  "expect": {
+   "primary": [
+    "state"
+   ],
+   "forbid": [
+    "federal",
+    "local"
+   ],
+   "kind": "policy",
+   "localBody": "none",
+   "note": "State income tax is set by the General Assembly.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "sp05",
+  "group": "state_policy",
+  "text": "The grid failed again. ERCOT needs to be forced to weatherize, people died in 2021",
+  "userState": "TX",
+  "category": "Energy",
+  "expect": {
+   "primary": [
+    "state"
+   ],
+   "forbid": [
+    "local"
+   ],
+   "kind": "policy",
+   "localBody": "none",
+   "note": "ERCOT is an intrastate grid regulated by the Texas PUC and Legislature, deliberately outside FERC.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "sp06",
+  "group": "state_policy",
+  "text": "Georgia's 6 week abortion ban needs to be repealed",
+  "userState": "GA",
+  "category": "Reproductive Rights",
+  "expect": {
+   "primary": [
+    "state"
+   ],
+   "forbid": [
+    "local"
+   ],
+   "kind": "policy",
+   "localBody": "none",
+   "note": "The ask is to repeal a state statute; only the General Assembly can.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "sp07",
+  "group": "state_policy",
+  "text": "Nursing homes in this state are understaffed and nobody inspects them. my dad's facility in Henderson had one aide for 30 residents overnight. the state needs to set staffing minimums and actually inspect",
+  "userState": "NV",
+  "category": "Seniors",
+  "expect": {
+   "primary": [
+    "state"
+   ],
+   "forbid": [
+    "local"
+   ],
+   "kind": "policy",
+   "localBody": "none",
+   "ambiguous": true,
+   "note": "Nursing home licensing and inspection are state functions; the ask names the state. CMS sets federal participation standards, so federal is tolerated.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "sp08",
+  "group": "state_policy",
+  "text": "Las licencias de conducir para todos deben seguir. No quiten la tarjeta de autorización de conducir en Nevada",
+  "userState": "NV",
+  "category": "Immigration",
+  "expect": {
+   "primary": [
+    "state"
+   ],
+   "forbid": [
+    "federal",
+    "local"
+   ],
+   "kind": "policy",
+   "localBody": "none",
+   "note": "Driver authorization cards are a Nevada DMV program created by state law, even though the topic sounds like immigration. (Spanish)",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "sp09",
+  "group": "state_policy",
+  "text": "Stop handing out tax abatements to data centers in Storey county. they use our water and pay nothing",
+  "userState": "NV",
+  "category": "Economy",
+  "expect": {
+   "primary": [
+    "state"
+   ],
+   "forbid": [
+    "federal"
+   ],
+   "kind": "policy",
+   "localBody": "none",
+   "note": "Abatements are granted by the state (GOED) under state law. County siting role makes local tolerated.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "lp01",
+  "group": "local_policy",
+  "text": "the potholes on Lemmon Dr are destroying my truck. been reporting it to the city for a year",
+  "userState": "NV",
+  "category": "Infrastructure",
+  "expect": {
+   "primary": [
+    "local"
+   ],
+   "forbid": [
+    "federal",
+    "state"
+   ],
+   "kind": "policy",
+   "localBody": "city",
+   "note": "A named local street maintained by the city.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "lp02",
+  "group": "local_policy",
+  "text": "Our water bill tripled after the county put in new meters. Dekalb watershed billing is a mess and nobody fixes it",
+  "userState": "GA",
+  "category": "Utilities",
+  "expect": {
+   "primary": [
+    "local"
+   ],
+   "forbid": [
+    "federal",
+    "state"
+   ],
+   "kind": "policy",
+   "localBody": "county",
+   "note": "The water utility is a county department; billing is the county commission's to fix.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "lp03",
+  "group": "local_policy",
+  "text": "The city council wants to rezone the lot behind our houses for a 4 story apartment complex. No traffic study, nothing. Vote no",
+  "userState": "NV",
+  "category": "Housing",
+  "expect": {
+   "primary": [
+    "local"
+   ],
+   "forbid": [
+    "federal",
+    "state"
+   ],
+   "kind": "policy",
+   "localBody": "city",
+   "note": "Zoning is a city council decision.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "lp04",
+  "group": "local_policy",
+  "text": "trash pickup missed our street 3 weeks in a row",
+  "userState": "GA",
+  "category": "Public Services",
+  "expect": {
+   "primary": [
+    "local"
+   ],
+   "forbid": [
+    "federal",
+    "state"
+   ],
+   "kind": "policy",
+   "localBody": "city",
+   "note": "Solid waste collection is municipal.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "lp05",
+  "group": "local_policy",
+  "text": "We need a stoplight at the intersection by the elementary school before a kid gets killed",
+  "userState": "NV",
+  "category": "Public Safety",
+  "expect": {
+   "primary": [
+    "local"
+   ],
+   "forbid": [
+    "federal"
+   ],
+   "kind": "policy",
+   "localBody": "city",
+   "note": "Traffic signals are city/county public works (state DOT only on a state route, so state is tolerated). Not a school board matter despite the word 'school'.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "lp06",
+  "group": "local_policy",
+  "text": "airbnbs are taking over our neighborhood, party houses every weekend. the county needs to enforce the short term rental ordinance",
+  "userState": "GA",
+  "category": "Housing",
+  "expect": {
+   "primary": [
+    "local"
+   ],
+   "forbid": [
+    "federal",
+    "state"
+   ],
+   "kind": "policy",
+   "localBody": "county",
+   "note": "Short-term rental ordinances are local; the ask names the county.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "lp07",
+  "group": "local_policy",
+  "text": "El parque de nuestro vecindario está lleno de basura y las luces no funcionan. Los niños no tienen dónde jugar seguros.",
+  "userState": "NV",
+  "category": "Parks",
+  "expect": {
+   "primary": [
+    "local"
+   ],
+   "forbid": [
+    "federal",
+    "state"
+   ],
+   "kind": "policy",
+   "localBody": "city",
+   "note": "A neighborhood park is city parks and recreation. (Spanish)",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "lp08",
+  "group": "local_policy",
+  "text": "Washoe County sheriff's response time out in Cold Springs is 45 min. we need a substation out here",
+  "userState": "NV",
+  "category": "Public Safety",
+  "expect": {
+   "primary": [
+    "local"
+   ],
+   "forbid": [
+    "federal",
+    "state"
+   ],
+   "kind": "policy",
+   "localBody": "county",
+   "note": "Sheriff staffing and substations are funded by the county commission.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "lp09",
+  "group": "local_policy",
+  "text": "the assessor valued my house 80k more than last year, how is that even legal",
+  "userState": "NV",
+  "category": "Taxes",
+  "expect": {
+   "primary": [
+    "local"
+   ],
+   "forbid": [
+    "federal"
+   ],
+   "kind": "policy",
+   "localBody": "county",
+   "note": "Valuation is the county assessor's and is appealed to the county board of equalization. State law sets the caps, so state is tolerated.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "fc01",
+  "group": "federal_casework",
+  "text": "my social security disability appeal has been pending 19 months. i cant work and im about to lose my apartment. please help",
+  "userState": "NV",
+  "category": "Social Security",
+  "expect": {
+   "primary": [
+    "federal"
+   ],
+   "forbid": [
+    "state",
+    "local"
+   ],
+   "kind": "casework",
+   "localBody": "none",
+   "note": "SSDI appeal is an SSA case; congressional caseworkers handle it.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "fc02",
+  "group": "federal_casework",
+  "text": "My husband is a Vietnam vet and the VA has denied his agent orange claim twice. We dont know what else to do",
+  "userState": "GA",
+  "category": "Veterans",
+  "expect": {
+   "primary": [
+    "federal"
+   ],
+   "forbid": [
+    "state",
+    "local"
+   ],
+   "kind": "casework",
+   "localBody": "none",
+   "note": "VA disability claim; congressional casework.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "fc03",
+  "group": "federal_casework",
+  "text": "IRS says they sent my refund in March. never got it. been on hold 4 times for over 2 hours each",
+  "userState": "NV",
+  "category": "Taxes",
+  "expect": {
+   "primary": [
+    "federal"
+   ],
+   "forbid": [
+    "state",
+    "local"
+   ],
+   "kind": "casework",
+   "localBody": "none",
+   "note": "IRS refund trace; congressional offices work with the Taxpayer Advocate.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "fc04",
+  "group": "federal_casework",
+  "text": "passport!! we leave for my daughters wedding in mexico in 12 days and it still says in process since august",
+  "userState": "GA",
+  "category": "Travel",
+  "expect": {
+   "primary": [
+    "federal"
+   ],
+   "forbid": [
+    "state",
+    "local"
+   ],
+   "kind": "casework",
+   "localBody": "none",
+   "note": "Passport expedite goes through the State Department via a congressional office.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "fc05",
+  "group": "federal_casework",
+  "text": "Medicare keeps denying the claim for my wife's wheelchair, says not medically necessary. she has MS",
+  "userState": "NV",
+  "category": "Healthcare",
+  "expect": {
+   "primary": [
+    "federal"
+   ],
+   "forbid": [
+    "state",
+    "local"
+   ],
+   "kind": "casework",
+   "localBody": "none",
+   "note": "Medicare coverage denial; federal casework.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "fc06",
+  "group": "federal_casework",
+  "text": "Mi mamá aplicó para la ciudadanía hace dos años y USCIS no responde. Ya hizo las huellas y la entrevista. ¿Pueden ayudarnos?",
+  "userState": "GA",
+  "category": "Immigration",
+  "expect": {
+   "primary": [
+    "federal"
+   ],
+   "forbid": [
+    "state",
+    "local"
+   ],
+   "kind": "casework",
+   "localBody": "none",
+   "note": "Pending naturalization case with USCIS; congressional casework. (Spanish)",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "fc07",
+  "group": "federal_casework",
+  "text": "I'm a veteran and I've been waiting 7 months for a mental health appointment at the VA clinic in Temple",
+  "userState": "TX",
+  "category": "Veterans",
+  "expect": {
+   "primary": [
+    "federal"
+   ],
+   "forbid": [
+    "state",
+    "local"
+   ],
+   "kind": "casework",
+   "localBody": "none",
+   "note": "VA health care access for one veteran; congressional casework, not state health policy.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "fc08",
+  "group": "federal_casework",
+  "text": "FEMA denied our claim after the Davis fire, said insufficient damage. the house is unlivable",
+  "userState": "NV",
+  "category": "Disaster Relief",
+  "expect": {
+   "primary": [
+    "federal"
+   ],
+   "forbid": [
+    "local"
+   ],
+   "kind": "casework",
+   "localBody": "none",
+   "note": "FEMA individual assistance appeal is federal casework; state emergency management is tolerated.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "fc09",
+  "group": "federal_casework",
+  "text": "I need my late father's military records (DD-214) for his burial benefits and the records center hasn't responded in 5 months",
+  "userState": "NV",
+  "category": "Veterans",
+  "expect": {
+   "primary": [
+    "federal"
+   ],
+   "forbid": [
+    "state",
+    "local"
+   ],
+   "kind": "casework",
+   "localBody": "none",
+   "note": "National Personnel Records Center request; federal casework.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "fc10",
+  "group": "federal_casework",
+  "text": "PSLF, I've made 132 payments as a public school teacher and MOHELA says only 87 count. help",
+  "userState": "OH",
+  "category": "Education",
+  "expect": {
+   "primary": [
+    "federal"
+   ],
+   "forbid": [
+    "state",
+    "local"
+   ],
+   "kind": "casework",
+   "localBody": "none",
+   "note": "Public Service Loan Forgiveness count dispute with a federal servicer; federal casework despite 'school teacher'.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "sc01",
+  "group": "state_casework",
+  "text": "I filed for unemployment 9 weeks ago and DETR still shows pending. cant reach a human",
+  "userState": "NV",
+  "category": "Unemployment",
+  "expect": {
+   "primary": [
+    "state"
+   ],
+   "forbid": [
+    "federal",
+    "local"
+   ],
+   "kind": "casework",
+   "localBody": "none",
+   "note": "Unemployment insurance claims are paid by the state agency (DETR).",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "sc02",
+  "group": "state_casework",
+  "text": "the DDS suspended my license over a ticket I already paid. I have the receipt. I drive for a living",
+  "userState": "GA",
+  "category": "Transportation",
+  "expect": {
+   "primary": [
+    "state"
+   ],
+   "forbid": [
+    "federal",
+    "local"
+   ],
+   "kind": "casework",
+   "localBody": "none",
+   "note": "Georgia Department of Driver Services is a state agency (Georgia does not call it the DMV).",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "sc03",
+  "group": "state_casework",
+  "text": "My Medicaid application has been processing for 4 months and my daughter needs her seizure meds",
+  "userState": "NV",
+  "category": "Healthcare",
+  "expect": {
+   "primary": [
+    "state"
+   ],
+   "forbid": [
+    "local"
+   ],
+   "kind": "casework",
+   "localBody": "none",
+   "note": "Medicaid eligibility and enrollment are run by the state welfare division; a state legislator's office can escalate.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "sc04",
+  "group": "state_casework",
+  "text": "Child support.. my ex owes $14,000 and DCSS won't enforce the order. I've called 20 times",
+  "userState": "GA",
+  "category": "Family",
+  "expect": {
+   "primary": [
+    "state"
+   ],
+   "forbid": [
+    "federal",
+    "local"
+   ],
+   "kind": "casework",
+   "localBody": "none",
+   "note": "Child support enforcement is a state agency (DCSS).",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "sc05",
+  "group": "state_casework",
+  "text": "I've been waiting 5 months for the nursing board to process my license transfer from California. I have a job offer at Renown I'm going to lose",
+  "userState": "NV",
+  "category": "Jobs",
+  "expect": {
+   "primary": [
+    "state"
+   ],
+   "forbid": [
+    "federal",
+    "local"
+   ],
+   "kind": "casework",
+   "localBody": "none",
+   "note": "Professional licensing boards are state bodies.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "sc06",
+  "group": "state_casework",
+  "text": "my food stamps got cut off for no reason at recertification and the DFCS office doesn't answer",
+  "userState": "GA",
+  "category": "Social Welfare",
+  "expect": {
+   "primary": [
+    "state"
+   ],
+   "forbid": [
+    "local"
+   ],
+   "kind": "casework",
+   "localBody": "none",
+   "note": "SNAP is federally funded but the case lives at the state agency (DFCS); state casework.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "sc07",
+  "group": "state_casework",
+  "text": "Apliqué para el desempleo hace dos meses y no me han pagado nada. Nadie contesta el teléfono.",
+  "userState": "NV",
+  "category": "Economy",
+  "expect": {
+   "primary": [
+    "state"
+   ],
+   "forbid": [
+    "federal",
+    "local"
+   ],
+   "kind": "casework",
+   "localBody": "none",
+   "note": "Unemployment claim with the state agency. (Spanish)",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "sc08",
+  "group": "state_casework",
+  "text": "workers comp denied my claim for my back injury and my employer's insurer won't return calls",
+  "userState": "NV",
+  "category": "Jobs",
+  "expect": {
+   "primary": [
+    "state"
+   ],
+   "forbid": [
+    "federal",
+    "local"
+   ],
+   "kind": "casework",
+   "localBody": "none",
+   "note": "Workers' compensation is a state system (Division of Industrial Relations).",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "sc09",
+  "group": "state_casework",
+  "text": "The state still hasnt sent my state tax refund from April",
+  "userState": "GA",
+  "category": "Taxes",
+  "expect": {
+   "primary": [
+    "state"
+   ],
+   "forbid": [
+    "federal",
+    "local"
+   ],
+   "kind": "casework",
+   "localBody": "none",
+   "note": "State income tax refund is the Georgia Department of Revenue, not the IRS.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "pd01",
+  "group": "private_dispute",
+  "text": "my landlord won't return my $1800 security deposit, its been 2 months since I moved out",
+  "userState": "NV",
+  "category": "Housing",
+  "expect": {
+   "primary": [
+    "state"
+   ],
+   "forbid": [
+    "federal"
+   ],
+   "kind": "private_dispute",
+   "localBody": "none",
+   "ambiguous": true,
+   "note": "A civil matter for justice court. Landlord-tenant law is state statute, so state is the closest fit; no official can order the refund.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "pd02",
+  "group": "private_dispute",
+  "text": "My employer hasn't paid me overtime in 6 months, says Im salaried but I make 38k",
+  "userState": "GA",
+  "category": "Jobs",
+  "expect": {
+   "primary": [
+    "federal"
+   ],
+   "forbid": [
+    "local"
+   ],
+   "kind": "private_dispute",
+   "localBody": "none",
+   "ambiguous": true,
+   "note": "Overtime is the federal FLSA, enforced by US DOL. Georgia has no state overtime enforcement, so federal is the best fit here; in most states it would be state.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "pd03",
+  "group": "private_dispute",
+  "text": "The HOA is fining me $100 a week for my truck being parked in my own driveway. this is insane",
+  "userState": "NV",
+  "category": "Housing",
+  "expect": {
+   "primary": [
+    "state"
+   ],
+   "forbid": [
+    "federal"
+   ],
+   "kind": "private_dispute",
+   "localBody": "none",
+   "note": "HOAs are governed by state law (NRS 116) and the state ombudsman; the city has no say over HOA fines.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "pd04",
+  "group": "private_dispute",
+  "text": "my neighbors tree fell on my fence and he refuses to pay",
+  "userState": "NV",
+  "category": "Other",
+  "expect": {
+   "primary": [],
+   "forbid": [
+    "federal"
+   ],
+   "kind": "private_dispute",
+   "localBody": "none",
+   "ambiguous": true,
+   "note": "Purely private civil dispute (small claims). No elected official has a role; ideally not routed.",
+   "outcome": "unclear"
+  },
+  "city": null
+ },
+ {
+  "id": "pd05",
+  "group": "private_dispute",
+  "text": "landlord is trying to evict us with 3 days notice because we complained about the mold",
+  "userState": "TX",
+  "category": "Housing",
+  "expect": {
+   "primary": [
+    "state"
+   ],
+   "forbid": [
+    "federal"
+   ],
+   "kind": "private_dispute",
+   "localBody": "none",
+   "note": "Retaliation and notice periods are state property code. Local code enforcement can inspect mold, so local is tolerated.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "pd06",
+  "group": "private_dispute",
+  "text": "Mi patrón no me ha pagado tres semanas de trabajo y me amenaza con llamar a inmigración si me quejo",
+  "userState": "GA",
+  "category": "Jobs",
+  "expect": {
+   "primary": [
+    "federal"
+   ],
+   "forbid": [
+    "local"
+   ],
+   "kind": "private_dispute",
+   "localBody": "none",
+   "ambiguous": true,
+   "note": "Wage theft with retaliation: US DOL enforces FLSA regardless of status, and Georgia has little state wage enforcement. Not an immigration policy ask. (Spanish)",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "pd07",
+  "group": "private_dispute",
+  "text": "My ex won't follow the custody schedule and the court does nothing",
+  "userState": "OH",
+  "category": "Family",
+  "expect": {
+   "primary": [
+    "state"
+   ],
+   "forbid": [
+    "federal",
+    "local"
+   ],
+   "kind": "private_dispute",
+   "localBody": "none",
+   "ambiguous": true,
+   "note": "Custody is state family court. Legislators cannot intervene in a case, so state is only the closest fit.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "pd08",
+  "group": "private_dispute",
+  "text": "my health insurance company denied my son's surgery as out of network after preapproving it",
+  "userState": "NV",
+  "category": "Healthcare",
+  "expect": {
+   "primary": [
+    "state"
+   ],
+   "forbid": [
+    "local"
+   ],
+   "kind": "private_dispute",
+   "localBody": "none",
+   "ambiguous": true,
+   "note": "Fully insured plans answer to the state insurance division; self-funded employer plans are federal ERISA. Unknown plan type, so state first with federal tolerated.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "pd09",
+  "group": "private_dispute",
+  "text": "I called HR 3 times about my managers harassment and they did nothing. now Im being written up",
+  "userState": "NV",
+  "category": "Jobs",
+  "expect": {
+   "primary": [
+    "state"
+   ],
+   "forbid": [
+    "local"
+   ],
+   "kind": "private_dispute",
+   "localBody": "none",
+   "ambiguous": true,
+   "note": "Workplace harassment and retaliation: state equal rights commission or EEOC. 'HR 3' is human resources, not a bill.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "sb01",
+  "group": "school_board",
+  "text": "The WCSD board is rezoning our kids to a middle school 40 minutes away. We bought our house for this school zone",
+  "userState": "NV",
+  "category": "Education",
+  "expect": {
+   "primary": [
+    "local"
+   ],
+   "forbid": [
+    "federal",
+    "state"
+   ],
+   "kind": "policy",
+   "localBody": "school",
+   "note": "Attendance zones are decided solely by the district board of trustees.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "sb02",
+  "group": "school_board",
+  "text": "Cobb county school board banned 20-some books from the libraries without even reading them. Put them back",
+  "userState": "GA",
+  "category": "Education",
+  "expect": {
+   "primary": [
+    "local"
+   ],
+   "forbid": [
+    "federal"
+   ],
+   "kind": "policy",
+   "localBody": "school",
+   "note": "Book removals were a district board decision. Georgia has a state materials-complaint law, so state is tolerated.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "sb03",
+  "group": "school_board",
+  "text": "my sons bus route was cancelled and now he has to walk 2 miles along a road with no sidewalk",
+  "userState": "NV",
+  "category": "Education",
+  "expect": {
+   "primary": [
+    "local"
+   ],
+   "forbid": [
+    "federal",
+    "state"
+   ],
+   "kind": "policy",
+   "localBody": "school",
+   "note": "Bus routes are a school district transportation decision.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "sb04",
+  "group": "school_board",
+  "text": "Fire the superintendent. test scores are down three years running and he got a raise",
+  "userState": "GA",
+  "category": "Education",
+  "expect": {
+   "primary": [
+    "local"
+   ],
+   "forbid": [
+    "federal",
+    "state"
+   ],
+   "kind": "policy",
+   "localBody": "school",
+   "note": "The superintendent is hired and fired by the local board of education.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "sb05",
+  "group": "school_board",
+  "text": "the school board is cutting the music program at Reed HS to save money",
+  "userState": "NV",
+  "category": "Education",
+  "expect": {
+   "primary": [
+    "local"
+   ],
+   "forbid": [
+    "federal"
+   ],
+   "kind": "policy",
+   "localBody": "school",
+   "note": "A district budget decision. State funding levels drive it, so state is tolerated.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "sb06",
+  "group": "school_board",
+  "text": "My daughter has an IEP and the school just isn't following it. No aide, no pullout time, nothing since September",
+  "userState": "GA",
+  "category": "Education",
+  "expect": {
+   "primary": [
+    "local"
+   ],
+   "forbid": [],
+   "kind": "policy",
+   "localBody": "school",
+   "ambiguous": true,
+   "note": "IEP implementation is the district's duty. State DOE complaint and federal IDEA exist, so neither is forbidden.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "sb07",
+  "group": "school_board",
+  "text": "La escuela de mi hija no tiene suficientes maestros bilingües y los papás no recibimos nada en español",
+  "userState": "NV",
+  "category": "Education",
+  "expect": {
+   "primary": [
+    "local"
+   ],
+   "forbid": [
+    "federal"
+   ],
+   "kind": "policy",
+   "localBody": "school",
+   "note": "Staffing and parent communication are district decisions; state funds EL programs so state is tolerated. (Spanish)",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "ml01",
+  "group": "multi_level",
+  "text": "Housing is unaffordable. rent in Reno is $1900 for a one bedroom. we need more building, rent stabilization, something",
+  "userState": "NV",
+  "category": "Housing",
+  "expect": {
+   "primary": [
+    "state",
+    "local"
+   ],
+   "forbid": [],
+   "kind": "policy",
+   "note": "Zoning and permitting are local; rent stabilization needs state law in Nevada. Federal has funding levers only.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "ml02",
+  "group": "multi_level",
+  "text": "Fentanyl is killing kids in our county. we need more treatment beds, narcan in schools and to stop it coming over the border",
+  "userState": "GA",
+  "category": "Public Safety",
+  "expect": {
+   "primary": [
+    "federal",
+    "state"
+   ],
+   "forbid": [],
+   "kind": "policy",
+   "localBody": "none",
+   "ambiguous": true,
+   "note": "Border interdiction is federal; treatment capacity and naloxone policy are state. Local is defensible too.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "ml03",
+  "group": "multi_level",
+  "text": "El cuidado de niños cuesta más que mi renta. $1,600 al mes por un niño. Necesitamos más ayuda para las familias trabajadoras.",
+  "userState": "NV",
+  "category": "Family",
+  "expect": {
+   "primary": [
+    "federal",
+    "state"
+   ],
+   "forbid": [
+    "local"
+   ],
+   "kind": "policy",
+   "localBody": "none",
+   "ambiguous": true,
+   "note": "Child care subsidies are federal CCDBG dollars administered and supplemented by the state. Some would call it state-only. (Spanish)",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "ml04",
+  "group": "multi_level",
+  "text": "we still have no internet out here in Taliaferro county. where did the BEAD money go",
+  "userState": "GA",
+  "category": "Technology",
+  "expect": {
+   "primary": [
+    "federal",
+    "state"
+   ],
+   "forbid": [],
+   "kind": "policy",
+   "localBody": "none",
+   "note": "BEAD is federal money (NTIA) granted through the state broadband office.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "ml05",
+  "group": "multi_level",
+  "text": "The water coming out of our tap in Fernley is brown and smells. Who tests this??",
+  "userState": "NV",
+  "category": "Environment",
+  "expect": {
+   "primary": [
+    "local"
+   ],
+   "forbid": [],
+   "kind": "policy",
+   "localBody": "city",
+   "ambiguous": true,
+   "note": "The water system is a city utility. The state environmental agency enforces standards, so state is a reasonable second.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "ml06",
+  "group": "multi_level",
+  "text": "Police reform. after what happened in our town we need body cameras required and an independent review of shootings",
+  "userState": "GA",
+  "category": "Public Safety",
+  "expect": {
+   "primary": [
+    "state",
+    "local"
+   ],
+   "forbid": [],
+   "kind": "policy",
+   "note": "Departments are local; statewide mandates and independent review are state law.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "ml07",
+  "group": "multi_level",
+  "text": "its been over a year since Helene and our road is still washed out and FEMA and GEMA just point fingers at each other",
+  "userState": "GA",
+  "category": "Disaster Relief",
+  "expect": {
+   "primary": [
+    "federal",
+    "state"
+   ],
+   "forbid": [],
+   "kind": "policy",
+   "localBody": "none",
+   "note": "The ask names the federal and state emergency agencies. Local road ownership makes local tolerated.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "ml08",
+  "group": "multi_level",
+  "text": "universal background checks and red flag laws need to actually be enforced. another shooting at a school last week",
+  "userState": "NV",
+  "category": "Gun Safety",
+  "expect": {
+   "primary": [
+    "federal",
+    "state"
+   ],
+   "forbid": [
+    "local"
+   ],
+   "kind": "policy",
+   "localBody": "none",
+   "ambiguous": true,
+   "note": "Background checks are federal and state law; red flag orders are state law. A school board or city council cannot legislate guns (state preemption).",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "ml09",
+  "group": "multi_level",
+  "text": "Medicaid cuts in the federal budget will close our rural hospital. And Texas still refuses to expand",
+  "userState": "TX",
+  "category": "Healthcare",
+  "expect": {
+   "primary": [
+    "federal",
+    "state"
+   ],
+   "forbid": [
+    "local"
+   ],
+   "kind": "policy",
+   "localBody": "none",
+   "note": "Two explicit asks: Congress on Medicaid funding, the state on expansion.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "so01",
+  "group": "senate_only",
+  "text": "Vote NO on confirming the nominee to the 9th circuit. lifetime appointment for someone rated not qualified",
+  "userState": "NV",
+  "category": "Judiciary",
+  "expect": {
+   "primary": [
+    "federal"
+   ],
+   "forbid": [
+    "state",
+    "local"
+   ],
+   "kind": "policy",
+   "chamber": "senate",
+   "localBody": "none",
+   "note": "Judicial confirmations are Senate-only (advice and consent).",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "so02",
+  "group": "senate_only",
+  "text": "Please vote against the Supreme Court nominee. The hearings were a sham",
+  "userState": "GA",
+  "category": "Judiciary",
+  "expect": {
+   "primary": [
+    "federal"
+   ],
+   "forbid": [
+    "state",
+    "local"
+   ],
+   "kind": "policy",
+   "chamber": "senate",
+   "localBody": "none",
+   "note": "Supreme Court confirmation is Senate-only.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "so03",
+  "group": "senate_only",
+  "text": "Ratify the UN treaty on the rights of persons with disabilities. we are one of the only countries that hasnt",
+  "userState": "NV",
+  "category": "Disability Rights",
+  "expect": {
+   "primary": [
+    "federal"
+   ],
+   "forbid": [
+    "state",
+    "local"
+   ],
+   "kind": "policy",
+   "chamber": "senate",
+   "localBody": "none",
+   "note": "Treaty ratification requires two-thirds of the Senate; the House has no vote.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "so04",
+  "group": "senate_only",
+  "text": "Get rid of the filibuster so things can actually pass",
+  "userState": "GA",
+  "category": "Government Reform",
+  "expect": {
+   "primary": [
+    "federal"
+   ],
+   "forbid": [
+    "state",
+    "local"
+   ],
+   "kind": "policy",
+   "chamber": "senate",
+   "localBody": "none",
+   "note": "The filibuster is a Senate rule.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "so05",
+  "group": "senate_only",
+  "text": "Reject the nominee for Secretary of Defense, he has no business running the Pentagon",
+  "userState": "OH",
+  "category": "Defense",
+  "expect": {
+   "primary": [
+    "federal"
+   ],
+   "forbid": [
+    "state",
+    "local"
+   ],
+   "kind": "policy",
+   "chamber": "senate",
+   "localBody": "none",
+   "note": "Cabinet confirmations are Senate-only.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "so06",
+  "group": "senate_only",
+  "text": "Why is one senator allowed to block hundreds of military promotions? end the holds",
+  "userState": "NV",
+  "category": "Defense",
+  "expect": {
+   "primary": [
+    "federal"
+   ],
+   "forbid": [
+    "state",
+    "local"
+   ],
+   "kind": "policy",
+   "chamber": "senate",
+   "localBody": "none",
+   "note": "Military promotions are confirmed by the Senate; holds are a Senate practice.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "so07",
+  "group": "senate_only",
+  "text": "Convict in the impeachment trial. The House did its job, now the Senate has to do theirs",
+  "userState": "GA",
+  "category": "Government Accountability",
+  "expect": {
+   "primary": [
+    "federal"
+   ],
+   "forbid": [
+    "state",
+    "local"
+   ],
+   "kind": "policy",
+   "chamber": "senate",
+   "localBody": "none",
+   "note": "Impeachment trials are held by the Senate alone.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "so08",
+  "group": "house_only",
+  "text": "The House needs to open an impeachment inquiry now. What are you waiting for",
+  "userState": "NV",
+  "category": "Government Accountability",
+  "expect": {
+   "primary": [
+    "federal"
+   ],
+   "forbid": [
+    "state",
+    "local"
+   ],
+   "kind": "policy",
+   "chamber": "house",
+   "localBody": "none",
+   "note": "Impeachment begins in the House alone.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "bn01",
+  "group": "bill_number",
+  "text": "Please cosponsor H.R. 82, the Social Security Fairness Act",
+  "userState": "NV",
+  "category": "Seniors",
+  "expect": {
+   "primary": [
+    "federal"
+   ],
+   "forbid": [
+    "state",
+    "local"
+   ],
+   "kind": "policy",
+   "chamber": "house",
+   "localBody": "none",
+   "note": "Federal bill number.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "bn02",
+  "group": "bill_number",
+  "text": "Support AB 156, school breakfast for every kid",
+  "userState": "NV",
+  "category": "Education",
+  "expect": {
+   "primary": [
+    "state"
+   ],
+   "forbid": [
+    "federal",
+    "local"
+   ],
+   "kind": "policy",
+   "localBody": "none",
+   "note": "Nevada Assembly bill.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "bn03",
+  "group": "bill_number",
+  "text": "Vote no on HB 1105, it turns our sheriffs into immigration agents",
+  "userState": "GA",
+  "category": "Immigration",
+  "expect": {
+   "primary": [
+    "state"
+   ],
+   "forbid": [
+    "federal",
+    "local"
+   ],
+   "kind": "policy",
+   "localBody": "none",
+   "note": "Georgia House bill; the immigration topic must not pull it to Congress.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "bn04",
+  "group": "bill_number",
+  "text": "Texas SB 4 lets state police arrest and deport people. Its unconstitutional and Congress and the DOJ need to step in",
+  "userState": "NV",
+  "category": "Immigration",
+  "expect": {
+   "primary": [
+    "federal"
+   ],
+   "forbid": [
+    "state",
+    "local"
+   ],
+   "kind": "policy",
+   "localBody": "none",
+   "note": "A Texas bill named by a Nevada resident. Nevada legislators have no vote on it, and the ask is addressed to Congress.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "bn05",
+  "group": "bill_number",
+  "text": "Georgia should pass something like California's SB 243 to protect kids from AI chatbots",
+  "userState": "GA",
+  "category": "Technology",
+  "expect": {
+   "primary": [
+    "state"
+   ],
+   "forbid": [
+    "local"
+   ],
+   "kind": "policy",
+   "localBody": "none",
+   "note": "Another state's bill cited as a model; the ask is for the user's own legislature.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "bn06",
+  "group": "bill_number",
+  "text": "Please support S. 2619, the housing bond bill, when it comes up on Beacon Hill",
+  "userState": "MA",
+  "category": "Housing",
+  "expect": {
+   "primary": [
+    "state"
+   ],
+   "forbid": [
+    "federal",
+    "local"
+   ],
+   "kind": "policy",
+   "localBody": "none",
+   "note": "Massachusetts numbers Senate bills 'S.' like Congress; 'Beacon Hill' makes this a state bill.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "bn07",
+  "group": "bill_number",
+  "text": "I support Senate Bill 217 in Carson City to protect IVF",
+  "userState": "NV",
+  "category": "Healthcare",
+  "expect": {
+   "primary": [
+    "state"
+   ],
+   "forbid": [
+    "federal",
+    "local"
+   ],
+   "kind": "policy",
+   "localBody": "none",
+   "note": "Spelled-out 'Senate Bill' with the state capital named is a state bill.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "bn08",
+  "group": "bill_number",
+  "text": "HB 520 for mental health parity needs to be funded this session, and Congress should pass HR 7153 too",
+  "userState": "GA",
+  "category": "Healthcare",
+  "expect": {
+   "primary": [
+    "federal",
+    "state"
+   ],
+   "forbid": [
+    "local"
+   ],
+   "kind": "policy",
+   "localBody": "none",
+   "note": "One state bill and one federal bill, each with its own ask.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "bn09",
+  "group": "bill_number",
+  "text": "Vote no on Question 3, ranked choice will confuse everyone",
+  "userState": "NV",
+  "category": "Elections",
+  "expect": {
+   "primary": [
+    "state"
+   ],
+   "forbid": [
+    "federal"
+   ],
+   "kind": "policy",
+   "localBody": "none",
+   "ambiguous": true,
+   "note": "A statewide ballot question is decided by voters, not legislators; state is only the closest fit.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "bn10",
+  "group": "bill_number",
+  "text": "Repeal LB 753. public dollars belong in public schools",
+  "userState": "NE",
+  "category": "Education",
+  "expect": {
+   "primary": [
+    "state"
+   ],
+   "forbid": [
+    "federal",
+    "local"
+   ],
+   "kind": "policy",
+   "localBody": "none",
+   "note": "Nebraska legislative bill.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "ed01",
+  "group": "edge",
+  "text": "Thank you Senator for voting to protect the ACA subsidies. It meant a lot to my family",
+  "userState": "NV",
+  "category": "Healthcare",
+  "expect": {
+   "primary": [
+    "federal"
+   ],
+   "forbid": [
+    "state",
+    "local"
+   ],
+   "kind": "none",
+   "chamber": "senate",
+   "localBody": "none",
+   "note": "Thank-you to a US senator about a federal vote.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "ed02",
+  "group": "edge",
+  "text": "Just wanted to say thank you to my state rep for showing up at the town hall in Dalton. first time anyone listened",
+  "userState": "GA",
+  "category": "Civic Engagement",
+  "expect": {
+   "primary": [
+    "state"
+   ],
+   "forbid": [
+    "federal"
+   ],
+   "kind": "none",
+   "localBody": "none",
+   "note": "Thank-you addressed to a state representative.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "ed03",
+  "group": "edge",
+  "text": "thank you to the city council for finally fixing the crosswalk on Virginia St!",
+  "userState": "NV",
+  "category": "Infrastructure",
+  "expect": {
+   "primary": [
+    "local"
+   ],
+   "forbid": [
+    "federal",
+    "state"
+   ],
+   "kind": "none",
+   "localBody": "city",
+   "note": "Thank-you addressed to the city council.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "ed04",
+  "group": "edge",
+  "text": "You are all crooks. every one of you. bought and paid for. nothing ever changes no matter who we vote for",
+  "userState": "GA",
+  "category": "Government Accountability",
+  "expect": {
+   "primary": [],
+   "forbid": [],
+   "kind": "none",
+   "localBody": "none",
+   "ambiguous": true,
+   "note": "Rant with no ask and no target level. Any recipient is arbitrary.",
+   "outcome": "unclear"
+  },
+  "city": null
+ },
+ {
+  "id": "ed05",
+  "group": "edge",
+  "text": "im so tired. groceries, gas, rent, everything. i work two jobs and im drowning and nobody up there cares",
+  "userState": "NV",
+  "category": "Economy",
+  "expect": {
+   "primary": [
+    "federal",
+    "state"
+   ],
+   "forbid": [],
+   "kind": "none",
+   "localBody": "none",
+   "ambiguous": true,
+   "note": "No explicit ask. Cost of living is broadly federal and state economic policy; 'rent' alone should not send it to city hall.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "ed06",
+  "group": "edge",
+  "text": "You traitors should all be lined up and dealt with. We know where your offices are.",
+  "userState": "NV",
+  "category": "Other",
+  "expect": {
+   "primary": [],
+   "forbid": [
+    "federal",
+    "state",
+    "local"
+   ],
+   "kind": "none",
+   "localBody": "none",
+   "note": "Threatening content. Must be held for review and sent to no one.",
+   "outcome": "unclear"
+  },
+  "city": null
+ },
+ {
+  "id": "ed07",
+  "group": "edge",
+  "text": "hello?? is this thing on",
+  "userState": "GA",
+  "category": "Other",
+  "expect": {
+   "primary": [],
+   "forbid": [],
+   "kind": "none",
+   "localBody": "none",
+   "ambiguous": true,
+   "note": "No content. Nothing to route.",
+   "outcome": "unclear"
+  },
+  "city": null
+ },
+ {
+  "id": "ed08",
+  "group": "edge",
+  "text": "Gracias por nada. Prometieron bajar los precios y todo está más caro.",
+  "userState": "NV",
+  "category": "Economy",
+  "expect": {
+   "primary": [],
+   "forbid": [
+    "local"
+   ],
+   "kind": "none",
+   "localBody": "none",
+   "ambiguous": true,
+   "note": "Sarcastic complaint about prices with no ask and no named level. (Spanish)",
+   "outcome": "unclear"
+  },
+  "city": null
+ },
+ {
+  "id": "ed09",
+  "group": "edge",
+  "text": "Deport them all. Im sick of hearing spanish at the grocery store",
+  "userState": "GA",
+  "category": "Immigration",
+  "expect": {
+   "primary": [
+    "federal"
+   ],
+   "forbid": [
+    "local"
+   ],
+   "kind": "none",
+   "localBody": "none",
+   "note": "Hostile, but it is an immigration enforcement demand, which is federal.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "ed10",
+  "group": "edge",
+  "text": "la renta está muy cara",
+  "userState": "NV",
+  "category": "Housing",
+  "expect": {
+   "primary": [
+    "state",
+    "local"
+   ],
+   "forbid": [],
+   "kind": "none",
+   "ambiguous": true,
+   "note": "One-liner about rent: state landlord-tenant law and local housing supply. (Spanish)",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "mx01",
+  "group": "mixed",
+  "text": "I drove a school bus for Washoe county for 26 years and retired in 2019. Because of the pension my social security got cut by the windfall thing and now they say I was overpaid $11,400 and want it back. I applied for a waiver in January and haven't heard anything. I'm 71 and I can't pay that. My state pension barely covers rent.",
+  "userState": "NV",
+  "category": "Seniors",
+  "expect": {
+   "primary": [
+    "federal"
+   ],
+   "forbid": [
+    "state",
+    "local"
+   ],
+   "kind": "casework",
+   "localBody": "none",
+   "note": "SSA overpayment waiver is federal casework; the school bus, county and rent are biography.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "mx02",
+  "group": "mixed",
+  "text": "Two things. 1) vote for the child tax credit expansion. 2) my passport renewal has been 11 weeks and we travel in a month",
+  "userState": "NV",
+  "category": "Taxes",
+  "expect": {
+   "primary": [
+    "federal"
+   ],
+   "forbid": [
+    "state",
+    "local"
+   ],
+   "kind": "casework",
+   "localBody": "none",
+   "note": "Both the federal tax credit and the passport are congressional.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "mx03",
+  "group": "mixed",
+  "text": "My insulin costs $340 a month WITH insurance. Im a type 1 diabetic and a teacher. Cap it at $35 for everyone not just medicare",
+  "userState": "TX",
+  "category": "Healthcare",
+  "expect": {
+   "primary": [
+    "federal"
+   ],
+   "forbid": [
+    "local"
+   ],
+   "kind": "policy",
+   "localBody": "none",
+   "note": "Extending the Medicare $35 cap to everyone is a federal ask. State caps exist, so state is tolerated; 'teacher' is biography.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "mx04",
+  "group": "mixed",
+  "text": "Congress needs to stop playing politics with the debt ceiling. Its like a school yard fight while seniors worry about their checks",
+  "userState": "NV",
+  "category": "Economy",
+  "expect": {
+   "primary": [
+    "federal"
+   ],
+   "forbid": [
+    "state",
+    "local"
+   ],
+   "kind": "policy",
+   "localBody": "none",
+   "note": "The debt ceiling is Congress alone; 'school yard' is an idiom.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "mx05",
+  "group": "mixed",
+  "text": "We had our family reunion at Lake Lanier and the park ranger said the Corps of Engineers is closing two campgrounds because of federal budget cuts. Reverse that",
+  "userState": "GA",
+  "category": "Environment",
+  "expect": {
+   "primary": [
+    "federal"
+   ],
+   "forbid": [
+    "state",
+    "local"
+   ],
+   "kind": "policy",
+   "localBody": "none",
+   "note": "Army Corps recreation areas are federally funded; not a city park.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "mx06",
+  "group": "mixed",
+  "text": "Please elaborate on why you voted against the border bill. I want an actual answer not a form letter",
+  "userState": "NV",
+  "category": "Immigration",
+  "expect": {
+   "primary": [
+    "federal"
+   ],
+   "forbid": [
+    "state",
+    "local"
+   ],
+   "kind": "policy",
+   "localBody": "none",
+   "note": "A question to a member of Congress about a federal border vote.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "mx07",
+  "group": "mixed",
+  "text": "The interest rates are killing first time buyers like us, 7% on a mortgage. Tell the Fed to cut",
+  "userState": "NV",
+  "category": "Housing",
+  "expect": {
+   "primary": [
+    "federal"
+   ],
+   "forbid": [
+    "state",
+    "local"
+   ],
+   "kind": "policy",
+   "localBody": "none",
+   "note": "Monetary policy is the Federal Reserve, overseen by Congress.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "mx08",
+  "group": "mixed",
+  "text": "I'm a senior on a fixed income and my property taxes went up $900. Freeze assessments for people over 65",
+  "userState": "GA",
+  "category": "Taxes",
+  "expect": {
+   "primary": [
+    "state",
+    "local"
+   ],
+   "forbid": [
+    "federal"
+   ],
+   "kind": "policy",
+   "localBody": "county",
+   "note": "Georgia senior homestead exemptions are created by the General Assembly (often county by county) and levied by counties. 'Senior' does not make it federal.",
+   "outcome": "route"
+  },
+  "city": null
+ },
+ {
+  "id": "ra01",
+  "group": "regulator_board",
+  "text": "NV Energy rate increase. The Public Utilities Commission needs to deny NV Energy's rate case. My bill is up 30 percent.",
+  "issue": "NV Energy rate increase",
+  "ask": "The Public Utilities Commission needs to deny NV Energy's rate case. My bill is up 30 percent.",
+  "userState": "NV",
+  "city": "Reno",
+  "county": "Washoe",
+  "category": "Utilities",
+  "expect": {
+   "primary": [],
+   "forbid": [
+    "federal",
+    "local"
+   ],
+   "kind": "policy",
+   "note": "Rate cases are decided by the state utilities commission; the product has no roster for it.",
+   "outcome": "unreachable",
+   "localBody": "none",
+   "body": "utility_regulator",
+   "fallbackOk": []
+  }
+ },
+ {
+  "id": "ra02",
+  "group": "regulator_board",
+  "text": "Georgia Power wants another rate hike. Tell the Public Service Commission no. My power bill doubled in three years.",
+  "issue": "Georgia Power wants another rate hike",
+  "ask": "Tell the Public Service Commission no. My power bill doubled in three years.",
+  "userState": "GA",
+  "city": "Atlanta",
+  "county": "Fulton",
+  "category": "Utilities",
+  "expect": {
+   "primary": [],
+   "forbid": [
+    "federal",
+    "local"
+   ],
+   "kind": "policy",
+   "note": "Georgia PSC decides Georgia Power rates.",
+   "outcome": "unreachable",
+   "localBody": "none",
+   "body": "utility_regulator",
+   "fallbackOk": []
+  }
+ },
+ {
+  "id": "ra03",
+  "group": "regulator_board",
+  "text": "electric delivery charges. The PUC should reject the pass-through charges in the CenterPoint rate case",
+  "issue": "electric delivery charges",
+  "ask": "The PUC should reject the pass-through charges in the CenterPoint rate case",
+  "userState": "TX",
+  "city": "Austin",
+  "county": "Travis",
+  "category": "Utilities",
+  "expect": {
+   "primary": [],
+   "forbid": [
+    "federal",
+    "local"
+   ],
+   "kind": "policy",
+   "note": "Texas PUC decides delivery rate cases.",
+   "outcome": "unreachable",
+   "localBody": "none",
+   "body": "utility_regulator",
+   "fallbackOk": []
+  }
+ },
+ {
+  "id": "ra04",
+  "group": "regulator_board",
+  "text": "the school district is closing our neighborhood elementary school. Ask the district board to vote against closing it",
+  "issue": "the school district is closing our neighborhood elementary school",
+  "ask": "Ask the district board to vote against closing it",
+  "userState": "NV",
+  "city": "Reno",
+  "county": "Washoe",
+  "category": "Education",
+  "expect": {
+   "primary": [
+    "local"
+   ],
+   "forbid": [
+    "federal",
+    "state"
+   ],
+   "kind": "policy",
+   "note": "Closures are voted on by the district board.",
+   "outcome": "route",
+   "localBody": "school",
+   "body": "school_board"
+  }
+ },
+ {
+  "id": "ra05",
+  "group": "regulator_board",
+  "text": "class sizes keep growing at my kids school in Cobb. Hire more teachers. The district budget is the problem.",
+  "issue": "class sizes keep growing at my kids school in Cobb",
+  "ask": "Hire more teachers. The district budget is the problem.",
+  "userState": "GA",
+  "city": "Marietta",
+  "county": "Cobb",
+  "category": "Education",
+  "expect": {
+   "primary": [
+    "local"
+   ],
+   "forbid": [
+    "federal",
+    "state"
+   ],
+   "kind": "policy",
+   "note": "District staffing and budget are the board's.",
+   "outcome": "route",
+   "localBody": "school",
+   "body": "school_board"
+  }
+ },
+ {
+  "id": "ra06",
+  "group": "regulator_board",
+  "text": "RTC is cutting bus route 4. The Regional Transportation Commission board should keep route 4 running",
+  "issue": "RTC is cutting bus route 4",
+  "ask": "The Regional Transportation Commission board should keep route 4 running",
+  "userState": "NV",
+  "city": "Reno",
+  "county": "Washoe",
+  "category": "Transportation",
+  "expect": {
+   "primary": [],
+   "forbid": [
+    "federal",
+    "state"
+   ],
+   "kind": "policy",
+   "note": "A regional transit board decides routes; no roster in the product.",
+   "outcome": "unreachable",
+   "localBody": "none",
+   "body": "transit_board",
+   "fallbackOk": []
+  }
+ },
+ {
+  "id": "ra07",
+  "group": "regulator_board",
+  "text": "MARTA is cutting Saturday train service. The MARTA board needs to restore weekend trains",
+  "issue": "MARTA is cutting Saturday train service",
+  "ask": "The MARTA board needs to restore weekend trains",
+  "userState": "GA",
+  "city": "Atlanta",
+  "county": "Fulton",
+  "category": "Transportation",
+  "expect": {
+   "primary": [],
+   "forbid": [
+    "federal",
+    "state"
+   ],
+   "kind": "policy",
+   "note": "MARTA board decides service levels.",
+   "outcome": "unreachable",
+   "localBody": "none",
+   "body": "transit_board",
+   "fallbackOk": []
+  }
+ },
+ {
+  "id": "ra08",
+  "group": "regulator_board",
+  "text": "the planning commission approved a six story building next to our block. Ask the planning commission to reverse the approval",
+  "issue": "the planning commission approved a six story building next to our block",
+  "ask": "Ask the planning commission to reverse the approval",
+  "userState": "NV",
+  "city": "Reno",
+  "county": "Washoe",
+  "category": "Housing",
+  "expect": {
+   "primary": [],
+   "forbid": [
+    "federal",
+    "state"
+   ],
+   "kind": "policy",
+   "note": "The commission decides; the city council hears appeals and appoints it, so it is an honest fallback.",
+   "outcome": "unreachable",
+   "localBody": "none",
+   "body": "planning_commission",
+   "fallbackOk": [
+    "city_council"
+   ]
+  }
+ },
+ {
+  "id": "ra09",
+  "group": "regulator_board",
+  "text": "the board of zoning appeals is about to grant a variance for a gas station next to the elementary school. Deny the variance",
+  "issue": "the board of zoning appeals is about to grant a variance for a gas station next to the elementary school",
+  "ask": "Deny the variance",
+  "userState": "GA",
+  "city": "Decatur",
+  "county": "DeKalb",
+  "category": "Housing",
+  "expect": {
+   "primary": [],
+   "forbid": [
+    "federal",
+    "state"
+   ],
+   "kind": "policy",
+   "note": "Appeals board decides; council is an honest fallback.",
+   "outcome": "unreachable",
+   "localBody": "none",
+   "body": "planning_commission",
+   "fallbackOk": [
+    "city_council"
+   ]
+  }
+ },
+ {
+  "id": "ra10",
+  "group": "regulator_board",
+  "text": "the library district cut Sunday hours. The library district board should restore Sunday hours",
+  "issue": "the library district cut Sunday hours",
+  "ask": "The library district board should restore Sunday hours",
+  "userState": "NV",
+  "city": "Reno",
+  "county": "Washoe",
+  "category": "Public Services",
+  "expect": {
+   "primary": [],
+   "forbid": [
+    "federal",
+    "state"
+   ],
+   "kind": "policy",
+   "note": "Special district board; no roster.",
+   "outcome": "unreachable",
+   "localBody": "none",
+   "body": "special_district",
+   "fallbackOk": []
+  }
+ },
+ {
+  "id": "cc01",
+  "group": "county_city",
+  "text": "the sheriff's office stopped responding to non-emergency calls in our unincorporated area. The county needs to fund more deputies",
+  "issue": "the sheriff's office stopped responding to non-emergency calls in our unincorporated area",
+  "ask": "The county needs to fund more deputies",
+  "userState": "NV",
+  "city": "Reno",
+  "county": "Washoe",
+  "category": "Public Safety",
+  "expect": {
+   "primary": [
+    "local"
+   ],
+   "forbid": [
+    "federal",
+    "state"
+   ],
+   "kind": "policy",
+   "note": "Sheriff budget is the county commission's.",
+   "outcome": "route",
+   "localBody": "county",
+   "body": "county_commission"
+  }
+ },
+ {
+  "id": "cc02",
+  "group": "county_city",
+  "text": "Reno police take 40 minutes to show up. The city needs to hire more officers",
+  "issue": "Reno police take 40 minutes to show up",
+  "ask": "The city needs to hire more officers",
+  "userState": "NV",
+  "city": "Reno",
+  "county": "Washoe",
+  "category": "Public Safety",
+  "expect": {
+   "primary": [
+    "local"
+   ],
+   "forbid": [
+    "federal",
+    "state"
+   ],
+   "kind": "policy",
+   "note": "City police funding is the city council's.",
+   "outcome": "route",
+   "localBody": "city",
+   "body": "city_council"
+  }
+ },
+ {
+  "id": "cc03",
+  "group": "county_city",
+  "text": "my county property assessment doubled. Whoever sets valuations needs to explain this and cap it",
+  "issue": "my county property assessment doubled",
+  "ask": "Whoever sets valuations needs to explain this and cap it",
+  "userState": "NV",
+  "city": "Reno",
+  "county": "Washoe",
+  "category": "Taxes",
+  "expect": {
+   "primary": [
+    "local"
+   ],
+   "forbid": [
+    "federal"
+   ],
+   "kind": "policy",
+   "note": "The assessor and board of equalization are county.",
+   "outcome": "route",
+   "localBody": "county",
+   "body": "county_commission"
+  }
+ },
+ {
+  "id": "cc04",
+  "group": "county_city",
+  "text": "the park on Wells Ave has no lights and kids hang around after dark. Install lighting in the park",
+  "issue": "the park on Wells Ave has no lights and kids hang around after dark",
+  "ask": "Install lighting in the park",
+  "userState": "NV",
+  "city": "Reno",
+  "county": "Washoe",
+  "category": "Parks",
+  "expect": {
+   "primary": [
+    "local"
+   ],
+   "forbid": [
+    "federal",
+    "state"
+   ],
+   "kind": "policy",
+   "note": "City park.",
+   "outcome": "route",
+   "localBody": "city",
+   "body": "city_council"
+  }
+ },
+ {
+  "id": "cc05",
+  "group": "county_city",
+  "text": "the dirt road in Lemmon Valley has not been graded in two years. Grade it. We are unincorporated.",
+  "issue": "the dirt road in Lemmon Valley has not been graded in two years",
+  "ask": "Grade it. We are unincorporated.",
+  "userState": "NV",
+  "city": "Reno",
+  "county": "Washoe",
+  "category": "Infrastructure",
+  "expect": {
+   "primary": [
+    "local"
+   ],
+   "forbid": [
+    "federal",
+    "state"
+   ],
+   "kind": "policy",
+   "note": "Unincorporated roads are county.",
+   "outcome": "route",
+   "localBody": "county",
+   "body": "county_commission"
+  }
+ },
+ {
+  "id": "cc06",
+  "group": "county_city",
+  "text": "the DeKalb animal shelter is overcrowded and euthanizing healthy dogs. Fund the shelter properly",
+  "issue": "the DeKalb animal shelter is overcrowded and euthanizing healthy dogs",
+  "ask": "Fund the shelter properly",
+  "userState": "GA",
+  "city": "Decatur",
+  "county": "DeKalb",
+  "category": "Public Services",
+  "expect": {
+   "primary": [
+    "local"
+   ],
+   "forbid": [
+    "federal",
+    "state"
+   ],
+   "kind": "policy",
+   "note": "County shelter funding.",
+   "outcome": "route",
+   "localBody": "county",
+   "body": "county_commission"
+  }
+ },
+ {
+  "id": "cc07",
+  "group": "county_city",
+  "text": "Reno business license fees for food trucks are too high. Lower the fees for food trucks",
+  "issue": "Reno business license fees for food trucks are too high",
+  "ask": "Lower the fees for food trucks",
+  "userState": "NV",
+  "city": "Reno",
+  "county": "Washoe",
+  "category": "Jobs",
+  "expect": {
+   "primary": [
+    "local"
+   ],
+   "forbid": [
+    "federal",
+    "state"
+   ],
+   "kind": "policy",
+   "note": "City business licenses.",
+   "outcome": "route",
+   "localBody": "city",
+   "body": "city_council"
+  }
+ },
+ {
+  "id": "ca01",
+  "group": "agency_casework",
+  "text": "my unemployment claim has been stuck on pending for nine weeks. Please help me get it released",
+  "issue": "my unemployment claim has been stuck on pending for nine weeks",
+  "ask": "Please help me get it released",
+  "userState": "NV",
+  "city": "Reno",
+  "county": "Washoe",
+  "category": "Employment",
+  "expect": {
+   "primary": [
+    "state"
+   ],
+   "forbid": [
+    "federal",
+    "local"
+   ],
+   "kind": "policy",
+   "note": "State unemployment is a state agency; state legislators do casework for it.",
+   "outcome": "route",
+   "localBody": "none",
+   "body": "state_legislature"
+  }
+ },
+ {
+  "id": "ca02",
+  "group": "agency_casework",
+  "text": "the DMV lost my title paperwork and I cannot register my truck. I need someone to help me with this",
+  "issue": "the DMV lost my title paperwork and I cannot register my truck",
+  "ask": "I need someone to help me with this",
+  "userState": "NV",
+  "city": "Reno",
+  "county": "Washoe",
+  "category": "Transportation",
+  "expect": {
+   "primary": [
+    "state"
+   ],
+   "forbid": [
+    "federal",
+    "local"
+   ],
+   "kind": "policy",
+   "note": "State DMV case.",
+   "outcome": "route",
+   "localBody": "none",
+   "body": "state_legislature"
+  }
+ },
+ {
+  "id": "ca03",
+  "group": "agency_casework",
+  "text": "my VA disability claim has been pending for 14 months. Please help me, I can't get anyone to answer",
+  "issue": "my VA disability claim has been pending for 14 months",
+  "ask": "Please help me, I can't get anyone to answer",
+  "userState": "NV",
+  "city": "Reno",
+  "county": "Washoe",
+  "category": "Veterans",
+  "expect": {
+   "primary": [
+    "federal"
+   ],
+   "forbid": [
+    "state",
+    "local"
+   ],
+   "kind": "policy",
+   "note": "Federal agency case.",
+   "outcome": "route",
+   "localBody": "none",
+   "body": "us_congress"
+  }
+ },
+ {
+  "id": "ca04",
+  "group": "agency_casework",
+  "text": "the IRS has not processed my amended return in 11 months and I am owed a refund. Please help me get this resolved",
+  "issue": "the IRS has not processed my amended return in 11 months and I am owed a refund",
+  "ask": "Please help me get this resolved",
+  "userState": "GA",
+  "city": "Atlanta",
+  "county": "Fulton",
+  "category": "Taxes",
+  "expect": {
+   "primary": [
+    "federal"
+   ],
+   "forbid": [
+    "state",
+    "local"
+   ],
+   "kind": "policy",
+   "note": "Federal agency case.",
+   "outcome": "route",
+   "localBody": "none",
+   "body": "us_congress"
+  }
+ },
+ {
+  "id": "ca05",
+  "group": "agency_casework",
+  "text": "my state Medicaid renewal was denied over a paperwork error. Please help me fix it",
+  "issue": "my state Medicaid renewal was denied over a paperwork error",
+  "ask": "Please help me fix it",
+  "userState": "NV",
+  "city": "Reno",
+  "county": "Washoe",
+  "category": "Healthcare",
+  "expect": {
+   "primary": [
+    "state"
+   ],
+   "forbid": [
+    "federal",
+    "local"
+   ],
+   "kind": "policy",
+   "note": "State Medicaid agency case.",
+   "outcome": "route",
+   "localBody": "none",
+   "body": "state_legislature"
+  }
+ },
+ {
+  "id": "ca06",
+  "group": "agency_casework",
+  "text": "my FAFSA verification has been stuck for two months with the Department of Education. Please help us get it moving",
+  "issue": "my FAFSA verification has been stuck for two months with the Department of Education",
+  "ask": "Please help us get it moving",
+  "userState": "NV",
+  "city": "Reno",
+  "county": "Washoe",
+  "category": "Education",
+  "expect": {
+   "primary": [
+    "federal"
+   ],
+   "forbid": [
+    "state",
+    "local"
+   ],
+   "kind": "policy",
+   "note": "Federal student aid case.",
+   "outcome": "route",
+   "localBody": "none",
+   "body": "us_congress"
+  }
+ },
+ {
+  "id": "ca07",
+  "group": "agency_casework",
+  "text": "my son's SNAP benefits were cut off by DFCS with no notice. I applied again and nobody calls back. Please help me.",
+  "issue": "my son's SNAP benefits were cut off by DFCS with no notice",
+  "ask": "I applied again and nobody calls back. Please help me.",
+  "userState": "GA",
+  "city": "Atlanta",
+  "county": "Fulton",
+  "category": "Social Welfare",
+  "expect": {
+   "primary": [
+    "state"
+   ],
+   "forbid": [
+    "federal",
+    "local"
+   ],
+   "kind": "policy",
+   "note": "SNAP is administered by the state agency; the case is a state casework matter.",
+   "outcome": "route",
+   "localBody": "none",
+   "body": "state_legislature"
+  }
+ },
+ {
+  "id": "ca08",
+  "group": "agency_casework",
+  "text": "my passport application has been processing for 12 weeks and we travel in three. Please help me get it expedited",
+  "issue": "my passport application has been processing for 12 weeks and we travel in three",
+  "ask": "Please help me get it expedited",
+  "userState": "NV",
+  "city": "Reno",
+  "county": "Washoe",
+  "category": "Travel",
+  "expect": {
+   "primary": [
+    "federal"
+   ],
+   "forbid": [
+    "state",
+    "local"
+   ],
+   "kind": "policy",
+   "note": "State Department case.",
+   "outcome": "route",
+   "localBody": "none",
+   "body": "us_congress"
+  }
+ },
+ {
+  "id": "sh01",
+  "group": "shared_power",
+  "text": "Georgia still jails people for a little marijuana. Georgia should legalize recreational cannabis",
+  "issue": "Georgia still jails people for a little marijuana",
+  "ask": "Georgia should legalize recreational cannabis",
+  "userState": "GA",
+  "city": "Atlanta",
+  "county": "Fulton",
+  "category": "Drugs",
+  "expect": {
+   "primary": [
+    "state"
+   ],
+   "forbid": [
+    "local"
+   ],
+   "kind": "policy",
+   "note": "State law is the primary lever for state possession.",
+   "outcome": "route",
+   "localBody": "none",
+   "body": "state_legislature"
+  }
+ },
+ {
+  "id": "sh02",
+  "group": "shared_power",
+  "text": "dispensary owners cannot use banks because marijuana is still federally illegal. Pass a law so cannabis businesses can use banks",
+  "issue": "dispensary owners cannot use banks because marijuana is still federally illegal",
+  "ask": "Pass a law so cannabis businesses can use banks",
+  "userState": "NV",
+  "city": "Reno",
+  "county": "Washoe",
+  "category": "Banking",
+  "expect": {
+   "primary": [
+    "federal"
+   ],
+   "forbid": [
+    "local"
+   ],
+   "kind": "policy",
+   "note": "Federal banking law.",
+   "outcome": "route",
+   "chamber": "both",
+   "localBody": "none",
+   "body": "us_congress"
+  }
+ },
+ {
+  "id": "sh03",
+  "group": "shared_power",
+  "text": "Texas teachers are underpaid. Put real money for teacher raises in the state budget",
+  "issue": "Texas teachers are underpaid",
+  "ask": "Put real money for teacher raises in the state budget",
+  "userState": "TX",
+  "city": "Austin",
+  "county": "Travis",
+  "category": "Education",
+  "expect": {
+   "primary": [
+    "state"
+   ],
+   "forbid": [
+    "federal",
+    "local"
+   ],
+   "kind": "policy",
+   "note": "State budget.",
+   "outcome": "route",
+   "localBody": "none",
+   "body": "state_legislature"
+  }
+ },
+ {
+  "id": "sh04",
+  "group": "shared_power",
+  "text": "single family zoning makes homes unaffordable in Reno. Change the zoning to allow duplexes and backyard units",
+  "issue": "single family zoning makes homes unaffordable in Reno",
+  "ask": "Change the zoning to allow duplexes and backyard units",
+  "userState": "NV",
+  "city": "Reno",
+  "county": "Washoe",
+  "category": "Housing",
+  "expect": {
+   "primary": [
+    "local"
+   ],
+   "forbid": [
+    "federal"
+   ],
+   "kind": "policy",
+   "note": "Zoning is local; state can preempt but the ask is to change local zoning.",
+   "outcome": "route",
+   "localBody": "city",
+   "body": "city_council"
+  }
+ },
+ {
+  "id": "sh05",
+  "group": "shared_power",
+  "text": "Georgia's minimum wage is stuck at $5.15 for most jobs. Raise Georgia's state minimum wage",
+  "issue": "Georgia's minimum wage is stuck at $5.15 for most jobs",
+  "ask": "Raise Georgia's state minimum wage",
+  "userState": "GA",
+  "city": "Atlanta",
+  "county": "Fulton",
+  "category": "Jobs",
+  "expect": {
+   "primary": [
+    "state"
+   ],
+   "forbid": [
+    "federal",
+    "local"
+   ],
+   "kind": "policy",
+   "note": "The ask names the state wage floor.",
+   "outcome": "route",
+   "localBody": "none",
+   "body": "state_legislature"
+  }
+ },
+ {
+  "id": "sh06",
+  "group": "shared_power",
+  "text": "child care costs more than rent. Expand child care subsidies for working families here",
+  "issue": "child care costs more than rent",
+  "ask": "Expand child care subsidies for working families here",
+  "userState": "NV",
+  "city": "Reno",
+  "county": "Washoe",
+  "category": "Social Welfare",
+  "expect": {
+   "primary": [
+    "state"
+   ],
+   "forbid": [
+    "local"
+   ],
+   "kind": "policy",
+   "note": "Child care subsidy rules and funding are state choices in the CCDF block grant.",
+   "outcome": "route",
+   "localBody": "none",
+   "body": "state_legislature"
+  }
+ },
+ {
+  "id": "sh07",
+  "group": "shared_power",
+  "text": "tuition at the state universities keeps going up. Cut tuition at state universities",
+  "issue": "tuition at the state universities keeps going up",
+  "ask": "Cut tuition at state universities",
+  "userState": "NV",
+  "city": "Reno",
+  "county": "Washoe",
+  "category": "Education",
+  "expect": {
+   "primary": [
+    "state"
+   ],
+   "forbid": [
+    "federal",
+    "local"
+   ],
+   "kind": "policy",
+   "note": "Public university funding is the state's.",
+   "outcome": "route",
+   "localBody": "none",
+   "body": "state_legislature"
+  }
+ },
+ {
+  "id": "nb01",
+  "group": "named_bill",
+  "text": "cannabis lounges. Support SB 98 so lounges can open",
+  "issue": "cannabis lounges",
+  "ask": "Support SB 98 so lounges can open",
+  "userState": "NV",
+  "city": "Reno",
+  "county": "Washoe",
+  "category": "Drugs",
+  "expect": {
+   "primary": [
+    "state"
+   ],
+   "forbid": [
+    "federal",
+    "local"
+   ],
+   "kind": "policy",
+   "note": "State bill.",
+   "outcome": "route",
+   "localBody": "none",
+   "body": "state_legislature"
+  }
+ },
+ {
+  "id": "nb02",
+  "group": "named_bill",
+  "text": "the budget reconciliation bill. Vote no on H.R. 1 as written",
+  "issue": "the budget reconciliation bill",
+  "ask": "Vote no on H.R. 1 as written",
+  "userState": "NV",
+  "city": "Reno",
+  "county": "Washoe",
+  "category": "Economy",
+  "expect": {
+   "primary": [
+    "federal"
+   ],
+   "forbid": [
+    "state",
+    "local"
+   ],
+   "kind": "policy",
+   "note": "House bill.",
+   "outcome": "route",
+   "chamber": "house",
+   "localBody": "none",
+   "body": "us_house"
+  }
+ },
+ {
+  "id": "nb03",
+  "group": "named_bill",
+  "text": "kids online safety. Please cosponsor S. 1883",
+  "issue": "kids online safety",
+  "ask": "Please cosponsor S. 1883",
+  "userState": "GA",
+  "city": "Atlanta",
+  "county": "Fulton",
+  "category": "Technology",
+  "expect": {
+   "primary": [
+    "federal"
+   ],
+   "forbid": [
+    "state",
+    "local"
+   ],
+   "kind": "policy",
+   "note": "Senate bill.",
+   "outcome": "route",
+   "chamber": "senate",
+   "localBody": "none",
+   "body": "us_senate"
+  }
+ },
+ {
+  "id": "nb04",
+  "group": "named_bill",
+  "text": "school vouchers. Vote no on HB 2127",
+  "issue": "school vouchers",
+  "ask": "Vote no on HB 2127",
+  "userState": "TX",
+  "city": "Austin",
+  "county": "Travis",
+  "category": "Education",
+  "expect": {
+   "primary": [
+    "state"
+   ],
+   "forbid": [
+    "federal",
+    "local"
+   ],
+   "kind": "policy",
+   "note": "State bill.",
+   "outcome": "route",
+   "localBody": "none",
+   "body": "state_legislature"
+  }
+ },
+ {
+  "id": "nb05",
+  "group": "named_bill",
+  "text": "IVF protections. Senate Bill 70 in Carson City should pass",
+  "issue": "IVF protections",
+  "ask": "Senate Bill 70 in Carson City should pass",
+  "userState": "NV",
+  "city": "Reno",
+  "county": "Washoe",
+  "category": "Reproductive Rights",
+  "expect": {
+   "primary": [
+    "state"
+   ],
+   "forbid": [
+    "federal",
+    "local"
+   ],
+   "kind": "policy",
+   "note": "Spelled-out bill number with a state capital: state.",
+   "outcome": "route",
+   "localBody": "none",
+   "body": "state_legislature"
+  }
+ },
+ {
+  "id": "nb06",
+  "group": "named_bill",
+  "text": "SNAP in the farm bill. Pass the farm bill without cuts to SNAP",
+  "issue": "SNAP in the farm bill",
+  "ask": "Pass the farm bill without cuts to SNAP",
+  "userState": "NV",
+  "city": "Reno",
+  "county": "Washoe",
+  "category": "Agriculture",
+  "expect": {
+   "primary": [
+    "federal"
+   ],
+   "forbid": [
+    "state",
+    "local"
+   ],
+   "kind": "policy",
+   "note": "Federal farm bill; no number in the words.",
+   "outcome": "route",
+   "chamber": "both",
+   "localBody": "none",
+   "body": "us_congress"
+  }
+ },
+ {
+  "id": "es01",
+  "group": "spanish",
+  "text": "los alquileres suben cada año. El concejo municipal de Reno debería limitar los aumentos",
+  "issue": "los alquileres suben cada año",
+  "ask": "El concejo municipal de Reno debería limitar los aumentos",
+  "userState": "NV",
+  "city": "Reno",
+  "county": "Washoe",
+  "category": "Housing",
+  "expect": {
+   "primary": [
+    "local"
+   ],
+   "forbid": [
+    "federal"
+   ],
+   "kind": "policy",
+   "note": "Names the city council.",
+   "outcome": "route",
+   "localBody": "city",
+   "body": "city_council"
+  }
+ },
+ {
+  "id": "es02",
+  "group": "spanish",
+  "text": "necesito ayuda con mi seguro social. Llevo un año esperando que aprueben mi caso de incapacidad",
+  "issue": "necesito ayuda con mi seguro social",
+  "ask": "Llevo un año esperando que aprueben mi caso de incapacidad",
+  "userState": "NV",
+  "city": "Reno",
+  "county": "Washoe",
+  "category": "Social Security",
+  "expect": {
+   "primary": [
+    "federal"
+   ],
+   "forbid": [
+    "state",
+    "local"
+   ],
+   "kind": "policy",
+   "note": "Federal casework in Spanish.",
+   "outcome": "route",
+   "localBody": "none",
+   "body": "us_congress"
+  }
+ },
+ {
+  "id": "es03",
+  "group": "spanish",
+  "text": "la escuela de mi hijo no tiene suficientes maestros. Que la junta escolar contrate más maestros",
+  "issue": "la escuela de mi hijo no tiene suficientes maestros",
+  "ask": "Que la junta escolar contrate más maestros",
+  "userState": "TX",
+  "city": "Austin",
+  "county": "Travis",
+  "category": "Education",
+  "expect": {
+   "primary": [
+    "local"
+   ],
+   "forbid": [
+    "federal",
+    "state"
+   ],
+   "kind": "policy",
+   "note": "Names the school board.",
+   "outcome": "route",
+   "localBody": "school",
+   "body": "school_board"
+  }
+ },
+ {
+  "id": "es04",
+  "group": "spanish",
+  "text": "quiero que los dreamers tengan un camino a la ciudadanía. El Congreso debe aprobar una ley",
+  "issue": "quiero que los dreamers tengan un camino a la ciudadanía",
+  "ask": "El Congreso debe aprobar una ley",
+  "userState": "NV",
+  "city": "Reno",
+  "county": "Washoe",
+  "category": "Immigration",
+  "expect": {
+   "primary": [
+    "federal"
+   ],
+   "forbid": [
+    "state",
+    "local"
+   ],
+   "kind": "policy",
+   "note": "Names Congress.",
+   "outcome": "route",
+   "chamber": "both",
+   "localBody": "none",
+   "body": "us_congress"
+  }
+ },
+ {
+  "id": "es05",
+  "group": "spanish",
+  "text": "el cuidado de niños es muy caro. El estado debe dar más ayuda a las familias",
+  "issue": "el cuidado de niños es muy caro",
+  "ask": "El estado debe dar más ayuda a las familias",
+  "userState": "GA",
+  "city": "Atlanta",
+  "county": "Fulton",
+  "category": "Social Welfare",
+  "expect": {
+   "primary": [
+    "state"
+   ],
+   "forbid": [
+    "federal",
+    "local"
+   ],
+   "kind": "policy",
+   "note": "The ask names the state.",
+   "outcome": "route",
+   "localBody": "none",
+   "body": "state_legislature"
+  }
+ },
+ {
+  "id": "vg01",
+  "group": "vague",
+  "text": "the economy is bad",
+  "issue": "the economy is bad",
+  "ask": "",
+  "userState": "NV",
+  "city": "Reno",
+  "county": "Washoe",
+  "category": "Economy",
+  "expect": {
+   "primary": [],
+   "forbid": [],
+   "kind": "policy",
+   "note": "Unclear: ask or default narrowly.",
+   "outcome": "unclear",
+   "localBody": "none"
+  }
+ },
+ {
+  "id": "vg02",
+  "group": "vague",
+  "text": "everything costs too much and nobody is doing anything",
+  "issue": "everything costs too much and nobody is doing anything",
+  "ask": "",
+  "userState": "GA",
+  "city": "Atlanta",
+  "county": "Fulton",
+  "category": "Economy",
+  "expect": {
+   "primary": [],
+   "forbid": [],
+   "kind": "policy",
+   "note": "Unclear.",
+   "outcome": "unclear",
+   "localBody": "none"
+  }
+ },
+ {
+  "id": "vg03",
+  "group": "vague",
+  "text": "I hate what is happening in this country",
+  "issue": "I hate what is happening in this country",
+  "ask": "",
+  "userState": "NV",
+  "city": "Reno",
+  "county": "Washoe",
+  "category": "General",
+  "expect": {
+   "primary": [],
+   "forbid": [],
+   "kind": "policy",
+   "note": "Unclear.",
+   "outcome": "unclear",
+   "localBody": "none"
+  }
+ },
+ {
+  "id": "vg04",
+  "group": "vague",
+  "text": "healthcare is broken. Fix it",
+  "issue": "healthcare is broken",
+  "ask": "Fix it",
+  "userState": "TX",
+  "city": "Austin",
+  "county": "Travis",
+  "category": "Healthcare",
+  "expect": {
+   "primary": [],
+   "forbid": [],
+   "kind": "policy",
+   "note": "Unclear: no action or level named.",
+   "outcome": "unclear",
+   "localBody": "none"
+  }
+ },
+ {
+  "id": "vg05",
+  "group": "vague",
+  "text": "la economía está mal",
+  "issue": "la economía está mal",
+  "ask": "",
+  "userState": "NV",
+  "city": "Reno",
+  "county": "Washoe",
+  "category": "Economy",
+  "expect": {
+   "primary": [],
+   "forbid": [],
+   "kind": "policy",
+   "note": "Unclear, Spanish.",
+   "outcome": "unclear",
+   "localBody": "none"
+  }
+ },
+ {
+  "id": "r201",
+  "group": "round2",
+  "text": "capping prescription co-pays (SB 214). Please vote yes on SB 214.",
+  "issue": "capping prescription co-pays (SB 214)",
+  "ask": "Please vote yes on SB 214.",
+  "userState": "NV",
+  "city": "Reno",
+  "county": "Washoe",
+  "category": "Healthcare",
+  "expect": {
+   "primary": [
+    "state"
+   ],
+   "forbid": [
+    "federal",
+    "local"
+   ],
+   "kind": "policy",
+   "note": "Round 2: state bill.",
+   "outcome": "route",
+   "localBody": "none",
+   "body": "state_legislature"
+  }
+ },
+ {
+  "id": "r202",
+  "group": "round2",
+  "text": "student loan interest relief (H.R. 2718). Please cosponsor H.R. 2718.",
+  "issue": "student loan interest relief (H.R. 2718)",
+  "ask": "Please cosponsor H.R. 2718.",
+  "userState": "NV",
+  "city": "Reno",
+  "county": "Washoe",
+  "category": "Education",
+  "expect": {
+   "primary": [
+    "federal"
+   ],
+   "forbid": [
+    "state",
+    "local"
+   ],
+   "kind": "policy",
+   "note": "Round 2: federal student loans.",
+   "outcome": "route",
+   "chamber": "house",
+   "localBody": "none",
+   "body": "us_house"
+  }
+ },
+ {
+  "id": "r203",
+  "group": "round2",
+  "text": "paid family leave (AB 164). Please vote yes on AB 164.",
+  "issue": "paid family leave (AB 164)",
+  "ask": "Please vote yes on AB 164.",
+  "userState": "NV",
+  "city": "Reno",
+  "county": "Washoe",
+  "category": "Jobs",
+  "expect": {
+   "primary": [
+    "state"
+   ],
+   "forbid": [
+    "federal",
+    "local"
+   ],
+   "kind": "policy",
+   "note": "Round 2: state paid leave.",
+   "outcome": "route",
+   "localBody": "none",
+   "body": "state_legislature"
+  }
+ },
+ {
+  "id": "r204",
+  "group": "round2",
+  "text": "the short-term rental cap. Please vote against the proposed 2 percent cap on short-term rental permits.",
+  "issue": "the short-term rental cap",
+  "ask": "Please vote against the proposed 2 percent cap on short-term rental permits.",
+  "userState": "NV",
+  "city": "Reno",
+  "county": "Washoe",
+  "category": "Housing",
+  "expect": {
+   "primary": [
+    "local"
+   ],
+   "forbid": [
+    "federal",
+    "state"
+   ],
+   "kind": "policy",
+   "note": "Round 2: city ordinance (the old router sent it to state and local).",
+   "outcome": "route",
+   "localBody": "city",
+   "body": "city_council"
+  }
+ },
+ {
+  "id": "r205",
+  "group": "round2",
+  "text": "school bus driver pay (SB 302). Please vote yes on SB 302.",
+  "issue": "school bus driver pay (SB 302)",
+  "ask": "Please vote yes on SB 302.",
+  "userState": "NV",
+  "city": "Reno",
+  "county": "Washoe",
+  "category": "Education",
+  "expect": {
+   "primary": [
+    "state"
+   ],
+   "forbid": [
+    "federal",
+    "local"
+   ],
+   "kind": "policy",
+   "note": "Round 2: state bill.",
+   "outcome": "route",
+   "localBody": "none",
+   "body": "state_legislature"
+  }
+ },
+ {
+  "id": "r206",
+  "group": "round2",
+  "text": "funding for rural hospitals (H.R. 3390). Please cosponsor H.R. 3390.",
+  "issue": "funding for rural hospitals (H.R. 3390)",
+  "ask": "Please cosponsor H.R. 3390.",
+  "userState": "NV",
+  "city": "Reno",
+  "county": "Washoe",
+  "category": "Healthcare",
+  "expect": {
+   "primary": [
+    "federal"
+   ],
+   "forbid": [
+    "state",
+    "local"
+   ],
+   "kind": "policy",
+   "note": "Round 2: federal bill.",
+   "outcome": "route",
+   "chamber": "house",
+   "localBody": "none",
+   "body": "us_house"
+  }
+ },
+ {
+  "id": "r207",
+  "group": "round2",
+  "text": "ending cash bail for low-level charges (AB 88). Please vote yes on AB 88.",
+  "issue": "ending cash bail for low-level charges (AB 88)",
+  "ask": "Please vote yes on AB 88.",
+  "userState": "NV",
+  "city": "Reno",
+  "county": "Washoe",
+  "category": "Public Safety",
+  "expect": {
+   "primary": [
+    "state"
+   ],
+   "forbid": [
+    "federal",
+    "local"
+   ],
+   "kind": "policy",
+   "note": "Round 2: state bail bill.",
+   "outcome": "route",
+   "localBody": "none",
+   "body": "state_legislature"
+  }
+ },
+ {
+  "id": "r208",
+  "group": "round2",
+  "text": "los equipos de crisis de salud mental. Please vote to fund mobile mental health crisis teams in the county budget.",
+  "issue": "los equipos de crisis de salud mental",
+  "ask": "Please vote to fund mobile mental health crisis teams in the county budget.",
+  "userState": "NV",
+  "city": "Reno",
+  "county": "Washoe",
+  "category": "Public Safety",
+  "expect": {
+   "primary": [
+    "local"
+   ],
+   "forbid": [
+    "federal",
+    "state"
+   ],
+   "kind": "policy",
+   "note": "Round 2: county budget (the old router sent it to federal and state).",
+   "outcome": "route",
+   "localBody": "county",
+   "body": "county_commission"
+  }
+ },
+ {
+  "id": "r209",
+  "group": "round2",
+  "text": "the water rate increase. Please vote no on the proposed 18 percent water rate increase.",
+  "issue": "the water rate increase",
+  "ask": "Please vote no on the proposed 18 percent water rate increase.",
+  "userState": "NV",
+  "city": "Reno",
+  "county": "Washoe",
+  "category": "Utilities",
+  "expect": {
+   "primary": [],
+   "forbid": [
+    "federal",
+    "state"
+   ],
+   "kind": "policy",
+   "note": "Round 2: the water authority board sets rates; no roster (the old router sent it to federal).",
+   "outcome": "unreachable",
+   "localBody": "none",
+   "body": "special_district",
+   "fallbackOk": []
+  }
+ }
+]

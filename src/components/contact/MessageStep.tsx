@@ -16,6 +16,7 @@ import { participateCopy } from '@/lib/copy/participate';
 import { contactSendCopy, type ContactSendCopy } from '@/lib/copy/contact-send';
 import { extraCopy } from '@/lib/copy/participate-extra';
 import { clipAtSentence } from '@/lib/clip-sentence';
+import { routingLine } from '@/lib/routing/copy';
 
 interface MessageStepProps {
   state: ContactState;
@@ -151,7 +152,15 @@ export function MessageStep({ state, dispatch, onBack }: MessageStepProps) {
   const c = contactSendCopy(lang);
   const x = extraCopy[lang];
   const phone = contactMethod === 'phone';
-  const reasonText = clipAtSentence(state.coreFrame?.jurisdictionReason, 240);
+  // The routing decision made at the address step. The extra recipients a
+  // person can add are only ever state legislators, so the "Not right?" prompt
+  // is shown only when there is someone to add.
+  const routing = state.routing;
+  const addable = state.officials.filter((o) => o.level === 'state' && !selectedReps.some((s) => s.id === o.id));
+  const reasonText = routing ? routingLine(routing, lang, addable.length > 0) : clipAtSentence(state.coreFrame?.jurisdictionReason, 240);
+  // The body that holds the power is one the product cannot reach: no recipients, and
+  // the person is given the letter to send themselves.
+  const sendYourself = routing?.status === 'unreachable' && routing.targets.levels.length === 0;
   const [reviewIndex, setReviewIndex] = useState(0);
   const [isGenerating, setIsGenerating] = useState(false);
   // Message-first path: true while the ONE core message is being drafted,
@@ -490,7 +499,7 @@ export function MessageStep({ state, dispatch, onBack }: MessageStepProps) {
   // path (restored drafts without a core) still generates per official.
   useEffect(() => {
     const repsNeedingMessages = selectedReps.filter(rep => !messages[rep.name]);
-    if (repsNeedingMessages.length === 0) return;
+    if (repsNeedingMessages.length === 0 && !(sendYourself && !state.coreMessage?.trim())) return;
     if (!state.coreMessage?.trim()) {
       // Message-first: draft the ONE core message now (story + goal), then
       // envelope it per official. Falls back to legacy per-official
@@ -544,7 +553,7 @@ export function MessageStep({ state, dispatch, onBack }: MessageStepProps) {
           // makes that determination now, through the rules.
           const issueText = `${state.issue || ''} ${state.issueCategory || ''} ${state.ask || ''}`;
           const source = jurisdictionSource(issueText);
-          if (data.jurisdiction && source === 'none') {
+          if (data.jurisdiction && source === 'none' && !state.routing) {
             const ai = sanitizeAiJurisdiction(data.jurisdiction);
             if (ai) {
               const levels = new Set(selectLevels(ai));
@@ -711,6 +720,35 @@ export function MessageStep({ state, dispatch, onBack }: MessageStepProps) {
               {c.completeCount(loadedCount, selectedReps.length)}
             </p>
           )}
+        </div>
+      </div>
+    );
+  }
+
+  if (sendYourself && state.coreMessage?.trim()) {
+    const es = lang === 'es';
+    return (
+      <div className="p-6 sm:p-8">
+        <div className="text-center mb-6">
+          <h3 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-white">{es ? 'Su carta' : 'Your letter'}</h3>
+          {reasonText && <p className="text-gray-600 dark:text-gray-300 mt-2 text-sm">{reasonText}</p>}
+        </div>
+        <textarea
+          readOnly
+          aria-label={es ? 'Su carta' : 'Your letter'}
+          value={state.coreMessage}
+          rows={12}
+          className="w-full p-3 text-sm border border-gray-200 dark:border-gray-600 rounded-xl bg-surface dark:bg-gray-800 text-gray-900 dark:text-gray-100"
+        />
+        <div className="flex gap-3 mt-4">
+          <Button variant="secondary" onClick={onBack}>{es ? 'Atrás' : 'Back'}</Button>
+          <Button
+            onClick={() => {
+              void navigator.clipboard?.writeText(state.coreMessage).catch(() => {});
+            }}
+          >
+            {es ? 'Copiar la carta' : 'Copy the letter'}
+          </Button>
         </div>
       </div>
     );
