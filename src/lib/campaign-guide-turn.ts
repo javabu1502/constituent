@@ -29,6 +29,8 @@ export interface CampaignGuideCampaign extends CampaignInterviewContext {
   story_prompt?: string | null;
   /** The organization's talking points, when it wrote any. */
   message_template?: string | null;
+  /** The organization's name, as the campaign stores it. */
+  org_name?: string | null;
 }
 
 export interface Transcript {
@@ -48,6 +50,8 @@ export function campaignGuideContext(campaign: CampaignGuideCampaign, stance: St
     subject: guideSubject({ topic, billRef: campaign.bill_ref }),
     flags: { positionOpen: campaignLeavesPositionOpen(campaign, stance), openingQuestion: !!openingQuestion(campaign), contrary: isContraryToCampaign(messages, campaign), campaignOpposes: campaign.direction === 'oppose', surfaceEmbed: surface === 'embed', surfaceCustom: surface === 'custom' },
     ref: campaign.bill_ref?.trim() || null,
+    headline: campaign.headline,
+    org: campaign.org_name ?? null,
     forbidden: titleGuards(campaign.bill_title),
   });
 }
