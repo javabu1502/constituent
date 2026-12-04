@@ -485,7 +485,7 @@ describe('two tiers: hard failures are never sent, style failures never lose the
     expect(unaskedKinds(msgs)).toEqual(expect.arrayContaining(['what it cost or what is owed', 'who helped']));
     const seen: string[] = [];
     await storyGuideTurn({ campaign, topic: TOPIC, messages: msgs, complete: async (b) => { seen.push(b.map((x) => x.text).join('\n')); return 'What happened to the food?'; }, judge: NOT });
-    expect(seen[0]).toContain('Kinds of thing that have not come up yet');
+    expect(seen[0]).toContain('Things a reader would want that have not come up yet');
     expect(seen[0]).toContain('who helped');
   });
 
