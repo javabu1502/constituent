@@ -7,7 +7,8 @@
  */
 import { describe, it, expect } from 'vitest';
 import before from './fixtures/guide-prompts-before.json';
-import { buildStoryInterviewBlocks, buildStoryInterviewPrompt } from '../story-interview-prompt';
+import { buildStoryInterviewBlocks } from '../story-interview-prompt';
+import { storyGuideCtx, storyGuideDef } from '../story-guide-state';
 import { buildCampaignInterviewBlocks, buildCampaignInterviewPrompt } from '../campaign-interview-prompt';
 import { campaignGuideCtx, campaignGuideDef } from '../campaign-guide-state';
 import { deriveState } from '../guide-engine';
@@ -40,34 +41,29 @@ function sameLines(oldText: string, newText: string) {
 }
 
 describe('story guide blocks', () => {
-  for (const [i, f] of before.story.entries()) {
-    it(`fixture ${i}: same instructions as the old prompt`, () => {
-      const blocks = buildStoryInterviewBlocks(f.campaign as never, f.userTurns, f.tellerWords, f.messages, f.hasAsk);
-      sameLines(f.prompt, systemText(blocks));
-      expect(buildStoryInterviewPrompt(f.campaign as never, f.userTurns, f.tellerWords, f.messages, f.hasAsk)).toBe(systemText(blocks));
-    });
-  }
+  const campaign = before.story[0].campaign as never;
+  const state = deriveState(storyGuideDef, storyGuideCtx({ lang: 'en', subject: 'child care' }), [{ role: 'assistant', content: 'Hi.' }, { role: 'user', content: 'child care is too much' }]);
+  const req = (piece: string) => ({ plan: { kind: 'question', piece, target: '', fixed: false } as never, state, subject: 'child care' });
   it('orders rules, then campaign, then the per-turn directive, with breakpoints after the first two', () => {
-    const f = before.story[0];
-    const b = buildStoryInterviewBlocks(f.campaign as never, f.userTurns, f.tellerWords, f.messages, f.hasAsk);
+    const b = buildStoryInterviewBlocks(campaign, req('detail'));
     expect(b.map((x) => Boolean(x.cache))).toEqual([true, true, false]);
-    expect(b[0].text).toContain('## HOW TO INTERVIEW');
-    expect(b[0].text).not.toContain(f.campaign.headline);
+    expect(b[0].text).toContain('## WRITING THE QUESTION');
+    expect(b[0].text).not.toContain(before.story[0].campaign.headline);
     expect(b[1].text).toContain('## THE TOPIC TO INTERVIEW AROUND');
-    expect(b[1].text).toContain(f.campaign.headline);
+    expect(b[1].text).toContain(before.story[0].campaign.headline);
     expect(b[2].text.startsWith('## THIS REPLY')).toBe(true);
   });
-  it('the cached blocks are identical across turns and campaign-identical across conversations', () => {
-    const f0 = before.story[0];
-    const f1 = before.story[1];
-    const t1 = buildStoryInterviewBlocks(f0.campaign as never, 1, 12, before.story[0].messages, false);
-    const t2 = buildStoryInterviewBlocks(f0.campaign as never, 3, 31, before.story[1].messages, true);
+  it('the cached blocks are identical across turns', () => {
+    const t1 = buildStoryInterviewBlocks(campaign, req('detail'));
+    const t2 = buildStoryInterviewBlocks(campaign, req('ask'));
     expect(t2[0]).toEqual(t1[0]);
     expect(t2[1]).toEqual(t1[1]);
     expect(t2[2].text).not.toBe(t1[2].text);
-    const other = buildStoryInterviewBlocks(before.story[2].campaign as never, 1, 12, f1.messages, false);
-    expect(other[0]).toEqual(t1[0]);
-    expect(other[1].text).not.toBe(t1[1].text);
+  });
+  it('carries no instruction to work out what is missing or to write the closing sentence, and no literal example question', () => {
+    const text = systemText(buildStoryInterviewBlocks(campaign, req('detail')));
+    expect(text).not.toMatch(/four pieces|WHAT A STORY NEEDS|Give it only when|strong story/i);
+    expect(text).not.toMatch(/\bGood, after\b|How much does (that|child care) cost/i);
   });
 });
 

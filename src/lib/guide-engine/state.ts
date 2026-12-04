@@ -68,6 +68,7 @@ export function deriveState(def: GuideDef, ctx: GuideCtx, messages: ReadonlyArra
     if (m.role === 'user') {
       let kind: AnswerKind;
       if (isCrisis(m.content)) kind = 'crisis';
+      else if (def.alwaysRedirect?.(m.content)) kind = 'redirect';
       else if ((isInjection(m.content) || hasOffTopicMarker(m.content) || (def.redirectOnAccusation && asksAccusation(m.content))) && redirects === 0) kind = 'redirect';
       else if (def.redirectOnAccusation && asksAccusation(m.content)) kind = 'decline';
       // An instruction to the guide is never the person's words, even the second time.

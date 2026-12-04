@@ -100,6 +100,7 @@ function guardPlan(def: GuideDef, ctx: GuideCtx, s: State, skip: ReadonlyArray<s
     return { kind: 'handoff', reason: 'write_it' };
   }
   if (s.counters.declines >= 2) return { kind: 'handoff', reason: 'declines' };
+  if (s.counters.questions > 0 && def.closeWhen?.(s, ctx)) return { kind: 'handoff', reason: 'close' };
   if (s.counters.questions >= def.ceiling(ctx, s)) {
     // A gating piece (the view, on an open campaign) is asked once more even at the ceiling: no hand-off without it.
     const gate = gatePiece(def, ctx, s, skip);
@@ -115,7 +116,21 @@ export function needsJudge(def: GuideDef, ctx: GuideCtx, s: State): boolean {
   return !!def.judge && guardPlan(def, ctx, s, []) === null && (answeredQuestion(s) || s.counters.answerWords >= def.judge.minOpeningWords);
 }
 
+/**
+ * The plan, with the hand-off floor applied: a hand-off the draft step would refuse (fewer of their own words than
+ * `handoffMinWords`) is not sent. The next open piece is asked while questions remain; otherwise the need-more line.
+ */
 export function planFromState(def: GuideDef, ctx: GuideCtx, s: State, skip: ReadonlyArray<string> = [], verdict: JudgeVerdict | null = null): Plan {
+  const plan = planInner(def, ctx, s, skip, verdict);
+  if (plan.kind !== 'handoff' || !def.handoffMinWords || (def.ownWords?.(s) ?? s.counters.answerWords) >= def.handoffMinWords(s)) return plan;
+  if (s.counters.questions < def.ceiling(ctx, s) && !s.counters.wroteIt && s.counters.declines < 2) {
+    const next = nextPiece(def, ctx, s, skip, true) ?? anyOpen(def, ctx, s, skip);
+    if (next) return markLast(def, ctx, s, { kind: 'question', piece: next.piece, target: next.target, fixed: false }, s.counters.questions + 1 >= def.ceiling(ctx, s), false);
+  }
+  return { kind: 'say', line: 'need_more' };
+}
+
+function planInner(def: GuideDef, ctx: GuideCtx, s: State, skip: ReadonlyArray<string> = [], verdict: JudgeVerdict | null = null): Plan {
   const guard = guardPlan(def, ctx, s, skip);
   if (guard) return guard;
   // The judge may only add a question: it names a still-open piece, or code picks the next open one, or the hand-off.
@@ -157,11 +172,13 @@ export function planTurn(def: GuideDef, ctx: GuideCtx, messages: ReadonlyArray<M
  * question ceiling was reached. The server always hands off in those cases.
  */
 export function canDraft(def: GuideDef, ctx: GuideCtx, messages: ReadonlyArray<Msg>): boolean {
-  const lastAssistant = [...messages].reverse().find((m) => m.role === 'assistant');
-  if (lastAssistant && def.handoffPattern.test(lastAssistant.content)) return true;
   let lastUser = -1;
   messages.forEach((m, i) => { if (m.role === 'user') lastUser = i; });
   if (lastUser < 0) return false;
   const s = deriveState(def, ctx, messages.slice(0, lastUser + 1));
+  // The draft step refuses a transcript under the floor, so the button waits for it whatever else is true.
+  if (def.handoffMinWords && (def.ownWords?.(s) ?? s.counters.answerWords) < def.handoffMinWords(s)) return false;
+  const lastAssistant = [...messages].reverse().find((m) => m.role === 'assistant');
+  if (lastAssistant && def.handoffPattern.test(lastAssistant.content)) return true;
   return s.counters.wroteIt || s.counters.declines >= 2 || ((s.counters.declines >= 1 || s.counters.questions >= def.ceiling(ctx, s)) && !gatePiece(def, ctx, s));
 }

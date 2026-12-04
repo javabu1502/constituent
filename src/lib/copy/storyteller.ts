@@ -18,6 +18,7 @@ const en = {
 
   // Guide greeting
   greetingLead: 'Hi. I’m here to help you put your experience into words. Nothing is shared until you read the final story and agree to it. There is no rush, and you can skip anything.',
+  specifics: 'Specifics help the people who read it: a number, a date, what happened next. Share only what you want to.',
   toStart: 'To start:',
   toStartDefault: (headline: string) => `what’s your experience with ${headline}, or what happened?`,
 
@@ -147,6 +148,7 @@ const es: StorytellerCopy = {
   startMyStory: 'Empezar mi historia',
 
   greetingLead: 'Hola. Estoy aquí para ayudarle a poner su experiencia en palabras. Nada se comparte hasta que usted lea la historia final y esté de acuerdo. No hay prisa, y puede saltarse lo que quiera.',
+  specifics: 'Los detalles ayudan a quienes lo lean: un número, una fecha, lo que pasó después. Comparta solo lo que quiera.',
   toStart: 'Para empezar:',
   toStartDefault: (headline: string) => `¿cuál es su experiencia con ${headline}, o qué pasó?`,
 
@@ -370,7 +372,7 @@ export function declinedQuestions(messages: Msgs): string[] {
   return out;
 }
 
-export const ASK_QUESTION_RE = /decision-?makers?|lawmakers?|legislators?|officials?|policy ?makers?|tomadores? de decisiones|legisladores|funcionarios/i;
+export const ASK_QUESTION_RE = /decision-?makers?|lawmakers?|legislators?|officials?|policy ?makers?|tomadores? de decisiones|quienes toman decisiones|legisladore?s?|legisladoras?|funcionarios/i;
 
 /** True when they declined the question that asked what they want done. */
 export function askDeclined(messages: Msgs): boolean {

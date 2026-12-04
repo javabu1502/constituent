@@ -266,8 +266,10 @@ export function questionSlot(q: string): { slot: Slot; noun: string | null } | n
 const KID_SYNONYMS: Record<string, string> = { children: 'kids', kids: 'kids', child: 'kids', kid: 'kids' };
 
 /** Q3: never ask for a fact already stated. "stuck for 14 months" closes the how-long slot. */
-export function checkNoStatedFact(question: string, theirWords: string[]): Violation[] {
-  const asked = questionSlot(question);
+export function checkNoStatedFact(question: string, theirWords: string[], topicPhrase = ''): Violation[] {
+  // The campaign's own name for its subject is not a slot ("child care costs" is not a how-much question).
+  const named = topicPhrase ? question.split(topicPhrase).join('the subject') : question;
+  const asked = questionSlot(named);
   if (!asked) return [];
   const said = theirWords.join(' ');
   const sp = specificsIn(said);

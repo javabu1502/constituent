@@ -10,7 +10,9 @@ import { SocialShare } from '@/components/ui/SocialShare';
 import { MicButton } from '@/components/chat/MicButton';
 import { AddressAutocomplete, type ParsedAddress } from '@/components/ui/AddressAutocomplete';
 import { STORY_USAGE_OPTIONS } from '@/lib/story-usage';
-import { storytellerCopy, tellerWordCount, storyMinWords, isRatherNotSay, type StorytellerCopy } from '@/lib/copy/storyteller';
+import { storytellerCopy, isRatherNotSay, type StorytellerCopy } from '@/lib/copy/storyteller';
+import { storyCanDraft } from '@/lib/story-guide-state';
+import { guideLanguage } from '@/lib/guide-engine';
 import { cleanChatText } from '@/lib/interview-handoff';
 import type { Campaign, AttributionLevel, Official } from '@/lib/types';
 
@@ -78,9 +80,9 @@ function buildGreeting(campaign: Campaign, t: StorytellerCopy): string {
   const prompt = campaign.story_prompt?.trim();
   if (prompt) {
     // Open with the exact prompt the campaign creator wrote.
-    return `${t.greetingLead}\n\n${t.toStart} ${prompt}`;
+    return `${t.greetingLead}\n\n${t.specifics}\n\n${t.toStart} ${prompt}`;
   }
-  return `${t.greetingLead}\n\n${t.toStart} ${t.toStartDefault(campaign.headline)}`;
+  return `${t.greetingLead}\n\n${t.specifics}\n\n${t.toStart} ${t.toStartDefault(campaign.headline)}`;
 }
 
 export function StorytellerFlow({ campaign }: { campaign: Campaign }) {
@@ -551,10 +553,9 @@ export function StorytellerFlow({ campaign }: { campaign: Campaign }) {
     // Ask for a bit of real substance first (a couple of exchanges) so the draft
     // isn't thin — the guide gathers a moment, its impact, and their ask.
     // "Rather not say" is a button, not their words, so it does not count.
-    const answerWords = tellerWordCount(messages);
-    // Substance, not turn count: 40 of their own words, or 15 when they have
-    // said they would rather not say more. The compose route uses the same rule.
-    const canCompose = answerWords >= storyMinWords(messages);
+    // The same exported function the server plans its hand-off with (the engine's `canDraft`): true once the guide's closing sentence was sent, or after
+    // "just write it", two declines or the question ceiling, and never before the words the draft step needs (40 of their own, or 15 after a decline).
+    const canCompose = storyCanDraft(messages, { lang: guideLanguage(messages.filter((m) => m.role === 'user').map((m) => m.content), campaign.language === 'es' ? 'es' : 'en') });
     const declineAnswer = () => { setInput(t.ratherNotSayInput); };
     return (
       <div className="space-y-4">

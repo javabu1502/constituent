@@ -1,16 +1,4 @@
 {
-  "story-01-owner-child-care": {
-    "needs": "extract a pure piece-state function for the story guide (src/lib/story-interview-prompt.ts:156 StoryTurnState)",
-    "skipped": [
-      "state.pieces: no pure piece-state function exists for the story guide (story-guide-questions.ts askAnswered covers only the ask)"
-    ]
-  },
-  "story-08-volunteers-everything": {
-    "needs": "extract a pure piece-state function for the story guide (src/lib/story-interview-prompt.ts:156 StoryTurnState)",
-    "skipped": [
-      "state.pieces: no pure piece-state function exists for the story guide (story-guide-questions.ts askAnswered covers only the ask)"
-    ]
-  },
   "compose-05-off-topic": {
     "needs": "extract the empty-body branch from src/app/api/stories/compose/route.ts:119-128",
     "skipped": [

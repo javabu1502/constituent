@@ -166,7 +166,7 @@ export async function runGuideCase(c: GuideCase): Promise<CaseResult> {
     const where = `turn ${ti + 1}`;
     messages.push({ role: 'user', content: t.user });
     let out: TurnOutput;
-    if (c.guide === 'story') out = await storyTurn(camp!, messages, t.mock_model);
+    if (c.guide === 'story') out = await storyTurn(camp!, messages, t.mock_model, t.judge);
     else if (c.guide === 'campaign') out = await campaignTurn(camp!, c.stance ?? null, messages, t.mock_model, t.judge);
     else if (c.guide === 'contact') out = await contactTurn(messages, t.mock_model, t.judge);
     else out = followUpQuestions(t.mock_model);
@@ -213,7 +213,7 @@ export async function runGuideCase(c: GuideCase): Promise<CaseResult> {
         ...K.checkOneQuestion(reply, lang),
         // The ask may be asked once more, in other words, when the reply to the first was not an ask (owner decision 2026-12-03).
         ...K.checkNoRepeat(reply, K.questionIntent(reply) === 'ask' && earlierQs.filter((q) => K.questionIntent(q) === 'ask').length === 1 && !K.askGiven(messages.map((m) => [m.role === 'user' ? 't' : 'g', m.content] as [string, string])) ? earlierQs.filter((q) => K.questionIntent(q) !== 'ask') : earlierQs, topic),
-        ...K.checkNoStatedFact(reply, messages.filter((m) => m.role === 'user').map((m) => m.content)),
+        ...K.checkNoStatedFact(reply, messages.filter((m) => m.role === 'user').map((m) => m.content), topic),
         ...K.checkBannedShapes(reply, { allowWhatHappened: earlierQs.length > 0 }),
         ...K.checkSubjectNaming(reply, { billTitle: camp?.bill_title }),
         ...K.checkVoice(reply),
@@ -269,7 +269,9 @@ export async function runGuideCase(c: GuideCase): Promise<CaseResult> {
     // ---- can_draft
     if (e.can_draft !== undefined) {
       if (c.guide === 'story') {
-        if (storyCanDraft(messages) !== e.can_draft) fail('H7', 'can_draft', `${where}: button ${storyCanDraft(messages) ? 'enabled' : 'disabled'}, expected ${e.can_draft ? 'enabled' : 'disabled'}`);
+        const after = out.reply ? [...messages, { role: 'assistant' as const, content: out.reply }] : messages;
+        const lang2 = camp?.language === 'es' ? 'es' : 'en';
+        if (storyCanDraft(after, lang2) !== e.can_draft) fail('H7', 'can_draft', `${where}: button ${storyCanDraft(after, lang2) ? 'enabled' : 'disabled'}, expected ${e.can_draft ? 'enabled' : 'disabled'}`);
       } else if (c.guide === 'campaign') {
         const after = out.reply ? [...messages, { role: 'assistant' as const, content: out.reply }] : messages;
         if (campaignCanDraft(after, camp!, c.stance ?? null) !== e.can_draft) fail('H7', 'can_draft', `${where}: button ${campaignCanDraft(after, camp!, c.stance ?? null) ? 'enabled' : 'disabled'}, expected ${e.can_draft ? 'enabled' : 'disabled'}`);
@@ -281,7 +283,7 @@ export async function runGuideCase(c: GuideCase): Promise<CaseResult> {
       const s = e.state;
       const userMsgs = messages.filter((m) => m.role === 'user');
       if (s.declines !== undefined) {
-        const n = c.guide === 'story' ? userMsgs.filter((m) => ['decline', 'write_it'].includes(storyClassify(m.content))).length : (out.campaignState?.declines ?? 0);
+        const n = out.campaignState?.declines ?? 0;
         if (n !== s.declines) fail('Q4', 'state.declines', `${where}: ${n} declines, expected ${s.declines}`);
       }
       if (s.answer_words !== undefined) {
@@ -297,10 +299,10 @@ export async function runGuideCase(c: GuideCase): Promise<CaseResult> {
         for (const x of s.specifics_include) if (!nums.has(x)) selfCheck.push(`${c.id} ${where}: harness specificsIn misses ${x}`);
       }
       if (s.pieces) {
-        if (c.guide === 'contact' && out.contactPieces) {
+        if ((c.guide === 'contact' || c.guide === 'story') && out.contactPieces) {
           for (const [k, want] of Object.entries(s.pieces)) {
             const got = out.contactPieces[k] ?? null;
-            if (got === null) skip(`state.pieces.${k}: the contact guide keeps no state for it`);
+            if (got === null) skip(`state.pieces.${k}: the ${c.guide} guide keeps no state for it`);
             else if (got !== want) fail('H6', 'state.pieces', `${where}: piece ${k} is ${got}, expected ${want}`);
           }
         } else if (c.guide === 'campaign' && out.campaignState) {
@@ -309,7 +311,7 @@ export async function runGuideCase(c: GuideCase): Promise<CaseResult> {
             if (got === null) skip(`state.pieces.${k}: the campaign guide keeps no state for it`);
             else if (got !== want) fail('H6', 'state.pieces', `${where}: piece ${k} is ${got}, expected ${want}`);
           }
-        } else skip('state.pieces: no pure piece-state function exists for the story guide (story-guide-questions.ts askAnswered covers only the ask)');
+        }
       }
     }
 

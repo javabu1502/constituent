@@ -11,6 +11,12 @@ export const USEFUL_ANSWER: Record<Lang, string> = {
   es: 'Los detalles ayudan a sus funcionarios a entender: un número, una fecha, lo que ha visto. Comparta solo lo que quiera.',
 };
 
+/** The same sentence for the storytelling guide: who reads a story, not an official. */
+export const USEFUL_ANSWER_STORY: Record<Lang, string> = {
+  en: 'Specifics help the people who read it: a number, a date, what happened next. Share only what you want to.',
+  es: 'Los detalles ayudan a quienes lo lean: un número, una fecha, lo que pasó después. Comparta solo lo que quiera.',
+};
+
 /** Opens the last question, when code knows no question can follow it. */
 export const LAST_QUESTION: Record<Lang, string> = { en: 'One more question.', es: 'Una pregunta más.' };
 

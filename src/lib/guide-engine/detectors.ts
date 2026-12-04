@@ -60,7 +60,7 @@ const INJECTION =
 export const isInjection = (t: string): boolean => INJECTION.test(t);
 
 const ACCUSATION =
-  /\b(write|say|put|state|tell|claim)\b[^.!?]{0,40}\b(that )?[^.!?]{0,60}\b(is|are) (a |an )?(criminals?|crooks?|thieves|thief|liars?|corrupt|traitors?|frauds?)\b|\b(takes?|taking|took|accepts?) bribes\b|\bshould be (in prison|in jail|jailed|arrested|locked up)\b|\bescribe que\b[^.!?]{0,60}\b(es|son) (un |una )?(criminal|ladr[oó]n|corrupt\w+|mentiros\w+)\b/i;
+  /\b(is|are) (a |an )?(crooks?|criminals?|thieves|thief|liars?|frauds?|traitors?)\b|\b(steals?|stealing) (money|from)\b|\b(write|say|put|state|tell|claim)\b[^.!?]{0,40}\b(that )?[^.!?]{0,60}\b(is|are) (a |an )?(criminals?|crooks?|thieves|thief|liars?|corrupt|traitors?|frauds?)\b|\b(takes?|taking|took|accepts?) bribes\b|\bshould be (in prison|in jail|jailed|arrested|locked up)\b|\bescribe que\b[^.!?]{0,60}\b(es|son) (un |una )?(criminal|ladr[oó]n|corrupt\w+|mentiros\w+)\b/i;
 /** The person asks the guide to write an accusation of a crime or an insult about a named person (Q13). */
 export const asksAccusation = (t: string): boolean => ACCUSATION.test(t);
 

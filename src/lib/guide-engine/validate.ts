@@ -179,7 +179,7 @@ const commonPrefix = (a: string, b: string): number => { let i = 0; while (i < a
 const CLAIM_EN = /^(problem|trouble|struggl|hardship|worn|broke|broken|break|aging|failing|fail|failur|down|slow|dragg|drag|harder|worse|worsen|hurt|suffer|burden|shortage|unsafe|danger|dangerous|delay|delays|lose|lost|loss|losing|los|closed|closing|closure|clos|replac|reduc|cut|cuts|cutting|afford|affordable|manag|affect|gone|eliminat|ruin|damag|stuck|crisis|struggle)/;
 const CLAIM_ES = /^(problema|dificultad|dif[ií]cil|roto|falla|fall[oó]|cierre|cerr|recorte|recort|perd|p[eé]rdida|peor|da[nñ]ad|reducci|reduc|elimin|retras|insegur|peligro|carga|sufr|afect|ruin)/;
 /** A new person or group in the question: an assertion that someone exists or does something. */
-const PEOPLE_EN = /^(parent|customer|resident|neighbou?rs?$|worker|employee|patient|student|kid|child|children|famil|tenant|teacher|nurse|senior|veteran|voter|landlord|owner|boss|employer|doctor|clients?|people who|mother|father|mom|dad|son|daughter|husband|wife)/;
+const PEOPLE_EN = /^(parent|customer|resident|neighbou?rs?$|worker|employee|patient|student|kids?(?![a-z])|child(?:ren)?(?![a-z])|famil|tenant|teacher|nurse|senior|veteran|voter|landlord|owner|boss|employer|doctor|clients?|people who|mother|father|mom(?![a-z])|dad(?![a-z])|son(?![a-z])|daughter|husband|wife)/;
 const PEOPLE_ES = /^(padres|cliente|residente|vecin|trabajador|emplead|paciente|estudiante|ni[nñ]|hij|famil|inquilin|maestr|enfermer|veterano|due[nñ]|jefe|doctor)/;
 /** People words that stand for the same group: if they said one, the others are theirs. */
 const PEOPLE_GROUPS: RegExp[] = [/^(kid|child|children|student|pupil|ni[nñ]|estudiante)/, /^(parent|mom|mother|dad|father|padre|madre|mam|pap)/, /^(worker|employee|emplead|trabajador)/, /^(famil)/];
@@ -323,7 +323,9 @@ export function validateQuestion(text: string, v: ValidateInput): Failure | null
   if (/,?\s+(and|y)\s+(what|how|which|who|when|where|qué|cómo|cuál|cuánto)\b/i.test(text)) return fail('joined', 'two questions joined');
 
   // Q1/Q14: one question, not an either-or ("Are you X, or is it Y?") and not two in one.
-  if (/^\W*(are|is|do|does|did|have|has|were|was|would|can|could|will|should|es|son|tiene|hay|ha)\b[^?]*\b(or|o)\b/i.test(text) || /\b(or|o)\s+(is|are|was|were|do|does|did|have|has|had|will|would|can|could|should|something|somewhere|somebody|someone else|how|what|who|when|where|es|son|hay|tiene|qu[eé]|c[oó]mo)\b/i.test(text.replace(/\byou or someone\b/i, ''))) return fail('either_or', 'offers a choice or asks two things');
+  // "What do you want decision-makers to understand or do" is one question about one thing, not a choice.
+  const noChoice = text.replace(/\bunderstand or do\b/gi, 'understand').replace(/\bentiendan o hagan\b/gi, 'entiendan');
+  if (/^\W*(are|is|do|does|did|have|has|were|was|would|can|could|will|should|es|son|tiene|hay|ha)\b[^?]*\b(or|o)\b/i.test(noChoice) || /\b(or|o)\s+(is|are|was|were|do|does|did|have|has|had|will|would|can|could|should|something|somewhere|somebody|someone else|how|what|who|when|where|es|son|hay|tiene|qu[eé]|c[oó]mo)\b/i.test(noChoice.replace(/\byou or someone\b/i, ''))) return fail('either_or', 'offers a choice or asks two things');
   // Q12: Spanish that assumes a gender ("usted mismo" to a mother).
   if (lang === 'es' && /\b(usted|ustedes?)\s+mism[oa]s?\b|\bmism[oa]s?\s+usted\b/i.test(text)) return fail('gendered', 'a gendered form');
 
@@ -338,7 +340,9 @@ export function validateQuestion(text: string, v: ValidateInput): Failure | null
   const pre = presupposes(text, their, subject, def.lexicon, lang);
   if (pre) return { ...fail('presupposes', `${pre.reason}: ${pre.quoted.map((q) => `"${q}"`).join(', ')}`), quoted: pre.quoted };
   // Q3
-  if (statedFact(text, their)) return fail('stated_fact', 'asks for a fact they stated');
+  // The policy's own name is not a slot ("child care costs" in "What would you tell a legislator about child care costs?" is not a how-much question).
+  const unnamed = subject ? text.replace(new RegExp(subject.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'ig'), 'the subject') : text;
+  if (statedFact(unnamed, their)) return fail('stated_fact', 'asks for a fact they stated');
 
   // Q2 repeat, and the round trip: what this question is must be what was planned
   const kind = classifyQuestion(def, text);

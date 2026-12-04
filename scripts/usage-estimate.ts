@@ -24,6 +24,7 @@ import { campaignGuideCtx, campaignGuideDef } from '../src/lib/campaign-guide-st
 import { deriveState } from '../src/lib/guide-engine';
 import { buildContactBlocks } from '../src/lib/interview-system-prompt';
 import { contactGuideCtx, contactGuideDef } from '../src/lib/contact-guide-state';
+import { storyGuideCtx, storyGuideDef } from '../src/lib/story-guide-state';
 import { estimateTokens, minCacheableTokens, toApiSystem, type SystemBlock } from '../src/lib/system-blocks';
 import { CACHE_WRITE_MULTIPLE, priceFor } from '../src/lib/usage-log';
 
@@ -63,7 +64,6 @@ const campCampaign = {
 } as never;
 
 // The small helper prompts (the YES/NO ask check and the contact needs check), by size.
-const ASK_CHECK_SYSTEM = 'x'.repeat(4 * 170);
 
 function conversation(turns: number, build: (turn: number) => SystemBlock[], helper?: { system: string; outputTokens: number }): Call[] {
   const calls: Call[] = [];
@@ -80,12 +80,13 @@ const msgs = (n: number) =>
 
 const scenarios: Scenario[] = [
   {
-    // 5 questions then the closing; each turn also runs the ask check.
-    name: 'Story guide (6 turns + ask check each turn)',
+    // The engine decides every turn in code: one wording call per turn, plus the sufficiency judge once they have answered.
+    name: 'Story guide (6 turns, wording call only)',
     model: 'claude-haiku-4-5-20251001',
-    calls: conversation(6, (t) => buildStoryInterviewBlocks(storyCampaign, t, 15 * t, msgs(2 * t - 1), t > 2), {
-      system: ASK_CHECK_SYSTEM,
-      outputTokens: 2,
+    calls: conversation(6, (t) => {
+      const messages = [{ role: 'assistant', content: 'Hi.' }, ...msgs(2 * t - 1)] as never;
+      const state = deriveState(storyGuideDef, storyGuideCtx({ lang: 'en', subject: 'child care' }), messages);
+      return buildStoryInterviewBlocks(storyCampaign, { plan: { kind: 'question', piece: 'detail', target: 'self', fixed: false }, state, subject: 'child care' });
     }),
   },
   {

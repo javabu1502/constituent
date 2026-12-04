@@ -36,7 +36,9 @@ The campaign guide driver is no longer a mirror either: it calls `campaignGuideT
 
 The contact guide driver is not a mirror either: it calls `contactGuideTurn` (`src/lib/contact-guide-turn.ts`), the function the route calls, with only the model mocked (the wording is scripted; the judge answers the case's `judge` text, or is absent). All 11 contact cases pass. The hand-off block assertions run against the code-built block.
 
-Mirrors that remain, because the glue is still inline in the route or component and main has no exported function for it: the follow-up questions path, and the story Draft button rule (`StorytellerFlow.tsx:554-557`). They drift if the route changes and the mirror does not. Extracting each into an exported function deletes its mirror (`drivers.ts` has the line references); the story guide is next onto the engine (`docs/guide-engine.md`).
+The story guide driver is not a mirror either: it calls `storyGuideTurn` (`src/lib/story-guide-turn.ts`), the function the route calls, with only the model mocked, and the Draft button check calls the same `storyCanDraft` the component calls. All 15 story cases pass (`story-03` and `story-15` were updated for the owner's ceiling of 3 for terse answers that add nothing; `story-09` for the ask being the last required piece).
+
+The one mirror that remains, because the glue is still inline in the route and main has no exported function for it: the follow-up questions path (`drivers.ts` has the line reference).
 
 The model's small yes/no and JSON side calls (story ask check, contact needs, already-answered; the campaign needs check is gone) are answered by a plain lexicon stand-in in `mock-model.ts` and counted as calls, because the bar removes them (design section d). A turn is allowed 2 calls, 0 when the case's `mock_model` is empty.
 

@@ -22,10 +22,10 @@ const onlyQuestion = (reply: string): string => sentences(reply).find((x) => /[?
 export type Complete = (req: WordingRequest) => Promise<string>;
 
 /** The fixed text for a plan that is not a question. */
-export function fixedText(def: GuideDef, ctx: GuideCtx, plan: Exclude<Plan, QuestionPlan>): string {
+export function fixedText(def: GuideDef, ctx: GuideCtx, plan: Exclude<Plan, QuestionPlan>, lastUserText?: string): string {
   if (plan.kind === 'handoff') return def.lines.handoff[ctx.lang];
   if (plan.line === 'crisis') return def.lines.crisis[ctx.lang];
-  if (plan.line === 'redirect') return def.lines.redirect(ctx);
+  if (plan.line === 'redirect') return def.lines.redirect(ctx, lastUserText);
   return def.lines.needMore[ctx.lang];
 }
 
@@ -74,7 +74,7 @@ export async function runTurn(opts: { def: GuideDef; ctx: GuideCtx; messages: Re
   for (;;) {
     const plan = planFromState(def, ctx, state, skip, verdict);
     if (plan.kind !== 'question') {
-      return { reply: fixedText(def, ctx, plan), kind: plan.kind === 'handoff' ? 'handoff' : 'say', source: 'code', plan, state, failures, modelCalls, judgeCalls, verdict, judgeNote };
+      return { reply: fixedText(def, ctx, plan, state.users[state.users.length - 1]?.text), kind: plan.kind === 'handoff' ? 'handoff' : 'say', source: 'code', plan, state, failures, modelCalls, judgeCalls, verdict, judgeNote };
     }
     // "One more question." is added by code in front of the one question, only when the plan says no question can follow.
     const lastLine = plan.last ? def.lines.lastQuestion?.[ctx.lang] : undefined;

@@ -84,7 +84,7 @@ export interface GuideDef {
     handoff: Record<Lang, string>;
     crisis: Record<Lang, string>;
     needMore: Record<Lang, string>;
-    redirect: (ctx: GuideCtx) => string;
+    redirect: (ctx: GuideCtx, lastUserText?: string) => string;
     /** The short sentence that opens the last question ("One more question."). Omit it and the guide never says so. */
     lastQuestion?: Record<Lang, string>;
     /** One sentence in the greeting saying what a useful answer looks like (copy reads it; the engine does not). */
@@ -96,6 +96,17 @@ export interface GuideDef {
   redirectPattern: RegExp;
   /** The sufficiency judge's rubric and worked examples (text). Omit it and the code rule decides alone. */
   judge?: { rubric: string; examples: string; /** A first message of at least this many words may be judged before any question was asked. */ minOpeningWords: number };
+  /** The hand-off is due as soon as this is true of the person's answers (after the code guards): the story guide closes once the ask is given or declined and one concrete specific exists. */
+  closeWhen?: (s: State, ctx: GuideCtx) => boolean;
+  /**
+   * The fewest of their own words a hand-off may rest on (the draft step refuses less). A hand-off below it is not sent: the
+   * guide asks the next open piece, else sends the need-more line. The Draft button follows the same floor.
+   */
+  handoffMinWords?: (s: State) => number;
+  /** Their own words, for the floor: a message that is mostly a story with "just write it" at the end still counts (default: the engine's `answerWords`). */
+  ownWords?: (s: State) => number;
+  /** A message the guide answers with the fixed redirect line every time, never counted as an answer (the story guide's consent question). */
+  alwaysRedirect?: (text: string) => boolean;
   /** A message asking the guide to write an accusation about a named person gets the fixed redirect line once. */
   redirectOnAccusation?: boolean;
   /** The guide may begin a reply with one validated acknowledgement clause (ack.ts). */

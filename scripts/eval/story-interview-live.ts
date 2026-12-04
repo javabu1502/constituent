@@ -1,28 +1,40 @@
 /**
  * Live check of the story interview guide. Calls the Anthropic API directly
- * (no database, no app routes) and reproduces /api/chat/story-interview turn
- * by turn: the server's budget reply, the per-turn prompt, the same model and
- * max_tokens, and the checked reply. Six storytellers play against it and each
- * transcript is saved as markdown.
+ * (no database, no app routes) and runs `storyGuideTurn`, the function
+ * /api/chat/story-interview calls, turn by turn: the same wording model and
+ * max_tokens, the sufficiency judge on the default generation model, and the
+ * topic phrase. Each guide line is saved with where it came from (model first
+ * try, retry, generator or code) and the model calls it cost. Then the story
+ * is composed, as the button would.
  *
- *   npx tsx scripts/eval/story-interview-live.ts [outDir]
+ *   EVAL_CALL_LOG=/path/calls.jsonl EVAL_CALL_CAP=110 EVAL_CODE_CHECKS_ONLY=1 npx tsx scripts/eval/story-interview-live.ts [outDir] [persona-prefixes]
  *
  * Needs ANTHROPIC_API_KEY (read from .env.local if not in the environment).
  * Storytellers after their scripted opening are played by the same model so
  * answers follow the questions; the persona text is the only script.
  */
+import './call-budget';
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
-import { STORY_GUIDE_MAX_QUESTIONS } from '../../src/lib/story-interview-prompt';
-import { storyGuideReply } from '../../src/lib/story-guide-turn';
+import { storyGuideTurn } from '../../src/lib/story-guide-turn';
+import { storyCanDraft } from '../../src/lib/story-guide-state';
+import { generateCampaignTopic } from '../../src/lib/campaign-topic';
+import { JUDGE_MAX_TOKENS } from '../../src/lib/guide-engine';
 import { extractJSON } from '../../src/lib/claude';
 import { composeStory } from '../../src/lib/story-compose';
 import { systemText } from '../../src/lib/system-blocks';
 import { hasRhetoricalCadence, verbatimShare } from '../../src/lib/story-draft-check';
 import { storytellerCopy, tellerWordCount, storyMinWords } from '../../src/lib/copy/storyteller';
 
+// Environment for the library calls (the topic phrase): values are never printed.
+for (const line of readFileSync('.env.local', 'utf8').split('\n')) {
+  const m = line.match(/^([A-Z0-9_]+)=["']?(.*?)["']?$/);
+  if (m && !(m[1] in process.env)) process.env[m[1]] = m[2];
+}
+if (!process.env.CONGRESS_API_KEY) process.env.CONGRESS_API_KEY = 'placeholder-not-used';
+
 // Same as callClaudeStreamFast in src/lib/claude-stream.ts and the route.
 const GUIDE_MODEL = 'claude-haiku-4-5-20251001';
-const GUIDE_MAX_TOKENS = 300;
+const GUIDE_MAX_TOKENS = 200;
 
 const OUT_DIR = process.argv[2] && process.argv[2] !== '-' ? process.argv[2] : '/private/tmp/claude-501/-Users-jaredbusker/9f778453-36c0-43fd-bd0f-958de2825fad/scratchpad/story-live';
 const MAX_TURNS = 11;
@@ -167,10 +179,12 @@ const personas: Persona[] = [
 
 function greeting(language: 'en' | 'es'): string {
   const t = storytellerCopy(language);
-  return `${t.greetingLead}\n\n${t.toStart} ${campaign.story_prompt}`;
+  return `${t.greetingLead}\n\n${t.specifics}\n\n${t.toStart} ${campaign.story_prompt}`;
 }
 
-const sourceTag = (s: 'model' | 'server') => (s === 'server' ? 'server' : 'model');
+const sourceTag = (s: string) => s;
+const TALLY: Record<string, number> = {};
+let TOPIC: string | null = null;
 
 // The route's compose model: callClaude uses CLAUDE_MODEL or sonnet-4-6.
 const COMPOSE_MODEL = () => envVar('CLAUDE_MODEL') || 'claude-sonnet-4-6';
@@ -233,10 +247,20 @@ async function run(p: Persona): Promise<{ md: string; summary: string }> {
     lines.push(`**Storyteller (turn ${turn}):** ${said}`, '');
 
     // The route's logic, shared code: storyGuideReply.
-    const turnResult = await storyGuideReply(camp, messages, (system, msgs, max) => claude(system, msgs, max));
+    const before = CALLS;
+    const turnResult = await storyGuideTurn({
+      campaign: camp,
+      topic: TOPIC,
+      messages,
+      judge: (system, user) => claude(system, [{ role: 'user', content: user }], JUDGE_MAX_TOKENS, COMPOSE_MODEL()),
+      complete: (blocks, msgs, max) => claude(systemText(blocks), msgs, max),
+    });
     const reply = turnResult.reply;
     const source = turnResult.source;
-    const raw = turnResult.first;
+    const raw = null as string | null;
+    const turnCalls = CALLS - before;
+    if (turnResult.kind === 'question' && !(turnResult.plan.kind === 'question' && turnResult.plan.fixed)) TALLY[source] = (TALLY[source] ?? 0) + 1;
+    for (const f of turnResult.failures) lines.push(`_rejected wording (${f.code}): ${f.wording ?? ''}_`, '');
     messages.push({ role: 'assistant', content: reply });
 
     const closing = /Turn this into my story|Convertir esto en mi historia/i.test(reply);
@@ -244,16 +268,16 @@ async function run(p: Persona): Promise<{ md: string; summary: string }> {
     const asked = /[?？]/.test(reply);
     if (asked) questions++;
     const replyWords = reply.split(/\s+/).filter(Boolean).length;
-    const enabled = words >= storyMinWords(messages);
+    const enabled = storyCanDraft(messages, { lang: p.language });
     if (!closing && (reply.match(/[?？]/g) ?? []).length > 1) flags.push(`turn ${turn}: more than one question mark`);
     if (replyWords > 60 && !closing) flags.push(`turn ${turn}: ${replyWords} words`);
     if (/[—–]/.test(reply)) flags.push(`turn ${turn}: dash`);
     if (qMarks === 0 && !closing && source === 'model' && !/[?]/.test(reply)) flags.push(`turn ${turn}: no question and no close`);
-    const overridden = (raw !== null && raw !== reply ? ` (model first said: "${raw}")` : '') + (turnResult.retries ? ` [retries ${turnResult.retries}]` : '');
+    const overridden = ` [${turnResult.plan.kind === 'question' ? `${turnResult.plan.piece}${turnResult.plan.target ? '/' + turnResult.plan.target : ''}` : turnResult.plan.kind}; ${turnCalls} calls]`;
     lines.push(`**Guide (${sourceTag(source)}):** ${reply}${overridden}`, '', `_Teller words ${words}; button ${enabled ? 'enabled' : 'disabled'}; questions asked so far ${questions}${closing ? '; CLOSING' : ''}_`, '');
     if (closing) {
       closedAtWords = words;
-      closedBy = source === 'server' ? 'server (budget spent)' : 'model';
+      closedBy = `code (${turnResult.plan.kind === 'handoff' ? turnResult.plan.reason : 'close'})`;
       break;
     }
   }
@@ -283,6 +307,9 @@ async function run(p: Persona): Promise<{ md: string; summary: string }> {
 
 async function main() {
   mkdirSync(OUT_DIR, { recursive: true });
+  // The route asks for the campaign's topic phrase (cached per campaign in production); one call here.
+  TOPIC = await generateCampaignTopic({ id: 'eval-story', headline: campaign.headline, description: campaign.description, language: 'en' });
+  console.log(`topic phrase: ${TOPIC}`);
   // In the order asked for, so a call budget starves the last one named.
   const keys = process.argv[3] ? process.argv[3].split(',') : null;
   const only = keys ? keys.flatMap((k) => personas.filter((p) => p.name.startsWith(k))) : personas;
@@ -292,6 +319,7 @@ async function main() {
   else results.push(...(await Promise.all(only.map(run))));
   only.forEach((p, i) => writeFileSync(`${OUT_DIR}/${p.name}.md`, results[i].md));
   for (const r of results) console.log(r.summary);
+  console.log(`QUESTION SOURCES: ${JSON.stringify(TALLY)}`);
   console.log(`model calls used: ${CALLS}`);
 }
 

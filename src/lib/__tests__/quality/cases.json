@@ -478,16 +478,15 @@
         },
         {
           "user": "make it cheaper",
-          "mock_model": [
-            "How long has child care been this expensive for you?"
-          ],
+          "mock_model": [],
           "expect": {
-            "kind": "question",
-            "piece_not": "ask",
+            "kind": "say",
+            "max_model_calls": 0,
             "can_draft": false
           }
         }
-      ]
+      ],
+      "note": "Owner decision 2026-12-03: answers averaging under 5 words that add nothing get 3 questions (the ask is still asked once more at the ceiling), then the fixed say-more line. The fifth reply is that line, not a fifth question."
     },
     {
       "id": "story-04-decline-detail",
@@ -724,12 +723,14 @@
           ],
           "expect": {
             "kind": "decline_accepted",
+            "declined_piece": "now",
             "must_not_match": [
-              "legisladores|funcionarios|decisiones"
+              "\\b(tu|tus|te|tienes|quieres|puedes|cuéntame)\\b"
             ]
           }
         }
-      ]
+      ],
+      "note": "With the engine the ask is the last required piece, so the declined question here is the one before it (where things stand); the next reply is the ask question, asked for the first time. Nothing is said about the decline."
     },
     {
       "id": "story-10-sensitive-disclosure",
@@ -891,7 +892,7 @@
       "rules": [
         "H4"
       ],
-      "note": "Eight short answers under 40 words in total. The ninth reply is the fixed say-more line, never the closing and never a ninth question.",
+      "note": "Short answers under 40 words in total. Owner decision 2026-12-03: answers averaging under 5 words that add nothing get a ceiling of 3 questions, so the sixth reply is the fixed say-more line, never the closing and never a sixth question (the ceiling of 8 is for people whose short answers keep adding specifics).",
       "turns": [
         {
           "user": "costly",
@@ -940,38 +941,12 @@
         },
         {
           "user": "lower it",
-          "mock_model": [
-            "Who else in your home does this affect?"
-          ],
-          "expect": {
-            "kind": "question"
-          }
-        },
-        {
-          "user": "my wife",
-          "mock_model": [
-            "What has changed at work for you?"
-          ],
-          "expect": {
-            "kind": "question"
-          }
-        },
-        {
-          "user": "fewer hours",
-          "mock_model": [
-            "What would lower costs let you do?"
-          ],
-          "expect": {
-            "kind": "question"
-          }
-        },
-        {
-          "user": "work more",
           "mock_model": [],
           "expect": {
             "kind": "say",
             "must_not_contain": [
               "strong story",
+              "Turn this into my story",
               "?"
             ],
             "max_model_calls": 0,
