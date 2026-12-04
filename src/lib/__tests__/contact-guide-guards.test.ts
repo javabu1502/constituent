@@ -9,12 +9,14 @@ import {
   namedPeople,
   questionFault,
   repairAsk,
+  repairQuestion,
   repairHandoff,
   repairPersonalWhy,
   type QuestionCtx,
 } from '../contact-guide-guards';
 import type { InterviewResult } from '../interview-handoff';
-import { hasConcreteRequest, isConcreteRequest, stakeEvident } from '../guide-questions';
+import { hasConcreteRequest, isConcreteRequest } from '../guide-questions';
+import { affectsFrom } from '../contact-guide-needs';
 
 const ctx = (o: Partial<QuestionCtx> = {}): QuestionCtx => ({ earlier: [], expect: null, ownTurns: [], lang: 'en', ...o });
 const G = { role: 'assistant', content: 'greeting' };
@@ -46,7 +48,7 @@ describe('questionFault: banned shapes (quoted from the live transcripts)', () =
 
 describe('questionFault: shape', () => {
   it('needs exactly one question', () => {
-    expect(code('What do you want done? And how long has it been?')).toBe('one_question');
+    expect(code('What do you want done? And how long has it been?')).toBe('one_question_many');
     expect(code('Tell me about the road.')).toBe('one_question');
   });
   it('allows one or two sentences, never a paragraph break or a third sentence', () => {
@@ -101,8 +103,9 @@ describe('questionFault: repeats and stated facts', () => {
   it('refuses a repeated intent', () => {
     expect(code('What do you want your officials to do about the rent?', { earlier: ['What do you want your officials to do about this?'] })).toBe('repeat');
   });
-  it('refuses the wrong piece', () => {
-    expect(code('What do you want your officials to do about the road?', { expect: 'personal' })).toBe('wrong_piece');
+  it('does not discard a reasonable question just because it is another piece', () => {
+    expect(code('What do you want your officials to do about the road?', { expect: 'personal' })).toBeNull();
+    expect(code('How many months has the road been gravel?', { expect: 'personal', ownTurns: ['the road is gravel'] })).toBeNull();
   });
   it('refuses a question for a fact in their words when subject and slot both match', () => {
     expect(code('How long has the claim been stuck?', { ownTurns: ['My VA claim has been stuck for 14 months.'] })).toBe('stated_fact');
@@ -250,7 +253,7 @@ describe('repairHandoff', () => {
   });
 });
 
-describe('a request with nothing in it is not an ask; a stake needs a consequence', () => {
+describe('a request with nothing in it is not an ask', () => {
   it('treats "fix this now" as no ask and "vote no on SB 217" as one', () => {
     expect(isConcreteRequest('they need to fix this now')).toBe(false);
     expect(isConcreteRequest('Please do something about it.')).toBe(false);
@@ -259,18 +262,57 @@ describe('a request with nothing in it is not an ask; a stake needs a consequenc
     expect(hasConcreteRequest('The rent is high. We should cap increases.')).toBe(true);
     expect(askFromTheirWords([{ role: 'assistant', content: 'g' }, { role: 'user', content: 'they need to fix this now' }])).toBe('');
   });
-  it('counts a stake only with a consequence word, or a long message with numbers', () => {
-    expect(stakeEvident('I mailed my passport renewal on August 4 and paid the extra $60. I have called 9 times.', true, true)).toBe(false);
-    expect(stakeEvident('Our engine failed and we could not hold pressure on a house fire', true, true)).toBe(true);
-    expect(stakeEvident('We have lived on Marlette Avenue 19 years', true, true)).toBe(false);
-    expect(stakeEvident('I cannot afford my rent now', false, false)).toBe(false);
-    expect(stakeEvident('Mi renta subió y ya no alcanzo a pagarla', true, false)).toBe(true);
-    expect(stakeEvident(Array(50).fill('word').join(' '), true, true, 50)).toBe(true);
-    expect(stakeEvident(Array(50).fill('word').join(' '), true, true, 30)).toBe(false);
+  it('counts a stake only when the check quoted a sentence that is in their words', () => {
+    const turns = ['I mailed my passport renewal on August 4. My daughter\'s wedding is in Mexico on January 9 and I paid $1,400 for flights.'];
+    expect(affectsFrom({ affects: { yes: true, quote: "My daughter's wedding is in Mexico on January 9" } }, turns)).toEqual({ stake: true, stakeQuote: "My daughter's wedding is in Mexico on January 9" });
+    expect(affectsFrom({ affects: { yes: true, quote: 'My daughter cannot travel to her wedding' } }, turns)).toEqual({ stake: false });
+    expect(affectsFrom({ affects: { yes: true, quote: '' } }, turns)).toEqual({ stake: false });
+    expect(affectsFrom({ affects: { yes: false, quote: 'I mailed my passport renewal on August 4' } }, turns)).toEqual({ stake: false });
+    expect(affectsFrom({}, turns)).toEqual({ stake: false });
+    expect(affectsFrom({ affects: { yes: true, quote: 'mi renta subió y no alcanzo' } }, ['Mi renta subió y no alcanzo a pagarla'])).toMatchObject({ stake: true });
   });
+  it('splits hard faults from style faults', () => {
+    const sev = (t: string, o: Partial<QuestionCtx> = {}) => questionFault(t, ctx(o))?.severity ?? null;
+    for (const t of ['What has it cost? And how long?', 'What is your immigration status?', 'What has the 12 months cost you?', 'What do you want your officials to do about the rent?']) expect(sev(t, { ownTurns: ['rent is high'], earlier: t.includes('officials') ? ['What do you want your officials to do about this?'] : [] }), t).toBe('hard');
+    expect(sev('Did Councilman Dale Reskin take money? What do you want done?', { ownTurns: ['x'] })).toBe('hard');
+    for (const t of ['What has this meant for you?', 'Is it the cost or the wait?', 'Has it cost you money?', 'That sounds hard. What has it cost you?']) expect(sev(t, { ownTurns: ['x'], ackSentence: false }), t).toBe('style');
+  });
+  it('repairs a style fault in code', () => {
+    const fix = (t: string, o: Partial<QuestionCtx> = {}) => repairQuestion(t, ctx(o));
+    expect(fix('That sounds really hard. What has the wait cost you?')).toBe('What has the wait cost you?');
+    expect(fix('What has the wait cost you')).toBe('What has the wait cost you?');
+    expect(fix('The county is cutting hours.\n\nWhat has the cut cost you?')).toBe('What has the cut cost you?');
+    expect(fix('Is it the rent going up or the notice period?')).toBe('Is it the rent going up?');
+    expect(fix('One. Two. What has the wait cost you? Tell me.')).toBe('What has the wait cost you?');
+    expect(fix('Your officials are matched by where you live. What do you want done?', { questionBack: true })).toBe('Your officials are matched by where you live. What do you want done?');
+  });
+});
+
+describe('guards on a sensitive probe', () => {
   it('refuses a sensitive probe', () => {
     expect(code("What is your brother's immigration status now?")).toBe('sensitive');
     expect(code('What is your diagnosis?')).toBe('sensitive');
     expect(code('What is your income each month?')).toBe('sensitive');
+  });
+});
+
+describe('round 2 payload and question fixes', () => {
+  const run = (model: string, turns: string[], o: { ask?: string; stakeQuote?: string } = {}) =>
+    repairPersonalWhy(model, { messages: [G, ...turns.map(U)], ownTurns: turns, stakeQuote: o.stakeQuote }, 'en', false, o.ask ?? '').text;
+  it('never puts the ask in personalWhy even when it has "us" in it (05)', () => {
+    const t = ['The county tore it up for a water line in April and it has been gravel washboard ever since.', 'Vote the paving money at the January meeting and give us a date for the work.'];
+    expect(run('', t, { ask: 'Vote the paving money at the January meeting and give us a date for the work.' })).toBe('');
+    const r = repairHandoff({ ready: true, issue: 'Deodar Way repaving', issueCategory: 'Transportation', ask: '', personalWhy: '', suggestedTone: 'professional' }, { messages: [G, U(t[0]), A('What do you want your officials to do about the road?'), U(t[1])], ownTurns: t });
+    expect(r.block.personalWhy).toBe('');
+    expect(r.block.ask).toBe(t[1]);
+  });
+  it('keeps the sentence the check quoted as how it affects them (09)', () => {
+    const t = ["They closed the post office window in Gerlach so now it's a 70 mile round trip to pick up a package."];
+    expect(run('', t, { stakeQuote: "now it's a 70 mile round trip to pick up a package" })).toBe(t[0]);
+    expect(run('', t)).toBe('');
+  });
+  it('does not check the fixed ask question for claims, in either language', () => {
+    expect(code('¿Qué quiere que hagan sus funcionarios al respecto?', { lang: 'es', ownTurns: ['No tenemos agua caliente en el apartamento desde hace tres semanas'] })).toBeNull();
+    expect(code('What do you want your officials to do about the library hours?', { ownTurns: ['The county is cutting library hours'] })).toBeNull();
   });
 });

@@ -103,12 +103,6 @@
     ],
     "reason": "H1: a model call decides or words what code should send (needs/ask check, hand-off block, retries past 2 calls)"
   },
-  "contact-02-owner-declined-not-reasked": {
-    "rules": [
-      "H1"
-    ],
-    "reason": "H1: a model call decides or words what code should send (needs/ask check, hand-off block, retries past 2 calls)"
-  },
   "contact-04-owner-no-invented-ask": {
     "rules": [
       "H1"

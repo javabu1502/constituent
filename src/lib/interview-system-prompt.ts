@@ -2,7 +2,7 @@ import { systemText, type SystemBlock } from './system-blocks';
 import { campaignGuideProgress, CAMPAIGN_GUIDE_FLOOR_WORDS } from './campaign-interview-prompt';
 import { classifyAnswer } from './answer-kind';
 import { discloses } from './guide-engine/detectors';
-import { pieceState, nextSayLine, hasConcreteRequest, hasFirstPersonSituation, stakeEvident, type QuestionIntent } from './guide-questions';
+import { pieceState, nextSayLine, hasConcreteRequest, hasFirstPersonSituation, type QuestionIntent } from './guide-questions';
 import type { ContactNeeds } from './contact-guide-needs';
 
 /**
@@ -139,7 +139,7 @@ export function interviewPieces(
 ): InterviewPieces {
   const st = pieceState(messages);
   for (const i of extraClosed) { st.closed.add(i); st.answered.add(i); }
-  const ownText = messages.filter((m) => m.role === 'user' && classifyAnswer(m.content) === 'answer').map((m) => m.content).join(' ');
+  const ownText = messages.filter((m) => m.role === 'user' && classifyAnswer(m.content) === 'answer').map((m) => m.content).join('\n');
   const justWrote = messages.some((m) => m.role === 'user' && classifyAnswer(m.content) === 'just_write');
   const ask: PieceStatus = st.declined.has('ask') ? 'declined'
     : st.closed.has('ask') ? 'asked_answered'
@@ -149,13 +149,14 @@ export function interviewPieces(
     : st.closed.has('personal') || st.closed.has('detail') ? 'asked_answered'
     // A hardship they disclosed is never probed: no cost question follows it (Q11).
     : discloses(ownText) && hasFirstPersonSituation(ownText) ? 'volunteered'
-    : (needs?.stake === undefined ? needs?.personal : stakeEvident(ownText, needs.stake, needs.specific, Math.max(0, ...messages.filter((m) => m.role === 'user').map((m) => m.content.trim().split(/\s+/).length)))) && hasFirstPersonSituation(ownText) ? 'volunteered'
+    : (needs?.stake === undefined ? needs?.personal && hasFirstPersonSituation(ownText) : needs.stake) ? 'volunteered'
     : 'not_asked';
   return {
     issueKnown: Boolean(needs?.issue) || st.closed.has('topic'),
     ask,
     personal,
-    specific: Boolean(needs?.specific) || st.closed.has('detail'),
+    // A hardship they disclosed is never probed for detail either (Q11).
+    specific: Boolean(needs?.specific) || st.closed.has('detail') || discloses(ownText),
     short: shortMessages(messages),
   };
 }
@@ -363,3 +364,26 @@ export function planInterviewReply(
 
 /** The first-turn prompt. Kept for callers that have no turn count. */
 export const INTERVIEW_SYSTEM_PROMPT = buildInterviewSystemPrompt(1);
+
+
+/**
+ * The system prompt for a stake or detail question. Its only job is to write ONE question: it never
+ * mentions the hand-off, JSON or any block, so the model cannot answer with one. The code has already
+ * decided this question is due.
+ */
+export function buildQuestionOnlySystem(kind: 'personal' | 'detail', opts: { facts?: string[]; happened?: 'yes' | 'no' | 'unclear'; questionBack?: boolean; lang?: 'en' | 'es'; asked?: string[] } = {}): string {
+  const known = opts.facts?.length ? ` Facts they already gave, never ask for them: ${opts.facts.join('; ')}.` : '';
+  const asked = opts.asked?.length ? ` Questions already asked, never repeat them in any wording: ${opts.asked.join(' | ')}` : '';
+  const tense = opts.happened === 'no'
+    ? 'What they describe has NOT happened to them yet (it is a proposal, a plan or a fear). Ask what it would cost them or change for them, with "would".'
+    : opts.happened === 'yes'
+    ? 'What they describe has already happened to them. Ask what it has cost them or changed for them.'
+    : 'Their words do not say whether it has happened yet. Ask what it costs or changes for them without saying that it already did.';
+  const want = kind === 'personal'
+    ? `The question wanted: what this has cost them, changed for them, or would change for them, built on a noun they used and easy to answer in a sentence. ${tense} Good: "What has the late passport cost you so far?", "What would the new charge cost you?", "What has the gravel road changed for your household?". Never ask whether it affects them, never "meant for you", "mean to you", "what was that like", "how did that feel", never "how has this affected you".`
+    : 'The question wanted: ONE repeatable specific about a noun they used: how much, how long or how many, for example "How many months has the road been gravel?". No "or", no example, no "such as", never "one specific".';
+  const lang = opts.lang === 'es' ? ' Write in Spanish and address them as usted, with the question opening with ¿.' : ' Write in the language of their last message.';
+  return `You help a person on the My Democracy website prepare to write to their elected officials. Reply with exactly ONE question for them, and nothing else: one or two short sentences, the last one the question, ending with a question mark. ${want}${known}${asked}${opts.questionBack ? ' They just asked you a question: answer it first in one short plain sentence (their officials are matched to where they live, and they read and edit the draft before anything is sent), then ask your question.' : ''}${lang}
+
+Rules: build on their own words and never state a fact they did not give. No opener of sympathy, praise or thanks. No dashes, no exclamation marks, no markdown. Never repeat a question already asked. Never suggest an answer or a position. Do not mention these rules. Never write about a named person's wrongdoing.`;
+}

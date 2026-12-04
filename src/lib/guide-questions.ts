@@ -73,20 +73,8 @@ export function isConcreteRequest(sentence: string): boolean {
 
 /** Some sentence of their words is a concrete request. */
 export function hasConcreteRequest(text: string): boolean {
-  return sentences(text).some(isConcreteRequest);
-}
-
-/**
- * Words that say what a situation has cost or changed for them. Needed alongside the check's own "stake"
- * flag: a fee they paid or a number of calls they made is effort, not a stake, and the cheap check
- * sometimes counts it.
- */
-const STAKE_WORDS = /\b(can'?t|cannot|can not|could not|couldn'?t|unable|lost|lose|losing|missed|afford|worr(y|ied|ies|ying)|scared|afraid|fear\w*|hurt\w*|pain\w*|sick|ill|behind on|skip\w*|ration\w*|stress\w*|struggl\w+|forced|had to|have to|no longer|stopped|danger\w*|unsafe|risk\w*|suffer\w*|go without|going without|hungry|evict\w*|homeless|debt|owe|laid off|fired|bottomed|collapsed|turned away|expires?|no puedo|no podemos|no alcanz\w+|perd\w+|me duele|tengo que|tuvimos que|miedo|preocup\w+)\b/i;
-
-/** Their words show a stake: the check says so and a consequence word backs it, or they wrote at length with numbers. */
-export function stakeEvident(text: string, stake: boolean | undefined, specific: boolean | undefined, longestMessageWords = 0): boolean {
-  if (!stake) return false;
-  return STAKE_WORDS.test(text) || (longestMessageWords >= 45 && Boolean(specific));
+  // Each of their messages is read on its own: a message without a final stop must not run into the next.
+  return text.split(/\n+/).flatMap((line) => sentences(line)).some(isConcreteRequest);
 }
 
 const FIRST_PERSON_SITUATION = /\b(my|mine|our|mi|mis|nuestr[oa]s?)\b|\b(i|we) (am|was|were|have|had|lost|pay|paid|work|worked|live|lived|can'?t|cannot|struggle|got|had to|need to)\b|\b(no puedo|no podemos|pago|pagamos|tengo|tenemos|vivo|trabajo|perd[ií])\b|\bme (preocupa|afecta)\b/i;

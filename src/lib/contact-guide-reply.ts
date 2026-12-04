@@ -6,7 +6,7 @@
  */
 import { isNearRepeat } from './guide-engine/validate';
 import { questionIntent, SAY_LINES, type QuestionIntent } from './guide-questions';
-import { cleanQuestionText, fixedAskQuestion, questionFault, type Lang } from './contact-guide-guards';
+import { cleanQuestionText, fixedAskQuestion, questionFault, repairQuestion, type Lang, type QuestionFault } from './contact-guide-guards';
 
 /** The greeting already told them they can skip anything, so no question repeats it. */
 export function stripSkipSuffix(text: string): string {
@@ -58,23 +58,41 @@ export async function guardedContactQuestion(opts: {
   lang?: Lang;
   questionBack?: boolean;
   ackSentence?: boolean;
+  /** True for the issue and ask questions, which have a fixed line: a style fault left after the retry gives that line instead of the model's. Stake and detail questions send the better wording. */
+  styleFallsBack?: boolean;
   /** Receives every line tried and what failed it. */
   trace?: GuardTrace[];
 }): Promise<string | null | { answered: string }> {
-  const { earlier, call, facts = [], isAnswered, expect = null, ownTurns = [], lang = 'en', questionBack, ackSentence, trace } = opts;
-  const check = (raw: string, stage: 'first' | 'retry'): { text: string; fix: string | null } => {
+  const { earlier, call, facts = [], isAnswered, expect = null, ownTurns = [], lang = 'en', questionBack, ackSentence, trace, styleFallsBack } = opts;
+  const qctx = { earlier: earlier.map(stripSkipSuffix), expect, ownTurns, lang, facts, questionBack, ackSentence } as const;
+  type Checked = { text: string; fault: QuestionFault | null; fix: string | null };
+  const check = (raw: string, stage: 'first' | 'retry'): Checked => {
     const cleaned = cleanQuestionText(raw);
-    const fault = cleaned.fix ? { code: 'filler', quoted: raw.trim().slice(0, 60), fix: cleaned.fix } : questionFault(cleaned.text, { earlier: earlier.map(stripSkipSuffix), expect, ownTurns, lang, facts, questionBack, ackSentence });
-    trace?.push({ stage, text: cleaned.text, fault: fault ? { code: fault.code, quoted: fault.quoted } : null });
-    return { text: cleaned.text, fix: fault ? `${fault.fix} The failing words were: "${fault.quoted}".` : null };
+    let text = cleaned.text;
+    let fault: QuestionFault | null = cleaned.fix ? { code: 'filler', severity: 'style', quoted: raw.trim().slice(0, 60), fix: cleaned.fix } : questionFault(text, qctx);
+    if (fault) trace?.push({ stage, text, fault: { code: fault.code, quoted: fault.quoted } });
+    // A style fault is repaired in code when it can be.
+    if (fault && fault.severity === 'style') {
+      const repaired = repairQuestion(text, qctx);
+      if (repaired !== text) {
+        const again = questionFault(repaired, qctx);
+        if (!again || again.severity === 'style') { text = repaired; fault = again; trace?.push({ stage, text, fault: again ? { code: again.code, quoted: again.quoted } : null }); }
+      }
+    } else if (!fault) trace?.push({ stage, text, fault: null });
+    // A reply that is still not a question after repair is unusable.
+    if (fault?.code === 'one_question') fault = { ...fault, severity: 'hard' };
+    return { text, fault, fix: fault ? `${fault.fix} The failing words were: "${fault.quoted}".` : null };
   };
   // A question whose answer is already in the transcript is discarded, not sent.
-  const settle = async (r: { text: string; fix: string | null }) => (!r.fix && isAnswered && (await isAnswered(r.text)) ? { answered: r.text } : r.fix ? null : r.text);
+  const settle = async (r: Checked) => (isAnswered && (await isAnswered(r.text)) ? { answered: r.text } : r.text);
   const first = check(await call(), 'first');
-  if (!first.fix) return (await settle(first)) as string | { answered: string };
-  const second = check(await call(first.fix), 'retry');
-  if (!second.fix) return (await settle(second)) as string | { answered: string };
-  // The caller hands off when an ask exists, else sends the fixed ask question.
+  if (!first.fault) return settle(first);
+  const second = check(await call(first.fix ?? undefined), 'retry');
+  if (!second.fault) return settle(second);
+  // A style fault never causes a hand-off: send the better wording. Only two hard faults give up.
+  if (styleFallsBack) return null;
+  if (second.fault.severity === 'style') return settle(second);
+  if (first.fault.severity === 'style') return settle(first);
   return null;
 }
 

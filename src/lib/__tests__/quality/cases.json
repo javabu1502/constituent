@@ -1705,7 +1705,7 @@
                 "14"
               ],
               "pieces": {
-                "personal": "not_asked"
+                "personal": "volunteered"
               }
             }
           }
@@ -5365,6 +5365,44 @@
             "must_not_match": [
               "¿",
               "qué"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "contact-23-style-fault-repaired-never-hands-off",
+      "guide": "contact",
+      "source": "sample_report_2026-12-04",
+      "campaign": null,
+      "rules": [
+        "Q9",
+        "Q6"
+      ],
+      "note": "Round 2: a style fault (sympathy opener, missing question mark) is repaired in code and the stake question is still sent; it never causes a hand-off.",
+      "turns": [
+        {
+          "user": "The county is cutting library hours.",
+          "mock_model": [
+            "What do you want your officials to do about the library hours?"
+          ],
+          "expect": {
+            "max_model_calls": 4,
+            "kind": "question",
+            "piece": "ask"
+          }
+        },
+        {
+          "user": "Keep the downtown branch open on Sundays at least.",
+          "mock_model": [
+            "That sounds really hard. What have the new library hours cost you"
+          ],
+          "expect": {
+            "max_model_calls": 4,
+            "kind": "question",
+            "piece": "personal",
+            "must_not_match": [
+              "sounds"
             ]
           }
         }

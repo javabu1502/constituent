@@ -15,7 +15,7 @@
  */
 import { classifyAnswer } from './answer-kind';
 import { contentStems, sentences } from './guide-engine/text';
-import { BANNED_SHAPES, ES_INFORMAL, SENSITIVE_PROBE, isNearRepeat, questionSlot, statedFact, stripFiller } from './guide-engine/validate';
+import { BANNED_SHAPES, ES_INFORMAL, SENSITIVE_PROBE, isNearRepeat, presupposes, questionSlot, statedFact, stripFiller } from './guide-engine/validate';
 import { looksSpanish, type InterviewResult } from './interview-handoff';
 import { hasRequest, isConcreteRequest, isQuestionToGuide, questionIntent, type QuestionIntent } from './guide-questions';
 
@@ -96,8 +96,13 @@ export interface QuestionCtx {
   ackSentence?: boolean;
 }
 
+/** Faults that make a line unusable (never sent). Every other fault is style: repaired in code, retried once, and the better wording is sent. */
+export const HARD_FAULTS = new Set(['json', 'one_question_many', 'compound', 'wrong_language', 'informal', 'repeat', 'stated_fact', 'sensitive', 'accusation', 'invented']);
+
 export interface QuestionFault {
   code: string;
+  /** hard: the line cannot be sent. style: it can be repaired or sent as the better of two. */
+  severity: 'hard' | 'style';
   /** The exact words that failed. */
   quoted: string;
   /** The correction sent with the one retry. */
@@ -123,7 +128,7 @@ function around(text: string, re: RegExp): string {
 }
 
 /** The generic words a question shares with any sentence (never a sign that two things are about the same subject). */
-const SLOT_GENERIC = new Set(['long', 'time', 'month', 'year', 'week', 'day', 'cost', 'pay', 'price', 'much', 'many', 'often', 'been', 'take', 'took', 'tak', 'wait', 'since', 'start', 'ago', 'time']);
+const SLOT_GENERIC = new Set(['long', 'time', 'month', 'year', 'week', 'day', 'cost', 'pay', 'price', 'much', 'many', 'often', 'been', 'take', 'took', 'tak', 'since', 'start', 'ago', 'time']);
 
 /** Q3 with the subject: the question asks for a slot AND names something that sentence of theirs is about. Unsure allows. */
 export function asksStatedFact(question: string, ownTurns: ReadonlyArray<string>): string | null {
@@ -132,6 +137,8 @@ export function asksStatedFact(question: string, ownTurns: ReadonlyArray<string>
   // "What has this cost you?" asks what it changed for them; only a literal "how much" asks for the amount.
   if (slot.slot === 'how_much' && !/\bhow much\b|\bcu[aá]nto\b/i.test(question)) return null;
   const qStems = new Set(contentStems(question).filter((s) => !SLOT_GENERIC.has(s)));
+  // "Waiting" and "stuck", "pending", "delayed" are the same subject for a how-long question.
+  if (contentStems(question).includes('wait')) for (const w of ['stuck', 'pend', 'delay', 'process', 'wait']) qStems.add(w);
   if (!qStems.size) return null;
   for (const turn of ownTurns) {
     for (const s of sentences(turn)) {
@@ -149,13 +156,14 @@ export function asksStatedFact(question: string, ownTurns: ReadonlyArray<string>
  * question of one or two sentences.
  */
 export function questionFault(text: string, ctx: QuestionCtx): QuestionFault | null {
-  const fault = (code: string, quoted: string, fix: string): QuestionFault => ({ code, quoted, fix });
+  const fault = (code: string, quoted: string, fix: string): QuestionFault => ({ code, severity: HARD_FAULTS.has(code) ? 'hard' : 'style', quoted, fix });
   const t = text.trim();
   if (/"ready"\s*:\s*true|```/.test(t)) return fault('json', t.slice(0, 40), 'Your last reply was the hand-off block, which is not allowed yet. Reply with exactly one question instead, built on what they just said.');
   if (/\n/.test(t)) return fault('paragraphs', t.split(/\n/)[0].slice(0, 60), 'Your last reply had two paragraphs. Write one or two sentences on one line, the last of them the question.');
   const parts = sentences(t);
   const marks = (t.match(/\?/g) ?? []).length;
-  if (marks !== 1) return fault('one_question', t.slice(0, 80), marks === 0 ? 'Your last reply was not a question. End it with exactly one question.' : 'Your last reply asked more than one question. Ask exactly one thing.');
+  if (marks > 1) return fault('one_question_many', t.slice(0, 80), 'Your last reply asked more than one question. Ask exactly one thing.');
+  if (marks === 0) return fault('one_question', t.slice(0, 80), 'Your last reply was not a question. End it with exactly one question.');
   if (parts.length > 2 || (parts.length === 2 && !ctx.questionBack && !ctx.ackSentence)) {
     return fault('sentences', t.slice(0, 80), `Your last reply ran to ${parts.length} sentences. Write one question${ctx.questionBack || ctx.ackSentence ? ', with at most one short sentence before it' : ', in one sentence'}.`);
   }
@@ -172,6 +180,17 @@ export function questionFault(text: string, ctx: QuestionCtx): QuestionFault | n
     return fault('wrong_language', t.slice(0, 60), 'They are writing in English now. Reply in English.');
   }
 
+  // Never an accusation echoed, never a fact they did not give.
+  if (isAccusation(t) || namedPeople(t).length) return fault('accusation', around(t, ACCUSATION), 'Your last reply repeated an accusation or named a person. Never echo an accusation about anyone: ask about the issue only.');
+  const theirAll = ctx.ownTurns.join(' ');
+  const newNumber = (t.match(/\d[\d,.]*/g) ?? []).map((n) => n.replace(/[,.]$/, '')).find((n) => !theirAll.includes(n));
+  if (newNumber) return fault('invented', newNumber, `Your last reply used the number ${newNumber}, which they never gave. Use only their facts.`);
+  // Only the question sentence is checked: an answer sentence about the website is not about their life.
+  // The ask and topic questions are the fixed shapes ("what do you want your officials to do about ..."): only questions about their situation are checked for claims.
+  const kindNow = questionIntent(t);
+  const premise = ctx.ownTurns.length && kindNow !== 'ask' && kindNow !== 'topic' ? presupposes(sentences(t).slice(-1)[0] ?? t, theirAll, '', '', ctx.lang) : null;
+  if (premise) return fault('presupposes', premise.quoted.join('; '), `Your last reply stated something they did not say ("${premise.quoted.join('"; "')}"). Use only their own words and plain question words.`);
+
   // No sympathy or praise opener.
   if (SYMPATHY_PRAISE.test(parts[0] ?? '')) return fault('sympathy', parts[0].slice(0, 60), 'Your last reply opened with sympathy or praise. Begin with the question itself.');
 
@@ -184,20 +203,18 @@ export function questionFault(text: string, ctx: QuestionCtx): QuestionFault | n
   // Never a diagnosis, income, status, name, address, legal case or the details of a hard event.
   if (SENSITIVE_PROBE.test(t)) return fault('sensitive', around(t, SENSITIVE_PROBE), 'Your last reply asked for sensitive detail. Never ask for a diagnosis, income, immigration status, a name, an address, a legal case or details of a hard event.');
 
+  // Never ask them to pick which of two issues to start with.
+  if (/\bwhich (one|issue|topic|of (these|them))\b[^?]*\b(first|start|begin|focus|prefer)\b|\bcu[aá]l\b[^?]*\b(primero|empezar)\b/i.test(t)) return fault('which_first', around(t, /\bwhich (one|issue|topic|of (these|them))\b/i), 'Your last reply asked which issue to start with. Take the first one yourself and ask about it.');
+
   // Either-or.
   const q = parts[parts.length - 1] ?? t;
   const orHit = /\b(either|or both|or not|or something|or just)\b/i.test(q) || (YES_NO_OPENER.test(q) && /\s(or|o)\s/i.test(q));
   if (orHit) return fault('either_or', around(q, /\b(either|or both|or not|or something|or just)\b|\s(or|o)\s/i), 'Your last reply offered a choice. Ask one plain question with no "or".');
 
-  // Not the wrong piece, not a repeat.
+  if (YES_NO_OPENER.test(q) && ctx.lang === 'en' && !/^(what|how|who|when|where|which|why)\b/i.test(q)) return fault('yes_no', q.slice(0, 50), 'Your last reply can be answered with yes or no. Ask a what or how question that needs a few words.');
+
+  // Not a repeat (a different but reasonable question about their situation is allowed).
   const kind = questionIntent(t);
-  if (ctx.expect && kind && kind !== ctx.expect) {
-    return fault('wrong_piece', t.slice(0, 60), `Your last reply asked for the wrong thing. Ask only ${
-      ctx.expect === 'personal' ? 'what the issue has cost or changed for them, built from their own words, without assuming more than they said'
-      : ctx.expect === 'detail' ? 'for one repeatable specific (how much, how long or how many) about a noun they used'
-      : ctx.expect === 'ask' ? 'what they want their officials to do'
-      : 'which issue they want to write about'}.`);
-  }
   if (kind && ctx.earlier.some((e) => questionIntent(e) === kind)) {
     return fault('repeat', t.slice(0, 60), `Your last reply repeated an earlier question in other words. Ask for something different that is still missing.${ctx.facts?.length ? ` Facts already given, never ask for them: ${ctx.facts.join('; ')}.` : ''}`);
   }
@@ -222,6 +239,40 @@ export function cleanQuestionText(raw: string): { text: string; fix: string | nu
   const stripped = stripFiller(base);
   if (stripped === null) return { text: base, fix: 'Your last reply began with a lead-in such as "I understand" or "Thank you". Begin with the question word itself.' };
   return { text: stripped, fix: null };
+}
+
+/**
+ * Repairs the style faults code can repair without asking the model again: a paragraph break, extra
+ * sentences around the question, a sympathy opener, a missing question mark, and an either-or whose
+ * first half stands alone. A line with a hard fault is not repaired.
+ */
+export function repairQuestion(text: string, ctx: QuestionCtx): string {
+  let t = text.trim();
+  if (/\n/.test(t)) {
+    const paras = t.split(/\n+/).map((x) => x.trim()).filter(Boolean);
+    t = [...paras].reverse().find((x) => /\?/.test(x)) ?? paras[paras.length - 1] ?? t;
+  }
+  let parts = sentences(t);
+  if (!/\?/.test(t) && parts.length) {
+    const last = parts[parts.length - 1];
+    if (/^¿?\s*(what|how|who|when|where|which|why|qu[eé]|c[oó]mo|cu[aá]nt\w*|qui[eé]n|d[oó]nde)\b/i.test(last)) {
+      parts[parts.length - 1] = last.replace(/[.\s]+$/, '') + '?';
+    }
+  }
+  // Nothing after the question.
+  const lastQ = parts.map((x, i) => (/\?/.test(x) ? i : -1)).filter((i) => i >= 0).pop();
+  if (lastQ !== undefined) parts = parts.slice(0, lastQ + 1);
+  if (parts.length > 1 && SYMPATHY_PRAISE.test(parts[0]) && !ctx.questionBack && !ctx.ackSentence) parts = parts.slice(1);
+  const max = ctx.questionBack || ctx.ackSentence ? 2 : 1;
+  if (parts.length > max) parts = parts.slice(parts.length - max);
+  t = parts.join(' ');
+  // An either-or: keep the first half when it stands alone as a question.
+  const q = parts[parts.length - 1] ?? '';
+  if (/\s(or|o)\s/i.test(q) && (YES_NO_OPENER.test(q) || /\beither\b/i.test(q))) {
+    const first = q.split(/,?\s+(?:or|o)\s+/i)[0].replace(/[?\s]+$/, '');
+    if (WORDS(first).length >= 3) t = [...parts.slice(0, -1), first + '?'].join(' ');
+  }
+  return t.trim();
 }
 
 // ------------------------------------------------------------------ their own sentences
@@ -343,6 +394,8 @@ export interface HandoffCtx {
   ownTurns: string[];
   /** Haiku's own noun-phrase issues from the needs check, used only when the model's label failed twice. */
   needsIssues?: string[];
+  /** The sentence of theirs the check quoted as how this affects them (verified to be in their words). */
+  stakeQuote?: string;
 }
 
 export interface Repaired {
@@ -369,9 +422,11 @@ function bestOverlap(s: string, theirs: string[]): number {
 const numbersOf = (s: string) => (s.match(/\d[\d,.]*/g) ?? []).map((n) => n.replace(/[,.]$/, ''));
 
 /** personalWhy: only first-person sentences they wrote, in their latest language, no accusation, no request. */
-export function repairPersonalWhy(model: string, ctx: HandoffCtx, lang: Lang, mixed: boolean): { text: string; changed: string | null } {
+export function repairPersonalWhy(model: string, ctx: HandoffCtx, lang: Lang, mixed: boolean, askText = ''): { text: string; changed: string | null } {
   const theirs = theirSentences(ctx.ownTurns);
   // What they said in answer to the question about what this has cost or changed for them is about their own life even without an "I".
+  const sq = ctx.stakeQuote ? ctx.stakeQuote.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim() : '';
+  const isStakeQuote = (x: string) => Boolean(sq) && x.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim().includes(sq);
   const stakeReplies = new Set<string>();
   for (let i = 1; i < ctx.messages.length; i++) {
     const m = ctx.messages[i];
@@ -383,7 +438,9 @@ export function repairPersonalWhy(model: string, ctx: HandoffCtx, lang: Lang, mi
   const theirAll = ctx.ownTurns.join(' ');
   const sentLang = (s: string): Lang | null => (/[¿¡ñáéíóú]/i.test(s) || looksSpanish(s) ? 'es' : turnLanguage(s));
   const goodSentence = (s: string, strict: boolean): boolean => {
-    if (!isFirstPerson(s) && !stakeReplies.has(s.trim()) && !(lang === 'es' && /\b\p{L}{3,}o\b/u.test(s) && !THIRD_SUBJECT.test(s))) return false;
+    if (!isFirstPerson(s) && !stakeReplies.has(s.trim()) && !isStakeQuote(s) && !(lang === 'es' && /\b\p{L}{3,}o\b/u.test(s) && !THIRD_SUBJECT.test(s))) return false;
+    // What they asked for is the ask, never part of the why.
+    if (askText && bestOverlap(askText, [s]) >= 0.7 && bestOverlap(s, [askText]) >= 0.7) return false;
     if (isAccusation(s) || HEDGE.test(s) || /^\W*(i|we) (don'?t|do not|can'?t|cannot|won'?t) (know|say|think|remember)\b|^\W*no (s[eé]|recuerdo)\b/i.test(s)) return false;
     if (hasRequest(s) && !/\b(i|we) need to (take|go|drive|get|pay|buy|work|keep)\b/i.test(s)) return false;
     const l = sentLang(s);
@@ -452,7 +509,7 @@ export function repairHandoff(block: InterviewResult, ctx: HandoffCtx): Repaired
   }
   const ask = repairAsk(block.ask, ctx);
   if (ask.changed) changes.push(ask.changed);
-  const why = repairPersonalWhy(block.personalWhy, ctx, lang, mixed);
+  const why = repairPersonalWhy(block.personalWhy, ctx, lang, mixed, ask.text || block.ask);
   if (why.changed) changes.push(why.changed);
   return {
     block: { ...block, issue, ask: ask.text, personalWhy: why.text, suggestedTone: why.text ? (block.suggestedTone === 'professional' ? 'personal' : block.suggestedTone) : 'professional' },

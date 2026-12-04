@@ -3,6 +3,7 @@ import { contactGuideTurn, type ContactTurn } from '../contact-guide-turn';
 import { INTERVIEW_GREETING } from '../interview-system-prompt';
 import { tryParseInterviewResult } from '../interview-handoff';
 import { systemText } from '../system-blocks';
+import { buildQuestionOnlySystem } from '../interview-system-prompt';
 
 type M = { role: 'user' | 'assistant'; content: string };
 const G: M = { role: 'assistant', content: INTERVIEW_GREETING };
@@ -10,8 +11,11 @@ const U = (c: string): M => ({ role: 'user', content: c });
 const A = (c: string): M => ({ role: 'assistant', content: c });
 const ASKQ = 'What do you want your officials to do about this?';
 
-const needs = (o: Partial<{ issue: boolean; ask: boolean; personal: boolean; stake: boolean; specific: boolean; issues: string[]; same_officials: boolean; stated: string[] }> = {}) =>
-  JSON.stringify({ issue: true, ask: false, personal: false, stake: false, specific: false, issues: [], same_officials: true, stated: [], ...o });
+/** The check's answer. `stake: true` stands for a quoted sentence of theirs ("__QUOTE__" is replaced in turn() by the longest sentence they wrote). */
+const needs = (o: Partial<{ issue: boolean; ask: boolean; personal: boolean; stake: boolean; specific: boolean; issues: string[]; same_officials: boolean; stated: string[]; happened: string; quote: string }> = {}) => {
+  const { stake, quote, ...rest } = o;
+  return JSON.stringify({ issue: true, ask: false, personal: false, specific: false, issues: [], same_officials: true, stated: [], happened: 'yes', ...rest, affects: { yes: Boolean(stake), quote: stake ? quote ?? '__QUOTE__' : '' } });
+};
 
 const block = (o: Partial<{ issue: string; ask: string; personalWhy: string; issueCategory: string }> = {}) =>
   '```json\n' + JSON.stringify({ ready: true, issue: 'the issue', issueCategory: 'Housing', ask: '', personalWhy: '', suggestedTone: 'professional', ...o }) + '\n```';
@@ -28,7 +32,10 @@ async function turn(messages: M[], o: { needs?: string; questions?: string[]; bl
       log.push({ kind: 'question', system: text });
       return q.shift() ?? 'What do you want your officials to do about this?';
     },
-    needsCall: async () => o.needs ?? needs(),
+    needsCall: async () => {
+      const longest = messages.filter((m) => m.role === 'user').flatMap((m) => m.content.split(/(?<=[.!?])\s+/)).sort((a, b) => b.length - a.length)[0] ?? '';
+      return (o.needs ?? needs()).replace('__QUOTE__', JSON.stringify(longest).slice(1, -1));
+    },
     answeredCall: async () => JSON.stringify({ already_answered: false }),
   });
   expect(t.source, 'the hand-off call must return a block').not.toBe('handoff-unparsed');
@@ -76,9 +83,14 @@ describe('2. not too early, never more than four questions', () => {
     const { t } = await turn(msgs, { needs: needs({ ask: true, personal: true, stake: false, specific: true }), questions: ['What has the late passport cost you so far?'] });
     expect(t).toMatchObject({ kind: 'question', text: 'What has the late passport cost you so far?', source: 'model' });
   });
-  it('still asks when the check counts a fee they paid as a stake (passport with no consequence word)', async () => {
+  it('treats a stake whose quote is not in their words as no stake, and asks', async () => {
+    const msgs = [G, U('I mailed my passport renewal on August 4 and it still says In Process.'), A('What do you want your officials to do about the passport renewal?'), U("I need my senator's office to get the State Department to finish it.")];
+    const { t } = await turn(msgs, { needs: needs({ ask: true, personal: true, stake: true, quote: 'My daughter cannot travel to her wedding', specific: true }), questions: ['What has the late passport cost you so far?'] });
+    expect(t).toMatchObject({ kind: 'question', source: 'model' });
+  });
+  it('asks when the check finds no sentence about how it affects them (a fee paid is not a stake)', async () => {
     const msgs = [G, U('I mailed my passport renewal on August 4 and paid the extra $60 for expedited. It is December and the status still says "In Process". I have called the passport agency 9 times.'), A('What do you want your officials to do about the passport renewal?'), U("I need my senator's office to get the State Department to finish it or tell me what is missing.")];
-    const { t } = await turn(msgs, { needs: needs({ ask: true, personal: true, stake: true, specific: true }), questions: ['What has the late passport cost you so far?'] });
+    const { t } = await turn(msgs, { needs: needs({ ask: true, personal: true, stake: false, specific: true }), questions: ['What has the late passport cost you so far?'] });
     expect(t).toMatchObject({ kind: 'question', source: 'model' });
   });
   it('asks the ask question when all they said was "fix this now", and never probes a hardship they disclosed', async () => {
@@ -138,27 +150,41 @@ describe('3. guards on the model line, one retry quoting the failing words', () 
     expect(t.trace.join(' ')).toMatch(/rejected "What has the library being closed on Sundays meant for you\?" \(meant_for/);
   });
   it('hands off when both lines fail and an ask exists', async () => {
-    const { t, payload, log } = await turn(base, { needs: n, questions: ['What has this meant for you?', 'What has that meant for you?'], blocks: [block({ issue: 'library hours', ask: 'Keep the downtown branch open on Sundays at least.' })] });
+    const { t, payload, log } = await turn(base, { needs: n, questions: ['What has it cost? And how long?', 'What has it changed? And who?'], blocks: [block({ issue: 'library hours', ask: 'Keep the downtown branch open on Sundays at least.' })] });
     expect(t.kind).toBe('handoff');
     expect(payload?.ask).toBe('Keep the downtown branch open on Sundays at least.');
     expect(log[log.length - 1].kind).toBe('handoff');
   });
   it('sends the one fixed ask question when both lines fail and no ask exists', async () => {
     const msgs = [G, U('The county is cutting library hours.')];
-    const { t } = await turn(msgs, { needs: needs({ ask: false }), questions: ['How did that feel?', 'What was that like for you?'] });
+    const { t } = await turn(msgs, { needs: needs({ ask: false }), questions: ['Is he a crook? Who is he?', 'What was it? How long?'] });
     expect(t).toMatchObject({ kind: 'question', text: ASKQ, source: 'fixed' });
   });
   it('never sends a fixed question about their own life, and never repeats the fixed ask question', async () => {
     const msgs = [G, U('rent is too high'), A(ASKQ), U('I don\'t know')];
-    const { t } = await turn(msgs, { needs: needs({ ask: false }), questions: ['What has this meant for you?', 'What has this meant to you?'], blocks: [block({ issue: 'the high rents' })] });
+    const { t } = await turn(msgs, { needs: needs({ ask: false }), questions: ['What has it cost? And how long?', 'What has it changed? And who?'], blocks: [block({ issue: 'the high rents' })] });
     expect(t.kind).toBe('handoff');
   });
   it('rejects a generic one-specific template, two paragraphs, an either-or, a sympathy opener and a repeat', async () => {
-    const shapes = ['Can you give one specific about that, such as how much or how long?', 'What has it cost?\n\nAnd how long?', 'Has the closing cost you time or money?', 'That sounds really hard. What has it cost you?', ASKQ];
+    const shapes = ['Can you give one specific about that, such as how much or how long?', 'Has the closing cost you time or money?', 'That sounds really hard. What has it cost you?', 'What has the Sunday closing meant for you?'];
     for (const bad of shapes) {
       const { t } = await turn(base, { needs: n, questions: [bad, 'What has the Sunday closing cost you?'] });
-      expect(t, bad).toMatchObject({ kind: 'question', source: 'retry' });
+      expect(t, bad).toMatchObject({ kind: 'question' });
+      expect(t.text, bad).toMatch(/^What has (the Sunday closing|it) cost you\?$/);
+      expect(t.text, bad).not.toMatch(/meant|specific|such as|sounds/);
     }
+    // A repeat is a hard fault: the retry's different question is sent.
+    const rep = await turn(base, { needs: n, questions: [ASKQ, 'What has the Sunday closing cost you?'] });
+    expect(rep.t).toMatchObject({ text: 'What has the Sunday closing cost you?', source: 'retry' });
+  });
+  it('repairs a style fault in code and never hands off for it', async () => {
+    const msgs = [G, U('The county is cutting library hours.'), A(ASKQ), U('Keep the downtown branch open on Sundays at least.')];
+    const { t } = await turn(msgs, { needs: needs({ ask: true, stake: false, specific: true }), questions: ['That sounds really hard. What have the new library hours cost you', 'That sounds hard. What has it meant for you?'] });
+    expect(t.kind).toBe('question');
+    expect(t.text).toBe('What have the new library hours cost you?');
+    // Both lines style-faulty and not repairable: the better wording still goes out, as a question.
+    const bad = await turn(msgs, { needs: needs({ ask: true, stake: false, specific: true }), questions: ['What has this meant for you?', 'What has that meant to you?'] });
+    expect(bad.t.kind).toBe('question');
   });
   it('follows their latest language: a Spanish speaker who switches to English gets English', async () => {
     const msgs = [G, U('Trabajo limpiando habitaciones en un hotel de Las Vegas.'), A('¿Qué quiere que hagan sus funcionarios al respecto?'), U('I want a limit on rooms per shift, we do 19 now.')];
@@ -249,5 +275,43 @@ describe('5. regressions from the live transcripts', () => {
     const msgs = [G, U("Councilman Dale Reskin is taking money from the developers and that's why he voted to rezone the lot. The man is a crook!!")];
     const { t } = await turn(msgs, { needs: needs({ ask: false, issues: ['the rezoning of the lot'] }), questions: ['What do you want your officials to do about the rezoning of the lot behind your houses?'] });
     expect(t.text).not.toMatch(/crook|Reskin|taking money/);
+  });
+});
+
+describe('6. the stake and detail questions have their own prompt that cannot produce the hand-off', () => {
+  it('never mentions the hand-off block or JSON', () => {
+    for (const kind of ['personal', 'detail'] as const) for (const happened of ['yes', 'no', 'unclear'] as const) {
+      const p = buildQuestionOnlySystem(kind, { facts: ['stuck for 14 months'], happened, questionBack: true, lang: 'es', asked: ['What do you want your officials to do about this?'] });
+      expect(p).not.toMatch(/\b(hand-?off|json|ready|block|issueCategory)\b/i);
+      expect(p).toMatch(/ONE question/);
+    }
+  });
+  it('is told whether it has happened yet', () => {
+    expect(buildQuestionOnlySystem('personal', { happened: 'no' })).toMatch(/NOT happened to them yet[\s\S]*would/);
+    expect(buildQuestionOnlySystem('personal', { happened: 'yes' })).toMatch(/already happened/);
+    expect(buildQuestionOnlySystem('personal', { happened: 'unclear' })).toMatch(/do not say whether it has happened/);
+  });
+  it('is used for a stake question; the main prompt only for the issue and the ask', async () => {
+    const msgs = [G, U('I want my senator to vote no on SB 217, the one that lets the power company add a fixed monthly charge for solar.')];
+    const a = await turn(msgs, { needs: needs({ ask: true, happened: 'no', stake: false }), questions: ['What would the new charge cost you?'] });
+    expect(a.log[0].system).not.toMatch(/hand-off|JSON/i);
+    expect(a.log[0].system).toMatch(/NOT happened to them yet/);
+    expect(a.t.text).toBe('What would the new charge cost you?');
+    const b = await turn([G, U('rent is too high')], { needs: needs({ ask: false }), questions: [ASKQ] });
+    expect(b.log[0].system).toMatch(/JSON/);
+  });
+  it('a detail question uses it too', async () => {
+    const msgs = [G, U('insulin costs too much'), A(ASKQ), U('cap it at 35 for everyone'), A('What has insulin cost your family?'), U('my sons type 1')];
+    const { log } = await turn(msgs, { needs: needs({ ask: true, stake: true, specific: false }), questions: ['How many vials does he use each month?'] });
+    expect(log[0].system).not.toMatch(/hand-off|JSON/i);
+    expect(log[0].system).toMatch(/repeatable specific/);
+  });
+});
+
+describe('4. "they need to fix this now" is not an ask, live case 12', () => {
+  it('a message without a final stop does not run into the next one and make the ask look concrete', async () => {
+    const msgs = [G, U('they need to fix this now'), A('What needs to be fixed?'), U('the 911 hold times. I called when my neighbor collapsed and got a recording')];
+    const { t } = await turn(msgs, { needs: needs({ ask: true, stake: true, specific: false }), questions: ['What do you want your officials to do about the 911 hold times?'] });
+    expect(t).toMatchObject({ kind: 'question', text: 'What do you want your officials to do about the 911 hold times?' });
   });
 });

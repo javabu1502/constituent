@@ -15,7 +15,7 @@ import { classifyAnswer } from './answer-kind';
 import { guardedContactQuestion, templatedQuestion, type GuardTrace } from './contact-guide-reply';
 import { SAY_LINES, questionIntent, hasConcreteRequest, pieceState, type QuestionIntent } from './guide-questions';
 import { tryParseInterviewResult, type InterviewResult } from './interview-handoff';
-import { INTERVIEW_HANDOFF_PREFILL, INTERVIEW_MAX_FOLLOW_UPS, buildInterviewSystemBlocks, contactNeedsCanMatter, interviewPieces, planInterviewReply, type InterviewPieces } from './interview-system-prompt';
+import { INTERVIEW_HANDOFF_PREFILL, INTERVIEW_MAX_FOLLOW_UPS, buildInterviewSystemBlocks, buildQuestionOnlySystem, contactNeedsCanMatter, interviewPieces, planInterviewReply, type InterviewPieces } from './interview-system-prompt';
 import {
   answerBackLine,
   askFromTheirWords,
@@ -90,10 +90,17 @@ export async function contactGuideTurn(messages: ReadonlyArray<Msg>, deps: Conta
       lang,
       questionBack,
       ackSentence: Boolean(decision.sayOther),
+      styleFallsBack: decision.missing !== 'personal' && decision.missing !== 'detail',
       trace: guardTrace,
-      call: (extra) => deps.complete(extra ? appendToSystem(system, `\n\n## CORRECTION\n${extra}`) : system, typed, 300),
-      // An ask question counts as answered only when their words literally hold a request.
-      isAnswered: async (q) => (questionIntent(q) === 'ask' && !hasConcreteRequest(ownTurns.join(' ')) ? false : questionAlreadyAnswered(q, ownTurns, deps.answeredCall)),
+      // A stake or detail question is written with its own short prompt that never mentions the hand-off, so the model cannot answer with the block.
+      call: (extra) => {
+        const base: SystemPrompt = decision.missing === 'personal' || decision.missing === 'detail'
+          ? buildQuestionOnlySystem(decision.missing, { facts: decision.facts, happened: needs?.happened, questionBack, lang, asked: earlier.slice(-3) })
+          : system;
+        return deps.complete(extra ? appendToSystem(base, `\n\n## CORRECTION\n${extra}`) : base, typed, 300);
+      },
+      // Only an ask question is checked against their words (a model call): it counts as answered only when they literally hold a concrete request. Stake and detail questions are checked in code (stated fact).
+      isAnswered: async (q) => (questionIntent(q) === 'ask' && hasConcreteRequest(ownTurns.join('\n')) ? questionAlreadyAnswered(q, ownTurns, deps.answeredCall) : false),
     });
     const retried = guardTrace.some((g) => g.stage === 'retry');
     flush();
@@ -133,7 +140,7 @@ export async function contactGuideTurn(messages: ReadonlyArray<Msg>, deps: Conta
     let block = tryParseInterviewResult(raw);
     // Not a block (the model asked something instead): what it said goes through unchanged.
     if (!block) return done({ kind: 'handoff', text: raw, source: 'handoff-unparsed', trace });
-    const ctx = { messages, ownTurns, needsIssues: needs?.issues ?? [] };
+    const ctx = { messages, ownTurns, needsIssues: needs?.issues ?? [], stakeQuote: needs?.stakeQuote };
     const fault = labelFault(block, ctx);
     if (fault) {
       trace.push(`issue "${block.issue}" rejected: ${fault}`);

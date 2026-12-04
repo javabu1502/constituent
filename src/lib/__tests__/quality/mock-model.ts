@@ -71,6 +71,16 @@ const answersOnly = (lines: string[]) => lines.filter((l) => classifyAnswer(l) =
 const STAKE_WORDS = /\b(cost|costs|lost|lose|losing|afford|missed|miss|worr\w+|can'?t|cannot|couldn'?t|hurt\w*|struggl\w+|pay|paid|skip\w*|late|stuck|turned away|expires?|no puedo|perd\w+|me duele)\b/i;
 const FACT = /\d|\b(months?|years?|weeks?|days?|meses|años?)\b/i;
 
+/** The check's `affects` answer: the first sentence of theirs that is about their own life and says what it costs or changes (stand-in for the model; a lexicon is fine in a test double). */
+function affectsOf(lines: string[]): { yes: boolean; quote: string } {
+  for (const line of lines) {
+    for (const sentence of line.split(/(?<=[.!?])\s+/)) {
+      if (hasFirstPersonSituation(sentence) && (FACT.test(sentence) || STAKE_WORDS.test(sentence))) return { yes: true, quote: sentence.trim() };
+    }
+  }
+  return { yes: false, quote: '' };
+}
+
 /** What a competent needs model answers for the contact guide. */
 export function standInContactNeeds(model: ScriptedModel): NeedsCaller {
   return async (_system, user) => {
@@ -86,7 +96,8 @@ export function standInContactNeeds(model: ScriptedModel): NeedsCaller {
       issue: words.length >= 2,
       ask: hasRequest(own),
       personal: hasFirstPersonSituation(own),
-      stake: hasFirstPersonSituation(own) && (FACT.test(own) || STAKE_WORDS.test(own)),
+      affects: affectsOf(lines),
+      happened: 'unclear',
       specific: FACT.test(own),
       issues,
       same_officials: !twoIssues,

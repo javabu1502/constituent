@@ -267,9 +267,11 @@ describe('faults from the live transcripts', () => {
     expect(d.missing).not.toBe('personal');
     expect(d).toMatchObject({ mode: 'ask', missing: 'detail' });
   });
-  it('1b. when the retry also repeats, the guard returns null (the route then uses the templated question)', async () => {
-    const earlier = ['What has the rent going up meant for you?'];
-    expect(await guardedContactQuestion({ earlier, call: async () => 'What has this meant for you?' })).toBeNull();
+  it('1b. when the retry also repeats (a hard fault), the guard returns null (the route then hands off or sends the fixed question)', async () => {
+    const earlier = ['What has the rent going up cost you?'];
+    expect(await guardedContactQuestion({ earlier, call: async () => 'What has the rent cost you each month?' })).toBeNull();
+    // A style fault alone is never null: the better wording is sent.
+    expect(await guardedContactQuestion({ earlier: [], call: async () => 'What has this meant for you?' })).toBe('What has this meant for you?');
   });
   it('2. a declined personal piece is not asked again: hand off with issue and ask in hand', () => {
     const msgs = [g, u('I want my senators to support capping insulin prices at 35 dollars a month.'), a('How has insulin pricing affected you or your family?'), u('I would rather not say. But I know the current prices are way too high and people are rationing insulin because they cannot afford it.')];
@@ -462,11 +464,11 @@ describe('the two transcripts that handed off too early', () => {
     // No fixed question about their own life exists any more: the fixed lines are the topic and ask questions only.
     expect(templatedQuestion('issue', 'en')).toBe('What do you want to write to your officials about?');
   });
-  it('a Spanish question is not mistaken for a compound one, and the wrong piece is retried', async () => {
+  it('a Spanish question is not mistaken for a compound one, and a different but reasonable question is not discarded', async () => {
     expect(isCompound('¿Qué quiere que hagan sus funcionarios al respecto?')).toBe(false);
     const replies = ['What do you want your officials to do about this?', 'What has the mold cost you so far?'];
     let i = 0;
-    expect(await guardedContactQuestion({ earlier: [], expect: 'personal', call: async () => replies[i++] })).toBe('What has the mold cost you so far?');
+    expect(await guardedContactQuestion({ earlier: [], expect: 'personal', call: async () => replies[i++] })).toBe('What do you want your officials to do about this?');
   });
   it('a failed flags call asks, never assumes a piece is present', () => {
     expect(interviewDecision([g, u('I want a law that requires landlords to fix mold in rentals.')], null).mode).toBe('ask');
