@@ -200,13 +200,23 @@ describe('S1..S13 added material', () => {
     expect(K.verbatimShare(own + ' and more', own)).toBeGreaterThan(0.25);
     expect(K.verbatimShare('A small provider with a home business faces a larger bill.', own)).toBe(0);
   });
-  it('S6 word range, with the case-data tolerance', () => {
-    expect(codes(K.checkWordRange(30, 'story', 42))).toEqual(['too_short']);
-    expect(K.checkWordRange(55, 'story', 42)).toEqual([]);
-    expect(codes(K.checkWordRange(54, 'story', 42))).toEqual(['too_short']);
-    expect(K.checkWordRange(40, 'story', 20)).toEqual([]);
-    expect(codes(K.checkWordRange(39, 'story', 20))).toEqual(['too_short']);
-    expect(codes(K.checkWordRange(150, 'story', 40))).toEqual(['too_long']);
+  it('S6 word range: no minimum, no ratio, 300 at most', () => {
+    expect(K.checkWordRange(45, 'story', 40)).toEqual([]);
+    expect(K.checkWordRange(20, 'story', 42)).toEqual([]);
+    expect(codes(K.checkWordRange(5, 'story', 42))).toEqual(['too_short']);
+    expect(K.checkWordRange(300, 'story', 400)).toEqual([]);
+    expect(codes(K.checkWordRange(301, 'story', 400))).toEqual(['too_long']);
+  });
+  it('S8 asks: given only when the reply is a request or a want', () => {
+    expect(K.askGiven([['g', 'What do you want decision-makers to do?'], ['t', 'Help for grandparents like me.']])).toBe(true);
+    expect(K.askGiven([['g', 'What do you want decision-makers to do?'], ['t', 'We still have the room sitting empty. I have 23 families waiting.']])).toBe(false);
+    expect(K.askGiven([['g', 'What do you want decision-makers to do?'], ['t', 'no that is it']])).toBe(false);
+    expect(K.hasAskSentence('I want decision-makers to understand that wages matter.')).toBe(true);
+    expect(K.hasAskSentence('I want to work.')).toBe(false);
+  });
+  it('S2 hedges', () => {
+    expect(K.addedHedge('It costs about $1,350 a month.', 'it is thirteen fifty monthly')).toHaveLength(1);
+    expect(K.addedHedge('It costs about $10,000 a year.', 'about 10000 a year')).toEqual([]);
   });
 });
 

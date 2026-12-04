@@ -14,9 +14,10 @@
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { STORY_GUIDE_MAX_QUESTIONS } from '../../src/lib/story-interview-prompt';
 import { storyGuideReply } from '../../src/lib/story-guide-turn';
-import { deDash, extractJSON } from '../../src/lib/claude';
-import { STORY_COMPOSE_PROMPT } from '../../src/lib/story-interview-prompt';
-import { draftProblemDetails, draftWordBudget, draftWordTarget, hasRhetoricalCadence, repairDraft, verbatimShare } from '../../src/lib/story-draft-check';
+import { extractJSON } from '../../src/lib/claude';
+import { composeStory } from '../../src/lib/story-compose';
+import { systemText } from '../../src/lib/system-blocks';
+import { hasRhetoricalCadence, verbatimShare } from '../../src/lib/story-draft-check';
 import { storytellerCopy, tellerWordCount, storyMinWords } from '../../src/lib/copy/storyteller';
 
 // Same as callClaudeStreamFast in src/lib/claude-stream.ts and the route.
@@ -46,7 +47,11 @@ function apiKey(): string {
 
 type Msg = { role: 'user' | 'assistant'; content: string };
 
+let CALLS = 0;
+const MAX_CALLS = Number(process.env.EVAL_MAX_CALLS || 1000);
 async function claude(system: string, messages: Msg[], maxTokens: number, model = GUIDE_MODEL): Promise<string> {
+  if (CALLS >= MAX_CALLS) throw new Error(`call budget of ${MAX_CALLS} spent`);
+  CALLS++;
   const res = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-api-key': apiKey(), 'anthropic-version': '2023-06-01' },
@@ -132,6 +137,27 @@ const personas: Persona[] = [
     play: 'Replayed from a recorded transcript.',
   },
   {
+    name: 'n1-provider-not-parent',
+    language: 'en',
+    first: 'I run a licensed child care center in Sparks, I am not a parent using care. We had to close our infant room in September because I could not hire for it.',
+    play: `You run a licensed child care center in Sparks and you are not a parent using care. Answer every question in 10 to 25 words, plain, using only these facts and only when asked: you closed the infant room in September because you could not hire for it; you had two openings posted for four months; you pay sixteen dollars an hour and the warehouse down the road starts at twenty one; nobody applied who could pass the background check; eight babies lost their spot and you called each family yourself; one mom said she would have to quit her job at the hospital; the room is still empty with its cribs; you have 23 families on the waitlist for infants right now. If the guide asks what you want decision-makers or legislators to understand or do, you do NOT state any request or want: you only say how things stand now (the empty room and the 23 families waiting).`,
+  },
+  {
+    name: 'n2-grandparent-short-declines',
+    language: 'en',
+    first: 'I am raising my two grandkids. Day care is hard to pay for.',
+    script: [
+      'I am raising my two grandkids. Day care is hard to pay for.',
+      'They are 3 and 5. I have had them two years.',
+      'I would rather not get into that.',
+      'I am on social security. Day care is 900 a month for the little one.',
+      'I went back to work part time at 67.',
+      'Help for grandparents like me. We do not qualify for much.',
+      'no that is it',
+    ],
+    play: 'Replayed from the recorded transcript in the 2026-12-03 sample report.',
+  },
+  {
     name: '6-declines-personal',
     language: 'en',
     first: 'I\'d rather not get into my own situation. Child care in this state is a mess though.',
@@ -150,31 +176,16 @@ const sourceTag = (s: 'model' | 'server') => (s === 'server' ? 'server' : 'model
 const COMPOSE_MODEL = () => envVar('CLAUDE_MODEL') || 'claude-sonnet-4-6';
 
 
-/** Same steps as the compose route: prompt, length note, model, retry on draft problems. */
+/** The route's own composer (src/lib/story-compose.ts), with this script's model call. */
 async function compose(messages: Msg[]): Promise<{ title: string; body: string; notes: string[]; log: string[] } | null> {
-  const log: string[] = [];
-  const transcript = messages.map((m) => `${m.role === 'user' ? 'Storyteller' : 'Guide'}: ${m.content}`).join('\n\n');
-  const tellerText = messages.filter((m) => m.role === 'user').map((m) => m.content).join('\n');
-  const tellerWords = tellerWordCount(messages);
-  const maxWords = draftWordBudget(tellerWords);
-  const target = draftWordTarget(tellerWords);
-  const lengthNote = `\n\nThe storyteller wrote ${tellerWords} words in total. Write a complete short story of about ${target.low} to ${maxWords} words, using every fact they gave. Never add anything to reach a length.`;
-  let json = null as { title?: string; body?: string; notes?: unknown } | null;
-  let correction = '';
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const text = await claude(`${STORY_COMPOSE_PROMPT}${lengthNote}${correction ? `\n\n${correction}` : ''}`, [{ role: 'user', content: transcript }], 1600, COMPOSE_MODEL());
-    json = extractJSON(text) as typeof json;
-    if (!json || typeof json.body !== 'string' || json.body.trim().length < 20) break;
-    const problems = draftProblemDetails(json.body, tellerText, maxWords, target.low, { requireNumbers: true, title: json.title });
-    if (problems.length) log.push(`attempt ${attempt + 1} problems: ${problems.map((p) => p.message).join('; ')} | title: ${json.title} | body: ${json.body}`);
-    if (problems.length === 0 || attempt === 1) break;
-    correction = `YOUR PREVIOUS DRAFT HAD THESE PROBLEMS: ${problems.map((p) => p.message).join('; ')}. Rewrite it using only what the storyteller said, still as a written story.`;
-  }
-  if (!json || typeof json.body !== 'string') return null;
-  // Same repair the route applies when a problem survives the retry.
-  const fixed = repairDraft(json.title ?? '', json.body.trim(), tellerText.split('\n'));
-  if (fixed.removed.length || fixed.titleReplaced) log.push(`repair: removed ${JSON.stringify(fixed.removed)}; title replaced ${fixed.titleReplaced}`);
-  return { title: deDash(fixed.title), body: deDash(fixed.body), notes: Array.isArray(json.notes) ? (json.notes as string[]).map(deDash) : [], log };
+  const result = await composeStory({
+    messages,
+    allow: [campaign.headline],
+    topic: [campaign.headline, campaign.story_prompt],
+    language: campaign.language,
+    complete: (blocks, userContent, maxTokens) => claude(systemText(blocks), [{ role: 'user', content: userContent }], maxTokens, COMPOSE_MODEL()),
+  });
+  return result.ok ? { title: result.title, body: result.body, notes: result.notes, log: result.log } : null;
 }
 
 /** A strict second reader: every claim in the story that the teller's words do not support. */
@@ -263,7 +274,7 @@ async function run(p: Persona): Promise<{ md: string; summary: string }> {
       const cadence = hasRhetoricalCadence(`${story.title}\n${story.body}`);
       const readerLines = verdicts ? Object.entries(verdicts).map(([k, v]) => `- ${k}: usable=${v.usable}; placeable=${v.placeable}; policy=${v.policy_explicit}; ends on ask=${v.ends_on_ask}; repeatable: ${v.repeatable_specific}; missing: ${v.missing}`) : ['- (readers returned no JSON)'];
       const allUsable = !!verdicts && Object.values(verdicts).every((v) => v.usable);
-      lines.push('## Composed story', '', `**${story.title}**`, '', story.body, '', `Notes: ${story.notes.length ? story.notes.join(' | ') : 'none'}`, '', `Story words: ${words} (target ${draftWordTarget(tellerWordCount(messages)).low} to ${draftWordBudget(tellerWordCount(messages))})`, `Banned cadence: ${cadence}`, `Mentions 10k: ${/10,?000|10k/i.test(story.body)}; husband: ${/husband/i.test(story.body)}`, `Verbatim 6-gram share: ${(share * 100).toFixed(0)}% (target under 25%)`, `Compose log: ${story.log.length ? '' : 'first draft clean'}`, ...story.log.map((l) => `- ${l}`), `Unsupported claims: ${cheap ? 'not run (code checks only)' : claims.length ? '' : 'none'}`, ...claims.map((c) => `- ${c}`), '', cheap ? 'Readers: not run' : 'Three readers (first draft as it stands):', ...(cheap ? [] : readerLines), `Usable gate: ${cheap ? 'not run' : p.name.startsWith('6') ? 'n/a (decliner), notes present: ' + (story.notes.length > 0) : allUsable ? 'PASS' : 'FAIL'}`, '');
+      lines.push('## Composed story', '', `**${story.title}**`, '', story.body, '', `Notes: ${story.notes.length ? story.notes.join(' | ') : 'none'}`, '', `Story words: ${words} (as long as the facts allow, 300 at most)`, `Banned cadence: ${cadence}`, `Mentions 10k: ${/10,?000|10k/i.test(story.body)}; husband: ${/husband/i.test(story.body)}`, `Verbatim 6-gram share: ${(share * 100).toFixed(0)}% (target under 25%)`, `Compose log: ${story.log.length ? '' : 'first draft clean'}`, ...story.log.map((l) => `- ${l}`), `Unsupported claims: ${cheap ? 'not run (code checks only)' : claims.length ? '' : 'none'}`, ...claims.map((c) => `- ${c}`), '', cheap ? 'Readers: not run' : 'Three readers (first draft as it stands):', ...(cheap ? [] : readerLines), `Usable gate: ${cheap ? 'not run' : p.name.startsWith('6') ? 'n/a (decliner), notes present: ' + (story.notes.length > 0) : allUsable ? 'PASS' : 'FAIL'}`, '');
       composeLine = ` | story ${words} words, verbatim ${(share * 100).toFixed(0)}%, unsupported ${claims.length}${claims.length ? ': ' + claims.join(' // ') : ''}, gate ${p.name.startsWith('6') ? 'n/a notes=' + story.notes.length : allUsable ? 'PASS' : 'FAIL: ' + Object.entries(verdicts ?? {}).filter(([, v]) => !v.usable).map(([k, v]) => `${k} missing ${v.missing}`).join('; ')}`;
     } else composeLine = ' | compose returned no story';
   }
@@ -272,10 +283,16 @@ async function run(p: Persona): Promise<{ md: string; summary: string }> {
 
 async function main() {
   mkdirSync(OUT_DIR, { recursive: true });
-  const only = personas.filter((p) => !process.argv[3] || process.argv[3].split(',').some((k) => p.name.startsWith(k)));
-  const results = await Promise.all(only.map(run));
+  // In the order asked for, so a call budget starves the last one named.
+  const keys = process.argv[3] ? process.argv[3].split(',') : null;
+  const only = keys ? keys.flatMap((k) => personas.filter((p) => p.name.startsWith(k))) : personas;
+  // One at a time when a call budget is set, so the budget cuts off the last conversation, not a random one.
+  const results: Awaited<ReturnType<typeof run>>[] = [];
+  if (process.env.EVAL_MAX_CALLS) for (const p of only) results.push(await run(p).catch((e) => ({ md: `# ${p.name}\n\nStopped: ${String(e)}`, summary: `${p.name}: stopped: ${String(e)}` })));
+  else results.push(...(await Promise.all(only.map(run))));
   only.forEach((p, i) => writeFileSync(`${OUT_DIR}/${p.name}.md`, results[i].md));
   for (const r of results) console.log(r.summary);
+  console.log(`model calls used: ${CALLS}`);
 }
 
 main().catch((e) => {

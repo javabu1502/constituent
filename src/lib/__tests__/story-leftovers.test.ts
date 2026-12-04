@@ -131,7 +131,7 @@ describe('item 2: no invented status in the title or the body', () => {
   });
 
   it('checks the title as well as the body and names the phrase for the retry', () => {
-    const probs = draftProblemDetails('We pay about $10,000 a year for child care.', tellerText, 200, null, { title: 'Working full time but child care takes almost all of my pay' });
+    const probs = draftProblemDetails('We pay about $10,000 a year for child care.', tellerText, 200, { title: 'Working full time but child care takes almost all of my pay' });
     const p = probs.find((x) => x.code === 'added_status');
     expect(p?.message).toContain('"full time" (in the title)');
     expect(p?.message).toContain('hypothetical');

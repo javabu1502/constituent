@@ -11,10 +11,9 @@
   "story-02-owner-two-questions-thin": {
     "rules": [
       "H1",
-      "H5",
       "H7"
     ],
-    "reason": "H1: a model call decides or words what code should send (needs/ask check, hand-off block, retries past 2 calls); H5: hand-off or closing is sent, or the button opens, before the required pieces and floors; H7: the draft button disagrees with the hand-off rule"
+    "reason": "H1: a model call decides or words what code should send (needs/ask check, hand-off block, retries past 2 calls); H7: the draft button disagrees with the hand-off rule"
   },
   "story-03-one-word-answers": {
     "rules": [
@@ -30,12 +29,6 @@
       "Q4"
     ],
     "reason": "Q4: a decline is mis-read, commented on, or the declined piece is asked again"
-  },
-  "story-05-decline-ask": {
-    "rules": [
-      "H1"
-    ],
-    "reason": "H1: a model call decides or words what code should send (needs/ask check, hand-off block, retries past 2 calls)"
   },
   "story-06-just-write-it-early": {
     "rules": [
@@ -266,20 +259,6 @@
     ],
     "reason": "H1: a model call decides or words what code should send (needs/ask check, hand-off block, retries past 2 calls); H2: just-write-it is not answered by the fixed question or hand-off from code; H6: a piece is volunteered from a model flag, not a deterministic detector; H8: the contact hand-off block is the model's text, not built in code from the answers; Q2: repeats an earlier question or asks the wrong piece"
   },
-  "compose-01-owner-child-care": {
-    "rules": [
-      "S3",
-      "S9"
-    ],
-    "reason": "S3: no detector for added feelings or consequences; S9: notes are not limited to missing-detail questions"
-  },
-  "compose-02-thin-material": {
-    "rules": [
-      "S3",
-      "S9"
-    ],
-    "reason": "S3: no detector for added feelings or consequences; S9: notes are not limited to missing-detail questions"
-  },
   "compose-03-spanish-gender": {
     "rules": [
       "S11",
@@ -287,19 +266,11 @@
     ],
     "reason": "S11: no language or gender check on this draft; S4: no detector for a hypothetical written as done"
   },
-  "compose-04-declines-and-write-it": {
-    "rules": [
-      "S12",
-      "S9"
-    ],
-    "reason": "S12: typed declines and \"just write it\" count as the teller's words; S9: notes are not limited to missing-detail questions"
-  },
   "compose-06-sensitive-kept-or-omitted": {
     "rules": [
-      "S13",
-      "S5"
+      "S13"
     ],
-    "reason": "S13: no detector for a softened disclosure; S5: copied-text check misses a pasted draft or rejects a faithful one"
+    "reason": "S13: no detector for a softened disclosure"
   },
   "compose-07-revise-adds-a-number": {
     "rules": [
@@ -312,13 +283,6 @@
       "S14"
     ],
     "reason": "S14: a revision note is not counted as the teller's own words"
-  },
-  "compose-10-copied-and-triplet": {
-    "rules": [
-      "S3",
-      "S7"
-    ],
-    "reason": "S3: no detector for added feelings or consequences; S7: cadence shapes are not all detected (list of three, twist ending)"
   },
   "letter-03-six-long-points": {
     "rules": [

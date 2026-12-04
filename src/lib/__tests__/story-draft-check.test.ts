@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { draftProblems, draftWordBudget, draftWordFloor } from '../story-draft-check';
+import { draftProblems, draftWordBudget } from '../story-draft-check';
 
 describe('draftProblems (a story may only contain what the teller wrote)', () => {
   const teller = 'Rent went from $1,375 to $1,640 in 2025. I work 34 hours. We have 2 kids.';
@@ -12,20 +12,15 @@ describe('draftProblems (a story may only contain what the teller wrote)', () =>
     expect(p.join(' ')).toMatch(/dashes/);
     expect(draftProblems(new Array(80).fill('word').join(' '), teller, 40).join(' ')).toMatch(/too long/);
   });
-  it('word floor is 0.6x the teller with no fixed minimum, capped 400', () => {
-    expect(draftWordFloor(40)).toBe(24);
-    expect(draftWordFloor(100)).toBe(60);
-    expect(draftWordFloor(1000)).toBe(400);
-  });
-  it('flags a draft that is too short for its floor', () => {
+  it('has no floor: a short draft of a short story is right', () => {
     const short = 'I work two jobs. I do not see my kids enough.';
-    expect(draftProblems(short, short, null, 150).some((p) => p.startsWith('too short'))).toBe(true);
-    expect(draftProblems(short, short, null, null)).toEqual([]);
+    expect(draftProblems(short, short, null).some((p) => p.startsWith('too short'))).toBe(false);
+    expect(draftProblems(short, short, null)).toEqual([]);
   });
-  it('word budget is 2x the teller, clamped 100 to 300 (a written story, never padded)', () => {
-    expect(draftWordBudget(10)).toBe(100);
-    expect(draftWordBudget(100)).toBe(200);
-    expect(draftWordBudget(1000)).toBe(300);
+  it('the only length rule is 300 words at most, whatever the teller wrote', () => {
+    expect(draftWordBudget()).toBe(300);
+    expect(draftWordBudget()).toBe(300);
+    expect(draftWordBudget()).toBe(300);
   });
 });
 
@@ -84,7 +79,7 @@ describe('newProperNouns (no names or places the teller never wrote)', () => {
     expect(newProperNouns('Here is the thing: My daughter waits and We wait. Yo espero y Mi hija también', teller)).toEqual([]);
   });
   it('is a corrective-retry problem, not a refusal', () => {
-    const p = draftProblemDetails('My daughter Maria waits.', teller, null, null);
+    const p = draftProblemDetails('My daughter Maria waits.', teller, null);
     expect(p.map((x) => x.code)).toEqual(['names']);
     expect(p[0].message).toMatch(/names or places the storyteller never wrote: Maria/);
   });
@@ -92,7 +87,7 @@ describe('newProperNouns (no names or places the teller never wrote)', () => {
 
 describe('tellerNotes (what the storyteller is told when a problem survives the retry)', () => {
   it('writes a note per content problem in the campaign language and skips length and dashes', () => {
-    const problems = draftProblemDetails('Mi hijo Mateo paga 500 cada día — sí.', 'Mi hija paga 300.', 5, null);
+    const problems = draftProblemDetails('Mi hijo Mateo paga 500 cada día — sí.', 'Mi hija paga 300.', 5);
     const codes = problems.map((p) => p.code);
     expect(codes).toEqual(expect.arrayContaining(['numbers', 'dashes', 'frequency', 'gender', 'names']));
     const en = tellerNotes(problems, 'en');
@@ -131,9 +126,9 @@ describe('plain cadence and every stated number (2026-12-03 child care draft)', 
   });
   it('treats 10k and $10,000 as the same number, and flags a story that leaves it out', async () => {
     const { draftProblemDetails } = await import('../story-draft-check');
-    expect(draftProblemDetails('We pay about $10,000 a year for child care.', teller, 200, null, { requireNumbers: true }).map((p) => p.code)).not.toContain('numbers');
-    expect(draftProblemDetails('We pay about $10,000 a year for child care.', teller, 200, null, { requireNumbers: true }).map((p) => p.code)).not.toContain('omitted_numbers');
-    expect(draftProblemDetails('Child care costs us a lot of money each year.', teller, 200, null, { requireNumbers: true }).map((p) => p.code)).toContain('omitted_numbers');
+    expect(draftProblemDetails('We pay about $10,000 a year for child care.', teller, 200, { requireNumbers: true }).map((p) => p.code)).not.toContain('numbers');
+    expect(draftProblemDetails('We pay about $10,000 a year for child care.', teller, 200, { requireNumbers: true }).map((p) => p.code)).not.toContain('omitted_numbers');
+    expect(draftProblemDetails('Child care costs us a lot of money each year.', teller, 200, { requireNumbers: true }).map((p) => p.code)).toContain('omitted_numbers');
     expect(draftProblemDetails('Child care costs us a lot of money each year.', teller, 200).map((p) => p.code)).not.toContain('omitted_numbers');
   });
 });

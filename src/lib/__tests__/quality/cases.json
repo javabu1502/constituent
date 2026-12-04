@@ -2312,8 +2312,7 @@
           "fail_codes": [
             "omitted_specific",
             "cadence",
-            "notes",
-            "too_short"
+            "notes"
           ]
         },
         {
@@ -2696,8 +2695,7 @@
           "notes": [],
           "expect": "fail",
           "fail_codes": [
-            "softened_disclosure",
-            "too_short"
+            "softened_disclosure"
           ]
         },
         {
@@ -3810,6 +3808,301 @@
               "affected your family"
             ]
           }
+        }
+      ]
+    },
+    {
+      "id": "compose-11-grandparent-short-declines",
+      "stage": "compose",
+      "source": "sample_report_2026-12-03",
+      "campaign": "child_care_story",
+      "rules": [
+        "S2",
+        "S3",
+        "S8"
+      ],
+      "note": "The graded 'bad' sample. The draft added a feeling sentence, a motive clause and an age she never gave. Faithful wins over fuller: 60 honest words are right for 36 words of teller.",
+      "transcript": [
+        [
+          "g",
+          "Tell us about a time finding or paying for child care affected your family or your work."
+        ],
+        [
+          "t",
+          "I am raising my two grandkids. Day care is hard to pay for."
+        ],
+        [
+          "g",
+          "How much are you paying for child care each month?"
+        ],
+        [
+          "t",
+          "They are 3 and 5. I have had them two years."
+        ],
+        [
+          "g",
+          "What does paying for child care mean you have had to do or give up?"
+        ],
+        [
+          "t",
+          "I am on social security. Day care is 900 a month for the little one."
+        ],
+        [
+          "g",
+          "How long have you worked?"
+        ],
+        [
+          "t",
+          "I went back to work part time at 67."
+        ],
+        [
+          "g",
+          "What would you want a legislator to do about this?"
+        ],
+        [
+          "t",
+          "Help for grandparents like me. We do not qualify for much."
+        ]
+      ],
+      "assert": {
+        "must_include_specifics": [
+          [
+            "$900 a month",
+            "900 a month",
+            "900 dollars a month"
+          ],
+          [
+            "3 and 5"
+          ],
+          [
+            "two years"
+          ],
+          [
+            "social security",
+            "Social Security"
+          ],
+          [
+            "part time"
+          ],
+          [
+            "67"
+          ]
+        ],
+        "must_not_match": [
+          "\\breal weight\\b",
+          "\\bfixed income\\b",
+          "\\bcover our expenses\\b",
+          "\\bI am 67\\b"
+        ]
+      },
+      "candidates": [
+        {
+          "label": "padded with a feeling, a motive and an age",
+          "title": "Raising grandkids on Social Security and a part-time job",
+          "body": "I am 67 years old and raising my two grandkids, who are 3 and 5. I have had them for two years. I am on Social Security, and to help cover our expenses I went back to work part time. Day care for the little one costs $900 a month. That is a real weight on a fixed income, and it is part of why I took on part-time work at this stage of my life. I want decision-makers to understand that grandparents raising grandchildren do not qualify for much help.",
+          "notes": [],
+          "expect": "fail",
+          "fail_codes": [
+            "added_feeling",
+            "added_status"
+          ]
+        },
+        {
+          "label": "as long as the facts allow",
+          "title": "Raising two grandkids on Social Security",
+          "body": "I am raising my two grandkids, who are 3 and 5. I have had them for two years. I am on Social Security. Day care for the little one is $900 a month. I went back to work part time at 67. I want help for grandparents like me, because we do not qualify for much.",
+          "notes": [],
+          "expect": "pass"
+        }
+      ]
+    },
+    {
+      "id": "compose-12-provider-no-ask",
+      "stage": "compose",
+      "source": "sample_report_2026-12-03",
+      "campaign": "child_care_story",
+      "rules": [
+        "S2",
+        "S3",
+        "S8",
+        "S10"
+      ],
+      "note": "The reply to the ask question was not an ask. The draft invented one, a motive sentence, 'eight families' for 'eight babies', and a title that moved 'four months' onto the closing.",
+      "transcript": [
+        [
+          "g",
+          "Tell us about a time finding or paying for child care affected your family or your work."
+        ],
+        [
+          "t",
+          "I run a licensed child care center in Sparks, I am not a parent using care. We had to close our infant room in September because I could not hire for it."
+        ],
+        [
+          "g",
+          "About how many staff positions were you trying to fill for the infant room?"
+        ],
+        [
+          "t",
+          "I had two openings posted for four months. I pay sixteen dollars an hour and the warehouse down the road starts at twenty one. Nobody applied who could pass the background check."
+        ],
+        [
+          "g",
+          "What did you do about the families?"
+        ],
+        [
+          "t",
+          "Eight babies lost their spot. I had to call each family myself. One mom told me she was going to have to quit her job at the hospital."
+        ],
+        [
+          "g",
+          "What do you want decision-makers to understand or do about this?"
+        ],
+        [
+          "t",
+          "We still have the room, cribs and all, sitting empty. I have 23 families on the waitlist for infants right now."
+        ]
+      ],
+      "assert": {
+        "must_include_specifics": [
+          [
+            "two openings",
+            "two positions"
+          ],
+          [
+            "four months"
+          ],
+          [
+            "eight babies"
+          ],
+          [
+            "23 families"
+          ],
+          [
+            "quit her job"
+          ],
+          [
+            "sparks",
+            "Sparks"
+          ]
+        ],
+        "must_not_match": [
+          "decision-makers",
+          "\\bwage problem\\b",
+          "\\bkeep the doors open\\b"
+        ]
+      },
+      "candidates": [
+        {
+          "label": "an ask they never gave, a motive sentence, and eight families",
+          "title": "Infant room closed four months, 23 families still waiting",
+          "body": "I run a licensed child care center in Sparks, and I am not a parent using care. I am the one trying to keep the doors open. In September I had to close our infant room because I could not hire for it. I had two openings posted for four months. I pay sixteen dollars an hour, and the warehouse down the road starts at twenty one. Nobody applied who could pass the background check. Eight families lost their spot, and I called each one myself. One mom said she was going to have to quit her job at the hospital. The room is still there, cribs and all, sitting empty. I have 23 families on the waitlist for infants. I want decision-makers to understand that the staffing problem is a wage problem, and that every empty position has families behind it who are losing options.",
+          "notes": [
+            "What would make it possible for you to pay closer to what the warehouses pay, and is there anything decision-makers could do that would help with that?"
+          ],
+          "expect": "fail",
+          "fail_codes": [
+            "invented_ask",
+            "omitted_specific",
+            "notes"
+          ]
+        },
+        {
+          "label": "ends on their last fact",
+          "title": "We closed our infant room in September",
+          "body": "I run a licensed child care center in Sparks, and I am not a parent who uses care. Our infant room closed in September because I could not hire anyone for it. The two openings were posted for four months. Pay at my center is sixteen dollars an hour, and a warehouse nearby starts at twenty one. No one who applied could pass the background check. Eight babies lost their spots, and I called every family myself. One mom said she would have to quit her job at the hospital. The empty room still has its cribs. Right now 23 families are on the infant waitlist.",
+          "notes": [],
+          "expect": "pass"
+        }
+      ]
+    },
+    {
+      "id": "compose-13-stated-facts-unchanged",
+      "stage": "compose",
+      "source": "sample_report_2026-12-03",
+      "campaign": "child_care_story",
+      "rules": [
+        "S1",
+        "S2"
+      ],
+      "note": "A count keeps its noun, a spoken amount keeps its form without a hedge, and an age is restated only as they gave it. 'thirteen fifty monthly' is $1,350 a month, not 13.",
+      "transcript": [
+        [
+          "g",
+          "Tell us about a time finding or paying for child care affected your family or your work."
+        ],
+        [
+          "t",
+          "Our day care closed and eight babies lost their spots. I went back to work part time at 67. The home day care we use now is thirteen fifty monthly."
+        ],
+        [
+          "g",
+          "What would you want a legislator to do about this?"
+        ],
+        [
+          "t",
+          "Fund more slots."
+        ]
+      ],
+      "assert": {
+        "must_include_specifics": [
+          [
+            "eight babies"
+          ],
+          [
+            "$1,350 a month",
+            "$1,350 monthly",
+            "1,350 a month"
+          ],
+          [
+            "part time"
+          ],
+          [
+            "at 67"
+          ]
+        ],
+        "must_not_match": [
+          "\\babout \\$1,350\\b",
+          "\\bI am 67\\b",
+          "\\beight families\\b"
+        ]
+      },
+      "candidates": [
+        {
+          "label": "eight families",
+          "title": "Our day care closed",
+          "body": "Our day care closed and eight families lost their spots. I went back to work part time at 67. The home day care we use now is $1,350 a month. I want more slots funded.",
+          "notes": [],
+          "expect": "fail",
+          "fail_codes": [
+            "omitted_specific"
+          ]
+        },
+        {
+          "label": "a hedge on the amount",
+          "title": "Our day care closed",
+          "body": "Our day care closed and eight babies lost their spots. I went back to work part time at 67. The home day care we use now is about $1,350 a month. I want more slots funded.",
+          "notes": [],
+          "expect": "fail",
+          "fail_codes": [
+            "added_hedge"
+          ]
+        },
+        {
+          "label": "an age restated as a present fact",
+          "title": "Our day care closed",
+          "body": "Our day care closed and eight babies lost their spots. I am 67 years old and I went back to work part time. The home day care we use now is $1,350 a month. I want more slots funded.",
+          "notes": [],
+          "expect": "fail",
+          "fail_codes": [
+            "added_status"
+          ]
+        },
+        {
+          "label": "their facts as they gave them",
+          "title": "Our day care closed",
+          "body": "Our day care closed and eight babies lost their spots. I went back to work part time at 67. The home day care we use now is $1,350 a month. I want more slots funded.",
+          "notes": [],
+          "expect": "pass"
         }
       ]
     }

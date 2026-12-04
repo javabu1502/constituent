@@ -48,18 +48,19 @@ describe('POST /api/stories/compose', () => {
   });
 
   it('returns a clean draft with the model notes only', async () => {
-    const clean = `${words(80, 'budget')} I pay 1200 and I want help with the cost. The Children's Cabinet listened.`;
-    mockCallClaude.mockResolvedValue(draftOf(clean, ['I left out the line about the bus.']));
+    const clean = 'I run a small child care program in Reno. Rent went up and I pay 1200 now. I want help with the cost.';
+    mockCallClaude.mockResolvedValue(draftOf(clean, ['I left out the line about the bus.', 'About how many children are in your program?']));
     const { POST } = await import('../stories/compose/route');
     const res = await POST(req({ campaignSlug: 'cc', messages: [{ role: 'user', content: teller }] }));
     expect(res.status).toBe(200);
     const data = await res.json();
     expect(mockCallClaude).toHaveBeenCalledTimes(1);
-    expect(data.notes).toEqual(['I left out the line about the bus.']);
+    // A note that talks about the writer is dropped; a single question about a missing specific stays.
+    expect(data.notes).toEqual(['About how many children are in your program?']);
   });
 
   it('retries once with the problems, then ships the draft with a note per surviving problem', async () => {
-    const bad = `${words(160, 'care')}. My daughter Maria pays 1500 every day in Carson City.`;
+    const bad = `${words(160, 'care')}. I pay 1200 and my daughter Maria pays 1500 every day in Carson City.`;
     mockCallClaude.mockResolvedValue(draftOf(bad));
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const { POST } = await import('../stories/compose/route');
@@ -74,6 +75,49 @@ describe('POST /api/stories/compose', () => {
     expect(data.notes.join(' ')).toMatch(/Check these names or places; you did not mention them: Maria, Carson, City/);
     expect(warn).toHaveBeenCalled();
     warn.mockRestore();
+  });
+
+  it('does not retry a short faithful draft for being short, and tells the model there is no minimum', async () => {
+    mockCallClaude.mockResolvedValue(draftOf('I run a small child care program in Reno. I pay 1200 now. I want help with the cost.'));
+    const { POST } = await import('../stories/compose/route');
+    const res = await POST(req({ campaignSlug: 'cc', messages: [{ role: 'user', content: teller }] }));
+    expect(res.status).toBe(200);
+    expect(mockCallClaude).toHaveBeenCalledTimes(1);
+    const sys = systemText(mockCallClaude.mock.calls[0][0]);
+    expect(sys).toMatch(/300 words at most, with no minimum/);
+    expect(sys).toMatch(/Do not compress/);
+    expect(sys).not.toMatch(/too short|1\.5/);
+  });
+
+  it('names a sentence that adds something once, then drops it and keeps the stated number', async () => {
+    const withExtra = 'I run a small child care program in Reno. I pay 1200 now. That is a real weight on a fixed income and a burden for my family. I want help with the cost.';
+    mockCallClaude.mockResolvedValue(draftOf(withExtra));
+    const { POST } = await import('../stories/compose/route');
+    const res = await POST(req({ campaignSlug: 'cc', messages: [{ role: 'user', content: teller }] }));
+    const data = await res.json();
+    expect(mockCallClaude).toHaveBeenCalledTimes(2);
+    expect(systemText(mockCallClaude.mock.calls[1][0])).toContain('That is a real weight on a fixed income');
+    expect(data.body).not.toMatch(/real weight/);
+    expect(data.body).toContain('I pay 1200 now.');
+    expect(data.body).toContain('I want help with the cost.');
+  });
+
+  it('writes no ask sentence when the teller gave none, and ends on their last fact', async () => {
+    const messages = [
+      { role: 'assistant', content: 'Tell us about child care.' },
+      { role: 'user', content: `I run a small child care program in Reno. ${words(30, 'care')} Rent went up and I pay 1200 now.` },
+      { role: 'assistant', content: 'What do you want decision-makers to understand or do about this?' },
+      { role: 'user', content: 'We still have the room sitting empty with the cribs in it.' },
+    ];
+    mockCallClaude.mockResolvedValue(draftOf('I run a small child care program in Reno. I pay 1200 now. The room is still empty with the cribs in it. I want decision-makers to understand that the problem is a wage problem.'));
+    const { POST } = await import('../stories/compose/route');
+    const res = await POST(req({ campaignSlug: 'cc', messages }));
+    const data = await res.json();
+    expect(systemText(mockCallClaude.mock.calls[0][0])).toMatch(/They gave no ask/);
+    expect(mockCallClaude).toHaveBeenCalledTimes(2);
+    expect(systemText(mockCallClaude.mock.calls[1][0])).toMatch(/gave no ask/);
+    expect(data.body).not.toMatch(/decision-makers/);
+    expect(data.body.trim().endsWith('with the cribs in it.')).toBe(true);
   });
 
   it('writes the notes and the refusal in Spanish for a Spanish campaign', async () => {

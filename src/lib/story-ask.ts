@@ -1,0 +1,112 @@
+/**
+ * Did the storyteller give an ask? Decided in code from their words, never by
+ * a model call. An ask is a request, or a statement of what they want done or
+ * understood. "That is it", a description of the hardship and a decline are
+ * not. The compose step writes an ask sentence only when this says yes, and
+ * the guide asks once more (never twice more) when it says no.
+ */
+import { classifyAnswer, ASK_QUESTION_RE } from './copy/storyteller';
+
+type Msgs = ReadonlyArray<{ role: string; content: string }>;
+
+const SENT = /(?<=[.!?])\s+|\n+/;
+
+// Request or want/need/should/understand markers (English and Spanish).
+const REQUEST_RE = new RegExp(
+  [
+    String.raw`\b(want|wants|wanted|need|needs|wish|hope|would like)\b`,
+    String.raw`\b(should|must|ought|have to|has to|needs? to)\b`,
+    String.raw`\b(understand|realize|realise|recogni[sz]e|listen|remember|care about|pay attention|do something)\b`,
+    String.raw`\b(please|help|fund|funds|funding|pass|stop|cap|lower|raise|increase|reduce|expand|ban|require|allow|let|change|fix|provide|support|invest|subsidi[sz]e|protect|make it|give us|give them|give me)\b`,
+    String.raw`\b(quiero|queremos|necesito|necesitamos|necesitan|deber[ií]an|deben|debe|que entiendan|que ayuden|que financien|que apoyen|que paren|que bajen|que cambien|ayuden|ayuda|financien|apoyen|por favor|espero|ojal[aá])\b`,
+  ].join('|'),
+  'i',
+);
+
+// Sentences that read as a request when they stand alone: "Help for grandparents like me."
+const IMPERATIVE_START = /^\W*(help|fund|stop|cap|lower|pass|make|give|provide|require|ban|expand|increase|reduce|protect|support|ayuden|financien|apoyen|bajen|cambien)\b/i;
+
+// Said without being asked: who the want is aimed at.
+const AIMED_RE = /\b(legislat\w+|lawmakers?|decision-?makers?|officials?|government|congress|senators?|representatives?|politicians?|policy ?makers?|state|city|county|everyone|people|someone|somebody|they|legisladores?|gobierno|funcionarios|tomadores)\b/i;
+
+// A sentence that says they will not or cannot say what they want.
+const NOT_AN_ASK = /\b(can'?t|cannot|can not|couldn'?t|don'?t know|do not know|not sure|unsure|no idea|can only tell)\b/i;
+
+// As the answer to "what do you want done", a bare noun phrase is a request: "More slots so nobody waits."
+const FRAGMENT_START = /^\W*(more|fewer|better|higher|free|cheaper|affordable|universal|paid|tax|subsid\w+|a (law|cap|limit|fund)|some (kind|sort) of)\b/i;
+
+/** True when a sentence, given as the answer to the ask question, reads as a request or a statement of what they want. */
+export function isAskSentence(sentence: string): boolean {
+  const s = sentence.trim();
+  if (!s) return false;
+  // "I can't say what I want them to understand. I can only tell you how things stand" is not an ask.
+  if (NOT_AN_ASK.test(s)) return false;
+  return REQUEST_RE.test(s) || IMPERATIVE_START.test(s) || FRAGMENT_START.test(s);
+}
+
+/** True when the reply to the ask question is itself an ask. */
+export function isAskReply(reply: string): boolean {
+  if (classifyAnswer(reply) === 'decline' || classifyAnswer(reply) === 'write_it') {
+    // "just write it. more slots so nobody waits" can still carry an ask.
+    const rest = reply.split(SENT).filter((s) => classifyAnswer(s) !== 'write_it' && classifyAnswer(s) !== 'decline');
+    return rest.some(isAskSentence);
+  }
+  return reply.split(SENT).some(isAskSentence);
+}
+
+/** An ask said outside the answer to the ask question: a want or a "should"
+ *  aimed at someone, or a bare request ("Help for grandparents like me."). */
+export function volunteeredAsk(text: string): boolean {
+  return text.split(SENT).some((s) => {
+    const t = s.trim();
+    if (!t || NOT_AN_ASK.test(t)) return false;
+    if (IMPERATIVE_START.test(t) && !/^\W*(make|give)\b/i.test(t)) return true;
+    if (/\bI (want|would like|need|wish|hope)\b[^.!?]{0,60}\b(legislat\w+|lawmakers?|decision-?makers?|officials?|government|congress|them to|people to|everyone to|someone to|understand|fund|help|change)\b/i.test(t)) return true;
+    if (/\bwhat I (want|need)\b/i.test(t)) return true;
+    if (AIMED_RE.test(t) && /\b(should|must|ought|need to|needs to|have to|has to)\b/i.test(t)) return true;
+    if (/\b(quiero que|necesito que|necesitamos que|deber[ií]an|que (?:ayuden|financien|apoyen|entiendan))\b/i.test(t)) return true;
+    return false;
+  });
+}
+
+/** Guide questions that ask what they want done, with the teller's reply. */
+function askExchanges(messages: Msgs): { reply: string | null }[] {
+  const out: { reply: string | null }[] = [];
+  for (let i = 1; i < messages.length; i++) {
+    const m = messages[i];
+    if (m.role !== 'assistant' || !/[?？]/.test(m.content) || !ASK_QUESTION_RE.test(m.content)) continue;
+    const reply = messages.slice(i + 1).find((x) => x.role === 'user');
+    out.push({ reply: reply ? reply.content : null });
+  }
+  return out;
+}
+
+/** How many times the guide has asked the ask question. */
+export function askQuestionCount(messages: Msgs): number {
+  return askExchanges(messages).length;
+}
+
+/** The storyteller gave an ask: a reply to the ask question that is a request
+ *  or a statement of what they want understood, or one volunteered anywhere. */
+export function tellerGaveAsk(messages: Msgs): boolean {
+  const theirs = messages.filter((m) => m.role === 'user');
+  if (askExchanges(messages).some((e) => e.reply !== null && isAskReply(e.reply))) return true;
+  return theirs.some((m) => classifyAnswer(m.content) !== 'decline' && volunteeredAsk(m.content));
+}
+
+/** The text of their ask, for the compose note: the reply that holds it. */
+export function tellerAskText(messages: Msgs): string {
+  const ex = askExchanges(messages).find((e) => e.reply !== null && isAskReply(e.reply));
+  if (ex?.reply) return ex.reply.trim();
+  const v = messages.filter((m) => m.role === 'user').find((m) => volunteeredAsk(m.content));
+  return v ? v.content.trim() : '';
+}
+
+/** The ask question was asked and answered with something that is not an ask
+ *  (and no ask was volunteered anywhere). The guide may ask once more. */
+export function askReplyWasNotAsk(messages: Msgs): boolean {
+  const ex = askExchanges(messages);
+  if (!ex.length || tellerGaveAsk(messages)) return false;
+  const last = ex[ex.length - 1];
+  return last.reply !== null && classifyAnswer(last.reply) !== 'decline';
+}
