@@ -8,7 +8,8 @@ import { callClaude, deDash, deDashBody, hasDash, extractJSON } from '@/lib/clau
 import { sanitizeAiJurisdiction, getJurisdiction, jurisdictionSource } from '@/lib/issue-jurisdiction';
 import { validateCampaignAsk } from '@/lib/envelope';
 import { detectLanguage, translateToEnglish, translateToSpanish, type SupportedLanguage } from '@/lib/language';
-import { cleanBillTitle, answerTurns, letterProblems, pointBlockRun, stripLetterProblemsDetailed, stripCadenceDetailed, cadenceSentences, collapsedByChecks, restoreLostPoints, cosponsorToSupport, missingSupporterFigures, standingFromPhrase, standingOpening, openingHasStanding, statedDoubt, subjectUnsupported, cutBackKeepsPoint, dedupeStanding, type LetterContext } from '@/lib/letter-fidelity';
+import { cleanBillTitle, answerTurns, letterProblems, pointBlockRun, stripLetterProblemsDetailed, stripCadenceDetailed, cadenceSentences, collapsedByChecks, restoreLostPoints,
+  restorePersonSentences, cosponsorToSupport, missingSupporterFigures, standingFromPhrase, standingOpening, openingHasStanding, statedDoubt, subjectUnsupported, cutBackKeepsPoint, dedupeStanding, type LetterContext } from '@/lib/letter-fidelity';
 import { weavePlan, weavePlanText, reorderBlock } from '@/lib/letter-weave';
 import { detectStance } from '@/lib/guide-engine';
 import { hasFixedPosition, resolveCampaignStance } from '@/lib/campaign-stance';
@@ -27,7 +28,7 @@ import {
   detectUnsupportedIdentityClaims,
   detectUnsourcedStats,
   stripUnsourcedStats,
-  scrubUnsupportedIdentityClaims,
+  carriesPersonFact,
   dropSentences,
   sharesVerbatimRun,
 } from '@/lib/message-quality';
@@ -286,7 +287,7 @@ export async function draftCoreMessage(data: CoreInput, campaignIn: CoreCampaign
 - Write flat declarative sentences. Do not use these shapes: three parallel items in a row, "not X but Y", "this is not X, it is Y", "X is not Y. It is Z.", fragments for emphasis ("Not a month. Not a week."), "this is not abstract", a closing line that turns the meaning around, a stock opener ("X has real consequences for real people"), or any dash. If you want a dash, end the sentence and start a new one.
 - WORK THE POINTS IN. When the constituent shared their own words, attach each organization point to the nearest related thing they said, in the same sentence or the next ("Like him, about 60 percent of the people in county jails have not been convicted"). Points that connect to nothing they said go together in one short paragraph just before the ask. Never put three or more point sentences in a row, never a list, and never the whole set of points after their story as a block.
 - AN ORGANIZATION'S POINT IS THE ORGANIZATION'S. Never write it as the constituent's own experience ("I have seen...", "In my work...", "units like ours") unless they said it themselves. Say it as a plain fact about people in general, or tie it to what they did say.
-- WHEN A POINT ANSWERS AN OPPOSING ARGUMENT, give the organization's answer in the organization's words and stop. Do not say the objection is wrong, does not hold or is settled, and do not add a wider claim than the answer makes. Never state an opposing argument without the organization's answer in the same sentence or the next. The organization's answer is the last thing in its sentence: the sentence ends there with a full stop, and the next sentence is about something else. Worked example. Point: "Opponents say the change would cost too much. The organization says it is paid for out of existing fees." Right: "Opponents say the change would cost too much, but the organization says it is paid for out of existing fees." Wrong: that same sentence with "so" or "which means" and a conclusion added after it ("so no one pays more", "so every seller is on equal footing", "so families would see no benefit"): the conclusion is a verdict the organization did not give.
+- WHEN A POINT ANSWERS AN OPPOSING ARGUMENT, give the organization's answer in the organization's words and stop. Do not say the objection is wrong, does not hold or is settled, and do not add a wider claim than the answer makes. Never state an opposing argument without the organization's answer in the same sentence or the next. The organization's answer is the last thing in its sentence: the sentence ends there with a full stop, and the next sentence is about something else. Worked example. Point: "Opponents say the change would cost too much. The organization says it is paid for out of existing fees." Right: "Opponents say the change would cost too much, but the organization says it is paid for out of existing fees." Wrong: that same sentence with "so" or "which means" and a conclusion added after it ("so no one pays more", "so every seller is on equal footing", "so families would see no benefit"): the conclusion is a verdict the organization did not give. Two more ways to go past the answer: joining the objection to the answer with \"so\" (\"Landlord groups say 14 days is not enough time, so SB 155 gives a landlord 21 days\" makes the objection the reason), and restating the answer after it (\"Nevada puts no state money into the program, so there is no state funding to fall back on\"). Join them with \"but the organization says\" or \"and\", and put nothing after the answer.
 - NO CAUSES NOBODY STATED. Connecting and explaining sentences are welcome; a cause or a general fact about the world that neither the constituent nor the organization stated is not. Do not write "that is why", "exists because", "which means" or "because" to join two things unless the cause is in their words, the points or the campaign description. Bad: "that shortfall is why units like ours close", "Part-time rentals like mine add income for homeowners", "they are waiting for trial because they cannot come up with money", "and the harm to their lives keeps going long after they get out", "so the money does not have to come from somewhere else".
 - WHEN THE ASK IS TO COSPONSOR, the position sentence says the constituent supports the bill by its number ("I support H.R. 3390."). Never write that Congress, the Senate or the House should cosponsor: the same body goes to both chambers, and only members of the chamber the bill is in can cosponsor it.
 - Carry the organization's points in different sentence forms. Never write three sentences in a row that begin the same way, and never one parallel sentence per point.
@@ -296,6 +297,7 @@ ${talkingPointsRule}
 - If the constituent shared a personal story, it follows the position sentence and it is the part no other letter has. Tell it in their words and keep their meaning exactly. Quote their own phrases where they fit. Say what they said and stop: do not set a scene, do not describe a feeling they did not name, and do not add stakes they did not state. Do not add ages, incomes, jobs, family members, diagnoses, insurance status, dollar amounts, dates, distances, durations, events, outcomes, or what other people said or intended. WHAT THEY SAID WOULD OR COULD HAPPEN STAYS THAT WAY. When they answer what a bill or a change would do for them ("I could keep my dental plan", "we might be able to move"), the letter keeps it conditional and in their terms. Never turn a hope or a possibility into something that happened or is true now ("what I spend on rent is what used to let me keep my dental plan"), and never state a trade-off or a loss they did not state. Then connect their experience to the issue in one or two plain sentences. Connecting and explaining sentences are welcome: a letter should read as a complete short letter, not a list of fragments.
 ${campaign ? "- If the constituent shared no personal story, build the letter from the campaign's position, its talking points, and what the bill is about as the campaign states it. Speak about people in general, never about the constituent's own town, family, work, or experiences, and invent no story for them." : "- If the constituent shared no personal story, argue from their goal and general reasoning with real substance: why the issue matters, who is affected, what is at stake. Speak about people in general, never about the constituent's own town, family, work, or experiences. Do not describe local conditions or events as fact."}
 - Never change who people are: keep every person's gender, number, relationship, and age exactly as the constituent gave them (a daughter stays a daughter; one child stays one child). Never add frequency or duration words the constituent did not say ("every day", "always", "for years", "constantly").
+- Never make a comparison, a trend or a calculation that the constituent's words and the talking points do not make. Never say whether the constituent's own dates or amounts are inside or outside a deadline, a limit or the law, and never say anyone has or has not broken it. Worked example: the constituent waited seven weeks and a point says landlords have 30 days. Right: \"My landlord kept my deposit seven weeks ago and I am still waiting.\" then, as its own sentence, \"Nevada landlords now have 30 days to return a deposit.\" Wrong: any sentence that sets the two against each other (\"so my landlord is still inside that window\", \"so the law was not broken\", \"which is longer than the law allows\"). State the point as the organization gave it and the person's fact as they gave it, side by side, and stop. Do not say something is more or less than it was, "far less than now", "up", "down" or "double", and do not add, subtract or compare figures unless a point says so. Restate every figure exactly as given, with the same direction and the same period, and let the reader draw the conclusion.
 - Never invent a name for a bill. Refer to a bill by the number given and never copy its official title or any drafting number into the letter; use the title only to understand what the bill is about. Use a bill number only when the campaign or the constituent supplied it. Never bring in a bill from memory.
 - LIMITS ON ELABORATION. You may add connecting sentences that explain what the constituent said, what the organization's talking points say, and what the bill is about as its title, the campaign description or the talking points state it. You may not add invented specifics: no numbers, statistics, dollar amounts, dates, named people or places, quotes, studies, or events in the constituent's life; no personal details the constituent did not give; no claim about what the bill does beyond its title, the description and the talking points; no claim about the official's record or position.
 - Invent nothing about the constituent, and invent no statistics, studies, or figures. If the campaign talking points supply a number you may use it; otherwise argue from the constituent's experience and plain reasoning — never "studies show".
@@ -397,6 +399,7 @@ Draft the core message.`;
     let figuresRetried = false;
     let pasteRetried = false;
     let blockRetried = false;
+    let identityRetried = false;
 
     const suppliedBills = new Set(billNumbers(`${statSource} ${inOwn} ${inIssue} ${inGoal}`));
 
@@ -416,7 +419,7 @@ Draft the core message.`;
       const full = [String(o?.opening ?? ''), b, String(o?.ask ?? '')].join(' ');
       const act = [...full.matchAll(/\b((?:[A-Z][\w'-]*\s+){1,7}Act)\b/g)].map((m) => m[1]).some((n) => !statSource.toLowerCase().includes(n.toLowerCase()));
       const stray = billNumbers(full).some((n) => !suppliedBills.has(n));
-      const hard = detectUnsupportedIdentityClaims(full, userOwnWords).length + detectUnsourcedStats(b, statSource).length + (act ? 1 : 0) + (stray ? 1 : 0);
+      const hard = detectUnsupportedIdentityClaims(full, letterCtx.supporter).length + detectUnsourcedStats(b, statSource).length + (act ? 1 : 0) + (stray ? 1 : 0);
       candidates.push({ body: b, out: o, hard });
     };
     // Each attempt is a model call of roughly twenty seconds against a sixty
@@ -568,8 +571,10 @@ Draft the core message.`;
         body = '';
         continue;
       }
-      const fabricated = detectUnsupportedIdentityClaims(draftFull, userOwnWords);
+      const fabricated = identityRetried ? [] : detectUnsupportedIdentityClaims(draftFull, letterCtx.supporter);
       if (fabricated.length > 0) {
+        // One retry at most, and nothing is ever deleted for it: after this the model's sentence stays.
+        identityRetried = true;
         // Retry with the specific correction — this is the one failure the
         // system can never ship (a false "I'm a veteran" in someone's name).
         correction = `YOUR PREVIOUS DRAFT FALSELY CLAIMED the constituent has this identity/experience: ${fabricated.join('; ')}. They said no such thing. Remove that claim. Keep every fact the constituent actually wrote, and speak about the people affected rather than as one of them for anything they did not say.`;
@@ -589,7 +594,7 @@ Draft the core message.`;
         // Final attempt: strip the offending sentences rather than refuse —
         // losing a sentence beats losing the draft. If that guts the body,
         // fall through to the refusal path.
-        body = stripUnsourcedStats(body, statSource);
+        body = stripUnsourcedStats(body, statSource, letterCtx.supporter);
         if (detectUnsourcedStats(body, statSource).length > 0 || body.length < 40) {
           rejects.push(`attempt ${attempt}: ${correction.slice(0, 120)}`);
           body = '';
@@ -661,9 +666,11 @@ Draft the core message.`;
       shippedAfterFailure = true;
       // Repair what is genuinely wrong in it; keep the rest. A repair that would leave nothing is not made.
       const unnamedAct = (t: string) => [...t.matchAll(/\b((?:[A-Z][\w'-]*\s+){1,7}Act)\b/g)].some((m) => !statSource.toLowerCase().includes(m[1].toLowerCase()));
+      // No sentence of the person's goes: an identity claim stays (it was asked away once), and a sentence with any of their facts is kept
+      // even when it holds a stray bill number or an act name nobody gave.
       const repairedBody = dropSentences(
-        scrubUnsupportedIdentityClaims(stripUnsourcedStats(body, statSource), userOwnWords),
-        (x) => billNumbers(x).some((n) => !suppliedBills.has(n)) || unnamedAct(x),
+        stripUnsourcedStats(body, statSource, letterCtx.supporter),
+        (x) => (billNumbers(x).some((n) => !suppliedBills.has(n)) || unnamedAct(x)) && !carriesPersonFact(x, letterCtx.supporter, '', Infinity, false),
       );
       if (repairedBody.trim().length >= 40) body = repairedBody;
     }
@@ -719,6 +726,12 @@ Draft the core message.`;
       if (back.restored.length) console.info('[generate-core] restored the model\'s sentence for a point the checks removed:', JSON.stringify(back.restored));
       body = back.body;
     }
+    // No check may leave a letter with none of the person's story: when the model's first draft had it and the final body has none, it goes back.
+    {
+      const firstDraft = candidates[0]?.body ?? modelDraft;
+      const kept = restorePersonSentences(body, firstDraft, letterCtx.supporter, letterCtx);
+      if (kept.restored.length) { console.warn('[generate-core] the checks left none of the person\'s own sentences; restored the model\'s first draft sentences:', JSON.stringify(kept.restored)); body = kept.body; }
+    }
     const stillLost = missingSupporterFigures(`${String(out?.opening ?? '')} ${body}`, figureTurns);
     if (stillLost.length > 0) console.info('[generate-core] a figure the writer gave is not in the letter (left as is):', stillLost);
     // The guarantee behind "every point": whatever the model did, a point that
@@ -759,7 +772,7 @@ Draft the core message.`;
       if (dd.changed.length) { console.info('[generate-core] code changes: standing already in the opening, removed from the body:', JSON.stringify(dd.changed)); body = dd.body; }
     }
     const opening =
-      rawOpening.length >= 20 && rawOpening.length <= 400 && !/^dear\b/i.test(rawOpening) && detectUnsupportedIdentityClaims(rawOpening, userOwnWords).length === 0 && !/i am writing to you as your constituent because your vote/i.test(rawOpening) && detectUnsourcedStats(rawOpening, statSource).length === 0 && !openingRepeatsBody(rawOpening, body, campaign?.headline ?? '')
+      rawOpening.length >= 20 && rawOpening.length <= 400 && !/^dear\b/i.test(rawOpening) && detectUnsupportedIdentityClaims(rawOpening, letterCtx.supporter).length === 0 && !/i am writing to you as your constituent because your vote/i.test(rawOpening) && detectUnsourcedStats(rawOpening, statSource).length === 0 && !openingRepeatsBody(rawOpening, body, campaign?.headline ?? '')
         ? rawOpening
         : null;
     let openingFinal = opening;
