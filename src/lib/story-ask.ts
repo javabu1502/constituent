@@ -6,10 +6,11 @@
  * the guide asks once more (never twice more) when it says no.
  */
 import { classifyAnswer, ASK_QUESTION_RE } from './copy/storyteller';
+import { splitSentencesRaw } from './sentences';
 
 type Msgs = ReadonlyArray<{ role: string; content: string }>;
 
-const SENT = /(?<=[.!?])\s+|\n+/;
+const splitSent = (t: string): string[] => splitSentencesRaw(t, { loose: true, newlines: true });
 
 // Request or want/need/should/understand markers (English and Spanish).
 const REQUEST_RE = new RegExp(
@@ -49,16 +50,16 @@ export function isAskSentence(sentence: string): boolean {
 export function isAskReply(reply: string): boolean {
   if (classifyAnswer(reply) === 'decline' || classifyAnswer(reply) === 'write_it') {
     // "just write it. more slots so nobody waits" can still carry an ask.
-    const rest = reply.split(SENT).filter((s) => classifyAnswer(s) !== 'write_it' && classifyAnswer(s) !== 'decline');
+    const rest = splitSent(reply).filter((s) => classifyAnswer(s) !== 'write_it' && classifyAnswer(s) !== 'decline');
     return rest.some(isAskSentence);
   }
-  return reply.split(SENT).some(isAskSentence);
+  return splitSent(reply).some(isAskSentence);
 }
 
 /** An ask said outside the answer to the ask question: a want or a "should"
  *  aimed at someone, or a bare request ("Help for grandparents like me."). */
 export function volunteeredAsk(text: string): boolean {
-  return text.split(SENT).some((s) => {
+  return splitSent(text).some((s) => {
     const t = s.trim();
     if (!t || NOT_AN_ASK.test(t)) return false;
     if (IMPERATIVE_START.test(t) && !/^\W*(make|give)\b/i.test(t)) return true;

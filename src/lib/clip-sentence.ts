@@ -4,6 +4,8 @@
  * end inside the limit; when there is none, the result is null so the caller
  * shows nothing instead of a fragment.
  */
+
+import { endsInAbbreviation } from './sentences';
 export function clipAtSentence(text: string | null | undefined, max = 240): string | null {
   const t = (text ?? '').trim();
   if (!t) return null;
@@ -13,7 +15,11 @@ export function clipAtSentence(text: string | null | undefined, max = 240): stri
   const re = /[.!?]["')”’]?(?=\s|$)/g;
   let m: RegExpExecArray | null;
   while ((m = re.exec(window))) {
-    if (m.index + m[0].length <= max) end = m.index + m[0].length;
+    const at = m.index + m[0].length;
+    if (at > max) continue;
+    // "H.R. 3514", "S. 1972", "Dr. Oz", "U.S.": a period inside a name is not a sentence end.
+    if (m[0].startsWith('.') && (endsInAbbreviation(t.slice(0, m.index + 1)) || /^\s*\d/.test(t.slice(at, at + 3)))) continue;
+    end = at;
   }
   return end > 0 ? t.slice(0, end).trim() : null;
 }

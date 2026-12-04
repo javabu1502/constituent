@@ -1,5 +1,6 @@
 import { numbersIn as storyNumbersIn } from './story-numbers';
 import { splitSentences } from './talking-points';
+import { splitSentencesRaw } from './sentences';
 /**
  * Best-practice quality gate for constituent messages.
  *
@@ -96,7 +97,7 @@ export function detectAiCadence(text: string): string[] {
   const re = new RegExp(AI_CADENCE.source, 'gi');
   for (const m of (text || '').match(re) || []) out.push(m === '\u2014' || m === '\u2013' ? 'dash' : m.trim());
   // Three sentences in a row that open with the same two words: one parallel sentence per point.
-  const ss = (text || '').split(/(?<=[.!?])\s+/).map((x) => x.trim().toLowerCase().split(/\s+/).slice(0, 2).join(' ')).filter(Boolean);
+  const ss = splitSentencesRaw(text || '', { loose: true }).map((x) => x.toLowerCase().split(/\s+/).slice(0, 2).join(' ')).filter(Boolean);
   for (let i = 0; i + 2 < ss.length; i++) {
     if (ss[i].includes(' ') && ss[i] === ss[i + 1] && ss[i] === ss[i + 2]) { out.push(`three sentences in a row opening "${ss[i]}"`); break; }
   }
@@ -499,8 +500,7 @@ export function stripUnsourcedStats(text: string, allowedSource: string): string
  * a corrective retry ("remove this sentence"), which the model follows far
  * better than "rewrite without those figures". */
 export function sentencesWithUnsourcedStats(text: string, allowedSource: string): string[] {
-  return (text || '')
-    .split(/(?<=[.!?])\s+/)
+  return splitSentencesRaw(text || '', { loose: true })
     .filter((s) => detectUnsourcedStats(s, allowedSource).length > 0)
     .map((s) => s.trim());
 }
@@ -574,7 +574,7 @@ export function openingRepeatsBody(opening: string, body: string, topicText = ''
   // Same credentials restated in new words ("I am a renter in Reno" then
   // "I have rented the same apartment in Reno for six years"): the opening
   // and the body's first sentence share most of their content words.
-  const firstSentence = (body || '').trim().split(/(?<=[.!?])\s+/)[0] || '';
+  const firstSentence = splitSentencesRaw((body || '').trim(), { loose: true })[0] || '';
   // The campaign's own topic words ("paid family leave", "Nevada") are not a repeated introduction.
   const topic = new Set([...contentWords(topicText), 'constituent', 'writing', 'write']);
   const shared = contentWords(opening).filter((w) => !topic.has(w) && contentWords(firstSentence).includes(w));

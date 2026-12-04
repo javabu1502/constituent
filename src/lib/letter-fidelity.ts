@@ -12,6 +12,7 @@
 import { classifyAnswer } from './answer-kind';
 import { detectAiCadence, detectUnsourcedStats, dropSentences, licensedNumbers } from './message-quality';
 import { splitSentences, talkingPointCoverage } from './talking-points';
+import { splitSentencesRaw, mapSentences } from './sentences';
 
 const FILLER = new Set([
   'the', 'and', 'for', 'that', 'this', 'with', 'from', 'have', 'has', 'are', 'was', 'were', 'will', 'would', 'should', 'could',
@@ -115,7 +116,7 @@ const coverage = (side: string[], unit: Set<string>): number => (side.length ? s
 
 /** The units a causal claim may rest on: everything they said as one, and each sentence or point of the organization's material. */
 function supportUnits(ctx: LetterContext): Set<string>[] {
-  const units = [ctx.supporter, ...ctx.material.split(/(?<=[.!?])\s+|\n+/), ...(ctx.points ?? [])].filter((u) => u.trim());
+  const units = [ctx.supporter, ...splitSentencesRaw(ctx.material, { loose: true, newlines: true }), ...(ctx.points ?? [])].filter((u) => u.trim());
   return units.map((u) => new Set(stems4(u)));
 }
 
@@ -128,7 +129,7 @@ function supportUnits(ctx: LetterContext): Set<string>[] {
 function clauseSupported(clause: string, ctx: LetterContext): boolean {
   const st = stems4(clause);
   if (st.length === 0) return true;
-  const units = [...(ctx.points ?? []), ctx.material, ctx.supporter, ...ctx.material.split(/(?<=[.!?])\s+|\n+/)];
+  const units = [...(ctx.points ?? []), ctx.material, ctx.supporter, ...splitSentencesRaw(ctx.material, { loose: true, newlines: true })];
   if (units.some((u) => u.trim() && coverage(st, new Set(stems4(u))) >= 0.5)) return true;
   return coverage(st, new Set(stems4(`${ctx.supporter} ${ctx.material} ${(ctx.points ?? []).join(' ')}`))) >= 0.6;
 }
@@ -343,7 +344,7 @@ export function stripLetterProblems(body: string, ctx: LetterContext): string {
 export function stripCadence(body: string): string {
   let text = body;
   for (let round = 0; round < 3 && detectAiCadence(text).length > 0; round++) {
-    const paras = text.split(/\n\s*\n/).map((p) => p.split(/(?<=[.!?])\s+/).filter(Boolean));
+    const paras = text.split(/\n\s*\n/).map((p) => splitSentencesRaw(p, { loose: true }));
     const next = paras.map((ss) => {
       const kept: string[] = [];
       for (let i = 0; i < ss.length; i++) {
@@ -373,7 +374,7 @@ export function missingSupporterFigures(letter: string, supporterTurns: string[]
   const have = licensedNumbers(letter);
   const out: string[] = [];
   for (const turn of supporterTurns) {
-    for (const sentence of turn.split(/(?<=[.!?])\s+|\n+/).map((x) => x.trim()).filter(Boolean)) {
+    for (const sentence of splitSentencesRaw(turn, { loose: true, newlines: true })) {
       const figures = sentence.match(FIGURE) ?? [];
       if (figures.length === 0) continue;
       if (figures.every((f) => have.has(figureValue(f)))) continue;
@@ -431,7 +432,7 @@ const anchorOf = (phrase: string): string => {
 export function writerStandings(turns: string[]): WriterStanding[] {
   const out: WriterStanding[] = [];
   for (const turn of turns) {
-    for (const raw of turn.split(/(?<=[.!?])\s+|\n+/).map((x) => x.trim()).filter(Boolean)) {
+    for (const raw of splitSentencesRaw(turn, { loose: true, newlines: true })) {
       const sentence = /[.!?]$/.test(raw) ? raw : `${raw}.`;
       let found: { phrase: string; kind: 'role' | 'relation' } | null = null;
       const ret = RETIRED.exec(raw);
@@ -452,7 +453,7 @@ export function writerStandings(turns: string[]): WriterStanding[] {
 export function supporterStanding(turns: string[]): { sentence: string; anchor: string }[] {
   const out: { sentence: string; anchor: string }[] = [];
   for (const turn of turns) {
-    for (const sentence of turn.split(/(?<=[.!?])\s+|\n+/).map((x) => x.trim()).filter(Boolean)) {
+    for (const sentence of splitSentencesRaw(turn, { loose: true, newlines: true })) {
       const m = sentence.match(STANDING);
       const w = writerStandings([sentence])[0];
       if (m) out.push({ sentence: /[.!?]$/.test(sentence) ? sentence : `${sentence}.`, anchor: m[1].toLowerCase() });
@@ -501,7 +502,7 @@ const RECOLLECTION = /\b(?:january|february|march|april|may|june|july|august|sep
 const DOUBT_BILL_WORD = /\b(?:the )?(?:bill|measure|ordinance|proposal|law|ban|cap|plan|idea)\b/i;
 export function statedDoubt(turns: string[]): string | null {
   for (const t of turns) {
-    for (const sentence of t.split(/(?<=[.!?])\s+|\n+/).map((x) => x.trim()).filter(Boolean)) {
+    for (const sentence of splitSentencesRaw(t, { loose: true, newlines: true })) {
       for (const clause of sentence.split(/[,;]\s*|\s+(?:but|though|although)\s+/)) {
         if (!DOUBT.test(clause)) continue;
         // The doubt clause is about the measure, or the sentence that holds it names the measure; and it recalls no date, count or sequence.
@@ -577,4 +578,13 @@ export function standingFromPhrase(raw: unknown, said: string): WriterStanding |
   const sayNums = licensedNumbers(said);
   if ((phrase.match(/\d[\d,.]*/g) ?? []).some((n) => !sayNums.has(parseFloat(n.replace(/,/g, ''))))) return null;
   return { phrase: `${phrase.charAt(0).toUpperCase()}${phrase.slice(1)}`, kind: /^my\b/i.test(phrase) ? 'relation' : 'role', anchor: anchorOf(phrase), sentence: phrase };
+}
+
+/** "I want Congress to cosponsor H.R. 3390": members cosponsor, bodies do not, and this body goes to both chambers. Rewrites that one sentence; a bill number inside it is never cut. */
+export function cosponsorToSupport(body: string): string {
+  return mapSentences(
+    body,
+    (s) => s.replace(/\b(?:I|we)\s+(?:want|ask|urge|hope)\s+(?:Congress|the Senate|the House|lawmakers|the Legislature|you|them)\s+to\s+co-?sponsor\s+([\s\S]+?)\.$/i, (_m, what: string) => `I support ${what.trim()}.`),
+    { loose: true },
+  );
 }

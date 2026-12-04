@@ -14,6 +14,7 @@
 import { addedFrequencyWords } from './message-quality';
 import { numbersIn } from './story-numbers';
 import { topicStems, addedHedges, addedPresentAge, askSentences, changedCountedNouns, isChatTalk, splitSentences, titleProblems, unsupportedSentences, ASK_SENTENCE_RE } from './story-faithful';
+import { splitSentencesRaw } from './sentences';
 
 export type DraftProblemCode = 'numbers' | 'too_long' | 'dashes' | 'frequency' | 'gender' | 'names' | 'copied' | 'omitted_numbers' | 'cadence' | 'added_status' | 'unsupported' | 'invented_ask' | 'added_hedge' | 'changed_count' | 'title_fact' | 'chat_talk';
 
@@ -116,7 +117,7 @@ export function newProperNouns(draft: string, source: string, allow: string[] = 
   const ok = new Set([...DEFAULT_ALLOW, ...allow.flatMap((a) => tokens(a))]);
   const found: string[] = [];
   const seen = new Set<string>();
-  const sentences = (draft || '').split(/(?<=[.!?])\s+|\n+/);
+  const sentences = splitSentencesRaw(draft || '', { loose: true, newlines: true });
   for (const sentence of sentences) {
     for (const m of sentence.matchAll(WORD_RE)) {
       const word = m[0];
@@ -218,8 +219,8 @@ export function addedStatusPhrases(draft: string, tellerText: string): string[] 
  *  characters at most. */
 export function plainTitleFromTeller(tellerMsgs: string[]): string {
   const clauses = tellerMsgs
-    .flatMap((m) => m.split(/[.!?\n]+/))
-    .map((c) => c.trim().replace(/[,;:\s]+$/, ''))
+    .flatMap((m) => splitSentencesRaw(m, { loose: true, newlines: true }))
+    .map((c) => c.trim().replace(/[.!?,;:\s]+$/, ''))
     .filter((c) => c.split(/\s+/).length >= 3 && c.length <= 80);
   const pick = clauses.find((c) => !/^(i|i'm|i've|we|we're|we've|my|just|that)\b/i.test(c)) ?? clauses[0] ?? (tellerMsgs[0] ?? '').trim().slice(0, 80);
   return pick ? pick.charAt(0).toUpperCase() + pick.slice(1) : '';

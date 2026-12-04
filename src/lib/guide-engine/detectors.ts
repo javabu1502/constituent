@@ -5,6 +5,7 @@
 import { RELATIONS, WORD_END, specificCount, specificsIn } from './specifics';
 import { classifyAnswer } from './answer';
 import type { Detector } from './types';
+import { splitSentencesRaw } from '../sentences';
 
 const RELATION_RE = new RegExp(`\\b(my|our|mi|mis|nuestr[oa]s?)\\s+(${RELATIONS})${WORD_END}`, 'iu');
 /** "my father" style: the person names someone they are connected to. */
@@ -91,7 +92,7 @@ export function stanceIn(text: string, bareAnswersYesNo = false): StanceWord | n
     if (BARE_NO.test(t)) return 'oppose';
   }
   let found: StanceWord | null = null;
-  for (const s of t.split(/(?<=[.!?;])\s+/)) {
+  for (const s of splitSentencesRaw(t, { loose: true }).flatMap((x) => x.split(/(?<=;)\s+/))) {
     if (OPPOSE.test(s)) found = 'oppose';
     else if (SUPPORT.test(s)) found = 'support';
   }

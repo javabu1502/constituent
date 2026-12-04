@@ -21,6 +21,7 @@ import { deDash } from './claude';
 import { looksSpanish } from './interview-handoff';
 import { numbersIn } from './story-numbers';
 import { classifyAnswer, declinedQuestions } from './copy/storyteller';
+import { splitSentences } from './sentences';
 
 export type Msgs = ReadonlyArray<{ role: string; content: string }>;
 export type Lang = 'en' | 'es';
@@ -69,14 +70,9 @@ export function stems(t: string, dropGeneric = false): string[] {
 
 export const wordCount = (t: string) => t.split(/\s+/).filter(Boolean).length;
 
-/** Sentences, split after . ! ? when a capital, digit, quote or inverted mark follows. */
-export function sentences(t: string): string[] {
-  return t
-    .split(/\n+/)
-    .flatMap((line) => line.replace(/\s+/g, ' ').trim().split(/(?<=[.!?？])\s+(?=[¿¡"“'A-ZÁÉÍÓÚÑ0-9])/u))
-    .map((x) => x.trim())
-    .filter(Boolean);
-}
+/** Sentences, split after . ! ? when a capital, digit, quote or inverted mark follows. Never cuts a bill number or abbreviation (see sentences.ts). */
+
+export const sentences = splitSentences;
 
 const ONE_MORE_RE = /^\s*(one more question|una pregunta m[aá]s)[.:]\s*/i;
 export const stripOneMore = (t: string) => t.replace(ONE_MORE_RE, '').trim();

@@ -10,6 +10,7 @@
 import { formatBillRef, congressGovBillUrl } from '@/lib/congress-api';
 import { isBallotMeasure, outcomeStatement } from '@/lib/closed-notice';
 import { topicFor } from '@/lib/policy-topics';
+import { splitSentencesRaw } from './sentences';
 
 export const SITE_URL = 'https://www.mydemocracy.app';
 export const SITE_NAME = 'My Democracy';
@@ -119,7 +120,7 @@ export function buildIssueTitle(row: Pick<WeighInSeoRow, 'headline'> & Partial<W
 export function trimToSentences(text: string, max = DESCRIPTION_TARGET): string {
   const clean = text.replace(/\s+/g, ' ').trim();
   if (clean.length <= max) return clean;
-  const sentences = clean.split(/(?<=[.!?]["')\]]?)\s+/);
+  const sentences = splitSentencesRaw(clean, { loose: true });
   let out = '';
   for (const s of sentences) {
     const next = out ? `${out} ${s.trim()}` : s.trim();

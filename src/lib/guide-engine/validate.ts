@@ -7,6 +7,7 @@ import { specificsIn } from './specifics';
 import { classifyQuestion } from './classify';
 import { contentStems, sentences, stem, wordCount } from './text';
 import type { Failure, GuideCtx, GuideDef, Lang, QuestionPlan, State } from './types';
+import { splitSentencesRaw } from '../sentences';
 
 // ------------------------------------------------------------------ cleaning (Q9)
 
@@ -16,8 +17,11 @@ const FILLER =
 /** Drops a leading filler sentence when a question follows it; else returns null. */
 export function stripFiller(text: string): string | null {
   if (!FILLER.test(text)) return text;
-  const m = text.match(/^[^.!?]*[.!]\s+([\s\S]*\?)\s*$/);
-  return m && !FILLER.test(m[1]) ? m[1].trim() : null;
+  // The filler is the first sentence ("I hear you on H.R. 3514."); the question is what follows it.
+  const first = splitSentencesRaw(text, { loose: true })[0] ?? '';
+  if (!/[.!]$/.test(first)) return null;
+  const rest = text.slice(text.indexOf(first) + first.length).trim();
+  return rest && /\?\s*$/.test(rest) && !FILLER.test(rest) ? rest : null;
 }
 
 /**
