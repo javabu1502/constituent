@@ -74,7 +74,7 @@ Owner correction, 2026-12-03: connective and explanatory sentences are wanted. "
 | L5 | No invented specifics: numbers, statistics, dates, named people or places, quotes, events or personal details the supporter did not give (first-person sentences are checked against their words: relation, job, age, health, event verbs), bill claims beyond the material (a sentence whose subject is the bill needs 50% of its content stems in title, summary, description or points), claims about the official ("you voted", "your record"). | R | drop the sentence |
 | L6 | The bill is named by short number or topic phrase. Never the official title, never "BDR". | C on the prompt input, R | replace with the number |
 | L7 | Plain voice: no dashes, no cadence shapes, no list of three, no stock opener, no all caps. | R | drop or rewrite the sentence in code |
-| L8 | Length: 110 to 160 words with no personal content, 150 to 220 with it, 260 when points need room. Body never under 50 words. | R | ship best draft |
+| L8 | Length: a letter is as long as the person's content plus the points need. No minimum beyond a stub (under 25 words); ceilings stay at 160 words with no personal content, 220 with it, 260 when points need room. | R | ship best draft |
 | L9 | Order: opening (constituent, topic in three words), position sentence, their own content, points, ask. No official named. | R | null fields fall to seeded pools |
 | L10 | Only answers are their words. Declines and "just write it" are removed before drafting. With no answer left the letter says nothing about their life. | C | n/a |
 | L11 | The side argued matches their stance. | R | 502 |

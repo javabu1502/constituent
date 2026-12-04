@@ -192,7 +192,7 @@ async function runConv(conv: Conv, outDir: string) {
   let questions = 0;
   let reason = 'max turns';
   // LETTER_ONLY=1: replay a saved transcript and draft the letter once more (to see whether a letter result repeats).
-  const replay = process.env.LETTER_ONLY ? JSON.parse(fs.readFileSync(path.join(outDir, `${conv.id}.json`), 'utf8')) : null;
+  const replay = process.env.LETTER_ONLY ? JSON.parse(fs.readFileSync(path.join(process.env.REPLAY_FROM ?? outDir, `${conv.id}.json`), 'utf8')) : null;
   if (replay) {
     for (const t of replay.log as TurnLog[]) { msgs.push({ role: 'user', content: t.user }); msgs.push({ role: 'assistant', content: t.line }); log.push(t); if (!t.piece.startsWith('say:') && t.piece !== 'handoff') questions++; }
     reason = `${replay.reason} (transcript replayed; letter drafted again)`;
@@ -283,7 +283,7 @@ async function runConv(conv: Conv, outDir: string) {
   }
   const stance = detectStance(msgs);
   const result = { conv: { n: conv.n, id: conv.id, title: conv.title, topic: conv.topic, level: conv.level, orgPosition: conv.orgPosition, coverage: conv.coverage, effectiveCoverage: effectiveCoverage(campaignForDraft), ask: conv.ask, campaign: c, person: conv.person, manner: conv.manner }, greeting, log, sources, rejections, stance, questions, reason, guideCalls, letterCalls, letter: { status, ...letter }, points, codeCoverage: cov, pasted, draftCalls, warnings, envelopes, surface: conv.surface ?? 'page', resolvedStance: resolved };
-  const outId = process.env.LETTER_ONLY ? `${conv.id}-letter-again` : conv.id;
+  const outId = process.env.LETTER_ONLY && !process.env.REPLAY_FROM ? `${conv.id}-letter-again` : conv.id;
   fs.writeFileSync(path.join(outDir, `${outId}.json`), JSON.stringify(result, null, 2));
 
   const mainDrafts = draftCalls.filter((d) => d.model !== CHEAP);

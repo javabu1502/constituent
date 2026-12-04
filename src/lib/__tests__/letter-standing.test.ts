@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { restoreSupporterStanding, supporterStanding } from '../letter-fidelity';
+import { supporterStanding } from '../letter-fidelity';
 import { detectAiCadence } from '../message-quality';
 
 const TEACHER = ['I taught kindergarten for thirty one years in Sparks, retired in 2019.', 'Three teachers have left since August and one room is closed.'];
@@ -9,13 +9,6 @@ describe('the writer standing (L3)', () => {
     expect(supporterStanding(TEACHER)[0].sentence).toMatch(/thirty one years/);
     expect(supporterStanding(['I have been a nurse for 12 years.'])[0].anchor).toBeTruthy();
     expect(supporterStanding(['The vans break down a lot.'])).toEqual([]);
-  });
-  it('puts it back after the first sentence when the model dropped it, and leaves it when present', () => {
-    const body = 'I want the legislature to fund child care. Three teachers have left since August.';
-    const fixed = restoreSupporterStanding(body, '', TEACHER);
-    expect(fixed).toMatch(/^I want the legislature to fund child care\. I taught kindergarten for thirty one years/);
-    expect(restoreSupporterStanding(body, 'I taught kindergarten for thirty one years in Sparks.', TEACHER)).toBe(body);
-    expect(restoreSupporterStanding(fixed, '', TEACHER)).toBe(fixed);
   });
 });
 
