@@ -210,7 +210,9 @@ describe('cleanQuestion and validateQuestion', () => {
     expect(check('What have you seen about Department of Corrections vehicles?', 'detail', 'self', m)).toBeNull();
     expect(check('What have you seen about the department?', 'detail', 'self', [G, u('my father drives the vans'), a(Q.connection), u('the department is big')])).toBeNull();
     expect(check('What have you seen about the weather?', 'detail', 'self', m)?.code).toBe('builds_on');
-    expect(check('What have you seen about the vans?', 'detail', 'self', [G, u('my father drives the vans'), a(Q.connection), u('and the buses too')])?.code).toBe('builds_on');
+    // A noun from any of their last three answers is theirs to build on (S6): "vans" two answers back.
+    expect(check('What have you seen about the vans?', 'detail', 'self', [G, u('my father drives the vans'), a(Q.connection), u('and the buses too')])).toBeNull();
+    expect(check('What have you seen about the vans?', 'detail', 'self', [G, u('my father drives the vans'), a(Q.connection), u('and the buses too'), a(Q.detail), u('it is old'), a(Q.detail2), u('it runs daily'), a(Q.change), u('it is loud')])?.code).toBe('builds_on');
   });
   it('after a hardship, no cost or how-often question', () => {
     const m = [G, u('my father was hurt in a crash with the vans')];

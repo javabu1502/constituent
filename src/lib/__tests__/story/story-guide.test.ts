@@ -49,15 +49,21 @@ describe('ceilings', () => {
 });
 
 describe('the closing', () => {
-  it('closes once the ask is given and a concrete specific exists, without a judge and without a model call', async () => {
-    const msgs = [A('Hi.'), U(`I am a mom of two and child care is too much for us. ${words(14)}`), A('What is a time when child care costs came up for you?'), U('We pay about 10k a year and I cut my hours'), A('What do you want decision-makers to understand or do about child care costs?'), U('I want to work but it does not make financial sense. Fund more slots.')];
+  it('closes once the ask is given, the interview is deep enough and a concrete specific exists, without a judge and without a model call', async () => {
+    const msgs = [A('Hi.'), U(`I am a mom of two and child care is too much for us. ${words(14)}`), A('When did child care costs become too much for you?'), U('Since March, we pay about 10k a year and I cut my hours'), A('What did you do about your hours?'), U('I asked my boss for a day off each week and he said no'), A('What do you want decision-makers to understand or do about child care costs?'), U('I want to work but it does not make financial sense. Fund more slots.')];
     const t = await run(msgs);
     expect(t.kind).toBe('handoff');
     expect(t.reply).toBe(STORY_HANDOFF_EN);
     expect(t.calls).toBe(0);
   });
-  it('does not close without the ask, even with specifics', async () => {
-    const msgs = [A('Hi.'), U(`I am a mom of two. ${words(40)} We pay about 10k a year.`), A('What is happening with child care costs now?'), U('Still on a waitlist after 14 months')];
+  it('does not close on a volunteered ask before two questions about what happened were answered', async () => {
+    const msgs = [A('Hi.'), U(`I am a mom of two and child care is too much for us. ${words(14)}`), A('When did child care costs become too much for you?'), U('Since March, we pay about 10k a year. I want decision-makers to fund more slots.')];
+    const t = await run(msgs, ['What did you do about your hours?']);
+    expect(t.kind).toBe('question');
+    expect(t.plan).not.toMatchObject({ piece: 'ask' });
+  });
+  it('does not close without the ask, even with specifics: after two answered questions about what happened, the ask is next', async () => {
+    const msgs = [A('Hi.'), U(`I am a mom of two. ${words(40)} We pay about 10k a year.`), A('What did you do about your hours?'), U('I asked my boss for a day off each week'), A('Where do things stand with your boss today?'), U('It is the same after 14 months')];
     const t = await run(msgs, ['What do you want decision-makers to understand or do about child care costs?']);
     expect(t.kind).toBe('question');
     expect(t.plan).toMatchObject({ piece: 'ask' });
@@ -107,7 +113,7 @@ describe('questions', () => {
     expect(t.state.hardship).toBe(true);
   });
   it('after a non-answer to the ask, asks once more in different words, then not again', () => {
-    const base = [A('Hi.'), U(`I am a mom of two and we are still on a waitlist. ${words(10)} 14 months`), A('What do you want decision-makers to understand or do about child care costs?'), U('It is just costing us a lot')];
+    const base = [A('Hi.'), U(`I am a mom of two and we are still on a waitlist. ${words(10)} 14 months`), A('What did you do about the waitlist?'), U('We called six centers and put our name on every list for the fall'), A('Where do things stand with the waitlist today?'), U('Nothing has opened up and we keep paying 1400 a month for the sitter'), A('What do you want decision-makers to understand or do about child care costs?'), U('It is just costing us a lot')];
     const p = planTurn(storyGuideDef, ctx, base);
     expect(p).toMatchObject({ kind: 'question', piece: 'ask', target: 'again' });
     const again = generateQuestion(storyGuideDef, ctx, p as QuestionPlan, deriveState(storyGuideDef, ctx, base));
@@ -149,11 +155,11 @@ describe('order: the ask is the last piece', () => {
     expect(t.kind).toBe('question');
     expect(t.plan).toMatchObject({ kind: 'question', piece: 'detail' });
   });
-  it('the ask is "One more question." when nothing else is left to ask', async () => {
-    const msgs = [A('Hi.'), U(`I am a mom of two and day care closed on us in March, then I cut my hours. ${words(30)}`), A('What is happening with child care now?'), U('she is in a home day care now and it costs 1350 a month')];
+  it('the ask\'s first asking never carries "One more question." while a second asking is still possible', async () => {
+    const msgs = [A('Hi.'), U(`I am a mom of two and day care closed on us in March, then I cut my hours. ${words(30)}`), A('What did you do about your hours?'), U('I asked my boss for a day off each week and he said no, so I cut back'), A('Where do things stand with your boss today?'), U('she is in a home day care now and it costs 1350 a month')];
     const t = await turn(msgs, ['What do you want decision-makers to understand or do about child care?'], { enough: true, missing: null, about: null, why: 'x' });
-    expect(t.plan).toMatchObject({ piece: 'ask' });
-    expect(t.reply).toMatch(/^One more question\. What do you want/);
+    expect(t.plan).toMatchObject({ piece: 'ask', target: '' });
+    expect(t.reply).toMatch(/^What do you want/);
   });
 });
 
@@ -161,10 +167,10 @@ describe('a missing topic phrase never skips a piece', () => {
   const nullCtx = storyGuideCtx({ lang: 'en', subject: null });
   const plan = (piece: string, target = ''): QuestionPlan => ({ kind: 'question', piece, target, fixed: false });
   const st = (...u: string[]) => deriveState(storyGuideDef, nullCtx, [A('Hi.'), ...u.map(U)]);
-  it('role, moment, detail and now are built with no subject at all', () => {
-    const s = st('Day care closed on us.');
-    for (const [piece, target] of [['role', ''], ['moment', ''], ['detail', 'self'], ['detail', 'seen'], ['now', '']] as const) {
-      const q = generateQuestion(storyGuideDef, nullCtx, plan(piece, target), s);
+  it('role, moment, detail and now are built with no subject at all, from a noun of theirs', () => {
+    const s = st('The day care closed on us.');
+    for (const [piece, target, about] of [['role', '', null], ['moment', '', 'the day care'], ['detail', 'the day care', 'the day care'], ['now', '', 'the day care']] as const) {
+      const q = generateQuestion(storyGuideDef, nullCtx, { ...plan(piece, target), about }, s);
       expect(q, `${piece}/${target}`).toBeTruthy();
       expect(q).not.toMatch(/\{/);
     }

@@ -45,7 +45,7 @@ export function runDetector(d: Detector, text: string): boolean {
 }
 
 const HARDSHIP =
-  /\b(died|dead|death|shot|assault\w*|evicted|eviction|deported|deportation|overdose\w*|hungry|hunger|abuse\w*|cancer|suicid\w*|hurt|injured|homeless|raped|murdered|killed|violence|hambre|hambriento|murió|murieron|muri[óo]|deportad\w+|desalojad\w+|maltrato|c[aá]ncer|sobredosis)(?![\p{L}])/iu;
+  /\b(died|dead|death|shot|assault\w*|evicted|eviction|deported|deportation|overdose\w*|hungry|hunger|abuse\w*|cancer|suicid\w*|hurt|injured|homeless|raped|murdered|killed|violence|passed away|passed on|has passed|since (?:my|our) [a-z]+ passed|hambre|hambriento|murió|murieron|muri[óo]|deportad\w+|desalojad\w+|maltrato|c[aá]ncer|sobredosis)(?![\p{L}])/iu;
 /** The text discloses a hardship that must not be probed (Q11). */
 export const discloses = (t: string): boolean => HARDSHIP.test(t);
 

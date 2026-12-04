@@ -108,7 +108,8 @@ function statedFact(q: string, their: string): boolean {
       const re = new RegExp(`\\b(\\d+|one|two|three|four|five|six|seven|eight|nine|ten|dos|tres|cuatro|cinco)\\s+(?:\\w+\\s+)?(${noun === 'kids' ? 'kids?|children|child' : noun.replace(/s$/, '')}s?)\\b`, 'i');
       return re.test(their);
     }
-    case 'how_long': return sp.durations.length > 0;
+    // "How long ago was that?" after "Our day care closed last spring.": a stated date, season, month or year already answers it.
+    case 'how_long': return sp.durations.length > 0 || (/\bhow long ago\b|\bcu[aá]nto tiempo hace\b|\bhace cu[aá]nto\b/i.test(q) && sp.dates.length > 0);
     case 'how_much': return sp.money.length > 0;
     case 'who': return sp.relations.length > 0;
     case 'when': return sp.dates.length > 0;
@@ -250,6 +251,7 @@ export function presupposes(question: string, their: string, subject: string, ex
   const saidRoots = [...said];
   const stemmed = (question.match(/[\p{L}']+/gu) ?? []).map((w) => ({ raw: w, stem: stem(w.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')) }));
   const theirs = (st: string) => said.has(st) || saidRoots.some((o) => Math.min(o.length, st.length) >= 4 && st.startsWith(o.slice(0, Math.min(o.length, st.length) - 1)));
+  const lexStems = new Set(contentStems(extraLexicon));
   const claim = lang === 'es' ? CLAIM_ES : CLAIM_EN;
   const people = lang === 'es' ? PEOPLE_ES : PEOPLE_EN;
   const quoted: string[] = [];
@@ -260,6 +262,8 @@ export function presupposes(question: string, their: string, subject: string, ex
     const lower = w.raw.toLowerCase();
     if (claim.test(lower) || claim.test(st)) { quoted.push(phraseAround(question, lower.slice(0, 5))); reasons.add('states a condition or outcome'); continue; }
     if (people.test(lower)) {
+      // A group the guide's topic implies (families, parents, children in a child care story) is the guide's to name.
+      if (lexStems.has(st)) continue;
       // The same group under another name is theirs ("children" after "a child").
       const grp = PEOPLE_GROUPS.find((g) => g.test(lower));
       if (grp && saidRoots.some((o) => grp.test(o))) continue;
@@ -373,7 +377,7 @@ export function validateQuestion(text: string, v: ValidateInput): Failure | null
   // Q11
   if (SENSITIVE_PROBE.test(text)) return fail('sensitive', 'sensitive probe');
   // Q6
-  const shape = BANNED_SHAPES.find((b) => b.re.test(text) && !(b.name === 'what_happened' && state.counters.questions > 0));
+  const shape = [...BANNED_SHAPES, ...(def.bannedShapes ?? [])].find((b: { name: string; re?: RegExp; test?: (t: string, c: GuideCtx) => boolean }) => (b.re?.test(text) || b.test?.(text, ctx)) && !(b.name === 'what_happened' && state.counters.questions > 0));
   if (shape) return fail('banned_shape', shape.name);
   // A statement with a question mark ("You have contacted the building department already?") is not a question: it opens with an auxiliary or a preposition, or holds a question word ("If it closed, what would change?").
   if (lang === 'en' && !QUESTION_OPENER.test(text) && !/\b(what|how|who|whom|whose|when|where|which|why)\b/i.test(text)) return fail('not_a_question', 'does not open as a question');
@@ -394,13 +398,15 @@ export function validateQuestion(text: string, v: ValidateInput): Failure | null
   const kind = classifyQuestion(def, text);
   const replied = state.asked.filter((a) => a.reply && (a.reply.kind === 'answer' || a.reply.kind === 'decline' || a.reply.kind === 'just_write'));
   if (!kind || kind.piece !== plan.piece) return fail('wrong_piece', `reads as ${kind?.piece ?? 'nothing'}, planned ${plan.piece}`);
-  if (replied.some((a) => a.piece === kind.piece && a.target === kind.target)) return fail('repeat', `${kind.piece}/${kind.target} was already asked`);
+  // A follow-up piece is asked about a different thing each time: the repeat is judged by the wording below, not by its target.
+  if (!def.pieces.find((p) => p.id === kind.piece)?.follow && replied.some((a) => a.piece === kind.piece && a.target === kind.target)) return fail('repeat', `${kind.piece}/${kind.target} was already asked`);
   if (isNearRepeat(text, state.asked.filter((a) => !a.synthetic).map((a) => a.text), subject)) return fail('repeat', 'near repeat in wording');
 
   // Q5
   const pieceDef = def.pieces.find((p) => p.id === plan.piece);
   if (!pieceDef?.exemptFromBuildsOn && state.lastAnswer) {
-    const theirs = new Set(contentStems([...state.answers.slice(-1), ...state.specifics.roles].join(' ')));
+    // A noun from any of their last three answers is theirs to build on ("your job" after two later answers about something else).
+    const theirs = new Set(contentStems([...state.answers.slice(-3), ...state.specifics.roles].join(' ')));
     const mine = contentStems(text);
     const subj = new Set(contentStems(subject));
     const rel = state.relation ? stem(state.relation) : null;

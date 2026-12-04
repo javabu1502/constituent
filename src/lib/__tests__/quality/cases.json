@@ -472,21 +472,22 @@
             "What do you want decision-makers to understand or do about child care costs?"
           ],
           "expect": {
-            "kind": "question",
-            "piece": "ask"
+            "kind": "question"
           }
         },
         {
           "user": "make it cheaper",
-          "mock_model": [],
+          "mock_model": [
+            "What do you want decision-makers to understand or do about child care costs?"
+          ],
           "expect": {
-            "kind": "say",
-            "max_model_calls": 0,
+            "kind": "question",
+            "piece": "ask",
             "can_draft": false
           }
         }
       ],
-      "note": "Owner decision 2026-12-03: answers averaging under 5 words that add nothing get 3 questions (the ask is still asked once more at the ceiling), then the fixed say-more line. The fifth reply is that line, not a fifth question."
+      "note": "Owner decision 2026-12-03: answers averaging under 5 words that add nothing get 3 questions (the ask is still asked once more at the ceiling), then the fixed say-more line. The fifth reply is that line, not a fifth question. New bar (S1): a teller who answers in one word is still asked follow-ups on what they said; the ask comes once nothing else can be asked, and the need-more line is sent only at the ceiling."
     },
     {
       "id": "story-04-decline-detail",
@@ -724,14 +725,14 @@
           ],
           "expect": {
             "kind": "decline_accepted",
-            "declined_piece": "now",
+            "declined_piece": "detail",
             "must_not_match": [
               "\\b(tu|tus|te|tienes|quieres|puedes|cuéntame)\\b"
             ]
           }
         }
       ],
-      "note": "With the engine the ask is the last required piece, so the declined question here is the one before it (where things stand); the next reply is the ask question, asked for the first time. Nothing is said about the decline."
+      "note": "With the interview rule the second question follows what they said (detail); the decline closes that piece, the next question is a different piece (where things stand), and nothing is said about the decline."
     },
     {
       "id": "story-10-sensitive-disclosure",
@@ -893,7 +894,7 @@
       "rules": [
         "H4"
       ],
-      "note": "Short answers under 40 words in total. Owner decision 2026-12-03: answers averaging under 5 words that add nothing get a ceiling of 3 questions, so the sixth reply is the fixed say-more line, never the closing and never a sixth question (the ceiling of 8 is for people whose short answers keep adding specifics).",
+      "note": "Answers averaging under 5 words that add nothing two turns running get a ceiling of 3 (S1: any other short-answer teller gets 8). At the ceiling, under the words the draft needs, code sends the need-more line.",
       "turns": [
         {
           "user": "costly",
@@ -914,27 +915,9 @@
           }
         },
         {
-          "user": "one",
+          "user": "too much",
           "mock_model": [
             "How many days a week?"
-          ],
-          "expect": {
-            "kind": "question"
-          }
-        },
-        {
-          "user": "four",
-          "mock_model": [
-            "How long has it been this way?"
-          ],
-          "expect": {
-            "kind": "question"
-          }
-        },
-        {
-          "user": "a year",
-          "mock_model": [
-            "What do you want decision-makers to do about child care costs?"
           ],
           "expect": {
             "kind": "question"
@@ -5062,6 +5045,236 @@
               ],
               "issueCategory": "Housing"
             }
+          }
+        }
+      ]
+    },
+    {
+      "id": "story-16-terse-never-dead-ends",
+      "guide": "story",
+      "source": "side_by_side_2026_12_03",
+      "campaign": "child_care_story",
+      "rules": [
+        "Q3",
+        "H4"
+      ],
+      "note": "Side-by-side story persona 4: \"How long ago was that?\" after \"Our day care closed last spring.\" (a stated date), and the need-more line after four questions and 28 words with nothing more asked. A teller who keeps answering is always asked another question until the ceiling.",
+      "turns": [
+        {
+          "user": "Our day care closed last spring.",
+          "mock_model": [
+            "How long ago was that?",
+            "How long ago was that?"
+          ],
+          "expect": {
+            "kind": "question",
+            "must_not_match": [
+              "how long ago"
+            ],
+            "can_draft": false
+          }
+        },
+        {
+          "user": "March of this year.",
+          "mock_model": [
+            "What did you do after the day care closed?"
+          ],
+          "expect": {
+            "kind": "question"
+          }
+        },
+        {
+          "user": "my daughter's in home care now.",
+          "mock_model": [
+            "What happened with your daughter?"
+          ],
+          "expect": {
+            "kind": "question"
+          }
+        },
+        {
+          "user": "fund more slots, cap costs please.",
+          "mock_model": [
+            "What have you seen or been told about capping costs?"
+          ],
+          "expect": {
+            "kind": "question"
+          }
+        },
+        {
+          "user": "nothing yet, just what i need.",
+          "mock_model": [
+            "What else was part of that?"
+          ],
+          "expect": {
+            "kind": "question",
+            "must_not_contain": [
+              "not enough here yet"
+            ],
+            "can_draft": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "story-17-ask-after-interview-one-more-last",
+      "guide": "story",
+      "source": "side_by_side_2026_12_03",
+      "campaign": "child_care_story",
+      "rules": [
+        "Q2",
+        "H5"
+      ],
+      "note": "Side-by-side story persona 3: the ask came as the second question and \"One more question.\" was followed by more questions. Two answered questions about what happened come first; the sentence is attached only to the ask's final wording, after which code hands off.",
+      "turns": [
+        {
+          "user": "I run a licensed child care center in Sparks, I am not a parent using care. We had to close our infant room in September because I could not hire for it.",
+          "mock_model": [
+            "What did you do about your infant room?"
+          ],
+          "expect": {
+            "kind": "question",
+            "piece_not": "ask",
+            "must_not_contain": [
+              "decision-makers"
+            ]
+          }
+        },
+        {
+          "user": "I posted two openings for four months. Nobody applied who could pass the background check. I pay sixteen dollars an hour; the warehouse down the road starts at twenty-one.",
+          "mock_model": [
+            "What happened with the two openings?"
+          ],
+          "expect": {
+            "kind": "question",
+            "piece_not": "ask",
+            "must_not_contain": [
+              "decision-makers"
+            ]
+          }
+        },
+        {
+          "user": "Eight babies lost their spot and I called each family myself. One mom said she would have to quit her job at the hospital.",
+          "mock_model": [
+            "What happened with the eight babies?"
+          ],
+          "expect": {
+            "kind": "question",
+            "piece_not": "ask",
+            "must_not_contain": [
+              "decision-makers"
+            ]
+          }
+        },
+        {
+          "user": "The room is still empty with its cribs. We have 23 families on the waitlist right now.",
+          "mock_model": [
+            "What do you want decision-makers to understand or do about child care costs?"
+          ],
+          "expect": {
+            "kind": "question",
+            "piece": "ask",
+            "must_not_match": [
+              "^one more question"
+            ]
+          }
+        },
+        {
+          "user": "That is the situation right now.",
+          "mock_model": [
+            "What would you tell a legislator about child care costs?"
+          ],
+          "expect": {
+            "kind": "question",
+            "piece": "ask",
+            "must_match": "^One more question\\. What would you tell a legislator"
+          }
+        },
+        {
+          "user": "I do not know.",
+          "mock_model": [
+            "What happened with the families?"
+          ],
+          "expect": {
+            "kind": "handoff",
+            "max_model_calls": 0,
+            "can_draft": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "story-18-now-late-not-stock",
+      "guide": "story",
+      "source": "side_by_side_2026_12_03",
+      "campaign": "child_care_story",
+      "rules": [
+        "Q6",
+        "Q2"
+      ],
+      "note": "Side-by-side story: \"What is happening with X now?\" was the first or second question in 7 of 8 conversations, with the bare topic. It is asked late, once, from their own noun, never with the bare topic.",
+      "turns": [
+        {
+          "user": "My daughter's day care closed in March with one week of notice. I missed four days of work and my manager cut my hours.",
+          "mock_model": [
+            "What is happening with child care costs now?",
+            "What is happening with child care costs now?"
+          ],
+          "expect": {
+            "kind": "question",
+            "must_not_match": [
+              "happening with child care costs now"
+            ]
+          }
+        },
+        {
+          "user": "I called eleven places and every one had a waitlist of months.",
+          "mock_model": [
+            "What happened with the eleven places?"
+          ],
+          "expect": {
+            "kind": "question",
+            "piece_not": "ask",
+            "must_not_match": [
+              "happening with child care costs now"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "story-19-ack-and-write-it-heard",
+      "guide": "story",
+      "source": "side_by_side_2026_12_03",
+      "campaign": "child_care_story",
+      "rules": [
+        "Q9",
+        "H8"
+      ],
+      "note": "Side-by-side story persona 8 and 6: the acknowledgement clause never fired, and \"just write it\" got the ask with no word that the request was heard.",
+      "turns": [
+        {
+          "user": "I have been a home health aide in Reno for nine years. Since my husband passed last spring it is just my paycheck, and I make $15.25 an hour.",
+          "mock_model": [
+            "What is happening with your paycheck now?"
+          ],
+          "expect": {
+            "kind": "question",
+            "must_match": "^Nine years\\. ",
+            "must_not_match": [
+              "husband",
+              "passed",
+              "sorry"
+            ]
+          }
+        },
+        {
+          "user": "Honestly can you just write it for me? I do not have time for all these questions.",
+          "mock_model": [],
+          "expect": {
+            "kind": "question",
+            "max_model_calls": 0,
+            "must_match": "^I can do that\\. One thing first: What do you want"
           }
         }
       ]

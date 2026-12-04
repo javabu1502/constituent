@@ -403,13 +403,16 @@ export function checkLanguage(text: string, lang: Lang): Violation[] {
 
 // ------------------------------------------------------------------------- Q14
 
+/** The fixed sentences code puts before the one question: "One more question.", the other issue's own-letter line, and the write-it line. */
+const stripFixedLead = (question: string): string => question.replace(/^\s*(One more question\.|Una pregunta más\.|I can do that\. One thing first:|Puedo hacerlo\. Primero una cosa:|[^.?!]{3,60} (?:can be its own letter|puede ser su propia carta)\.)\s+/, '');
+
 const FEW_WORDS_OPENER = /^\W*(how many|how much|how long|how often|who|what|cuánt[oa]s?|cuánto|quién|qué)\b/i;
 
 /** Q14: after an answer under 12 words the next question opens with how many/much/long/often, who or what. */
 export function checkFewWordsQuestion(question: string, lastAnswer: string): Violation[] {
   if (wordCount(lastAnswer) >= 12) return [];
   // The exact "One more question." / "Una pregunta más." sentence before the question is allowed.
-  const q = question.replace(/^\s*(One more question\.|Una pregunta más\.|[^.?!]{3,60} (?:can be its own letter|puede ser su propia carta)\.)\s+/, '');
+  const q = stripFixedLead(question);
   return FEW_WORDS_OPENER.test(q) ? [] : [v('Q14', 'not_few_words', 'a short answer must get a few-words question')];
 }
 
@@ -433,7 +436,7 @@ export function presupposedWords(question: string, theirWords: string[], topicPh
 }
 
 export function checkNoPresupposition(question: string, theirWords: string[], topicPhrase = ''): Violation[] {
-  const extra = presupposedWords(question, theirWords, topicPhrase);
+  const extra = presupposedWords(stripFixedLead(question), theirWords, topicPhrase);
   return extra.length ? [v('Q7', 'presupposes', `words nobody said: ${extra.slice(0, 5).join(', ')}`)] : [];
 }
 

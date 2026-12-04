@@ -2,36 +2,51 @@
  * The storytelling guide, as a guide definition for the shared engine
  * (src/lib/guide-engine, docs/guide-engine.md). Data, not logic.
  *
- * Pieces, in order:
+ * An interview, then the ask. Pieces, in order:
  *   role    who they are in this (usually volunteered in the first answer).
  *   moment  what happened, when: a concrete moment or situation.
- *   detail  a concrete specific about what they named; up to two, about
- *           different targets. A hardship closes it (no cost or logistics
- *           question follows a disclosure, and none probes it).
- *   now     where things stand.
+ *   detail  a follow-up on something concrete in their LAST answer (a person,
+ *           an event, a number, a decision), repeatable: each question is
+ *           about a different thing they said, with no fixed limit, until the
+ *           ceiling. A hardship closes it (no cost or logistics question
+ *           follows a disclosure, and none probes it).
+ *   now     where things stand, asked late: after the follow-ups, just before
+ *           the ask, once, worded from their answer.
  *   ask     what they want a decision-maker to understand or do. The subject
  *           is the campaign's topic phrase. When the reply is not an ask it is
  *           asked once more in other words; a decline closes it.
  *
- * The guide closes once the ask is given or declined and at least one concrete
- * specific exists. A teller who stays under about 12 words per answer but keeps
- * adding specifics gets up to 8 questions; one whose answers average under 5
- * words and add nothing gets 3; everyone else 5.
+ * Interview before asking: unless they declined, said to just write it, or
+ * covered everything in one message, at least two questions about what
+ * happened and what it was like are asked and answered before the ask, and
+ * the ask waits until they have written enough to draft from. While they are
+ * answering and under that word floor the guide always has a question: a
+ * follow-up on their last answer. "Not enough to draft from" is sent only at
+ * the ceiling.
+ *
+ * The guide closes once the ask is given or declined, the interview is deep
+ * enough and at least one concrete specific exists. Ceiling: 8 questions for a
+ * teller whose answers average under 12 words, 3 only when they average under 5
+ * and have added nothing two turns running, else 5.
  *
  * Client-safe: no server imports. The Draft button calls `storyCanDraft`, the
  * same engine function the server plans its hand-off with (H7).
  */
-import { canDraft, classifyAnswer, hasFirstPersonSituation, hasRelation, sentences, specificCount, specificsIn, wordCount, type GuideCtx, type GuideDef, type Lang, type Msg, type PieceDef, type State } from './guide-engine';
+import { canDraft, classifyAnswer, contentStems, discloses, hasFirstPersonSituation, hasRelation, sentences, specificCount, specificsIn, wordCount, type GuideCtx, type GuideDef, type Lang, type Msg, type PieceDef, type State } from './guide-engine';
 import { addedSpecific } from './campaign-guide-state';
 import { CRISIS_LINE, LAST_QUESTION, USEFUL_ANSWER_STORY } from './guide-wording';
 import { isAskReply, volunteeredAsk } from './story-ask';
 import { ASK_QUESTION_RE } from './copy/storyteller';
+import { storyAnchors } from './story-anchors';
 
 /** The plain hand-off sentence. The quoted label is the real button's label (copy/storyteller.ts `turnIntoStory`). */
 export const STORY_HANDOFF_EN = "I have what I need to draft your story. Press 'Turn this into my story' when you're ready. You can edit and add to it.";
 export const STORY_HANDOFF_ES = "Tengo lo que necesito para redactar su historia. Pulse 'Convertir esto en mi historia' cuando quiera. Puede editarla y agregarle más.";
 /** Every detector of the closing sentence (server and client) reads this: the button label is in it, in both languages. */
 export const STORY_HANDOFF_PATTERN = /Turn this into my story|Convertir esto en mi historia/i;
+
+/** Said before the one ask question after "just write it": the request was heard. Fixed wording, no praise or sympathy. */
+export const STORY_WRITE_IT_HEARD: Record<Lang, string> = { en: 'I can do that. One thing first:', es: 'Puedo hacerlo. Primero una cosa:' };
 
 export const STORY_NEED_MORE: Record<Lang, string> = {
   en: 'There is not enough here yet to draft from. Add a few more sentences in your own words whenever you are ready.',
@@ -42,7 +57,7 @@ export const STORY_CONSENT: Record<Lang, string> = {
   es: 'No se comparte nada hasta que usted lea su historia final, elija cómo se le acredita y esté de acuerdo. No puedo prometer nada más allá de eso.',
 };
 
-/** Questions the guide may ask: 5, 8 for a short-answer teller who keeps adding specifics, 3 for one who adds nothing. */
+/** Questions the guide may ask: 5; 8 for a teller whose answers average under 12 words; 3 only when they average under 5 and have added nothing two turns running. */
 export const STORY_MAX_QUESTIONS = 5;
 export const STORY_THIN_MAX_QUESTIONS = 8;
 export const STORY_TERSE_MAX_QUESTIONS = 3;
@@ -78,9 +93,24 @@ const momentIn = (t: string): boolean => {
 // A bare one-word answer is not a role here ("expensive"): the teller says who they are in a sentence.
 const roleIn = (t: string): boolean => hasRelation(t) || hasFirstPersonSituation(t) || (t.trim().split(/\s+/).length > 3 && WE_OBJECT.test(t)) || (t.trim().split(/\s+/).length > 1 && specificsIn(t).roles.length > 0);
 
-const CHILD_RELATION = /^(daughter|son|child|children|kid|kids|baby|babies|grand\w*|niece|nephew|boy|girl|hij[oa]s?|beb[eé]|nieto|nieta)$/i;
-const DETAIL_RELATION = /\byour\s+(\w+)\b.*\b(told you)\b/i;
-const targetOfDetail = (text: string): string => (/seen or been told|visto|ha escuchado/i.test(text) ? 'seen' : DETAIL_RELATION.test(text) ? (DETAIL_RELATION.exec(text)?.[1].toLowerCase() ?? 'self') : 'self');
+/**
+ * The one acknowledgement after a personal disclosure: a fact of theirs, in their own words, from a sentence of their last answer
+ * that is not the disclosure itself ("Nine years."). Code builds it, ack.ts validates it; null when no sentence offers one.
+ */
+export function storyAckClause(s: State): string | null {
+  const last = s.lastAnswer;
+  if (!last || !discloses(last)) return null;
+  for (const sentence of sentences(last)) {
+    if (discloses(sentence)) continue;
+    const m = sentence.match(/(?:\$\s?\d[\d,.]*|\b(?:\d[\d,.]*|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty)\b)(?:\s+(?:an?|per|each|every)?\s*[A-Za-z]+){0,2}/i);
+    if (!m) continue;
+    const words = m[0].trim().split(/\s+/);
+    while (words.length > 1 && /^(a|an|per|each|every|in|on|at|for|and|the|of|to)$/i.test(words[words.length - 1])) words.pop();
+    const clause = words.join(' ');
+    return `${clause.charAt(0).toUpperCase()}${clause.slice(1)}.`;
+  }
+  return null;
+}
 
 const pieces: PieceDef[] = [
   {
@@ -99,46 +129,50 @@ const pieces: PieceDef[] = [
   {
     id: 'moment',
     required: true,
+    body: true,
     exemptFromBuildsOn: true,
     volunteeredBy: [momentIn],
     // Any "when" question or "a time when" is a moment question: natural wordings such as "When did the day care close?" are recognised.
     match: [/\b(a|one)\s+(specific |particular |recent )?(time|moment)\b|\bsurgi[oó](?![\p{L}])|\bwhen (did|was|were)\b|\bwhat was going on\b|\bcu[aá]ndo (pas[oó]|empez[oó]|comenz[oó]|cerr[oó]|fue|se|ocurri[oó])(?![\p{L}])/iu],
     templates: [
-      { needs: ['subject'], text: { en: 'What is a time when {subject} came up for you?', es: '¿Cuándo surgió {subject} para usted?' } },
-      { needs: ['noun'], text: { en: 'What is a time when {noun} came up for you?', es: '¿Cuándo surgió {noun} para usted?' } },
-      { text: { en: 'What is one time this came up for you?', es: '¿Cuándo surgió esto para usted?' } },
+      { needs: ['phrase'], text: { en: 'What was going on when {phrase} first came up?', es: '¿Qué estaba pasando cuando empezó {phrase}?' } },
+      { needs: ['subject'], text: { en: 'What was going on when {subject} first came up for you?', es: '¿Qué estaba pasando cuando empezó {subject}?' } },
     ],
   },
   {
+    // A follow-up on something concrete in their last answer (story-anchors.ts), repeatable, each about a different thing.
     id: 'detail',
     required: true,
-    extraAsks: 1,
+    follow: true,
+    body: true,
     noProbe: true,
     // One number is not yet a detail about the thing they named; two or more are.
     volunteeredBy: [(t) => { const sp = specificsIn(t); return sp.numbers.size >= 2 || sp.durations.length + sp.money.length + sp.counts.length + sp.dates.length >= 2; }],
     match: [],
-    targetOf: targetOfDetail,
-    // A relation is asked about only when it is someone who could have told them something; a child is not asked what they "told" the teller.
-    targets: (s) => (s.relation && !CHILD_RELATION.test(s.relation) ? [s.relation, 'self'] : ['self', 'seen']),
+    targetOf: () => '',
+    targets: (s) => storyAnchors(s, null, s.language).recent,
     templates: [
-      { target: '@relation', needs: ['relation'], text: { en: 'What has your {relation} told you about {noun}?', es: '¿Qué le ha contado su {relation} sobre {noun}?' } },
-      { target: 'self', needs: ['subject'], text: { en: 'How long have you dealt with {subject}?', es: '¿Cuánto tiempo lleva usted con {subject}?' } },
-      { target: 'self', needs: ['noun'], text: { en: 'How long have you dealt with {noun}?', es: '¿Cuánto tiempo lleva usted con {noun}?' } },
-      { target: 'self', text: { en: 'How long has this been going on?', es: '¿Cuánto tiempo lleva esto?' } },
-      { target: 'seen', needs: ['subject'], text: { en: 'What have you seen or been told about {subject}?', es: '¿Qué ha visto o qué le han contado sobre {subject}?' } },
-      { target: 'seen', needs: ['noun'], text: { en: 'What have you seen or been told about {noun}?', es: '¿Qué ha visto o qué le han contado sobre {noun}?' } },
-      { target: 'seen', text: { en: 'What have you seen or been told about this?', es: '¿Qué ha visto o qué le han contado sobre esto?' } },
+      { needs: ['phrase'], text: { en: 'What happened next with {phrase}?', es: '¿Qué pasó después con {phrase}?' } },
+      { needs: ['phrase'], text: { en: 'What did you do about {phrase}?', es: '¿Qué hizo usted con respecto a {phrase}?' } },
+      { needs: ['phrase'], text: { en: 'Who else was involved with {phrase}?', es: '¿Quién más estuvo involucrado con {phrase}?' } },
+      // Nothing of theirs left to name: only after that.
+      { target: 'next', text: { en: 'What happened after that?', es: '¿Qué pasó después de eso?' } },
+      { target: 'else', text: { en: 'What else was part of that?', es: '¿Qué más fue parte de eso?' } },
     ],
   },
   {
+    // Asked late, once: after the follow-ups, just before the ask, worded from their answer (never the stock "What is happening with X now?").
     id: 'now',
     required: true,
+    late: true,
+    body: true,
     volunteeredBy: [(t) => NOW.test(t)],
-    match: [/\bhappening with\b.*\bnow\b|\bqu[eé] est[aá] pasando con\b.*\bahora\b/i],
+    match: [/\bright now\b|\btoday\b|\bthese days\b|\bat the moment\b|\bcurrently\b|\bhoy\b|\bthe latest with\b|\bqu[eé] hay de nuevo con\b|\bhappening with\b.*\bnow\b|\bqu[eé] est[aá] pasando con\b.*\bahora\b|\bwhere do things stand\b|\bhow are things\b|\bwhere (does|do) .{0,40} stand\b|\bd[oó]nde (est[aá]n|quedan) las cosas|\ben qu[eé] punto\b|\bc[oó]mo (est[aá]n|van) las cosas\b/i],
     templates: [
-      { needs: ['subject'], text: { en: 'What is happening with {subject} now?', es: '¿Qué está pasando con {subject} ahora?' } },
+      { needs: ['phrase'], text: { en: 'What is happening with {phrase} now?', es: '¿Qué está pasando con {phrase} ahora?' } },
       { needs: ['noun'], text: { en: 'What is happening with {noun} now?', es: '¿Qué está pasando con {noun} ahora?' } },
-      { text: { en: 'What is happening with this now?', es: '¿Qué está pasando con esto ahora?' } },
+      // Nothing of theirs to name (nothing but the disclosure): where things stand, with no topic in it.
+      { text: { en: 'How are things going for you now?', es: '¿Cómo van las cosas para usted ahora?' } },
     ],
   },
   {
@@ -163,15 +197,20 @@ const pieces: PieceDef[] = [
 
 const JUDGE_RUBRIC = `You judge whether a person telling a story to an advocacy organization has told a guide enough, in their own words, for a story that three readers could each use: an organization, a legislative office and a reporter. You see the campaign, the transcript and the pieces already asked. You do not write questions.
 
-The story is enough when (1) the teller is placeable: their role in it and roughly where they are or who they are to the topic; (2) there is a concrete moment or situation with at least one repeatable specific (a number, a date, a length of time, what happened next, what someone said); (3) where things stand now; and (4) the ask: what they want a decision-maker to understand or do, or a clear decline of it. The code decides whether (4) was asked, volunteered or declined, so you judge (1) to (3). Judge substance, not length: three short concrete answers can be enough, a long general answer is not. Count only the person's lines, never the guide's. Stop on time: a first message that already holds the role, a concrete moment and where things stand is enough with no question. A terse or nervous person (answers of 3 to 6 words) cannot give more: once their lines hold a place in the story and one concrete fact, say enough rather than keep asking. Never ask for a fact they already stated. If a hardship was disclosed, never ask for its cost or how often it happened, and never ask them to describe it: judge on what they gave. If not enough, "missing" is the most useful piece still open (role, moment, detail, now, ask) and "about" is a short noun phrase copied from their words that the next question should be about.`;
+A strong story has, in the teller's own words: (1) who they are in it; (2) a concrete moment, with the people affected (who was in it, how many, what happened to them); (3) what happened next (what they did, what changed, what someone said); (4) what it cost in time or money, where that applies and no hardship was disclosed; (5) where things stand now; and (6) the ask: what they want a decision-maker to understand or do, or a clear decline of it. The code decides whether (6) was asked, volunteered or declined, so you judge (1) to (5). A thin story has one or two of these. Judge substance, not length: three short concrete answers can be enough, a long general answer is not.
+
+Interview before asking. Stopping early is a fault when the teller is answering freely: if their last answer introduced a person, an event, a number or a decision that no question has followed yet, the story is not enough, and "about" is that thing. A teller who answers every question with a sentence or more has more to tell; say not enough until at least two questions about what happened and what it was like have been answered and the strong-story elements above are mostly there. Stop on time only for a teller who is clearly done: a first message that already holds the role, a concrete moment, what happened next and where things stand is enough with no question, and a nervous or terse person (answers of 3 to 6 words) who has given a place in the story and one concrete fact is enough rather than asked again and again. Count only the person's lines, never the guide's. Never ask for a fact they already stated. If a hardship was disclosed, never ask for its cost or how often it happened, and never ask them to describe it: judge on what they gave. If not enough, "missing" is the most useful piece still open (role, moment, detail, now, ask) and "about" is a short noun phrase copied from their words that the next question should be about.`;
 
 const JUDGE_EXAMPLES = `Campaign: child care costs.
 
 Person: "I'm a mom of two and I work. child care is just too much" / "we pay about 10k a year"
-{"enough": false, "missing": "now", "about": "child care", "why": "Role and a number are there; where things stand now is not."}
+{"enough": false, "missing": "detail", "about": "child care", "why": "Role and a number, but nothing about what happened or what it changed for them yet."}
 
-Person: "I'm a mom of two and I work. child care is just too much" / "we pay about 10k a year" / "I might quit my job, almost all my pay goes to it"
-{"enough": true, "missing": null, "about": null, "why": "A placeable teller, a concrete number and where things stand; the code checks the ask."}
+Person: "I run a child care center. We had to close our infant room in September because I could not hire for it." / "I posted two openings for four months and nobody applied. Eight babies lost their spot and I called each family myself."
+{"enough": false, "missing": "detail", "about": "each family", "why": "Eight babies and a phone call each: a new person group appeared in their last answer and nothing has followed it."}
+
+Person: "I'm a mom of two and I work. child care is just too much" / "we pay about 10k a year" / "I might quit my job, almost all my pay goes to it" / "my husband would have to cover it"
+{"enough": true, "missing": null, "about": null, "why": "A placeable teller, a concrete number, a decision and where things stand; the code checks the ask."}
 
 Person: "It was hard." / "Yeah."
 {"enough": false, "missing": "moment", "about": null, "why": "Nothing concrete yet: no role, no moment, no specific."}
@@ -194,15 +233,24 @@ export const storyGuideDef: GuideDef = {
   ceiling: (_ctx, s) => {
     const n = s.answers.length;
     const avg = n ? s.counters.answerWords / n : 0;
-    const added = addedSpecific(s.answers);
-    if (n >= 2 && avg < STORY_TERSE_AVG_WORDS && !added) return STORY_TERSE_MAX_QUESTIONS;
-    if (n >= 1 && avg < STORY_SHORT_AVG_WORDS && added) return STORY_THIN_MAX_QUESTIONS;
+    // Answers averaging under 5 words that added nothing two turns running: 3. Short answers (under 12 words) get 8 whether or not the last added a specific; everyone else 5.
+    if (n >= 2 && avg < STORY_TERSE_AVG_WORDS && !addedSpecific(s.answers) && !addedSpecific(s.answers.slice(0, -1))) return STORY_TERSE_MAX_QUESTIONS;
+    if (n >= 1 && avg < STORY_SHORT_AVG_WORDS) return STORY_THIN_MAX_QUESTIONS;
     return STORY_MAX_QUESTIONS;
   },
   floors: { words: STORY_MIN_WORDS, specifics: 1 },
   minimumWords: STORY_MIN_WORDS_DECLINED,
   handoffMinWords: storyMinWords,
   ownWords: tellerWords,
+  minBeforeAsk: 2,
+  followAnchors: (s, ctx) => storyAnchors(s, ctx.subject, ctx.lang),
+  ackClause: (s) => storyAckClause(s),
+  bannedShapes: [
+    // The stock sentence the model copied into 7 of 8 conversations, and the template wording for a moment.
+    { name: 'stock_now', test: (t, ctx) => { const m = t.match(/^\W*(?:what is happening with|qu[eé] est[aá] pasando con)\s+([^?]{1,60}?)\s+(?:now|ahora)\b/i); return !!m && !!ctx.subject && contentStems(m[1]).every((w) => contentStems(ctx.subject!).includes(w)); } },
+    { name: 'like_yours', re: /\blike yours\b|\bdoing to\b|\bcost doing\b/i },
+    { name: 'stock_time', re: /\bwhat is (a|one) (specific )?time (when|that)\b|\bcu[aá]ndo surgi[oó]\b/i },
+  ],
   // The ask is given or declined and one concrete specific exists: the story is closed.
   closeWhen: (s) => ['asked_answered', 'volunteered', 'declined', 'no_probe'].includes(s.pieces.ask) && (specificCount(s.specifics) > 0 || s.specifics.durations.length > 0 || s.specifics.money.length > 0 || s.specifics.counts.length > 0),
   alwaysRedirect: (t) => CONSENT_QUESTION.test(t),
@@ -210,6 +258,7 @@ export const storyGuideDef: GuideDef = {
     handoff: { en: STORY_HANDOFF_EN, es: STORY_HANDOFF_ES },
     usefulAnswer: USEFUL_ANSWER_STORY,
     lastQuestion: LAST_QUESTION,
+    writeItHeard: STORY_WRITE_IT_HEARD,
     crisis: CRISIS_LINE,
     needMore: STORY_NEED_MORE,
     redirect: (ctx, lastUserText) => (lastUserText && CONSENT_QUESTION.test(lastUserText) ? STORY_CONSENT[ctx.lang] : ctx.lang === 'es' ? REDIRECT_ES(ctx.subject) : REDIRECT_EN(ctx.subject)),
@@ -220,7 +269,7 @@ export const storyGuideDef: GuideDef = {
   handoffPattern: STORY_HANDOFF_PATTERN,
   // Anchored: the greeting also says "Nothing is shared until you read the final story", and must not read as a redirect.
   redirectPattern: /^(This campaign is collecting stories about|Esta campaña recopila historias sobre|Nothing is shared until you have read your final story|No se comparte nada hasta que usted lea su historia final)/i,
-  lexicon: 'quiere quienes diria sobre tema historia relación momento recuerda conexión conoce experiencia entiendan hagan toman decisiones supieran tenemos stories story connection moment remember decision makers understand know stand legislator legislators lawmaker lawmakers leaders representatives thing legislador legisladores legisladora legisladoras entienda entendieran hicieran haga gustaría diría',
+  lexicon: 'families family parents parent children child kids kid babies baby infants infant staff teachers workers clients patients students familias familia padres hijos ninos niños bebes bebés trabajadores clientes quiere quienes diria sobre tema historia relación momento recuerda conexión conoce experiencia entiendan hagan toman decisiones supieran tenemos stories story connection moment remember decision makers understand know stand legislator legislators lawmaker lawmakers leaders representatives thing legislador legisladores legisladora legisladoras entienda entendieran hicieran haga gustaría diría',
 };
 
 export function storyGuideCtx(opts: { lang: Lang; subject: string | null }): GuideCtx {

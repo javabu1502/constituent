@@ -13,8 +13,9 @@
         ""
       ],
       "question": "What is a specific time when day care costs came up for you?",
-      "label": "keep",
-      "was": "wrong_piece (a specific time when)"
+      "label": "reject",
+      "was": "wrong_piece (a specific time when) | S7: the template wording is removed and banned",
+      "code": "banned_shape"
     },
     {
       "guide": "story",
@@ -176,7 +177,7 @@
       ],
       "question": "What have you seen child care cost doing to families like yours?",
       "label": "reject",
-      "code": "presupposes",
+      "code": "banned_shape",
       "was": "presupposes (families)"
     },
     {

@@ -46,6 +46,16 @@ export interface PieceDef {
   gatesHandoff?: boolean;
   /** The piece is the guide's last: when the plan names it and no other required piece is still unasked, it is the last question (a second target, asked only after a reply that was not an answer, does not count as more to come). */
   lastPiece?: boolean;
+  /**
+   * A repeatable follow-up on something concrete in their last answer (the story guide's detail piece). Its targets are the
+   * things in their answers worth following (`GuideDef.followAnchors`); a question about one is never a repeat by target, and a
+   * target is not asked twice (an earlier question already holds its noun).
+   */
+  follow?: boolean;
+  /** Asked late: only once the follow-ups are done (the story guide's "where things stand"), at most once. */
+  late?: boolean;
+  /** A question about what happened or what it was like: counts toward `minBeforeAsk`. */
+  body?: boolean;
   /** A disclosed hardship closes the piece as no_probe. */
   noProbe?: boolean;
   /** The question need not share a word with their last answer (it names the topic instead). */
@@ -68,7 +78,7 @@ export interface PieceDef {
   /** The target of a recognised question (default: ''). */
   targetOf?: (text: string) => string;
   /** Targets in the order to use them; the first not yet asked is planned. Default: [''] */
-  targets?: (s: Pick<State, 'relation'>) => string[];
+  targets?: (s: State) => string[];
   templates: Template[];
 }
 
@@ -95,6 +105,8 @@ export interface GuideDef {
     lastQuestion?: Record<Lang, string>;
     /** One sentence in the greeting saying what a useful answer looks like (copy reads it; the engine does not). */
     usefulAnswer?: Record<Lang, string>;
+    /** Said before the one question asked after "just write it": the request was heard ("I can do that. One thing first:"). */
+    writeItHeard?: Record<Lang, string>;
   };
   /** Recognises the hand-off sentence in a transcript. */
   handoffPattern: RegExp;
@@ -113,12 +125,26 @@ export interface GuideDef {
   ownWords?: (s: State) => number;
   /** A message the guide answers with the fixed redirect line every time, never counted as an answer (the story guide's consent question). */
   alwaysRedirect?: (text: string) => boolean;
+  /**
+   * Interview before asking: unless they declined, said to just write it, or covered everything in one message, at least this
+   * many `body` questions are asked and answered before the last piece (the ask).
+   */
+  minBeforeAsk?: number;
+  /**
+   * The things in their answers worth a follow-up question: `fresh` were introduced by their last answer and not yet asked
+   * about; `recent` adds those from the answers before it. Phrases in their words, nouns only.
+   */
+  followAnchors?: (s: State, ctx: GuideCtx) => { fresh: string[]; recent: string[] };
+  /** A fact of theirs, in their own words, for the one acknowledgement clause after a personal disclosure (validated by ack.ts; null when there is none). */
+  ackClause?: (s: State, ctx: GuideCtx) => string | null;
   /** A message asking the guide to write an accusation about a named person gets the fixed redirect line once. */
   redirectOnAccusation?: boolean;
   /** The guide may begin a reply with one validated acknowledgement clause (ack.ts). */
   ack?: boolean;
   /** Content words a question may use without the person having said them (stems are applied). */
   lexicon: string;
+  /** Wordings this guide never sends (a stock sentence the model copies), each with a name for the correction. */
+  bannedShapes?: { name: string; re?: RegExp; test?: (text: string, ctx: GuideCtx) => boolean }[];
 }
 
 export interface GuideCtx {

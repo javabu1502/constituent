@@ -31,14 +31,19 @@ export const STORY_GUIDE_MAX_TOKENS = 200;
 
 const PIECE_TEXT: Record<string, (plan: QuestionPlan, state: State, subject: string | null, lang?: 'en' | 'es') => string> = {
   role: (_p, _s, subject) => `WHO THEY ARE IN THIS: their own connection to ${subject ? `"${subject}"` : 'the topic'}. Ask it plainly; never ask for what they have made plain ("my daughter" already means a parent), and never offer a choice ("a parent or a provider"). English: "What is your own connection to <their topic>?" Spanish: "¿Qué relación tiene usted con <su tema>?"`,
-  moment: (_p, _s, subject) => `ONE CONCRETE MOMENT: when something happened, or a specific time or situation, about the thing they named, in their own words. No examples, never suggest what might have happened, and never "what happened" or "what did you do". Good shapes: "When did <the thing they named> start?" or "What is a time when <their topic> came up for you?" Spanish: "¿Cuándo empezó <lo que mencionó>?" or "¿Cuándo surgió <su tema> para usted?"${subject ? ` The campaign's topic is "${subject}".` : ''}`,
-  detail: (plan, state) =>
-    plan.target === 'seen'
-      ? 'ONE MORE CONCRETE DETAIL: something they have seen themselves, or been told, about the specific thing they just named. English: "What have you seen or been told about <their topic>?" Spanish: "¿Qué ha visto o qué le han contado sobre <su tema>?"'
-      : plan.target === 'self'
-      ? 'ONE CONCRETE DETAIL about the specific thing they just named: how long, how many, when, who. English: "How long have you dealt with <their topic>?" Spanish: "¿Cuánto tiempo lleva usted con <su tema>?" Never ask what it cost or how often if they described a hardship, and never ask for something they already stated.'
-      : `ONE CONCRETE DETAIL about their ${state.relation ?? plan.target}: what the ${state.relation ?? plan.target} told them or what they saw. English: "What has your ${plan.target} told you about <their topic>?" Spanish: "¿Qué le ha contado su ${plan.target} sobre <su tema>?" Use "your ${plan.target}".`,
-  now: () => 'WHERE THINGS STAND NOW: what is happening today with the thing they named. English: "What is happening with <their topic> now?" Spanish: "¿Qué está pasando con <su tema> ahora?"',
+  moment: (_p, _s, subject) => `ONE CONCRETE MOMENT: when something happened, or a specific time or situation, about the thing they named, in their own words. No examples, never suggest what might have happened, and never "what happened" or "what did you do". Open with "what" (a short answer needs a few-words question), about the thing they named. Spanish: "¿Qué estaba pasando cuando empezó <lo que mencionó>?"${subject ? ` The campaign's topic is "${subject}".` : ''}`,
+  detail: (plan, state) => {
+    // The angle rotates with the follow-ups already asked: what happened next, who was touched, what it took.
+    const k = state.asked.filter((a) => !a.synthetic && a.piece === 'detail').length;
+    const angles = [
+      'what they did, or what happened next. Shapes: "What did you do after <their words for the event>?" or "What happened next with <their noun>?"',
+      'who was involved or touched by it. Shapes: "What happened to the families when <their words for the event>?" (families, parents and children may be named here) or "Who else was involved with <their noun>?"',
+      state.hardship ? 'what changed afterwards. Shape: "What changed after <their words for the event>?"' : 'what it took in time or money. Shapes: "How much time did <their noun> take?" or "How much did <their noun> cost?"',
+    ];
+    const anchor = plan.target && plan.target !== 'next' && plan.target !== 'else' ? plan.target : null;
+    return `A FOLLOW-UP on something concrete in their LAST answer${anchor ? `: "${anchor}" (their own words; say "your" where they said "my" or "our")` : ' (nothing in it names a thing, so ask what happened after what they said, in their own words)'}. Ask about ${angles[k % angles.length]}. Build it only from their own words: the only words you may add are plain question words and verbs such as did, do, happen, was, were. Never add a reason, a feeling, a difficulty or a person they did not name. One small thing a person can answer in a few words. Do not ask for anything they already stated, and do not repeat the shape of your earlier questions. Spanish: use usted.`;
+  },
+  now: () => 'WHERE THINGS STAND TODAY for what they described. Ask how things stand today in your own words, naming one specific thing of theirs (a place, a person, a number) from their answers, and opening with "what" or "how". Do not use the stock "What is happening with the topic now" with the campaign topic. No examples, no suggested answer.',
   ask: (plan, _s, subject, lang) =>
     plan.target === 'again'
       ? `WHAT THEY WANT, ASKED A SECOND TIME in different words: they did not say what they want a decision-maker to understand or do. Use this shape and no other: ${lang === 'es' ? `"¿Qué le diría usted a un legislador sobre ${subject ?? 'esto'}?"` : `"What would you tell a legislator about ${subject ?? 'this'}?"`} No examples, no suggested answer.`

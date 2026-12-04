@@ -89,7 +89,9 @@ export async function runTurn(opts: { def: GuideDef; ctx: GuideCtx; messages: Re
 
     if (plan.fixed) {
       const q = generateQuestion(def, ctx, plan, state);
-      if (q) return done(q, 'code');
+      // "Just write it": a few plain words that the request was heard, then the one question.
+      const heard = def.lines.writeItHeard?.[ctx.lang];
+      if (q) return done(heard ? `${heard} ${q}` : q, 'code');
     } else {
       let correction: string | null = null;
       // At most two model calls in a turn, however many pieces are tried: once spent, only the generator words a question.
@@ -108,7 +110,10 @@ export async function runTurn(opts: { def: GuideDef; ctx: GuideCtx; messages: Re
         const split = ackAllowed(def, state, messages) ? splitClause(cleanQuestion(raw, true) ?? '') : null;
         const fail = cleaned === null ? ({ code: 'filler', detail: 'opens with filler' } as Failure) : validateQuestion(cleaned, { def, ctx, plan, state });
         if (cleaned !== null && !fail) {
-          const ack = split && split.question === cleaned && validAck(split.clause, state.lastAnswer ?? '') ? `${split.clause.replace(/[.,]+$/, '')}. ` : '';
+          // The model's clause when it wrote a valid one; else, after a personal disclosure, the guide's own: a fact of theirs, validated by the same code check.
+          const modelAck = split && split.question === cleaned && validAck(split.clause, state.lastAnswer ?? '') ? `${split.clause.replace(/[.,]+$/, '')}. ` : '';
+          const own = !modelAck && ackAllowed(def, state, messages) ? def.ackClause?.(state, ctx) ?? null : null;
+          const ack = modelAck || (own && validAck(own, state.lastAnswer ?? '') ? `${own.replace(/[.,]+$/, '')}. ` : '');
           return done(`${ack}${cleaned}`, attempt === 0 ? 'model' : 'retry');
         }
         const failed: Failure = { ...fail!, wording: cleaned ?? raw };
@@ -116,7 +121,11 @@ export async function runTurn(opts: { def: GuideDef; ctx: GuideCtx; messages: Re
         correction = correctionFor(failed, plan, state);
       }
       const q = generateQuestion(def, ctx, plan, state, ackAllowed(def, state, messages));
-      if (q) return done(q, 'generator');
+      if (q) {
+        // The guide's own acknowledgement after a personal disclosure goes in front of a generated question too (never twice: ackAllowed).
+        const own = ackAllowed(def, state, messages) && !/^[^?¿]*[.!]\s/.test(q) ? def.ackClause?.(state, ctx) ?? null : null;
+        return done(own && validAck(own, state.lastAnswer ?? '') ? `${own.replace(/[.,]+$/, '')}. ${q}` : q, 'generator');
+      }
     }
     // No wording passes: move to the next open piece, then hand off.
     skip.push(plan.piece);

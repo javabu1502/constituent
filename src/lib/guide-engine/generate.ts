@@ -57,7 +57,7 @@ export function nounIn(text: string, lang: Lang): string | null {
   const people = [...text.matchAll(PEOPLE)];
   if (people.length) return `the ${people[people.length - 1][1].toLowerCase()}`;
   // Lower-case words only: a capitalised word is a place or a name ("Sparks"), not a thing.
-  const plural = [...text.matchAll(/\b([a-z]{4,}s)\b/g)].map((m) => m[1]).filter((w) => !STOP.has(w) && !REL_WORDS.has(w) && !PRESENT_VERBS.has(w) && !/ss$/.test(w));
+  const plural = [...text.matchAll(/\b([a-z]{4,}s)\b/g)].map((m) => m[1]).filter((w) => !STOP.has(w) && !/^(years|months|weeks|days|hours|times|things|dollars|people|cents|minutes)$/.test(w) && !REL_WORDS.has(w) && !PRESENT_VERBS.has(w) && !/ss$/.test(w));
   return plural.length ? `the ${plural[plural.length - 1]}` : null;
 }
 

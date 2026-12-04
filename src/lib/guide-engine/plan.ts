@@ -20,23 +20,103 @@ export function openTargets(p: PieceDef, state: State): string[] {
   return all.filter((t) => !used.has(t));
 }
 
+/** The follow-up target that names nothing: what happened after what they just said. */
+export const NEXT_TARGET = 'next';
+/** The follow-ups that name nothing, each asked at most once (the story guide's templates for them read back as these). */
+const GENERIC_TARGETS = [
+  { target: NEXT_TARGET, re: /what happened after that|qu[eé] pas[oó] despu[eé]s de eso/i },
+  { target: 'else', re: /what else was part of that|qu[eé] m[aá]s fue parte de eso/i },
+];
+
+type Next = { piece: string; target: string; about?: string | null };
+
+const ownWordsOf = (def: GuideDef, s: State): number => def.ownWords?.(s) ?? s.counters.answerWords;
+/** Fewer of their own words than the hand-off needs (the draft step refuses less). Always false for a guide with no such floor. */
+const underFloor = (def: GuideDef, s: State): boolean => !!def.handoffMinWords && ownWordsOf(def, s) < def.handoffMinWords(s);
+
+/** Body questions (what happened, what it was like) they have answered. */
+export function bodyAnswered(def: GuideDef, s: State): number {
+  const ids = new Set(def.pieces.filter((p) => p.body).map((p) => p.id));
+  return s.asked.filter((a) => !a.synthetic && ids.has(a.piece) && a.reply?.kind === 'answer').length;
+}
+
+/** Their first message already holds every required piece (but the ask): there is nothing to interview for. */
+const completeFirstMessage = (def: GuideDef, ctx: GuideCtx, s: State): boolean =>
+  s.counters.questions === 0 && def.pieces.filter((p) => !p.lastPiece && (!p.enabled || p.enabled(ctx)) && isRequired(p, ctx)).every((p) => s.pieces[p.id] === 'volunteered');
+
+/** Interview before asking: enough body questions answered, unless they declined, said to just write it, or covered everything at once. Always true for a guide with no such rule. */
+export function depthMet(def: GuideDef, ctx: GuideCtx, s: State): boolean {
+  if (!def.minBeforeAsk) return true;
+  return s.counters.declines > 0 || s.counters.wroteIt || bodyAnswered(def, s) >= def.minBeforeAsk || completeFirstMessage(def, ctx, s);
+}
+
+/** The last piece (the ask) may be asked now: the interview is deep enough and the words are there, or the budget leaves no room for more. */
+export function lastPieceReady(def: GuideDef, ctx: GuideCtx, s: State): boolean {
+  if (!def.minBeforeAsk) return true;
+  if (s.counters.questions + 1 >= def.ceiling(ctx, s)) return true;
+  return depthMet(def, ctx, s) && !underFloor(def, s);
+}
+
+/** How many questions the late and last pieces still need: the follow-ups may not use them. */
+function reserved(def: GuideDef, ctx: GuideCtx, s: State, freshAnchor = false): number {
+  // A late piece ("where things stand") gives way to something new in their last answer; the last piece (the ask) never does.
+  return def.pieces.filter((q) => (q.lastPiece || (q.late && !freshAnchor)) && (!q.enabled || q.enabled(ctx)) && !s.blocked[q.id] && s.pieces[q.id] === 'not_asked' && openTargets(q, s).length > 0).length;
+}
+
+/**
+ * A follow-up on something concrete in their last answer: wanted while the interview is not deep enough, while they are under the
+ * word floor, or whenever their last answer introduced something new (a person, an event, a number, a decision), until only the
+ * questions the late and last pieces need are left. Never after a decline. The target is the thing to follow, in their words.
+ */
+function followPick(def: GuideDef, ctx: GuideCtx, s: State, p: PieceDef, skip: ReadonlyArray<string>): Next | null {
+  if (!def.followAnchors || skip.includes(p.id) || s.blocked[p.id] || s.counters.declines > 0 || s.counters.wroteIt) return null;
+  // Everything was said in one message: nothing to interview for.
+  if (completeFirstMessage(def, ctx, s)) return null;
+  const a = def.followAnchors(s, ctx);
+  if (s.counters.questions + reserved(def, ctx, s, a.fresh.length > 0) >= def.ceiling(ctx, s)) return null;
+  const first = s.pieces[p.id] === 'not_asked';
+  const wanted = a.fresh.length > 0 || !depthMet(def, ctx, s) || underFloor(def, s) || (first && isRequired(p, ctx));
+  // Nothing of theirs left to name but still not deep enough or under the floor: "What happened after that?" (the near-repeat check keeps it from being asked twice).
+  const generic = !depthMet(def, ctx, s) || underFloor(def, s) ? GENERIC_TARGETS.find((g) => !s.asked.some((x) => !x.synthetic && g.re.test(x.text)))?.target : undefined;
+  const target = wanted ? a.fresh[0] ?? a.recent[0] ?? generic : undefined;
+  return target ? { piece: p.id, target, about: GENERIC_TARGETS.some((g) => g.target === target) ? null : target } : null;
+}
+
+/** Whether a follow-up question is available this turn (the judge is then not needed: code follows their answer). */
+export function followAvailable(def: GuideDef, ctx: GuideCtx, s: State): boolean {
+  const p = def.pieces.find((x) => x.follow && (!x.enabled || x.enabled(ctx)));
+  return !!p && followPick(def, ctx, s, p, []) !== null;
+}
+
 /** The next piece to ask, or null. `skip` lists pieces the caller could not word. */
-export function nextPiece(def: GuideDef, ctx: GuideCtx, state: State, skip: ReadonlyArray<string> = [], forceFloors = false): { piece: string; target: string } | null {
-  const declined = state.counters.declines > 0 && !forceFloors;
-  for (const p of def.pieces) {
-    if (p.enabled && !p.enabled(ctx)) continue;
-    if (skip.includes(p.id) || state.blocked[p.id]) continue;
-    const targets = openTargets(p, state);
-    if (!targets.length) continue;
-    const first = state.pieces[p.id] === 'not_asked';
-    const floorsOpen = forceFloors || (!state.floorsMet && !declined);
-    if (first) {
-      if (isRequired(p, ctx) || (p.floorDriven && floorsOpen)) return { piece: p.id, target: targets[0] };
-    } else if (p.extraAsks && state.counts[p.id] < 1 + p.extraAsks && floorsOpen) {
-      return { piece: p.id, target: targets[0] };
+export function nextPiece(def: GuideDef, ctx: GuideCtx, s: State, skip: ReadonlyArray<string> = [], forceFloors = false): Next | null {
+  const declined = s.counters.declines > 0 && !forceFloors;
+  const pass = (allowLast: boolean): Next | null => {
+    for (const p of def.pieces) {
+      if (p.enabled && !p.enabled(ctx)) continue;
+      if (skip.includes(p.id) || s.blocked[p.id]) continue;
+      // The follow-up piece is only ever asked as a follow-up on their answer, and not before the pieces ahead of it are closed.
+      if (p.follow) {
+        const f = followPick(def, ctx, s, p, skip);
+        if (f) return f;
+        continue;
+      }
+      if (p.lastPiece && !allowLast) continue;
+      const targets = openTargets(p, s);
+      if (!targets.length) continue;
+      const first = s.pieces[p.id] === 'not_asked';
+      const floorsOpen = forceFloors || (!s.floorsMet && !declined);
+      if (first) {
+        // A late piece is worded from the newest thing of theirs that nothing has asked about yet.
+        if (isRequired(p, ctx) || (p.floorDriven && floorsOpen)) return { piece: p.id, target: targets[0], about: p.late ? def.followAnchors?.(s, ctx).recent[0] ?? null : undefined };
+      } else if (p.extraAsks && s.counts[p.id] < 1 + p.extraAsks && floorsOpen) {
+        return { piece: p.id, target: targets[0] };
+      }
     }
-  }
-  return null;
+    return null;
+  };
+  // With the interview not deep enough, the ask waits; only when nothing else can be asked does it come.
+  return pass(lastPieceReady(def, ctx, s)) ?? (lastPieceReady(def, ctx, s) ? null : pass(true));
 }
 
 /** Not enough to write from: few words, no decline, and no piece answered or volunteered. */
@@ -53,7 +133,7 @@ function isOpen(p: PieceDef, ctx: GuideCtx, s: State, skip: ReadonlyArray<string
 }
 
 /** The first enabled piece with a target nobody has asked about: the judge may take a piece past its usual extra asks, never a repeat. */
-function anyOpen(def: GuideDef, ctx: GuideCtx, s: State, skip: ReadonlyArray<string>): { piece: string; target: string } | null {
+function anyOpen(def: GuideDef, ctx: GuideCtx, s: State, skip: ReadonlyArray<string>): Next | null {
   for (const p of def.pieces) {
     if ((p.enabled && !p.enabled(ctx)) || skip.includes(p.id) || s.blocked[p.id] || s.pieces[p.id] === 'declined' || s.pieces[p.id] === 'no_probe') continue;
     const t = openTargets(p, s);
@@ -75,10 +155,16 @@ export function gatePiece(def: GuideDef, ctx: GuideCtx, s: State, skip: Readonly
 /** The guide already opened a question with its "One more question." sentence. */
 const saidLast = (def: GuideDef, s: State): boolean => !!def.lines.lastQuestion && s.asked.some((a) => a.lastSaid);
 
-/** This question is the last one: no question can follow it. Never twice. */
+/**
+ * "One more question.": only on a question after which code hands off whatever the reply. Never below the hand-off word floor (the
+ * reply could still leave them short), and for a guide with an interview rule only at the budget's end or on the last piece's final
+ * wording (the ask's second asking), never on the first asking while a second is still possible. Never twice.
+ */
 function markLast(def: GuideDef, ctx: GuideCtx, s: State, q: QuestionPlan, ceilingHit: boolean, onlyOpen: boolean): QuestionPlan {
-  if (!def.lines.lastQuestion || saidLast(def, s) || s.counters.wroteIt) return q;
-  return ceilingHit || onlyOpen ? { ...q, last: true } : q;
+  if (!def.lines.lastQuestion || saidLast(def, s) || s.counters.wroteIt || underFloor(def, s)) return q;
+  const pd = def.pieces.find((p) => p.id === q.piece);
+  const finalWording = !!pd?.lastPiece && openTargets(pd, s).length <= 1;
+  return ceilingHit || finalWording || (!def.minBeforeAsk && onlyOpen) ? { ...q, last: true } : q;
 }
 
 const answeredQuestion = (s: State): boolean => s.asked.some((a) => a.reply?.kind === 'answer');
@@ -100,7 +186,9 @@ function guardPlan(def: GuideDef, ctx: GuideCtx, s: State, skip: ReadonlyArray<s
     return { kind: 'handoff', reason: 'write_it' };
   }
   if (s.counters.declines >= 2) return { kind: 'handoff', reason: 'declines' };
-  if (s.counters.questions > 0 && def.closeWhen?.(s, ctx)) return { kind: 'handoff', reason: 'close' };
+  // "One more question." was sent: whatever the reply, the only next move is the hand-off (no judge, no extra piece).
+  if (def.minBeforeAsk && saidLast(def, s)) return { kind: 'handoff', reason: 'last_said' };
+  if (s.counters.questions > 0 && def.closeWhen?.(s, ctx) && depthMet(def, ctx, s)) return { kind: 'handoff', reason: 'close' };
   if (s.counters.questions >= def.ceiling(ctx, s)) {
     // A gating piece (the view, on an open campaign) is asked once more even at the ceiling: no hand-off without it.
     const gate = gatePiece(def, ctx, s, skip);
@@ -113,69 +201,63 @@ function guardPlan(def: GuideDef, ctx: GuideCtx, s: State, skip: ReadonlyArray<s
 
 /** Whether the sufficiency judge should be asked this turn: the guide has a judge, no guard decides the turn, and they answered at least one question. */
 export function needsJudge(def: GuideDef, ctx: GuideCtx, s: State): boolean {
-  return !!def.judge && guardPlan(def, ctx, s, []) === null && (answeredQuestion(s) || s.counters.answerWords >= def.judge.minOpeningWords);
+  // When code follows their answer (a follow-up is wanted) the judge cannot change the turn: no call.
+  return !!def.judge && guardPlan(def, ctx, s, []) === null && !followAvailable(def, ctx, s) && (answeredQuestion(s) || s.counters.answerWords >= def.judge.minOpeningWords);
 }
 
 /**
  * The plan, with the hand-off floor applied: a hand-off the draft step would refuse (fewer of their own words than
- * `handoffMinWords`) is not sent. The next open piece is asked while questions remain; otherwise the need-more line.
+ * `handoffMinWords`) is not sent. The next open piece or a follow-up on their last answer is asked while questions remain;
+ * the need-more line only once none do (the ceiling).
  */
 export function planFromState(def: GuideDef, ctx: GuideCtx, s: State, skip: ReadonlyArray<string> = [], verdict: JudgeVerdict | null = null): Plan {
   const plan = planInner(def, ctx, s, skip, verdict);
-  if (plan.kind !== 'handoff' || !def.handoffMinWords || (def.ownWords?.(s) ?? s.counters.answerWords) >= def.handoffMinWords(s)) return plan;
-  if (s.counters.questions < def.ceiling(ctx, s) && !s.counters.wroteIt && s.counters.declines < 2) {
+  if (plan.kind !== 'handoff' || !def.handoffMinWords || ownWordsOf(def, s) >= def.handoffMinWords(s)) return plan;
+  if (s.counters.questions < def.ceiling(ctx, s) && !s.counters.wroteIt && s.counters.declines < 2 && plan.reason !== 'last_said') {
     const next = nextPiece(def, ctx, s, skip, true) ?? anyOpen(def, ctx, s, skip);
-    if (next) return markLast(def, ctx, s, { kind: 'question', piece: next.piece, target: next.target, fixed: false }, s.counters.questions + 1 >= def.ceiling(ctx, s), false);
+    if (next) return markLast(def, ctx, s, toQuestion(next), s.counters.questions + 1 >= def.ceiling(ctx, s), false);
   }
   return { kind: 'say', line: 'need_more' };
 }
+
+const toQuestion = (p: Next, about: string | null = null): QuestionPlan => ({ kind: 'question', piece: p.piece, target: p.target, fixed: false, about: p.about ?? about });
 
 function planInner(def: GuideDef, ctx: GuideCtx, s: State, skip: ReadonlyArray<string> = [], verdict: JudgeVerdict | null = null): Plan {
   const guard = guardPlan(def, ctx, s, skip);
   if (guard) return guard;
   // The judge may only add a question: it names a still-open piece, or code picks the next open one, or the hand-off.
   if (verdict) {
+    const reaches = s.counters.questions + 1 >= def.ceiling(ctx, s);
     if (verdict.enough) {
+      // Interview before asking: enough, but the ask waits for the depth and the words, and the follow-ups come first.
+      if (!lastPieceReady(def, ctx, s)) {
+        const more = nextPiece(def, ctx, s, skip, true);
+        if (more && !def.pieces.find((p) => p.id === more.piece)?.lastPiece) return toQuestion(more);
+      }
       // Enough, but the code gate is still open: ask that piece first, whatever the judge says.
       const gate = gatePiece(def, ctx, s, skip);
-      if (gate && def.pieces.find((p) => p.id === gate.piece)?.lastPiece && def.handoffMinWords && (def.ownWords?.(s) ?? s.counters.answerWords) < def.handoffMinWords(s) && s.counters.questions + 1 < def.ceiling(ctx, s)) {
-        // The draft step still needs more of their words, and the ask is the guide's last question: one more detail first, so no question follows the ask.
-        const more = nextPiece(def, ctx, s, [...skip, gate.piece], true);
-        if (more) return { kind: 'question', piece: more.piece, target: more.target, fixed: false };
-      }
       if (!gate) return { kind: 'handoff', reason: 'judge' };
-      const gq: QuestionPlan = { kind: 'question', piece: gate.piece, target: gate.target, fixed: false };
-      // The guide's last piece, asked once nothing else is left to ask: "One more question.".
-      return def.pieces.find((p) => p.id === gate.piece)?.lastPiece ? markLast(def, ctx, s, gq, s.counters.questions + 1 >= def.ceiling(ctx, s), true) : gq;
+      return markLast(def, ctx, s, toQuestion(gate), reaches, true);
     }
     const named = verdict.missing ? def.pieces.find((p) => p.id === verdict.missing) : undefined;
-    let pick = named && isOpen(named, ctx, s, skip) ? { piece: named.id, target: openTargets(named, s)[0] } : nextPiece(def, ctx, s, skip, true) ?? anyOpen(def, ctx, s, skip);
-    // The guide's last piece (the ask) comes after every other required piece has been asked or volunteered, whatever the judge names.
-    if (pick && def.pieces.find((p) => p.id === pick!.piece)?.lastPiece) {
-      const before = def.pieces.find((p) => p.id !== pick!.piece && !skip.includes(p.id) && (!p.enabled || p.enabled(ctx)) && !s.blocked[p.id] && s.pieces[p.id] === 'not_asked' && isRequired(p, ctx) && openTargets(p, s).length > 0);
-      // A teller still under the word floor gets the piece's extra detail question first too: the ask is never followed by a question the floor forces.
-      const extra = before ? null : !s.floorsMet && s.counters.declines === 0 ? nextPiece(def, ctx, s, [...skip, pick.piece], false) : null;
-      if (before) pick = { piece: before.id, target: openTargets(before, s)[0] };
-      else if (extra) pick = extra;
-    }
+    // A late or last piece the judge names waits for its turn (the interview rule); a follow-up is chosen by code from their answer.
+    const eligible = !!named && !named.follow && isOpen(named, ctx, s, skip) && (!named.lastPiece || lastPieceReady(def, ctx, s)) && (!named.late || depthMet(def, ctx, s));
+    const pick: Next | null = eligible ? { piece: named!.id, target: openTargets(named!, s)[0] } : nextPiece(def, ctx, s, skip, true) ?? anyOpen(def, ctx, s, skip);
     if (!pick) return { kind: 'handoff', reason: 'judge_exhausted' };
     const about = aboutPhrase(verdict, s);
-    // The last one: this question reaches the ceiling, or it is the only piece and target left to ask.
     const pd = def.pieces.find((p) => p.id === pick.piece);
-    // The guide's last piece (the ask) is the last question once nothing required is left unasked; its conditional second target does not count as more to come.
-    const unasked = def.pieces.some((p) => p.id !== pick.piece && (!p.enabled || p.enabled(ctx)) && !s.blocked[p.id] && s.pieces[p.id] === 'not_asked' && isRequired(p, ctx) && openTargets(p, s).length > 0);
-    const rest = pd?.lastPiece ? (unasked ? { piece: '', target: '' } : null) : nextPiece(def, ctx, s, [pick.piece], true) ?? anyOpen(def, ctx, s, [pick.piece]);
+    // The last one: this question reaches the ceiling, or it is the only piece and target left to ask.
+    const rest = nextPiece(def, ctx, s, [pick.piece], true) ?? anyOpen(def, ctx, s, [pick.piece]);
     // The judge may take a piece past its usual extra asks, so any further open target means more can follow.
-    const moreOfPiece = !pd?.lastPiece && !!pd && openTargets(pd, s).length > 1;
-    const reaches = s.counters.questions + 1 >= def.ceiling(ctx, s);
-    return markLast(def, ctx, s, { kind: 'question', piece: pick.piece, target: pick.target, fixed: false, about }, reaches, !rest && !moreOfPiece && !gatePiece(def, ctx, s, [pick.piece]));
+    const moreOfPiece = !!pd && !pd.lastPiece && openTargets(pd, s).length > 1;
+    return markLast(def, ctx, s, toQuestion(pick, pd?.follow ? null : about), reaches, !rest && !moreOfPiece && !gatePiece(def, ctx, s, [pick.piece]));
   }
   return planByCode(def, ctx, s, skip);
 }
 
 function planByCode(def: GuideDef, ctx: GuideCtx, s: State, skip: ReadonlyArray<string>): Plan {
   const next = nextPiece(def, ctx, s, skip);
-  if (next) return markLast(def, ctx, s, { kind: 'question', piece: next.piece, target: next.target, fixed: false }, s.counters.questions + 1 >= def.ceiling(ctx, s), false);
+  if (next) return markLast(def, ctx, s, toQuestion(next), s.counters.questions + 1 >= def.ceiling(ctx, s), false);
   return underMinimum(def, s) && s.counters.needMore === 0 ? { kind: 'say', line: 'need_more' } : { kind: 'handoff', reason: 'done' };
 }
 
