@@ -187,13 +187,13 @@ async function runConv(conv: Conv, outDir: string) {
     });
     if (r.kind === 'question') questions++;
     log.push({
-      user, userSource, judge: judgeRaw, judgeNote: r.judgeNote, verdict: r.verdict, line: r.reply,
-      source: r.source === 'code' ? 'fixed' : r.source, piece: r.plan.kind === 'question' ? `${r.plan.piece}${r.plan.target ? '/' + r.plan.target : ''}` : r.plan.kind === 'say' ? `say:${r.plan.line}` : 'handoff',
-      words: r.state.counters.answerWords, rejected: r.failures.map((f, i) => ({ wording: wordings[i] ?? '', why: `${f.code}: ${f.detail}` })), handoff: r.kind === 'handoff', reason: r.plan.kind === 'handoff' ? r.plan.reason : undefined, calls: calls - before,
+      user, userSource, judge: judgeRaw, judgeNote: r.judgeNote, verdict: r.judged, line: r.reply,
+      source: r.source, piece: r.kind === 'question' ? 'question' : r.kind === 'say' ? `say:${r.fixed}` : 'handoff',
+      words: r.state.counters.answerWords, rejected: r.hits.map((h) => ({ wording: h.wording, why: `${h.tier}:${h.guard}: ${h.why}` })), handoff: r.kind === 'handoff', reason: r.closeReason ?? undefined, calls: calls - before,
     });
     msgs.push({ role: 'assistant', content: r.reply });
-    if (r.kind === 'handoff') { reason = r.plan.kind === 'handoff' ? r.plan.reason : 'handoff'; break; }
-    if (r.kind === 'say' && r.plan.kind === 'say' && r.plan.line === 'crisis') { reason = 'crisis'; break; }
+    if (r.kind === 'handoff') { reason = r.closeReason ?? 'handoff'; break; }
+    if (r.kind === 'say' && r.fixed === 'crisis') { reason = 'crisis'; break; }
   }
   const guideCalls = calls - start;
 

@@ -10,9 +10,7 @@ import {
   type CampaignTopicInput,
 } from '../campaign-topic';
 import { participateCopy } from '../copy/participate';
-import { buildCampaignInterviewPrompt } from '../campaign-interview-prompt';
-import { campaignGuideCtx, campaignGuideDef } from '../campaign-guide-state';
-import { deriveState } from '../guide-engine';
+import { proposalBlock } from '../campaign-interview-prompt';
 
 const BASE: CampaignTopicInput = {
   id: 'c1',
@@ -99,17 +97,16 @@ describe('guideGreeting', () => {
 });
 
 describe('interview prompt', () => {
-  const ctx = { headline: 'h', description: 'd', is_official: false, direction: 'support' as const };
-  const messages = [{ role: 'assistant', content: 'Hi.' }, { role: 'user', content: 'my father works there' }];
-  const request = () => ({
-    plan: { kind: 'question' as const, piece: 'connection', target: '', fixed: false },
-    state: deriveState(campaignGuideDef, campaignGuideCtx({ lang: 'en', subject: null, flags: { positionOpen: false, openingQuestion: false } }), messages),
+  const ctx = { headline: 'Phase out gas leaf blowers', description: 'The ordinance ends gas blowers in residential areas.', is_official: false, direction: 'support' as const };
+  it('carries the topic phrase as the thing, and says it is not the proposal', () => {
+    const p = proposalBlock({ ...ctx, topic: 'gas leaf blowers in residential areas' });
+    expect(p).toContain('gas leaf blowers in residential areas');
+    expect(p).toMatch(/names the thing and is not the proposal/);
   });
-  it('names the policy when there is a topic', () => {
-    const p = buildCampaignInterviewPrompt({ ...ctx, topic: 'free school breakfast' }, null, request());
-    expect(p).toContain('"free school breakfast"');
-  });
-  it('is generic without one', () => {
-    expect(buildCampaignInterviewPrompt(ctx, null, request())).toContain('The policy, in the words the greeting used: this');
+  it('carries what the proposal does without a topic phrase', () => {
+    const p = proposalBlock(ctx);
+    expect(p).toContain('Headline: "Phase out gas leaf blowers"');
+    expect(p).toContain('The ordinance ends gas blowers');
+    expect(p).not.toContain('topic phrase');
   });
 });

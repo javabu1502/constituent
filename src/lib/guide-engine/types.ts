@@ -66,8 +66,6 @@ export interface GuideDef {
   defaultPiece: string;
   /** Order in which pieces are tried when classifying a question. */
   classifyOrder: string[];
-  /** The hand-off cannot happen before this many questions were asked AND answered, unless the person declined, said to just write it, or gave every required piece in their first message. Default 0. */
-  minAnsweredQuestions?: number;
   /** Questions the guide may ask (not counting the greeting). */
   ceiling: (ctx: GuideCtx, state: State) => number;
   /** Hand-off needs one of these once the required pieces are closed (waived after a decline, write-it or a spent budget). */

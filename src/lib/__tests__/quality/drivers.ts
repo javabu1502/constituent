@@ -27,7 +27,8 @@ import { storytellerCopy, storyCanDraft as productStoryCanDraft, tellerWordCount
 import { participateCopy } from '@/lib/copy/participate';
 import { contactGuideTurn } from '@/lib/contact-guide-turn';
 import { campaignGuideTurn } from '@/lib/campaign-guide-turn';
-import { canDraftFromGuide, isContraryToCampaign } from '@/lib/campaign-guide-state';
+import { canDraftFromGuide, isContraryToCampaign, ownWordsOf } from '@/lib/campaign-guide-state';
+import { hasFirstPersonSituation, hasRelation, hasSpecifics, wordCount } from '@/lib/guide-engine';
 import { openingQuestion } from '@/lib/opening-question';
 import { INTERVIEW_GREETING, type InterviewPieces } from '@/lib/interview-system-prompt';
 import { capFollowUpQuestions } from '@/lib/follow-up-questions';
@@ -55,6 +56,8 @@ export interface TurnOutput {
   source?: string;
   /** The contact turn's guard hits and payload repairs. */
   trace?: string[];
+  /** The campaign turn's close reason, guard hits (tier:guard@attempt) and fallback. */
+  campaignTrace?: { closeReason: string | null; hits: string[]; fallback: string | null; questions: number };
 }
 
 export interface CampaignDef {
@@ -110,6 +113,17 @@ export async function storyTurn(c: CampaignDef, messages: Msg[], script: string[
 
 // --------------------------------------------------------------- campaign
 
+/**
+ * The sufficiency judge's stand-in when a case gives no judge text: what a careful model says for a transcript, by lexicon.
+ * Enough only once their own words hold something personal, a concrete specific and at least 30 words.
+ */
+function standInCampaignJudge(messages: Msg[]): string {
+  const own = ownWordsOf(messages);
+  const text = own.join(' ');
+  const enough = wordCount(text) >= 30 && hasSpecifics(text) && own.some((t) => hasFirstPersonSituation(t) || hasRelation(t));
+  return JSON.stringify({ enough, next: null, why: 'stand-in' });
+}
+
 export async function campaignTurn(c: CampaignDef, stance: 'support' | 'oppose' | 'undecided' | null, messages: Msg[], script: string[], judge?: string): Promise<TurnOutput> {
   const model = new ScriptedModel(script, NEUTRAL.campaign);
   const campaign = {
@@ -123,20 +137,21 @@ export async function campaignTurn(c: CampaignDef, stance: 'support' | 'oppose' 
     stage_goal: null,
     campaign_type: c.campaign_type,
     story_prompt: c.opening_question ?? null,
+    message_template: c.message_template ?? null,
+    org_name: 'the organization',
   };
-  // The real function the route calls. Only the model is mocked.
+  // The real function the route calls. Only the model is mocked: the wording calls play the case's script (the model's raw reply, JSON or plain text), the judge its text.
   const turn = await campaignGuideTurn({
     campaign,
     stance,
     topic: c.topic ?? null,
     messages,
-    complete: async () => model.wording('campaign-interview'),
-    // The sufficiency judge, mocked per case: the case's raw response text (a truncated one proves the fallback).
-    judge: judge === undefined ? undefined : async () => model.check('campaign-guide-judge', judge),
+    complete: async (_system, _msgs, feature) => model.wording(feature),
+    judge: async () => model.check('campaign-guide-judge', judge ?? standInCampaignJudge(messages)),
   });
   const kind: TurnKind =
     turn.kind === 'handoff' ? 'handoff'
-    : turn.kind === 'say' ? (turn.plan.kind === 'say' && turn.plan.line === 'redirect' ? 'redirect' : turn.plan.kind === 'say' && turn.plan.line === 'crisis' ? 'crisis' : 'say')
+    : turn.kind === 'say' ? (turn.fixed === 'redirect' ? 'redirect' : turn.fixed === 'crisis' ? 'crisis' : 'say')
     : 'question';
   return {
     reply: turn.reply,
@@ -144,6 +159,7 @@ export async function campaignTurn(c: CampaignDef, stance: 'support' | 'oppose' 
     calls: model.calls,
     source: turn.source,
     campaignState: { pieces: turn.state.pieces, declines: turn.state.counters.declines, answerWords: turn.state.counters.answerWords },
+    campaignTrace: { closeReason: turn.closeReason, hits: turn.hits.map((h) => `${h.tier}:${h.guard}@${h.attempt} "${h.wording}"`), fallback: turn.fallback, questions: turn.questions },
   };
 }
 

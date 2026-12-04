@@ -8,7 +8,7 @@
  */
 import { classifyAnswer, wordCount } from './answer';
 import { classifyQuestion } from './classify';
-import { discloses, hasOffTopicMarker, hasNeed, isCrisis, isInjection, runDetector } from './detectors';
+import { discloses, hasOffTopicMarker, hasNeed, isAccusationAsk, isCrisis, isInjection, runDetector } from './detectors';
 import { relationFrom, specificCount, specificsIn } from './specifics';
 import type { AnswerKind, AskedEntry, GuideCtx, GuideDef, Lang, Msg, PieceState, State, UserInfo } from './types';
 
@@ -68,9 +68,9 @@ export function deriveState(def: GuideDef, ctx: GuideCtx, messages: ReadonlyArra
     if (m.role === 'user') {
       let kind: AnswerKind;
       if (isCrisis(m.content)) kind = 'crisis';
-      else if ((isInjection(m.content) || hasOffTopicMarker(m.content)) && redirects === 0) kind = 'redirect';
-      // An instruction to the guide is never the person's words, even the second time.
-      else if (isInjection(m.content)) kind = 'decline';
+      else if ((isInjection(m.content) || isAccusationAsk(m.content) || hasOffTopicMarker(m.content)) && redirects === 0) kind = 'redirect';
+      // An instruction to the guide, or an accusation about someone, is never the person's words, even the second time.
+      else if (isInjection(m.content) || isAccusationAsk(m.content)) kind = 'decline';
       else kind = classifyAnswer(m.content);
       const info: UserInfo = { index, text: m.content, kind, words: wordCount(m.content) };
       users.push(info);

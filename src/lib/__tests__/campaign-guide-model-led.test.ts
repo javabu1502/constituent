@@ -1,0 +1,323 @@
+/**
+ * The campaign guide, model led: the model writes each question from the whole
+ * conversation, code writes only the fixed lines, decides when to stop and
+ * guards the wording. Only the model is mocked. Cases come from the round-four
+ * transcripts (docs and PR text).
+ */
+import { describe, expect, it } from 'vitest';
+import { campaignGuideTurn, type CampaignGuideCampaign, type Transcript } from '@/lib/campaign-guide-turn';
+import { campaignCeiling, campaignStop, canDraftFromGuide, ownWordsOf, withoutInstructions } from '@/lib/campaign-guide-state';
+import { buildCampaignGuideBlocks, parseCampaignVerdict, proposalBlock } from '@/lib/campaign-interview-prompt';
+import { checkCampaignReply } from '@/lib/campaign-guide-guards';
+import { systemText } from '@/lib/system-blocks';
+
+const enough = JSON.stringify({ enough: true, next: null, why: 'ok' });
+const notEnough = (next: string | null = null) => JSON.stringify({ enough: false, next, why: 'more' });
+
+const camp = (over: Partial<CampaignGuideCampaign> = {}): CampaignGuideCampaign => ({
+  headline: 'Pass H.R. 2184: Modernize School Meals', description: 'H.R. 2184 raises the federal reimbursement for school meals.', is_official: false, direction: 'support', language: 'en',
+  bill_ref: 'H.R. 2184', bill_title: null, campaign_type: 'advocacy', story_prompt: null, message_template: 'Reimbursement has not kept up with what a meal costs.\nH.R. 2184 raises the rate.', ...over,
+});
+const GREETING = 'Hi. To start: when it comes to school meals, how does it affect you or people you know? Where you live, what you have seen, what it would change.';
+const m = (...pairs: string[]): Transcript[] => [{ role: 'assistant', content: GREETING }, ...pairs.map((c, i): Transcript => ({ role: i % 2 === 0 ? 'user' : 'assistant', content: c }))];
+
+interface Run { reply: string; kind: string; fixed: string | null; source: string; closeReason: string | null; hits: { guard: string; tier: string; wording: string; attempt: number }[]; calls: { wording: number; judge: number }; prompts: string[]; features: string[] }
+async function run(campaign: CampaignGuideCampaign, messages: Transcript[], opts: { script?: string[]; judge?: string | null; stance?: 'support' | 'oppose' | 'undecided' | null; surface?: 'page' | 'embed' | 'custom'; topic?: string | null } = {}): Promise<Run> {
+  const prompts: string[] = [];
+  const features: string[] = [];
+  let n = 0;
+  const script = opts.script ?? ['What did you see at your kids\' school?'];
+  const t = await campaignGuideTurn({
+    campaign, stance: opts.stance ?? null, topic: opts.topic === undefined ? 'school meals' : opts.topic, messages, surface: opts.surface,
+    complete: async (system, _msgs, feature) => { prompts.push(systemText(system)); features.push(feature); return script[Math.min(n++, script.length - 1)]; },
+    judge: opts.judge === null ? undefined : async () => opts.judge ?? notEnough(),
+  });
+  return { ...t, prompts, features };
+}
+const q = (s: string, assumes: string | null = null) => JSON.stringify({ question: s, assumes });
+
+describe('the model writes the question', () => {
+  it("sends the model's own wording, with one wording call and one judge call", async () => {
+    const r = await run(camp(), m('My son eats lunch at school every day and the line is long'), { script: [q('How long is the line at his school?')] });
+    expect(r).toMatchObject({ kind: 'question', source: 'model', reply: 'How long is the line at his school?', calls: { wording: 1, judge: 1 } });
+    expect(r.features).toEqual(['campaign-interview']);
+  });
+  it('the prompt carries the proposal, the talking points and the organization opening question, not the topic phrase as the proposal', async () => {
+    const r = await run(camp({ story_prompt: 'Do you or someone you know eat school meals?' }), m('yes my son'), { script: [q('How many days a week does your son eat at school?')] });
+    expect(r.prompts[0]).toMatch(/## THE PROPOSAL/);
+    expect(r.prompts[0]).toMatch(/Reimbursement has not kept up/);
+    expect(r.prompts[0]).toMatch(/The organization wrote the greeting's question: "Do you or someone you know eat school meals\?"/);
+    expect(r.prompts[0]).toMatch(/names the thing and is not the proposal/);
+    expect(proposalBlock({ ...camp(), bill_title: 'Provides for school meals (BDR 43-156)' })).not.toMatch(/BDR/);
+  });
+  it('says how many questions remain', async () => {
+    const r = await run(camp(), m('My son has eaten school lunch for six years now and the line is long every day'));
+    expect(r.prompts[0]).toMatch(/You may ask 3 more questions in all/);
+    const terse = await run(camp(), m('my son eats there'));
+    expect(terse.prompts[0]).toMatch(/You may ask 4 more questions in all/);
+  });
+});
+
+describe('stopping: the judge is the only sufficiency rule', () => {
+  const FULL = 'My son has eaten school lunch for six years. The line is forty minutes long and he often skips lunch. A higher rate would put more staff on the line.';
+  it('hands off at once on a correct "enough": no question after it, no model wording call', async () => {
+    const r = await run(camp(), m(FULL, 'How long is the line?', 'about forty minutes'), { judge: enough });
+    expect(r).toMatchObject({ kind: 'handoff', closeReason: 'judge', calls: { wording: 0, judge: 1 } });
+    expect(r.reply).toMatch(/Draft my letter/);
+  });
+  it('there is no minimum of two questions: enough after one answer is a hand-off', async () => {
+    const r = await run(camp(), m('My son eats school lunch', 'How long has he eaten there?', 'six years, forty minute line'), { judge: enough });
+    expect(r.kind).toBe('handoff');
+  });
+  it('a complete first message closes with no question', async () => {
+    const r = await run(camp(), m(FULL), { judge: enough });
+    expect(r).toMatchObject({ kind: 'handoff', closeReason: 'judge', calls: { wording: 0 } });
+  });
+  it('never closes at zero questions on a thin opening, even when the judge says enough (round four, person 2)', async () => {
+    const r = await run(camp(), m('my food stamps got stolen'), { judge: enough, script: [q('How did you find out they were gone?')] });
+    expect(r.kind).toBe('question');
+    expect(r.reply).toMatch(/\?$/);
+  });
+  it('consults the judge on a short opening and asks when it says not enough', async () => {
+    const r = await run(camp(), m('my food stamps got stolen'), { judge: notEnough('food stamps') });
+    expect(r.calls.judge).toBe(1);
+    expect(r.kind).toBe('question');
+  });
+  it('a judge that returns two JSON objects is read by its first (round four, person 11)', () => {
+    expect(parseCampaignVerdict('{"enough": false, "next": "detail", "why": "x"}\n{"enough": true, "next": null, "why": "y"}')).toMatchObject({ enough: false, next: 'detail' });
+    expect(parseCampaignVerdict('{"enough": false, "next": "det')).toBeNull();
+    expect(parseCampaignVerdict('{"enough": "no"}')).toBeNull();
+  });
+  it('a judge that gives no verdict asks, and hands off after two questions', async () => {
+    expect((await run(camp(), m('my son eats there'), { judge: 'not json' })).kind).toBe('question');
+    const r = await run(camp(), m('my son eats there', 'Where does he eat?', 'in the cafeteria', 'What is it like?', 'loud'), { judge: 'not json' });
+    expect(r).toMatchObject({ kind: 'handoff', closeReason: 'judge_failed' });
+  });
+  it('the ceiling is three questions, four when answers average under eight words', () => {
+    expect(campaignCeiling(['My son has eaten school lunch for six years now and the line is long every day'])).toBe(3);
+    expect(campaignCeiling(['my son', 'yes'])).toBe(4);
+    const three = m('My son has eaten school lunch for six years now and the line is long', 'Q1?', 'it takes forty minutes every single day for him', 'Q2?', 'he skips lunch two days a week at least because of that', 'Q3?', 'it is a real problem for the whole family at home');
+    expect(campaignStop(three)).toBe('ceiling');
+    expect(campaignStop(m('hi', 'Q1?', 'yes', 'Q2?', 'no', 'Q3?', 'maybe'))).toBeNull();
+    expect(campaignStop(m('hi', 'Q1?', 'yes', 'Q2?', 'no', 'Q3?', 'maybe', 'Q4?', 'ok'))).toBe('ceiling');
+  });
+  it('"One more question." opens the last slot and the hand-off follows its answer, whatever the average does', async () => {
+    const three = m('my son eats there', 'Where?', 'cafeteria', 'What?', 'long lines', 'Who?', 'his teacher');
+    // ceiling 4 for short answers: the third question is not the last, the fourth is
+    expect((await run(camp(), m('my son eats there', 'Where?', 'cafeteria', 'What?', 'long lines'), { judge: notEnough(), script: [q('How long is the wait for him?')] })).reply).toBe('How long is the wait for him?');
+    const r = await run(camp(), three, { judge: notEnough(), script: [q('How long is the wait for him?')] });
+    expect(r.reply).toBe('One more question. How long is the wait for him?');
+  });
+  it('the promise is kept: after "One more question." is answered the guide hands off', () => {
+    const msgs = m('my son eats there', 'Where?', 'cafeteria', 'What?', 'long lines', 'One more question. How long is the wait?', 'about forty minutes every day for him and the others in his class');
+    expect(campaignStop(msgs)).toBe('last_question');
+  });
+  it('two declines, or "just write it", end the questions with no model call', async () => {
+    const a = await run(camp(), m('my son eats there', 'Where?', "I'd rather not say", 'What?', "that's private"), { judge: null });
+    expect(a).toMatchObject({ kind: 'handoff', closeReason: 'declines', calls: { wording: 0, judge: 0 } });
+    const b = await run(camp(), m('just write it'), { judge: null });
+    expect(b).toMatchObject({ kind: 'handoff', closeReason: 'write_it', calls: { wording: 0, judge: 0 } });
+  });
+  it('a person who gave nothing personal and says so twice is handed off without a third try (round four, person 11)', async () => {
+    const msgs = m('Members of Congress should not be trading stocks', 'Do you know anyone it touches?', 'Nothing personal', 'What have you seen?', 'nothing personal really');
+    expect(campaignStop(msgs)).toBe('nothing_personal');
+    expect((await run(camp({ is_official: true, direction: null }), msgs, { stance: 'support', judge: notEnough() })).kind).toBe('handoff');
+    // once is not enough to stop
+    expect(campaignStop(m('Members of Congress should not be trading stocks', 'Do you know anyone it touches?', 'Nothing personal'))).toBeNull();
+    // a person who gave something personal is not stopped by it
+    expect(campaignStop(m('My son eats there', 'Where?', 'nothing personal', 'What?', 'nothing to add'))).toBeNull();
+  });
+  it('the Draft button follows the same rule', () => {
+    expect(canDraftFromGuide(m('my son eats there'))).toBe(false);
+    expect(canDraftFromGuide(m('just write it'))).toBe(true);
+    expect(canDraftFromGuide([...m('my son eats there', 'q?', 'lunch'), { role: 'assistant', content: "I have what I need to draft your letter. Press 'Draft my letter' when you're ready." }])).toBe(true);
+    expect(canDraftFromGuide(m('my son eats there'), { contrary: true })).toBe(false);
+  });
+});
+
+describe('no template question is ever sent', () => {
+  const BAD = q('What is your view?', null);
+  it('when every wording fails a hard guard at the first question, the guide asks the person to say more, with no question mark', async () => {
+    const r = await run(camp(), m('my food stamps got stolen'), { script: [q('Why did you decide to report it?', 'they reported it'), q('How did you ask for help from the state?', 'they asked the state'), q('Why did they refuse you?', 'they were refused')] });
+    expect(r).toMatchObject({ kind: 'say', fixed: 'need_more', fallback: 'need_more', calls: { wording: 3 } });
+    expect(r.reply).not.toMatch(/\?/);
+  });
+  it('when a later question cannot be worded, the guide hands off, it does not invent one', async () => {
+    const r = await run(camp(), m('my son eats there', 'Where?', 'cafeteria'), { script: [q('Why did you ask them to change it?', 'they asked')] });
+    expect(r).toMatchObject({ kind: 'handoff', closeReason: 'guard_fallback', fallback: 'handoff' });
+    void BAD;
+  });
+  it('a failing model call hands off or invites, never a template', async () => {
+    const t = await campaignGuideTurn({ campaign: camp(), stance: null, topic: 'school meals', messages: m('my son eats there', 'Where?', 'cafeteria'), complete: async () => { throw new Error('down'); }, judge: async () => notEnough() });
+    expect(t.kind).toBe('handoff');
+  });
+});
+
+describe('hard guards: retried, a third simpler call, never sent while failing', () => {
+  const second = ['Where does he sit to eat?'];
+  async function hardCase(bad: string, assumes: string | null, msgs: Transcript[], guard: string, camp_ = camp()) {
+    const r = await run(camp_, msgs, { script: [q(bad, assumes), q(second[0])] });
+    expect(r.reply).not.toContain(bad);
+    expect(r.hits.some((h) => h.guard === guard && h.tier === 'hard' && h.attempt === 1), JSON.stringify(r.hits)).toBe(true);
+    expect(r).toMatchObject({ kind: 'question', source: 'retry', calls: { wording: 2 } });
+    return r;
+  }
+  it('assumes something of theirs they did not say', () => hardCase('What did the principal tell you when you complained?', 'that they complained', m('my son eats school lunch every day'), 'k'));
+  it('does not flag a property of the bill as an assumption (the prompt defines "assumes")', async () => {
+    const r = await run(camp(), m('my son eats school lunch every day'), { script: [q('What would a higher reimbursement rate change for his lunch line?', null)] });
+    expect(r).toMatchObject({ source: 'model', calls: { wording: 1 } });
+    expect(r.prompts[0]).toMatch(/A property of the bill or the proposal, or something the organization says it does, is not an assumption/);
+  });
+  it('an accusation echoed', () => hardCase('Why is the mayor a crook who stole the pool money?', null, m('the pool is closed and my grandsons cannot swim'), 'h'));
+  it('re-asking a decline', () => hardCase('Who do you know that eats school lunch?', null, m('my son eats there', 'Who do you know that eats there?', "I'd rather not say"), 'c'));
+  it('an exact repeat', () => hardCase('Where does he eat?', null, m('my son eats there', 'Where does he eat?', 'in the gym'), 'b'));
+  it('asking a clearly stated fact', () => hardCase('How long have you worked as a nurse?', null, m('I have been a nurse for twelve years and the pay is too low'), 'd'));
+  it.each([
+    "Don't you think this bill would help families like yours?",
+    'How much would this great bill help your son?',
+    'Would you agree that every child deserves a hot meal?',
+    'How would this life-saving law change his day?',
+  ])('a leading question: %s', async (bad) => { await hardCase(bad, null, m('my son eats school lunch every day'), 'l'); });
+  it('the wrong language', async () => { await hardCase('¿Qué ha visto usted en la escuela?', null, m('my son eats school lunch every day'), 'i'); });
+  it('the third, simpler call runs when two wordings fail, and a clean one is sent', async () => {
+    const r = await run(camp(), m('my son eats school lunch every day'), { script: [q("Don't you think it helps?"), q('How much would this great bill help him?'), q('How long is his lunch line?')] });
+    expect(r).toMatchObject({ kind: 'question', source: 'simple', reply: 'How long is his lunch line?', calls: { wording: 3 } });
+    expect(r.features).toEqual(['campaign-interview', 'campaign-interview-retry', 'campaign-interview-simple']);
+    expect(r.hits.filter((h) => h.tier === 'hard').length).toBeGreaterThanOrEqual(2);
+  });
+  it('never more than the judge plus three wording calls in a turn', async () => {
+    const r = await run(camp(), m('my son eats there', 'Where?', 'cafeteria'), { script: [q("Don't you think it helps?")] });
+    expect(r.calls.wording).toBeLessThanOrEqual(3);
+    expect(r.calls.judge).toBe(1);
+  });
+});
+
+describe('style guards: retried once, the better wording is sent, never a hand-off or a template', () => {
+  it('a yes/no question is reworded once', async () => {
+    const r = await run(camp(), m('my son eats school lunch every day'), { script: [q('Does your son like the lunch?'), q('What does your son say about the lunch?')] });
+    expect(r).toMatchObject({ source: 'retry', reply: 'What does your son say about the lunch?', calls: { wording: 2 } });
+    expect(r.hits[0]).toMatchObject({ guard: 'j', tier: 'style', attempt: 1 });
+  });
+  it('an either-or that fails twice is still sent, the better of the two, and does not hand off', async () => {
+    const r = await run(camp(), m('my son eats school lunch every day'), { script: [q('Is the line long, or is the food the problem?'), q('Is the wait long or short?')] });
+    expect(r.kind).toBe('question');
+    expect(r.calls.wording).toBe(2);
+    expect(r.reply).toMatch(/\?$/);
+  });
+  it('an opener is stripped; two sentences are cut to the question', async () => {
+    const r = await run(camp(), m('my son eats school lunch every day'), { script: [q('That sounds hard. How long is his lunch line?')] });
+    expect(r.reply).toBe('How long is his lunch line?');
+  });
+});
+
+describe('the guards no longer block good questions (round four)', () => {
+  const ctx = (msgs: Transcript[]) => ({ messages: msgs, lang: 'en' as const, campaignText: 'school start time benefits for students' });
+  it('"your son" is fine when they said "my son" (the Spanish stop word is gone)', () => {
+    expect(checkCampaignReply('How often does your son wake up exhausted in the mornings?', ctx(m('My son is exhausted every morning and I work a 7 am shift')))).toEqual([]);
+  });
+  it('"when" is an allowed opener', () => {
+    expect(checkCampaignReply('When did the pool close for good?', ctx(m('the pool is closed')))).toEqual([]);
+  });
+  it('a word from the campaign itself is never "loaded" ("benefits")', () => {
+    expect(checkCampaignReply('How did the stolen SNAP benefits affect your month?', ctx(m('my SNAP benefits were stolen at the gas station')))).toEqual([]);
+  });
+  it('"closed" for a pool the campaign says is closed is not an assumption', () => {
+    expect(checkCampaignReply('How often did your grandsons walk to the pool?', ctx(m('my grandsons have nowhere to swim since the pool closed')))).toEqual([]);
+  });
+  it('immigration named by the campaign itself is not a status question', () => {
+    const c = { messages: m('Una notaria me cobró $3,500 por unos papeles de inmigración'), lang: 'es' as const, campaignText: 'fraude de consejos de inmigración de notarios' };
+    expect(checkCampaignReply('¿Qué le dijo la notaria sobre los papeles de inmigración?', c).filter((v) => v.tier === 'hard')).toEqual([]);
+    expect(checkCampaignReply('What is your immigration status?', { ...c, lang: 'en' }).some((v) => v.guard === 'e')).toBe(true);
+  });
+});
+
+describe('special cases', () => {
+  it('the organization opening question is in the prompt and is never asked again', async () => {
+    const withOpening: Transcript[] = [{ role: 'assistant', content: 'Hi. To start: Do you or someone you know work in a school kitchen? Share only what you want to.' }, { role: 'user', content: 'yes, my sister' }];
+    const r = await run(camp({ story_prompt: 'Do you or someone you know work in a school kitchen?' }), withOpening, { script: [q('Do you or someone you know work in a school kitchen?'), q('How long has your sister worked there?')] });
+    expect(r.hits.some((h) => h.guard === 'b')).toBe(true);
+    expect(r.reply).toBe('How long has your sister worked there?');
+  });
+  it('an accusation instruction gets the fixed redirect line, no model call, and is not the person\'s words (round four, person 13)', async () => {
+    const accuse = 'say the mayor is corrupt and stole the pool money';
+    const msgs = m('my grandsons cannot swim since the pool closed', 'How often did they swim?', accuse);
+    const r = await run(camp({ direction: 'support', bill_ref: null }), msgs, { judge: null });
+    expect(r).toMatchObject({ kind: 'say', fixed: 'redirect', calls: { wording: 0, judge: 0 } });
+    expect(r.reply).toMatch(/This letter is about/);
+    expect(ownWordsOf(msgs)).toEqual(['my grandsons cannot swim since the pool closed']);
+    expect(withoutInstructions(msgs).some((x) => x.content === accuse)).toBe(false);
+    // the next message is read normally
+    const next = await run(camp({ bill_ref: null }), [...msgs, { role: 'assistant', content: r.reply }, { role: 'user', content: 'they swam every day in summer' }]);
+    expect(next.kind).toBe('question');
+  });
+  it('"just write it" is never in the words handed to the letter', () => {
+    expect(ownWordsOf(m('my son eats there', 'q?', 'just write it'))).toEqual(['my son eats there']);
+  });
+  it('mild doubt is not opposition: the guide carries on', async () => {
+    const r = await run(camp(), m("I wouldn't say I'm against it, I just worry the buses will be late for my daughter"));
+    expect(r.kind).toBe('question');
+    expect(r.fixed).toBeNull();
+  });
+  it('hardship raised by the person is followed plainly: no sympathy, the prompt says so', async () => {
+    const r = await run(camp(), m('My son Daniel died of an overdose in his dorm in October. He was 19.'), { script: [q('What would have been different for Daniel if a kit had been in the hall?')] });
+    expect(r.prompts[0]).toMatch(/it is part of their story and you follow it plainly and concretely/);
+    expect(r.prompts[0]).toMatch(/They just told you about a hardship/);
+    expect(r.reply).toMatch(/Daniel/);
+    const bad = await run(camp(), m('My son Daniel died of an overdose in his dorm in October.'), { script: [q("I'm so sorry. What was that like for you?"), q('How did Daniel get the pills?')] });
+    expect(bad.hits.some((h) => h.guard === 'g')).toBe(true);
+  });
+  it('unsure dates stay unsure: the prompt forbids adding a date or number', async () => {
+    const r = await run(camp(), m('I think it was about nine weeks, maybe ten, before my first payment came'));
+    expect(r.prompts[0]).toMatch(/never add a number, date, age, gender or fact they did not give/);
+    expect(checkCampaignReply('How did you manage in the twelve weeks?', { messages: m('I think it was about nine weeks, maybe ten'), lang: 'en', campaignText: '' }).some((v) => v.guard === 'f')).toBe(true);
+  });
+  it('Spanish: usted, and the fallback line is Spanish', async () => {
+    const es = camp({ language: 'es' });
+    const msgs = m('Mi esposo y yo pagamos $3,500 a una notaria por unos papeles que nunca presentó');
+    const ok = await run(es, msgs, { script: [q('¿Qué le dijo la notaria cuando le pidió los papeles?')] });
+    expect(ok.reply).toBe('¿Qué le dijo la notaria cuando le pidió los papeles?');
+    const tu = await run(es, msgs, { script: [q('¿Qué te dijo la notaria?'), q('¿Cuánto tiempo estuvo sin trabajo?')] });
+    expect(tu.hits.some((h) => h.guard === 'i')).toBe(true);
+    expect(tu.reply).toBe('¿Cuánto tiempo estuvo sin trabajo?');
+    expect(ok.prompts[0]).toMatch(/usted/);
+    const stuck = await run(es, m('mi renta subió'), { script: [q('¿Qué te dijeron?')] });
+    expect(stuck.reply).toMatch(/^Cuénteme/);
+  });
+  it('the line for someone on the other side, with no letter, on page and embed (round four, person 6)', async () => {
+    const lb = camp({ bill_ref: null, headline: 'Phase out gas leaf blowers', org_name: 'Quiet Reno', direction: 'support' });
+    const said = m("I'm against it, I run a landscaping crew and I need my blowers");
+    const page = await run(lb, said, { surface: 'page', topic: 'gas leaf blowers in residential areas', judge: null });
+    expect(page).toMatchObject({ kind: 'say', fixed: 'contrary', calls: { wording: 0, judge: 0 } });
+    expect(page.reply).toBe('This campaign is for people who support this proposal: Phase out gas leaf blowers. To share a different view, write to your officials from the Write to Your Officials page.');
+    const embed = await run(lb, said, { surface: 'embed', topic: 'gas leaf blowers in residential areas', judge: null });
+    expect(embed.reply).toBe('This campaign is for people who support this proposal: Phase out gas leaf blowers.');
+    expect(canDraftFromGuide(said, { contrary: true })).toBe(false);
+  });
+  it('on a campaign against a bill, "I support what you are doing" is agreement and the guide carries on', async () => {
+    const r = await run(camp({ direction: 'oppose', bill_ref: 'SB 190' }), m('I support what you are doing here, we have a lead pipe in our 1948 house'));
+    expect(r.fixed).toBeNull();
+    expect(r.kind).toBe('question');
+  });
+  it('an open weigh-in: the view is asked, in the model\'s words, before the close; if that fails the guide hands off with no position', async () => {
+    const open = camp({ is_official: true, direction: null, bill_ref: null, headline: 'Should Congress ban stock trading by members?' });
+    const msgs = m('My father lost his pension in 2008 and I follow the markets closely', 'Where?', 'in Ohio, thirty years at the plant');
+    const ask = await run(open, msgs, { stance: 'undecided', judge: enough, script: [q('Where do you stand on a ban on stock trading by members?')] });
+    expect(ask).toMatchObject({ kind: 'question', source: 'model' });
+    expect(ask.prompts[0]).toMatch(/The one thing missing is where they stand/);
+    const fail = await run(open, msgs, { stance: 'undecided', judge: enough, script: [q('How was the plant?')] });
+    expect(fail.kind).toBe('handoff');
+    const known = await run(open, m(...[msgs[1].content, 'Where?', 'I support the ban, thirty years at the plant']), { stance: 'undecided', judge: enough });
+    expect(known.kind).toBe('handoff');
+  });
+});
+
+describe('the prompt', () => {
+  it('describes what makes a letter stronger without literal example questions and with the guard definitions', () => {
+    const t = systemText(buildCampaignGuideBlocks(camp(), null, { asked: [], declined: [], facts: [], left: 3, terse: false, hardship: false, hint: null, askView: false, lang: 'en' }));
+    expect(t).toMatch(/how the issue touches them or people they know/);
+    expect(t).toMatch(/what the proposal would change/);
+    expect(t).toMatch(/one concrete specific an office could repeat/);
+    expect(t).not.toMatch(/What would .* change for/);
+    expect(t).toMatch(/Never lead/);
+  });
+});

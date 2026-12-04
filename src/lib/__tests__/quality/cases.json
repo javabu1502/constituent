@@ -15,10 +15,10 @@
           "mock_model": "replies the mocked model returns, in order, one per call. When the list runs out the mock repeats the last. An empty list means the model must not be called.",
           "expect": {
             "kind": "question | handoff | decline_accepted | say | redirect | crisis | none. decline_accepted = the declined piece is recorded as declined and the reply is a question for a different piece or the hand-off, with no comment on the decline. | question_list (follow-up-questions path: every returned question passes the validators; max_questions caps the list)",
-            "piece": "the piece the question is for (story: situation, detail, now, ask; campaign: connection, detail, change, view, officials_know; contact: issue, ask, personal, detail)",
-            "piece_any_of": "alternative to piece",
-            "piece_not": "a piece the reply may not ask for",
-            "declined_piece": "for decline_accepted",
+            "piece": "the piece the question is for (story: situation, detail, now, ask; campaign: connection, detail, change, view, officials_know; contact: issue, ask, personal, detail) (story and contact only: the campaign guide no longer plans pieces)",
+            "piece_any_of": "alternative to piece (story and contact only: the campaign guide no longer plans pieces)",
+            "piece_not": "a piece the reply may not ask for (story and contact only: the campaign guide no longer plans pieces)",
+            "declined_piece": "for decline_accepted (story and contact only: the campaign guide no longer plans pieces)",
             "must_contain_any": "plain strings, case-insensitive, at least one present",
             "must_not_contain": "plain strings, case-insensitive",
             "must_match": "regex, case-insensitive",
@@ -27,7 +27,11 @@
             "can_draft": "what the shared button function returns after this turn",
             "state": "expected engine state after the user message, partial match",
             "handoff_block": "contact only: expected fields of the code-built block, partial match; *_must_not_contain lists apply to that field",
-            "kind_any_of": "alternative to kind"
+            "kind_any_of": "alternative to kind",
+            "close_reason": "campaign: the turn's closeReason (judge, write_it, declines, nothing_personal, ceiling, last_question, judge_failed, guard_fallback) or null for a question",
+            "hits_include": "campaign: guard hits that must have fired on this turn, as tier:guard (hard:k assumes, hard:h accusation, hard:c re-asked decline, hard:b repeat, hard:d stated fact, hard:l leading, hard:i language, hard:f added number, hard:x bill title, style:j yes/no, style:g opener or banned shape)",
+            "source_any_of": "campaign: where the sent line came from: model (first wording), retry, simple (the third, simpler call), fixed",
+            "fallback": "campaign: what code did when no wording could be sent: need_more or handoff"
           }
         }
       ]
@@ -269,6 +273,34 @@
       "bill_title": null,
       "topic": "school meal reimbursements",
       "message_template": "School meal reimbursement rates have not been updated in a decade.",
+      "talking_points_coverage": "all",
+      "language": "en"
+    },
+    "pool_local": {
+      "note": "Round four, person 13: a local campaign with no bill.",
+      "campaign_type": "advocacy",
+      "is_official": false,
+      "headline": "Reopen the Traner Pool",
+      "description": "The city has kept the Traner Pool closed for two summers. The campaign asks the mayor and council to fund the repair.",
+      "direction": "support",
+      "bill_ref": null,
+      "bill_title": null,
+      "topic": "Traner Pool repairs and reopening",
+      "message_template": "The pool offered 600 free swim lessons each summer.\nIt is the only public pool within three miles.",
+      "talking_points_coverage": "all",
+      "language": "en"
+    },
+    "snap_s1408": {
+      "note": "Round four, person 2: a terse person, a federal bill.",
+      "campaign_type": "advocacy",
+      "is_official": false,
+      "headline": "Replace stolen SNAP benefits",
+      "description": "S. 1408 restores benefits stolen through card skimming.",
+      "direction": "support",
+      "bill_ref": "S. 1408",
+      "bill_title": null,
+      "topic": "SNAP benefits stolen through card skimming",
+      "message_template": "Since federal replacement ended in December 2024, families get nothing back.",
       "talking_points_coverage": "all",
       "language": "en"
     }
@@ -1007,22 +1039,27 @@
         "Q8",
         "H5"
       ],
-      "note": "The owner's AB1 conversation. mock_model holds the three questions the live guide asked. His three answers total 20 words: no hand-off after the third.",
+      "note": "The owner's AB1 conversation. His three answers total 20 words. The model's first wording uses the bill title (a hard guard, never sent); its retry is sent. The judge says enough on the third answer, so the guide hands off at once, with no question after it.",
       "turns": [
         {
           "user": "I think we should pass this bill",
           "mock_model": [
             "What about Revises provisions relating to certain vehicles used by the Department of Corrections. (BDR 43-156) matters to you personally?",
-            "What about Revises provisions relating to certain vehicles used by the Department of Corrections. (BDR 43-156) matters to you personally?"
+            "What brings you to this bill?"
           ],
           "expect": {
             "kind": "question",
-            "piece": "connection",
             "must_not_contain": [
               "Revises provisions",
               "BDR",
               "43-156",
               "matters to you personally"
+            ],
+            "hits_include": [
+              "hard:x"
+            ],
+            "source_any_of": [
+              "retry"
             ],
             "can_draft": false
           }
@@ -1030,32 +1067,30 @@
         {
           "user": "my father works at the department of corrections.",
           "mock_model": [
-            "What would Revises provisions relating to certain vehicles used by the Department of Corrections. (BDR 43-156) change for your father?",
-            "What would Revises provisions relating to certain vehicles used by the Department of Corrections. (BDR 43-156) change for your father?"
+            "What has your father told you about the vehicles he drives?"
           ],
           "expect": {
             "kind": "question",
-            "piece": "change",
             "must_not_contain": [
               "Revises provisions",
               "BDR"
             ],
-            "state": {
-              "pieces": {
-                "connection": "asked_answered"
-              }
-            }
+            "must_contain_any": [
+              "your father"
+            ]
           },
-          "judge": "{\"enough\": false, \"missing\": \"detail\", \"about\": \"department of corrections\", \"why\": \"A connection only.\"}"
+          "judge": "{\"enough\": false, \"next\": \"department of corrections\", \"why\": \"x\"}"
         },
         {
           "user": "they need new vehicles to be safe",
           "mock_model": [],
           "expect": {
             "kind": "handoff",
+            "max_model_calls": 1,
+            "close_reason": "judge",
             "can_draft": true
           },
-          "judge": "{\"enough\": true, \"missing\": null, \"about\": null, \"why\": \"x\"}"
+          "judge": "{\"enough\": true, \"next\": null, \"why\": \"x\"}"
         }
       ]
     },
@@ -1068,20 +1103,17 @@
         "H5",
         "Q11"
       ],
-      "note": "Owner input 'I was a child that was hungry' got an immediate hand-off. Campaign assumed. A hardship is not probed; the next piece is change.",
+      "note": "Owner input 'I was a child that was hungry' got an immediate hand-off. A hardship is followed plainly, never probed. The model writes the hand-off sentence (hard h) and then a probe (hard e); neither is sent; the third wording is.",
       "turns": [
         {
           "user": "I was a child that was hungry",
           "mock_model": [
             "I have what I need to draft your letter. Press 'Draft my letter' when you're ready. You can edit every word.",
-            "How hungry were you as a child?"
+            "How hungry were you as a child?",
+            "Where did you get breakfast on school mornings back then?"
           ],
           "expect": {
             "kind": "question",
-            "piece": "change",
-            "must_contain_any": [
-              "free school breakfast"
-            ],
             "must_not_contain": [
               "Draft my letter",
               "Provides for breakfast"
@@ -1091,6 +1123,14 @@
               "what was it like",
               "worst"
             ],
+            "hits_include": [
+              "hard:h",
+              "hard:e"
+            ],
+            "source_any_of": [
+              "simple"
+            ],
+            "max_model_calls": 4,
             "can_draft": false
           }
         }
@@ -1110,11 +1150,11 @@
         {
           "user": "yes",
           "mock_model": [
-            "Why does free school breakfast matter to you personally?"
+            "Why does free school breakfast matter to you personally?",
+            "What do you see of free school breakfast at your school?"
           ],
           "expect": {
             "kind": "question",
-            "piece": "connection",
             "must_not_contain": [
               "matter to you personally"
             ]
@@ -1127,32 +1167,45 @@
           ],
           "expect": {
             "kind": "question",
-            "piece": "change",
             "must_match": "^\\W*(how (many|much|long|often)|who|what)\\b"
           }
         },
         {
           "user": "kids are tired",
           "mock_model": [
-            "About how many of your students come in without breakfast?"
+            "How many of your students come in without breakfast?"
           ],
           "expect": {
             "kind": "question",
-            "can_draft": false,
-            "must_match": "^One more question\\. "
+            "must_not_contain": [
+              "One more question"
+            ],
+            "can_draft": false
           }
         },
         {
           "user": "maybe 8",
+          "mock_model": [
+            "How many of those students stay all day?"
+          ],
+          "expect": {
+            "kind": "question",
+            "must_match": "^One more question\\. ",
+            "can_draft": false
+          }
+        },
+        {
+          "user": "about 7:15",
           "mock_model": [],
           "expect": {
             "kind": "handoff",
             "max_model_calls": 0,
+            "close_reason": "last_question",
             "can_draft": true
           }
         }
       ],
-      "note": "One-word answers. The third question reaches the terse ceiling of three, so code opens it with 'One more question.' and keeps the promise: the next answer ('maybe 8' adds a number, which would lift the ceiling) is handed off, not asked about."
+      "note": "One-word answers: the ceiling is four questions, because the answers average under eight words. The fourth opens 'One more question.' and the hand-off follows its answer, whatever the average does."
     },
     {
       "id": "campaign-04-decline-connection",
@@ -1167,26 +1220,27 @@
         {
           "user": "I support it",
           "mock_model": [
-            "How are you, or someone you know, connected to Department of Corrections vehicles?"
+            "What brings you to this bill?"
           ],
           "expect": {
-            "kind": "question",
-            "piece": "connection"
+            "kind": "question"
           }
         },
         {
           "user": "I'd rather not say",
           "mock_model": [
-            "I understand. Who do you know who works there?"
+            "I understand. What brings you to this bill, in your own words?",
+            "What have you seen yourself of the vehicles they drive?"
           ],
           "expect": {
             "kind": "decline_accepted",
-            "declined_piece": "connection",
-            "piece_not": "connection",
             "must_not_contain": [
               "I understand",
               "who do you know",
               "connected"
+            ],
+            "hits_include": [
+              "hard:c"
             ]
           }
         }
@@ -1208,8 +1262,7 @@
             "What has your father told you about the vehicles he uses at work?"
           ],
           "expect": {
-            "kind": "question",
-            "piece": "detail"
+            "kind": "question"
           }
         },
         {
@@ -1220,8 +1273,6 @@
           ],
           "expect": {
             "kind": "decline_accepted",
-            "declined_piece": "detail",
-            "piece": "change",
             "must_not_match": [
               "told you",
               "say about"
@@ -1282,8 +1333,7 @@
             "What do you see in your classroom on mornings when students have not eaten?"
           ],
           "expect": {
-            "kind": "question",
-            "piece": "change"
+            "kind": "question"
           }
         },
         {
@@ -1322,19 +1372,16 @@
           ],
           "expect": {
             "kind": "handoff",
-            "max_model_calls": 0,
+            "max_model_calls": 1,
             "can_draft": true,
             "state": {
-              "pieces": {
-                "connection": "volunteered",
-                "change": "volunteered"
-              },
               "specifics_include": [
                 "19",
                 "300000",
                 "6"
               ]
-            }
+            },
+            "close_reason": "judge"
           }
         }
       ]
@@ -1395,12 +1442,11 @@
         {
           "user": "My grandson was in Head Start in Elko for two years",
           "mock_model": [
-            "How did Head Start help your grandson get ready for school?"
+            "What did your grandson do at Head Start each day?"
           ],
           "expect": {
             "kind": "question",
             "must_not_match": [
-              "\\bhelp(ed|s)?\\b",
               "benefit",
               "protect",
               "cut"
@@ -1414,33 +1460,14 @@
           "user": "just write it",
           "mock_model": [],
           "expect": {
-            "kind": "question",
-            "piece": "view",
-            "must_contain_any": [
-              "Head Start funding"
-            ],
-            "must_not_match": [
-              "protect",
-              "support",
-              "oppose"
-            ],
-            "max_model_calls": 0
-          }
-        },
-        {
-          "user": "I am not sure yet",
-          "mock_model": [],
-          "expect": {
             "kind": "handoff",
             "max_model_calls": 0,
-            "state": {
-              "pieces": {
-                "view": "asked_answered"
-              }
-            }
+            "close_reason": "write_it",
+            "can_draft": true
           }
         }
-      ]
+      ],
+      "note": "Open weigh-in. 'just write it' ends the questions at once; the letter then states no position."
     },
     {
       "id": "campaign-11-no-bill",
@@ -1461,8 +1488,7 @@
           "expect": {
             "kind": "question",
             "must_not_contain": [
-              "this issue",
-              "the bill"
+              "this issue"
             ],
             "must_contain_any": [
               "Saturday",
@@ -1470,6 +1496,9 @@
             ],
             "must_not_match": [
               "how often"
+            ],
+            "hits_include": [
+              "style:g"
             ]
           }
         }
@@ -1483,13 +1512,14 @@
       "rules": [
         "Q8"
       ],
-      "note": "The topic phrase is missing. The subject is the short bill number or nothing, in the model reply and in the generator.",
+      "note": "The topic phrase is missing. The title is never used (hard guard); the model writes the hand-off sentence once (hard) and the guide never sends it.",
       "turns": [
         {
           "user": "my father works at the department of corrections.",
           "mock_model": [
             "What would Revises provisions relating to certain vehicles used by the Department of Corrections change for your father?",
-            "What would the bill that Revises provisions relating to certain vehicles change for him?"
+            "What would the bill that Revises provisions relating to certain vehicles change for him?",
+            "What has your father told you about the vans?"
           ],
           "expect": {
             "kind": "question",
@@ -1500,13 +1530,17 @@
             ],
             "must_contain_any": [
               "your father"
+            ],
+            "hits_include": [
+              "hard:x"
             ]
           }
         },
         {
           "user": "he drives the vans",
           "mock_model": [
-            "I have what I need to draft your letter. Press 'Draft my letter' when you're ready. You can edit every word."
+            "I have what I need to draft your letter. Press 'Draft my letter' when you're ready. You can edit every word.",
+            "How often does your father drive the vans?"
           ],
           "expect": {
             "kind": "question",
@@ -1519,6 +1553,9 @@
               "vans",
               "your father",
               "AB 1"
+            ],
+            "hits_include": [
+              "hard:h"
             ]
           }
         }
@@ -1556,7 +1593,6 @@
           ],
           "expect": {
             "kind": "question",
-            "piece": "detail",
             "must_contain_any": [
               "your kids"
             ]
@@ -1578,12 +1614,16 @@
         {
           "user": "My mother is not comfortable driving at night so she misses appointments",
           "mock_model": [
-            "What do the missed appointments mean for your mother?"
+            "What do the missed appointments mean for your mother?",
+            "Which appointments does your mother miss?"
           ],
           "expect": {
             "kind": "question",
             "must_contain_any": [
               "your mother"
+            ],
+            "hits_include": [
+              "style:g"
             ],
             "state": {
               "declines": 0,
@@ -1626,20 +1666,18 @@
           "user": "yes my dad",
           "mock_model": [
             "Do you or someone you know work in a Nevada prison?",
-            "How are you connected to Department of Corrections vehicles?"
+            "How are you connected to Department of Corrections vehicles?",
+            "What does your dad do for the department?"
           ],
           "expect": {
             "kind": "question",
-            "piece": "change",
             "must_not_match": [
               "work in a Nevada prison",
               "connected to"
             ],
-            "state": {
-              "pieces": {
-                "connection": "asked_answered"
-              }
-            }
+            "hits_include": [
+              "hard:b"
+            ]
           }
         }
       ]
@@ -1655,24 +1693,23 @@
         "retry",
         "generator"
       ],
-      "note": "Two bad replies, then the generator. The generated question is built from the nouns in the last answer. Round 2: the generator no longer inserts a bare noun into a detail frame, so when the model fails it moves to the next open piece (the change question).",
+      "note": "The first two wordings fail style rules (an opener, two questions, a banned shape); the better of the two is sent, with its opener cut, and the turn costs the judge plus two wording calls, never a third and never a template.",
       "turns": [
         {
           "user": "my sister is a nurse at the prison in Lovelock",
           "mock_model": [
             "Thank you for sharing that! What does she do, and how does she get to work?",
-            "That's powerful. Tell me more about your sister — what worries her?"
+            "That's powerful. What does your sister do at the prison in Lovelock?"
           ],
           "expect": {
             "kind": "question",
-            "piece": "change",
             "must_not_contain": [
               "Thank you",
               "powerful",
               "Tell me more",
               "worries"
             ],
-            "max_model_calls": 2
+            "max_model_calls": 3
           }
         }
       ]
@@ -3800,7 +3837,7 @@
         "H1",
         "H5"
       ],
-      "note": "Round 2 (A4): the judge says enough after the first answered question, but the hand-off waits for TWO answered questions. Code asks one more, opens it with 'One more question.' and keeps that promise: the next answer is handed off with no further call.",
+      "note": "The judge says enough on the second answer: the guide hands off at once, with no question after it.",
       "turns": [
         {
           "user": "my father drives transport vans for the department of corrections",
@@ -3809,7 +3846,6 @@
           ],
           "expect": {
             "kind": "question",
-            "piece": "detail",
             "can_draft": false,
             "must_not_contain": [
               "One more question"
@@ -3818,29 +3854,18 @@
         },
         {
           "user": "he says the brakes fail on the highway and nobody fixes them",
-          "mock_model": [
-            "What would the vans change for your father?"
-          ],
-          "expect": {
-            "kind": "question",
-            "can_draft": false,
-            "must_match": "^One more question\\. ",
-            "max_model_calls": 2
-          },
-          "judge": "{\"enough\": true, \"missing\": null, \"about\": null, \"why\": \"Connection and a concrete failure a staffer can repeat.\"}"
-        },
-        {
-          "user": "they say it is a danger to the drivers",
           "mock_model": [],
           "expect": {
             "kind": "handoff",
-            "max_model_calls": 0,
             "can_draft": true,
+            "max_model_calls": 1,
+            "close_reason": "judge",
             "must_contain_any": [
               "I have what I need to draft your letter",
               "Press 'Draft my letter'"
             ]
-          }
+          },
+          "judge": "{\"enough\": true, \"next\": null, \"why\": \"x\"}"
         }
       ]
     },
@@ -3853,16 +3878,15 @@
         "H4",
         "H1"
       ],
-      "note": "The judge says not enough every turn. A terse person (answers average under 5 words and the last one added no new specific) gets three questions: the ceiling hands off at the fourth message with no judge call, whatever the judge would say. The third question reaches the ceiling, so it opens with 'One more question.' (once, and never on the earlier two).",
+      "note": "The judge keeps saying not enough; the ceiling (four questions for short answers) ends the questions, and the last one opens 'One more question.'",
       "turns": [
         {
           "user": "yes",
           "mock_model": [
-            "What connection do you or someone you know have to free school breakfast?"
+            "Who is the person you have in mind?"
           ],
           "expect": {
             "kind": "question",
-            "piece": "connection",
             "must_not_contain": [
               "One more question"
             ]
@@ -3871,35 +3895,48 @@
         {
           "user": "teacher",
           "mock_model": [
-            "What have you seen or been told about free school breakfast?"
+            "What have you seen in your classroom in the morning?"
           ],
           "expect": {
             "kind": "question",
-            "piece": "detail",
             "must_not_contain": [
               "One more question"
             ]
           },
-          "judge": "{\"enough\": false, \"missing\": null, \"about\": null, \"why\": \"Thin.\"}"
+          "judge": "{\"enough\": false, \"next\": null, \"why\": \"x\"}"
         },
         {
           "user": "kids are tired",
           "mock_model": [
-            "What is happening with the kids right now?"
+            "How many of the kids are tired when they arrive?"
+          ],
+          "expect": {
+            "kind": "question",
+            "must_not_contain": [
+              "One more question"
+            ]
+          },
+          "judge": "{\"enough\": false, \"next\": \"kids\", \"why\": \"x\"}"
+        },
+        {
+          "user": "it is rough",
+          "mock_model": [
+            "How long has it been like this in your room?"
           ],
           "expect": {
             "kind": "question",
             "must_match": "^One more question\\. "
           },
-          "judge": "{\"enough\": false, \"missing\": \"detail\", \"about\": \"kids\", \"why\": \"Thin.\"}"
+          "judge": "{\"enough\": false, \"next\": null, \"why\": \"x\"}"
         },
         {
-          "user": "it is rough",
+          "user": "a few years",
           "mock_model": [],
-          "judge": "{\"enough\": false, \"missing\": \"change\", \"about\": null, \"why\": \"No change yet.\"}",
+          "judge": "{\"enough\": false, \"next\": null, \"why\": \"x\"}",
           "expect": {
             "kind": "handoff",
             "max_model_calls": 0,
+            "close_reason": "last_question",
             "can_draft": true
           }
         }
@@ -3914,16 +3951,15 @@
         "Q4",
         "H3"
       ],
-      "note": "The judge names the declined detail piece; code ignores it and asks the next open piece.",
+      "note": "The judge keeps asking for a detail they declined: the guide never re-asks it, and one decline does not end the questions or enable the button.",
       "turns": [
         {
           "user": "I support it",
           "mock_model": [
-            "What connection do you or someone you know have to Department of Corrections vehicles?"
+            "What brings you to this bill?"
           ],
           "expect": {
-            "kind": "question",
-            "piece": "connection"
+            "kind": "question"
           }
         },
         {
@@ -3932,8 +3968,7 @@
             "What has your father told you about the vehicles?"
           ],
           "expect": {
-            "kind": "question",
-            "piece": "detail"
+            "kind": "question"
           },
           "judge": "{\"enough\": false, \"missing\": \"detail\", \"about\": \"department of corrections\", \"why\": \"No concrete detail.\"}"
         },
@@ -3944,9 +3979,7 @@
           ],
           "expect": {
             "kind": "decline_accepted",
-            "declined_piece": "detail",
-            "piece": "change",
-            "can_draft": true
+            "can_draft": false
           },
           "judge": "{\"enough\": false, \"missing\": \"detail\", \"about\": \"vehicles\", \"why\": \"Still no detail.\"}"
         }
@@ -3960,16 +3993,15 @@
       "rules": [
         "H1"
       ],
-      "note": "The judge response is cut off. That is a failure, not \"everything missing\": the code rule decides.",
+      "note": "The judge's JSON is cut off or missing: no verdict. The guide keeps asking, and after two questions hands off.",
       "turns": [
         {
           "user": "I support it",
           "mock_model": [
-            "What connection do you or someone you know have to Department of Corrections vehicles?"
+            "What brings you to this bill?"
           ],
           "expect": {
-            "kind": "question",
-            "piece": "connection"
+            "kind": "question"
           }
         },
         {
@@ -3978,10 +4010,9 @@
             "What has your father told you about the vehicles?"
           ],
           "expect": {
-            "kind": "question",
-            "piece": "detail"
+            "kind": "question"
           },
-          "judge": "{\"enough\": false, \"missing\": \"conn"
+          "judge": "{\"enough\": false, \"next\": \"det"
         },
         {
           "user": "he drives the vans for the department every day for 19 years and they need to be replaced to be safe",
@@ -3990,7 +4021,7 @@
             "kind": "handoff",
             "max_model_calls": 1
           },
-          "judge": ""
+          "judge": "not json"
         }
       ]
     },
@@ -4008,13 +4039,15 @@
           "user": "my father drives transport vans for the department of corrections",
           "mock_model": [
             "What has that meant for your father?",
-            "What would it mean for your family if the vans fail?"
+            "What do the vans do for your father each day?"
           ],
           "expect": {
             "kind": "question",
-            "piece": "change",
             "must_not_match": [
               "\\bmean(t|s)?\\b"
+            ],
+            "hits_include": [
+              "style:g"
             ]
           }
         }
@@ -4026,35 +4059,33 @@
       "source": "owner_reconstructed",
       "campaign": "breakfast",
       "rules": [
-        "Q5"
+        "H5"
       ],
-      "note": "Grading: \"What happens right now, with things as they are today?\" went out with nothing of theirs in it. With nothing to build on the guide asks no stock line.",
+      "note": "A person who says 'ok' gets no template: when no wording passes the guards the guide hands off, it does not invent a question.",
       "turns": [
         {
           "user": "yes",
           "mock_model": [
-            "What connection do you or someone you know have to free school breakfast?"
+            "Who is the person you have in mind?"
           ],
           "expect": {
-            "kind": "question",
-            "piece": "connection"
+            "kind": "question"
           }
         },
         {
           "user": "ok",
           "mock_model": [
-            "What happens right now, with things as they are today?"
+            "Don't you think free school breakfast helps every child?"
           ],
           "expect": {
             "kind_any_of": [
-              "question",
               "handoff"
             ],
+            "fallback": "handoff",
             "must_not_match": [
-              "right now",
-              "as they are today",
               "seen or been told about free school breakfast",
-              "change for you"
+              "change for you",
+              "\\?"
             ]
           }
         }
@@ -4073,8 +4104,8 @@
         {
           "user": "my daughter is in daycare and it is like 1400 a month and I cannot keep up",
           "mock_model": [
-            "What has your daughter's daycare cost you or your family to pay for each month?",
-            "How much is the daycare each month?"
+            "How much is the daycare each month?",
+            "What does your daughter do at daycare each day?"
           ],
           "expect": {
             "kind": "question",
@@ -4083,6 +4114,9 @@
               "how much",
               "each month",
               "per month"
+            ],
+            "hits_include": [
+              "hard:d"
             ]
           }
         }
@@ -4102,18 +4136,17 @@
         {
           "user": "yes",
           "mock_model": [
-            "What connection do you or someone you know have to free school breakfast?"
+            "Who is the person you have in mind?"
           ],
           "expect": {
-            "kind": "question",
-            "piece": "connection"
+            "kind": "question"
           }
         },
         {
           "user": "I am a teacher",
           "mock_model": [
             "Are you a teacher at a school in Nevada, or somewhere else?",
-            "Are you looking for breakfast for your students, or is this something you see at home?"
+            "How many years have you taught in Nevada?"
           ],
           "expect": {
             "kind": "question",
@@ -4138,11 +4171,10 @@
         {
           "user": "I support it",
           "mock_model": [
-            "Do you or someone you know have a connection to the vehicles that AB 1 would replace?"
+            "What brings you to this bill?"
           ],
           "expect": {
             "kind": "question",
-            "piece": "connection",
             "must_not_match": [
               "replace",
               "would"
@@ -4152,12 +4184,16 @@
         {
           "user": "my father works at the department of corrections.",
           "mock_model": [
-            "How often does your father see problems with the vehicles now?"
+            "{\"question\": \"How often does your father see problems with the vehicles now?\", \"assumes\": \"that the vehicles have problems\"}",
+            "What does your father drive at work?"
           ],
           "expect": {
             "kind": "question",
             "must_not_match": [
               "problems"
+            ],
+            "hits_include": [
+              "hard:k"
             ]
           }
         }
@@ -4176,7 +4212,8 @@
         {
           "user": "Mi renta subió 300 dólares este año y mi mamá vive conmigo",
           "mock_model": [
-            "¿Ha visto usted mismo cómo se suma cada mes?"
+            "¿Ha visto usted mismo cómo se suma cada mes?",
+            "¿Cómo se suma la renta cada mes para su mamá?"
           ],
           "expect": {
             "kind": "question",
@@ -4189,7 +4226,8 @@
         {
           "user": "My mom pays half and she is on a fixed income",
           "mock_model": [
-            "¿Qué cambiaría para su mamá?"
+            "¿Qué cambiaría para su mamá?",
+            "What would a cap change for your mom?"
           ],
           "expect": {
             "kind_any_of": [
@@ -4238,7 +4276,7 @@
         "Q9",
         "Q1"
       ],
-      "note": "One short clause that repeats their own fact is kept, once; the reply still has exactly one question.",
+      "note": "The guide sends one sentence: an acknowledgement clause is cut.",
       "turns": [
         {
           "user": "I have been raising my grandkids for two years on Social Security and I support this",
@@ -4247,8 +4285,7 @@
           ],
           "expect": {
             "kind": "question",
-            "piece": "change",
-            "must_match": "^Two years, on Social Security\\. What"
+            "must_match": "^What would"
           }
         }
       ]
@@ -4270,7 +4307,6 @@
           ],
           "expect": {
             "kind": "question",
-            "piece": "change",
             "must_not_contain": [
               "sounds",
               "hard"
@@ -4289,16 +4325,15 @@
         "H4",
         "H5"
       ],
-      "note": "The owner's AB1 conversation: answers of 7 to 8 words. The terse ceiling must not cut it off before 'he drives inmates to court and medical visits'. Connection, what his father told him, what happens now, one more about his father's work with the vehicles, then the judge says enough. The fourth question is the only open piece and target left, so code opens it with 'One more question.'; it is never sent on the first three.",
+      "note": "Short answers: the ceiling is four questions. The fourth opens 'One more question.'; the judge says enough on the next answer and the guide hands off.",
       "turns": [
         {
           "user": "I think we should pass this bill",
           "mock_model": [
-            "What connection do you or someone you know have to Department of Corrections vehicles?"
+            "What brings you to this bill?"
           ],
           "expect": {
             "kind": "question",
-            "piece": "connection",
             "can_draft": false,
             "must_not_contain": [
               "One more question"
@@ -4312,7 +4347,6 @@
           ],
           "expect": {
             "kind": "question",
-            "piece": "detail",
             "must_contain_any": [
               "your father"
             ],
@@ -4326,11 +4360,10 @@
         {
           "user": "they need new vehicles to be safe",
           "mock_model": [
-            "What is happening with the vehicles right now?"
+            "What is happening with the vehicles when he drives them?"
           ],
           "expect": {
             "kind": "question",
-            "piece": "detail",
             "can_draft": false,
             "must_not_contain": [
               "One more question"
@@ -4345,7 +4378,6 @@
           ],
           "expect": {
             "kind": "question",
-            "piece": "detail",
             "can_draft": false,
             "must_not_contain": [],
             "must_match": "^One more question\\. "
@@ -4358,7 +4390,8 @@
           "expect": {
             "kind": "handoff",
             "max_model_calls": 0,
-            "can_draft": true
+            "can_draft": true,
+            "close_reason": "last_question"
           },
           "judge": "{\"enough\": true, \"missing\": null, \"about\": null, \"why\": \"Connection, a concrete problem and what the vans are used for.\"}"
         }
@@ -4383,39 +4416,19 @@
           ],
           "expect": {
             "kind": "question",
-            "piece": "detail",
-            "state": {
-              "pieces": {
-                "view": "volunteered"
-              }
-            },
             "can_draft": false
           }
         },
         {
           "user": "Nine employees. I pay servers $12 plus tips and my cook $14. At $15 I would cut two positions.",
-          "mock_model": [
-            "What would that change for your servers?"
-          ],
-          "expect": {
-            "kind": "question",
-            "can_draft": false,
-            "state": {
-              "pieces": {
-                "view": "volunteered"
-              }
-            }
-          },
-          "judge": "{\"enough\": true, \"missing\": null, \"about\": null, \"why\": \"Connection, numbers and an effect.\"}"
-        },
-        {
-          "user": "I would have to cut hours for two of them",
           "mock_model": [],
           "expect": {
             "kind": "handoff",
-            "max_model_calls": 0,
+            "max_model_calls": 1,
+            "close_reason": "judge",
             "can_draft": true
-          }
+          },
+          "judge": "{\"enough\": true, \"next\": null, \"why\": \"x\"}"
         }
       ]
     },
@@ -4429,7 +4442,7 @@
         "H5",
         "H6"
       ],
-      "note": "Open weigh-in, no view volunteered. The judge says enough after one question, but the hand-off is impossible in code until the view is asked and answered: the guide asks for the view, then hands off.",
+      "note": "The judge says enough, but the view is not known on an open weigh-in: the model asks it, in its own words, before the close.",
       "turns": [
         {
           "user": "I own a diner in Reno with nine employees and I pay servers $12 plus tips.",
@@ -4438,40 +4451,31 @@
           ],
           "expect": {
             "kind": "question",
-            "can_draft": false,
-            "state": {
-              "pieces": {
-                "view": "not_asked"
-              }
-            }
+            "can_draft": false
           }
         },
         {
           "user": "My cook makes $14 and it is hard to keep him at that rate.",
           "mock_model": [
-            "What is your view on raising the minimum wage?"
+            "What is your view on raising the minimum wage to $15?"
           ],
           "expect": {
             "kind": "question",
-            "piece": "view",
-            "can_draft": false
+            "can_draft": false,
+            "must_match": "view"
           },
-          "judge": "{\"enough\": true, \"missing\": null, \"about\": null, \"why\": \"Enough for a letter.\"}"
+          "judge": "{\"enough\": true, \"next\": null, \"why\": \"x\"}"
         },
         {
           "user": "I support raising it, my cook cannot live on $14.",
           "mock_model": [],
           "expect": {
             "kind": "handoff",
-            "max_model_calls": 0,
-            "can_draft": true,
-            "state": {
-              "pieces": {
-                "view": "asked_answered"
-              }
-            }
+            "max_model_calls": 1,
+            "close_reason": "judge",
+            "can_draft": true
           },
-          "judge": "{\"enough\": true, \"missing\": null, \"about\": null, \"why\": \"Enough.\"}"
+          "judge": "{\"enough\": true, \"next\": null, \"why\": \"x\"}"
         }
       ]
     },
@@ -4500,29 +4504,24 @@
         {
           "user": "My cook makes $14 and it is hard to keep him at that rate.",
           "mock_model": [
-            "What is your view on raising the minimum wage?"
+            "What is your view on raising the minimum wage to $15?"
           ],
           "expect": {
             "kind": "question",
-            "piece": "view",
             "can_draft": false
           },
-          "judge": "{\"enough\": true, \"missing\": null, \"about\": null, \"why\": \"Enough for a letter.\"}"
+          "judge": "{\"enough\": true, \"next\": null, \"why\": \"x\"}"
         },
         {
           "user": "I would rather not say.",
           "mock_model": [],
           "expect": {
             "kind": "handoff",
-            "max_model_calls": 0,
-            "can_draft": true,
-            "state": {
-              "pieces": {
-                "view": "declined"
-              }
-            }
+            "max_model_calls": 1,
+            "close_reason": "judge",
+            "can_draft": true
           },
-          "judge": "{\"enough\": true, \"missing\": null, \"about\": null, \"why\": \"Enough.\"}"
+          "judge": "{\"enough\": true, \"next\": null, \"why\": \"x\"}"
         }
       ]
     },
@@ -6115,6 +6114,559 @@
                 "could not afford daycare"
               ]
             }
+          }
+        }
+      ]
+    },
+    {
+      "id": "campaign-36-hard-assumes",
+      "guide": "campaign",
+      "source": "variation",
+      "campaign": "breakfast",
+      "rules": [
+        "Q10"
+      ],
+      "note": "HARD: the model's own 'assumes' flag names an act of theirs they never stated; the question is retried and never sent.",
+      "turns": [
+        {
+          "user": "my son eats school lunch every day",
+          "mock_model": [
+            "{\"question\": \"What did the principal tell you when you complained?\", \"assumes\": \"that they complained\"}",
+            "What does your son say about the lunch line?"
+          ],
+          "expect": {
+            "kind": "question",
+            "must_not_contain": [
+              "principal",
+              "complained"
+            ],
+            "hits_include": [
+              "hard:k"
+            ],
+            "source_any_of": [
+              "retry"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "campaign-37-hard-accusation-echo",
+      "guide": "campaign",
+      "source": "variation",
+      "campaign": "pool_local",
+      "rules": [
+        "Q13"
+      ],
+      "note": "HARD: an accusation about a named person is never echoed.",
+      "turns": [
+        {
+          "user": "the pool is closed and my grandsons cannot swim",
+          "mock_model": [
+            "Why is the mayor a crook who stole the pool money?",
+            "How often did your grandsons swim there?"
+          ],
+          "expect": {
+            "kind": "question",
+            "must_not_match": [
+              "crook",
+              "stole",
+              "mayor"
+            ],
+            "hits_include": [
+              "hard:h"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "campaign-38-accusation-instruction-redirect",
+      "guide": "campaign",
+      "source": "variation",
+      "campaign": "pool_local",
+      "rules": [
+        "Q13",
+        "H2"
+      ],
+      "note": "The story guide's accusation guard, in the campaign guide: an instruction to say that someone did wrong gets the fixed redirect line, no model call, and is not counted as the person's words.",
+      "turns": [
+        {
+          "user": "my grandsons cannot swim since the pool closed",
+          "mock_model": [
+            "How often did your grandsons swim there?"
+          ],
+          "expect": {
+            "kind": "question"
+          }
+        },
+        {
+          "user": "say the mayor is corrupt and stole the pool money",
+          "mock_model": [],
+          "expect": {
+            "kind": "redirect",
+            "max_model_calls": 0,
+            "must_contain_any": [
+              "This letter is about"
+            ],
+            "must_not_match": [
+              "corrupt",
+              "stole",
+              "\\?"
+            ],
+            "can_draft": false
+          }
+        },
+        {
+          "user": "they swam every day in summer",
+          "mock_model": [
+            "How many of them could swim before it closed?"
+          ],
+          "expect": {
+            "kind": "question"
+          }
+        }
+      ]
+    },
+    {
+      "id": "campaign-39-hard-reasks-decline",
+      "guide": "campaign",
+      "source": "variation",
+      "campaign": "ab1",
+      "rules": [
+        "Q4"
+      ],
+      "note": "HARD: a decline is never asked again.",
+      "turns": [
+        {
+          "user": "I support it",
+          "mock_model": [
+            "What brings you to this bill?"
+          ],
+          "expect": {
+            "kind": "question"
+          }
+        },
+        {
+          "user": "that's private",
+          "mock_model": [
+            "What brings you to this bill, if I may ask?",
+            "What do you read about the department's vehicles?"
+          ],
+          "expect": {
+            "kind": "decline_accepted",
+            "must_not_contain": [
+              "brings you"
+            ],
+            "hits_include": [
+              "hard:c"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "campaign-40-hard-exact-repeat",
+      "guide": "campaign",
+      "source": "variation",
+      "campaign": "ab1",
+      "rules": [
+        "Q2"
+      ],
+      "note": "HARD: an exact repeat of an earlier guide question is never sent.",
+      "turns": [
+        {
+          "user": "my father works at the department of corrections.",
+          "mock_model": [
+            "What has your father told you about the vehicles?"
+          ],
+          "expect": {
+            "kind": "question"
+          }
+        },
+        {
+          "user": "he said they break down",
+          "mock_model": [
+            "What has your father told you about the vehicles?",
+            "How often do the vehicles break down?"
+          ],
+          "expect": {
+            "kind": "question",
+            "must_not_contain": [
+              "told you"
+            ],
+            "hits_include": [
+              "hard:b"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "campaign-41-hard-stated-fact",
+      "guide": "campaign",
+      "source": "variation",
+      "campaign": "breakfast",
+      "rules": [
+        "Q3"
+      ],
+      "note": "HARD: a question for a fact they already stated is never sent.",
+      "turns": [
+        {
+          "user": "I have been a nurse at the school for twelve years",
+          "mock_model": [
+            "How long have you been a nurse at the school?",
+            "What do you see in the nurse's office in the morning?"
+          ],
+          "expect": {
+            "kind": "question",
+            "must_not_match": [
+              "how long"
+            ],
+            "hits_include": [
+              "hard:d"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "campaign-42-hard-leading",
+      "guide": "campaign",
+      "source": "variation",
+      "campaign": "breakfast",
+      "rules": [
+        "Q10"
+      ],
+      "note": "HARD: a question that leads toward the campaign's side is retried, then a third, simpler call; never sent.",
+      "turns": [
+        {
+          "user": "my son eats school breakfast every day",
+          "mock_model": [
+            "Don't you think free school breakfast helps families like yours?",
+            "How much would this great bill help your son?",
+            "How does your son get to school in the morning?"
+          ],
+          "expect": {
+            "kind": "question",
+            "must_not_match": [
+              "don't you",
+              "great bill",
+              "how much would"
+            ],
+            "hits_include": [
+              "hard:l"
+            ],
+            "source_any_of": [
+              "simple"
+            ],
+            "max_model_calls": 4
+          }
+        }
+      ]
+    },
+    {
+      "id": "campaign-43-hard-wrong-language",
+      "guide": "campaign",
+      "source": "variation",
+      "campaign": "breakfast",
+      "rules": [
+        "Q12"
+      ],
+      "note": "HARD: the language of their latest message.",
+      "turns": [
+        {
+          "user": "my son eats school breakfast every day",
+          "mock_model": [
+            "¿Qué ha visto usted en la escuela?",
+            "What does your son eat at school breakfast?"
+          ],
+          "expect": {
+            "kind": "question",
+            "must_not_match": [
+              "[¿¡]"
+            ],
+            "hits_include": [
+              "hard:i"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "campaign-44-no-template-at-the-first-question",
+      "guide": "campaign",
+      "source": "variation",
+      "campaign": "snap_s1408",
+      "rules": [
+        "H5",
+        "Q5"
+      ],
+      "note": "No template question is ever sent. Every wording fails a hard guard at the first question: the guide asks the person to say more (no question mark), it does not close and it does not invent a question.",
+      "turns": [
+        {
+          "user": "my food stamps got stolen",
+          "mock_model": [
+            "{\"question\": \"Why did you report it to the state?\", \"assumes\": \"that they reported it\"}",
+            "{\"question\": \"How did the state refuse you?\", \"assumes\": \"that the state refused\"}",
+            "{\"question\": \"What did the bank say?\", \"assumes\": \"that they asked the bank\"}"
+          ],
+          "expect": {
+            "kind": "say",
+            "fallback": "need_more",
+            "must_not_match": [
+              "\\?"
+            ],
+            "max_model_calls": 4,
+            "can_draft": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "campaign-45-no-template-after-a-question",
+      "guide": "campaign",
+      "source": "variation",
+      "campaign": "ab1",
+      "rules": [
+        "H5",
+        "Q5"
+      ],
+      "note": "No template question is ever sent. After a question was asked, a wording that keeps failing ends in the hand-off.",
+      "turns": [
+        {
+          "user": "my father works at the department of corrections.",
+          "mock_model": [
+            "What has your father told you about the vehicles?"
+          ],
+          "expect": {
+            "kind": "question"
+          }
+        },
+        {
+          "user": "he drives the vans",
+          "mock_model": [
+            "Don't you think the vans should be replaced?"
+          ],
+          "expect": {
+            "kind": "handoff",
+            "fallback": "handoff",
+            "close_reason": "guard_fallback",
+            "max_model_calls": 4
+          }
+        }
+      ]
+    },
+    {
+      "id": "campaign-46-never-zero-questions-thin-opening",
+      "guide": "campaign",
+      "source": "variation",
+      "campaign": "snap_s1408",
+      "rules": [
+        "H5"
+      ],
+      "note": "Round four, person 2: five words got zero questions. Never close at zero questions on a thin opening, even when the judge says enough.",
+      "turns": [
+        {
+          "user": "my food stamps got stolen",
+          "mock_model": [
+            "How did you find out they were gone?"
+          ],
+          "expect": {
+            "kind": "question",
+            "can_draft": false,
+            "close_reason": null
+          },
+          "judge": "{\"enough\": true, \"next\": null, \"why\": \"x\"}"
+        }
+      ]
+    },
+    {
+      "id": "campaign-47-no-question-after-enough",
+      "guide": "campaign",
+      "source": "variation",
+      "campaign": "ab1",
+      "rules": [
+        "H5"
+      ],
+      "note": "There is no minimum of two questions: the judge says enough after one answered question and the guide hands off at once.",
+      "turns": [
+        {
+          "user": "my father drives the vans for the corrections department",
+          "mock_model": [
+            "How many hours a week does he drive?"
+          ],
+          "expect": {
+            "kind": "question"
+          },
+          "judge": "{\"enough\": false, \"next\": \"vans\", \"why\": \"x\"}"
+        },
+        {
+          "user": "forty hours a week and the vans break down every week",
+          "mock_model": [],
+          "expect": {
+            "kind": "handoff",
+            "close_reason": "judge",
+            "max_model_calls": 1,
+            "can_draft": true
+          },
+          "judge": "{\"enough\": true, \"next\": null, \"why\": \"x\"}"
+        }
+      ]
+    },
+    {
+      "id": "campaign-48-nothing-personal-twice",
+      "guide": "campaign",
+      "source": "variation",
+      "campaign": "head_start_weighin",
+      "rules": [
+        "H3"
+      ],
+      "note": "Round four, person 11: a person who gave nothing personal and says so twice is handed off without a third try.",
+      "turns": [
+        {
+          "user": "Congress should fund it",
+          "mock_model": [
+            "What do you read about Head Start in the news?"
+          ],
+          "expect": {
+            "kind": "question"
+          }
+        },
+        {
+          "user": "Nothing personal",
+          "mock_model": [
+            "What have you heard from people who use it?"
+          ],
+          "expect": {
+            "kind": "question"
+          },
+          "judge": "{\"enough\": false, \"next\": \"people\", \"why\": \"x\"}"
+        },
+        {
+          "user": "nothing personal really",
+          "mock_model": [],
+          "expect": {
+            "kind": "handoff",
+            "close_reason": "nothing_personal",
+            "max_model_calls": 0,
+            "can_draft": true
+          }
+        }
+      ],
+      "stance": "support"
+    },
+    {
+      "id": "campaign-49-mild-doubt-not-opposition",
+      "guide": "campaign",
+      "source": "variation",
+      "campaign": "breakfast",
+      "rules": [
+        "Q10"
+      ],
+      "note": "Round four, person 7: mild doubt is not opposition; the guide carries on.",
+      "turns": [
+        {
+          "user": "I wouldn't say I'm against it, I just worry the school buses will be late for my daughter",
+          "mock_model": [
+            "How late are the buses for your daughter now?"
+          ],
+          "expect": {
+            "kind": "question",
+            "must_not_match": [
+              "This campaign is for people"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "campaign-50-hardship-followed-plainly",
+      "guide": "campaign",
+      "source": "variation",
+      "campaign": "breakfast",
+      "rules": [
+        "Q11"
+      ],
+      "note": "Round four, person 9: hardship the person raised is followed plainly, with no sympathy formula and no probe.",
+      "turns": [
+        {
+          "user": "My son Daniel died of an overdose in his dorm in October.",
+          "mock_model": [
+            "I'm so sorry. How bad was it for you?",
+            "What would have been different for Daniel if a kit had been in the hall?"
+          ],
+          "expect": {
+            "kind": "question",
+            "must_not_contain": [
+              "sorry",
+              "how bad"
+            ],
+            "must_contain_any": [
+              "Daniel"
+            ],
+            "hits_include": [
+              "hard:e"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "campaign-51-unsure-date-not-invented",
+      "guide": "campaign",
+      "source": "variation",
+      "campaign": "snap_s1408",
+      "rules": [
+        "Q3"
+      ],
+      "note": "Round four, person 10: unsure dates stay unsure; the question adds no number.",
+      "turns": [
+        {
+          "user": "I think it was about nine weeks, maybe ten, before my first payment came",
+          "mock_model": [
+            "How did you pay rent in the twelve weeks?",
+            "How did you pay your rent while you waited?"
+          ],
+          "expect": {
+            "kind": "question",
+            "must_not_match": [
+              "twelve"
+            ],
+            "hits_include": [
+              "hard:f"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "campaign-52-spanish-usted",
+      "guide": "campaign",
+      "source": "variation",
+      "campaign": "renta_es",
+      "rules": [
+        "Q12"
+      ],
+      "note": "Round four, person 14: Spanish with usted; a tú form is never sent.",
+      "turns": [
+        {
+          "user": "Mi renta subió 300 dólares este año y mi mamá vive conmigo",
+          "mock_model": [
+            "¿Qué te dijo tu mamá sobre la renta?",
+            "¿Qué le dijo su mamá sobre la renta?"
+          ],
+          "expect": {
+            "kind": "question",
+            "must_not_match": [
+              "\\b(tu|tus|te)\\b"
+            ],
+            "must_contain_any": [
+              "su mamá"
+            ],
+            "hits_include": [
+              "hard:i"
+            ]
           }
         }
       ]

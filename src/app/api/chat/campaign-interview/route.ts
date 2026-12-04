@@ -1,9 +1,8 @@
 import { actionPosition } from '@/lib/action-bill';
 import { callClaudeStreamFast, fixedTextStream } from '@/lib/claude-stream';
-import { CAMPAIGN_GUIDE_MAX_TOKENS } from '@/lib/campaign-interview-prompt';
+import { CAMPAIGN_GUIDE_MAX_TOKENS, CAMPAIGN_JUDGE_MAX_TOKENS } from '@/lib/campaign-interview-prompt';
 import { campaignGuideTurn, type Transcript } from '@/lib/campaign-guide-turn';
 import { callClaude } from '@/lib/claude';
-import { JUDGE_MAX_TOKENS } from '@/lib/guide-engine';
 import { campaignChatSchema, parseBody } from '@/lib/schemas';
 import { chatLimiter, getClientIp } from '@/lib/rate-limit';
 import { verifyTurnstile } from '@/lib/turnstile';
@@ -84,9 +83,9 @@ export async function POST(request: Request) {
     return new Response('Campaign not found', { status: 404 });
   }
 
-  // Every decision about the turn (which piece, whether to hand off, every
-  // fixed line) is made in code by campaignGuideTurn. The model only words the
-  // one question it is given, and the hand-off is a fixed sentence.
+  // The model leads the interview and writes each question; campaignGuideTurn
+  // decides the fixed lines and when to stop, and rejects wordings that break
+  // a guard. The hand-off is a fixed sentence.
   const headers = {
     'Content-Type': 'text/plain; charset=utf-8',
     'Cache-Control': 'no-cache',
@@ -128,8 +127,9 @@ export async function POST(request: Request) {
       messages: messages as Transcript[],
       surface,
       // Sufficiency is a judgment for the app's default generation model; any failure falls back to the code rule.
-      judge: (system, user) => callClaude(system, user, JUDGE_MAX_TOKENS, { temperature: 0, signal: AbortSignal.timeout(12000), feature: 'campaign-guide-judge' }),
-      complete: (system, turns) => readAll(callClaudeStreamFast(system, turns, CAMPAIGN_GUIDE_MAX_TOKENS, undefined, 'campaign-interview')),
+      judge: (system, user) => callClaude(system, user, CAMPAIGN_JUDGE_MAX_TOKENS, { temperature: 0, signal: AbortSignal.timeout(12000), feature: 'campaign-guide-judge' }),
+      // Every wording call (the first, the retry, the simpler third) is logged under its own feature name.
+      complete: (system, turns, feature) => readAll(callClaudeStreamFast(system, turns, CAMPAIGN_GUIDE_MAX_TOKENS, undefined, feature)),
     });
     return new Response(fixedTextStream(turn.reply), { headers });
   } catch (err) {
