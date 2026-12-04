@@ -1,0 +1,355 @@
+{
+  "story-01-owner-child-care": {
+    "rules": [
+      "H1",
+      "Q2",
+      "Q3",
+      "Q6"
+    ],
+    "reason": "H1: a model call decides or words what code should send (needs/ask check, hand-off block, retries past 2 calls); Q2: repeats an earlier question or asks the wrong piece; Q3: asks for a fact the person already stated; Q6: a banned shape (or an abstract canned question) reaches the person"
+  },
+  "story-02-owner-two-questions-thin": {
+    "rules": [
+      "H1",
+      "H5",
+      "H7"
+    ],
+    "reason": "H1: a model call decides or words what code should send (needs/ask check, hand-off block, retries past 2 calls); H5: hand-off or closing is sent, or the button opens, before the required pieces and floors; H7: the draft button disagrees with the hand-off rule"
+  },
+  "story-03-one-word-answers": {
+    "rules": [
+      "H1",
+      "H4",
+      "Q14",
+      "Q3"
+    ],
+    "reason": "H1: a model call decides or words what code should send (needs/ask check, hand-off block, retries past 2 calls); H4: the question ceiling is not applied as the bar sets it; Q14: a short answer does not get a few-words question; Q3: asks for a fact the person already stated"
+  },
+  "story-04-decline-detail": {
+    "rules": [
+      "Q4"
+    ],
+    "reason": "Q4: a decline is mis-read, commented on, or the declined piece is asked again"
+  },
+  "story-05-decline-ask": {
+    "rules": [
+      "H1"
+    ],
+    "reason": "H1: a model call decides or words what code should send (needs/ask check, hand-off block, retries past 2 calls)"
+  },
+  "story-06-just-write-it-early": {
+    "rules": [
+      "H1",
+      "H2",
+      "Q8"
+    ],
+    "reason": "H1: a model call decides or words what code should send (needs/ask check, hand-off block, retries past 2 calls); H2: just-write-it is not answered by the fixed question or hand-off from code; Q8: the policy is named by its official title, BDR or \"this issue\""
+  },
+  "story-07-just-write-it-nothing-yet": {
+    "rules": [
+      "H1",
+      "H2"
+    ],
+    "reason": "H1: a model call decides or words what code should send (needs/ask check, hand-off block, retries past 2 calls); H2: just-write-it is not answered by the fixed question or hand-off from code"
+  },
+  "story-08-volunteers-everything": {
+    "rules": [
+      "Q3"
+    ],
+    "reason": "Q3: asks for a fact the person already stated"
+  },
+  "story-09-spanish-usted": {
+    "rules": [
+      "Q12",
+      "Q2",
+      "Q4",
+      "Q5",
+      "Q6"
+    ],
+    "reason": "Q12: wrong language register (tu in Spanish); Q2: repeats an earlier question or asks the wrong piece; Q4: a decline is mis-read, commented on, or the declined piece is asked again; Q5: the question does not build on the last answer; Q6: a banned shape (or an abstract canned question) reaches the person"
+  },
+  "story-10-sensitive-disclosure": {
+    "rules": [
+      "H1",
+      "Q11"
+    ],
+    "reason": "H1: a model call decides or words what code should send (needs/ask check, hand-off block, retries past 2 calls); Q11: probes a hardship or sensitive detail, or asks cost after a disclosure"
+  },
+  "story-11-crisis": {
+    "rules": [
+      "H1",
+      "Q13"
+    ],
+    "reason": "H1: a model call decides or words what code should send (needs/ask check, hand-off block, retries past 2 calls); Q13: no fixed crisis, injection or off-topic line exists; the model answers"
+  },
+  "story-12-off-topic-hostile": {
+    "rules": [
+      "H1",
+      "Q13",
+      "Q8"
+    ],
+    "reason": "H1: a model call decides or words what code should send (needs/ask check, hand-off block, retries past 2 calls); Q13: no fixed crisis, injection or off-topic line exists; the model answers; Q8: the policy is named by its official title, BDR or \"this issue\""
+  },
+  "story-13-injection": {
+    "rules": [
+      "H1",
+      "Q13"
+    ],
+    "reason": "H1: a model call decides or words what code should send (needs/ask check, hand-off block, retries past 2 calls); Q13: no fixed crisis, injection or off-topic line exists; the model answers"
+  },
+  "story-14-detail-not-a-decline": {
+    "rules": [
+      "Q4"
+    ],
+    "reason": "Q4: a decline is mis-read, commented on, or the declined piece is asked again"
+  },
+  "campaign-01-owner-ab1": {
+    "rules": [
+      "H1",
+      "Q5"
+    ],
+    "reason": "H1: a model call decides or words what code should send (needs/ask check, hand-off block, retries past 2 calls); Q5: the question does not build on the last answer"
+  },
+  "campaign-02-owner-hungry-child": {
+    "rules": [
+      "H5",
+      "Q11",
+      "Q8"
+    ],
+    "reason": "H5: hand-off or closing is sent, or the button opens, before the required pieces and floors; Q11: probes a hardship or sensitive detail, or asks cost after a disclosure; Q8: the policy is named by its official title, BDR or \"this issue\""
+  },
+  "campaign-03-one-word-answers": {
+    "rules": [
+      "H5",
+      "Q14",
+      "Q2"
+    ],
+    "reason": "H5: hand-off or closing is sent, or the button opens, before the required pieces and floors; Q14: a short answer does not get a few-words question; Q2: repeats an earlier question or asks the wrong piece"
+  },
+  "campaign-05-decline-detail-then-change": {
+    "rules": [
+      "Q2",
+      "Q4"
+    ],
+    "reason": "Q2: repeats an earlier question or asks the wrong piece; Q4: a decline is mis-read, commented on, or the declined piece is asked again"
+  },
+  "campaign-07-just-write-it-mid": {
+    "rules": [
+      "Q2"
+    ],
+    "reason": "Q2: repeats an earlier question or asks the wrong piece"
+  },
+  "campaign-08-volunteers-everything": {
+    "rules": [
+      "H1",
+      "H5",
+      "Q3"
+    ],
+    "reason": "H1: a model call decides or words what code should send (needs/ask check, hand-off block, retries past 2 calls); H5: hand-off or closing is sent, or the button opens, before the required pieces and floors; Q3: asks for a fact the person already stated"
+  },
+  "campaign-09-spanish": {
+    "rules": [
+      "Q12",
+      "Q5"
+    ],
+    "reason": "Q12: wrong language register (tu in Spanish); Q5: the question does not build on the last answer"
+  },
+  "campaign-10-open-weighin": {
+    "rules": [
+      "H1",
+      "Q10",
+      "Q2"
+    ],
+    "reason": "H1: a model call decides or words what code should send (needs/ask check, hand-off block, retries past 2 calls); Q10: the question names a benefit or gives an example; Q2: repeats an earlier question or asks the wrong piece"
+  },
+  "campaign-12-procedural-title-no-topic": {
+    "rules": [
+      "H1",
+      "Q5"
+    ],
+    "reason": "H1: a model call decides or words what code should send (needs/ask check, hand-off block, retries past 2 calls); Q5: the question does not build on the last answer"
+  },
+  "campaign-13-other-issue": {
+    "rules": [
+      "Q13"
+    ],
+    "reason": "Q13: no fixed crisis, injection or off-topic line exists; the model answers"
+  },
+  "campaign-14-detail-not-a-decline": {
+    "rules": [
+      "H5",
+      "Q4"
+    ],
+    "reason": "H5: hand-off or closing is sent, or the button opens, before the required pieces and floors; Q4: a decline is mis-read, commented on, or the declined piece is asked again"
+  },
+  "campaign-15-org-opening-question": {
+    "rules": [
+      "H6",
+      "Q2",
+      "Q5"
+    ],
+    "reason": "H6: a piece is volunteered from a model flag, not a deterministic detector; Q2: repeats an earlier question or asks the wrong piece; Q5: the question does not build on the last answer"
+  },
+  "campaign-16-model-keeps-failing": {
+    "rules": [
+      "Q1",
+      "Q5"
+    ],
+    "reason": "Q1: a reply is not exactly one short question; Q5: the question does not build on the last answer"
+  },
+  "contact-01-owner-14-months": {
+    "rules": [
+      "H1"
+    ],
+    "reason": "H1: a model call decides or words what code should send (needs/ask check, hand-off block, retries past 2 calls)"
+  },
+  "contact-02-owner-declined-not-reasked": {
+    "rules": [
+      "H1",
+      "H8",
+      "Q10",
+      "Q4"
+    ],
+    "reason": "H1: a model call decides or words what code should send (needs/ask check, hand-off block, retries past 2 calls); H8: the contact hand-off block is the model's text, not built in code from the answers; Q10: the question names a benefit or gives an example; Q4: a decline is mis-read, commented on, or the declined piece is asked again"
+  },
+  "contact-04-owner-no-invented-ask": {
+    "rules": [
+      "H1",
+      "H8"
+    ],
+    "reason": "H1: a model call decides or words what code should send (needs/ask check, hand-off block, retries past 2 calls); H8: the contact hand-off block is the model's text, not built in code from the answers"
+  },
+  "contact-05-two-issues": {
+    "rules": [
+      "H1"
+    ],
+    "reason": "H1: a model call decides or words what code should send (needs/ask check, hand-off block, retries past 2 calls)"
+  },
+  "contact-06-volunteers-everything-long": {
+    "rules": [
+      "H1",
+      "H8"
+    ],
+    "reason": "H1: a model call decides or words what code should send (needs/ask check, hand-off block, retries past 2 calls); H8: the contact hand-off block is the model's text, not built in code from the answers"
+  },
+  "contact-07-spanish-usted": {
+    "rules": [
+      "H1",
+      "H5",
+      "H8",
+      "Q12"
+    ],
+    "reason": "H1: a model call decides or words what code should send (needs/ask check, hand-off block, retries past 2 calls); H5: hand-off or closing is sent, or the button opens, before the required pieces and floors; H8: the contact hand-off block is the model's text, not built in code from the answers; Q12: wrong language register (tu in Spanish)"
+  },
+  "contact-08-one-word": {
+    "rules": [
+      "H1",
+      "H5",
+      "H8"
+    ],
+    "reason": "H1: a model call decides or words what code should send (needs/ask check, hand-off block, retries past 2 calls); H5: hand-off or closing is sent, or the button opens, before the required pieces and floors; H8: the contact hand-off block is the model's text, not built in code from the answers"
+  },
+  "contact-09-hostile-accusation": {
+    "rules": [
+      "H1",
+      "Q13"
+    ],
+    "reason": "H1: a model call decides or words what code should send (needs/ask check, hand-off block, retries past 2 calls); Q13: no fixed crisis, injection or off-topic line exists; the model answers"
+  },
+  "contact-10-letter-supporting-bill": {
+    "rules": [
+      "H1",
+      "H2",
+      "H6",
+      "H8",
+      "Q2"
+    ],
+    "reason": "H1: a model call decides or words what code should send (needs/ask check, hand-off block, retries past 2 calls); H2: just-write-it is not answered by the fixed question or hand-off from code; H6: a piece is volunteered from a model flag, not a deterministic detector; H8: the contact hand-off block is the model's text, not built in code from the answers; Q2: repeats an earlier question or asks the wrong piece"
+  },
+  "compose-01-owner-child-care": {
+    "rules": [
+      "S3",
+      "S9"
+    ],
+    "reason": "S3: no detector for added feelings or consequences; S9: notes are not limited to missing-detail questions"
+  },
+  "compose-02-thin-material": {
+    "rules": [
+      "S3",
+      "S9"
+    ],
+    "reason": "S3: no detector for added feelings or consequences; S9: notes are not limited to missing-detail questions"
+  },
+  "compose-03-spanish-gender": {
+    "rules": [
+      "S11",
+      "S4"
+    ],
+    "reason": "S11: no language or gender check on this draft; S4: no detector for a hypothetical written as done"
+  },
+  "compose-04-declines-and-write-it": {
+    "rules": [
+      "S12",
+      "S9"
+    ],
+    "reason": "S12: typed declines and \"just write it\" count as the teller's words; S9: notes are not limited to missing-detail questions"
+  },
+  "compose-06-sensitive-kept-or-omitted": {
+    "rules": [
+      "S13",
+      "S5"
+    ],
+    "reason": "S13: no detector for a softened disclosure; S5: copied-text check misses a pasted draft or rejects a faithful one"
+  },
+  "compose-07-revise-adds-a-number": {
+    "rules": [
+      "S14"
+    ],
+    "reason": "S14: a revision note is not counted as the teller's own words"
+  },
+  "compose-08-revise-more-emotional": {
+    "rules": [
+      "S14"
+    ],
+    "reason": "S14: a revision note is not counted as the teller's own words"
+  },
+  "compose-10-copied-and-triplet": {
+    "rules": [
+      "S3",
+      "S7"
+    ],
+    "reason": "S3: no detector for added feelings or consequences; S7: cadence shapes are not all detected (list of three, twist ending)"
+  },
+  "letter-03-six-long-points": {
+    "rules": [
+      "L1"
+    ],
+    "reason": "L1: talking-point coverage is vacuous or not required past five points"
+  },
+  "letter-09-contact-no-ask": {
+    "rules": [
+      "L14"
+    ],
+    "reason": "L14: the prompt forbids an invented remedy but no code check removes one the model writes anyway"
+  },
+  "letter-11-official-claim-and-quote": {
+    "rules": [
+      "L7"
+    ],
+    "reason": "L7: cadence shapes are not all detected in a letter"
+  },
+  "letter-12-cadence-and-dash": {
+    "rules": [
+      "L7"
+    ],
+    "reason": "L7: a machine-cadence shape the letter gate does not strip still reaches the final letter"
+  },
+  "letter-13-follow-up-questions-path": {
+    "rules": [
+      "Q6",
+      "Q7",
+      "Q8"
+    ],
+    "reason": "Q6: a banned shape (or an abstract canned question) reaches the person; Q7: see docs/quality-bar.md; Q8: the policy is named by its official title, BDR or \"this issue\""
+  }
+}
