@@ -93,6 +93,11 @@ export function detectAiCadence(text: string): string[] {
   const out: string[] = [];
   const re = new RegExp(AI_CADENCE.source, 'gi');
   for (const m of (text || '').match(re) || []) out.push(m === '\u2014' || m === '\u2013' ? 'dash' : m.trim());
+  // Three sentences in a row that open with the same two words: one parallel sentence per point.
+  const ss = (text || '').split(/(?<=[.!?])\s+/).map((x) => x.trim().toLowerCase().split(/\s+/).slice(0, 2).join(' ')).filter(Boolean);
+  for (let i = 0; i + 2 < ss.length; i++) {
+    if (ss[i].includes(' ') && ss[i] === ss[i + 1] && ss[i] === ss[i + 2]) { out.push(`three sentences in a row opening "${ss[i]}"`); break; }
+  }
   return out;
 }
 

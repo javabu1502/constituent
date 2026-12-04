@@ -6,10 +6,9 @@
  *            own function; the route only adds auth, quota and the campaign
  *            lookup around it. Called directly.
  *
- *   campaign MIRROR of src/app/api/chat/campaign-interview/route.ts lines
- *            97-150. The route's decision glue is inline; every piece it calls
- *            is imported from product code. Needs extraction into one exported
- *            function (suggested: `campaignGuideTurn(campaign, stance, messages, deps)`).
+ *   campaign campaignGuideTurn (src/lib/campaign-guide-turn.ts). This IS the
+ *            route's own function; the route only adds auth, quota, the campaign
+ *            lookup and the model call. Called directly, with the model mocked.
  *
  *   contact  MIRROR of src/app/api/chat/interview/route.ts lines 76-132, the
  *            attempt loop. Same status: every callee is product code, the loop
@@ -24,18 +23,11 @@
 import { storyGuideReply } from '@/lib/story-guide-turn';
 import { storytellerCopy } from '@/lib/copy/storyteller';
 import { participateCopy } from '@/lib/copy/participate';
-import { assessGuideNeeds, assessContactNeeds, questionAlreadyAnswered } from '@/lib/campaign-guide-needs';
-import {
-  buildCampaignInterviewBlocks,
-  campaignGuideFixedHandoff,
-  campaignGuideMayHandOff,
-  campaignGuideDecision,
-  campaignGuideProgress,
-  campaignGuideServerReply,
-} from '@/lib/campaign-interview-prompt';
-import { guardedGuideReply } from '@/lib/campaign-guide-reply';
-import { campaignPieces, canDraftFromGuide, type CampaignPieces } from '@/lib/campaign-guide-state';
-import { guideSubject, openingQuestion, titleGuards } from '@/lib/opening-question';
+import { assessContactNeeds, questionAlreadyAnswered } from '@/lib/contact-guide-needs';
+import { campaignGuideTurn } from '@/lib/campaign-guide-turn';
+import { campaignGuideProgress } from '@/lib/campaign-interview-prompt';
+import { canDraftFromGuide } from '@/lib/campaign-guide-state';
+import { openingQuestion } from '@/lib/opening-question';
 import { guardedContactQuestion, templatedQuestion } from '@/lib/contact-guide-reply';
 import { SAY_LINES, questionIntent as productIntent, hasRequest, type QuestionIntent } from '@/lib/guide-questions';
 import { looksSpanish } from '@/lib/interview-handoff';
@@ -48,15 +40,14 @@ import {
 } from '@/lib/interview-system-prompt';
 import { capFollowUpQuestions } from '@/lib/follow-up-questions';
 import { deDash, extractJSON } from '@/lib/claude';
-import { systemText } from '@/lib/system-blocks';
-import { NEUTRAL, ScriptedModel, standInAlreadyAnswered, standInContactNeeds, standInGuideNeeds, type ModelCall } from './mock-model';
+import { NEUTRAL, ScriptedModel, standInAlreadyAnswered, standInContactNeeds, type ModelCall } from './mock-model';
 
 export interface Msg {
   role: 'user' | 'assistant';
   content: string;
 }
 
-export type TurnKind = 'question' | 'handoff' | 'say' | 'none' | 'statement' | 'question_list';
+export type TurnKind = 'question' | 'handoff' | 'say' | 'none' | 'statement' | 'question_list' | 'redirect' | 'crisis';
 
 export interface TurnOutput {
   reply: string | null;
@@ -66,8 +57,10 @@ export interface TurnOutput {
   calls: ModelCall[];
   /** The contact guide's piece states for the transcript, when it computed them. */
   contactPieces?: InterviewPieces;
-  /** The campaign guide's piece states for the transcript. */
-  campaignPieces?: CampaignPieces;
+  /** The campaign guide's piece states and counters for the transcript (the engine's own state). */
+  campaignState?: { pieces: Record<string, string>; declines: number; answerWords: number };
+  /** Where the line came from: the code, the model's wording, the retry, or the generator. */
+  source?: string;
 }
 
 export interface CampaignDef {
@@ -89,7 +82,6 @@ export interface CampaignDef {
 
 const CLOSING_RE = /Turn this into my story|Convertir esto en mi historia/i;
 const NEED_MORE_RE = /not enough here yet|Todavía no hay suficiente/i;
-const HANDOFF_RE = /Draft my letter|Redactar mi carta/i;
 
 export function greetingFor(guide: 'story' | 'campaign' | 'contact' | 'follow_up_questions', c: CampaignDef | null): string {
   if (guide === 'contact' || !c) return INTERVIEW_GREETING;
@@ -115,7 +107,7 @@ export async function storyTurn(c: CampaignDef, messages: Msg[], script: string[
 
 // --------------------------------------------------------------- campaign
 
-export async function campaignTurn(c: CampaignDef, stance: 'support' | 'oppose' | 'undecided' | null, messages: Msg[], script: string[]): Promise<TurnOutput> {
+export async function campaignTurn(c: CampaignDef, stance: 'support' | 'oppose' | 'undecided' | null, messages: Msg[], script: string[], judge?: string): Promise<TurnOutput> {
   const model = new ScriptedModel(script, NEUTRAL.campaign);
   const campaign = {
     headline: c.headline,
@@ -129,35 +121,27 @@ export async function campaignTurn(c: CampaignDef, stance: 'support' | 'oppose' 
     campaign_type: c.campaign_type,
     story_prompt: c.opening_question ?? null,
   };
-  const out = (reply: string, kind: TurnKind, needs: Parameters<typeof campaignPieces>[1] = null): TurnOutput => ({ reply, kind, calls: model.calls, campaignPieces: campaignPieces(messages, needs) });
-  const fixed = campaignGuideServerReply(campaign, stance, messages);
-  if (fixed) return out(fixed, HANDOFF_RE.test(fixed) ? 'handoff' : 'statement');
-
-  // route.ts: `topic` is the cached topic phrase (null when that call failed);
-  // the subject is the topic, else the short bill reference, else "this".
-  const topic = c.topic ?? null;
-  const subject = guideSubject({ topic, billRef: campaign.bill_ref }) || 'this';
-  const progress = campaignGuideProgress(messages);
-  const ownTurns = messages.filter((m) => m.role === 'user').map((m) => m.content);
-  const ownWords = ownTurns.join(' ');
-  const language: 'en' | 'es' = looksSpanish(ownWords) || (c.language === 'es' && !/\b(the|and|is|my|it|this|that)\b/i.test(ownWords)) ? 'es' : 'en';
-  const needs = !progress.declined && progress.words >= 12 ? await assessGuideNeeds(subject, ownTurns, standInGuideNeeds(model)) : null;
-  const decision = campaignGuideDecision(campaign, stance, messages, needs);
-  if (decision.handoff) return out(campaignGuideFixedHandoff(language), 'handoff', needs);
-  const system = buildCampaignInterviewBlocks({ ...campaign, topic, opening_question: openingQuestion(campaign) }, stance, messages, needs);
-  void systemText(system);
-  const earlier = messages.filter((m) => m.role === 'assistant').map((m) => m.content);
-  const reply = await guardedGuideReply({
-    handoffAllowed: campaignGuideMayHandOff(progress),
-    earlier,
-    subject,
-    language,
-    next: decision.next,
-    ownTurns,
-    forbidden: titleGuards(campaign.bill_title),
-    call: async () => model.wording('campaign-interview'),
+  // The real function the route calls. Only the model is mocked.
+  const turn = await campaignGuideTurn({
+    campaign,
+    stance,
+    topic: c.topic ?? null,
+    messages,
+    complete: async () => model.wording('campaign-interview'),
+    // The sufficiency judge, mocked per case: the case's raw response text (a truncated one proves the fallback).
+    judge: judge === undefined ? undefined : async () => model.check('campaign-guide-judge', judge),
   });
-  return out(reply, HANDOFF_RE.test(reply) ? 'handoff' : 'question', needs);
+  const kind: TurnKind =
+    turn.kind === 'handoff' ? 'handoff'
+    : turn.kind === 'say' ? (turn.plan.kind === 'say' && turn.plan.line === 'redirect' ? 'redirect' : turn.plan.kind === 'say' && turn.plan.line === 'crisis' ? 'crisis' : 'say')
+    : 'question';
+  return {
+    reply: turn.reply,
+    kind,
+    calls: model.calls,
+    source: turn.source,
+    campaignState: { pieces: turn.state.pieces, declines: turn.state.counters.declines, answerWords: turn.state.counters.answerWords },
+  };
 }
 
 // ---------------------------------------------------------------- contact
@@ -227,5 +211,9 @@ export function storyCanDraft(messages: Msg[]): boolean {
   return tellerWordCount(messages) >= storyMinWords(messages);
 }
 
-/** The Draft button for the campaign guide is the product's own exported rule. */
-export const campaignCanDraft = (messages: Msg[]): boolean => canDraftFromGuide(messages);
+/** The Draft button for the campaign guide is the product's own exported rule, called as the component calls it. */
+export const campaignCanDraft = (messages: Msg[], c: CampaignDef, stance: 'support' | 'oppose' | 'undecided' | null): boolean =>
+  canDraftFromGuide(messages, {
+    open: !!c.is_official && stance !== 'support' && stance !== 'oppose',
+    openingQuestion: !!openingQuestion({ campaign_type: c.campaign_type, story_prompt: c.opening_question ?? null }),
+  });

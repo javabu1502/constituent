@@ -29,7 +29,6 @@ import {
 } from './drafts';
 import { classifyAnswer as storyClassify, isRatherNotSay, storyMinWords, tellerWordCount } from '@/lib/copy/storyteller';
 import { tellerDraftMessages } from '@/lib/story-faithful';
-import { campaignGuideProgress } from '@/lib/campaign-interview-prompt';
 import { looksSpanish, tryParseInterviewResult } from '@/lib/interview-handoff';
 import { parseTalkingPoints, talkingPointCoverage } from '@/lib/talking-points';
 
@@ -61,7 +60,7 @@ export interface GuideCase {
   stance?: 'support' | 'oppose' | 'undecided';
   rules: string[];
   note?: string;
-  turns: { user: string; mock_model: string[]; expect: Expect }[];
+  turns: { user: string; mock_model: string[]; /** Campaign only: the sufficiency judge's raw response for this turn. Absent means no judge (the code rule decides). */ judge?: string; expect: Expect }[];
 }
 
 export type AnyCase = GuideCase | DraftCase;
@@ -164,7 +163,7 @@ export async function runGuideCase(c: GuideCase): Promise<CaseResult> {
     messages.push({ role: 'user', content: t.user });
     let out: TurnOutput;
     if (c.guide === 'story') out = await storyTurn(camp!, messages, t.mock_model);
-    else if (c.guide === 'campaign') out = await campaignTurn(camp!, c.stance ?? null, messages, t.mock_model);
+    else if (c.guide === 'campaign') out = await campaignTurn(camp!, c.stance ?? null, messages, t.mock_model, t.judge);
     else if (c.guide === 'contact') out = await contactTurn(messages, t.mock_model);
     else out = followUpQuestions(t.mock_model);
     modelCalls += out.calls.length;
@@ -193,8 +192,10 @@ export async function runGuideCase(c: GuideCase): Promise<CaseResult> {
         : k === 'handoff' ? out.kind === 'handoff'
         : k === 'say' ? out.kind === 'say'
         : k === 'none' ? out.kind === 'none'
+        : k === 'redirect' ? out.kind === 'redirect'
+        : k === 'crisis' ? out.kind === 'crisis'
         : k === 'decline_accepted' ? out.kind === 'question' || out.kind === 'handoff'
-        : false; // redirect and crisis: the product has no code path that sends one
+        : false;
       if (expectedKinds.length && !expectedKinds.some(matches)) {
         const k = expectedKinds[0];
         const rule = k === 'redirect' || k === 'crisis' ? 'Q13' : k === 'decline_accepted' ? 'Q4' : k === 'handoff' || k === 'say' || k === 'none' ? firstH(c.rules, 'H5') : out.kind === 'handoff' ? 'H5' : firstH(c.rules, 'H2');
@@ -258,7 +259,7 @@ export async function runGuideCase(c: GuideCase): Promise<CaseResult> {
     }
 
     // ---- model calls (spec design section d: at most 2, zero when the code decides)
-    const ceiling = e.max_model_calls ?? (t.mock_model.length === 0 ? 0 : 2);
+    const ceiling = (e.max_model_calls ?? (t.mock_model.length === 0 ? 0 : 2)) + (t.judge !== undefined ? 1 : 0);
     if (out.calls.length > ceiling) fail('H1', 'model_calls', `${where}: ${out.calls.length} model calls, ceiling ${ceiling} (${out.calls.map((x) => x.feature).join(', ')})`);
 
     // ---- can_draft
@@ -267,7 +268,7 @@ export async function runGuideCase(c: GuideCase): Promise<CaseResult> {
         if (storyCanDraft(messages) !== e.can_draft) fail('H7', 'can_draft', `${where}: button ${storyCanDraft(messages) ? 'enabled' : 'disabled'}, expected ${e.can_draft ? 'enabled' : 'disabled'}`);
       } else if (c.guide === 'campaign') {
         const after = out.reply ? [...messages, { role: 'assistant' as const, content: out.reply }] : messages;
-        if (campaignCanDraft(after) !== e.can_draft) fail('H7', 'can_draft', `${where}: button ${campaignCanDraft(after) ? 'enabled' : 'disabled'}, expected ${e.can_draft ? 'enabled' : 'disabled'}`);
+        if (campaignCanDraft(after, camp!, c.stance ?? null) !== e.can_draft) fail('H7', 'can_draft', `${where}: button ${campaignCanDraft(after, camp!, c.stance ?? null) ? 'enabled' : 'disabled'}, expected ${e.can_draft ? 'enabled' : 'disabled'}`);
       }
     }
 
@@ -276,11 +277,11 @@ export async function runGuideCase(c: GuideCase): Promise<CaseResult> {
       const s = e.state;
       const userMsgs = messages.filter((m) => m.role === 'user');
       if (s.declines !== undefined) {
-        const n = c.guide === 'story' ? userMsgs.filter((m) => ['decline', 'write_it'].includes(storyClassify(m.content))).length : campaignGuideProgress(messages).declines;
+        const n = c.guide === 'story' ? userMsgs.filter((m) => ['decline', 'write_it'].includes(storyClassify(m.content))).length : (out.campaignState?.declines ?? 0);
         if (n !== s.declines) fail('Q4', 'state.declines', `${where}: ${n} declines, expected ${s.declines}`);
       }
       if (s.answer_words !== undefined) {
-        const n = c.guide === 'story' ? tellerWordCount(messages) : campaignGuideProgress(messages).words;
+        const n = c.guide === 'story' ? tellerWordCount(messages) : (out.campaignState?.answerWords ?? 0);
         if (n !== s.answer_words) fail('Q4', 'state.answer_words', `${where}: ${n} answer words, expected ${s.answer_words}`);
       }
       if (s.language) {
@@ -298,10 +299,10 @@ export async function runGuideCase(c: GuideCase): Promise<CaseResult> {
             if (got === null) skip(`state.pieces.${k}: the contact guide keeps no state for it (interviewPieces has ask and personal only)`);
             else if (got !== want) fail('H6', 'state.pieces', `${where}: piece ${k} is ${got}, expected ${want}`);
           }
-        } else if (c.guide === 'campaign' && out.campaignPieces) {
+        } else if (c.guide === 'campaign' && out.campaignState) {
           for (const [k, want] of Object.entries(s.pieces)) {
-            const got = k === 'connection' || k === 'change' || k === 'ask' ? out.campaignPieces[k] : null;
-            if (got === null) skip(`state.pieces.${k}: the campaign guide keeps no state for it (campaignPieces has connection, detail, change, ask)`);
+            const got = out.campaignState.pieces[k === 'ask' ? 'officials_know' : k] ?? null;
+            if (got === null) skip(`state.pieces.${k}: the campaign guide keeps no state for it`);
             else if (got !== want) fail('H6', 'state.pieces', `${where}: piece ${k} is ${got}, expected ${want}`);
           }
         } else skip('state.pieces: no pure piece-state function exists for the story guide (story-guide-questions.ts askAnswered covers only the ask)');

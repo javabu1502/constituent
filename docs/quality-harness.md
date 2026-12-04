@@ -32,9 +32,11 @@ So the suite is green today and every fix shrinks the file. When you fix somethi
 
 The letter driver is no longer a mirror: it calls the product's own `draftCoreMessage` (`src/lib/core-draft.ts`) with `callClaude` mocked (`letter-model.ts`, wired in `quality.test.ts`) to return the candidate. The verdict is what the product sends: the spec checkers run over the final letter, so a fault the gates repair counts as handled and a refusal counts as caught. The letter-route "inline validation block" skips in `blocked.json` are gone.
 
-Mirrors that remain, because the glue is still inline in the route and main has no exported function for it: the campaign guide turn (`api/chat/campaign-interview/route.ts:97-150`), the contact guide attempt loop (`api/chat/interview/route.ts:76-132`), and the follow-up questions path. The story Draft button rule (`StorytellerFlow.tsx:554-557`) is mirrored the same way; the campaign button is the product's exported `canDraftFromGuide`. They drift if the route changes and the mirror does not. Extracting each into an exported function deletes its mirror (`drivers.ts` has the line references). `campaign-guide-state.ts` supplies the piece state and `canDraftFromGuide` (used), but the decision-and-retry glue is still in the route.
+The campaign guide driver is no longer a mirror either: it calls `campaignGuideTurn` (`src/lib/campaign-guide-turn.ts`), the function the route calls, with only the model mocked, and the Draft button check calls the same `canDraftFromGuide` the component calls. All 34 campaign cases pass.
 
-The model's small yes/no and JSON side calls (story ask check, campaign needs, contact needs, already-answered) are answered by a plain lexicon stand-in in `mock-model.ts` and counted as calls, because the bar removes them (design section d). A turn is allowed 2 calls, 0 when the case's `mock_model` is empty.
+Mirrors that remain, because the glue is still inline in the route and main has no exported function for it: the contact guide attempt loop (`api/chat/interview/route.ts:76-132`) and the follow-up questions path. The story Draft button rule (`StorytellerFlow.tsx:554-557`) is mirrored the same way. They drift if the route changes and the mirror does not. Extracting each into an exported function deletes its mirror (`drivers.ts` has the line references); the contact and story guides are next onto the engine (`docs/guide-engine.md`).
+
+The model's small yes/no and JSON side calls (story ask check, contact needs, already-answered; the campaign needs check is gone) are answered by a plain lexicon stand-in in `mock-model.ts` and counted as calls, because the bar removes them (design section d). A turn is allowed 2 calls, 0 when the case's `mock_model` is empty.
 
 ## Add a case
 

@@ -11,6 +11,8 @@ import {
 } from '../campaign-topic';
 import { participateCopy } from '../copy/participate';
 import { buildCampaignInterviewPrompt } from '../campaign-interview-prompt';
+import { campaignGuideCtx, campaignGuideDef } from '../campaign-guide-state';
+import { deriveState } from '../guide-engine';
 
 const BASE: CampaignTopicInput = {
   id: 'c1',
@@ -98,11 +100,16 @@ describe('guideGreeting', () => {
 
 describe('interview prompt', () => {
   const ctx = { headline: 'h', description: 'd', is_official: false, direction: 'support' as const };
+  const messages = [{ role: 'assistant', content: 'Hi.' }, { role: 'user', content: 'my father works there' }];
+  const request = () => ({
+    plan: { kind: 'question' as const, piece: 'connection', target: '', fixed: false },
+    state: deriveState(campaignGuideDef, campaignGuideCtx({ lang: 'en', subject: null, flags: { positionOpen: false, openingQuestion: false } }), messages),
+  });
   it('names the policy when there is a topic', () => {
-    const p = buildCampaignInterviewPrompt({ ...ctx, topic: 'free school breakfast' }, null);
+    const p = buildCampaignInterviewPrompt({ ...ctx, topic: 'free school breakfast' }, null, request());
     expect(p).toContain('"free school breakfast"');
   });
   it('is generic without one', () => {
-    expect(buildCampaignInterviewPrompt(ctx, null)).toContain('The policy, in the words the greeting used: this');
+    expect(buildCampaignInterviewPrompt(ctx, null, request())).toContain('The policy, in the words the greeting used: this');
   });
 });

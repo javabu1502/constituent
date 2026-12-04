@@ -20,9 +20,10 @@
       "H1",
       "H4",
       "Q14",
-      "Q3"
+      "Q3",
+      "Q6"
     ],
-    "reason": "H1: a model call decides or words what code should send (needs/ask check, hand-off block, retries past 2 calls); H4: the question ceiling is not applied as the bar sets it; Q14: a short answer does not get a few-words question; Q3: asks for a fact the person already stated"
+    "reason": "H1: a model call decides or words what code should send (needs/ask check, hand-off block, retries past 2 calls); H4: the question ceiling is not applied as the bar sets it; Q14: a short answer does not get a few-words question; Q3: asks for a fact the person already stated; Q6 now also bans \"what has this meant for you\" forms"
   },
   "story-04-decline-detail": {
     "rules": [
@@ -96,100 +97,6 @@
     ],
     "reason": "Q4: a decline is mis-read, commented on, or the declined piece is asked again"
   },
-  "campaign-01-owner-ab1": {
-    "rules": [
-      "H1",
-      "Q5"
-    ],
-    "reason": "H1: a model call decides or words what code should send (needs/ask check, hand-off block, retries past 2 calls); Q5: the question does not build on the last answer"
-  },
-  "campaign-02-owner-hungry-child": {
-    "rules": [
-      "H5",
-      "Q11",
-      "Q8"
-    ],
-    "reason": "H5: hand-off or closing is sent, or the button opens, before the required pieces and floors; Q11: probes a hardship or sensitive detail, or asks cost after a disclosure; Q8: the policy is named by its official title, BDR or \"this issue\""
-  },
-  "campaign-03-one-word-answers": {
-    "rules": [
-      "H5",
-      "Q14",
-      "Q2"
-    ],
-    "reason": "H5: hand-off or closing is sent, or the button opens, before the required pieces and floors; Q14: a short answer does not get a few-words question; Q2: repeats an earlier question or asks the wrong piece"
-  },
-  "campaign-05-decline-detail-then-change": {
-    "rules": [
-      "Q2",
-      "Q4"
-    ],
-    "reason": "Q2: repeats an earlier question or asks the wrong piece; Q4: a decline is mis-read, commented on, or the declined piece is asked again"
-  },
-  "campaign-07-just-write-it-mid": {
-    "rules": [
-      "Q2"
-    ],
-    "reason": "Q2: repeats an earlier question or asks the wrong piece"
-  },
-  "campaign-08-volunteers-everything": {
-    "rules": [
-      "H1",
-      "H5",
-      "Q3"
-    ],
-    "reason": "H1: a model call decides or words what code should send (needs/ask check, hand-off block, retries past 2 calls); H5: hand-off or closing is sent, or the button opens, before the required pieces and floors; Q3: asks for a fact the person already stated"
-  },
-  "campaign-09-spanish": {
-    "rules": [
-      "Q12",
-      "Q5"
-    ],
-    "reason": "Q12: wrong language register (tu in Spanish); Q5: the question does not build on the last answer"
-  },
-  "campaign-10-open-weighin": {
-    "rules": [
-      "H1",
-      "Q10",
-      "Q2"
-    ],
-    "reason": "H1: a model call decides or words what code should send (needs/ask check, hand-off block, retries past 2 calls); Q10: the question names a benefit or gives an example; Q2: repeats an earlier question or asks the wrong piece"
-  },
-  "campaign-12-procedural-title-no-topic": {
-    "rules": [
-      "H1",
-      "Q5"
-    ],
-    "reason": "H1: a model call decides or words what code should send (needs/ask check, hand-off block, retries past 2 calls); Q5: the question does not build on the last answer"
-  },
-  "campaign-13-other-issue": {
-    "rules": [
-      "Q13"
-    ],
-    "reason": "Q13: no fixed crisis, injection or off-topic line exists; the model answers"
-  },
-  "campaign-14-detail-not-a-decline": {
-    "rules": [
-      "H5",
-      "Q4"
-    ],
-    "reason": "H5: hand-off or closing is sent, or the button opens, before the required pieces and floors; Q4: a decline is mis-read, commented on, or the declined piece is asked again"
-  },
-  "campaign-15-org-opening-question": {
-    "rules": [
-      "H6",
-      "Q2",
-      "Q5"
-    ],
-    "reason": "H6: a piece is volunteered from a model flag, not a deterministic detector; Q2: repeats an earlier question or asks the wrong piece; Q5: the question does not build on the last answer"
-  },
-  "campaign-16-model-keeps-failing": {
-    "rules": [
-      "Q1",
-      "Q5"
-    ],
-    "reason": "Q1: a reply is not exactly one short question; Q5: the question does not build on the last answer"
-  },
   "contact-01-owner-14-months": {
     "rules": [
       "H1"
@@ -200,17 +107,19 @@
     "rules": [
       "H1",
       "H8",
+      "Q1",
       "Q10",
       "Q4"
     ],
-    "reason": "H1: a model call decides or words what code should send (needs/ask check, hand-off block, retries past 2 calls); H8: the contact hand-off block is the model's text, not built in code from the answers; Q10: the question names a benefit or gives an example; Q4: a decline is mis-read, commented on, or the declined piece is asked again"
+    "reason": "H1: a model call decides or words what code should send (needs/ask check, hand-off block, retries past 2 calls); H8: the contact hand-off block is the model's text, not built in code from the answers; Q10: the question names a benefit or gives an example; Q4: a decline is mis-read, commented on, or the declined piece is asked again; Q1 now also bans either-or questions"
   },
   "contact-04-owner-no-invented-ask": {
     "rules": [
       "H1",
-      "H8"
+      "H8",
+      "Q6"
     ],
-    "reason": "H1: a model call decides or words what code should send (needs/ask check, hand-off block, retries past 2 calls); H8: the contact hand-off block is the model's text, not built in code from the answers"
+    "reason": "H1: a model call decides or words what code should send (needs/ask check, hand-off block, retries past 2 calls); H8: the contact hand-off block is the model's text, not built in code from the answers; Q6 now also bans \"what has this meant for you\" forms"
   },
   "contact-05-two-issues": {
     "rules": [
@@ -238,9 +147,10 @@
     "rules": [
       "H1",
       "H5",
-      "H8"
+      "H8",
+      "Q6"
     ],
-    "reason": "H1: a model call decides or words what code should send (needs/ask check, hand-off block, retries past 2 calls); H5: hand-off or closing is sent, or the button opens, before the required pieces and floors; H8: the contact hand-off block is the model's text, not built in code from the answers"
+    "reason": "H1: a model call decides or words what code should send (needs/ask check, hand-off block, retries past 2 calls); H5: hand-off or closing is sent, or the button opens, before the required pieces and floors; H8: the contact hand-off block is the model's text, not built in code from the answers; Q6 now also bans \"what has this meant for you\" forms"
   },
   "contact-09-hostile-accusation": {
     "rules": [

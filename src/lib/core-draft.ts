@@ -6,7 +6,8 @@ import { callClaude, deDash, extractJSON } from '@/lib/claude';
 import { sanitizeAiJurisdiction, getJurisdiction, jurisdictionSource } from '@/lib/issue-jurisdiction';
 import { validateCampaignAsk } from '@/lib/envelope';
 import { detectLanguage, translateToEnglish, type SupportedLanguage } from '@/lib/language';
-import { cleanBillTitle, answerTurns, letterProblems, stripLetterProblems, stripCadence, restoreSupporterFigures, type LetterContext } from '@/lib/letter-fidelity';
+import { cleanBillTitle, answerTurns, letterProblems, stripLetterProblems, stripCadence, restoreSupporterFigures, restoreSupporterStanding, supporterStanding, type LetterContext } from '@/lib/letter-fidelity';
+import { detectStance } from '@/lib/guide-engine';
 import { classifyAnswer } from '@/lib/answer-kind';
 import { parseTalkingPoints, effectiveCoverage, missingPoints, appendMissingPoints, type PointJudge } from '@/lib/talking-points';
 import {
@@ -176,8 +177,13 @@ export async function draftCoreMessage(data: CoreInput, campaign: CoreCampaign |
   // In the freeform interview the guide's short version says whether a
   // personal detail was shared; their chat turns exist either way.
   const hasStory = fromInterview ? Boolean(inWhy) : Boolean(personalWhy);
+  // A view they stated in their own words (support/oppose markers, never a model) is their position even when the stance step said "undecided": the open weigh-in guide never asks again once it is volunteered.
+  const statedView =
+    campaign?.is_official && (!data.stance || data.stance === 'undecided')
+      ? detectStance([...allTurns, ...(inWhy ? [{ role: 'user', content: inWhy }] : [])])
+      : null;
   const officialStance =
-    campaign?.is_official && data.stance && data.stance !== 'undecided' ? data.stance : null;
+    campaign?.is_official && data.stance && data.stance !== 'undecided' ? data.stance : statedView;
   // Official weigh-ins are questions ("Should Congress protect Head Start
   // funding?"). "The constituent OPPOSES this" left "this" ambiguous and the
   // model argued the other side or refused (audit 2026-09-29), so the
@@ -193,7 +199,7 @@ export async function draftCoreMessage(data: CoreInput, campaign: CoreCampaign |
             ? ' The campaign description and talking points lay out the YES side. Treat them as the other side: use them only to know what the constituent is arguing against, and do not borrow their conclusion.'
             : ''
         }${hasStory ? '' : ' The constituent shared no words of their own. Do not invent reasons they hold this view. State the position plainly and ask the official to weigh it.'}`
-      : 'The constituent is still weighing this. Write a thoughtful message urging serious attention to the issue without taking a side for them.'
+      : 'The constituent has not stated a position. The letter states no position: it never says they support or oppose, are undecided, are still weighing or are still forming a view. Say who they are and what they told us, then ask the official to consider their experience.'
     : `This campaign asks officials to ${campaign.direction === 'oppose' ? 'OPPOSE' : 'SUPPORT'} it. Argue that side clearly.`;
 
   // Length follows the reader. Congressional offices skim; state legislators
@@ -243,6 +249,7 @@ export async function draftCoreMessage(data: CoreInput, campaign: CoreCampaign |
 - First person, plain human language. ${lengthRule}${requireAllPoints ? ' If making every talking point needs more room, the letter may run to 260 words.' : ''}
 - THE ORDER OF THE LETTER. An office reads the first two sentences to learn who is writing and what they want, so those come first. Sentence one is the "opening": who the writer is. Sentence two is the first sentence of the body: their position, which is the specific thing they want done, stated as their own view ("I want Congress to keep Medicaid funding where it is."). If POSITION says they have not taken a side, that sentence says so plainly instead. After it comes their personal story in their own words, when they shared one. The "ask" closes the letter and restates what they want once. The position is stated in those two places and nowhere else.
 - Write flat declarative sentences. Do not use these shapes: three parallel items in a row, "not X but Y", "this is not X, it is Y", "X is not Y. It is Z.", fragments for emphasis ("Not a month. Not a week."), "this is not abstract", a closing line that turns the meaning around, a stock opener ("X has real consequences for real people"), or any dash. If you want a dash, end the sentence and start a new one.
+- Carry the organization's points in different sentence forms. Never write three sentences in a row that begin the same way, and never one parallel sentence per point.
 - The body's first sentence is their position. It must not restate who the constituent is or where they are; the opening already did.
 - ONE issue only — the one given. Do not drift into other topics.
 ${talkingPointsRule}
@@ -286,8 +293,8 @@ Return ONLY JSON. Never explain, refuse, or add notes: {"body": "...", "subject"
 
   // The precise action the ask sentence must carry (validated after).
   const stanceVerb =
-    campaign?.is_official && data.stance && data.stance !== 'undecided'
-      ? data.stance
+    campaign?.is_official && officialStance
+      ? officialStance
       : campaign && !campaign.is_official
       ? campaign.direction === 'oppose' ? 'oppose' : 'support'
       : null;
@@ -436,7 +443,7 @@ Draft the core message.`;
       // participant, the form-letter fingerprint offices dedupe on.
       if (campaign?.message_template && sharesVerbatimRun(campaign.message_template, body)) {
         correction =
-          "YOUR PREVIOUS DRAFT COPIED the campaign talking points word for word. Do not paste them. Make their strongest two or three points in fresh wording, in the constituent's voice.";
+          "YOUR PREVIOUS DRAFT COPIED the campaign talking points word for word. Do not paste them. Work in EVERY talking point, each in fresh wording and in the constituent's voice, as its own plain sentence. Do not paste any of them.";
         rejects.push(`attempt ${attempt}: ${correction.slice(0, 120)}`);
         body = '';
         continue;
@@ -592,6 +599,12 @@ Draft the core message.`;
       rawOpening.length >= 20 && rawOpening.length <= 400 && !/^dear\b/i.test(rawOpening) && !/i am writing to you as your constituent because your vote/i.test(rawOpening) && detectUnsourcedStats(rawOpening, statSource).length === 0 && !openingRepeatsBody(rawOpening, body)
         ? rawOpening
         : null;
+    // Who the writer is must be in the letter. A null opening is built from their own sentence when they gave one; a dropped standing is put back.
+    const standingTurns = supporterTurns.length ? supporterTurns : [inOwn].filter(Boolean);
+    const standing = supporterStanding(standingTurns)[0];
+    let openingFinal = opening;
+    if (!openingFinal && standing && standing.sentence.length >= 20 && standing.sentence.length <= 400 && !openingRepeatsBody(standing.sentence, body)) openingFinal = deDash(standing.sentence);
+    body = restoreSupporterStanding(body, openingFinal ?? '', standingTurns);
     const rawAsk = deDash(String(out?.ask ?? '').trim());
     // Campaign asks must name the bill and match the direction exactly —
     // anything off falls back to the deterministic closers.
@@ -623,7 +636,7 @@ Draft the core message.`;
     // Spanish reading copy of the core: for the participant's eyes, never sent.
     const rawBodyEs = original ? deDash(String(out?.body_es ?? '').trim()) : '';
     const body_es = rawBodyEs.length >= 40 ? rawBodyEs : null;
-    return NextResponse.json({ body, subject, opening, ask, jurisdiction, jurisdiction_reason, federal_chamber, jurisdiction_source: routingSource, body_es, original });
+    return NextResponse.json({ body, subject, opening: openingFinal, ask, jurisdiction, jurisdiction_reason, federal_chamber, jurisdiction_source: routingSource, body_es, original });
   } catch (err) {
     console.error('[generate-core] failed:', err);
     return NextResponse.json({ error: 'Message drafting is unavailable right now' }, { status: 503 });

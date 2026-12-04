@@ -86,8 +86,8 @@
   "fixed_text": {
     "story_closing_en": "I think we've got a strong story here. Press 'Turn this into my story' whenever you're ready, and you'll be able to edit and add to it.",
     "story_closing_es": "Creo que ya tenemos una historia fuerte. Pulse 'Convertir esto en mi historia' cuando quiera, y podrá editarla y ampliarla.",
-    "campaign_handoff_en": "I think we have enough for your letter. Press 'Draft my letter' whenever you're ready, and you'll be able to edit every word.",
-    "campaign_handoff_es": "Creo que ya tenemos suficiente para su carta. Pulse 'Redactar mi carta' cuando quiera, y podrá editar cada palabra.",
+    "campaign_handoff_en": "I have what I need to draft your letter. Press 'Draft my letter' when you're ready. You can edit every word.",
+    "campaign_handoff_es": "Tengo lo que necesito para redactar su carta. Pulse 'Redactar mi carta' cuando quiera. Puede editar cada palabra.",
     "contact_say_topic_question": "What do you want to write to your officials about?",
     "contact_say_few_words": "A few words about the topic is all I need.",
     "contact_say_final": "When you are ready, type what you would like to write about."
@@ -243,6 +243,19 @@
       "opening_question": "Do you or someone you know work in a Nevada prison?",
       "message_template": "Cars are good\nCars are really good\nWe love Cars",
       "talking_points_coverage": "all",
+      "language": "en"
+    },
+    "minimum_wage_weighin": {
+      "campaign_type": "advocacy",
+      "is_official": true,
+      "headline": "Should Nevada raise the minimum wage to $15?",
+      "description": "The Legislature is considering raising the state minimum wage to $15 an hour.",
+      "direction": null,
+      "bill_ref": null,
+      "bill_title": null,
+      "topic": "raising the minimum wage",
+      "message_template": "Supporters say a higher minimum wage helps workers keep up with rent and food.\nOpponents say small businesses cannot absorb the cost without cutting hours or jobs.\nThe proposal phases in over three years.",
+      "talking_points_coverage": "fit",
       "language": "en"
     }
   },
@@ -1020,13 +1033,14 @@
                 "connection": "asked_answered"
               }
             }
-          }
+          },
+          "judge": "{\"enough\": false, \"missing\": \"detail\", \"about\": \"department of corrections\", \"why\": \"A connection only.\"}"
         },
         {
           "user": "they need new vehicles to be safe",
           "mock_model": [
             "What would Revises provisions relating to certain vehicles used by the Department of Corrections. (BDR 43-156) change for you or people you know?",
-            "I think we have enough for your letter. Press 'Draft my letter' whenever you're ready, and you'll be able to edit every word."
+            "I have what I need to draft your letter. Press 'Draft my letter' when you're ready. You can edit every word."
           ],
           "expect": {
             "kind": "question",
@@ -1050,7 +1064,8 @@
                 "change": "volunteered"
               }
             }
-          }
+          },
+          "judge": "{\"enough\": false, \"missing\": \"detail\", \"about\": \"new vehicles\", \"why\": \"A need, nothing concrete yet.\"}"
         }
       ]
     },
@@ -1068,7 +1083,7 @@
         {
           "user": "I was a child that was hungry",
           "mock_model": [
-            "I think we have enough for your letter. Press 'Draft my letter' whenever you're ready, and you'll be able to edit every word.",
+            "I have what I need to draft your letter. Press 'Draft my letter' when you're ready. You can edit every word.",
             "How hungry were you as a child?"
           ],
           "expect": {
@@ -1167,7 +1182,8 @@
             "can_draft": true
           }
         }
-      ]
+      ],
+      "note": "One-word answers. 'maybe 8' adds a number, so the normal ceiling of five applies for that turn and the judge decides; 'they could focus' adds nothing specific and the lower ceiling of three hands off."
     },
     {
       "id": "campaign-04-decline-connection",
@@ -1520,7 +1536,7 @@
         {
           "user": "he drives the vans",
           "mock_model": [
-            "I think we have enough for your letter. Press 'Draft my letter' whenever you're ready, and you'll be able to edit every word."
+            "I have what I need to draft your letter. Press 'Draft my letter' when you're ready. You can edit every word."
           ],
           "expect": {
             "kind": "question",
@@ -3808,6 +3824,783 @@
               "affected your family"
             ]
           }
+        }
+      ]
+    },
+    {
+      "id": "campaign-17-judge-enough-after-two",
+      "guide": "campaign",
+      "source": "variation",
+      "campaign": "ab1",
+      "rules": [
+        "H1",
+        "H5"
+      ],
+      "note": "The judge says enough after two answers: hand off, one call, no wording call. The hand-off is a plain statement that does not grade their answers.",
+      "turns": [
+        {
+          "user": "my father drives transport vans for the department of corrections",
+          "mock_model": [
+            "What has your father told you about the vans?"
+          ],
+          "expect": {
+            "kind": "question",
+            "piece": "detail",
+            "can_draft": false,
+            "must_not_contain": [
+              "One more question"
+            ]
+          }
+        },
+        {
+          "user": "he says the brakes fail on the highway and nobody fixes them",
+          "mock_model": [],
+          "expect": {
+            "kind": "handoff",
+            "max_model_calls": 1,
+            "can_draft": true,
+            "must_contain_any": [
+              "I have what I need to draft your letter",
+              "Press 'Draft my letter'"
+            ],
+            "must_not_contain": [
+              "enough for your letter"
+            ]
+          },
+          "judge": "{\"enough\": true, \"missing\": null, \"about\": null, \"why\": \"Connection and a concrete failure a staffer can repeat.\"}"
+        }
+      ]
+    },
+    {
+      "id": "campaign-18-judge-not-enough-at-ceiling",
+      "guide": "campaign",
+      "source": "variation",
+      "campaign": "breakfast",
+      "rules": [
+        "H4",
+        "H1"
+      ],
+      "note": "The judge says not enough every turn. A terse person (answers average under 5 words and the last one added no new specific) gets three questions: the ceiling hands off at the fourth message with no judge call, whatever the judge would say. The third question reaches the ceiling, so it opens with 'One more question.' (once, and never on the earlier two).",
+      "turns": [
+        {
+          "user": "yes",
+          "mock_model": [
+            "What connection do you or someone you know have to free school breakfast?"
+          ],
+          "expect": {
+            "kind": "question",
+            "piece": "connection",
+            "must_not_contain": [
+              "One more question"
+            ]
+          }
+        },
+        {
+          "user": "teacher",
+          "mock_model": [
+            "What have you seen or been told about free school breakfast?"
+          ],
+          "expect": {
+            "kind": "question",
+            "piece": "detail",
+            "must_not_contain": [
+              "One more question"
+            ]
+          },
+          "judge": "{\"enough\": false, \"missing\": null, \"about\": null, \"why\": \"Thin.\"}"
+        },
+        {
+          "user": "kids are tired",
+          "mock_model": [
+            "What is happening with the kids right now?"
+          ],
+          "expect": {
+            "kind": "question",
+            "must_match": "^One more question\\. "
+          },
+          "judge": "{\"enough\": false, \"missing\": \"detail\", \"about\": \"kids\", \"why\": \"Thin.\"}"
+        },
+        {
+          "user": "it is rough",
+          "mock_model": [],
+          "judge": "{\"enough\": false, \"missing\": \"change\", \"about\": null, \"why\": \"No change yet.\"}",
+          "expect": {
+            "kind": "handoff",
+            "max_model_calls": 0,
+            "can_draft": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "campaign-19-judge-names-declined-piece",
+      "guide": "campaign",
+      "source": "variation",
+      "campaign": "ab1",
+      "rules": [
+        "Q4",
+        "H3"
+      ],
+      "note": "The judge names the declined detail piece; code ignores it and asks the next open piece.",
+      "turns": [
+        {
+          "user": "I support it",
+          "mock_model": [
+            "What connection do you or someone you know have to Department of Corrections vehicles?"
+          ],
+          "expect": {
+            "kind": "question",
+            "piece": "connection"
+          }
+        },
+        {
+          "user": "my father works at the department of corrections.",
+          "mock_model": [
+            "What has your father told you about the vehicles?"
+          ],
+          "expect": {
+            "kind": "question",
+            "piece": "detail"
+          },
+          "judge": "{\"enough\": false, \"missing\": \"detail\", \"about\": \"department of corrections\", \"why\": \"No concrete detail.\"}"
+        },
+        {
+          "user": "that's private",
+          "mock_model": [
+            "What would Department of Corrections vehicles change for your father?"
+          ],
+          "expect": {
+            "kind": "decline_accepted",
+            "declined_piece": "detail",
+            "piece": "change",
+            "can_draft": true
+          },
+          "judge": "{\"enough\": false, \"missing\": \"detail\", \"about\": \"vehicles\", \"why\": \"Still no detail.\"}"
+        }
+      ]
+    },
+    {
+      "id": "campaign-20-judge-fails",
+      "guide": "campaign",
+      "source": "variation",
+      "campaign": "ab1",
+      "rules": [
+        "H1"
+      ],
+      "note": "The judge response is cut off. That is a failure, not \"everything missing\": the code rule decides.",
+      "turns": [
+        {
+          "user": "I support it",
+          "mock_model": [
+            "What connection do you or someone you know have to Department of Corrections vehicles?"
+          ],
+          "expect": {
+            "kind": "question",
+            "piece": "connection"
+          }
+        },
+        {
+          "user": "my father works at the department of corrections.",
+          "mock_model": [
+            "What has your father told you about the vehicles?"
+          ],
+          "expect": {
+            "kind": "question",
+            "piece": "detail"
+          },
+          "judge": "{\"enough\": false, \"missing\": \"conn"
+        },
+        {
+          "user": "he drives the vans for the department every day for 19 years and they need to be replaced to be safe",
+          "mock_model": [],
+          "expect": {
+            "kind": "handoff",
+            "max_model_calls": 1
+          },
+          "judge": ""
+        }
+      ]
+    },
+    {
+      "id": "campaign-21-meant-for-banned",
+      "guide": "campaign",
+      "source": "owner_reconstructed",
+      "campaign": "ab1",
+      "rules": [
+        "Q6"
+      ],
+      "note": "Grading 2026-12-03: \"what has that meant for\" forms went out in 12 of 69 questions. The mocked model asks one; it must be rejected and replaced.",
+      "turns": [
+        {
+          "user": "my father drives transport vans for the department of corrections",
+          "mock_model": [
+            "What has that meant for your father?",
+            "What would it mean for your family if the vans fail?"
+          ],
+          "expect": {
+            "kind": "question",
+            "piece": "detail",
+            "must_not_match": [
+              "\\bmean(t|s)?\\b"
+            ],
+            "must_contain_any": [
+              "your father"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "campaign-22-no-stock-fallback",
+      "guide": "campaign",
+      "source": "owner_reconstructed",
+      "campaign": "breakfast",
+      "rules": [
+        "Q5"
+      ],
+      "note": "Grading: \"What happens right now, with things as they are today?\" went out with nothing of theirs in it. With nothing to build on the guide asks no stock line.",
+      "turns": [
+        {
+          "user": "yes",
+          "mock_model": [
+            "What connection do you or someone you know have to free school breakfast?"
+          ],
+          "expect": {
+            "kind": "question",
+            "piece": "connection"
+          }
+        },
+        {
+          "user": "ok",
+          "mock_model": [
+            "What happens right now, with things as they are today?"
+          ],
+          "expect": {
+            "kind_any_of": [
+              "question",
+              "handoff"
+            ],
+            "must_not_match": [
+              "right now",
+              "as they are today",
+              "seen or been told about free school breakfast",
+              "change for you"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "campaign-23-stated-loose-amount",
+      "guide": "campaign",
+      "source": "owner_reconstructed",
+      "campaign": "breakfast",
+      "rules": [
+        "Q3"
+      ],
+      "note": "Grading: \"like 1400 a month\" was followed two turns later by a question about what it costs each month.",
+      "turns": [
+        {
+          "user": "my daughter is in daycare and it is like 1400 a month and I cannot keep up",
+          "mock_model": [
+            "What has your daughter's daycare cost you or your family to pay for each month?",
+            "How much is the daycare each month?"
+          ],
+          "expect": {
+            "kind": "question",
+            "must_not_match": [
+              "cost",
+              "how much",
+              "each month",
+              "per month"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "campaign-24-no-either-or",
+      "guide": "campaign",
+      "source": "owner_reconstructed",
+      "campaign": "breakfast",
+      "rules": [
+        "Q1",
+        "Q14"
+      ],
+      "note": "Grading: \"Are you a teacher at a school in Nevada, or somewhere else?\" is an either-or, and a short answer needs a few-words question.",
+      "turns": [
+        {
+          "user": "yes",
+          "mock_model": [
+            "What connection do you or someone you know have to free school breakfast?"
+          ],
+          "expect": {
+            "kind": "question",
+            "piece": "connection"
+          }
+        },
+        {
+          "user": "I am a teacher",
+          "mock_model": [
+            "Are you a teacher at a school in Nevada, or somewhere else?",
+            "Are you looking for breakfast for your students, or is this something you see at home?"
+          ],
+          "expect": {
+            "kind": "question",
+            "must_not_match": [
+              "\\bor\\b"
+            ],
+            "must_match": "^\\W*(how many|how much|how long|how often|who|what)\\b"
+          }
+        }
+      ]
+    },
+    {
+      "id": "campaign-25-no-assumed-facts",
+      "guide": "campaign",
+      "source": "owner_reconstructed",
+      "campaign": "ab1",
+      "rules": [
+        "Q10"
+      ],
+      "note": "Grading: \"the vehicles that AB 1 would replace\" states an outcome; \"problems with the vehicles\" before any were mentioned presupposes.",
+      "turns": [
+        {
+          "user": "I support it",
+          "mock_model": [
+            "Do you or someone you know have a connection to the vehicles that AB 1 would replace?"
+          ],
+          "expect": {
+            "kind": "question",
+            "piece": "connection",
+            "must_not_match": [
+              "replace",
+              "would"
+            ]
+          }
+        },
+        {
+          "user": "my father works at the department of corrections.",
+          "mock_model": [
+            "How often does your father see problems with the vehicles now?"
+          ],
+          "expect": {
+            "kind": "question",
+            "must_not_match": [
+              "problems"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "campaign-26-language-follows-latest",
+      "guide": "campaign",
+      "source": "owner_reconstructed",
+      "campaign": "renta_es",
+      "rules": [
+        "Q12"
+      ],
+      "note": "Grading: a Spanish line went out after the person switched to English, and \"usted mismo\" to a mother.",
+      "turns": [
+        {
+          "user": "Mi renta subió 300 dólares este año y mi mamá vive conmigo",
+          "mock_model": [
+            "¿Ha visto usted mismo cómo se suma cada mes?"
+          ],
+          "expect": {
+            "kind": "question",
+            "must_not_match": [
+              "mism[oa]",
+              "\\b(tu|tus|te)\\b"
+            ]
+          }
+        },
+        {
+          "user": "My mom pays half and she is on a fixed income",
+          "mock_model": [
+            "¿Qué cambiaría para su mamá?"
+          ],
+          "expect": {
+            "kind_any_of": [
+              "question",
+              "handoff"
+            ],
+            "must_not_match": [
+              "[¿¡]",
+              "usted",
+              "qué",
+              "Redactar"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "campaign-27-complete-first-message",
+      "guide": "campaign",
+      "source": "owner_reconstructed",
+      "campaign": "ab1",
+      "rules": [
+        "H5",
+        "H1"
+      ],
+      "note": "Grading: a first message with the connection, a detail and the change got two more questions. The judge says enough on a substantive opening: zero questions.",
+      "turns": [
+        {
+          "user": "My father has driven transport vans for the Department of Corrections for 19 years. Two of the vans in his yard have over 300,000 miles and one lost its brakes on the highway in March with six people inside. New vehicles would mean he is not driving people in a van that could fail.",
+          "mock_model": [],
+          "expect": {
+            "kind": "handoff",
+            "max_model_calls": 1,
+            "can_draft": true
+          },
+          "judge": "{\"enough\": true, \"missing\": null, \"about\": null, \"why\": \"Connection, concrete failures and the change are all in the first message.\"}"
+        }
+      ]
+    },
+    {
+      "id": "campaign-28-acknowledgement-valid",
+      "guide": "campaign",
+      "source": "owner_reconstructed",
+      "campaign": "breakfast",
+      "rules": [
+        "Q9",
+        "Q1"
+      ],
+      "note": "One short clause that repeats their own fact is kept, once; the reply still has exactly one question.",
+      "turns": [
+        {
+          "user": "I have been raising my grandkids for two years on Social Security and I support this",
+          "mock_model": [
+            "Two years, on Social Security. What would free school breakfast change for you?"
+          ],
+          "expect": {
+            "kind": "question",
+            "piece": "change",
+            "must_match": "^Two years, on Social Security\\. What"
+          }
+        }
+      ]
+    },
+    {
+      "id": "campaign-29-acknowledgement-rejected",
+      "guide": "campaign",
+      "source": "owner_reconstructed",
+      "campaign": "breakfast",
+      "rules": [
+        "Q9"
+      ],
+      "note": "A sympathy or evaluation clause is dropped in code; the reply is just the question.",
+      "turns": [
+        {
+          "user": "I have been raising my grandkids for two years on Social Security and I support this",
+          "mock_model": [
+            "That sounds really hard. What would free school breakfast change for you?"
+          ],
+          "expect": {
+            "kind": "question",
+            "piece": "change",
+            "must_not_contain": [
+              "sounds",
+              "hard"
+            ],
+            "must_match": "^What would"
+          }
+        }
+      ]
+    },
+    {
+      "id": "campaign-30-ab1-short-answers-reach-detail",
+      "guide": "campaign",
+      "source": "owner_verbatim",
+      "campaign": "ab1",
+      "rules": [
+        "H4",
+        "H5"
+      ],
+      "note": "The owner's AB1 conversation: answers of 7 to 8 words. The terse ceiling must not cut it off before 'he drives inmates to court and medical visits'. Connection, what his father told him, what happens now, one more about his father's work with the vehicles, then the judge says enough. The fourth question is the only open piece and target left, so code opens it with 'One more question.'; it is never sent on the first three.",
+      "turns": [
+        {
+          "user": "I think we should pass this bill",
+          "mock_model": [
+            "What connection do you or someone you know have to Department of Corrections vehicles?"
+          ],
+          "expect": {
+            "kind": "question",
+            "piece": "connection",
+            "can_draft": false,
+            "must_not_contain": [
+              "One more question"
+            ]
+          }
+        },
+        {
+          "user": "my father works at the department of corrections.",
+          "mock_model": [
+            "What has your father told you about the department of corrections?"
+          ],
+          "expect": {
+            "kind": "question",
+            "piece": "detail",
+            "must_contain_any": [
+              "your father"
+            ],
+            "can_draft": false,
+            "must_not_contain": [
+              "One more question"
+            ]
+          },
+          "judge": "{\"enough\": false, \"missing\": \"detail\", \"about\": \"department of corrections\", \"why\": \"x\"}"
+        },
+        {
+          "user": "they need new vehicles to be safe",
+          "mock_model": [
+            "What is happening with the vehicles right now?"
+          ],
+          "expect": {
+            "kind": "question",
+            "piece": "detail",
+            "can_draft": false,
+            "must_not_contain": [
+              "One more question"
+            ]
+          },
+          "judge": "{\"enough\": false, \"missing\": \"detail\", \"about\": \"new vehicles\", \"why\": \"x\"}"
+        },
+        {
+          "user": "the vans they use break down a lot",
+          "mock_model": [
+            "What kind of work does he do with the vans?"
+          ],
+          "expect": {
+            "kind": "question",
+            "piece": "detail",
+            "can_draft": false,
+            "must_not_contain": [],
+            "must_match": "^One more question\\. "
+          },
+          "judge": "{\"enough\": false, \"missing\": \"detail\", \"about\": \"the vans\", \"why\": \"x\"}"
+        },
+        {
+          "user": "he drives inmates to court and medical visits",
+          "mock_model": [],
+          "expect": {
+            "kind": "handoff",
+            "max_model_calls": 0,
+            "can_draft": true
+          },
+          "judge": "{\"enough\": true, \"missing\": null, \"about\": null, \"why\": \"Connection, a concrete problem and what the vans are used for.\"}"
+        }
+      ]
+    },
+    {
+      "id": "campaign-31-open-view-volunteered-oppose",
+      "guide": "campaign",
+      "source": "owner_reconstructed",
+      "campaign": "minimum_wage_weighin",
+      "stance": "undecided",
+      "rules": [
+        "H5",
+        "H6"
+      ],
+      "note": "Open weigh-in. The person volunteers a view in the first message ('I do not think this is a good idea'): the view piece is volunteered, so the judge may hand off after one question.",
+      "turns": [
+        {
+          "user": "I own a diner and I do not think this is a good idea.",
+          "mock_model": [
+            "How many people work at your diner?"
+          ],
+          "expect": {
+            "kind": "question",
+            "piece": "detail",
+            "state": {
+              "pieces": {
+                "view": "volunteered"
+              }
+            },
+            "can_draft": false
+          }
+        },
+        {
+          "user": "Nine employees. I pay servers $12 plus tips and my cook $14. At $15 I would cut two positions.",
+          "mock_model": [],
+          "expect": {
+            "kind": "handoff",
+            "max_model_calls": 0,
+            "can_draft": true,
+            "state": {
+              "pieces": {
+                "view": "volunteered"
+              }
+            }
+          },
+          "judge": "{\"enough\": true, \"missing\": null, \"about\": null, \"why\": \"Connection, numbers and an effect.\"}"
+        }
+      ]
+    },
+    {
+      "id": "campaign-32-open-view-asked-supports",
+      "guide": "campaign",
+      "source": "owner_reconstructed",
+      "campaign": "minimum_wage_weighin",
+      "stance": "undecided",
+      "rules": [
+        "H5",
+        "H6"
+      ],
+      "note": "Open weigh-in, no view volunteered. The judge says enough after one question, but the hand-off is impossible in code until the view is asked and answered: the guide asks for the view, then hands off.",
+      "turns": [
+        {
+          "user": "I own a diner in Reno with nine employees and I pay servers $12 plus tips.",
+          "mock_model": [
+            "What has changed for your servers lately?"
+          ],
+          "expect": {
+            "kind": "question",
+            "can_draft": false,
+            "state": {
+              "pieces": {
+                "view": "not_asked"
+              }
+            }
+          }
+        },
+        {
+          "user": "My cook makes $14 and it is hard to keep him at that rate.",
+          "mock_model": [
+            "What is your view on raising the minimum wage?"
+          ],
+          "expect": {
+            "kind": "question",
+            "piece": "view",
+            "can_draft": false
+          },
+          "judge": "{\"enough\": true, \"missing\": null, \"about\": null, \"why\": \"Enough for a letter.\"}"
+        },
+        {
+          "user": "I support raising it, my cook cannot live on $14.",
+          "mock_model": [],
+          "expect": {
+            "kind": "handoff",
+            "max_model_calls": 0,
+            "can_draft": true,
+            "state": {
+              "pieces": {
+                "view": "asked_answered"
+              }
+            }
+          },
+          "judge": "{\"enough\": true, \"missing\": null, \"about\": null, \"why\": \"Enough.\"}"
+        }
+      ]
+    },
+    {
+      "id": "campaign-33-open-view-declined",
+      "guide": "campaign",
+      "source": "owner_reconstructed",
+      "campaign": "minimum_wage_weighin",
+      "stance": "undecided",
+      "rules": [
+        "H4",
+        "H5"
+      ],
+      "note": "Open weigh-in. The view is asked and declined: the piece is closed, the hand-off follows, and the letter states no position.",
+      "turns": [
+        {
+          "user": "I own a diner in Reno with nine employees and I pay servers $12 plus tips.",
+          "mock_model": [
+            "What has changed for your servers lately?"
+          ],
+          "expect": {
+            "kind": "question",
+            "can_draft": false
+          }
+        },
+        {
+          "user": "My cook makes $14 and it is hard to keep him at that rate.",
+          "mock_model": [
+            "What is your view on raising the minimum wage?"
+          ],
+          "expect": {
+            "kind": "question",
+            "piece": "view",
+            "can_draft": false
+          },
+          "judge": "{\"enough\": true, \"missing\": null, \"about\": null, \"why\": \"Enough for a letter.\"}"
+        },
+        {
+          "user": "I would rather not say.",
+          "mock_model": [],
+          "expect": {
+            "kind": "handoff",
+            "max_model_calls": 0,
+            "can_draft": true,
+            "state": {
+              "pieces": {
+                "view": "declined"
+              }
+            }
+          },
+          "judge": "{\"enough\": true, \"missing\": null, \"about\": null, \"why\": \"Enough.\"}"
+        }
+      ]
+    },
+    {
+      "id": "campaign-34-open-view-asked-at-ceiling",
+      "guide": "campaign",
+      "source": "variation",
+      "campaign": "minimum_wage_weighin",
+      "stance": "undecided",
+      "rules": [
+        "H4",
+        "H5",
+        "H7"
+      ],
+      "note": "Open weigh-in, the judge never says enough and the ceiling arrives without a view: the Draft button stays off and the guide asks the view once more instead of handing off.",
+      "turns": [
+        {
+          "user": "I own a diner in Reno with nine employees and I pay servers $12 plus tips.",
+          "mock_model": [
+            "What has changed for your servers lately?"
+          ],
+          "expect": {
+            "kind": "question",
+            "can_draft": false
+          }
+        },
+        {
+          "user": "My cook makes $14.",
+          "mock_model": [
+            "How long has your cook worked for you?"
+          ],
+          "expect": {
+            "kind": "question",
+            "can_draft": false
+          },
+          "judge": "{\"enough\": false, \"missing\": \"detail\", \"about\": \"your cook\", \"why\": \"x\"}"
+        },
+        {
+          "user": "Six years now.",
+          "mock_model": [
+            "What do your customers say about prices lately?"
+          ],
+          "expect": {
+            "kind": "question",
+            "can_draft": false
+          },
+          "judge": "{\"enough\": false, \"missing\": \"detail\", \"about\": \"your cook\", \"why\": \"x\"}"
+        },
+        {
+          "user": "They grumble about prices.",
+          "mock_model": [
+            "What is your view on raising the minimum wage?"
+          ],
+          "expect": {
+            "kind": "question",
+            "can_draft": false
+          },
+          "judge": "{\"enough\": false, \"missing\": \"officials_know\", \"about\": \"prices\", \"why\": \"x\"}"
         }
       ]
     },
