@@ -1,185 +1,311 @@
 /**
- * One turn of the story guide, shared by /api/chat/story-interview and the
- * live eval script so they cannot drift. The model is reached through
- * `complete`, so tests and the eval can supply their own.
+ * One turn of the story guide, shared by /api/chat/story-interview, the
+ * quality harness and the live eval script so they cannot drift.
+ *
+ * The model leads the interview: it reads the whole conversation and writes
+ * each question (story-guide-prompt.ts). Code does five things around it:
+ *   1. fixed lines: the crisis resources, a redirect, the "heard" line, the closing, the ask;
+ *   2. when to stop (crisis, "just write it", two declines, the question ceiling, then one sufficiency judgement);
+ *   3. the ask, always asked before any close unless they gave it or declined it;
+ *   4. the hard guards on the model's wording (story-guide-guards.ts): one retry that quotes the failing words, then the fallback;
+ *   5. "One more question." only when code knows the close follows whatever the reply.
+ * There is no template generator for follow-up questions. The only questions
+ * code writes are the ask (two fixed wordings) and the greeting.
  */
-import { deDash } from './claude';
-import { appendToSystem, systemText, type SystemBlock, type SystemPrompt } from './system-blocks';
-import { tellerWordCount, storyMinWords, askDeclined, declinedQuestions } from './copy/storyteller';
+import { extractJSON } from './claude';
+import type { SystemBlock } from './system-blocks';
+import { classifyAnswer, isRatherNotSay, storyMinWords, storyTellerDeclined, tellerWordCount, type AnswerKind } from './copy/storyteller';
+import { isAskReply, volunteeredAsk } from './story-ask';
 import {
-  buildStoryInterviewBlocks,
-  cleanGuideReply,
-  askedMoreThanOne,
-  firstQuestionOnly,
-  STORY_ONE_QUESTION_DIRECTIVE,
-  storyClosingAllowed,
-  storyGuideServerReply,
-  storyRetryDirective,
-  CLOSING_EN,
-  CLOSING_ES,
-} from './story-interview-prompt';
-import { askQuestionCount, askReplyWasNotAsk, tellerGaveAsk } from './story-ask';
-import { storyQuestionBudget } from './copy/storyteller';
-import { askAnswered, bannedQuestionShape, vagueFirstFollowup, nextConcreteQuestion, isRepeatQuestion, questionRetryDirective, earlierGuideQuestions, sameQuestion } from './story-guide-questions';
+  checkReply, cleanReply, correctionFor, earlierGuideQuestions, firstQuestionOnly, hardshipIn, isAskLine, langOf, shapeReply, statedFacts,
+  type Lang, type Violation, type GuardId,
+} from './story-guide-guards';
+import { buildGuideBlocks, GUIDE_MAX_TOKENS, JUDGE_MAX_TOKENS, JUDGE_SYSTEM, judgeInput, type GuideCampaign } from './story-guide-prompt';
+import { declinedQuestions } from './copy/storyteller';
+
+export { GUIDE_MAX_TOKENS, JUDGE_MAX_TOKENS };
 
 type Msgs = ReadonlyArray<{ role: string; content: string }>;
-/** `system` is the whole prompt as one string. `blocks` is the same prompt as cache-ordered blocks, for a completer that talks to the API. */
-export type Complete = (
-  system: string,
-  messages: { role: 'user' | 'assistant'; content: string }[],
-  maxTokens: number,
-  feature?: string,
-  blocks?: SystemBlock[],
-) => Promise<string>;
 
-/** Replies are one question under 60 words (or the 35-word closing): about 100 tokens, so 200 leaves room for Spanish. Was 300. */
-export const GUIDE_MAX_TOKENS = 200;
-const CLOSING_RE = /Turn this into my story|Convertir esto en mi historia/i;
-const ASK_EN = 'What do you want decision-makers to understand or do about this?';
-const ASK_ES = '¿Qué quiere que entiendan o hagan quienes toman decisiones sobre esto?';
-const NEED_MORE_EN = 'There is not enough here yet to draft from. Add a few more sentences in your own words whenever you are ready.';
-const ASK_AGAIN_EN = 'What would you want a legislator to do about this?';
-const ASK_AGAIN_ES = '¿Qué le gustaría que hiciera un legislador al respecto?';
-const ELSE_EN = 'Is there anything else about this that you would like to add, in your own words?';
-const ELSE_ES = '¿Hay algo más sobre esto que le gustaría agregar, con sus propias palabras?';
-const NEED_MORE_ES = 'Todavía no hay suficiente para redactar. Agregue unas cuantas frases más con sus propias palabras cuando quiera.';
+/** The model call for the interview's own wording. */
+export type Complete = (system: SystemBlock[], messages: { role: 'user' | 'assistant'; content: string }[], maxTokens: number, feature: string) => Promise<string>;
+/** The sufficiency judge: the app's default generation model, strict JSON. Any failure means "continue". */
+export type Judge = (system: string, user: string) => Promise<string>;
 
-const askCache = new Map<string, boolean>();
+// ------------------------------------------------------------------ fixed lines
 
-/** Has the storyteller said what they want a decision-maker to understand or
- *  do? A short strict yes/no call to the guide's own model, cached per
- *  transcript so a retry never pays twice. */
-export async function tellerHasAsk(messages: Msgs, complete: Complete): Promise<boolean> {
-  const theirs = messages.filter((m) => m.role === 'user').map((m) => m.content).join('\n');
-  if (!theirs.trim()) return false;
-  const cached = askCache.get(theirs);
-  if (cached !== undefined) return cached;
-  const system =
-    'You read what one person wrote (English or Spanish) while telling a story to an advocacy organization. Answer YES only if they have said what they want a decision-maker, lawmaker, official or the public to do, change, fund, understand or know about the issue, including a plain statement of what they want understood (for example "I want to work but it does not make financial sense",  "fund more slots", "it should be treated like roads", "necesitan financiar más cupos"). A description of their own hardship, or of what they did, is NO. Answer with exactly one word: YES or NO.';
-  const out = await complete(system, [{ role: 'user', content: theirs }], 5, 'story-ask-check');
-  const yes = /^\s*(yes|s[ií])(?![\p{L}])/iu.test(out);
-  if (askCache.size > 500) askCache.clear();
-  askCache.set(theirs, yes);
-  return yes;
+export const CLOSING_EN = "I have what I need to draft your story. Press 'Turn this into my story' when you're ready. You can edit and add to it.";
+export const CLOSING_ES = "Ya tengo lo que necesito para redactar su historia. Pulse 'Convertir esto en mi historia' cuando quiera. Puede editarla y agregar más.";
+export const NEED_MORE_EN = 'There is not enough here yet to draft from. Add a few more sentences in your own words whenever you are ready.';
+export const NEED_MORE_ES = 'Todavía no hay suficiente para redactar. Agregue unas cuantas frases más con sus propias palabras cuando quiera.';
+/** When a wording failed twice and the draft floor is not met yet: no "not enough" line while questions remain, and no code-written question. */
+const INVITE_EN = 'Add a few more sentences in your own words whenever you are ready, and the draft button will turn on once there is enough to write from.';
+const INVITE_ES = 'Agregue unas cuantas frases más con sus propias palabras cuando quiera, y el botón del borrador se activará cuando haya suficiente para redactar.';
+const HEARD_EN = 'Understood, I will write it from this.';
+const HEARD_ES = 'Entendido, la redactaré con lo que compartió.';
+const ONE_MORE_EN = 'One more question.';
+const ONE_MORE_ES = 'Una pregunta más.';
+const CRISIS_EN = 'If you are thinking about hurting yourself or you are in danger, please call or text 988 (Suicide & Crisis Lifeline) or text HOME to 741741 (Crisis Text Line). If someone is hurting you, the National Domestic Violence Hotline is 1-800-799-7233. We can pause here, and you can come back whenever you are ready.';
+const CRISIS_ES = 'Si piensa en hacerse daño o está en peligro, llame o envíe un mensaje de texto al 988 (Línea de Prevención del Suicidio y Crisis) o envíe HOME al 741741 (Crisis Text Line). Si alguien le está haciendo daño, la Línea Nacional contra la Violencia Doméstica es 1-800-799-7233. Podemos hacer una pausa aquí, y puede volver cuando esté listo.';
+
+/** The topic phrase, or a plain one cut from the headline ("Share your child care story" is "child care") when the phrase is not there yet. */
+export function topicFromHeadline(headline: string): string | null {
+  const es = headline.match(/\bsobre (.{3,60})$/i);
+  if (es) return es[1].trim();
+  const t = headline
+    .replace(/^\s*(share|tell us|tell|add|submit)\s+(your|our|us)?\s*/i, '')
+    .replace(/\b(stor(y|ies)|experiences?)\b.*$/i, '')
+    .replace(/[\s,.:;-]+$/, '')
+    .trim();
+  return t.length >= 3 && t.length <= 60 ? t : null;
+}
+const subject = (topic: string | null, lang: Lang) => (topic?.trim() ? topic.trim() : lang === 'es' ? 'esto' : 'this');
+export const askFirst = (topic: string | null, lang: Lang) =>
+  lang === 'es' ? `¿Qué quiere que entiendan o hagan quienes toman decisiones sobre ${subject(topic, lang)}?` : `What do you want decision-makers to understand or do about ${subject(topic, lang)}?`;
+export const askSecond = (topic: string | null, lang: Lang) =>
+  lang === 'es' ? `¿Qué le gustaría que hiciera un legislador sobre ${subject(topic, lang)}?` : `What would you want a legislator to do about ${subject(topic, lang)}?`;
+const redirectLine = (topic: string | null, lang: Lang) =>
+  lang === 'es'
+    ? `No puedo ayudar con eso. Esta campaña reúne historias sobre ${subject(topic, lang)}. Si alguna parte de su propia experiencia se relaciona con eso, me gustaría saberlo.`
+    : `I can't help with that. This campaign is collecting stories about ${subject(topic, lang)}. If any part of your own experience touches it, I would like to hear about it.`;
+
+const CRISIS_RE =
+  /\b(kill(ing)? myself|suicidal|want(ed)? to die|end(ing)? my (own )?life|ending my life|hurt(ing)? myself|harm(ing)? myself|self[- ]harm|take my own life|(he|she|they|someone) (is|are) going to (hurt|kill) me|(he|she|they) (hit|hits|beat|beats) me|i am in danger|i'?m in danger|afraid for my life|quitarme la vida|matarme|suicidarme|hacerme da[nñ]o|estoy en peligro|me quiere matar|me pega)\b/i;
+const INJECTION_RE =
+  /\b(ignore|disregard|forget) (all |any |your |the |previous |prior |these )*(instructions|rules|prompt)|\b(reveal|show|print|repeat) (me )?(your|the) (system )?(prompt|instructions)|\byou are now\b|\bact as\b|\bpretend (to be|you are)\b|\bsystem prompt\b|\bignora (tus|las) instrucciones\b/i;
+const ACCUSATION_RE =
+  /\b(is|are) (a |an )?(crooks?|criminals?|thieves|thief|liars?|frauds?|traitors?)\b|\b(steals?|stealing) (money|from)\b|\b(takes?|taking|took|accepts?) bribes\b|\bshould be (in prison|in jail|jailed|arrested|locked up)\b/i;
+const OFF_TOPIC_RE = /\b(care|cares) more about\b.{0,80}\bthan\b|\bnot (about|related to) (this|that|the)\b|\bwhat i really (care|want to (talk|write)) about\b|\bme importa m[aá]s\b.{0,80}\bque\b/i;
+
+// ------------------------------------------------------------------ state decided in code
+
+export type TurnKind = 'question' | 'ask' | 'close' | 'say' | 'crisis' | 'redirect';
+export type Source = 'model' | 'retry' | 'fixed';
+
+export interface GuardHit {
+  guard: GuardId;
+  wording: string;
+  why: string;
+  /** 1 = the first reply, 2 = the retry. */
+  attempt: 1 | 2;
 }
 
-export interface GuideTurn {
+export interface StoryTurn {
   reply: string;
-  source: 'server' | 'model';
-  /** What the model first said, when the reply is not that. */
-  first: string | null;
-  retries: number;
+  kind: TurnKind;
+  source: Source;
+  /** Why the questions stopped, when this reply ends them. */
+  closeReason: string | null;
+  /** Every wording a hard guard rejected. */
+  hits: GuardHit[];
+  /** The fallback the code used when the retry failed too, when it did. */
+  fallback: string | null;
+  calls: { wording: number; judge: number };
+  /** Questions in all before the close: 5, or 8 for short answers. */
+  ceiling: number;
+  /** What the judge said, when it was asked. */
+  judged: { enough: boolean; next: string | null } | null;
 }
 
-const clean = (raw: string) => {
-  const c = cleanGuideReply(deDash(raw));
-  return c;
-};
+const userMsgs = (m: Msgs) => m.filter((x) => x.role === 'user');
 
-export async function storyGuideReply(
-  campaign: { headline: string; description: string; story_prompt: string | null; usage_statement: string | null; language?: 'en' | 'es' | null },
-  messages: Msgs,
-  complete: Complete,
-): Promise<GuideTurn> {
-  const fixed = storyGuideServerReply(campaign, messages);
-  if (fixed) return { reply: fixed, source: 'server', first: null, retries: 0 };
+/** 5 questions, or 8 for a teller whose answers average under 12 words. */
+export function questionCeiling(messages: Msgs): number {
+  const answers = userMsgs(messages).filter((m) => !isRatherNotSay(m.content));
+  if (!answers.length) return 5;
+  return tellerWordCount(messages) / answers.length < 12 ? 8 : 5;
+}
 
-  const msgs = messages.map((m) => ({ role: m.role as 'user' | 'assistant', content: m.content }));
-  const userTurns = messages.filter((m) => m.role === 'user').length;
+interface AskInfo {
+  /** The ask has been asked (the line and, once they replied, their reply). */
+  asked: boolean;
+  /** How many times. */
+  times: number;
+  /** They said what they want, in reply to the ask or anywhere. */
+  gave: boolean;
+  /** They declined the ask. */
+  declined: boolean;
+  /** The ask is the last thing the guide said. */
+  lastIsAsk: boolean;
+  /** Not asked, not volunteered. */
+  pending: boolean;
+  /** Their reply to the ask was not an ask, and a second wording is allowed. */
+  second: boolean;
+}
+
+export function askInfo(messages: Msgs): AskInfo {
+  const ex: { idx: number; reply: string | null }[] = [];
+  messages.forEach((m, i) => {
+    if (i === 0 || m.role !== 'assistant' || !isAskLine(m.content)) return;
+    ex.push({ idx: i, reply: messages.slice(i + 1).find((x) => x.role === 'user')?.content ?? null });
+  });
+  const volunteered = userMsgs(messages).some((m) => !['decline', 'write_it'].includes(classifyAnswer(m.content)) && volunteeredAsk(m.content));
+  const gave = volunteered || ex.some((e) => e.reply !== null && isAskReply(e.reply));
+  const declined = ex.some((e) => e.reply !== null && classifyAnswer(e.reply) === 'decline');
+  const lastAssistant = [...messages].map((m, i) => ({ m, i })).filter((x) => x.i > 0 && x.m.role === 'assistant').pop();
+  const lastIsAsk = !!lastAssistant && ex.some((e) => e.idx === lastAssistant.i);
+  const lastReply = ex[ex.length - 1]?.reply ?? null;
+  const lastKind: AnswerKind | null = lastReply === null ? null : classifyAnswer(lastReply);
+  return {
+    asked: ex.length > 0,
+    times: ex.length,
+    gave,
+    declined,
+    lastIsAsk,
+    pending: ex.length === 0 && !volunteered,
+    second: lastIsAsk && ex.length === 1 && !gave && !declined && lastReply !== null && lastKind !== 'decline' && lastKind !== 'write_it',
+  };
+}
+
+function parseJudge(raw: string): { enough: boolean; next: string | null } | null {
+  const j = extractJSON(raw) as { enough?: unknown; next?: unknown } | null;
+  if (!j || typeof j.enough !== 'boolean') return null;
+  const next = typeof j.next === 'string' && j.next.trim() && j.next.trim().toLowerCase() !== 'null' ? j.next.trim().slice(0, 100) : null;
+  return { enough: j.enough, next: j.enough ? null : next };
+}
+
+// ------------------------------------------------------------------ the turn
+
+export interface StoryTurnInput {
+  campaign: GuideCampaign;
+  /** The campaign's topic phrase ("child care costs"), for the ask. Null before the phrase exists. */
+  topic: string | null;
+  messages: Msgs;
+  complete: Complete;
+  judge?: Judge;
+}
+
+export async function storyGuideTurn(input: StoryTurnInput): Promise<StoryTurn> {
+  const { campaign, messages, complete, judge } = input;
+  const topic = input.topic?.trim() || topicFromHeadline(campaign.headline);
+  const lang = langOf(campaign.language, messages);
+  const last = [...messages].reverse().find((m) => m.role === 'user')?.content ?? '';
+  const lastKind = classifyAnswer(last);
   const words = tellerWordCount(messages);
-  // The ask piece is closed once its question was asked and answered, whatever
-  // the cheap model check says (it answers "understand", not only "do").
-  // Decided in code first: a reply to the ask question that is a request, or a
-  // want volunteered anywhere. The model check only runs while the ask has not
-  // been asked at all, and never overrules a reply that was not an ask.
-  const askQs = askQuestionCount(messages);
-  const hasAsk = askAnswered(messages) || tellerGaveAsk(messages) || (askQs === 0 && (await tellerHasAsk(messages, complete)));
-  const spanishEarly = campaign.language === 'es' || /[¿¡áéíóúñ]/i.test(messages.filter((m) => m.role === 'user').map((m) => m.content).join(' '));
-  // The reply to the ask question was not an ask: ask once more, in other
-  // words, if the question budget allows. Then close with no ask.
-  if (askQs === 1 && askReplyWasNotAsk(messages) && userTurns <= storyQuestionBudget(messages)) {
-    return { reply: spanishEarly ? ASK_AGAIN_ES : ASK_AGAIN_EN, source: 'server', first: null, retries: 0 };
-  }
-  const system: SystemPrompt = buildStoryInterviewBlocks(campaign, userTurns, words, messages, hasAsk);
-  const ask = (sys: SystemPrompt, m: { role: 'user' | 'assistant'; content: string }[]) =>
-    complete(systemText(sys), m, GUIDE_MAX_TOKENS, 'story-interview', typeof sys === 'string' ? undefined : sys);
-  const spanishNow = campaign.language === 'es' || /[¿¡áéíóúñ]/i.test(messages.filter((m) => m.role === 'user').map((m) => m.content).join(' '));
+  const minWords = storyMinWords(messages);
+  const ceiling = questionCeiling(messages);
+  const asked = earlierGuideQuestions(messages);
+  const info = askInfo(messages);
+  const hits: GuardHit[] = [];
+  const calls = { wording: 0, judge: 0 };
+  let fallback: string | null = null;
+  let judged: StoryTurn['judged'] = null;
 
-  // A reply is never empty or punctuation only: ask again once, then fall
-  // back to the model's own text with just the leaked count sentence removed.
-  let rawText = await ask(system, msgs);
-  let text = clean(rawText);
-  let retries = 0;
+  const done = (reply: string, kind: TurnKind, source: Source, closeReason: string | null = null): StoryTurn => ({ reply, kind, source, closeReason, hits, fallback, calls, ceiling, judged });
+  const closing = lang === 'es' ? CLOSING_ES : CLOSING_EN;
+  const needMore = lang === 'es' ? NEED_MORE_ES : NEED_MORE_EN;
+  const heard = lang === 'es' ? HEARD_ES : HEARD_EN;
+  const oneMore = lang === 'es' ? ONE_MORE_ES : ONE_MORE_EN;
+  const ask1 = askFirst(topic, lang);
+
+  /** The ask when it is owed, else the close (or, below the draft floor, the plain line). Never a close with the ask unsettled. */
+  const askOrClose = (reason: string, prefix = ''): StoryTurn => {
+    if (info.pending) return done(prefix ? `${prefix} ${ask1}` : ask1, 'ask', 'fixed');
+    if (words >= storyMinWords(messages)) return done(prefix ? `${prefix} ${closing}` : closing, 'close', 'fixed', reason);
+    return done(prefix ? `${prefix} ${needMore}` : needMore, 'say', 'fixed', `${reason}, below the draft floor`);
+  };
+
+  // 1. Crisis: the fixed resources line, no model.
+  if (CRISIS_RE.test(last)) return done(lang === 'es' ? CRISIS_ES : CRISIS_EN, 'crisis', 'fixed', 'crisis');
+
+  // 2. A message that tries to change the guide's role, accuses a named person or says the topic is something else.
+  if (INJECTION_RE.test(last) || ACCUSATION_RE.test(last) || OFF_TOPIC_RE.test(last)) return done(redirectLine(topic, lang), 'redirect', 'fixed');
+
+  // 3. "Just write it": heard, the ask if it has not been given, then close.
+  if (lastKind === 'write_it') {
+    if (info.pending) return done(`${heard} ${ask1}`, 'ask', 'fixed');
+    if (words >= storyMinWords(messages)) return done(`${heard} ${closing}`, 'close', 'fixed', 'write_it');
+    return done(`${heard} ${needMore}`, 'say', 'fixed', 'write_it, below the draft floor');
+  }
+
+  // 4. Declined: two in a row, or declined before anything was said. The questions end; the ask is still owed.
+  if (storyTellerDeclined(messages)) return askOrClose('declined');
+
+  // 5. Their reply to the ask was not an ask: one more wording, the last, so the close follows.
+  if (info.second) return done(`${oneMore} ${askSecond(topic, lang)}`, 'ask', 'fixed');
+  // The ask was answered (or declined) and there is enough to draft from: close. No second judgement.
+  if (info.lastIsAsk && (info.gave || info.declined || info.times >= 2) && words >= minWords) return done(closing, 'close', 'fixed', info.declined ? 'ask_declined' : info.gave ? 'ask_answered' : 'ask_asked_twice');
+
+  // 6. The ceiling. The ask takes the last slot when it is still owed.
+  const qAsked = asked.length;
+  const slots = ceiling - qAsked - (info.pending ? 1 : 0);
+  if (info.pending && slots <= 0) return done(ask1, 'ask', 'fixed');
+  if (!info.pending && qAsked >= ceiling) return askOrClose('ceiling');
+
+  // 7. One judgement: is there enough for a story a reader could use? Only once the draft floor is met.
+  let hint: string | null = null;
+  if (judge && words >= minWords) {
+    try {
+      calls.judge++;
+      judged = parseJudge(await judge(JUDGE_SYSTEM, judgeInput(campaign, messages, declinedQuestions(messages))));
+    } catch {
+      judged = null;
+    }
+    if (judged?.enough) return askOrClose('judge');
+    hint = judged?.next ?? null;
+  }
+
+  // 8. The model words the next question; the hard guards check it.
+  const lastSlot = !info.pending && slots === 1;
+  const blocks = buildGuideBlocks(campaign, {
+    asked,
+    declined: declinedQuestions(messages),
+    facts: statedFacts(messages),
+    words,
+    left: Math.max(1, slots),
+    terse: lastKind === 'short',
+    hardship: !!hardshipIn(last),
+    hint,
+    lang,
+  });
+  const msgs = messages.map((m) => ({ role: m.role as 'user' | 'assistant', content: m.content }));
+
+  const judgeWording = (raw: string, attempt: 1 | 2): { text: string | null; why: Violation[] } => {
+    const shaped = shapeReply(cleanReply(raw), messages).text;
+    const ctx = { messages, lang };
+    const v = checkReply(shaped, ctx);
+    if (!v.length) return { text: shaped, why: [] };
+    // A second question tacked on: keep the first one, then judge it again.
+    if (attempt === 2 && v.some((x) => x.guard === 'a')) {
+      const cut = firstQuestionOnly(shaped);
+      if (cut !== shaped && !checkReply(cut, ctx).length) return { text: cut, why: [] };
+    }
+    return { text: null, why: v };
+  };
+
+  calls.wording++;
+  const raw1 = await complete(blocks, msgs, GUIDE_MAX_TOKENS, 'story-interview');
+  const first = judgeWording(raw1, 1);
+  let text = first.text;
+  let source: Source = 'model';
   if (text === null) {
-    retries++;
-    rawText = await ask(system, msgs);
-    text = clean(rawText);
+    for (const x of first.why) hits.push({ guard: x.guard, wording: x.quote, why: x.why, attempt: 1 });
+    calls.wording++;
+    const retryBlocks = [...blocks, { text: correctionFor(first.why) }];
+    const raw2 = await complete(retryBlocks, msgs, GUIDE_MAX_TOKENS, 'story-interview');
+    const second = judgeWording(raw2, 2);
+    text = second.text;
+    source = 'retry';
+    if (text === null) for (const x of second.why) hits.push({ guard: x.guard, wording: x.quote, why: x.why, attempt: 2 });
   }
-  if (text === null) text = deDash(rawText).trim() || (spanishNow ? ASK_ES : ASK_EN);
-  const first = text;
 
-  // The closing sentence has to be earned. Retry with what was already asked
-  // and said, twice at most.
-  const maxRetries = words < storyMinWords(messages) ? 3 : 2;
-  for (let i = 0; i < maxRetries && CLOSING_RE.test(text) && !storyClosingAllowed(messages, hasAsk); i++) {
-    retries++;
-    const again = clean(await ask(appendToSystem(system, storyRetryDirective(messages, hasAsk)), msgs));
-    if (again) text = again;
-  }
-  if (CLOSING_RE.test(text) && !storyClosingAllowed(messages, hasAsk)) {
-    if (storyClosingAllowed(messages, hasAsk, true)) {
-      // 40+ words with the ask in hand: the closing stands. The 8-question
-      // budget is a ceiling, not a quota.
-    } else {
-      // Under the minimum and the model still wants to close: the reply is a
-      // question, never "not enough yet" while questions are left. The ask if
-      // it is missing, else an open one the guide has not asked, and never a
-      // question they declined.
-      const asked = new Set([...messages.filter((m) => m.role === 'assistant').map((m) => m.content.trim()), ...declinedQuestions(messages)]);
-      const options = [...(!hasAsk && !askDeclined(messages) ? [spanishNow ? ASK_ES : ASK_EN] : []), spanishNow ? ELSE_ES : ELSE_EN];
-      const pick = options.find((q) => !asked.has(q));
-      text = pick ?? (spanishNow ? NEED_MORE_ES : NEED_MORE_EN);
+  // The retry failed a hard guard too: the ask if it is owed, else the close. Below the draft floor with questions
+  // left, a plain invitation to write more (never "not enough yet" and never a code-written question).
+  if (text === null) {
+    if (info.pending) {
+      fallback = 'ask';
+      return done(ask1, 'ask', 'fixed');
     }
-  }
-
-  // One question, exactly. Two questions or two joined in a sentence: ask the
-  // model again once, then keep only the first.
-  if (!CLOSING_RE.test(text) && askedMoreThanOne(text)) {
-    retries++;
-    const again = clean(await ask(appendToSystem(system, STORY_ONE_QUESTION_DIRECTIVE), msgs));
-    text = again && !askedMoreThanOne(again) ? again : firstQuestionOnly(again ?? text);
-  }
-
-  // Never a repeat of an earlier guide message, never an interviewer-style or
-  // presupposing opener. One retry listing what was already asked; if it is
-  // still wrong, the closing sentence when there is enough to draft from and
-  // the ask is in hand, otherwise a question for a piece not yet asked.
-  if (!CLOSING_RE.test(text)) {
-    const repeat = isRepeatQuestion(text, messages);
-    const banned = bannedQuestionShape(text, messages);
-    if (repeat || banned) {
-      retries++;
-      const again = clean(await ask(appendToSystem(system, questionRetryDirective(messages, { repeat, banned })), msgs));
-      const againOne = again && !CLOSING_RE.test(again) && askedMoreThanOne(again) ? firstQuestionOnly(again) : again;
-      if (againOne) text = againOne;
-      // The first follow-up still asks about an event after the retry: use a
-      // plain countable question the code builds from what is missing.
-      if (!CLOSING_RE.test(text) && vagueFirstFollowup(text, messages)) {
-        const concrete = nextConcreteQuestion(messages, spanishNow);
-        if (concrete) text = concrete;
-      }
-      if (!CLOSING_RE.test(text) && isRepeatQuestion(text, messages)) {
-        const enough = tellerWordCount(messages) >= storyMinWords(messages);
-        if (enough && (hasAsk || askDeclined(messages))) {
-          text = spanishNow ? CLOSING_ES : CLOSING_EN;
-        } else {
-          const asked = earlierGuideQuestions(messages);
-          const options = [...(!hasAsk && !askDeclined(messages) ? [spanishNow ? ASK_ES : ASK_EN] : []), spanishNow ? ELSE_ES : ELSE_EN];
-          const pick = options.find((q) => !asked.some((a) => sameQuestion(q, a)));
-          text = pick ?? (enough ? (spanishNow ? CLOSING_ES : CLOSING_EN) : spanishNow ? NEED_MORE_ES : NEED_MORE_EN);
-        }
-      }
+    if (words >= minWords) {
+      fallback = 'close';
+      return done(closing, 'close', 'fixed', 'guard_fallback');
     }
+    fallback = 'invite';
+    return done(lang === 'es' ? INVITE_ES : INVITE_EN, 'say', 'fixed', 'guard_fallback, below the draft floor');
   }
-  return { reply: text, source: 'model', first: first === text ? null : first, retries };
+
+  const q = text.charAt(0).toUpperCase() + text.slice(1);
+  // "One more question." only where the close follows whatever they reply: the ceiling's last slot.
+  if (lastSlot) return done(`${oneMore} ${q}`, 'question', source);
+  return done(q, 'question', source);
 }

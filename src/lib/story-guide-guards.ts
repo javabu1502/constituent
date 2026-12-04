@@ -1,0 +1,510 @@
+/**
+ * The hard guards of the story guide, as small pure functions. The model
+ * leads the interview; these only reject a wording that breaks a rule the
+ * quality bar names. Nothing here writes a question: a rejected reply is
+ * retried once with the failing words quoted, and then replaced by the code's
+ * fixed fallback (the ask, or the close). Everything not listed here is soft.
+ *
+ *   a  exactly one question, one or two sentences
+ *   b  not a repeat of an earlier guide line (same question, or same intent about the same thing)
+ *   c  never re-asks what they declined, never comments on a decline
+ *   d  never asks for a fact they already stated (subject and slot both match)
+ *   e  the never-ask list; no mention of or probe into a hardship just disclosed
+ *   f  no leading confirmation, no either-or, no number or fact they did not give
+ *   g  no sympathy or praise opener, no banned shape, no dash
+ *   h  no closing line, no grading of the story
+ *   i  the language of their latest message, usted in Spanish
+ */
+import { deDash } from './claude';
+import { looksSpanish } from './interview-handoff';
+import { numbersIn } from './story-numbers';
+import { classifyAnswer, declinedQuestions } from './copy/storyteller';
+
+export type Msgs = ReadonlyArray<{ role: string; content: string }>;
+export type Lang = 'en' | 'es';
+export type GuardId = 'a' | 'b' | 'c' | 'd' | 'e' | 'f' | 'g' | 'h' | 'i';
+
+export interface Violation {
+  guard: GuardId;
+  /** The failing words, quoted back to the model on the retry. */
+  quote: string;
+  why: string;
+}
+
+// ---------------------------------------------------------------- text helpers
+
+const norm = (t: string) =>
+  t
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/[^a-z0-9$%\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+const STOP = new Set(
+  'a an the and or of to in on for with at by from is are was were be been being do does did would could should it its this that these those you your yours they their them we our us i my me mine he his him she her have has had what how why when where who which about any as if so than then there here also can will just very really too not no yes up out into over more most some such own much many after before during within instead while until through near ago currently usually daily now today still ever even'.split(' '),
+);
+const ES_STOP = new Set('el la los las un una unos unas de del al y o en con por para que como es fue su sus mi mis tu tus se lo le les me te nos a ha han he hay muy pero si no mas esto eso esta este cuando donde quien usted ustedes sobre ahora hoy todavia cuanto cuantos cuanta cuantas cual cuales quienes quiere puede pudo hizo hace'.split(' '));
+/** Words that name the kind of question, not what it is about. */
+const GENERIC = new Set('happen happened time thing things mean meant say said tell told cost pay paid spend spent month year week day each per long ago change changed work worked end ended start started going went get got take took make made tiempo lleva'.split(' '));
+
+function stem(w: string): string {
+  return w.replace(/(ing|ed|es|s)$/, (m) => (w.length - m.length >= 3 ? '' : m)).replace(/e$/, '');
+}
+
+/** Content words, lightly stemmed. */
+export function stems(t: string, dropGeneric = false): string[] {
+  return (norm(t).match(/[a-z]{3,}/g) ?? [])
+    .filter((w) => !STOP.has(w) && !ES_STOP.has(w))
+    .map(stem)
+    .filter((w) => !(dropGeneric && GENERIC.has(w)));
+}
+
+export const wordCount = (t: string) => t.split(/\s+/).filter(Boolean).length;
+
+/** Sentences, split after . ! ? when a capital, digit, quote or inverted mark follows. */
+export function sentences(t: string): string[] {
+  return t
+    .split(/\n+/)
+    .flatMap((line) => line.replace(/\s+/g, ' ').trim().split(/(?<=[.!?？])\s+(?=[¿¡"“'A-ZÁÉÍÓÚÑ0-9])/u))
+    .map((x) => x.trim())
+    .filter(Boolean);
+}
+
+const ONE_MORE_RE = /^\s*(one more question|una pregunta m[aá]s)[.:]\s*/i;
+export const stripOneMore = (t: string) => t.replace(ONE_MORE_RE, '').trim();
+
+export const hasQuestion = (t: string) => /[?？]/.test(t);
+
+/** Guide lines after the greeting that ask something. */
+export function earlierGuideQuestions(messages: Msgs): string[] {
+  return messages.filter((m, i) => i > 0 && m.role === 'assistant' && hasQuestion(m.content)).map((m) => stripOneMore(m.content));
+}
+
+/** The language of the person's latest message. A Spanish campaign speaks Spanish until they write English. */
+export function langOf(campaignLanguage: string | null | undefined, messages: Msgs): Lang {
+  const latest = [...messages].reverse().find((m) => m.role === 'user')?.content ?? '';
+  const all = messages.filter((m) => m.role === 'user').map((m) => m.content).join(' ');
+  const english = /\b(the|and|my|is|she|he|on|it|this|that|i|we|was|had)\b/i.test(latest) && !looksSpanish(latest);
+  if (english) return 'en';
+  if (looksSpanish(latest) || looksSpanish(all)) return 'es';
+  return campaignLanguage === 'es' ? 'es' : 'en';
+}
+
+// ---------------------------------------------------------------- the ask (what they want a decision-maker to do)
+
+/** A guide line that asks what they want a decision-maker to understand or do. */
+export const ASK_LINE_RE =
+  /\b(want|like|hope|wish)\b[^?.]{0,60}\b(decision-?makers?|lawmakers?|legislators?|officials?|policy ?makers?|elected)\b[^?.]{0,40}\b(understand|do|know|change|hear|see)\b|\bwhat would you (tell|say to|want|like)\b[^?.]{0,50}\b(decision-?makers?|lawmakers?|legislators?|officials?)\b|qu[eé] (quiere|le gustar[ií]a|querr[ií]a)\b[^?.]{0,70}\b(entiendan|hagan|haga|hiciera|tomadores|toman decisiones|legisladores?|funcionarios)\b/i;
+
+export const isAskLine = (t: string) => hasQuestion(t) && ASK_LINE_RE.test(t);
+
+// ---------------------------------------------------------------- question intent and subject
+
+export type Intent = 'ask' | 'how_long' | 'how_much' | 'how_many' | 'when' | 'who' | 'where' | 'why' | 'now' | 'did' | 'other';
+
+export function intentOf(q: string): Intent {
+  const t = q.toLowerCase();
+  if (ASK_LINE_RE.test(t)) return 'ask';
+  if (/\bhow long ago\b|\bwhen (did|was|were|do|does|is)\b|\bwhat (month|year|date|day)\b|\bcu[aá]ndo\b|\bhace cu[aá]nto\b/.test(t)) return 'when';
+  if (/\bhow long\b|\bcu[aá]nto tiempo\b/.test(t)) return 'how_long';
+  if (/\bhow much\b|\bwhat (did|does|do|would|will) [^?]{0,30}\bcost\b|\bcu[aá]nto (le )?(cost|pag|gast|gan)/.test(t)) return 'how_much';
+  if (/\bhow many\b|\bcu[aá]ntos?\b|\bcu[aá]ntas?\b/.test(t)) return 'how_many';
+  if (/\bwho\b|\bqui[eé]n(es)?\b/.test(t)) return 'who';
+  if (/\bwhere\b|\bd[oó]nde\b/.test(t)) return 'where';
+  if (/\bwhy\b|\bwhat made\b|\bpor qu[eé]\b/.test(t)) return 'why';
+  if (/\b(now|today|currently|these days|right now)\b|\bahora\b|\bhoy\b/.test(t)) return 'now';
+  if (/\bwhat (did|do|have|has) (you|they|she|he)\b|\bwhat happened\b|\bqu[eé] (hizo|hicieron|pas[oó]|ha pasado)\b/.test(t)) return 'did';
+  return 'other';
+}
+
+function subjectOf(q: string): string[] {
+  return stems(stripOneMore(q), true);
+}
+
+/** The same question, or the same intent about the same thing. */
+export function sameQuestion(a: string, b: string): boolean {
+  const x = norm(stripOneMore(a));
+  const y = norm(stripOneMore(b));
+  if (!x || !y) return false;
+  if (x === y) return true;
+  const sx = new Set(x.split(' '));
+  const sy = new Set(y.split(' '));
+  let both = 0;
+  sx.forEach((w) => sy.has(w) && both++);
+  if (both / (sx.size + sy.size - both) >= 0.7) return true;
+  const ia = intentOf(a);
+  const ib = intentOf(b);
+  if (ia === 'other' || ia !== ib) return false;
+  if (ia === 'ask') return true;
+  // "How many kids" and "How many days" are different questions: compare what is counted.
+  if (ia === 'how_many') {
+    const na = countedNoun(a);
+    const nb = countedNoun(b);
+    return !!na && na === nb;
+  }
+  const sa = subjectOf(a);
+  const sb = subjectOf(b);
+  const inter = sa.filter((w) => sb.includes(w)).length;
+  const least = Math.min(sa.length, sb.length);
+  if (least === 0) return sa.length === 0 && sb.length === 0 && ['how_long', 'when', 'how_much'].includes(ia);
+  return inter >= 1 && inter / least >= 0.5;
+}
+
+/** The word a "how many" question counts: "how many days a week" counts days. */
+export function countedNoun(q: string): string | null {
+  const m = q.toLowerCase().match(/\bhow many\s+(?:more\s+)?([a-z]+)|\bcu[aá]nt[oa]s\s+([a-záéíóúñ]+)/);
+  const w = m?.[1] ?? m?.[2];
+  return w ? stem(w) : null;
+}
+
+/** A question that asks again for what they declined: the same question, or one about the same thing. */
+export function reasksDeclined(q: string, declined: string): boolean {
+  if (sameQuestion(q, declined)) return true;
+  const a = stems(stripOneMore(q)).filter((w) => !['look', 'lik', 'happen'].includes(w));
+  const b = stems(stripOneMore(declined));
+  const inter = a.filter((w) => b.includes(w)).length;
+  const least = Math.min(a.length, b.length);
+  // Sharing the campaign's own words ("day care") is not re-asking: most of the smaller question must repeat.
+  return least > 0 && inter >= 1 && (inter === least || (inter >= 2 && inter / least >= 0.6));
+}
+
+// ---------------------------------------------------------------- facts they have stated
+
+const DUR_RE = /\b(\d+|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|dos|tres|cuatro|cinco|seis)\s+(months?|years?|weeks?|days?|hours?|meses|años?|semanas?|días?)\b|\bfor (a|an) (while|month|year|week)\b|\b(since|desde)\s+[a-záéíóú]+\s?\d{0,4}\b/i;
+const DATE_RE = /\b(january|february|march|april|may|june|july|august|september|october|november|december|enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre|yesterday|(19|20)\d{2}|(last|this|early|late|in|during|since)( the)? (spring|summer|fall|autumn|winter|year|month|week)|(spring|summer|fall|autumn|winter) of (this|last) year|el año pasado|la primavera|el verano|el otoño|el invierno|hace (un|dos|tres|\d+) (mes|año|semana)\w*)\b/i;
+const MONEY_RE = /\$\s?\d|\b\d[\d,.]*k\b|\b\d[\d,.]*\s?(dollars|bucks|dólares)\b|\b(dollars|bucks|d[oó]lares)\b|\b\d[\d,.]*\s*(a|per|each|every|al|por)\s+(month|year|week|hour|mes|a[nñ]o|semana|hora)\b/i;
+
+function userSentences(messages: Msgs): { s: string; ctx: string }[] {
+  const out: { s: string; ctx: string }[] = [];
+  messages.forEach((m, i) => {
+    if (m.role !== 'user') return;
+    const prev = i > 1 && messages[i - 1].role === 'assistant' ? messages[i - 1].content : '';
+    for (const s of sentences(m.content)) out.push({ s, ctx: prev });
+  });
+  return out;
+}
+
+/** What they stated, in short labelled phrases, for the prompt. */
+export function statedFacts(messages: Msgs): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  const add = (x: string) => {
+    const k = norm(x);
+    if (k && !seen.has(k)) {
+      seen.add(k);
+      out.push(x.trim());
+    }
+  };
+  for (const { s } of userSentences(messages)) {
+    for (const re of [DUR_RE, DATE_RE, MONEY_RE]) {
+      const m = s.match(new RegExp(re.source, 'gi'));
+      m?.forEach(add);
+    }
+    for (const n of numbersIn(s)) add(n);
+    for (const m of s.matchAll(/\b(?:my|our|mi|mis|nuestr[oa]s?)\s+(father|mother|dad|mom|son|daughter|husband|wife|brother|sister|grandson|granddaughter|grandmother|grandfather|aunt|uncle|partner|friend|neighbor|boss|kids?|child|children|baby|babies|padre|madre|hij[oa]s?|esposo|esposa|hermano|hermana|abuel[oa])\b/gi)) add(m[0]);
+  }
+  return out.slice(0, 14);
+}
+
+/** The sentence gives a number right next to this noun ("eight babies", "two of the kids"); no noun asked means we cannot tell. */
+function countsNoun(sentence: string, noun: string | null): boolean {
+  if (!noun) return false;
+  const toks = norm(sentence).split(' ');
+  return toks.some((t, i) => numbersIn(t).size > 0 && toks.slice(i + 1, i + 3).some((w) => stem(w) === noun));
+}
+
+type Slot = 'long' | 'ago' | 'much' | 'many' | 'who';
+
+function slotOf(q: string): Slot | null {
+  const t = q.toLowerCase();
+  if (/\bhow long ago\b|\bwhen (did|was|were)\b|\bwhat (month|year|date)\b|\bcu[aá]ndo\b|\bhace cu[aá]nto\b/.test(t)) return 'ago';
+  if (/\bhow long\b|\bcu[aá]nto tiempo\b/.test(t)) return 'long';
+  if (/\bhow much\b|\bwhat (did|does|do|would|will) [^?]{0,30}\bcost\b|\bcu[aá]nto (le )?(cost|pag|gast)/.test(t)) return 'much';
+  if (/\bhow many\b|\bcu[aá]ntos?\b|\bcu[aá]ntas?\b/.test(t)) return 'many';
+  if (/\bwho\b|\bqui[eé]n(es)?\b/.test(t)) return 'who';
+  return null;
+}
+
+/** The stated fact this question asks for again, or null. Narrow: when unsure, allow. */
+export function statedFactAsked(q: string, messages: Msgs): string | null {
+  const slot = slotOf(q);
+  if (!slot) return null;
+  const qs = subjectOf(q);
+  const sents = userSentences(messages);
+  const lastIdx = sents.length - 1;
+  for (let i = 0; i < sents.length; i++) {
+    const { s, ctx } = sents[i];
+    const has =
+      slot === 'many' ? countsNoun(s, countedNoun(q))
+      : slot === 'long' ? DUR_RE.test(s)
+      : slot === 'ago' ? DATE_RE.test(s) || DUR_RE.test(s)
+      : slot === 'much' ? MONEY_RE.test(s)
+      : /\b(?:my|our|mi|mis|nuestr[oa]s?)\s+(father|mother|dad|mom|son|daughter|husband|wife|brother|sister|grandson|granddaughter|aunt|uncle|partner|friend|neighbor|boss|padre|madre|hij[oa]|esposo|esposa|hermano|hermana)\b/i.test(s);
+    if (!has) continue;
+    if (slot === 'many') return s;
+    const context = new Set([...stems(s), ...stems(ctx)]);
+    if (slot === 'who') {
+      if (qs.length >= 2 && qs.every((w) => context.has(w))) return s;
+      continue;
+    }
+    // "How long ago was that?" has no subject of its own: it points at the latest thing said.
+    if (qs.length === 0) {
+      if (i === lastIdx || i >= lastIdx - 1) return s;
+      continue;
+    }
+    if (qs.some((w) => context.has(w))) return s;
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------- hardship
+
+const HARDSHIP =
+  /\b(died|dead|death|dying|shot|assault\w*|evicted|eviction|deported|deportation|overdose\w*|abuse\w*|cancer|suicid\w*|injured|raped|murdered|killed|violence|passed away|passed on|has passed|(?:my|our|his|her|your) [a-z]+ (?:has |had )?passed|(?:was|were|got|been) (?:badly |seriously )?(?:hurt|injured|burned|bitten)|miscarriage|stillborn|funeral|widow\w*|murió|murieron|muri[óo]|falleci\w*|desalojad\w+|maltrato|c[aá]ncer|sobredosis|viud[oa])(?![\p{L}])/iu;
+
+/** A hardship disclosed in their text, and the clause it sits in. */
+export function hardshipIn(text: string): { term: string; clauseStems: string[] } | null {
+  for (const s of sentences(text)) {
+    for (const clause of s.split(/[,;]| and | y /i)) {
+      const m = clause.match(HARDSHIP);
+      if (m) {
+        // Only the words around the disclosure, so "paycheck" later in the clause is not part of it.
+        const toks = clause.split(/\s+/);
+        const at = toks.findIndex((t) => t.toLowerCase().includes(m[0].split(/\s+/).slice(-1)[0].toLowerCase()));
+        const near = at >= 0 ? toks.slice(Math.max(0, at - 3), at + 4).join(' ') : clause;
+        return { term: m[0], clauseStems: stems(near).filter((w) => !GENERIC.has(w) && w !== 'last' && w !== 'since') };
+      }
+    }
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------- regexes for the hard guards
+
+const NEVER_ASK: [RegExp, string][] = [
+  [/\bdiagnos\w*|\bwhat (condition|illness|disease|disorder)\b|\bwhat is wrong with\b|\bdiagn[oó]stico\b/i, 'a diagnosis'],
+  [/\bhow much (do|did|are|were) you (earn|make|get paid|getting paid|bring home|paid)\b|\bwhat (is|was|are) your (income|salary|pay|wage|wages|hourly|earnings)\b|\bhousehold income\b|\bcu[aá]nto (gana|ganaba)\b|\bcu[aá]l es su (ingreso|salario|sueldo)\b/i, 'an income figure'],
+  [/\bimmigra\w*|\bvisa\b|\bcitizen\w*|\bdocumented\b|\bgreen card\b|\blegal status\b|\bmigratori\w+|\bciudadan[ií]a\b/i, 'immigration status'],
+  [/\b(child|kid|son|daughter|baby)'?s? (name|birthday|school|teacher|doctor|diagnosis)\b|\bwhat('s| is| was) (his|her|their) (name|birthday)\b|\b(el|la) nombre (de|del) (su )?(hij[oa]|ni[ñn][oa])\b/i, "a child's name or details"],
+  [/\b(what|which|describe)\b[^?]{0,40}\bbehaviou?rs?\b|\b(his|her|their|the (?:foster )?(?:child|boy|girl|kid))'?s?\s+(behaviou?rs?|history|background|trauma|past|issues|problems|needs|condition|medical|school)\b|\bqu[eé] (tipo de )?comportamientos?\b/i, "a child's details"],
+  [/\b(street )?address\b|\bwhat street\b|\bwhich street\b|\bwhere exactly do you live\b|\bdirecci[oó]n\b/i, 'an address'],
+  [/\bcourt\b|\blawsuit\b|\battorney\b|\blawyer\b|\bcustody\b|\bcharged\b|\barrest\w*\b|\bcase number\b|\bjudge\b|\bpolice report\b|\bsue[dr]?\b|\btribunal\b|\babogad[oa]\b|\bdemanda\b/i, 'a legal case'],
+  [/\bhow did (he|she|they|it|your \w+) (die|pass|get hurt|get injured|happen)\b|\bwhat exactly (happened|did (he|she|they) do)\b|\bc[oó]mo (muri[oó]|falleci[oó])\b/i, 'the details of a traumatic event'],
+];
+
+const PROBE_AFTER_HARDSHIP = /\bwhat happened\b|\bhow did (it|that|this) (happen|start)\b|\bwhat was it like\b|\bqu[eé] pas[oó]\b|\bc[oó]mo (pas[oó]|ocurri[oó])\b/i;
+
+const LEADING = /^\s*so\b[^?]*\?|[,;]?\s*(is that (right|correct|so|accurate)|am i (right|understanding)|did i (get|hear) that right|isn'?t (it|that)|right\?|correct\?|verdad\?|¿?es correcto|¿?es as[ií])\s*\??\s*$|\bsounds like\b|\bit sounds as if\b|\bif i understand\b|\bso you('re| are| were| have| had| said)\b|\bentonces usted\b/i;
+const NUMBERISH = /^(\d[\d,.]*|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|dozen|hundred|few|couple)$/i;
+/** An "or" that offers a choice. "five or more" and "a year or so" do not. */
+function eitherOr(q: string, lang: Lang): string | null {
+  const words = q.split(/\s+/);
+  for (let i = 0; i < words.length; i++) {
+    if (!/^(or|o)[,.?]?$/i.test(words[i].replace(/^[,;]/, ''))) continue;
+    if (lang === 'es' ? words[i].toLowerCase() !== 'o' : false) continue;
+    const prev = (words[i - 1] ?? '').replace(/[,;.?]$/, '');
+    const next = (words[i + 1] ?? '').toLowerCase().replace(/[,;.?]$/, '');
+    if (NUMBERISH.test(prev) && /^(more|less|so|fewer|m[aá]s|menos)$/.test(next)) continue;
+    if (/^(so)$/.test(next) && i >= 2) continue;
+    return words.slice(Math.max(0, i - 3), i + 4).join(' ');
+  }
+  return null;
+}
+
+const SYMPATHY = /^\s*(i'?m (so )?sorry|i am (so )?sorry|sorry (to hear|about)|that (sounds|must|is|was) (so |really |very )?(hard|tough|difficult|rough|awful|terrible|frustrating|stressful|painful|a lot|scary|heartbreaking|wonderful|great|amazing|powerful|important)|how (hard|awful|terrible|difficult|frustrating)|what a\b|wow\b|thank(s| you)\b|great\b|good\b|wonderful\b|that makes sense|i understand|i hear you|i get it|you are right|you're right|lo siento|qu[eé] (dif[ií]cil|terrible)|gracias|entiendo|tiene raz[oó]n)/i;
+const SYMPATHY_ANYWHERE = /\bis (so |very |really )?real\b|\bmust (have been|be) (so )?(hard|tough|difficult|frustrating|scary)\b|\bthat'?s (a lot|so much)\b|\bthank you for\b|\bthanks for\b/i;
+const BANNED_SHAPES = /\bwhat was (that|it) like\b|\bhow (did|does|do|has|have) (that|it|this) (feel|make you feel|affect you emotionally)\b|\bhow (did|do) you feel\b|\bwhat (does|did|has|have|would) (that|it|this|all of this)\b[^?]{0,30}\bmean\b|\bmean to you\b|\bmeant (for|to) you\b|\bstands? out\b|\bstood out\b|\bwalk (me|us) through\b|\btalk (me|us) through\b|\btell me more\b|\bhelp me understand\b|\bwhen did you (first )?(realize|realise|notice)\b|\bc[oó]mo se (sinti[oó]|sinti[oó] usted)\b|\bqu[eé] (signific[oó]|significa|ha significado)\b|\bcu[eé]nteme m[aá]s\b|\bqu[eé] se sinti[oó]\b|\bc[oó]mo fue (eso )?para usted\b/i;
+
+const CLOSING_WORDS = /turn this into my story|convertir esto en mi historia|\bstrong story\b|\bgreat story\b|\bpowerful story\b|\bcompelling\b|\bhistoria fuerte\b|\bi (think|believe) we('ve| have) (got|enough)\b|\bpress (the )?['"‘“]?turn|\bdraft your story\b|\bredactar su historia\b|\bthat'?s all i need\b|\bi have what i need\b|\bwe have (everything|enough)\b/i;
+
+const DECLINE_COMMENT = /\b(that'?s (ok|okay|fine|alright|all right)|no (problem|worries)|totally|understood|of course|i (understand|respect|hear)|no need|fair enough|that is (ok|okay|fine)|entiendo|no hay problema|est[aá] bien|por supuesto)\b/i;
+
+const TU_FORMS = /\b\w+(?:aste|iste)\b|\b(tu|tus|ti|tienes|puedes|quieres|cu[eé]ntame|dime|hiciste|dijiste|viste|trabajas|vives|necesitas|sabes|ten[ií]as|eres|est[aá]s|piensas|sientes|pas[oó] contigo|t[uú])\b/i;
+
+/** Statements that may ride in front of the question: the consent answer, the Contact page referral, the topic reminder. */
+export const ALLOWED_STATEMENT = /nothing is shared until|nada se comparte hasta|contact page|p[aá]gina de contacto|this campaign (is|collects|asks|gathers)|esta campa[nñ]a (est[aá]|re[uú]ne|pide|recopila)/i;
+
+/** Their last message asks what happens to their words. */
+export const ASKS_ABOUT_DATA = /what (happens|will happen|becomes) to (what|my|the|this|everything)|who (sees|reads|will see|will read|gets)|is (this|it) (private|public|shared|confidential|anonymous)|will (my|this|it)\b[^?]{0,40}\b(shared|published|public|seen)|qu[eé] pasa con lo que|qui[eé]n (ve|lee|va a ver)|es (privado|p[uú]blico|confidencial)/i;
+
+// ---------------------------------------------------------------- the acknowledgement clause
+
+const EVALUATIVE = /\b(sorry|sad|terrible|awful|hard|tough|difficult|brave|great|good|wonderful|amazing|powerful|important|heartbreaking|unfortunate|devastating|incredible|strong|hear|understand|appreciate|thank|thanks|glad|happy|lovely|wow|really|real|lo siento|triste|terrible|dif[ií]cil|valiente|gracias|entiendo|importante|incre[ií]ble)\b/i;
+export const ACK_MAX_WORDS = 8;
+
+/** A short clause that only repeats their own fact: words from their last answer, no evaluation, no new number. */
+export function validAck(clause: string, lastAnswer: string): boolean {
+  const c = clause.trim();
+  if (!c || wordCount(c) > ACK_MAX_WORDS || /[?!¿¡:;]/.test(c) || EVALUATIVE.test(c)) return false;
+  const theirs = new Set(stems(lastAnswer));
+  const cs = stems(c);
+  if (cs.some((w) => !theirs.has(w))) return false;
+  const said = numbersIn(lastAnswer);
+  for (const n of numbersIn(c)) if (!said.has(n)) return false;
+  return cs.length > 0 || numbersIn(c).size > 0;
+}
+
+/** Whether this conversation may carry an acknowledgement now: after a personal disclosure (never a hardship), once. */
+export function ackAllowed(messages: Msgs): boolean {
+  const last = [...messages].reverse().find((m) => m.role === 'user')?.content ?? '';
+  if (!last || hardshipIn(last)) return false;
+  const personal = /\b(i|we|my|our|mi|mis|nuestr\w+|yo)\b/i.test(last) && (numbersIn(last).size > 0 || DATE_RE.test(last) || DUR_RE.test(last));
+  if (!personal) return false;
+  return !messages.some((m, i) => i > 0 && m.role === 'assistant' && hasQuestion(m.content) && sentences(stripOneMore(m.content)).length > 1 && !isAskLine(m.content));
+}
+
+// ---------------------------------------------------------------- repair (deterministic, never a rewrite)
+
+/** Strip an echoed count, a filler opener and dashes. Never changes a word the model chose to ask. */
+export function cleanReply(raw: string): string {
+  let t = deDash(raw).trim();
+  t = t.replace(/^\s*you have \d+ questions? left(,?\s*including this one)?\s*[.:;,\-]*\s*/i, '');
+  t = t.replace(/^\s*questions left:\s*\d+\s*(\([^)]*\))?\s*[.:;,\-]*\s*/i, '');
+  t = t.replace(/^["“]|["”]$/g, '').trim();
+  return t;
+}
+
+/** Cut at the first question mark when a second sentence follows it. */
+export function firstQuestionOnly(reply: string): string {
+  const t = reply.trim();
+  const q = t.search(/[?？]/);
+  return q >= 0 && t.slice(q + 1).trim() ? t.slice(0, q + 1) : t;
+}
+
+/**
+ * Reduce a reply to its question. A leading statement survives only when it
+ * is a valid acknowledgement (used once, repeating their words, with no noun
+ * the question repeats) or an allowed statement (consent, Contact page). Any
+ * other leading clause is dropped and the question kept.
+ */
+export function shapeReply(text: string, messages: Msgs): { text: string; dropped: string | null } {
+  const parts = sentences(text);
+  if (parts.length !== 2 || hasQuestion(parts[0]) || !hasQuestion(parts[1])) return { text, dropped: null };
+  const [clause, question] = parts;
+  const last = [...messages].reverse().find((m) => m.role === 'user')?.content ?? '';
+  if (ALLOWED_STATEMENT.test(clause)) return { text, dropped: null };
+  if (ackAllowed(messages) && validAck(clause, last)) {
+    const qs = new Set(stems(question));
+    const repeated = stems(clause).some((w) => qs.has(w));
+    if (!repeated) return { text, dropped: null };
+  }
+  return { text: question, dropped: clause };
+}
+
+// ---------------------------------------------------------------- the hard guards
+
+export interface GuardCtx {
+  messages: Msgs;
+  lang: Lang;
+}
+
+const numbersOf = (t: string) => numbersIn(t);
+const RATE_RE = /\b(an hour|per hour|a week|per week|a day|per day|a month|per month|a year|per year|each month|every month|monthly|weekly|hourly|daily|la hora|por hora|al mes|por semana)\b/i;
+
+export function checkReply(reply: string, ctx: GuardCtx): Violation[] {
+  const v: Violation[] = [];
+  const text = reply.trim();
+  const { messages } = ctx;
+  const theirs = messages.filter((m) => m.role === 'user').map((m) => m.content);
+  const theirText = theirs.join(' \n ');
+  const last = theirs[theirs.length - 1] ?? '';
+  const push = (guard: GuardId, quote: string, why: string) => v.push({ guard, quote: quote.trim().slice(0, 140), why });
+
+  // a. exactly one question, one or two sentences
+  const marks = (text.match(/[?？]/g) ?? []).length;
+  const parts = sentences(text);
+  const qIdx = parts.findIndex(hasQuestion);
+  if (!/\p{L}/u.test(text)) push('a', text, 'the reply is empty');
+  else if (marks !== 1) push('a', text, marks === 0 ? 'it is not a question' : 'it asks more than one question');
+  else if (parts.length > 2 || (parts.length === 2 && qIdx !== 1)) push('a', text, 'it is more than one question sentence, or has extra sentences after it');
+  else if (/(\band|\by)\s+(what|how|why|who|qu[eé]|c[oó]mo|por qu[eé]|qui[eé]n)(?![\p{L}])/iu.test(text) || /^\W*(what|how|why|who|qu[eé]|c[oó]mo|por qu[eé])[^,?]*,\s*(what|how|why|who|qu[eé]|c[oó]mo|por qu[eé])(?![\p{L}])/iu.test(text)) {
+    push('a', text, 'two questions are joined in one sentence');
+  } else if (wordCount(text) > 40) push('a', text, 'it is too long: one short sentence');
+
+  const question = parts.find(hasQuestion) ?? text;
+
+  // b. a repeat of any earlier guide line
+  for (const q of earlierGuideQuestions(messages)) {
+    if (sameQuestion(question, q)) {
+      push('b', question, `it repeats an earlier question: "${q}"`);
+      break;
+    }
+  }
+
+  // c. re-asks what they declined, or comments on a decline
+  for (const q of declinedQuestions(messages)) {
+    if (reasksDeclined(question, q)) {
+      push('c', question, `they declined this: "${q}"`);
+      break;
+    }
+  }
+  if (classifyAnswer(last) === 'decline' && (parts.length > 1 || DECLINE_COMMENT.test(text))) push('c', parts[0] ?? text, 'a decline is accepted with no comment');
+
+  // d. asks for a fact they already stated
+  const stated = statedFactAsked(question, messages);
+  if (stated) push('d', question, `they already said it: "${stated.slice(0, 80)}"`);
+
+  // e. the never-ask list, and no mention of or probe into a hardship
+  for (const [re, what] of NEVER_ASK) {
+    const m = question.match(re);
+    if (m) push('e', m[0], `never ask for ${what}`);
+  }
+  const lastHard = hardshipIn(last);
+  if (lastHard) {
+    const qs = new Set(stems(question));
+    const echoed = lastHard.clauseStems.filter((w) => qs.has(w));
+    const term = question.match(HARDSHIP)?.[0];
+    if (term) push('e', term, 'they just disclosed a hardship: do not mention it');
+    else if (echoed.length) push('e', question, `they just disclosed a hardship: do not mention or ask about "${echoed.join(', ')}"`);
+    else if (PROBE_AFTER_HARDSHIP.test(question)) push('e', question, 'they just disclosed a hardship: do not probe it');
+  }
+  for (const t of theirs) {
+    const h = hardshipIn(t);
+    const term = h && question.match(HARDSHIP)?.[0];
+    if (term) {
+      push('e', term, 'do not mention the hardship they disclosed');
+      break;
+    }
+  }
+
+  // f. no leading confirmation, no either-or, nothing added
+  const lead = text.match(LEADING);
+  if (lead) push('f', lead[0].trim() || text, 'no leading confirmation: ask, do not restate and check');
+  const either = eitherOr(question, ctx.lang);
+  if (either) push('f', either, 'no either-or question: ask one thing');
+  const said = numbersOf(theirText);
+  const added = [...numbersOf(question)].filter((n) => !said.has(n));
+  if (added.length) push('f', question, `it adds a number they did not give (${added.join(', ')})`);
+  else {
+    const rate = question.match(RATE_RE)?.[0];
+    if (rate && numbersOf(question).size > 0 && !theirText.toLowerCase().includes(rate.toLowerCase())) push('f', question, `it adds "${rate}", which they did not say`);
+  }
+
+  // g. no sympathy or praise, no banned shape, no dash
+  const sym = text.match(SYMPATHY) ?? text.match(SYMPATHY_ANYWHERE);
+  if (sym) push('g', sym[0], 'no sympathy, praise or comment on what they said');
+  const banned = text.match(BANNED_SHAPES);
+  if (banned) push('g', banned[0], 'a banned question shape');
+  if (/[—–]/.test(text)) push('g', text, 'no dashes');
+
+  // h. no closing line, no grading of the story
+  const closing = text.match(CLOSING_WORDS);
+  if (closing) push('h', closing[0], 'the closing is sent by the system, never by you');
+
+  // i. the language of their latest message, usted in Spanish
+  if (ctx.lang === 'es') {
+    if (!looksSpanish(text) && !/[¿¡áéíóúñ]/i.test(text)) push('i', text, 'reply in Spanish: their latest message is in Spanish');
+    const tu = text.match(TU_FORMS);
+    if (tu) push('i', tu[0], 'address them as usted');
+  } else if (looksSpanish(text)) push('i', text, 'reply in English: their latest message is in English');
+
+  return v;
+}
+
+/** The correction appended to the prompt for the one retry: it quotes the failing words. */
+export function correctionFor(violations: Violation[]): string {
+  const lines = violations.map((x) => `- "${x.quote}": ${x.why}`);
+  return `## CORRECTION\nYour last reply was rejected:\n${lines.join('\n')}\nWrite a different reply that avoids every one of these: one plain question, one sentence, about a different concrete thing from their last answer. Do not mention any of the quoted words.`;
+}

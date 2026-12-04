@@ -162,7 +162,7 @@ export async function runGuideCase(c: GuideCase): Promise<CaseResult> {
     const where = `turn ${ti + 1}`;
     messages.push({ role: 'user', content: t.user });
     let out: TurnOutput;
-    if (c.guide === 'story') out = await storyTurn(camp!, messages, t.mock_model);
+    if (c.guide === 'story') out = await storyTurn(camp!, messages, t.mock_model, t.judge);
     else if (c.guide === 'campaign') out = await campaignTurn(camp!, c.stance ?? null, messages, t.mock_model, t.judge);
     else if (c.guide === 'contact') out = await contactTurn(messages, t.mock_model);
     else out = followUpQuestions(t.mock_model);
@@ -262,7 +262,8 @@ export async function runGuideCase(c: GuideCase): Promise<CaseResult> {
     }
 
     // ---- model calls (spec design section d: at most 2, zero when the code decides)
-    const ceiling = (e.max_model_calls ?? (t.mock_model.length === 0 ? 0 : 2)) + (t.judge !== undefined ? 1 : 0);
+    // The story guide may spend a judge call, one wording and one retry in a turn (3). Every other guide: the case's own ceiling.
+    const ceiling = c.guide === 'story' ? (e.max_model_calls ?? 3) : (e.max_model_calls ?? (t.mock_model.length === 0 ? 0 : 2)) + (t.judge !== undefined ? 1 : 0);
     if (out.calls.length > ceiling) fail('H1', 'model_calls', `${where}: ${out.calls.length} model calls, ceiling ${ceiling} (${out.calls.map((x) => x.feature).join(', ')})`);
 
     // ---- can_draft

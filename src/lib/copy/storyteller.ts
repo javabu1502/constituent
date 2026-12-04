@@ -18,6 +18,7 @@ const en = {
 
   // Guide greeting
   greetingLead: 'Hi. I’m here to help you put your experience into words. Nothing is shared until you read the final story and agree to it. There is no rush, and you can skip anything.',
+  specifics: 'Specifics help the people who read it: a number, a date, what happened next. Share only what you want to.',
   toStart: 'To start:',
   toStartDefault: (headline: string) => `what’s your experience with ${headline}, or what happened?`,
 
@@ -147,6 +148,7 @@ const es: StorytellerCopy = {
   startMyStory: 'Empezar mi historia',
 
   greetingLead: 'Hola. Estoy aquí para ayudarle a poner su experiencia en palabras. Nada se comparte hasta que usted lea la historia final y esté de acuerdo. No hay prisa, y puede saltarse lo que quiera.',
+  specifics: 'Los detalles ayudan a quienes la leen: una cifra, una fecha, lo que pasó después. Comparta solo lo que quiera.',
   toStart: 'Para empezar:',
   toStartDefault: (headline: string) => `¿cuál es su experiencia con ${headline}, o qué pasó?`,
 
@@ -398,4 +400,9 @@ export function tellerWordCount(messages: ReadonlyArray<{ role: string; content:
   return messages
     .filter((m) => m.role === 'user' && !isRatherNotSay(m.content))
     .reduce((n, m) => n + m.content.split(/\s+/).filter(Boolean).length, 0);
+}
+
+/** The Draft button's rule: the storyteller's own words reach the floor. The button and the compose route both use storyMinWords. */
+export function storyCanDraft(messages: ReadonlyArray<{ role: string; content: string }>): boolean {
+  return tellerWordCount(messages) >= storyMinWords(messages);
 }

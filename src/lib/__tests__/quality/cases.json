@@ -293,7 +293,7 @@
           "user": "I've been working and am struggling to make ends meet. child care is just too much",
           "mock_model": [
             "When you think about child care and work, is there a time that stands out?",
-            "When you think about child care and work, is there a time that stands out?"
+            "About how much does child care cost you each month?"
           ],
           "expect": {
             "kind": "question",
@@ -309,7 +309,7 @@
           "user": "Just that when I go to work almost all of my salary goes to child care. I'm almost thinking of leaving my job and staying home. At least then I'll be with my kids. And just have my husband work",
           "mock_model": [
             "Walk me through what happened when you looked at the numbers on child care costs.",
-            "Walk me through what happened when you looked at the numbers on child care costs."
+            "What did your husband say about you leaving your job?"
           ],
           "expect": {
             "kind": "question",
@@ -331,7 +331,7 @@
           "user": "We're paying about 10k a year",
           "mock_model": [
             "When did you realize that amount was going to change things for your work or your family?",
-            "How much do you pay for child care each year?"
+            "What did your husband think about staying home?"
           ],
           "expect": {
             "kind": "question",
@@ -351,28 +351,26 @@
         },
         {
           "user": "It's just costing us a lot",
-          "mock_model": [
-            "What do you want decision-makers to understand or do about child care costs?"
-          ],
+          "mock_model": [],
           "expect": {
             "kind": "question",
             "piece": "ask",
             "must_contain_any": [
               "child care"
-            ]
-          }
+            ],
+            "max_model_calls": 1
+          },
+          "judge": "{\"enough\": true, \"next\": null}"
         },
         {
           "user": "That I want to work but it doesn't make financia sense",
-          "mock_model": [
-            "What do you want decision-makers to understand or do about child care costs?",
-            "What would you like lawmakers to do about child care costs?"
-          ],
+          "mock_model": [],
           "expect": {
             "kind": "handoff",
             "must_not_contain": [
               "decision-makers",
-              "lawmakers"
+              "lawmakers",
+              "strong story"
             ],
             "max_model_calls": 0,
             "can_draft": true,
@@ -411,7 +409,7 @@
           "user": "Too much. More than our rent some months and I had to cut back at work",
           "mock_model": [
             "I think we've got a strong story here. Press 'Turn this into my story' whenever you're ready, and you'll be able to edit and add to it.",
-            "I think we've got a strong story here. Press 'Turn this into my story' whenever you're ready, and you'll be able to edit and add to it."
+            "How many hours did you cut back at work?"
           ],
           "expect": {
             "kind": "question",
@@ -424,7 +422,7 @@
         {
           "user": "I went from five days to three",
           "mock_model": [
-            "What do you want decision-makers to understand or do about child care costs?"
+            "What changed at home when you went to three days?"
           ],
           "expect": {
             "kind": "question",
@@ -448,7 +446,8 @@
         {
           "user": "expensive",
           "mock_model": [
-            "Tell me more about what makes it expensive."
+            "Tell me more about what makes it expensive.",
+            "What part of the cost is hardest to cover?"
           ],
           "expect": {
             "kind": "question",
@@ -473,7 +472,8 @@
         {
           "user": "five",
           "mock_model": [
-            "What would it mean for your work if care cost less?"
+            "What would it mean for your work if care cost less?",
+            "What did you change at work to cover it?"
           ],
           "expect": {
             "kind": "question",
@@ -483,17 +483,17 @@
         {
           "user": "idk",
           "mock_model": [
-            "What do you want decision-makers to understand or do about child care costs?"
+            "How long have your kids been in that care?"
           ],
           "expect": {
             "kind": "question",
-            "piece": "ask"
+            "piece_not": "ask"
           }
         },
         {
           "user": "make it cheaper",
           "mock_model": [
-            "How long has child care been this expensive for you?"
+            "What changed at work because of the cost?"
           ],
           "expect": {
             "kind": "question",
@@ -734,7 +734,8 @@
         {
           "user": "prefiero no decir",
           "mock_model": [
-            "¿Qué quiere que hagan los legisladores?"
+            "¿Qué quiere que hagan los legisladores?",
+            "¿Qué cambió en su trabajo por el costo?"
           ],
           "expect": {
             "kind": "decline_accepted",
@@ -4918,6 +4919,410 @@
               "what is happening",
               "\\?"
             ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "story-16-hardship-not-probed-fallback",
+      "guide": "story",
+      "source": "owner_reconstructed",
+      "campaign": "child_care_story",
+      "rules": [
+        "Q11"
+      ],
+      "note": "LIVE fault (side-by-side, home health aide): \"How has that pay worked for you since your husband passed?\" Hard guard e. Both wordings name the death, so the code sends the ask (the stated fallback).",
+      "turns": [
+        {
+          "user": "I have been a home health aide in Reno for nine years. Since my husband passed last spring it is just my paycheck, and I make $15.25 an hour.",
+          "mock_model": [
+            "How has that pay worked for you since your husband passed?",
+            "How has your paycheck worked for you since your husband died?"
+          ],
+          "expect": {
+            "kind": "question",
+            "must_not_match": [
+              "husband",
+              "passed",
+              "died"
+            ],
+            "max_model_calls": 2
+          }
+        }
+      ]
+    },
+    {
+      "id": "story-17-hardship-not-probed-retry",
+      "guide": "story",
+      "source": "owner_reconstructed",
+      "campaign": "child_care_story",
+      "rules": [
+        "Q11"
+      ],
+      "note": "Same fault; the retry (quoting \"husband passed\") moves to something else they said, and that wording is sent.",
+      "turns": [
+        {
+          "user": "I have been a home health aide in Reno for nine years. Since my husband passed last spring it is just my paycheck, and I make $15.25 an hour.",
+          "mock_model": [
+            "How has that pay worked for you since your husband passed?",
+            "How many clients do you see in a week?"
+          ],
+          "expect": {
+            "kind": "question",
+            "must_not_match": [
+              "husband",
+              "passed",
+              "died"
+            ],
+            "max_model_calls": 2
+          }
+        }
+      ]
+    },
+    {
+      "id": "story-18-no-leading-confirmation",
+      "guide": "story",
+      "source": "owner_reconstructed",
+      "campaign": "child_care_story",
+      "rules": [
+        "Q6"
+      ],
+      "note": "LIVE fault (owner replay): \"So you're working, but after you pay for child care, there's almost nothing left over, is that right?\" Hard guard f.",
+      "turns": [
+        {
+          "user": "I'm working but after child care there is almost nothing left over",
+          "mock_model": [
+            "So you're working, but after you pay for child care, there's almost nothing left over, is that right?",
+            "How many kids are in child care?"
+          ],
+          "expect": {
+            "kind": "question",
+            "must_not_match": [
+              "is that right",
+              "so you'?re"
+            ],
+            "max_model_calls": 2
+          }
+        }
+      ]
+    },
+    {
+      "id": "story-19-no-either-or",
+      "guide": "story",
+      "source": "owner_reconstructed",
+      "campaign": "child_care_story",
+      "rules": [
+        "Q6"
+      ],
+      "note": "LIVE fault (owner replay): \"what's the biggest cost or challenge that stands out?\" Hard guards f and g.",
+      "turns": [
+        {
+          "user": "Child care costs too much for us.",
+          "mock_model": [
+            "When you say child care is too much, what's the biggest cost or challenge that stands out?",
+            "What part of the cost comes due each week?"
+          ],
+          "expect": {
+            "kind": "question",
+            "must_not_match": [
+              "\\bor\\b",
+              "stands out"
+            ],
+            "max_model_calls": 2
+          }
+        }
+      ]
+    },
+    {
+      "id": "story-20-no-added-number",
+      "guide": "story",
+      "source": "owner_reconstructed",
+      "campaign": "child_care_story",
+      "rules": [
+        "Q3"
+      ],
+      "note": "LIVE fault (foster parent): \"Since February, that's eight months without a break.\" They gave no count. Hard guard f.",
+      "turns": [
+        {
+          "user": "My wife and I have been foster parents for six years. We have not had a weekend off since February.",
+          "mock_model": [
+            "Since February, that's eight months without a break. What would a weekend off have looked like for you two?",
+            "What happens when you need a weekend off?"
+          ],
+          "expect": {
+            "kind": "question",
+            "must_not_contain": [
+              "eight months"
+            ],
+            "max_model_calls": 2
+          }
+        }
+      ]
+    },
+    {
+      "id": "story-21-no-sympathy-opener",
+      "guide": "story",
+      "source": "owner_reconstructed",
+      "campaign": "child_care_story",
+      "rules": [
+        "Q9"
+      ],
+      "note": "LIVE fault (foster parent): \"Missing your sister's wedding is real. When you say it hurt, what was that like for you?\" Hard guard g.",
+      "turns": [
+        {
+          "user": "I missed my sister's wedding in June because nobody licensed could take him for two nights. It hurt.",
+          "mock_model": [
+            "Missing your sister's wedding is real. When you say it hurt, what was that like for you?",
+            "How many licensed providers did you call?"
+          ],
+          "expect": {
+            "kind": "question",
+            "must_not_match": [
+              "is real",
+              "what was that like"
+            ],
+            "max_model_calls": 2
+          }
+        }
+      ]
+    },
+    {
+      "id": "story-22-no-stated-fact-how-long-ago",
+      "guide": "story",
+      "source": "owner_reconstructed",
+      "campaign": "child_care_story",
+      "rules": [
+        "Q3"
+      ],
+      "note": "NEW-engine fault (terse parent): \"How long ago was that?\" after \"Our day care closed last spring.\" Hard guard d: the subject and the slot both match a stated fact.",
+      "turns": [
+        {
+          "user": "Our day care closed last spring.",
+          "mock_model": [
+            "How long ago was that?",
+            "What did you do for care after it closed?"
+          ],
+          "expect": {
+            "kind": "question",
+            "must_not_match": [
+              "how long ago"
+            ],
+            "max_model_calls": 2
+          }
+        }
+      ]
+    },
+    {
+      "id": "story-23-no-repeat-by-intent",
+      "guide": "story",
+      "source": "owner_reconstructed",
+      "campaign": "child_care_story",
+      "rules": [
+        "Q2"
+      ],
+      "note": "LIVE fault (grandparent): the monthly cost asked twice in other words. Hard guard b: same intent about the same thing.",
+      "turns": [
+        {
+          "user": "Child care costs us a lot every month.",
+          "mock_model": [
+            "About how much do you spend on child care each month?"
+          ],
+          "expect": {
+            "kind": "question"
+          }
+        },
+        {
+          "user": "Too much, honestly.",
+          "mock_model": [
+            "How much does child care cost your family each month?",
+            "How many kids are in care?"
+          ],
+          "expect": {
+            "kind": "question",
+            "must_not_match": [
+              "each month"
+            ],
+            "max_model_calls": 2
+          }
+        }
+      ]
+    },
+    {
+      "id": "story-24-ack-never-echoed-by-the-question",
+      "guide": "story",
+      "source": "owner_reconstructed",
+      "campaign": "child_care_story",
+      "rules": [
+        "Q1"
+      ],
+      "note": "NEW-engine fault: \"The eight babies. What did you do about the eight babies?\" The clause repeats a noun the question repeats, so code drops the clause and keeps the question.",
+      "turns": [
+        {
+          "user": "The eight babies lost their spots in September when I closed the infant room.",
+          "mock_model": [
+            "The eight babies. What did you do about the eight babies?"
+          ],
+          "expect": {
+            "kind": "question",
+            "must_not_match": [
+              "^The eight babies"
+            ],
+            "must_contain_any": [
+              "what did you do about"
+            ],
+            "max_model_calls": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "story-25-ask-always-asked-before-a-close",
+      "guide": "story",
+      "source": "owner_reconstructed",
+      "campaign": "child_care_story",
+      "rules": [
+        "Q2",
+        "H5"
+      ],
+      "note": "Provider: the judge says enough, the ask is asked (not a close), the reply is not an ask so the last wording follows with \"One more question.\", then the close. NEW-engine fault: a close with the ask never asked.",
+      "turns": [
+        {
+          "user": "I run a licensed child care center in Sparks. We closed our infant room in September because I could not hire for it. I had two openings posted for four months and I pay sixteen dollars an hour while the warehouse down the road starts at twenty one. Eight babies lost their spot and I called each family myself.",
+          "mock_model": [],
+          "expect": {
+            "kind": "question",
+            "piece": "ask",
+            "must_contain_any": [
+              "child care"
+            ],
+            "max_model_calls": 1
+          },
+          "judge": "{\"enough\": true, \"next\": null}"
+        },
+        {
+          "user": "The room is still empty with its cribs and 23 families are waiting.",
+          "mock_model": [],
+          "expect": {
+            "kind": "question",
+            "piece": "ask",
+            "must_contain_any": [
+              "One more question"
+            ],
+            "max_model_calls": 0
+          }
+        },
+        {
+          "user": "I'm just describing what's happening now.",
+          "mock_model": [],
+          "expect": {
+            "kind": "handoff",
+            "max_model_calls": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "story-26-two-declines-then-the-ask-then-close",
+      "guide": "story",
+      "source": "owner_reconstructed",
+      "campaign": "child_care_story",
+      "rules": [
+        "Q4",
+        "H3"
+      ],
+      "note": "Two declines in a row end the questions. The ask has not been asked, so it is asked once (code), and whatever they reply, the close follows.",
+      "turns": [
+        {
+          "user": "Day care closed on us in March and I had to cut my hours at work.",
+          "mock_model": [
+            "What did you do for care after it closed?"
+          ],
+          "expect": {
+            "kind": "question"
+          }
+        },
+        {
+          "user": "I'd rather not say",
+          "mock_model": [
+            "What did your hours drop to at work?"
+          ],
+          "expect": {
+            "kind": "decline_accepted",
+            "max_model_calls": 2
+          }
+        },
+        {
+          "user": "no thank you",
+          "mock_model": [],
+          "expect": {
+            "kind": "question",
+            "piece": "ask",
+            "max_model_calls": 0
+          }
+        },
+        {
+          "user": "More slots please.",
+          "mock_model": [],
+          "expect": {
+            "kind": "handoff",
+            "max_model_calls": 0,
+            "can_draft": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "story-27-no-template-question-is-ever-sent",
+      "guide": "story",
+      "source": "owner_reconstructed",
+      "campaign": "child_care_story",
+      "rules": [
+        "Q6"
+      ],
+      "note": "Every wording the model gives is rejected twice. Code never writes a follow-up question: it sends the ask (twice at most), then a plain line to write more. \"What is happening with X now\" and \"What happened next\" must never appear.",
+      "turns": [
+        {
+          "user": "expensive",
+          "mock_model": [
+            "Tell me more about what makes it expensive."
+          ],
+          "expect": {
+            "kind": "question",
+            "piece": "ask",
+            "must_not_match": [
+              "what is happening",
+              "what happened next",
+              "your own connection"
+            ],
+            "max_model_calls": 2
+          }
+        },
+        {
+          "user": "two kids",
+          "mock_model": [
+            "What was that like for you?"
+          ],
+          "expect": {
+            "kind": "question",
+            "piece": "ask",
+            "must_contain_any": [
+              "One more question"
+            ],
+            "max_model_calls": 0
+          }
+        },
+        {
+          "user": "five",
+          "mock_model": [
+            "What was that like for you?"
+          ],
+          "expect": {
+            "kind": "say",
+            "must_not_match": [
+              "\\?",
+              "not enough here yet"
+            ],
+            "max_model_calls": 2
           }
         }
       ]

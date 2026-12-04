@@ -2,7 +2,7 @@
  * Turn drivers: one function per guide that does what its route does for one
  * request, with the model mocked.
  *
- *   story    storyGuideReply (src/lib/story-guide-turn.ts). This IS the route's
+ *   story    storyGuideTurn (src/lib/story-guide-turn.ts). This IS the route's
  *            own function; the route only adds auth, quota and the campaign
  *            lookup around it. Called directly.
  *
@@ -20,8 +20,8 @@
  * header in docs/quality-harness.md lists the three extractions; each one
  * deletes a mirror.
  */
-import { storyGuideReply } from '@/lib/story-guide-turn';
-import { storytellerCopy } from '@/lib/copy/storyteller';
+import { storyGuideTurn } from '@/lib/story-guide-turn';
+import { storytellerCopy, storyCanDraft as productStoryCanDraft, tellerWordCount } from '@/lib/copy/storyteller';
 import { participateCopy } from '@/lib/copy/participate';
 import { assessContactNeeds, questionAlreadyAnswered } from '@/lib/contact-guide-needs';
 import { campaignGuideTurn } from '@/lib/campaign-guide-turn';
@@ -80,29 +80,38 @@ export interface CampaignDef {
   talking_points_coverage?: string;
 }
 
-const CLOSING_RE = /Turn this into my story|Convertir esto en mi historia/i;
-const NEED_MORE_RE = /not enough here yet|Todavía no hay suficiente/i;
 
 export function greetingFor(guide: 'story' | 'campaign' | 'contact' | 'follow_up_questions', c: CampaignDef | null): string {
   if (guide === 'contact' || !c) return INTERVIEW_GREETING;
   if (guide === 'story') {
     const t = storytellerCopy(c.language);
-    return `${t.greetingLead}\n\n${t.toStart} ${c.story_prompt ?? ''}`;
+    return `${t.greetingLead}\n\n${t.specifics}\n\n${t.toStart} ${c.story_prompt ?? ''}`;
   }
   return participateCopy(c.language).guideGreeting(c.topic ?? null, { openingQuestion: c.opening_question ?? null, billRef: c.bill_ref ?? null });
 }
 
 // ------------------------------------------------------------------ story
 
-export async function storyTurn(c: CampaignDef, messages: Msg[], script: string[]): Promise<TurnOutput> {
+export async function storyTurn(c: CampaignDef, messages: Msg[], script: string[], judge?: string): Promise<TurnOutput> {
   const model = new ScriptedModel(script, NEUTRAL.story);
-  const turn = await storyGuideReply(
-    { headline: c.headline, description: c.description, story_prompt: c.story_prompt ?? null, usage_statement: c.usage_statement ?? null, language: c.language },
+  // The sufficiency judge, mocked per case (its raw text, so a failed call can be tested); by default it says "enough" once the teller has written 70 words.
+  const judgeText = judge ?? JSON.stringify({ enough: tellerWordCount(messages) >= 70, next: null });
+  const turn = await storyGuideTurn({
+    campaign: { headline: c.headline, description: c.description, story_prompt: c.story_prompt ?? null, usage_statement: c.usage_statement ?? null, language: c.language },
+    topic: c.topic ?? null,
     messages,
-    async (_system, _msgs, _max, feature) => (feature === 'story-ask-check' ? model.check(feature, 'NO') : model.wording(feature ?? 'story-interview')),
-  );
-  const kind: TurnKind = CLOSING_RE.test(turn.reply) ? 'handoff' : NEED_MORE_RE.test(turn.reply) ? 'say' : /[?？]/.test(turn.reply) ? 'question' : 'statement';
-  return { reply: turn.reply, kind, calls: model.calls };
+    complete: async (_blocks, _msgs, _max, feature) => model.wording(feature),
+    judge: async () => model.check('story-guide-judge', judgeText),
+  });
+  const kind: TurnKind =
+    turn.kind === 'close' ? 'handoff'
+    : turn.kind === 'say' ? 'say'
+    : turn.kind === 'crisis' ? 'crisis'
+    : turn.kind === 'redirect' ? 'redirect'
+    : 'question';
+  const lastKind = turn.kind === 'ask' ? 'ask' : turn.kind === 'question' ? 'detail' : undefined;
+  void lastKind;
+  return { reply: turn.reply, kind, calls: model.calls, source: turn.source === 'model' ? 'model' : turn.source === 'retry' ? 'retry' : 'code' };
 }
 
 // --------------------------------------------------------------- campaign
@@ -204,12 +213,9 @@ export function followUpQuestions(script: string[]): TurnOutput {
 
 // ------------------------------------------------ button state (can_draft)
 
-import { tellerWordCount, storyMinWords } from '@/lib/copy/storyteller';
 
-/** MIRROR of src/components/campaign/StorytellerFlow.tsx:554-557. Needs extraction. */
-export function storyCanDraft(messages: Msg[]): boolean {
-  return tellerWordCount(messages) >= storyMinWords(messages);
-}
+/** The Draft button for the story guide is the product's own exported rule, called as the component calls it. */
+export const storyCanDraft = (messages: Msg[]): boolean => productStoryCanDraft(messages);
 
 /** The Draft button for the campaign guide is the product's own exported rule, called as the component calls it. */
 export const campaignCanDraft = (messages: Msg[], c: CampaignDef, stance: 'support' | 'oppose' | 'undecided' | null): boolean =>
