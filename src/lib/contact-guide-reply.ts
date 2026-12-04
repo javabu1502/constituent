@@ -6,7 +6,7 @@
  */
 import { isNearRepeat } from './guide-engine/validate';
 import { questionIntent, SAY_LINES, type QuestionIntent } from './guide-questions';
-import { cleanQuestionText, fixedAskQuestion, questionFault, repairQuestion, type Lang, type QuestionFault } from './contact-guide-guards';
+import { cleanQuestionText, fixedAskQuestion, questionFault, NOT_A_REWORD, repairQuestion, rewordWorse, type Lang, type QuestionFault } from './contact-guide-guards';
 
 /** The greeting already told them they can skip anything, so no question repeats it. */
 export function stripSkipSuffix(text: string): string {
@@ -64,7 +64,7 @@ export async function guardedContactQuestion(opts: {
   trace?: GuardTrace[];
 }): Promise<string | null | { answered: string }> {
   const { earlier, call, facts = [], isAnswered, expect = null, ownTurns = [], lang = 'en', questionBack, ackSentence, trace, styleFallsBack } = opts;
-  const qctx = { earlier: earlier.map(stripSkipSuffix), expect, ownTurns, lang, facts, questionBack, ackSentence } as const;
+  const qctx = { earlier: earlier.map(stripSkipSuffix), expect, ownTurns, lang, facts, questionBack, ackSentence, onNote: (n: string) => trace?.push({ stage: 'first', text: n, fault: null }) } as const;
   type Checked = { text: string; fault: QuestionFault | null; fix: string | null };
   const check = (raw: string, stage: 'first' | 'retry'): Checked => {
     const cleaned = cleanQuestionText(raw);
@@ -87,7 +87,19 @@ export async function guardedContactQuestion(opts: {
   const settle = async (r: Checked) => (isAnswered && (await isAnswered(r.text)) ? { answered: r.text } : r.text);
   const first = check(await call(), 'first');
   if (!first.fault) return settle(first);
-  const second = check(await call(first.fix ?? undefined), 'retry');
+  // A style retry asks for the same question reworded; a hard fault asks for a different question.
+  const retryNote = first.fault.severity === 'style' && first.text.includes('?') && !NOT_A_REWORD.has(first.fault.code)
+    ? `Your last reply was: "${first.text}". It had this fault: ${first.fix} Write the same question again, reworded to fix that: same subject, no longer than before.`
+    : first.fix ?? undefined;
+  const second = check(await call(retryNote), 'retry');
+  // A reworded style retry that got worse (a grammar slip, much longer, another subject) is not used: the first wording goes out.
+  if (first.fault.severity === 'style' && !NOT_A_REWORD.has(first.fault.code)) {
+    const worse = !second.fault || second.fault.severity === 'style' ? rewordWorse(first.text, second.text) : 'hard fault';
+    if (worse) {
+      trace?.push({ stage: 'retry', text: `retry not used (${worse}): "${second.text}"`, fault: null });
+      return styleFallsBack ? null : settle(first);
+    }
+  }
   if (!second.fault) return settle(second);
   // A style fault never causes a hand-off: send the better wording. Only two hard faults give up.
   if (styleFallsBack) return null;

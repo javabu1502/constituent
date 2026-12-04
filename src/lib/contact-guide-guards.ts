@@ -80,7 +80,11 @@ const WORDS = (s: string) => s.trim().split(/\s+/).filter(Boolean);
 
 // ------------------------------------------------------------------ question checks
 
+const ACTION_ASSERTED = /\b(paid|paying|fired|laid off|applied|applying|you pay|skipped|skipping|quit|filed|bought|sold|borrowed|moved|missed|canceled|cancelled|evicted|called|asked|signed)\b/gi;
+
 export interface QuestionCtx {
+  /** Receives log-only notes (claims the question makes that they did not state). */
+  onNote?: (note: string) => void;
   /** The guide's earlier questions (the greeting excluded). */
   earlier: string[];
   /** The kind of question code says is due. */
@@ -189,7 +193,15 @@ export function questionFault(text: string, ctx: QuestionCtx): QuestionFault | n
   // The ask and topic questions are the fixed shapes ("what do you want your officials to do about ..."): only questions about their situation are checked for claims.
   const kindNow = questionIntent(t);
   const premise = ctx.ownTurns.length && kindNow !== 'ask' && kindNow !== 'topic' ? presupposes(sentences(t).slice(-1)[0] ?? t, theirAll, '', '', ctx.lang) : null;
-  if (premise) return fault('presupposes', premise.quoted.join('; '), `Your last reply stated something they did not say ("${premise.quoted.join('"; "')}"). Use only their own words and plain question words.`);
+  // Log only: the claims check was noisy ("delay", "stuck"), and its retries made lines worse.
+  if (premise) ctx.onNote?.(`claims (log only): ${premise.quoted.join('; ')}`);
+  // The one exception kept as a style retry: the question asserts an event or action they never stated.
+  const action = (t.match(ACTION_ASSERTED) ?? []).map((a) => a.toLowerCase()).find((a) => {
+    const w = a.split(' ').pop() as string;
+    const stem = /^pa/.test(w) ? 'pa(y|id)' : w.replace(/(ing|ed|d)$/, '');
+    return !new RegExp(`\\b${stem}`, 'i').test(theirAll);
+  });
+  if (action) return fault('asserts_action', action, `Your last reply says they did something they never said ("${action}"). Ask only about what they told you.`);
 
   // No sympathy or praise opener.
   if (SYMPATHY_PRAISE.test(parts[0] ?? '')) return fault('sympathy', parts[0].slice(0, 60), 'Your last reply opened with sympathy or praise. Begin with the question itself.');
@@ -246,6 +258,25 @@ export function cleanQuestionText(raw: string): { text: string; fix: string | nu
  * sentences around the question, a sympathy opener, a missing question mark, and an either-or whose
  * first half stands alone. A line with a hard fault is not repaired.
  */
+/** Agreement faults of the kind "What has the nine calls cost you" (a singular verb with a counted plural). */
+export function hasAgreementFault(q: string): boolean {
+  return /\b(has|is|was|does)\s+(?:the\s+)?(?:two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\d+)\s+\w+s\b/i.test(q) || /\b(have|are|were|do)\s+(?:a|an|this|that)\s+\w+/i.test(q);
+}
+
+/** Style faults where the retry is a plain reword. Others (a second question asked instead, a paragraph, a "which first") keep the older retry. */
+export const NOT_A_REWORD = new Set(['which_first', 'one_question', 'paragraphs', 'sentences', 'last_sentence', 'too_long', 'voice', 'filler']);
+
+/** Whether a reworded question changed the subject or grew by more than half. */
+export function rewordWorse(first: string, second: string): string | null {
+  if (hasAgreementFault(second) && !hasAgreementFault(first)) return 'agreement fault';
+  if (WORDS(second).length > WORDS(first).length * 1.5) return 'more than half longer';
+  const generic = new Set(['long', 'time', 'month', 'year', 'week', 'day', 'cost', 'pay', 'price', 'much', 'many', 'often', 'been', 'far', 'chang', 'wait', 'specif', 'detail', 'exampl', 'question', 'tell', 'mean', 'meant', 'give', 'giv', 'specific', 'share', 'shar', 'offer', 'one', 'such']);
+  const f = contentStems(first).filter((w) => !generic.has(w));
+  const g = new Set(contentStems(second));
+  if (f.length && f.filter((w) => g.has(w)).length / f.length < 0.34) return 'changed the subject';
+  return null;
+}
+
 export function repairQuestion(text: string, ctx: QuestionCtx): string {
   let t = text.trim();
   if (/\n/.test(t)) {

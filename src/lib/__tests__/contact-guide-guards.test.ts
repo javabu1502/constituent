@@ -7,7 +7,9 @@ import {
   issueFault,
   latestLanguage,
   namedPeople,
+  hasAgreementFault,
   questionFault,
+  rewordWorse,
   repairAsk,
   repairQuestion,
   repairHandoff,
@@ -16,7 +18,8 @@ import {
 } from '../contact-guide-guards';
 import type { InterviewResult } from '../interview-handoff';
 import { hasConcreteRequest, isConcreteRequest } from '../guide-questions';
-import { affectsFrom } from '../contact-guide-needs';
+import { affectsFrom, assessContactNeeds, CONTACT_SYSTEM } from '../contact-guide-needs';
+import { guardedContactQuestion } from '../contact-guide-reply';
 
 const ctx = (o: Partial<QuestionCtx> = {}): QuestionCtx => ({ earlier: [], expect: null, ownTurns: [], lang: 'en', ...o });
 const G = { role: 'assistant', content: 'greeting' };
@@ -314,5 +317,61 @@ describe('round 2 payload and question fixes', () => {
   it('does not check the fixed ask question for claims, in either language', () => {
     expect(code('¿Qué quiere que hagan sus funcionarios al respecto?', { lang: 'es', ownTurns: ['No tenemos agua caliente en el apartamento desde hace tres semanas'] })).toBeNull();
     expect(code('What do you want your officials to do about the library hours?', { ownTurns: ['The county is cutting library hours'] })).toBeNull();
+  });
+});
+
+describe('round 3: claims check is log-only, rewording keeps the first wording when worse', () => {
+  const t04 = ['I mailed my passport renewal on August 4 and paid the extra $60 for expedited. I have called the passport agency 9 times.', "I need my senator's office to get the State Department to finish it."];
+  it('does not fault "the delay" or "stuck" and logs the claim', () => {
+    const notes: string[] = [];
+    expect(questionFault('What has the delay cost you so far?', { ...ctx({ ownTurns: t04 }), onNote: (n) => notes.push(n) })).toBeNull();
+    expect(code('What has the stuck renewal cost you so far?', { ownTurns: t04 })).toBeNull();
+  });
+  it('faults an event or action they never stated, but not one they did', () => {
+    expect(code('What did you pay to fix the road?', { ownTurns: ['the road is gravel'] })).toBe('asserts_action');
+    expect(code('Were you fired because of the closing?', { ownTurns: ['the plant is closing'] })).toBe('asserts_action');
+    expect(code('What have you skipped to cover the rent?', { ownTurns: ['rent is high'] })).toBe('asserts_action');
+    expect(code('What has the extra $60 you paid cost you?', { ownTurns: t04 })).toBeNull();
+  });
+  it('catches an agreement fault, a longer reword and a changed subject', () => {
+    expect(hasAgreementFault('What has the nine calls cost you so far?')).toBe(true);
+    expect(hasAgreementFault('What have the nine calls cost you so far?')).toBe(false);
+    expect(rewordWorse('What has the wait cost you?', 'What has the nine calls cost you so far?')).toBe('agreement fault');
+    expect(rewordWorse('What has the wait cost you?', 'What has the long wait for your passport renewal cost you and your family so far this year?')).toBe('more than half longer');
+    expect(rewordWorse('What has the bus stop move cost your family?', 'What do you want your officials to do?')).toBe('changed the subject');
+    expect(rewordWorse('What has the wait cost you?', 'What has waiting cost you?')).toBeNull();
+  });
+  it('04 exchange: the retry quotes the first question, and a worse reword is not used', async () => {
+    const seen: (string | undefined)[] = [];
+    const replies = ['What has the delay meant for you?', 'What has the nine calls cost you so far?'];
+    let i = 0;
+    const out = await guardedContactQuestion({ earlier: ['What do you want your officials to do about this?'], ownTurns: t04, call: async (x) => { seen.push(x); return replies[i++]; } });
+    expect(seen[1]).toMatch(/Your last reply was: "What has the delay meant for you\?"/);
+    expect(seen[1]).toMatch(/same question again, reworded/);
+    expect(out).toBe('What has the delay meant for you?');
+  });
+  it('uses the reword when it is no worse', async () => {
+    const replies = ['What has the delay meant for you?', 'What has the delay cost you?'];
+    let i = 0;
+    expect(await guardedContactQuestion({ earlier: [], ownTurns: t04, call: async () => replies[i++] })).toBe('What has the delay cost you?');
+  });
+});
+
+describe('round 3: the stake judgement contract', () => {
+  it('defines a stake as what it cost, changed or prevented, not a description or an opinion', () => {
+    expect(CONTACT_SYSTEM).toMatch(/COST, CHANGED or PREVENTED/);
+    expect(CONTACT_SYSTEM).toMatch(/only DESCRIBES the problem/);
+    expect(CONTACT_SYSTEM).toMatch(/states an opinion is NOT a stake/);
+    expect(CONTACT_SYSTEM).toMatch(/quote/i);
+  });
+  it('a quote that only describes the problem is the check\'s mistake only if it is not theirs; a described-problem answer of "no" asks the stake question', async () => {
+    const lines = ['The dialysis clinic in Fallon is closing in March and my husband goes three times a week. I want the state to keep it open.'];
+    let seenUser = '';
+    const judge = async (_s: string, user: string) => { seenUser = user; return JSON.stringify({ issue: true, ask: true, personal: true, affects: { yes: false, quote: '' }, happened: 'no', specific: true, issues: [], same_officials: true, stated: [] }); };
+    const n = await assessContactNeeds(lines, judge);
+    expect(seenUser).toContain('dialysis clinic');
+    expect(n?.stake).toBe(false);
+    const claimed = async () => JSON.stringify({ issue: true, ask: true, personal: true, affects: { yes: true, quote: 'my husband cannot drive to Reno' }, happened: 'no', specific: true, issues: [] });
+    expect((await assessContactNeeds(lines, claimed))?.stake).toBe(false);
   });
 });

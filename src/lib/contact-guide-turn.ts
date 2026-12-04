@@ -145,7 +145,7 @@ export async function contactGuideTurn(messages: ReadonlyArray<Msg>, deps: Conta
     if (fault) {
       trace.push(`issue "${block.issue}" rejected: ${fault}`);
       const again = await deps.complete(
-        appendToSystem(plan.system, `\n\n## CORRECTION\nYour "issue" was "${block.issue}", and ${fault}. Write the whole block again. Make "issue" a short noun phrase of at most 8 words, using only words the person wrote, never a sentence and never a person's name.`),
+        appendToSystem(plan.system, `\n\n## CORRECTION\nYour "issue" was "${block.issue}", and ${fault}. Write the whole block again. Make "issue" a noun phrase of at most 8 words that names the thing, using only words the person wrote, for example "library hours at the downtown branch" or "the weekend paratransit rides". Never a sentence, never a clause with a verb, never a list, never a person's name.`),
         typed,
         600,
         plan.prefill,
