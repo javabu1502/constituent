@@ -175,5 +175,8 @@ export function correctionText(vs: CampaignViolation[], firstWording: string | n
 }
 
 /** The last, simpler instruction when two wordings failed a hard guard. */
+export const SIMPLE_VIEW_INSTRUCTION =
+  '## CORRECTION\nTwo earlier replies were rejected. Write one short, open question that asks where they stand on the question the campaign asks, in a form such as "Where do you stand on ...?" or "What is your view of ...?", about the proposal in plain words. Not a yes or no question, no "or", and no question about anything else.';
+
 export const SIMPLE_INSTRUCTION =
   '## CORRECTION\nTwo earlier replies were rejected. Write one easy, open question that begins with "what", "how", "who" or "how many", built on the last thing they said, about what happened, who was involved, how often, or where things stand now. One short sentence, no "or", nothing that can be answered yes or no, nothing that takes for granted something they did not say.';

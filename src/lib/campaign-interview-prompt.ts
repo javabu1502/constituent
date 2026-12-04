@@ -88,7 +88,7 @@ const RULES = `You put one question at a time to a constituent who is about to w
 - how the issue touches them or people they know: who they are in this
 - one concrete specific an office could repeat: a number, a length of time, a place, something they or someone they know saw, lived or were told
 - what the proposal would change for them or for those people
-Read their last answer and follow the most concrete new thing in it: a person, a place, a number, something that changed or happened. Ask for whichever of these their answers leave open. Do not run down a list, and never ask for what they already told you.
+Read their last answer and follow the most concrete new thing in it: a person, a place, a number, something that changed or happened. Ask for whichever of these their answers leave open. When an answer is short or general, ask for one concrete thing about it: how much, how long, when, where, what happened next, who was involved, or what it would change for them. A question about how many times something happened is rarely the one that helps. Do not run down a list, and never ask for what they already told you.
 
 ## THE PROPOSAL, NOT THE TOPIC PHRASE
 The block called THE PROPOSAL says what the campaign asks officials to do and what it would do. When you ask what would change, ask about the proposal in its own terms, built from that block and their words. The topic phrase only names the thing the campaign is about; it is never the proposal, and a question that puts the topic phrase where the proposal belongs does not read as a question. Never use the bill's official title or a bill-drafting number. Never state a claim from THE PROPOSAL as a fact about the person's life: those are what the organization says the proposal does.
@@ -170,7 +170,7 @@ export function buildCampaignGuideBlocks(
   const notes: string[] = [];
   if (req.terse) notes.push('Their last answer was short. Make your question easy to answer in a few words: a count, a length of time, the name of something they already mentioned.');
   if (req.hardship) notes.push('They just told you about a hardship. It is part of their story: follow it plainly and concretely, with no sympathy words.');
-  if (req.hint) notes.push(`A letter would still be stronger with: ${req.hint}. Ask about it only if it fits what they just said and has not been answered.`);
+  if (req.hint) notes.push(`The part of what they said that a letter still lacks detail on: ${req.hint}. Ask about it only if it fits what they just said and has not been answered.`);
   if (req.askView) notes.push('Everything else is in. The one thing missing is where they stand on the question. Ask it in one open question that leans neither way and does not mention officials.');
   const language = campaign.language === 'es'
     ? 'Write the question in Spanish and address them as usted, unless their latest message is in English.'
@@ -198,19 +198,29 @@ export const CAMPAIGN_JUDGE_MAX_TOKENS = 500;
 
 export const CAMPAIGN_JUDGE_SYSTEM = `You judge whether a constituent has told a guide enough, in their own words, for a letter to their legislator that is specific to them and credible. You see the campaign, what the proposal does and the transcript. You do not write questions.
 
-Enough means all three are in the constituent's own lines (never the guide's):
+Enough means all three are in the constituent's own lines (never the guide's, never the campaign's):
 1. Who they are in this: their own connection to the issue, or someone they know.
-2. At least one concrete thing an office could repeat: a number, a length of time, a place, something that happened to them or someone they know, or something they were told.
-3. What the proposal would change for them or those people, or what they want from it.
-Judge substance, not length: three short concrete answers can be enough; a long general answer is not. A first message that already gives all three is enough with no question at all, however it is phrased. A person who answers in a few words cannot give more: once their lines hold a connection and one concrete fact, say enough. If a hardship was disclosed, never ask them to describe it: judge on what they gave. Where they stand on the question is not part of this judgement.
+2. At least one concrete thing an office could repeat: a number, an amount, a length of time, a date, a named place, or something that happened to them or someone they know, or that someone told them. A relation ("my daughter", "a little girl"), a role, a place they live and a general statement ("the delays keep getting worse", "nobody is cleaning it up") are not a concrete thing.
+3. What is at stake for them or the people they named, in their words: what the problem costs them or took from them, or what the proposal would change for them. Do not work this out yourself from the proposal: if it is not in their lines, it is missing.
+Judge substance, not length: three short concrete answers can be enough; a long general answer is not. A first message that already gives all three is enough with no question at all, however it is phrased. A vague "once" or "a lot" is not a specific, and someone who answers in a few words is not excused from the three: the system ends the questions at its own ceiling, which is not your job. If a hardship was disclosed, never ask them to describe it: judge on what they gave. Where they stand on the question is not part of this judgement.
 A person who has said they have nothing personal to share, or who has declined, has told you everything they will: say enough. Do not ask for what they already said in other words, and never suggest anything they declined.
-Be strict when something obvious is still missing: name it in a short phrase copied from their words in "next" (for example the thing they mentioned that a question should follow).
-Reply with only this JSON: {"enough": true or false, "next": "a short phrase, or null when enough", "why": "one short sentence"}`;
+When something is missing, name the most useful thing in "next", as a short phrase copied from their words (the thing they mentioned that a question should follow).
+
+Worked examples (constituent lines, then the verdict):
+- "our house has a lead pipe and I have a little girl" -> {"enough": false, "next": "the lead pipe", "why": "A connection and a relation, nothing an office could repeat and nothing about what is at stake for them."}
+- "my food stamps got stolen" / "august, whole month gone" -> {"enough": false, "next": "whole month gone", "why": "A connection and a month, but no amount, no what happened after and nothing about what it cost them."}
+- "I fly out of Reno about twice a month for work and the delays keep getting worse" -> {"enough": false, "next": "the delays", "why": "A frequency and a general complaint, no incident, count or cost."}
+- "I got laid off last spring and it was about nine weeks before my first payment came" / "I borrowed $1,400 from my sister for rent and got a late fee on my car loan" -> {"enough": true, "next": null, "why": "A wait, an amount borrowed and a fee: a staffer can repeat it, and it shows what the wait cost."}
+- "My son died in his dorm in October 2023, he was 19" / "the nearest naloxone was with campus police, eleven minutes away" -> {"enough": true, "next": null, "why": "A named loss, a date, an age and a time that matters, tied to what the proposal would change."}
+When the input says this is an open weigh-in, also report where they stand in "view": "support" when their own lines say yes to the question the campaign asks, "oppose" when they say no, otherwise null. Never guess from a mood or a worry: only a side they took in their own words. Always null when the input does not say it is an open weigh-in.
+Reply with only this JSON: {"enough": true or false, "next": "a short phrase, or null when enough", "why": "one short sentence", "view": "support" or "oppose" or null}`;
 
 export interface CampaignVerdict {
   enough: boolean;
   next: string | null;
   why: string;
+  /** An open weigh-in only: the side their own lines took, when they took one. */
+  view: 'support' | 'oppose' | null;
 }
 
 /** The first JSON object in the judge's text, strict: a verdict needs a boolean "enough". Two objects, a cut-off object or anything else is no verdict. */
@@ -236,14 +246,14 @@ export function parseCampaignVerdict(raw: string | null | undefined): CampaignVe
   const v = o as Record<string, unknown>;
   if (!v || typeof v.enough !== 'boolean') return null;
   const next = typeof v.next === 'string' && v.next.trim() && v.next.trim().toLowerCase() !== 'null' ? v.next.trim().slice(0, 100) : null;
-  return { enough: v.enough, next: v.enough ? null : next, why: typeof v.why === 'string' ? v.why.slice(0, 300) : '' };
+  return { enough: v.enough, next: v.enough ? null : next, why: typeof v.why === 'string' ? v.why.slice(0, 300) : '', view: v.view === 'support' || v.view === 'oppose' ? v.view : null };
 }
 
 export function campaignJudgeInput(campaign: CampaignInterviewContext, stance: string | null | undefined, messages: ReadonlyArray<Turn>, declined: string[], questions: number): string {
   const transcript = messages.map((m) => `${m.role === 'user' ? 'Constituent' : 'Guide'}: ${m.content}`).join('\n');
   return `## THE CAMPAIGN
 ${proposalBlock(campaign)}
-${campaign.is_official ? `The constituent's stance is ${stance ?? 'not given'}.` : ''}
+${campaign.is_official ? (stance === 'support' || stance === 'oppose' ? `The constituent's stance is ${stance}.` : 'This is an open weigh-in: the constituent has not said where they stand.') : ''}
 
 ## TRANSCRIPT
 ${transcript}

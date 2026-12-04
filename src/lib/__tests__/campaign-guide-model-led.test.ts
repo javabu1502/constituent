@@ -311,6 +311,32 @@ describe('special cases', () => {
   });
 });
 
+describe('open weigh-ins and the Spanish question mark', () => {
+  const open = camp({ is_official: true, direction: null, bill_ref: null, headline: 'Should Congress ban stock trading by members?' });
+  const msgs = m('Members of Congress should not be trading stocks. It is a conflict of interest.', 'What made you see it that way?', 'Nothing personal, it is just wrong for lawmakers to profit from what they learn in office');
+  it('the judge reads the side off their own lines: no view question when it says so', async () => {
+    const r = await run(open, msgs, { stance: 'undecided', judge: JSON.stringify({ enough: true, next: null, why: 'x', view: 'oppose' }) });
+    expect(r).toMatchObject({ kind: 'handoff', closeReason: 'judge' });
+    expect(parseCampaignVerdict('{"enough": true, "next": null, "why": "x", "view": "support"}')?.view).toBe('support');
+    expect(parseCampaignVerdict('{"enough": true, "next": null, "why": "x", "view": "maybe"}')?.view).toBeNull();
+  });
+  it('an open-form view question in other words is accepted, and a yes/no one is only a style fault', async () => {
+    const ask = await run(open, msgs, { stance: 'undecided', judge: enough, script: [q('What is your view of a ban on stock trading by members?')] });
+    expect(ask).toMatchObject({ kind: 'question', source: 'model' });
+    const yn = await run(open, msgs, { stance: 'undecided', judge: enough, script: [q('Would you support a ban on stock trading by members?'), q('Where do you stand on a ban on stock trading by members?')] });
+    expect(yn.reply).toBe('Where do you stand on a ban on stock trading by members?');
+  });
+  it('the view is never the first question: a thin opening is asked about first', async () => {
+    const r = await run(open, m('My daughter and her kids pay twenty-one hundred a month in rent'), { stance: 'undecided', judge: enough, script: [q('What does your daughter do for work?')] });
+    expect(r.kind).toBe('question');
+    expect(r.prompts[0]).not.toMatch(/The one thing missing is where they stand/);
+  });
+  it('a Spanish question left without its opening mark gets one', async () => {
+    const r = await run(camp({ language: 'es' }), m('Un notario me cobró mucho dinero y nunca presentó los papeles de mi esposo'), { script: [q('Cuánto dinero le cobró ese notario?')] });
+    expect(r.reply).toBe('¿Cuánto dinero le cobró ese notario?');
+  });
+});
+
 describe('the prompt', () => {
   it('describes what makes a letter stronger without literal example questions and with the guard definitions', () => {
     const t = systemText(buildCampaignGuideBlocks(camp(), null, { asked: [], declined: [], facts: [], left: 3, terse: false, hardship: false, hint: null, askView: false, lang: 'en' }));

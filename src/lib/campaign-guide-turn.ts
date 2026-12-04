@@ -20,9 +20,9 @@
  * Model calls per turn: the judge (1) and the wording (1, plus at most two retries).
  */
 import { extractJSON } from './claude';
-import { campaignCeiling, campaignGuideCtx, campaignGuideDef, campaignStop, CAMPAIGN_VIEW_QUESTION, isContraryToCampaign, type GuideSurface, type StopReason } from './campaign-guide-state';
+import { campaignCeiling, campaignGuideCtx, campaignGuideDef, campaignStop, VIEW_QUESTION_BROAD, isContraryToCampaign, type GuideSurface, type StopReason } from './campaign-guide-state';
 import {
-  checkCampaignReply, correctionText, declinedOf, hardOf, SIMPLE_INSTRUCTION, styleOf,
+  checkCampaignReply, correctionText, declinedOf, hardOf, SIMPLE_INSTRUCTION, SIMPLE_VIEW_INSTRUCTION, styleOf,
   type CampaignGuardId, type CampaignViolation,
 } from './campaign-guide-guards';
 import {
@@ -118,6 +118,13 @@ function parseWording(raw: string): { question: string; assumes: string | null }
   return { question, assumes: a && !/^(null|none|nothing|n\/a|no)$/i.test(a) ? a : null };
 }
 
+/** A Spanish question opens with ¿ (the model sometimes leaves it off). */
+function spanishMarks(text: string, lang: 'en' | 'es'): string {
+  if (lang !== 'es' || sentences(text).length !== 1) return text;
+  const t = text.trim();
+  return /\?\s*$/.test(t) && !t.startsWith('¿') ? `¿${t}` : t;
+}
+
 /** The question alone: a statement before it or a sentence after it is dropped. */
 function questionOnly(text: string): string {
   const parts = sentences(text);
@@ -179,8 +186,9 @@ export async function campaignGuideTurn(opts: {
 
   // Where they stand, on an open weigh-in: said in their words, asked, or declined. The letter states no position without it, so the view is asked before the close when there is room.
   const open = campaignLeavesPositionOpen(campaign, stance);
-  const viewAsked = earlierGuideQuestions(messages).some((q) => CAMPAIGN_VIEW_QUESTION.test(q));
-  const viewKnown = state.users.some((u) => u.kind === 'answer' && stanceIn(u.text) !== null) || viewAsked;
+  const viewAsked = earlierGuideQuestions(messages).some((q) => VIEW_QUESTION_BROAD.test(q));
+  // The judge reads a side off their own lines on an open weigh-in ("members of Congress should not be trading stocks"), as well as the markers.
+  const viewKnown = state.users.some((u) => u.kind === 'answer' && stanceIn(u.text) !== null) || viewAsked || !!judged?.view;
   const askView = open && !viewKnown;
 
   // A first message that is complete in itself closes with no question; anything thinner is asked about, whatever the judge says.
@@ -204,7 +212,8 @@ export async function campaignGuideTurn(opts: {
   const asked = earlierGuideQuestions(messages);
   const left = Math.max(1, ceiling - questions);
   const lastSlot = questions + 1 >= ceiling;
-  const mustAskView = askView && (judged?.enough === true || lastSlot);
+  // The view is asked after at least one question built on their answer, never as the first question.
+  const mustAskView = askView && questions > 0 && (judged?.enough === true || lastSlot);
   const blocks = buildCampaignGuideBlocks({ ...campaign, topic, opening_question: openingQuestion(campaign) }, stance, {
     asked,
     declined: declinedOf([{ role: 'assistant', content: '' }, ...messages]),
@@ -222,7 +231,7 @@ export async function campaignGuideTurn(opts: {
   interface Cand { text: string; v: CampaignViolation[] }
   const evaluate = (raw: string): Cand => {
     const w = parseWording(raw);
-    let text = addQuestionMark(cleanReply(w.question));
+    let text = spanishMarks(addQuestionMark(cleanReply(w.question)), lang);
     let v = checkCampaignReply(text, gctx);
     // Repairs instead of rejections: a stripped opener, the first of two questions.
     // (the story guide's opener repair cuts at the first comma, so it is only used on a one-sentence reply: "That sounds hard, what happened next?")
@@ -235,7 +244,7 @@ export async function campaignGuideTurn(opts: {
       }
     }
     if (w.assumes) v = [...v, { guard: 'k', tier: 'hard', quote: w.assumes.slice(0, 140), why: `the question takes for granted something of theirs they did not say: "${w.assumes.slice(0, 100)}". Ask the open form instead (what happened, how often, how many)` }];
-    if (mustAskView && !CAMPAIGN_VIEW_QUESTION.test(text)) v = [...v, { guard: 'a', tier: 'hard', quote: text.slice(0, 100), why: 'this question has to ask where they stand on the question, in one open question' }];
+    if (mustAskView && !VIEW_QUESTION_BROAD.test(text)) v = [...v, { guard: 'a', tier: 'hard', quote: text.slice(0, 100), why: 'this question has to ask where they stand on the question, in one open question' }];
     return { text, v };
   };
   const hard = (c: Cand) => hardOf(c.v).length > 0;
@@ -270,7 +279,7 @@ export async function campaignGuideTurn(opts: {
       source = 'model';
     } else {
       // Both failed a hard rule (or the call failed): one more call, simpler. Never sent while it fails.
-      const c3 = await call(SIMPLE_INSTRUCTION, 'campaign-interview-simple');
+      const c3 = await call(mustAskView ? SIMPLE_VIEW_INSTRUCTION : SIMPLE_INSTRUCTION, 'campaign-interview-simple');
       if (c3?.v.length) log(c3, 3);
       if (c3 && !hard(c3)) {
         sent = c3;

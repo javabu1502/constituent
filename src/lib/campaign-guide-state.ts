@@ -68,6 +68,9 @@ const positionOpen = (ctx: GuideCtx) => !!ctx.flags.positionOpen;
 /** A guide line that asks for the person's view. Also how a bare "yes" or "no" is read as their stance. */
 export const CAMPAIGN_VIEW_QUESTION = /\b(your (view|position|opinion|stance)|where do you stand|which way|do you lean|su (opini[oó]n|postura|posici[oó]n)|qu[eé] opini[oó]n|qu[eé] opina)\b/i;
 
+/** A guide line, in any wording, that asks where they stand: "your view", "where do you stand", "what is your view", "would you support", "for or against". */
+export const VIEW_QUESTION_BROAD = /\b(where do you stand|your (view|position|opinion|stance|take)|how do you (see|lean)|which way|do you lean|(would|do|will) you (support|oppose|vote)|support or oppose|for or against|su (opini[oó]n|postura|posici[oó]n)|qu[eé] opin(a|i[oó]n)|qu[eé] piensa|c[oó]mo ve|a favor o en contra)\b/i;
+
 const pieces: PieceDef[] = [
   {
     id: 'connection',
