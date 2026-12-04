@@ -6,6 +6,8 @@ import { updateCampaignSchema, parseBody } from '@/lib/schemas';
 import { profileLimiter, getClientIp } from '@/lib/rate-limit';
 import { sendAdminNotification } from '@/lib/resend';
 import { checkRedirectTarget } from '@/lib/redirect-target';
+import { planDelete } from '@/lib/delete-impact-load';
+import { CLOSED_STATUS } from '@/lib/campaign-close';
 import { revalidateCampaignViews } from '@/lib/revalidate-campaign';
 import { buildCountsIndex, fetchInitiativeSources, initiativeLinks, personKey } from '@/lib/campaign-counts';
 
@@ -335,7 +337,8 @@ export async function PATCH(
 
 /**
  * DELETE /api/campaigns/[slug]
- * Delete campaign. Only the creator can delete.
+ * Delete a campaign and its actions (an action alone when it is one). Anyone
+ * acting for the organization may delete; letters are kept, detached.
  */
 export async function DELETE(
   request: NextRequest,
@@ -355,7 +358,7 @@ export async function DELETE(
   // Verify ownership
   const { data: campaign } = await admin
     .from('campaigns')
-    .select('id, creator_id, org_user_id')
+    .select('id, creator_id, org_user_id, parent_campaign_id')
     .eq('slug', slug)
     .single();
 
@@ -367,10 +370,44 @@ export async function DELETE(
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   }
 
+  // Stories, and the permission and use records under them, are never deleted.
+  let plan;
+  try {
+    plan = await planDelete(admin, { id: campaign.id, parent_campaign_id: campaign.parent_campaign_id });
+  } catch {
+    return NextResponse.json({ error: 'Could not check what this campaign holds. Nothing was deleted.' }, { status: 500 });
+  }
+  if (plan.ownStories > 0) {
+    return NextResponse.json(
+      {
+        error: `This story collection has ${plan.ownStories === 1 ? '1 story' : `${plan.ownStories} stories`}, so it cannot be deleted. Close it to stop collecting new ones. The ${plan.ownStories === 1 ? 'story and its permissions are' : 'stories and their permissions are'} kept.`,
+      },
+      { status: 409 },
+    );
+  }
+
+  // Step 1: story collections that hold stories are detached and closed first.
+  // Without a SQL function this cannot be one transaction, so the order is the
+  // safeguard: if anything fails after this step, the campaign and its other
+  // actions are still there (more data than intended, never less). Step 2 is a
+  // single statement, so it is atomic on its own.
+  if (plan.keepIds.length > 0) {
+    const { error: keepError } = await admin
+      .from('campaigns')
+      .update({ parent_campaign_id: null, status: CLOSED_STATUS })
+      .in('id', plan.keepIds);
+    if (keepError) {
+      return NextResponse.json({ error: 'Failed to delete campaign' }, { status: 500 });
+    }
+  }
+
+  // Step 2: one DELETE removes the campaign and its remaining actions. Letters
+  // are kept: `messages.campaign_id` is SET NULL. For an action the second
+  // condition matches nothing, so only that action goes.
   const { error } = await admin
     .from('campaigns')
     .delete()
-    .eq('id', campaign.id);
+    .or(`id.eq.${campaign.id},parent_campaign_id.eq.${campaign.id}`);
 
   if (error) {
     return NextResponse.json({ error: 'Failed to delete campaign' }, { status: 500 });
