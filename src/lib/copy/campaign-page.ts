@@ -47,6 +47,8 @@ const en = {
   kindLetter: 'Write to your officials',
   kindStory: 'Share your story',
   kindSignon: 'Sign the letter',
+  // A row whose bill is not the campaign's: the reference, and the title when it is short.
+  aboutBill: (ref: string, title: string | null) => (title ? `About ${ref}: ${title}` : `About ${ref}`),
 
   // Bill journey
   journeyTitle: (ref: string | null | undefined) => `Where ${ref ?? 'the bill'} stands`,
@@ -176,6 +178,7 @@ const es: CampaignPageCopy = {
   kindLetter: 'Escriba a sus funcionarios',
   kindStory: 'Comparta su historia',
   kindSignon: 'Firme la carta',
+  aboutBill: (ref, title) => (title ? `Sobre ${ref}: ${title}` : `Sobre ${ref}`),
   journeyTitle: (ref) => `En qué etapa está ${ref ?? 'el proyecto de ley'}`,
   journeyPassed: 'Aprobado',
   journeyHere: '← el proyecto está aquí',

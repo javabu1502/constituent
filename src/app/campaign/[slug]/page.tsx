@@ -23,6 +23,7 @@ import { US_STATES } from '@/lib/constants';
 import { countCampaignParticipants } from '@/lib/campaign-counts';
 import { isTopic } from '@/lib/campaign-actions';
 import { fetchOpenActions, listIntro } from '@/lib/topic-open-actions';
+import { actionBill, actionPosition } from '@/lib/action-bill';
 import { OpenActionsList } from '@/components/campaign/OpenActionsList';
 import { proofFigures, publicCampaignCounts } from '@/lib/public-counts';
 import type { Campaign } from '@/lib/types';
@@ -154,7 +155,7 @@ export default async function CampaignPage({ params }: PageProps) {
   // actions: as the page itself for a campaign made of actions, and under its
   // own participation card for any other. An action never lists actions.
   const listsActions = !campaign.is_official && !campaign.parent_campaign_id && !isCampaignClosed(campaign.status);
-  const openActions = listsActions ? await fetchOpenActions(admin, campaign.id, campaign.description) : [];
+  const openActions = listsActions ? await fetchOpenActions(admin, campaign.id, campaign.description, campaign) : [];
 
   // Two different numbers, both true. `action_count` is officials engaged:
   // one person writing to three of them moves it by three. This is people,
@@ -195,15 +196,19 @@ export default async function CampaignPage({ params }: PageProps) {
   // rep isn't on the targeted committee).
   let parentCampaign: { slug: string; headline: string } | null = null;
   let parentTopicInput: ParentTopicInput | null = null;
+  // An action about a bill of its own shows that bill's journey, not the campaign's.
+  let ownBillAction = false;
   if (campaign.parent_campaign_id) {
     const { data: parentRow } = await admin
       .from('campaigns')
-      .select('id, slug, headline, description, bill_title, issue_area, issue_subtopic, ask, language')
+      .select('id, slug, headline, description, bill_title, bill_ref, bill_level, bill_state, issue_area, issue_subtopic, ask, language, direction')
       .eq('id', campaign.parent_campaign_id)
       .eq('approval_status', 'approved')
       .single();
     parentCampaign = parentRow ? { slug: parentRow.slug, headline: parentRow.headline } : null;
     parentTopicInput = parentRow ?? null;
+    ownBillAction = !!parentRow && actionBill(campaign, parentRow).own;
+    if (parentRow) campaign.direction = actionPosition(campaign, parentRow).direction;
   }
 
   // What the campaign is about, in a few words, for the letter guide's first
@@ -658,8 +663,9 @@ export default async function CampaignPage({ params }: PageProps) {
       )}
 
       {/* Bill journey — parent campaigns show where the legislation stands */}
-      {!isStory && !isSignOn && !campaign.parent_campaign_id && (
+      {!isStory && !isSignOn && (!campaign.parent_campaign_id || ownBillAction) && (
         <BillJourney
+          holderId={ownBillAction ? campaign.parent_campaign_id ?? undefined : undefined}
           campaign={{
             id: campaign.id,
             bill_ref: campaign.bill_ref ?? null,
