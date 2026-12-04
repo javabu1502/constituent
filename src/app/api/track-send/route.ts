@@ -10,7 +10,7 @@ import { recordSendRefusal } from '@/lib/send-refusals';
 import { verifyTurnstile } from '@/lib/turnstile';
 import { captchaStrictFor } from '@/lib/campaign-captcha';
 import { enqueueCwcDeliveries } from '@/lib/cwc';
-import { decideFederalMatter, logFederalBlock, type FederalBasis, type FederalGateResult } from '@/lib/cwc/federal-gate';
+import { decideFederalMatterConfirmed, logFederalBlock, type FederalBasis, type FederalGateResult } from '@/lib/cwc/federal-gate';
 import { cwcQueueRow } from '@/lib/cwc/queue';
 import { buildCwcQueueItem, shouldEnqueueCwc, type CampaignBillContext } from '@/lib/cwc/enqueue-from-send';
 import { buildWebformQueueItem, enqueueWebformDelivery, webformQueueRow } from '@/lib/webform/queue';
@@ -464,7 +464,7 @@ export async function POST(request: NextRequest) {
           campRow = (c as typeof campRow) ?? null;
           preloadedCampaign = campRow;
         }
-        gate = decideFederalMatter({
+        gate = await decideFederalMatterConfirmed({
           campaign: campRow, hasCampaignId: !!body.campaign_id, clientBasis: body.federal_basis,
           issueText: `${body.issue_area} ${body.issue_subtopic}`, subject: body.cwc?.subject, message: body.message_body,
         });

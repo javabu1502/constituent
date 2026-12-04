@@ -1,3 +1,5 @@
+import { detectBillReferences } from '@/lib/bills';
+import { fetchFederalBillDetails } from '@/lib/bill-detection';
 import { assessFederalJurisdiction } from '@/lib/compliance/jurisdiction';
 import { getJurisdiction, jurisdictionSource, selectLevels } from '@/lib/issue-jurisdiction';
 
@@ -29,7 +31,7 @@ export interface FederalBasis {
 }
 
 export type FederalBlockCode =
-  | 'no_basis' | 'campaign_not_federal' | 'state_bill_campaign' | 'outside_federal' | 'error';
+  | 'bill_unconfirmed' | 'no_basis' | 'campaign_not_federal' | 'state_bill_campaign' | 'outside_federal' | 'error';
 
 export type FederalGateResult =
   | { ok: true; basis: FederalBasis }
@@ -89,4 +91,42 @@ export function decideFederalMatter(input: FederalGateInput): FederalGateResult 
 /** One structured line per block. No names, emails, addresses or letter text. */
 export function logFederalBlock(code: FederalBlockCode, ctx: { channel: 'cwc' | 'webform'; campaign: boolean; office?: string | null }): void {
   console.warn('[cwc/federal-gate] blocked', JSON.stringify({ event: 'federal_gate_block', code, channel: ctx.channel, campaign: ctx.campaign, office: ctx.office ?? null }));
+}
+
+/**
+ * A bill reference in the letter is confirmed federal by the bill lookup
+ * (cached, else one Congress.gov call), never by its pattern. "S. 2619" reads
+ * the same whether it is a Senate bill or a state senate bill, so a reference
+ * that cannot be found in Congress.gov fails closed.
+ *
+ * Residual risk the lookup cannot remove: a state bill whose number also
+ * exists in the current Congress ("S. 2619" in Massachusetts and in the
+ * Senate) is found, so it is "confirmed". Only the router's context can tell
+ * those apart.
+ */
+export async function confirmBillRefs(
+  message: string,
+  lookup: (type: string, number: string) => Promise<unknown | null> = fetchFederalBillDetails,
+): Promise<FederalGateResult | null> {
+  try {
+    const refs = detectBillReferences(message).filter((r) => r.level === 'federal').slice(0, 3);
+    for (const r of refs) {
+      if (!(await lookup(r.type, r.number))) {
+        return { ok: false, code: 'bill_unconfirmed', detail: `${r.type} ${r.number} was not found in Congress.gov` };
+      }
+    }
+    return null;
+  } catch (e) {
+    return { ok: false, code: 'error', detail: (e as Error).message.slice(0, 100) };
+  }
+}
+
+/** decideFederalMatter, then the bill confirmation for a /contact letter that cites a bill. */
+export async function decideFederalMatterConfirmed(
+  input: FederalGateInput,
+  lookup?: Parameters<typeof confirmBillRefs>[1],
+): Promise<FederalGateResult> {
+  const r = decideFederalMatter(input);
+  if (!r.ok || r.basis.source === 'campaign') return r;
+  return (await confirmBillRefs(input.message, lookup)) ?? r;
 }

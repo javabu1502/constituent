@@ -108,6 +108,8 @@ export const trackSendSchema = z.object({
   // address for constituent verification + the XML payload).
   // The /contact router's decision that the matter is federal. Optional: the
   // server also derives one, and a campaign's comes from its own row.
+  // A policy area a model chose at draft time. Validated against the 32 values on the server.
+  loc_topic: z.string().max(80).optional(),
   federal_basis: z.object({ source: z.literal('router'), evidence: z.string().min(1).max(100) }).optional(),
   cwc: z
     .object({
