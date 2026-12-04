@@ -497,7 +497,7 @@ export function checkReply(reply: string, ctx: GuardCtx): Violation[] {
   if (accuse) push('h', accuse[0], 'never repeat an accusation about a named person');
 
   // j. not answerable with yes or no
-  if (isYesNo(question, ctx.lang)) push('j', question, 'a yes or no question: ask an open question that begins with what, how, how many, how long or who');
+  if (isYesNo(question, ctx.lang)) push('j', question, 'a yes or no question: ask an open question that begins with what, how, how many or how long');
 
   // f. no leading confirmation, no either-or, nothing added
   const lead = text.match(LEADING);
@@ -595,11 +595,9 @@ export function dropSecondAlternative(text: string, lang: Lang): string {
 
 const KINDS: { label: string; asked: RegExp; stated?: RegExp; always?: boolean }[] = [
   { label: 'a number that makes the main thing concrete (how much, how long, how many people or households), if they have given no figure', asked: /\bhow (much|many)\b|\bcost you\b|\bcosts you\b/i, stated: /\b(\d[\d,.]*|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|hundred|thousand)\b/i, always: true },
-  { label: 'what has been done about it so far, or who they asked for help', asked: /\b(done about|asked for help|waiting|waited|tried)\b/i, always: true },
   { label: 'why it happened (the reason they were given)', asked: /\b(why|reason)\b/i, stated: /\b(because|reason|said it was)\b/i },
   { label: 'what it cost or what is owed', asked: /\b(how much|cost you|costs you|owe|owed|spend|spent|paying|pay for|bill|debt|loan|borrow\w*)\b|\$/i, stated: /\$\s?\d|\b\d[\d,]*\s?(dollars|bucks)\b|\b(owe|owed|borrowed)\b/i },
   { label: 'where they went or how they managed in the meantime', asked: /\b(stay|stayed|went|where did|manage|managed|meanwhile|cope|coped|slept|instead|get by|got by)\b/i },
-  { label: 'who helped', asked: /\b(help|helped|support|supported|who (else|watched|took|stepped))\b/i, stated: /\b(helped|my (sister|brother|church|neighbor|friend|mom|mother|dad|father)|church|neighbors?)\b/i },
   { label: 'where things stand now', asked: /\b(now|still|currently|today|right now|these days)\b/i },
 ];
 

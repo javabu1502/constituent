@@ -52,13 +52,18 @@ function skippedQuestions(messages: Msg[]): string[] {
 export interface DeclinedExchange { before: string; question: string; reply: string }
 
 /** Every declined guide question with the teller's message before it (what the question followed up on) and the decline. */
+/** The teller pulls back from something: the guide's decline forms plus the obvious ones in either language. Local to
+ *  the title note; the guide's own detector is not touched. */
+const PULLED_BACK_RE = /\b(?:(?:do not|don't|dont|do ?n't|would rather not|'d rather not|rather not|prefer not to|not ready to|can't|cannot|won't)\s+(?:want\s+to\s+)?(?:go\s+(?:in|into|over|back)|get\s+into|talk|speak|discuss|think|say|share|relive|revisit|return|dwell|go\s+through)|(?:can|could) we (?:skip|move on|not)|let's (?:skip|not)|skip (?:that|it)|no quiero (?:hablar|volver|repasar|pensar|contar)|prefiero no (?:hablar|contar|decir|volver|pensar)|mejor no hablar|(?:podemos|saltemos|omitamos) (?:saltar|omitir|eso)|no me gusta hablar)\b/i;
+const pulledBack = (m: string) => classifyAnswer(m) === 'decline' || (m.split(/\s+/).length <= 40 && PULLED_BACK_RE.test(m));
+
 export function declinedExchanges(messages: Msg[]): DeclinedExchange[] {
   const out: DeclinedExchange[] = [];
   messages.forEach((m, i) => {
-    if (m.role !== 'user' || classifyAnswer(m.content) !== 'decline') return;
+    if (m.role !== 'user' || !pulledBack(m.content)) return;
     const q = messages[i - 1];
     if (!q || q.role !== 'assistant' || !/[?？]/.test(q.content)) return;
-    const before = messages.slice(0, i - 1).reverse().find((x) => x.role === 'user' && classifyAnswer(x.content) !== 'decline');
+    const before = messages.slice(0, i - 1).reverse().find((x) => x.role === 'user' && !pulledBack(x.content));
     out.push({ before: before?.content ?? '', question: q.content, reply: m.content });
   });
   return out;

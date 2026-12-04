@@ -482,11 +482,12 @@ describe('two tiers: hard failures are never sent, style failures never lose the
 
   it('a terse teller gets the kinds not yet asked as a hint list', async () => {
     const msgs = [GREETING, t('they shut off my power'), g('How long was the power off?'), t('nine days')];
-    expect(unaskedKinds(msgs)).toEqual(expect.arrayContaining(['what it cost or what is owed', 'who helped']));
+    expect(unaskedKinds(msgs)).toEqual(expect.arrayContaining(['what it cost or what is owed']));
+    expect(unaskedKinds(msgs).join('|')).not.toMatch(/who helped|who they asked/);
     const seen: string[] = [];
     await storyGuideTurn({ campaign, topic: TOPIC, messages: msgs, complete: async (b) => { seen.push(b.map((x) => x.text).join('\n')); return 'What happened to the food?'; }, judge: NOT });
     expect(seen[0]).toContain('Things a reader would want that have not come up yet');
-    expect(seen[0]).toContain('who helped');
+    expect(seen[0]).toMatch(/Never ask who helped/);
   });
 
   it('a follow-up about a death they raised is sent, with no model retry', async () => {
@@ -613,11 +614,11 @@ describe('fifth check: terse tellers keep their question, assumptions do not pla
     expect(r.reply).toBe('Where do things stand for you now?');
   });
 
-  it('4: the number kind and what-has-been-done go to every teller, not only terse ones', () => {
+  it('4: the number kind goes to every teller (and no who-helped kind exists), not only terse ones', () => {
     const msgs = [GREETING, t('We haul our water. The well on our side of the reservation went bad years ago and we have five people in the house.'), g('How far do you haul it?'), t('I drive to the fill station twice a week.')];
     const kinds = unaskedKinds(msgs, false);
     expect(kinds.some((k) => /number that makes the main thing concrete/.test(k))).toBe(false);
-    expect(kinds.some((k) => /what has been done/.test(k))).toBe(true);
+    expect(kinds.some((k) => /what has been done|who helped|who they asked/.test(k))).toBe(false);
     expect(unaskedKinds([GREETING, t('the water is bad'), g('Where do you get it?'), t('the store')], false).some((k) => /number that makes/.test(k))).toBe(true);
   });
 });

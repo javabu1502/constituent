@@ -76,4 +76,22 @@ describe('story titles may name a loss the teller stated', () => {
     await composeStory({ messages: declined, language: 'en', currentBody: BODY, currentTitle: 'Our clinic closed', revisionNote: 'Make it shorter please', complete: m.complete });
     expect(tail(m.seen)).not.toContain('DECLINED TOPICS');
   });
+
+  it('replaces a title that infers a death they never stated, with the fallback title', async () => {
+    const msgs = [GREETING, t('Our clinic closed in March. My husband had chest pain one night and the ambulance took over an hour to get to us.'), g('What do you want decision-makers to understand or do about this?'), t('I want decision-makers to keep rural clinics open.')];
+    const m = mock('My husband died after our clinic closed', 'Our clinic closed in March. My husband had chest pain one night and the ambulance took over an hour to get to us. I want decision-makers to keep rural clinics open.');
+    const r = await composeStory({ messages: msgs, language: 'en', topic: ['rural clinics'], complete: m.complete });
+    expect(r.ok && r.title).not.toMatch(/died/);
+    expect(titleProblems('My husband died after our clinic closed', [msgs[1].content]).join()).toMatch(/died/);
+    expect(titleProblems('Mi esposo murió después de que cerró la clínica', ['Cerró la clínica y mi esposo tuvo dolor de pecho']).join()).toMatch(/murió/);
+    expect(titleProblems('My husband died before we reached Reno', ['He died before we reached Reno'])).toEqual([]);
+  });
+
+  it('passes pulled-back forms the guide does not call declines', () => {
+    for (const reply of ["I don't want to go over that again.", "I'd rather not talk about it", 'can we skip that', 'prefiero no hablar de eso']) {
+      const ex = declinedExchanges([GREETING, t('My husband died in October.'), g('What happened next?'), t(reply)]);
+      expect(ex, reply).toHaveLength(1);
+      expect(ex[0].before).toContain('My husband died');
+    }
+  });
 });

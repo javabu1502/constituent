@@ -215,10 +215,24 @@ function hasNear(set: ReadonlySet<string>, st: string): boolean {
   return false;
 }
 
+/** A hardship claim in a title has to be one the teller made: each family is the words for it in either language, and the
+ *  teller's turns must hold a word of the same family. */
+const HARDSHIP_CLAIMS: { label: string; re: RegExp }[] = [
+  { label: 'died', re: /(?<![\p{L}])(died|dies|dead|death|passed away|passed on|passed|killed|murdered|lost (?:him|her|my (?:husband|wife|son|daughter|mother|father|brother|sister|baby|partner))|murió|murio|muerte|falleci\w*|murieron|perdí a)(?![\p{L}])/iu },
+  { label: 'evicted', re: /\b(evict\w*|foreclos\w*|desalojad\w*|desalojo|desahuci\w*)/i },
+  { label: 'diagnosed', re: /\b(diagnos\w*|diagnostic\w*)/i },
+  { label: 'fired', re: /(?<![\p{L}])(fired|laid off|layoffs?|let go|terminated|lost (?:my|his|her|our) job|despedid\w*|despidieron|perdí (?:mi|el) (?:trabajo|empleo))(?![\p{L}])/iu },
+  { label: 'assaulted', re: /\b(assault\w*|attacked|raped|beaten|abused|agredid\w*|asalt\w*|violad\w*)/i },
+];
+
 export function titleProblems(title: string, tellerMsgs: string[], topic: ReadonlySet<string> = new Set()): string[] {
   const out: string[] = [];
   const tellerText = tellerMsgs.join('\n');
   const ev = addedEvaluation(title, tellerText);
+  for (const h of HARDSHIP_CLAIMS) {
+    const hit = (title || '').match(h.re);
+    if (hit && !h.re.test(tellerText)) out.push(`the title says "${hit[0]}", which they did not say`);
+  }
   if (ev.length) out.push(`"${ev[0]}" is not something they said`);
   // The title goes through the same supported-facts check as the draft: an event or a link it adds ("after permits were filed",
   // "because of") is a claim they did not make. A new plain noun or a paraphrase is allowed.
@@ -253,33 +267,13 @@ export function titleProblems(title: string, tellerMsgs: string[], topic: Readon
     });
     if (!hit) out.push(`"${twm.slice(Math.max(0, i - 2), i + 2).join(' ')}" puts "${bare}" with words they did not put it with`);
   });
+  // A number in the title has to be one they gave. Where in the story it sits is not judged: a true title that moves a
+  // number next to a new verb ("Meant to Start in 45 Days") is still their number.
   const tw = (title || '').split(/\s+/).filter(Boolean);
   const theirNums = numbersIn(tellerText);
-  tw.forEach((tok, i) => {
+  tw.forEach((tok) => {
     const n = [...numbersIn(tok.replace(/[,.]$/, ''))][0];
-    if (!n) return;
-    if (!theirNums.has(n)) {
-      out.push(`"${tok}" is not a number they gave`);
-      return;
-    }
-    // The title words right around the number.
-    const near = contentStems(tw.slice(Math.max(0, i - 3), i + 3).join(' '), topic).filter((s) => !UNIT_NOUNS.has(s));
-    if (!near.length) return;
-    // Where they said it: the words around that number in the same message.
-    let hit = false;
-    for (const msg of tellerMsgs) {
-      const mw = msg.split(/\s+/);
-      mw.forEach((w, j) => {
-        const wn = [...numbersIn(w.replace(/[,.]$/, ''))][0];
-        // A spoken number is several words; look at the word itself and its neighbour.
-        const joined = [...numbersIn(`${w} ${mw[j + 1] ?? ''}`)];
-        if (wn === n || joined.includes(n)) {
-          const around = new Set(contentStems(mw.slice(Math.max(0, j - 8), j + 9).join(' ')));
-          if (near.some((s) => around.has(s))) hit = true;
-        }
-      });
-    }
-    if (!hit) out.push(`"${tw.slice(Math.max(0, i - 2), i + 3).join(' ')}" puts "${tok}" with words they did not put it with`);
+    if (n && !theirNums.has(n)) out.push(`"${tok}" is not a number they gave`);
   });
   return out;
 }

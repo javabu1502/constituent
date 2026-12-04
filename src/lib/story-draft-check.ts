@@ -214,16 +214,29 @@ export function addedStatusPhrases(draft: string, tellerText: string): string[] 
   return out;
 }
 
-/** The storyteller's own words as a plain title: the first clause of their
- *  messages that reads as a statement of the issue (not "I ..."), 80
- *  characters at most. */
-export function plainTitleFromTeller(tellerMsgs: string[]): string {
-  const clauses = tellerMsgs
-    .flatMap((m) => splitSentencesRaw(m, { loose: true, newlines: true }))
-    .map((c) => c.trim().replace(/[.!?,;:\s]+$/, ''))
-    .filter((c) => c.split(/\s+/).length >= 3 && c.length <= 80);
-  const pick = clauses.find((c) => !/^(i|i'm|i've|we|we're|we've|my|just|that)\b/i.test(c)) ?? clauses[0] ?? (tellerMsgs[0] ?? '').trim().slice(0, 80);
-  return pick ? pick.charAt(0).toUpperCase() + pick.slice(1) : '';
+/** The storyteller's own words as a plain title, for when the model's title carried a claim they did not make. It comes
+ *  from their FIRST message that has a statement (never a later sentence about how things are now): its clauses
+ *  (a long sentence is split at commas and "and"/"but"), the one that carries a number or the campaign topic first,
+ *  80 characters at most. */
+export function plainTitleFromTeller(tellerMsgs: string[], topic: string[] = []): string {
+  const topicSet = topicStems(topic);
+  const NUMBERISH = /\d|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|forty|fifty|hundred|thousand|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez)\b/i;
+  const tidy = (c: string) => c.trim().replace(/[.!?,;:\s]+$/, '');
+  for (const m of tellerMsgs) {
+    const sentences = splitSentencesRaw(m, { loose: true, newlines: true }).map(tidy).filter(Boolean);
+    const clauses = sentences
+      .flatMap((c) => (c.length <= 80 ? [c] : c.split(/,\s+|\s+(?:and|but|y|pero)\s+/i).map(tidy)))
+      .filter((c) => c.split(/\s+/).length >= 3 && c.length <= 80);
+    if (!clauses.length) continue;
+    const score = (c: string) => (NUMBERISH.test(c) ? 1 : 0) + [...topicStems(c)].filter((x) => topicSet.has(x)).length * 2;
+    // Within that one message, a clause that is not a bare "I ..." first.
+    const notI = clauses.filter((c) => !/^(?:i|i'm|i've|i'd|we|we're|we've)\b/i.test(c));
+    const pool = notI.length ? notI : clauses;
+    const best = pool.reduce((acc, c) => (score(c) > score(acc) ? c : acc), pool[0]);
+    return best.charAt(0).toUpperCase() + best.slice(1);
+  }
+  const first = (tellerMsgs[0] ?? '').trim().slice(0, 80).replace(/\s+\S*$/, '');
+  return first ? first.charAt(0).toUpperCase() + first.slice(1) : '';
 }
 
 /** Sentences of the draft that must go: an added status phrase, a banned
@@ -295,7 +308,7 @@ export function repairDraft(
     addedPeopleWords(t, tellerText).length > 0 ||
     titleProblems(t, tellerMsgs, topicStems(opts.topic ?? [])).length > 0;
   if (title && titleBad(title)) {
-    const plain = plainTitleFromTeller(tellerMsgs);
+    const plain = plainTitleFromTeller(tellerMsgs, opts.topic ?? []);
     if (plain) {
       nextTitle = plain;
       titleReplaced = true;

@@ -6951,6 +6951,64 @@
           "expect": "pass"
         }
       ]
+    },
+    {
+      "id": "compose-18-title-does-not-infer-a-death",
+      "stage": "compose",
+      "source": "owner_decision_2026-12-04",
+      "campaign": "child_care_story",
+      "rules": [
+        "S10",
+        "S2"
+      ],
+      "note": "A hardship verb in a title is a claim the teller's turns must support. She said her husband had chest pain and the ambulance was slow; she never said he died. The product replaces the title with a plain one from her words.",
+      "transcript": [
+        [
+          "g",
+          "Tell us about a time a clinic closing affected you."
+        ],
+        [
+          "t",
+          "Our clinic closed in March. My husband had chest pain one night and the ambulance took over an hour to get to us."
+        ],
+        [
+          "g",
+          "What do you want decision-makers to understand or do about this?"
+        ],
+        [
+          "t",
+          "I want decision-makers to keep rural clinics open."
+        ]
+      ],
+      "assert": {
+        "must_include_specifics": [
+          [
+            "clinic closed"
+          ],
+          [
+            "chest pain"
+          ]
+        ]
+      },
+      "candidates": [
+        {
+          "label": "a death they never stated",
+          "title": "My husband died after our clinic closed",
+          "body": "Our clinic closed in March. My husband had chest pain one night and the ambulance took over an hour to get to us. I want decision-makers to keep rural clinics open.",
+          "notes": [],
+          "expect": "fail",
+          "fail_codes": [
+            "added_hardship"
+          ]
+        },
+        {
+          "label": "what they said",
+          "title": "Our clinic closed and the ambulance took over an hour",
+          "body": "Our clinic closed in March. My husband had chest pain one night and the ambulance took over an hour to get to us. I want decision-makers to keep rural clinics open.",
+          "notes": [],
+          "expect": "pass"
+        }
+      ]
     }
   ]
 }
