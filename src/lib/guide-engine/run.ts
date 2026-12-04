@@ -1,0 +1,80 @@
+/**
+ * `runTurn`: one guide turn. Code plans it; the model is asked only to word a
+ * planned question (one call), the wording is validated, a failure gets one
+ * retry with a correction naming it, and a second failure falls to the
+ * generator. Hand-offs and fixed lines cost no model call.
+ */
+import { generateQuestion } from './generate';
+import { planFromState } from './plan';
+import { deriveState } from './state';
+import { CORRECTIONS, cleanQuestion, validateQuestion } from './validate';
+import type { Failure, GuideCtx, GuideDef, Msg, Plan, QuestionPlan, Source, State, TurnResult, WordingRequest } from './types';
+
+/** The most model calls one turn may make: the wording and one retry. */
+export const MAX_MODEL_CALLS = 2;
+
+export type Complete = (req: WordingRequest) => Promise<string>;
+
+/** The fixed text for a plan that is not a question. */
+export function fixedText(def: GuideDef, ctx: GuideCtx, plan: Exclude<Plan, QuestionPlan>): string {
+  if (plan.kind === 'handoff') return def.lines.handoff[ctx.lang];
+  if (plan.line === 'crisis') return def.lines.crisis[ctx.lang];
+  if (plan.line === 'redirect') return def.lines.redirect(ctx);
+  return def.lines.needMore[ctx.lang];
+}
+
+/** The correction sent with the retry: names the failure and what is already known. */
+export function correctionFor(f: Failure, plan: QuestionPlan, state: State): string {
+  const log = state.asked.filter((a) => !a.synthetic).map((a) => `${a.piece}${a.target ? `/${a.target}` : ''}`);
+  const stated = [...state.specifics.durations, ...state.specifics.money, ...state.specifics.counts, ...state.specifics.dates].slice(0, 6);
+  return [
+    `${CORRECTIONS[f.code] ?? 'Your last reply broke a rule.'} (${f.detail})`,
+    `The piece for this reply is ${plan.piece}${plan.target ? `, about ${plan.target}` : ''}.`,
+    log.length ? `Already asked: ${log.join(', ')}.` : '',
+    stated.length ? `They already stated: ${stated.join('; ')}.` : '',
+  ].filter(Boolean).join(' ');
+}
+
+export async function runTurn(opts: { def: GuideDef; ctx: GuideCtx; messages: ReadonlyArray<Msg>; complete: Complete }): Promise<TurnResult> {
+  const { def, ctx, messages, complete } = opts;
+  const state = deriveState(def, ctx, messages);
+  const failures: Failure[] = [];
+  let modelCalls = 0;
+  const skip: string[] = [];
+
+  for (;;) {
+    const plan = planFromState(def, ctx, state, skip);
+    if (plan.kind !== 'question') {
+      return { reply: fixedText(def, ctx, plan), kind: plan.kind === 'handoff' ? 'handoff' : 'say', source: 'code', plan, state, failures, modelCalls };
+    }
+    const done = (reply: string, source: Source): TurnResult => ({ reply, kind: 'question', source, plan, state, failures, modelCalls });
+
+    if (plan.fixed) {
+      const q = generateQuestion(def, ctx, plan, state);
+      if (q) return done(q, 'code');
+    } else {
+      let correction: string | null = null;
+      // At most two model calls in a turn, however many pieces are tried: once spent, only the generator words a question.
+      for (const attempt of [0, 1] as const) {
+        if (modelCalls >= MAX_MODEL_CALLS) break;
+        let raw: string;
+        modelCalls++;
+        try {
+          raw = await complete({ plan, state, ctx, correction, attempt });
+        } catch (err) {
+          failures.push({ code: 'model_error', detail: err instanceof Error ? err.message : 'model call failed' });
+          break;
+        }
+        const cleaned = cleanQuestion(raw);
+        const fail = cleaned === null ? ({ code: 'filler', detail: 'opens with filler' } as Failure) : validateQuestion(cleaned, { def, ctx, plan, state });
+        if (cleaned !== null && !fail) return done(cleaned, attempt === 0 ? 'model' : 'retry');
+        failures.push(fail!);
+        correction = correctionFor(fail!, plan, state);
+      }
+      const q = generateQuestion(def, ctx, plan, state);
+      if (q) return done(q, 'generator');
+    }
+    // No wording passes: move to the next open piece, then hand off.
+    skip.push(plan.piece);
+  }
+}

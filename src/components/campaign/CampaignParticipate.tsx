@@ -381,13 +381,15 @@ export function CampaignParticipate({
     }
   };
 
-  // The participant's own chat turns become their "why". Substance, not turn
-  // count: about 40 of their words, or the guide's explicit hand-off.
+  // The participant's own chat turns become their "why".
   const chatAnswers = chatMessages.filter((m) => m.role === 'user').map((m) => m.content.trim()).filter(Boolean);
-  // Once the guide has handed off, the button works whatever the length. The
-  // hand-off is decided by the server after at most two questions, so a floor
-  // here left a terse person told to press a button that stayed disabled.
-  const canDraftFromChat = canDraftFromGuide(chatMessages);
+  // The same engine function the server plans its hand-off with, given the
+  // same two facts about the campaign, so the button is never enabled before
+  // the rule and never disabled after a hand-off.
+  const canDraftFromChat = canDraftFromGuide(chatMessages, {
+    open: isOfficial && stance !== 'support' && stance !== 'oppose',
+    openingQuestion: !!openingQuestion(campaign),
+  });
   const draftFromChat = () => {
     const why = chatAnswers.join('\n\n').slice(0, 4000);
     setPersonalWhy(why);

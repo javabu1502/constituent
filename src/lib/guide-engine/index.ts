@@ -1,0 +1,11 @@
+export * from './types';
+export * from './text';
+export { specificsIn, specificCount, numbersIn, relationFrom, RELATIONS, WORD_END } from './specifics';
+export * from './detectors';
+export { classifyAnswer, type AnswerClass } from './answer';
+export { classifyQuestion, type QuestionKind } from './classify';
+export { deriveState, guideLanguage, fixedLineOf } from './state';
+export { planTurn, planFromState, canDraft, nextPiece, openTargets } from './plan';
+export { validateQuestion, cleanQuestion, stripFiller, isNearRepeat, presupposedWords, questionSlot, CORRECTIONS, MAX_QUESTION_WORDS } from './validate';
+export { generateQuestion, nounIn } from './generate';
+export { runTurn, fixedText, correctionFor, type Complete } from './run';

@@ -1,8 +1,8 @@
 import { systemText, type SystemBlock } from './system-blocks';
-import { campaignGuideProgress, CAMPAIGN_GUIDE_FLOOR_WORDS, CAMPAIGN_GUIDE_MIN_WORDS } from './campaign-interview-prompt';
+import { campaignGuideProgress, CAMPAIGN_GUIDE_FLOOR_WORDS } from './campaign-interview-prompt';
 import { classifyAnswer } from './answer-kind';
 import { pieceState, nextSayLine, hasRequest, hasFirstPersonSituation, type QuestionIntent } from './guide-questions';
-import type { ContactNeeds } from './campaign-guide-needs';
+import type { ContactNeeds } from './contact-guide-needs';
 
 /**
  * System prompt for the guided interview on /contact.

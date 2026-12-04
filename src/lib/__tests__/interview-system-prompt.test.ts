@@ -13,7 +13,7 @@ import { tryParseInterviewResult } from '../interview-handoff';
 import { guardedContactQuestion, stripSkipSuffix, repeatsEarlier, stripDashes, isCompound, templatedQuestion } from '../contact-guide-reply';
 import { questionIntent, SAY_LINES, hasRequest, hasFirstPersonSituation } from '../guide-questions';
 import { classifyAnswer } from '../answer-kind';
-import { assessContactNeeds, questionAlreadyAnswered } from '../campaign-guide-needs';
+import { assessContactNeeds, questionAlreadyAnswered } from '../contact-guide-needs';
 
 /**
  * The /contact interview asks at most two follow-up questions after the

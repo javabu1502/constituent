@@ -11,12 +11,6 @@
       "state.pieces: no pure piece-state function exists for the story guide (story-guide-questions.ts askAnswered covers only the ask)"
     ]
   },
-  "campaign-10-open-weighin": {
-    "needs": "add view and officials_know pieces to campaignPieces (src/lib/campaign-guide-state.ts:92)",
-    "skipped": [
-      "state.pieces.view: the campaign guide keeps no state for it (campaignPieces has connection, detail, change, ask)"
-    ]
-  },
   "compose-05-off-topic": {
     "needs": "extract the empty-body branch from src/app/api/stories/compose/route.ts:119-128",
     "skipped": [

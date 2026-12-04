@@ -1,78 +1,10 @@
 /**
  * What kind of answer a person gave a guide question: a decline, a request to
- * just write the letter, or an answer. Pure, en and es.
- *
- * A decline is accepted at once and the piece it declined is never asked
- * again. Kept in its own file so the story guide and the campaign guide can
- * share one classifier.
+ * just write the letter, or an answer. Pure, en and es. The classifier lives
+ * in the shared engine (src/lib/guide-engine/answer.ts); this file keeps the
+ * names the story and contact guides and the letter drafting import.
  */
+import { classifyAnswer, wordCount, type AnswerClass } from './guide-engine/answer';
 
-export type AnswerKind = 'decline' | 'just_write' | 'answer';
-
-export function wordCount(text: string): number {
-  return text.split(/\s+/).filter(Boolean).length;
-}
-
-// A decline is short. A long message that happens to contain "rather not" is
-// a story, and counts as one.
-const DECLINE_MAX_WORDS = 12;
-// A clear refusal can run a little longer ("I would rather not say anything
-// personal, just keep it focused on the issue").
-const STRONG_DECLINE_MAX_WORDS = 25;
-const STRONG_DECLINE = [
-  /\brather not\b/,
-  /\bprefer not (to|say)\b/,
-  /\bdon'?t want to (say|share|talk|answer|get into)\b/,
-  /\bnot comfortable\b/,
-  /\bprefiero no\b/,
-  /\bno (quiero|deseo) (decir|compartir|hablar|contestar|responder)/,
-];
-
-const JUST_WRITE = [
-  /\bjust (write|draft) (it|the letter|something|one)\b/,
-  /\b(write|draft) (it|the letter|something|one) (for me|now|already)\b/,
-  /\byou (can )?(write|draft) (it|the letter)\b/,
-  /\bgo ahead and (write|draft)\b/,
-  /\bskip (the |these |all )?questions\b/,
-  /\b(move on|start (writing|drafting)|go ahead and (write|draft)|please (write|draft) (it|the letter))\b/,
-  /\bseguir adelante|empiece a (escribir|redactar)\b/,
-  /\b(that'?s|that is) all i (have|want to say)\b/,
-  /\bsolo (escr[ií]ba|redacte|escriba)l?[ao]?\b/,
-  /\b(escr[ií]ba|redacte)l[ao] (usted|ya|ahora)\b/,
-  /\bescr[ií]bala\b/,
-  /\bsin (m[aá]s )?preguntas\b/,
-  /\bes todo lo que (tengo|quiero decir)\b/,
-];
-
-const DECLINE = [
-  /\b(i'?d|i would|i'?m going to|i will) (rather|prefer to) not\b/,
-  /\brather not\b/,
-  /\bprefer not (to|say)\b/,
-  /\bdon'?t want to (say|share|talk|answer|get into)\b/,
-  /\bdo not want to (say|share|talk|answer)\b/,
-  /\bnot comfortable\b/,
-  /\bno comment\b/,
-  /\b(that'?s|that is|it'?s|it is) (private|personal)\b/,
-  /\btoo personal\b/,
-  /^\s*(skip|skip (this|it|that)|pass|no|nope|no thanks|no thank you|nothing|nothing else|n\/a|not really)\s*[.!]*\s*$/,
-  /\bprefiero no\b/,
-  /\bno (quiero|deseo) (decir|compartir|hablar|contestar|responder)/,
-  /\b(es|eso es) (privado|personal)\b/,
-  /\bdemasiado personal\b/,
-  /\bsin comentarios?\b/,
-  /^\s*(saltar|omitir|paso|no|no gracias|nada|nada m[aá]s)\s*[.!]*\s*$/,
-];
-
-// A reply that opens with a refusal is one, however much follows it.
-const OPENS_WITH_REFUSAL = /^\s*((i'?d|i would|i'?m going to) (rather|prefer to) not|rather not|prefer not|no thanks|prefiero no)\b/;
-
-export function classifyAnswer(text: string): AnswerKind {
-  const t = text.toLowerCase().replace(/[’‘]/g, "'").trim();
-  if (!t) return 'decline';
-  if (JUST_WRITE.some((r) => r.test(t))) return 'just_write';
-  if (OPENS_WITH_REFUSAL.test(t)) return 'decline';
-  const n = wordCount(t);
-  if (n <= DECLINE_MAX_WORDS && DECLINE.some((r) => r.test(t))) return 'decline';
-  if (n <= STRONG_DECLINE_MAX_WORDS && STRONG_DECLINE.some((r) => r.test(t))) return 'decline';
-  return 'answer';
-}
+export type AnswerKind = AnswerClass;
+export { classifyAnswer, wordCount };

@@ -1,0 +1,270 @@
+/**
+ * Validators for a candidate guide question: the rules of the quality bar
+ * that can be checked in code (Q1 to Q14). `validateQuestion` returns the
+ * first failure, in a fixed order, or null.
+ */
+import { specificsIn } from './specifics';
+import { classifyQuestion } from './classify';
+import { contentStems, sentences, stem, wordCount } from './text';
+import type { Failure, GuideCtx, GuideDef, Lang, QuestionPlan, State } from './types';
+
+// ------------------------------------------------------------------ cleaning (Q9)
+
+const FILLER =
+  /^\s*(i understand|i hear you|i hear|i see|thank you|thanks|got it|perfect|great|wonderful|that makes sense|that'?s (powerful|helpful|important|great|wonderful|hard|tough)|you'?ve given me|i'?m (so )?sorry|sorry to hear|entiendo|comprendo|gracias|claro|ya veo|siento)\b/i;
+
+/** Drops a leading filler sentence when a question follows it; else returns null. */
+export function stripFiller(text: string): string | null {
+  if (!FILLER.test(text)) return text;
+  const m = text.match(/^[^.!?]*[.!]\s+([\s\S]*\?)\s*$/);
+  return m && !FILLER.test(m[1]) ? m[1].trim() : null;
+}
+
+/**
+ * Q9 by code: strips a filler opener, dashes, exclamation marks and markdown,
+ * and cuts a reply to its first question. Returns null when a filler opener
+ * cannot be stripped (the reply is retried).
+ */
+export function cleanQuestion(raw: string): string | null {
+  let t = raw.trim().replace(/^["“]|["”]$/g, '');
+  const stripped = stripFiller(t);
+  if (stripped === null) return null;
+  t = stripped
+    .replace(/\s*[—–]\s*/g, ', ')
+    .replace(/\s-\s/g, ', ')
+    .replace(/[*_`#]+/g, '')
+    .replace(/!+/g, '')
+    .replace(/^\s*[-•]\s+/gm, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  // Cut to the first sentence that asks.
+  const parts = sentences(t);
+  const firstAsk = parts.find((s) => /[?¿]/.test(s));
+  if (firstAsk && (parts.length > 1 || (t.match(/\?/g) ?? []).length > 1)) t = firstAsk;
+  return t;
+}
+
+// ------------------------------------------------------------------ Q1
+
+export const MAX_QUESTION_WORDS: Record<Lang, number> = { en: 25, es: 30 };
+
+// ------------------------------------------------------------------ Q2 near repeat (shared with the contact guide)
+
+const STOP_REPEAT = new Set('a an the and or of to in on for with at by from is are was were be do does did would could should it its this that you your yours they their them we our i my me have has had what how why when where who which about any as if so than then there here also can will skip omitirlo puede'.split(' '));
+
+function tokens(s: string, skip: Set<string>): Set<string> {
+  return new Set(
+    s.toLowerCase().replace(/[^\p{L}\s]/gu, ' ').split(/\s+/)
+      .filter((w) => !STOP_REPEAT.has(w))
+      .map((w) => w.replace(/(ing|ed|es|s)$/, ''))
+      .filter((w) => w.length > 2 && !skip.has(w)),
+  );
+}
+
+/** Normalised token overlap with the policy's own words left out (0.5 or more is a near repeat). */
+export function isNearRepeat(question: string, earlier: string[], subject: string, mode: 'jaccard' | 'overlap' = 'jaccard'): boolean {
+  const skip = tokens(subject, new Set());
+  const q = tokens(question, skip);
+  if (q.size < 2) return false;
+  return earlier.some((e) => {
+    const t = tokens(e, skip);
+    if (t.size < 2) return false;
+    let shared = 0;
+    for (const w of q) if (t.has(w)) shared++;
+    return mode === 'overlap' ? shared >= 2 && shared / Math.min(q.size, t.size) >= 0.5 : shared / (q.size + t.size - shared) >= 0.5;
+  });
+}
+
+// ------------------------------------------------------------------ Q3 slots
+
+type QSlot = 'how_long' | 'how_much' | 'how_many' | 'who' | 'when' | 'where';
+
+export function questionSlot(q: string): { slot: QSlot; noun: string | null } | null {
+  const t = q.toLowerCase();
+  if (/\bhow long|for how long|how many (months|years|weeks|days)|cu[aá]nto tiempo|desde cu[aá]ndo/.test(t)) return { slot: 'how_long', noun: null };
+  if (/\bhow much|cu[aá]nto (cuesta|paga|le cuesta|subi[oó]|aument[oó])|\bhow expensive\b/.test(t)) return { slot: 'how_much', noun: null };
+  const many = t.match(/\bhow many\s+(?:of\s+(?:your\s+)?)?([a-z]+)|cu[aá]nt[oa]s\s+([a-záéíóú]+)/);
+  if (many) return { slot: 'how_many', noun: many[1] ?? many[2] ?? null };
+  if (/(^|\b(and|but)\s|[.?]\s*)\W*who (works?|is|are|did|do|does|in|else)\b|^\W*(¿)?(who|qui[eé]n)\b|\bwho (do|does) you know\b/.test(t)) return { slot: 'who', noun: null };
+  if (/^\W*(¿)?when\b|\bwhen did\b|\bwhat (year|month|date)\b|cu[aá]ndo/.test(t)) return { slot: 'when', noun: null };
+  if (/^\W*(¿)?where\b|\bwhat (city|town|county)\b|d[oó]nde/.test(t)) return { slot: 'where', noun: null };
+  return null;
+}
+
+const KIDS: Record<string, string> = { children: 'kids', kids: 'kids', child: 'kids', kid: 'kids' };
+
+/** Q3: the question asks for a fact their own words already hold. */
+function statedFact(q: string, their: string): boolean {
+  const asked = questionSlot(q);
+  if (!asked) return false;
+  const sp = specificsIn(their);
+  switch (asked.slot) {
+    case 'how_many': {
+      const noun = asked.noun ? (KIDS[asked.noun] ?? asked.noun) : null;
+      if (!noun) return sp.numbers.size > 0;
+      const re = new RegExp(`\\b(\\d+|one|two|three|four|five|six|seven|eight|nine|ten|dos|tres|cuatro|cinco)\\s+(?:\\w+\\s+)?(${noun === 'kids' ? 'kids?|children|child' : noun.replace(/s$/, '')}s?)\\b`, 'i');
+      return re.test(their);
+    }
+    case 'how_long': return sp.durations.length > 0;
+    case 'how_much': return sp.money.length > 0;
+    case 'who': return sp.relations.length > 0;
+    case 'when': return sp.dates.length > 0;
+    case 'where': return sp.places.length > 0;
+  }
+}
+
+// ------------------------------------------------------------------ Q6 banned shapes
+
+const BANNED_SHAPES: { name: string; re: RegExp }[] = [
+  { name: 'walk_me_through', re: /\b(walk|talk|take) (me|us) through\b/i },
+  { name: 'tell_me_more', re: /\btell (me|us) more\b|\bcu[eé]nt(e|a)me m[aá]s\b|\bd[ií]game m[aá]s\b/i },
+  { name: 'help_me_understand', re: /\bhelp me understand\b/i },
+  { name: 'when_did_you_realize', re: /\bwhen did you (first )?(realize|realise|notice|decide|know)\b|\bcu[aá]ndo se dio cuenta\b/i },
+  { name: 'what_was_it_like', re: /\bwhat was it like when\b/i },
+  { name: 'time_that_stands_out', re: /\bstands? out\b/i },
+  { name: 'mean_to_you', re: /\bwhat does .{0,60} mean to you\b/i },
+  { name: 'why_does_it_matter', re: /\bwhy does .{0,60} matter\b/i },
+  { name: 'matters_personally', re: /\bmatters? to you personally\b/i },
+  { name: 'how_do_you_feel', re: /\bhow (do|does|did) (you|that|it) (feel|make you feel)\b|\bc[oó]mo se (siente|sinti[oó])\b/i },
+  { name: 'what_happened', re: /\bwhat happened\b|\bqu[eé] pas[oó]\b/i },
+];
+
+// ------------------------------------------------------------------ Q11 sensitive
+
+const SENSITIVE_PROBE =
+  /\b(diagnos\w*|immigration status|legal status|status now|income|salary|how much (do|did) you (earn|make)|what (do|did) you (earn|make)|(his|her|their|your child'?s) name|street address|home address|court|legal case|what happened (to|when|that)|how (bad|badly|serious|hungry)|worst|injur\w+|traumatic|frighten\w*|scared|diagn[oó]stico|ingresos|salario|estatus migratorio|direcci[oó]n|tribunal|lo peor)\b/i;
+const COST_OR_FREQUENCY = /\bhow much\b|\bcost you\b|\bhow often\b|\bevery (month|week|day)\b|\bcu[aá]nto (le )?cuesta\b|\bcon qu[eé] frecuencia\b/i;
+
+// ------------------------------------------------------------------ Q10 neutral
+
+const EXAMPLE = /\bfor example\b|\bsuch as\b|\bpor ejemplo\b|\bcomo por\b|\be\.g\./i;
+const OPTIONS = /\b[a-z]+ or [a-z]+( or [a-z]+)?\?$/i;
+const OPTION_WORDS = /\b(more|less|better|worse|support|oppose|help|hurt|yes|no)\b.*\bor\b/i;
+/** A stance verb or a named benefit of the policy: allowed only when they used the word themselves. */
+const LOADED = /\b(help(s|ed|ing)?|benefit\w*|protect\w*|improv\w*|safer|better|solv\w+|fix\w*|harm\w*|hurt\w*|support\w*|oppos\w*|ayud\w+|benefici\w+|proteg\w+|mejor\w*)\b/gi;
+
+// ------------------------------------------------------------------ Q7 lexicon
+
+const GENERIC_LEXICON =
+  'what has have had would could does did how many much long often who whom which where when tell told say said see seen saw change changed work works worked working mean meant affect affected happen happening happened go goes going come comes came know knew think thought want wanted need needed use used uses today now right since still people someone anyone else other another different more less first last next every each day week month year time times home household family number amount cost costs price kind sort part way thing things like connection connected view opinion stand lean officials understand ' +
+  'qué cómo cuánto cuántos cuántas quién cuándo dónde tiene tienen dicho visto cambiar cambiaría contado conoce relación opinión funcionarios sepan desea pasando ahora hoy persona personas alguien familia hogar tiempo veces día semana mes año';
+
+const lexiconStems = (extra: string): Set<string> =>
+  new Set(contentStems(`${GENERIC_LEXICON} ${extra}`));
+
+/** Q7: content words nobody said (not in their words, the subject, or the lexicon). */
+export function presupposedWords(question: string, their: string, subject: string, extraLexicon = ''): string[] {
+  const ok = new Set([...contentStems(their), ...contentStems(subject), ...lexiconStems(extraLexicon)]);
+  return [...new Set(contentStems(question))].filter((w) => !ok.has(w));
+}
+
+// ------------------------------------------------------------------ language (Q12)
+
+const ES_INFORMAL = /\b(tu|tus|te|tienes|quieres|puedes|cu[eé]ntame|cu[eé]ntanos|dime|piensas|sientes|trabajas|vives|pagas)\b|\bt[uú]\b/i;
+
+// ------------------------------------------------------------------ the validator
+
+const FEW_WORDS_OPENER = /^\W*(how many|how much|how long|how often|who|what|cu[aá]nt[oa]s?|qui[eé]n|qu[eé])(?![\p{L}])/iu;
+const HANDOFF_ANY = /Draft my (letter|message)|Redactar mi (carta|mensaje)|Turn this into my story/i;
+
+export interface ValidateInput {
+  def: GuideDef;
+  ctx: GuideCtx;
+  plan: QuestionPlan;
+  state: State;
+}
+
+/** Plain-language correction for the retry, naming the failure. */
+export const CORRECTIONS: Record<string, string> = {
+  filler: 'Your last reply began with a lead-in such as "I understand" or "Thank you". Begin with the question word itself.',
+  wrong_language: 'Your last reply was in the wrong language or register. Use the person\'s language; in Spanish address them as usted.',
+  informal: 'Your last reply used tu forms. Address the person as usted.',
+  question_marks: 'Your last reply was not exactly one question. Ask one question with one question mark.',
+  sentences: 'Your last reply ran past one sentence. Ask one question in one sentence.',
+  too_long: 'Your last reply was too long. Ask one short question.',
+  joined: 'Your last reply asked two things joined with "and". Ask one thing.',
+  title: 'Your last reply contained an official bill title, a BDR number or "this issue". Name the policy only by the phrase you were given.',
+  handoff_not_allowed: 'Your last reply was the hand-off sentence, which is not allowed. Ask the one question.',
+  sensitive: 'Your last reply asked for sensitive detail. Never ask for a diagnosis, income, status, a name, an address, a legal case or details of a hard event.',
+  banned_shape: 'Your last reply used a stock shape ("tell me more", "walk me through", "what does it mean to you", "what happened"). Ask for something concrete they could know.',
+  presupposes: 'Your last reply used words the person never said. Use only their own words, the policy phrase and plain question words.',
+  stated_fact: 'Your last reply asked for something they already told you. Ask about something else.',
+  repeat: 'Your last reply repeated an earlier question. Ask about the piece and target named below.',
+  wrong_piece: 'Your last reply asked for the wrong thing. Ask only the piece named below.',
+  builds_on: 'Your last reply did not build on what they just said. Use a noun or relation from their last answer.',
+  neutral: 'Your last reply was not neutral: no examples, no options, no named benefit or stance.',
+  few_words: 'After a short answer, open with how many, how much, how long, how often, who or what.',
+  hardship_cost: 'They described a hardship. Do not ask about cost or how often.',
+  voice: 'Your last reply had a dash, an exclamation mark or markdown. Plain words only.',
+};
+
+export function validateQuestion(text: string, v: ValidateInput): Failure | null {
+  const { def, ctx, plan, state } = v;
+  const fail = (code: string, detail: string): Failure => ({ code, detail });
+  const lang = ctx.lang;
+  const their = state.answers.join(' ');
+  const subject = ctx.subject ?? '';
+
+  // Q12
+  if (lang === 'es') {
+    if (ES_INFORMAL.test(text)) return fail('informal', 'tu form');
+    if ((text.match(/\b(the|and|what|how|your)\b/gi) ?? []).length >= 2) return fail('wrong_language', 'English reply');
+  } else if (/[¿¡]/.test(text) || /\b(usted|qué|cómo|cuánto)\b/i.test(text)) return fail('wrong_language', 'Spanish reply');
+
+  // H1: the model never writes the hand-off.
+  if (HANDOFF_ANY.test(text) || def.handoffPattern.test(text)) return fail('handoff_not_allowed', 'hand-off sentence');
+
+  // Q9 (the cleaner strips what it can; what is left fails)
+  if (FILLER.test(text)) return fail('filler', 'opens with filler');
+  if (/[—–!]|\s-\s|(\*\*|__|`)/.test(text)) return fail('voice', 'dash, exclamation or markdown');
+
+  // Q1
+  const marks = (text.match(/[?]/g) ?? []).length;
+  if (marks !== 1) return fail('question_marks', `${marks} question marks`);
+  if (sentences(text).length > 1) return fail('sentences', 'more than one sentence');
+  if (wordCount(text) > MAX_QUESTION_WORDS[lang]) return fail('too_long', `${wordCount(text)} words`);
+  if (/,?\s+(and|y)\s+(what|how|which|who|when|where|qué|cómo|cuál|cuánto)\b/i.test(text)) return fail('joined', 'two questions joined');
+
+  // Q8
+  if (/\bBDR\b/i.test(text) || /\bthis issue\b/i.test(text) || ctx.forbidden.some((r) => r.test(text))) return fail('title', 'official title, BDR or "this issue"');
+  // Q11
+  if (SENSITIVE_PROBE.test(text)) return fail('sensitive', 'sensitive probe');
+  // Q6
+  const shape = BANNED_SHAPES.find((b) => b.re.test(text) && !(b.name === 'what_happened' && state.counters.questions > 0));
+  if (shape) return fail('banned_shape', shape.name);
+  // Q7
+  const extra = presupposedWords(text, their, subject, def.lexicon);
+  if (extra.length) return fail('presupposes', `words nobody said: ${extra.slice(0, 5).join(', ')}`);
+  // Q3
+  if (statedFact(text, their)) return fail('stated_fact', 'asks for a fact they stated');
+
+  // Q2 repeat, and the round trip: what this question is must be what was planned
+  const kind = classifyQuestion(def, text);
+  const replied = state.asked.filter((a) => a.reply && (a.reply.kind === 'answer' || a.reply.kind === 'decline' || a.reply.kind === 'just_write'));
+  if (!kind || kind.piece !== plan.piece) return fail('wrong_piece', `reads as ${kind?.piece ?? 'nothing'}, planned ${plan.piece}`);
+  if (replied.some((a) => a.piece === kind.piece && a.target === kind.target)) return fail('repeat', `${kind.piece}/${kind.target} was already asked`);
+  if (isNearRepeat(text, state.asked.filter((a) => !a.synthetic).map((a) => a.text), subject)) return fail('repeat', 'near repeat in wording');
+
+  // Q5
+  const pieceDef = def.pieces.find((p) => p.id === plan.piece);
+  if (!pieceDef?.exemptFromBuildsOn && state.lastAnswer) {
+    const theirs = new Set(contentStems(state.answers.slice(-1).join(' ')));
+    const mine = contentStems(text);
+    const subj = new Set(contentStems(subject));
+    const rel = state.relation ? stem(state.relation) : null;
+    if (!mine.some((w) => theirs.has(w) || subj.has(w) || w === rel)) return fail('builds_on', 'shares no noun with their last answer');
+  }
+
+  // Q10
+  if (EXAMPLE.test(text) || (OPTIONS.test(text) && OPTION_WORDS.test(text))) return fail('neutral', 'example or options');
+  const said = new Set((their.toLowerCase().match(/[a-záéíóú]+/g) ?? []));
+  const loaded = (text.match(LOADED) ?? []).filter((w) => !said.has(w.toLowerCase()));
+  if (loaded.length) return fail('neutral', `loaded word: ${loaded[0]}`);
+
+  // Q14
+  const lastUser = state.users[state.users.length - 1];
+  if (lastUser && wordCount(lastUser.text) < 12 && !FEW_WORDS_OPENER.test(text)) return fail('few_words', 'a short answer needs a few-words question');
+  // Q11
+  if (state.hardship && COST_OR_FREQUENCY.test(text)) return fail('hardship_cost', 'cost or frequency after a hardship');
+  return null;
+}

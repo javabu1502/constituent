@@ -7,14 +7,14 @@
  *    neutral valid line so the product has something to run on, and the call
  *    is counted, which fails the case's `max_model_calls`).
  *  - The product also makes small yes/no and JSON "needs" calls (story ask
- *    check, campaign needs, contact needs, already-answered). Those are
+ *    check, contact needs, already-answered). Those are
  *    answered by `standIn*` below: a plain lexicon that says what a competent
  *    model would. They are counted as calls too, because the spec removes them
  *    (design section d), but they never consume the script.
  */
 import { hasFirstPersonSituation, hasRequest } from '@/lib/guide-questions';
 import { classifyAnswer } from '@/lib/answer-kind';
-import type { NeedsCaller } from '@/lib/campaign-guide-needs';
+import type { NeedsCaller } from '@/lib/contact-guide-needs';
 
 export interface ModelCall {
   feature: string;
@@ -68,21 +68,7 @@ const linesFrom = (user: string): string[] =>
 
 const answersOnly = (lines: string[]) => lines.filter((l) => classifyAnswer(l) === 'answer');
 
-const RELATION = /\b(father|mother|dad|mom|son|daughter|husband|wife|brother|sister|grandson|kids?|child|children|neighbor|father|padre|madre|hij[oa]|mamá)\b/i;
 const FACT = /\d|\b(months?|years?|weeks?|days?|meses|años?)\b/i;
-
-/** What a competent needs model answers for the campaign guide. */
-export function standInGuideNeeds(model: ScriptedModel): NeedsCaller {
-  return async (_system, user) => {
-    model.check('campaign-guide-needs', '');
-    const own = answersOnly(linesFrom(user)).join(' ');
-    return JSON.stringify({
-      experience: hasFirstPersonSituation(own) || RELATION.test(own),
-      change: /\b(would|will|so that|need|needs|means?|meant|safe|focus|cambiar|ayudar)\b/i.test(own),
-      understand: hasRequest(own),
-    });
-  };
-}
 
 /** What a competent needs model answers for the contact guide. */
 export function standInContactNeeds(model: ScriptedModel): NeedsCaller {

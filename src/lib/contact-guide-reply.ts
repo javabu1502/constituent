@@ -4,7 +4,7 @@
  * earlier question. Retried once; if it still fails the answer is null and the server hands
  * off. There is no stock question.
  */
-import { stripFiller, isNearRepeat } from './campaign-guide-reply';
+import { stripFiller, isNearRepeat } from './guide-engine/validate';
 import { questionIntent, type QuestionIntent } from './guide-questions';
 
 const NO_JSON = 'Your last reply was the hand-off block, which is not allowed yet. Reply with exactly one question instead, built on what they just said.';

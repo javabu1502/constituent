@@ -9,6 +9,8 @@ import { describe, it, expect } from 'vitest';
 import before from './fixtures/guide-prompts-before.json';
 import { buildStoryInterviewBlocks, buildStoryInterviewPrompt } from '../story-interview-prompt';
 import { buildCampaignInterviewBlocks, buildCampaignInterviewPrompt } from '../campaign-interview-prompt';
+import { campaignGuideCtx, campaignGuideDef } from '../campaign-guide-state';
+import { deriveState } from '../guide-engine';
 import { buildInterviewSystemBlocks, buildInterviewSystemPrompt } from '../interview-system-prompt';
 import { systemText, type SystemBlock } from '../system-blocks';
 
@@ -66,28 +68,31 @@ describe('story guide blocks', () => {
 });
 
 describe('campaign guide blocks', () => {
-  for (const [i, f] of before.camp.entries()) {
-    it(`fixture ${i}: same instructions as the old prompt`, () => {
-      const blocks = buildCampaignInterviewBlocks(f.campaign as never, f.stance as never, f.messages as never, f.needs as never);
-      sameLines(f.prompt, systemText(blocks));
-      expect(buildCampaignInterviewPrompt(f.campaign as never, f.stance as never, f.messages as never, f.needs as never)).toBe(systemText(blocks));
-    });
-  }
+  const campaign = before.camp[0].campaign as never;
+  const request = (piece: 'connection' | 'detail', userTurns: number) => {
+    const messages = [{ role: 'assistant', content: 'Hi.' }, ...Array.from({ length: userTurns }, () => ({ role: 'user', content: 'my father works there' }))];
+    const state = deriveState(campaignGuideDef, campaignGuideCtx({ lang: 'en', subject: null, flags: { positionOpen: false, openingQuestion: false } }), messages);
+    return { plan: { kind: 'question' as const, piece, target: 'self', fixed: false }, state };
+  };
   it('has breakpoints after the rules and after the campaign context, none on the turn block', () => {
-    const f = before.camp[0];
-    const b: SystemBlock[] = buildCampaignInterviewBlocks(f.campaign as never, f.stance as never, f.messages as never, f.needs as never);
+    const b: SystemBlock[] = buildCampaignInterviewBlocks(campaign, null, request('connection', 1));
     expect(b.map((x) => Boolean(x.cache))).toEqual([true, true, false]);
     expect(b[0].text).toContain('## SAFETY');
     expect(b[1].text).toContain('## THE CAMPAIGN');
     expect(b[2].text.startsWith('## THIS REPLY')).toBe(true);
+    expect(buildCampaignInterviewPrompt(campaign, null, request('connection', 1))).toBe(systemText(b));
   });
   it('the cached blocks do not change from turn to turn', () => {
-    const c = before.camp;
-    const a = buildCampaignInterviewBlocks(c[0].campaign as never, null, c[0].messages as never, null);
-    const b = buildCampaignInterviewBlocks(c[0].campaign as never, null, c[1].messages as never, c[1].needs as never);
+    const a = buildCampaignInterviewBlocks(campaign, null, request('connection', 1));
+    const b = buildCampaignInterviewBlocks(campaign, null, request('detail', 2));
     expect(b[0]).toEqual(a[0]);
     expect(b[1]).toEqual(a[1]);
     expect(b[2].text).not.toBe(a[2].text);
+  });
+  it('carries no instruction to work out what is missing or to write the hand-off', () => {
+    const t = systemText(buildCampaignInterviewBlocks(campaign, null, request('connection', 1)));
+    expect(t).not.toMatch(/WHAT A GOOD LETTER NEEDS/);
+    expect(t).toMatch(/you never write a hand-off or closing sentence/);
   });
 });
 

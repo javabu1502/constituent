@@ -1,6 +1,6 @@
 import { appendToSystem } from '@/lib/system-blocks';
 import { callClaudeStreamFast, fixedTextStream } from '@/lib/claude-stream';
-import { assessContactNeeds, questionAlreadyAnswered } from '@/lib/campaign-guide-needs';
+import { assessContactNeeds, questionAlreadyAnswered } from '@/lib/contact-guide-needs';
 import { campaignGuideProgress } from '@/lib/campaign-interview-prompt';
 import { guardedContactQuestion, templatedQuestion } from '@/lib/contact-guide-reply';
 import { SAY_LINES, questionIntent, hasRequest, type QuestionIntent } from '@/lib/guide-questions';

@@ -20,6 +20,8 @@
  */
 import { buildStoryInterviewBlocks } from '../src/lib/story-interview-prompt';
 import { buildCampaignInterviewBlocks } from '../src/lib/campaign-interview-prompt';
+import { campaignGuideCtx, campaignGuideDef } from '../src/lib/campaign-guide-state';
+import { deriveState } from '../src/lib/guide-engine';
 import { buildInterviewSystemBlocks } from '../src/lib/interview-system-prompt';
 import { estimateTokens, minCacheableTokens, toApiSystem, type SystemBlock } from '../src/lib/system-blocks';
 import { CACHE_WRITE_MULTIPLE, priceFor } from '../src/lib/usage-log';
@@ -59,9 +61,8 @@ const campCampaign = {
   language: 'en',
 } as never;
 
-// The small helper prompts (the YES/NO ask check and the needs check), by size.
+// The small helper prompts (the YES/NO ask check and the contact needs check), by size.
 const ASK_CHECK_SYSTEM = 'x'.repeat(4 * 170);
-const NEEDS_SYSTEM = 'x'.repeat(4 * 260);
 const CONTACT_NEEDS_SYSTEM = 'x'.repeat(4 * 750);
 
 function conversation(turns: number, build: (turn: number) => SystemBlock[], helper?: { system: string; outputTokens: number }): Call[] {
@@ -88,12 +89,13 @@ const scenarios: Scenario[] = [
     }),
   },
   {
-    // 3 follow-ups; each turn runs the needs check (60 tokens max out).
-    name: 'Campaign letter guide (3 turns + needs check each turn)',
+    // 3 follow-ups; the engine decides every turn in code, so there is no needs check.
+    name: 'Campaign letter guide (3 turns, wording call only)',
     model: 'claude-haiku-4-5-20251001',
-    calls: conversation(3, (t) => buildCampaignInterviewBlocks(campCampaign, null, msgs(2 * t - 1) as never, null), {
-      system: NEEDS_SYSTEM,
-      outputTokens: 40,
+    calls: conversation(3, (t) => {
+      const messages = [{ role: 'assistant', content: 'Hi.' }, ...msgs(2 * t - 1)] as never;
+      const state = deriveState(campaignGuideDef, campaignGuideCtx({ lang: 'en', subject: 'school breakfast', flags: { positionOpen: false, openingQuestion: false } }), messages);
+      return buildCampaignInterviewBlocks(campCampaign, null, { plan: { kind: 'question', piece: 'detail', target: 'self', fixed: false }, state });
     }),
   },
   {
