@@ -290,8 +290,15 @@ const IDENTITY_CLAIMS: { label: string; claim: RegExp; support: RegExp }[] = [
   },
   {
     label: 'personal connection / anecdote',
-    claim: /\bpeople i know\b|\bsomeone i (?:know|love)\b|\bmy (?:friends?|neighbors?|coworkers?)\b[^.!?\n]{0,40}\b(?:died|lost|struggl\w*|can(?:'|no)t afford|was)\b|\bhappened to (?:me|us|my family)\b|\bmy (?:heat|power|water|electricity) was (?:shut|cut|turned) off\b/i,
+    claim: /\bpeople i know\b|\bsomeone i (?:know|love)\b|\bmy (?:friends?|neighbors?|coworkers?)\b[^.!?\n]{0,40}\b(?:died|lost|struggl\w*|can(?:'|no)t afford|was)\b|\bmy (?:heat|power|water|electricity) was (?:shut|cut|turned) off\b/i,
     support: /(?:\bi\b|\bmy\b|\bwe\b)[^.!?\n]{0,50}\b(?:friends?|neighbors?|coworkers?|know|someone|happened|shut ?off|cut ?off)\b/i,
+  },
+  {
+    // "...and that is exactly what happened to me": a connecting phrase that is theirs whenever they told an event of their own in the first person
+    // ("my food stamps got stolen", "a notary charged me"). The word "happened" need not be in their text. Without such an event in their words it stays a claim.
+    label: 'personal connection / anecdote',
+    claim: /\bhappened to (?:me|us|my family)\b/i,
+    support: /\bhappened\b|\b(?:i|we)\s+(?:\w+\s+){0,2}(?:got|had|was|were|lost|paid|waited|took|went|[a-z]{3,}ed)\b|\bmy\s+[^.!?\n]{0,40}\b(?:got|was|were|had|lost|[a-z]{3,}ed)\b|\b[a-z]{3,}ed\s+(?:me|us)\b|\b(?:took|stole|cost|made|left|gave|told|hit)\s+(?:me|us)\b/i,
   },
   {
     label: 'formerly incarcerated',

@@ -8,7 +8,7 @@ import { callClaude, deDash, extractJSON } from '@/lib/claude';
 import { sanitizeAiJurisdiction, getJurisdiction, jurisdictionSource } from '@/lib/issue-jurisdiction';
 import { validateCampaignAsk } from '@/lib/envelope';
 import { detectLanguage, translateToEnglish, translateToSpanish, type SupportedLanguage } from '@/lib/language';
-import { cleanBillTitle, answerTurns, letterProblems, pointBlockRun, stripLetterProblems, stripCadence, cosponsorToSupport, missingSupporterFigures, standingFromPhrase, standingOpening, openingHasStanding, statedDoubt, subjectUnsupported, cutBackKeepsPoint, dedupeStanding, CAUSAL_WHY, ADDRESSED_WHY, type LetterContext } from '@/lib/letter-fidelity';
+import { cleanBillTitle, answerTurns, letterProblems, pointBlockRun, stripLetterProblemsDetailed, stripCadenceDetailed, cadenceSentences, collapsedByChecks, restoreLostPoints, cosponsorToSupport, missingSupporterFigures, standingFromPhrase, standingOpening, openingHasStanding, statedDoubt, subjectUnsupported, cutBackKeepsPoint, dedupeStanding, type LetterContext } from '@/lib/letter-fidelity';
 import { weavePlan, weavePlanText, reorderBlock } from '@/lib/letter-weave';
 import { detectStance } from '@/lib/guide-engine';
 import { hasFixedPosition, resolveCampaignStance } from '@/lib/campaign-stance';
@@ -473,7 +473,8 @@ Draft the core message.`;
       // need: the model reaches for a dash most times it writes a paragraph.
       const cadence = detectAiCadence(body);
       if (attempt === 0 && cadence.length > 0) {
-        correction = `YOUR PREVIOUS DRAFT used machine-writing shapes: ${cadence.slice(0, 3).map((c) => `"${c}"`).join(', ')}. Rewrite in flat declarative sentences with none of them.`;
+        const named = cadenceSentences(body).slice(0, 3);
+        correction = `YOUR PREVIOUS DRAFT used machine-writing shapes: ${cadence.slice(0, 3).map((c) => `"${c}"`).join(', ')}.${named.length ? ` They are in ${named.length === 1 ? 'this sentence' : 'these sentences'}: ${named.map((n) => `"${n}"`).join(' ')}` : ''} Rewrite ${named.length ? 'only those sentences' : 'the draft'} in flat declarative sentences with none of them, and keep every fact of the constituent's and every talking point they carry.`;
         rejects.push(`attempt ${attempt}: ${correction.slice(0, 120)}`);
         body = '';
         continue;
@@ -633,11 +634,14 @@ Draft the core message.`;
       body = '';
     }
     let shippedAfterFailure = false;
+    // The model's own draft, before any repair: what the floor and the point restoration compare against.
+    let modelDraft = body;
     if (!body && candidates.length > 0) {
       // Every attempt failed a check. Ship the draft with the fewest hard failures (the first when tied), repaired below.
       const best = candidates.reduce((a, c) => (c.hard < a.hard ? c : a));
       console.warn('[generate-core] shipping the best draft after every attempt failed a check:', rejects);
       body = best.body;
+      modelDraft = best.body;
       out = best.out;
       shippedAfterFailure = true;
       // Repair what is genuinely wrong in it; keep the rest. A repair that would leave nothing is not made.
@@ -658,16 +662,34 @@ Draft the core message.`;
     // gave, machine-writing shapes, figures the supporter gave that were lost,
     // and then the organization's points.
     const beforeStrip = body;
-    const codeChanges = letterProblems(body, letterCtx).map((x) => ({ sentence: x.sentence, why: x.why }));
-    body = stripLetterProblems(body, letterCtx);
-    if (requireAllPoints && hasStory) {
-      const reordered = reorderBlock(body, weavePlan(points, standingSource.length ? standingSource : [inOwn]), letterCtx);
-      if (reordered !== body) codeChanges.push({ sentence: '(whole sentences moved next to the sentence of theirs they pair with)', why: 'block of organization points' });
-      body = reordered;
+    // The checks may repair what a clause brings in that nobody gave; they may not take the weave or a point out of the letter. Order: the
+    // specifics and fabrication checks, the move of a block of points, the machine-writing shapes. Then the floor, then the points.
+    const runChecks = (from: string, hardOnly: boolean) => {
+      const strip = stripLetterProblemsDetailed(from, letterCtx, { hardOnly });
+      let work = strip.body;
+      const cuts: { sentence: string; why: string; kind?: string; kept?: string | null; left?: boolean }[] = strip.cuts.map((c) => ({ ...c }));
+      if (requireAllPoints && hasStory) {
+        const reordered = reorderBlock(work, weavePlan(points, standingSource.length ? standingSource : [inOwn]), letterCtx);
+        if (reordered !== work) cuts.push({ sentence: '(whole sentences moved next to the sentence of theirs they pair with)', why: 'block of organization points' });
+        work = reordered;
+      }
+      if (!hardOnly) {
+        const cad = stripCadenceDetailed(work, letterCtx);
+        for (const r of cad.removed) cuts.push({ sentence: r, why: 'cadence', kept: null, kind: 'soft' });
+        for (const l of cad.left) cuts.push({ sentence: l, why: 'cadence shape left: it carries a point or the writer\'s facts, or is a "not X but Y" that is not the closing sentence', kept: l, left: true });
+        work = cad.body;
+      }
+      return { body: work, cuts };
+    };
+    let checked = runChecks(body, false);
+    const draftWords = modelDraft.split(/\s+/).filter(Boolean).length;
+    if (checked.body.trim() && collapsedByChecks(modelDraft, checked.body)) {
+      const hard = runChecks(body, true);
+      console.warn('[generate-core] the checks would have cut the draft from', draftWords, 'to', checked.body.split(/\s+/).filter(Boolean).length, 'words; keeping the model draft with only the invented specifics removed:', JSON.stringify(checked.cuts));
+      checked = { body: hard.body, cuts: [...hard.cuts, { sentence: '(floor: every other removal discarded)', why: 'collapse floor' }] };
     }
-    const beforeCadence = body;
-    body = stripCadence(body);
-    if (body !== beforeCadence) codeChanges.push({ sentence: '(sentences removed for machine-writing shapes)', why: 'cadence' });
+    const codeChanges = checked.cuts;
+    body = checked.body;
     if (codeChanges.length) console.info('[generate-core] code changes:', JSON.stringify(codeChanges));
     // "I want Congress to cosponsor H.R. 3390": members cosponsor, bodies do not, and this body goes to both chambers.
     body = cosponsorToSupport(body);
@@ -675,6 +697,12 @@ Draft the core message.`;
       // The checks must not leave a person without a letter: keep what the model wrote.
       console.warn('[generate-core] the fidelity checks left nothing; keeping the draft as written');
       body = beforeStrip;
+    }
+    // A point the checks (or the failed-draft repair) took out goes back as the model's own sentence, found by the word check, never by a model's yes.
+    if (requireAllPoints) {
+      const back = restoreLostPoints(body, modelDraft, points, letterCtx, userOwnWords);
+      if (back.restored.length) console.info('[generate-core] restored the model\'s sentence for a point the checks removed:', JSON.stringify(back.restored));
+      body = back.body;
     }
     const stillLost = missingSupporterFigures(`${String(out?.opening ?? '')} ${body}`, figureTurns);
     if (stillLost.length > 0) console.info('[generate-core] a figure the writer gave is not in the letter (left as is):', stillLost);

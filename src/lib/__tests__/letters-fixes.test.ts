@@ -78,10 +78,16 @@ describe('2: a trailing claim about the writer on a point sentence is cut', () =
     const s = 'Medicare does not cover hearing aids, and that number tells me this is not just my situation.';
     expect(stripLetterProblems(s, ctx)).toBe(s);
   });
-  it('person 5: "which would have given my community a voice before the rerouting added days to every package I send" goes', () => {
+  it('person 5: the whole sentence is not lost when a claim about the bill fails: the point is cut back to the clause that stands', () => {
     const p = ['The bill requires on-time performance to be reported publicly.'];
     const c: LetterContext = { supporter: 'I sell hand-dyed yarn and my packages are slow.', material: p.join('\n'), points: p };
     const s = 'The bill requires on-time performance to be reported publicly, which would have given my community a voice before the rerouting added days to every package I send.';
+    expect(stripLetterProblems(s, c)).toBe('The bill requires on-time performance to be reported publicly.');
+  });
+  it('a self-claim tail with none of her words in it still goes', () => {
+    const p = ['The bill requires on-time performance to be reported publicly.'];
+    const c: LetterContext = { supporter: 'I sell hand-dyed yarn and my packages are slow.', material: p.join('\n'), points: p };
+    const s = 'The bill requires on-time performance to be reported publicly, which is a road I can feel myself on.';
     expect(stripLetterProblems(s, c)).toBe('The bill requires on-time performance to be reported publicly.');
   });
 });

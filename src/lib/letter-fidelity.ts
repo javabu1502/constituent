@@ -10,7 +10,7 @@
  * fails is dropped; the retry loop in core-draft.ts names it first.
  */
 import { classifyAnswer } from './answer-kind';
-import { detectAiCadence, detectUnsourcedStats, dropSentences, licensedNumbers } from './message-quality';
+import { detectAiCadence, detectUnsourcedStats, detectUnsupportedIdentityClaims, licensedNumbers, sharesVerbatimRun } from './message-quality';
 import { splitSentences, talkingPointCoverage } from './talking-points';
 import { splitSentencesRaw, mapSentences } from './sentences';
 
@@ -98,11 +98,16 @@ function selfTailProblem(s: string, ctx: LetterContext): { cutAt: number } | nul
   if (ASK_CLAUSE.test(tail.replace(/^\s*(?:which|that|and that|and this|and it)\s+(?:is\s+)?(?:why\s+)?/i, ''))) return null;
   const st = stems4(tail);
   if (st.length === 0 || coverage(st, new Set(stems4(ctx.supporter))) >= 0.5) return null;
+  // A clause that picks up a word only the person used is their own sentence joined to the point: the weave, not an invented claim.
+  const personal = personalStems(ctx.supporter, ctx.material);
+  if (st.some((x) => personal.has(x))) return null;
+  // Four words in a row that are theirs ("it is not just about the high schoolers"): their own sentence, joined to the point.
+  if (sharesVerbatimRun(ctx.supporter, tail, 4)) return null;
   return { cutAt: m.index };
 }
 
 /** "..., so that concern is addressed": a verdict on their worry that they never gave. */
-const ADDRESSED = /\b(?:(?:that|this|the|your|my|their)\s+)?(?:concerns?|worr(?:y|ies)|doubts?|fears?)\s+(?:is|are|would be|will be|gets?)\s+(?:addressed|answered|resolved|met|handled|covered|taken care of)\b/i;
+const ADDRESSED = /\b(?:(?:that|this|the|your|my|their)\s+)?(?:concerns?|worr(?:y|ies)|doubts?|fears?)\s+(?:is|are|would be|will be|gets?)\s+(?:already\s+|fully\s+|now\s+)?(?:addressed|answered|resolved|met|handled|covered|taken care of)\b/i;
 function addressedProblem(s: string, ctx: LetterContext): { cutAt: number } | null {
   const m = ADDRESSED.exec(s);
   if (!m || ADDRESSED.test(ctx.supporter)) return null;
@@ -113,6 +118,46 @@ function addressedProblem(s: string, ctx: LetterContext): { cutAt: number } | nu
 const ASK_CLAUSE = /^\W*(?:(?:i|we)\s+(?:am|are|\'m|\'re)?\s*(?:ask\w*|want\w*|urge|hope|support|write|writ\w+|believe|am writing)\b|please\b)/i;
 const stems4 = (t: string): string[] => [...new Set((t.toLowerCase().match(/[a-z][a-z'-]{2,}/g) ?? []).map((w) => w.replace(/'s$/, '')).filter((w) => !FILLER.has(w) && !['they', 'them', 'their', 'thos', 'these', 'those', 'what', 'were', 'does', 'did'].includes(w)).map((w) => w.slice(0, 4)))];
 const coverage = (side: string[], unit: Set<string>): number => (side.length ? side.filter((x) => unit.has(x)).length / side.length : 1);
+
+/**
+ * The specifics a clause may not bring in: a number, a date, a named person, place or organization, a quotation, or a statistic
+ * or study that appears nowhere in what the person said, the organization's points, the campaign description, the bill title and
+ * summary, or the bill reference. Connecting and explanatory filler holds none of these, and a clause with none of them is never cut
+ * as "a cause nobody stated". Empty when the clause is clean.
+ */
+const MONTHS = 'January|February|March|April|May|June|July|August|September|October|November|December';
+const ALWAYS_NAMED_OK = new Set(['i', 'congress', 'senate', 'house', 'legislature', 'assembly', 'senator', 'senators', 'representative', 'representatives', 'american', 'americans', 'united', 'states', 'state', 'federal', 'bill', 'act', 'council', 'board', 'mayor', 'governor', 'president', 'constitution']);
+const BIG_NUMBER_WORDS = /\b(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundreds?|thousands?|millions?|billions?|dozens?)\b/gi;
+const STUDY_CLAIM = /\b(?:research|studies|a study|experts?|data|evidence|surveys?|polls?|reports?)\s+(?:shows?|has shown|have shown|finds?|found|suggests?|proves?|indicates?)\b|\baccording to\b/i;
+export function inventedSpecifics(text: string, ctx: LetterContext): string[] {
+  const source = `${ctx.supporter} ${ctx.material} ${(ctx.points ?? []).join(' ')} ${ctx.billRef ?? ''} ${ctx.billTitle ?? ''}`;
+  const srcLower = source.toLowerCase();
+  const out: string[] = [];
+  const licensed = licensedNumbers(source);
+  for (const m of text.match(/\d[\d,]*(?:\.\d+)?/g) ?? []) {
+    const v = parseFloat(m.replace(/,/g, ''));
+    if (Number.isFinite(v) && !licensed.has(v)) out.push(m);
+  }
+  for (const m of detectUnsourcedStats(text, source)) if (!out.includes(m)) out.push(m);
+  for (const m of text.match(BIG_NUMBER_WORDS) ?? []) if (!srcLower.includes(m.toLowerCase().replace(/s$/, ''))) out.push(m);
+  for (const m of text.match(new RegExp(`\\b(?:${MONTHS})\\b(?=\\s+\\d)`, 'g')) ?? []) if (!srcLower.includes(m.toLowerCase())) out.push(m);
+  const quote = QUOTE.exec(text);
+  if (quote && !srcLower.includes(quote[1].toLowerCase().replace(/[.,]$/, ''))) out.push(`"${quote[1]}"`);
+  const study = STUDY_CLAIM.exec(text);
+  if (study && !srcLower.includes(study[0].toLowerCase())) out.push(study[0]);
+  // Named people, places and organizations: a capitalised word in the middle of a sentence, or a short acronym, that nothing licenses.
+  const words = text.match(/[A-Za-z][A-Za-z'.-]*/g) ?? [];
+  for (let i = 0; i < words.length; i++) {
+    const w = words[i].replace(/[.'-]+$/, '');
+    const acronym = /^[A-Z]{2,}$/.test(w);
+    const capital = /^[A-Z][a-z]{2,}$/.test(w) && i > 0 && !new RegExp(`[.!?]\\s+${w}\\b`).test(text);
+    if (!acronym && !capital) continue;
+    const lower = w.toLowerCase();
+    if (ALWAYS_NAMED_OK.has(lower) || new RegExp(`\\b${lower.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`).test(srcLower)) continue;
+    out.push(w);
+  }
+  return [...new Set(out)];
+}
 
 /** The units a causal claim may rest on: everything they said as one, and each sentence or point of the organization's material. */
 function supportUnits(ctx: LetterContext): Set<string>[] {
@@ -165,7 +210,8 @@ function causalProblem(s: string, ctx: LetterContext): { cutAt: number } | null 
   const comma = s.lastIndexOf(',', m.index);
   const cutAt = comma >= 0 ? comma : m.index;
   const ok = supportUnits(ctx).some((u) => coverage(before, u) >= 0.6 && coverage(rest, u) >= 0.6) || clauseSupported(s.slice(cutAt), ctx) || continuesPoint(s, cutAt, after, ctx);
-  return ok ? null : { cutAt };
+  // Round 5: connecting and explanatory filler stays. The clause is cut only when it brings a specific nobody gave.
+  return ok || inventedSpecifics(s.slice(cutAt), ctx).length === 0 ? null : { cutAt };
 }
 
 /** "..., and the harm to their lives keeps going", "..., so the money does not have to come from somewhere else": a trailing clause with next to nothing behind it. */
@@ -177,12 +223,12 @@ function trailingProblem(s: string, ctx: LetterContext): { cutAt: number } | nul
   const st = stems4(tail);
   if (st.length < 3 || REFLECTION.test(tail)) return null;
   const all = new Set(stems4(`${ctx.supporter} ${ctx.material} ${(ctx.points ?? []).join(' ')}`));
-  return coverage(st, all) < 0.34 && !clauseSupported(tail, ctx) && !continuesPoint(s, m.index, tail, ctx) ? { cutAt: m.index } : null;
+  return coverage(st, all) < 0.34 && !clauseSupported(tail, ctx) && !continuesPoint(s, m.index, tail, ctx) && inventedSpecifics(tail, ctx).length > 0 ? { cutAt: m.index } : null;
 }
 
 /** "Part-time rentals like mine add income for homeowners": a general claim drawn from their own case. */
 function likeMineProblem(s: string, ctx: LetterContext): boolean {
-  return /\b[a-z]+s\s+like\s+(?:mine|ours|us)\b/i.test(s) && coverage(stems4(s), new Set(stems4(`${ctx.supporter} ${ctx.material}`))) < 0.7;
+  return /\b[a-z]+s\s+like\s+(?:mine|ours|us)\b/i.test(s) && coverage(stems4(s), new Set(stems4(`${ctx.supporter} ${ctx.material}`))) < 0.7 && inventedSpecifics(s, ctx).length > 0;
 }
 
 /** Content stems only the supporter used (not the organization's material): what makes a sentence theirs. */
@@ -308,58 +354,240 @@ export function letterProblems(body: string, ctx: LetterContext): { sentence: st
   return out;
 }
 
+export interface LetterCut {
+  sentence: string;
+  why: string;
+  /** What stands in its place: the clause that remained, or null when the sentence went. */
+  kept: string | null;
+  /** hard: an invented specific or fabrication. soft: a judgment about a claim on the writer (self-claim tail, "concern addressed", a point written as experience). */
+  kind: 'hard' | 'soft';
+  /** The sentence carries a point or the person's facts and could not be cut cleanly, so it was left as the model wrote it. */
+  left?: boolean;
+}
+
+/** Whether a sentence carries an organization point or anything of the person's own (their words, their numbers). */
+export function carriesPointOrPerson(sentence: string, ctx: LetterContext): boolean {
+  if (ctx.points?.length && talkingPointCoverage(sentence, ctx.points).covered.length > 0) return true;
+  // The person's facts: a number of theirs, two words only they used, or the one word of a very short sentence. A single shared word is a coincidence.
+  const personal = personalStems(ctx.supporter, ctx.material);
+  const stems = stems4(sentence);
+  const hits = stems.filter((x) => personal.has(x)).length;
+  return hits >= 2 || (hits >= 1 && stems.length <= 3) || ((sentence.match(/\d[\d,.]*/g) ?? []).length > 0 && hasPersonal(sentence, ctx, new Set()));
+}
+
+const wc = (t: string): number => (t.trim() ? t.trim().split(/\s+/).length : 0);
+
 /**
- * Fix the failing sentences. An unsupported cause is cut back to the clause that stands (or the sentence goes when too little
- * is left); an organization point written as their own experience is rewritten in neutral form, as the point itself; every
- * other problem drops the sentence. A sentence that only pastes the title keeps what came before the pasted run.
+ * A sentence cut back to the longest head that stands on its own, ending at a clause boundary (", which ...", ", and ...", ", so ..."):
+ * the point or the person's words in the head stay and the clause that fails goes. Null when no head of five words or more is clean.
  */
-export function stripLetterProblems(body: string, ctx: LetterContext): string {
+export function trimToClean(sentence: string, ctx: LetterContext): string | null {
+  const s = sentence.trim();
+  const cuts = [...s.matchAll(/,\s+(?:which|that|and|so|but|because|since|while|where)\b|;\s+/gi)].map((m) => m.index!).reverse();
+  for (const at of cuts) {
+    const head = cutBack(s, at);
+    if (head && !letterSentenceProblem(head, ctx)) return head;
+  }
+  return null;
+}
+
+/** Drop the marked sentences and nothing else. A sentence after a dropped one that begins "That ..." goes too only when it holds nothing of the person's and no point. */
+function dropMarked(text: string, marked: Set<string>, ctx: LetterContext): string {
+  const leans = /^(?:that|this|it|those|these|such|they|he|she)\b/i;
+  const paras = text.split(/\n\s*\n/).map((para) => {
+    const kept: string[] = [];
+    let dropped = false;
+    for (const sentence of splitSentences(para.trim())) {
+      if (marked.has(sentence.trim()) || (dropped && leans.test(sentence) && !carriesPointOrPerson(sentence, ctx))) { dropped = true; continue; }
+      dropped = false;
+      kept.push(sentence);
+    }
+    return kept.join(' ');
+  }).filter(Boolean);
+  return paras.join('\n\n').trim();
+}
+
+/**
+ * Fix the failing sentences, and say what was done to each. A clause that brings an invented specific is cut back to the part that
+ * stands; a sentence that carries a point or the person's facts is never removed for a connecting clause (when it cannot be cut
+ * cleanly it is left as the model wrote it). Self-claim tails, "concern addressed" and a point written as experience are the soft
+ * repairs: with `hardOnly` they are left alone. Every other problem drops the sentence.
+ */
+export function stripLetterProblemsDetailed(body: string, ctx: LetterContext, opts: { hardOnly?: boolean } = {}): { body: string; cuts: LetterCut[] } {
   const toDrop = new Set<string>();
+  const cuts: LetterCut[] = [];
   const fixed = body.split(/\n\s*\n/).map((para) => {
     const out: string[] = [];
     for (const sentence of splitSentences(para)) {
       const why = letterSentenceProblem(sentence, ctx);
       if (!why) { out.push(sentence); continue; }
+      const s = sentence.trim();
       if (why === CAUSAL_WHY || why === ADDRESSED_WHY) {
-        const cut = (why === ADDRESSED_WHY ? addressedProblem(sentence.trim(), ctx) : null) ?? selfTailProblem(sentence.trim(), ctx) ?? causalProblem(sentence.trim(), ctx) ?? trailingProblem(sentence.trim(), ctx);
-        const kept = cut ? cutBack(sentence.trim(), cut.cutAt) : null;
-        if (kept && !letterSentenceProblem(kept, ctx)) out.push(kept);
+        const addressed = why === ADDRESSED_WHY ? addressedProblem(s, ctx) : null;
+        const self = addressed ? null : selfTailProblem(s, ctx);
+        const soft = !!addressed || !!self;
+        if (soft && opts.hardOnly) { out.push(sentence); continue; }
+        const cut = addressed ?? self ?? causalProblem(s, ctx) ?? trailingProblem(s, ctx);
+        const kept = cut ? cutBack(s, cut.cutAt) : null;
+        if (kept && !letterSentenceProblem(kept, ctx)) { out.push(kept); cuts.push({ sentence: s, why, kept, kind: soft ? 'soft' : 'hard' }); continue; }
+        if (carriesPointOrPerson(s, ctx)) { out.push(sentence); cuts.push({ sentence: s, why, kept: s, kind: soft ? 'soft' : 'hard', left: true }); continue; }
+        cuts.push({ sentence: s, why, kept: null, kind: soft ? 'soft' : 'hard' });
         continue;
       }
       if (why === PERSONAL_WHY) {
+        if (opts.hardOnly) { out.push(sentence); continue; }
         const point = ctx.points ? pointCarried(sentence, ctx.points) : null;
-        if (point) { const t = point.trim().replace(/\s+/g, ' ').replace(/[.!?]+$/, ''); out.push(`${t.charAt(0).toUpperCase()}${t.slice(1)}.`); }
+        if (point) { const t = point.trim().replace(/\s+/g, ' ').replace(/[.!?]+$/, ''); const rewritten = `${t.charAt(0).toUpperCase()}${t.slice(1)}.`; out.push(rewritten); cuts.push({ sentence: s, why, kept: rewritten, kind: 'soft' }); }
+        else cuts.push({ sentence: s, why, kept: null, kind: 'soft' });
         continue;
       }
-      toDrop.add(sentence.trim());
+      // A sentence that carries a point or the writer's facts is cut back to the clause that stands rather than dropped whole.
+      const trimmed = carriesPointOrPerson(s, ctx) ? trimToClean(s, ctx) : null;
+      if (trimmed) { out.push(trimmed); cuts.push({ sentence: s, why, kept: trimmed, kind: 'hard' }); continue; }
+      toDrop.add(s);
+      cuts.push({ sentence: s, why, kept: null, kind: 'hard' });
       out.push(sentence);
     }
     return out.join(' ');
   }).join('\n\n');
-  // Sentences marked for the ordinary drop go through dropSentences, which also removes a follow-on that leans on them.
-  return dropSentences(fixed, (x) => toDrop.has(x.trim()));
+  return { body: toDrop.size ? dropMarked(fixed, toDrop, ctx) : fixed, cuts };
 }
 
-/** Drop sentences (or adjacent pairs) that read as machine writing, when a retry did not fix them. */
-export function stripCadence(body: string): string {
+export function stripLetterProblems(body: string, ctx: LetterContext, opts: { hardOnly?: boolean } = {}): string {
+  return stripLetterProblemsDetailed(body, ctx, opts).body;
+}
+
+const CADENCE_NOT_BUT = /\bnot\b[^.!?]*\bbut\b|\bnot (?:a |an |just |simply |only )?[^.,;:]{1,40}, not\b/i;
+
+/**
+ * Machine-writing shapes left after the retry. Only the sentence that holds the shape goes, never its neighbour; a shape that
+ * spans two sentences ("X is not Y. It is Z.") removes the second. A sentence that carries a point or the person's facts is left
+ * as the model wrote it (the retry already named it once), and a "not X but Y" is left unless it is the closing sentence of the
+ * body. Without a context every flagged sentence goes.
+ */
+export function stripCadenceDetailed(body: string, ctx?: LetterContext): { body: string; removed: string[]; left: string[] } {
+  const removed: string[] = [];
+  const left: string[] = [];
   let text = body;
   for (let round = 0; round < 3 && detectAiCadence(text).length > 0; round++) {
+    let changed = false;
     const paras = text.split(/\n\s*\n/).map((p) => splitSentencesRaw(p, { loose: true }));
-    const next = paras.map((ss) => {
-      const kept: string[] = [];
+    const next = paras.map((ss, pi) => {
+      const keep = ss.map(() => true);
+      const protectedSentence = (x: string) => !!ctx && carriesPointOrPerson(x, ctx);
       for (let i = 0; i < ss.length; i++) {
-        if (detectAiCadence(ss[i]).length > 0) continue;
-        if (i + 1 < ss.length && detectAiCadence(`${ss[i]} ${ss[i + 1]}`).length > 0) {
-          i++;
-          continue;
-        }
-        kept.push(ss[i]);
+        const flagged = detectAiCadence(ss[i]).length > 0;
+        const pair = !flagged && i > 0 && keep[i - 1] && detectAiCadence(ss[i - 1]).length === 0 && detectAiCadence(`${ss[i - 1]} ${ss[i]}`).length > 0;
+        if (!flagged && !pair) continue;
+        const closing = pi === paras.length - 1 && i === ss.length - 1;
+        if (CADENCE_NOT_BUT.test(flagged ? ss[i] : `${ss[i - 1]} ${ss[i]}`) && !closing) { if (!left.includes(ss[i])) left.push(ss[i]); continue; }
+        if (protectedSentence(ss[i])) { if (!left.includes(ss[i])) left.push(ss[i]); continue; }
+        keep[i] = false;
+        removed.push(ss[i]);
+        // A shape that spans two sentences ("This is not X. It is Y.") is those two sentences; the first goes with it only when it holds nothing of the writer's or a point's.
+        if (pair && !protectedSentence(ss[i - 1])) { keep[i - 1] = false; removed.push(ss[i - 1]); }
+        changed = true;
       }
-      return kept.join(' ');
+      return ss.filter((_, i) => keep[i]).join(' ');
     });
     text = next.filter(Boolean).join('\n\n');
+    if (!changed) break;
   }
-  return text;
+  return { body: text, removed, left };
+}
+
+/** Drop sentences that read as machine writing, when a retry did not fix them: only the flagged sentence, never its neighbour. */
+export function stripCadence(body: string, ctx?: LetterContext): string {
+  return stripCadenceDetailed(body, ctx).body;
+}
+
+/** The sentences of a body that hold a machine-writing shape, for naming in the retry. */
+export function cadenceSentences(body: string): string[] {
+  const out: string[] = [];
+  for (const para of body.split(/\n\s*\n/)) {
+    const ss = splitSentencesRaw(para, { loose: true });
+    ss.forEach((x, i) => {
+      if (detectAiCadence(x).length > 0) out.push(x.trim());
+      else if (i > 0 && detectAiCadence(`${ss[i - 1]} ${x}`).length > 0) out.push(`${ss[i - 1].trim()} ${x.trim()}`);
+    });
+  }
+  return [...new Set(out)];
+}
+
+/**
+ * The floor against collapse: the checks together removed more than a quarter of the draft's words, left fewer than two sentences,
+ * or left under 60 words from a draft over 90. When true the caller discards every removal but the invented specifics.
+ */
+export function collapsedByChecks(draft: string, final: string): boolean {
+  const before = wc(draft);
+  const after = wc(final);
+  if (before === 0) return false;
+  const sentences = final.split(/\n\s*\n/).reduce((n, p) => n + splitSentences(p).length, 0);
+  return after < before * 0.75 || sentences < 2 || (before > 90 && after < 60);
+}
+
+/** One model sentence made safe to put back: an unsupported identity clause or a specific-bearing clause is cut off; null when too little would stand. */
+export function repairForRestore(sentence: string, ctx: LetterContext, userText: string): string | null {
+  let s = sentence.trim();
+  for (let i = 0; i < 4; i++) {
+    const claims = detectUnsupportedIdentityClaims(s, userText);
+    const why = letterSentenceProblem(s, ctx);
+    if (claims.length === 0 && !why) return s;
+    if (claims.length > 0) {
+      const parts = s.replace(/[.!?]+$/, '').split(/,\s+(?=(?:and|which|that|but|so)\b)/i);
+      const kept = parts.filter((p) => detectUnsupportedIdentityClaims(p, userText).length === 0);
+      if (kept.length === 0 || kept.length === parts.length) return null;
+      s = `${kept.join(', ')}.`;
+      continue;
+    }
+    if (why === CAUSAL_WHY || why === ADDRESSED_WHY) {
+      const cut = addressedProblem(s, ctx) ?? selfTailProblem(s, ctx) ?? causalProblem(s, ctx) ?? trailingProblem(s, ctx);
+      const kept = cut ? cutBack(s, cut.cutAt) : null;
+      if (!kept) return null;
+      s = kept;
+      continue;
+    }
+    const trimmed = trimToClean(s, ctx);
+    if (!trimmed) return null;
+    s = trimmed;
+  }
+  return null;
+}
+
+/**
+ * Points the checks took out of the letter: for each point the word check no longer finds in `final` but does find in the model's own
+ * draft, the model's sentence for it goes back (made safe by `repairForRestore`), after the nearest sentence before it that survived.
+ * Returns the new body and what was restored. A point that cannot be restored is left to the caller.
+ */
+export function restoreLostPoints(final: string, draft: string, points: string[], ctx: LetterContext, userText: string): { body: string; restored: { point: string; sentence: string }[] } {
+  const lost = talkingPointCoverage(final, points).missing.filter((pt) => talkingPointCoverage(draft, [pt]).covered.length > 0);
+  if (lost.length === 0) return { body: final, restored: [] };
+  const orig = draft.split(/\n\s*\n/).flatMap((para) => splitSentences(para).map((x) => x.trim()));
+  let paras = final.split(/\n\s*\n/).map((para) => splitSentences(para).map((x) => x.trim()));
+  const restored: { point: string; sentence: string }[] = [];
+  for (const pt of lost) {
+    const idx = orig.findIndex((x) => talkingPointCoverage(x, [pt]).covered.length > 0);
+    if (idx < 0) continue;
+    const fixedSentence = repairForRestore(orig[idx], ctx, userText);
+    if (!fixedSentence) continue;
+    const has = (x: string) => paras.some((p) => p.includes(x));
+    let placed = false;
+    for (let j = idx - 1; j >= 0 && !placed; j--) {
+      if (!has(orig[j])) continue;
+      const pi = paras.findIndex((p) => p.includes(orig[j]));
+      paras[pi].splice(paras[pi].indexOf(orig[j]) + 1, 0, fixedSentence);
+      placed = true;
+    }
+    for (let j = idx + 1; j < orig.length && !placed; j++) {
+      if (!has(orig[j])) continue;
+      const pi = paras.findIndex((p) => p.includes(orig[j]));
+      paras[pi].splice(paras[pi].indexOf(orig[j]), 0, fixedSentence);
+      placed = true;
+    }
+    if (!placed) { if (paras.length === 0) paras = [[]]; paras[paras.length - 1].push(fixedSentence); }
+    restored.push({ point: pt, sentence: fixedSentence });
+  }
+  return { body: paras.filter((p) => p.length).map((p) => p.join(' ')).join('\n\n'), restored };
 }
 
 const FIGURE = /\$\s?\d[\d,]*(?:\.\d+)?|\d[\d,]*(?:\.\d+)?\s*(?:%|percent|miles?|hours?|minutes?|days?|weeks?|months?|years?)\b/gi;
@@ -570,6 +798,9 @@ export function standingFromPhrase(raw: unknown, said: string): WriterStanding |
   const phrase = String(raw ?? '').trim().replace(/^["'\u201c\u2018]+|["'\u201d\u2019.!?\s]+$/g, '').replace(/\s+/g, ' ');
   const words = phrase.split(' ');
   if (words.length < 3 || words.length > 16 || !/^(?:i\b|i'|i\u2019|my\b)/i.test(phrase)) return null;
+  // Who they are: a role, a tenure, or a relation with a stated role. "My kids wait for bus" is something they said, not who they are (round 4, letter 3).
+  const named = writerStandings([phrase])[0] || STANDING.test(phrase) || new RegExp(DURATION, 'i').test(phrase) || ROLE_NOUN.test(phrase) || /^i(?:\s|'ve\s|\u2019ve\s)+(?:run|own|teach|coach|manage|operate|volunteer|work|sell|drive|farm|ranch|clean|cook|care)\b/i.test(phrase);
+  if (!named) return null;
   // Who they are, never something that happened to them or that they did once.
   if (/\b(?:lost|filed|got|gets|received|sent|paid|asked|called|used|went|came|took|found|told|denied|fired|laid|died|passed|shut|billed|charged|quoted|waited|waiting|evicted)\b/i.test(phrase)) return null;
   const have = new Set(contentStems(said));

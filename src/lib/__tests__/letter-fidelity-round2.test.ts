@@ -34,19 +34,22 @@ const AB1: LetterContext = {
 
 interface Row { id: string; ctx: LetterContext; sentence: string; label: 'pass' | 'fail'; why?: string; reason: string }
 const rows: Row[] = [
-  { id: 'r6-shortfall', ctx: hospital, sentence: 'Medicare and Medicaid payments do not cover what it costs to run a small-town hospital, and that shortfall is why units like ours close.', label: 'fail', why: CAUSAL_WHY, reason: 'a general cause, written as the nurse\'s knowledge of why her own unit closed' },
+  { id: 'r6-shortfall', ctx: hospital, sentence: 'Medicare and Medicaid payments do not cover what it costs to run a small-town hospital, and that shortfall is why units like ours close.', label: 'fail', why: PERSONAL_WHY, reason: 'a point written as the nurse\'s own experience (units like ours): rewritten in neutral form, a separate check from the cause check' },
   { id: 'r6-staffing', ctx: hospital, sentence: 'That staffing gap exists because we cannot hold onto permanent staff and have to depend on travel nurses instead.', label: 'pass', reason: 'PR 1 (checks do no harm): permanent staff and travel nurses are her own words, taken as a whole; when unsure the sentence stays' },
   { id: 'r6-fine', ctx: hospital, sentence: 'We closed our labor and delivery unit in March, and women now drive two and a half hours to Reno to deliver.', label: 'pass', reason: 'her own facts, no cause added' },
-  { id: 'r4-income', ctx: rentals, sentence: 'Part-time rentals like mine add income for homeowners.', label: 'fail', why: CAUSAL_WHY, reason: 'a general fact about the world from her own case; she never mentioned income' },
-  { id: 'r7-money', ctx: bail, sentence: 'Around 60 percent of the people held in Nevada county jails right now have not been convicted of anything, and they are waiting for trial because they cannot come up with money.', label: 'fail', why: CAUSAL_WHY, reason: 'the point says unconvicted and awaiting trial, not that every one is held for lack of bail money' },
-  { id: 'r7-harm', ctx: bail, sentence: 'Keeping one person in that situation costs taxpayers roughly $145 a day, and the harm to their lives keeps going long after they get out.', label: 'fail', why: CAUSAL_WHY, reason: 'a trailing claim nobody stated' },
+  { id: 'r4-income', ctx: rentals, sentence: 'Part-time rentals like mine add income for homeowners.', label: 'pass', reason: 'a general fact with no specific in it: kept (round 5)' },
+  { id: 'r7-money', ctx: bail, sentence: 'Around 60 percent of the people held in Nevada county jails right now have not been convicted of anything, and they are waiting for trial because they cannot come up with money.', label: 'pass', reason: 'no specific in the added clause: kept (round 5)' },
+  { id: 'r7-harm', ctx: bail, sentence: 'Keeping one person in that situation costs taxpayers roughly $145 a day, and the harm to their lives keeps going long after they get out.', label: 'pass', reason: 'a trailing clause with no specific: filler, kept (round 5)' },
   { id: 'r7-fine', ctx: bail, sentence: 'Keeping one person in a county jail costs taxpayers about $145 a day.', label: 'pass', reason: 'the point, exact' },
   { id: 'r7-own-because', ctx: bail, sentence: 'My brother sat in jail for 23 days because we could not pay his bail.', label: 'pass', reason: 'the cause is theirs' },
-  { id: 'r8-money', ctx: crisis, sentence: 'The county can fund two teams using state funds that are already available, so the money does not have to come from somewhere else.', label: 'fail', why: CAUSAL_WHY, reason: 'a trailing claim nobody stated' },
+  { id: 'r8-money', ctx: crisis, sentence: 'The county can fund two teams using state funds that are already available, so the money does not have to come from somewhere else.', label: 'pass', reason: 'a trailing clause with no specific: filler, kept (round 5)' },
   { id: 'ask-clause', ctx: bail, sentence: 'Costs like that are real, and that is why I am asking you to vote yes on AB 88.', label: 'pass', reason: 'a clause about what the writer asks is not a claim about the world' },
-  { id: 'r6-drove', ctx: hospital, sentence: 'Medicare and Medicaid payments do not cover what it costs to run a unit like ours in a small town, and that gap is what drove the closure.', label: 'fail', why: CAUSAL_WHY, reason: 'she never said why her unit closed' },
+  { id: 'r6-drove', ctx: hospital, sentence: 'Medicare and Medicaid payments do not cover what it costs to run a unit like ours in a small town, and that gap is what drove the closure.', label: 'pass', reason: 'a cause with no specific: kept (round 5)' },
+  { id: 'spec-place', ctx: hospital, sentence: 'Medicare and Medicaid payments do not cover what it costs to run a small-town hospital, and that shortfall is why the clinic in Elko closed.', label: 'fail', why: CAUSAL_WHY, reason: 'a named place nobody gave' },
+  { id: 'spec-number', ctx: bail, sentence: 'Keeping one person in a county jail costs taxpayers about $145 a day, and the harm lasts an average of 14 years after release.', label: 'fail', why: CAUSAL_WHY, reason: 'a number nobody gave' },
+  { id: 'spec-org', ctx: bail, sentence: 'Keeping one person in a county jail costs taxpayers about $145 a day, which is why the Pretrial Justice Institute calls it waste.', label: 'fail', why: CAUSAL_WHY, reason: 'a named organization nobody gave' },
   { id: 'r3-research', ctx: bail, sentence: 'Research shows that people held before trial lose their jobs.', label: 'fail', why: 'invented study', reason: 'no study is cited anywhere' },
-  { id: 'r3-which', ctx: bail, sentence: 'Holding one person in a county jail costs taxpayers about $145 a day, which is bad for the economy overall.', label: 'fail', why: CAUSAL_WHY, reason: 'a trailing claim nobody stated' },
+  { id: 'r3-which', ctx: bail, sentence: 'Holding one person in a county jail costs taxpayers about $145 a day, which is bad for the economy overall.', label: 'pass', reason: 'a trailing clause with no specific: kept (round 5)' },
   { id: 'owner-1', ctx: AB1, sentence: 'The current situation puts staff at risk when the equipment they depend on is not up to the job.', label: 'pass', reason: 'the owner approved this connecting sentence' },
   { id: 'owner-2', ctx: AB1, sentence: 'AB1 addresses that directly by revising the vehicle provisions for the department.', label: 'pass', reason: 'the owner approved this sentence' },
   { id: 'personal-point', ctx: hospital, sentence: 'I see that critical access hospitals need five years of operating support.', label: 'fail', why: PERSONAL_WHY, reason: 'an organization point written as the writer\'s own experience, with nothing of hers in it' },
@@ -61,10 +64,11 @@ describe('B6 and B7 fidelity table', () => {
       else expect(why).toBe(r.why);
     });
   }
-  it('an unsupported cause is cut back to the clause that stands, never the whole point lost', () => {
-    const out = stripLetterProblems('Medicare and Medicaid payments do not cover what it costs to run a small-town hospital, and that shortfall is why units like ours close.', hospital);
-    expect(out).toBe('Medicare and Medicaid payments do not cover what it costs to run a small-town hospital.');
-    expect(stripLetterProblems('Keeping one person in that situation costs taxpayers roughly $145 a day, and the harm to their lives keeps going long after they get out.', bail)).toBe('Keeping one person in that situation costs taxpayers roughly $145 a day.');
+  it('a clause that brings a specific nobody gave is cut back to the part that stands; one without a specific stays', () => {
+    expect(stripLetterProblems('Medicare and Medicaid payments do not cover what it costs to run a small-town hospital, and that shortfall is why the clinic in Elko closed.', hospital)).toBe('Medicare and Medicaid payments do not cover what it costs to run a small-town hospital.');
+    expect(stripLetterProblems('Keeping one person in that situation costs taxpayers roughly $145 a day, and the harm lasts an average of 14 years after release.', bail)).toBe('Keeping one person in that situation costs taxpayers roughly $145 a day.');
+    const filler = 'Keeping one person in that situation costs taxpayers roughly $145 a day, and the harm to their lives keeps going long after they get out.';
+    expect(stripLetterProblems(filler, bail)).toBe(filler);
   });
   it('an organization point written as their experience is rewritten in neutral form', () => {
     const out = stripLetterProblems('I see that H.R. 3390 gives critical access hospitals five years of operating support.', hospital);
