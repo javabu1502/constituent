@@ -18,14 +18,14 @@
  * Client-safe: no server imports. The Draft button calls canDraftFromGuide,
  * which is the same engine function the server plans its hand-off with (H7).
  */
-import { canDraft, RELATIONS, WORD_END, type GuideCtx, type GuideDef, type Lang, type Msg, type PieceDef } from './guide-engine';
+import { canDraft, specificsIn, stanceIn, RELATIONS, WORD_END, type GuideCtx, type GuideDef, type Lang, type Msg, type PieceDef } from './guide-engine';
 
 export type GuidePiece = 'connection' | 'detail' | 'change' | 'view' | 'officials_know';
 
 /** Questions the guide may ask after the greeting. */
 export const GUIDE_MAX_QUESTIONS = 5;
-/** Answers averaging fewer words than this make the person terse. */
-export const TERSE_AVG_WORDS = 8;
+/** Answers averaging fewer words than this make the person terse (and the last answer must have added no new specific). */
+export const TERSE_AVG_WORDS = 5;
 /** A terse person gets at most this many questions, then the draft. */
 export const TERSE_MAX_QUESTIONS = 3;
 /** Words they must have written (or one specific) before a hand-off, when the pieces are in. */
@@ -42,9 +42,23 @@ export const CAMPAIGN_GUIDE_HANDOFF = /Draft my letter|Redactar mi carta|Draft m
 const NOW = /\b(right now|now|today|currently|at the moment|these days|as things are|ahora|hoy|actualmente)\b/i;
 const QUESTION_RELATION = new RegExp(`\\b(?:your|su|sus)\\s+(${RELATIONS})${WORD_END}`, 'iu');
 
+/** The last answer holds a number, date, duration, amount, count, place, role or relation that the answers before it did not. */
+export function addedSpecific(answers: ReadonlyArray<string>): boolean {
+  if (!answers.length) return false;
+  const key = (t: string): string[] => {
+    const sp = specificsIn(t);
+    return [...sp.numbers, ...sp.durations, ...sp.money, ...sp.counts, ...sp.dates, ...sp.places, ...sp.roles, ...sp.relations].map((x) => x.toLowerCase());
+  };
+  const before = new Set(answers.slice(0, -1).flatMap(key));
+  return key(answers[answers.length - 1]).some((k) => !before.has(k));
+}
+
 const detailTarget = (text: string): string => (NOW.test(text) ? 'current' : QUESTION_RELATION.exec(text)?.[1].toLowerCase() ?? 'self');
 
 const positionOpen = (ctx: GuideCtx) => !!ctx.flags.positionOpen;
+
+/** A guide line that asks for the person's view. Also how a bare "yes" or "no" is read as their stance. */
+export const CAMPAIGN_VIEW_QUESTION = /\b(your (view|position|opinion|stance)|where do you stand|which way|do you lean|su (opini[oó]n|postura|posici[oó]n)|qu[eé] opini[oó]n|qu[eé] opina)\b/i;
 
 const pieces: PieceDef[] = [
   {
@@ -71,6 +85,11 @@ const pieces: PieceDef[] = [
     targets: (s) => [s.relation ?? 'self', 'current', ...(s.relation ? ['self'] : [])],
     templates: [
       { target: '@relation', needs: ['relation'], text: { en: 'What has your {relation} told you about {noun}?', es: '¿Qué le ha contado su {relation} sobre {noun}?' } },
+      // Built on the judge's own noun phrase from their words ("the vans"); two forms per target, rotated, so two lines in a row do not read alike.
+      { target: 'current', needs: ['phrase'], text: { en: 'What is happening with {phrase} right now?', es: '¿Qué está pasando ahora con {phrase}?' } },
+      { target: 'current', needs: ['phrase'], text: { en: 'What have you noticed about {phrase} right now?', es: '¿Qué ha notado ahora sobre {phrase}?' } },
+      { target: 'self', needs: ['phrase'], text: { en: 'What have you seen or heard about {phrase}?', es: '¿Qué ha visto o escuchado sobre {phrase}?' } },
+      { target: 'self', needs: ['phrase'], text: { en: 'What do you know firsthand about {phrase}?', es: '¿Qué sabe usted de primera mano sobre {phrase}?' } },
       // The next three hold a noun or role of THEIRS; with none there is nothing to build on and the piece is skipped.
       { target: 'current', needs: ['noun'], text: { en: 'What is happening with {noun} right now?', es: '¿Qué está pasando ahora con {noun}?' } },
       { target: 'self', needs: ['noun'], text: { en: 'What have you seen or been told about {noun}?', es: '¿Qué ha visto o qué le han contado sobre {noun}?' } },
@@ -84,6 +103,7 @@ const pieces: PieceDef[] = [
     exemptFromBuildsOn: true,
     match: [/\b(would|will|could|might)\b.{0,120}\b(change|mean|differ)\b|\bqu[eé] cambiar[ií]a\b|\bcambiar[ií]a\b/i],
     templates: [
+      { needs: ['phrase'], text: { en: 'What would {subject} change about {phrase}?', es: '¿Qué cambiaría en cuanto a {phrase}?' } },
       { needs: ['relation'], text: { en: 'What would {subject} change for your {relation}?', es: '¿Qué cambiaría para su {relation} en cuanto {about}?' } },
       { needs: ['self'], text: { en: 'What would {subject} change for you?', es: '¿Qué cambiaría para usted en cuanto {about}?' } },
     ],
@@ -93,9 +113,11 @@ const pieces: PieceDef[] = [
     required: positionOpen,
     enabled: positionOpen,
     fixedOnWriteIt: positionOpen,
-    volunteeredBy: ['request'],
+    gatesHandoff: true,
+    // A side the person took in their own words (stanceIn): "I support this", "bad idea", "I'm against it". Nothing looser.
+    volunteeredBy: [(t) => stanceIn(t) !== null],
     exemptFromBuildsOn: true,
-    match: [/\b(your (view|position|opinion|stance)|where do you stand|which way|do you lean|su (opini[oó]n|postura|posici[oó]n)|qu[eé] opini[oó]n|qu[eé] opina)\b/i],
+    match: [CAMPAIGN_VIEW_QUESTION],
     templates: [{ text: { en: 'What is your view on {subject}?', es: '¿Qué opinión tiene usted sobre {subject}?' } }],
   },
   {
@@ -105,7 +127,10 @@ const pieces: PieceDef[] = [
     volunteeredBy: ['request'],
     exemptFromBuildsOn: true,
     match: [/\b(officials?|funcionarios|legislators?|lawmakers?|representatives?|senators?)\b.{0,60}\b(know|understand|do|sepan|entiendan|hagan|conozcan)\b/i],
-    templates: [{ text: { en: 'What do you want your officials to know about {subject}?', es: '¿Qué desea que sus funcionarios sepan sobre {subject}?' } }],
+    templates: [
+      { needs: ['phrase'], text: { en: 'What do you want your officials to know about {phrase}?', es: '¿Qué desea que sus funcionarios sepan sobre {phrase}?' } },
+      { text: { en: 'What do you want your officials to know about {subject}?', es: '¿Qué desea que sus funcionarios sepan sobre {subject}?' } },
+    ],
   },
 ];
 
@@ -145,8 +170,8 @@ export const campaignGuideDef: GuideDef = {
   pieces,
   defaultPiece: 'detail',
   classifyOrder: ['officials_know', 'view', 'change', 'connection'],
-  // A terse person (answers averaging under 8 words) gets three questions, not five.
-  ceiling: (_ctx, s) => (s.answers.length >= 2 && s.counters.answerWords / s.answers.length < TERSE_AVG_WORDS ? TERSE_MAX_QUESTIONS : GUIDE_MAX_QUESTIONS),
+  // A terse person gets three questions, not five, but only while their answers average under 5 words AND the last one added nothing specific.
+  ceiling: (_ctx, s) => (s.answers.length >= 2 && s.counters.answerWords / s.answers.length < TERSE_AVG_WORDS && !addedSpecific(s.answers) ? TERSE_MAX_QUESTIONS : GUIDE_MAX_QUESTIONS),
   floors: { words: GUIDE_HANDOFF_WORDS, specifics: 1 },
   minimumWords: GUIDE_FLOOR_WORDS,
   lines: {

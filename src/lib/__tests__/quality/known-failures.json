@@ -261,12 +261,5 @@
       "Q8"
     ],
     "reason": "Q6: a banned shape (or an abstract canned question) reaches the person; Q7: see docs/quality-bar.md; Q8: the policy is named by its official title, BDR or \"this issue\""
-  },
-  "campaign-03-one-word-answers": {
-    "rules": [
-      "H4",
-      "H5"
-    ],
-    "reason": "Product decision 2026-12-03: a terse person (answers averaging under 8 words) gets three questions, not five, so the hand-off comes at message 4 where this case expects a change question."
   }
 }

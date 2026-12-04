@@ -175,7 +175,7 @@ describe('cleanQuestion and validateQuestion', () => {
     ['What does your father say about the dangerous vehicles?', 'presupposes'],
     ["I think we have enough. Press 'Draft my letter' whenever you're ready.", 'handoff_not_allowed'],
     ['What would Department of Corrections vehicles change for your father?', 'wrong_piece'],
-    ['How would the vehicles help your father?', 'presupposes'],
+    ['How would the vehicles help your father?', 'neutral'],
     ['How do you feel about your father vehicles?', 'banned_shape'],
   ])('rejects %s as %s', (text, code) => {
     expect(check(text, 'detail', 'father', base)?.code).toBe(code);
@@ -209,12 +209,12 @@ describe('cleanQuestion and validateQuestion', () => {
     const m = [G, u('my father drives the vans')];
     expect(check('What have you seen about Department of Corrections vehicles?', 'detail', 'self', m)).toBeNull();
     expect(check('What have you seen about the department?', 'detail', 'self', [G, u('my father drives the vans'), a(Q.connection), u('the department is big')])).toBeNull();
-    expect(check('What have you seen about the weather?', 'detail', 'self', m)?.code).toBe('presupposes');
+    expect(check('What have you seen about the weather?', 'detail', 'self', m)?.code).toBe('builds_on');
     expect(check('What have you seen about the vans?', 'detail', 'self', [G, u('my father drives the vans'), a(Q.connection), u('and the buses too')])?.code).toBe('builds_on');
   });
   it('after a hardship, no cost or how-often question', () => {
     const m = [G, u('my father was hurt in a crash with the vans')];
-    expect(check('How often does your father drive the vans?', 'detail', 'father', m)?.code).toBe('presupposes');
+    expect(check('How often does your father drive the vans?', 'detail', 'father', m)?.code).toBe('hardship_cost');
     const m2 = [G, u('my father was hurt in a crash with the vans and drives them often')];
     expect(check('How often does your father drive the vans?', 'detail', 'father', m2)?.code).toBe('hardship_cost');
   });

@@ -10,6 +10,10 @@
  *   npx tsx --env-file=.env.local scripts/eval/campaign-guide-topics.ts <outDir> [ids...] [--letters]
  *
  * Writes one markdown + json file per conversation and INDEX.md to <outDir>.
+ * INDEX.md and each json carry the question sources (model first try, model
+ * retry, generator, fixed) and a count of each validator's rejections, and
+ * the markdown lists any acknowledgement clause that was sent. Calls are
+ * capped at EVAL_CALL_CAP (default 70).
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -18,10 +22,11 @@ import { CAMPAIGN_GUIDE_MAX_TOKENS } from '../../src/lib/campaign-interview-prom
 import { callClaude } from '../../src/lib/claude';
 import { callClaudeStreamFast } from '../../src/lib/claude-stream';
 import { draftCoreMessage } from '../../src/lib/core-draft';
-import { JUDGE_MAX_TOKENS } from '../../src/lib/guide-engine';
+import { detectStance, JUDGE_MAX_TOKENS } from '../../src/lib/guide-engine';
 import { participateCopy } from '../../src/lib/copy/participate';
 
-const CAP = 300;
+// The key is the owner's production key: a hard cap on every call (guide wording, judge, simulated person, letter).
+const CAP = Number(process.env.EVAL_CALL_CAP ?? 70);
 let calls = 0;
 const spend = (what: string) => { if (++calls > CAP) throw new Error(`call cap ${CAP} reached at ${what}`); };
 const CHEAP = 'claude-haiku-4-5-20251001';
@@ -175,7 +180,17 @@ async function runConv(conv: Conv, outDir: string, letters: boolean) {
     const j = (await res.json().catch(() => ({}))) as Record<string, string>;
     letter = { status: res.status, body: j.body, opening: j.opening, ask: j.ask, subject: j.subject };
   }
-  const result = { conv: { n: conv.n, id: conv.id, title: conv.title, topic: conv.topic, level: conv.level, orgPosition: conv.orgPosition, person: conv.person, manner: conv.manner }, log, questions, reason, callsUsed: calls - start, letter };
+  const sources: Record<string, number> = {};
+  const rejections: Record<string, number> = {};
+  for (const t of log) {
+    if (t.piece.startsWith('say:') || t.piece === 'handoff') continue;
+    sources[t.source] = (sources[t.source] ?? 0) + 1;
+    for (const x of t.rejected) { const code = x.why.split(':')[0]; rejections[code] = (rejections[code] ?? 0) + 1; }
+  }
+  // An acknowledgement clause is a statement before the question in a guide line.
+  const acks = log.filter((t) => !t.handoff && /^[^?¿]+[.]\s+[¿]?[A-Z][^.]*[?]$/.test(t.line.trim()) && t.line.split(/(?<=[.])\s+/).length === 2).map((t) => t.line);
+  const stance = detectStance(msgs);
+  const result = { sources, rejections, acks, stance, conv: { n: conv.n, id: conv.id, title: conv.title, topic: conv.topic, level: conv.level, orgPosition: conv.orgPosition, person: conv.person, manner: conv.manner }, log, questions, reason, callsUsed: calls - start, letter };
   fs.writeFileSync(path.join(outDir, `${conv.id}.json`), JSON.stringify(result, null, 2));
   const md = [
     `# ${conv.n}. ${conv.title}`,
@@ -192,6 +207,7 @@ async function runConv(conv: Conv, outDir: string, letters: boolean) {
       ...(t.rejected.length ? [`Rejected wording: ${t.rejected.map((x) => `"${x.wording}" (${x.why})`).join('; ')}`] : []),
       '',
     ]),
+    `Question sources: ${JSON.stringify(sources)}. Validator rejections: ${JSON.stringify(rejections)}. Acknowledgement clauses: ${acks.length ? acks.map((a) => `"${a}"`).join('; ') : 'none'}. Stance detected in their words: ${stance ?? 'none'}.`,
     `**Questions asked:** ${questions}. **Hand-off reason:** ${reason}. **Calls used:** ${calls - start}.`,
     ...(letter ? ['', '## Letter', letter.status !== 200 ? `(status ${letter.status})` : '', `Subject: ${letter.subject ?? ''}`, '', `${letter.opening ?? ''}`, '', `${letter.body ?? ''}`, '', `${letter.ask ?? ''}`] : []),
   ].join('\n');
@@ -217,6 +233,14 @@ async function runConv(conv: Conv, outDir: string, letters: boolean) {
     const rej = r.log.flatMap((t: TurnLog) => t.rejected.map((x) => `"${x.wording.slice(0, 70)}" (${x.why})`)).join('; ');
     idx.push(`| ${r.conv.n} | ${r.conv.title} | ${r.questions} | ${r.reason} | ${v} | ${r.log.filter((t: TurnLog) => t.source === 'retry').length} | ${r.log.filter((t: TurnLog) => t.source === 'generator').map((t: TurnLog) => t.line).join(' / ')} | ${rej} |`);
   }
-  fs.writeFileSync(path.join(outDir, 'INDEX.md'), idx.join('\n') + `\n\nModel calls this run: ${calls}\n`);
+  const tot: Record<string, number> = {};
+  const rej: Record<string, number> = {};
+  for (const r of rows) {
+    for (const [k, v] of Object.entries((r.sources ?? {}) as Record<string, number>)) tot[k] = (tot[k] ?? 0) + v;
+    for (const [k, v] of Object.entries((r.rejections ?? {}) as Record<string, number>)) rej[k] = (rej[k] ?? 0) + v;
+  }
+  const n = Object.values(tot).reduce((a, b) => a + b, 0);
+  const summary = `\n\nQuestion sources across ${n} questions: ${Object.entries(tot).map(([k, v]) => `${k} ${v} (${Math.round((100 * v) / Math.max(1, n))}%)`).join(', ')}.\nValidator rejections: ${Object.entries(rej).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(', ') || 'none'}.`;
+  fs.writeFileSync(path.join(outDir, 'INDEX.md'), idx.join('\n') + summary + `\n\nModel calls this run: ${calls}\n`);
   console.log('calls this run:', calls);
 })();

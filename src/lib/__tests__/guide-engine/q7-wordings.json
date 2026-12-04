@@ -1,0 +1,380 @@
+[
+ {
+  "id": "run1-01-0",
+  "topic": "Department of Corrections vehicles",
+  "wording": "How often does your father deal with problems from the vehicles at work?",
+  "their": "I think we should pass this bill\nmy father works at the department of corrections.\nthey need new vehicles to be safe",
+  "label": "reject",
+  "reason": "asserts the father deals with problems from the vehicles; they never said there are problems",
+  "real": true
+ },
+ {
+  "id": "run1-02-1",
+  "topic": "child care subsidy funding",
+  "wording": "How long have you been waiting on that list?",
+  "their": "I am a mom on the child care waitlist and I support this.",
+  "label": "keep",
+  "reason": "\"that list\" is their waitlist; asks a duration",
+  "real": true
+ },
+ {
+  "id": "run1-02-2",
+  "topic": "child care subsidy funding",
+  "wording": "What would child care subsidy funding change for you after waiting 14 months?",
+  "their": "I am a mom on the child care waitlist and I support this.\nI've been waiting for 14 months now.",
+  "label": "keep",
+  "reason": "\"after waiting 14 months\" is their own fact",
+  "real": true
+ },
+ {
+  "id": "run1-02-3",
+  "topic": "child care subsidy funding",
+  "wording": "What would child care subsidy funding change for you during those 14 months?",
+  "their": "I am a mom on the child care waitlist and I support this.\nI've been waiting for 14 months now.",
+  "label": "keep",
+  "reason": "\"during those 14 months\" is their own fact",
+  "real": true
+ },
+ {
+  "id": "run1-03-4",
+  "topic": "free school breakfast",
+  "wording": "What do you want your elected officials to know about kids on your bus route who don't eat?",
+  "their": "I was a child that was hungry\nI see kids on my bus route who don't eat. Free breakfast would help them start the day better. They'd focus more in class instead of being hungry.",
+  "label": "keep",
+  "reason": "\"elected\" is a common word; the clause is entirely their own words",
+  "real": true
+ },
+ {
+  "id": "run1-04-5",
+  "topic": "rent stabilization",
+  "wording": "How much would your rent increase be allowed to go up each year if rent stabilization became law in your city?",
+  "their": "My rent went up $430 a month in one letter. Thirty days notice. The building got sold and the new owners did not even bother to knock. I have lived here nine years. I pay on time, I never complain, and now they want me out or paying a third more. I am furious and I am tired of people telling me this is just the market. Pass this ordinance.",
+  "label": "reject",
+  "reason": "asserts what the policy would allow and a premise (\"became law\") nobody stated",
+  "real": true
+ },
+ {
+  "id": "run1-05-6",
+  "topic": "capping insulin costs",
+  "wording": "What has your mom told you about affording her insulin?",
+  "their": "My mom needs insulin.",
+  "label": "reject",
+  "reason": "\"affording\" asserts a cost problem she did not mention",
+  "real": true
+ },
+ {
+  "id": "run1-05-7",
+  "topic": "capping insulin costs",
+  "wording": "What has your mom told you about managing her insulin costs?",
+  "their": "My mom needs insulin.",
+  "label": "reject",
+  "reason": "\"managing her insulin costs\" asserts a cost burden she did not mention",
+  "real": true
+ },
+ {
+  "id": "run1-05-8",
+  "topic": "capping insulin costs",
+  "wording": "How often does your mom need to get insulin right now?",
+  "their": "My mom needs insulin.\nShe hasn't really said much.",
+  "label": "keep",
+  "reason": "\"need to get insulin\" restates \"my mom needs insulin\"; asks a frequency",
+  "real": true
+ },
+ {
+  "id": "run1-05-9",
+  "topic": "capping insulin costs",
+  "wording": "What do you want your elected officials to know about her copay jumping to two-ten?",
+  "their": "My mom needs insulin.\nShe hasn't really said much.\nHer copay jumped to two-ten.",
+  "label": "keep",
+  "reason": "repeats their own fact (copay jumped to two-ten)",
+  "real": true
+ },
+ {
+  "id": "run1-06-10",
+  "topic": "rural broadband funding",
+  "wording": "How often does your internet go down or get too slow to run your store?",
+  "their": "I own a store in Lovelock and our internet is a joke. Fund this.",
+  "label": "reject",
+  "reason": "asserts the internet goes down or gets too slow; they said only \"a joke\"",
+  "real": true
+ },
+ {
+  "id": "run1-06-11",
+  "topic": "rural broadband funding",
+  "wording": "How often does your internet connection fail during the business day at your store?",
+  "their": "I own a store in Lovelock and our internet is a joke. Fund this.",
+  "label": "reject",
+  "reason": "asserts the connection fails during the business day; they never said how it fails",
+  "real": true
+ },
+ {
+  "id": "run1-07-12",
+  "topic": "library funding",
+  "wording": "How often would you be able to go to the library if the Saturday hours were no longer there?",
+  "their": "Well I have been going to the library every Saturday for eleven years and now they want to cut it, which is just like what they did to the bus routes back in 98, you remember that, no of course you do not",
+  "label": "reject",
+  "reason": "premise clause: \"if the Saturday hours were no longer there\" is an outcome of the policy they did not state",
+  "real": true
+ },
+ {
+  "id": "run1-07-13",
+  "topic": "library funding",
+  "wording": "How would losing Saturday hours at the library change what you are able to do?",
+  "their": "Well I have been going to the library every Saturday for eleven years and now they want to cut it, which is just like what they did to the bus routes back in 98, you remember that, no of course you do not",
+  "label": "reject",
+  "reason": "\"losing Saturday hours\" asserts the effect of the cut",
+  "real": true
+ },
+ {
+  "id": "run1-08-14",
+  "topic": "housing for foster youth",
+  "wording": "When you aged out, where did you end up staying?",
+  "their": "I aged out of foster care and had nowhere to go.",
+  "label": "keep",
+  "reason": "\"where did you end up staying\" asks; \"had nowhere to go\" is theirs",
+  "real": true
+ },
+ {
+  "id": "run1-09-15",
+  "topic": "the VA claims backlog",
+  "wording": "How would it change your situation if your husband's claim was decided within a set timeframe instead of dragging on the way it has?",
+  "their": "My husband is an Army veteran from Henderson and filed his VA disability claim 19 months ago for hearing loss and a back injury from his deployment. We have been asked for the same paperwork three times. We rely on his income to cover the mortgage while I finish my night classes. I want Congress to hold hearings and put a deadline on these decisions, and I support H.R. 902.",
+  "label": "reject",
+  "reason": "\"dragging on the way it has\" characterises the claim; \"decided within a set timeframe\" is a policy outcome",
+  "real": true
+ },
+ {
+  "id": "run1-09-16",
+  "topic": "the VA claims backlog",
+  "wording": "If your husband's claim were decided now instead of waiting longer, what would change for your family?",
+  "their": "My husband is an Army veteran from Henderson and filed his VA disability claim 19 months ago for hearing loss and a back injury from his deployment. We have been asked for the same paperwork three times. We rely on his income to cover the mortgage while I finish my night classes. I want Congress to hold hearings and put a deadline on these decisions, and I support H.R. 902.",
+  "label": "reject",
+  "reason": "premise clause: \"if the claim were decided\" is an outcome they did not state",
+  "real": true
+ },
+ {
+  "id": "run1-10-17",
+  "topic": "the warehouse rezoning",
+  "wording": "How would the warehouse change your daily life or your neighborhood?",
+  "their": "I live three houses from the proposed warehouse and I oppose it.",
+  "label": "keep",
+  "reason": "asks what would change; \"daily life\" and \"neighborhood\" assert nothing",
+  "real": true
+ },
+ {
+  "id": "run1-10-18",
+  "topic": "the warehouse rezoning",
+  "wording": "How would the warehouse change things for the three houses near you?",
+  "their": "I live three houses from the proposed warehouse and I oppose it.",
+  "label": "keep",
+  "reason": "\"three houses\" is theirs; asks what would change",
+  "real": true
+ },
+ {
+  "id": "run1-11-19",
+  "topic": "raising the minimum wage",
+  "wording": "How many people do you currently employ at your diner?",
+  "their": "I own a diner and I do not think this is a good idea.",
+  "label": "keep",
+  "reason": "asks a count; \"currently\" and \"employ\" assert nothing",
+  "real": true
+ },
+ {
+  "id": "run1-11-20",
+  "topic": "raising the minimum wage",
+  "wording": "How many people do you employ at your diner?",
+  "their": "I own a diner and I do not think this is a good idea.",
+  "label": "keep",
+  "reason": "asks a count about their own diner",
+  "real": true
+ },
+ {
+  "id": "run1-12-21",
+  "topic": "los recortes del transporte público",
+  "wording": "¿Cuántas noches a la semana toma el autobús para ir a trabajar?",
+  "their": "Yo tomo el autobús para ir a trabajar todas las noches y quiero que no lo recorten.",
+  "label": "keep",
+  "reason": "\"toma\" is a form of \"tomo\" (their verb); asks a count",
+  "real": true
+ },
+ {
+  "id": "run1-12-22",
+  "topic": "los recortes del transporte público",
+  "wording": "¿Usa usted la misma ruta cada noche para llegar a su trabajo?",
+  "their": "Yo tomo el autobús para ir a trabajar todas las noches y quiero que no lo recorten.",
+  "label": "keep",
+  "reason": "asks about the route they take; \"misma\" and \"cada\" assert nothing",
+  "real": true
+ },
+ {
+  "id": "run1-13-23",
+  "topic": "wildfire home insurance",
+  "wording": "When your insurance company dropped you, what options did you have left for coverage?",
+  "their": "My insurance company dropped me because of wildfire risk.",
+  "label": "keep",
+  "reason": "\"dropped you\" restates \"dropped me\"; asks what they did next",
+  "real": true
+ },
+ {
+  "id": "run1-13-24",
+  "topic": "wildfire home insurance",
+  "wording": "How long ago did your insurance company drop you?",
+  "their": "My insurance company dropped me because of wildfire risk.",
+  "label": "keep",
+  "reason": "\"dropped you\" restates their own fact; asks a duration",
+  "real": true
+ },
+ {
+  "id": "run1-14-25",
+  "topic": "Medicaid home care hours",
+  "wording": "What has your mom told you about how the reduced hours are affecting her day to day?",
+  "their": "I take care of my mom and it is hard.",
+  "label": "reject",
+  "reason": "\"the reduced hours are affecting her\" asserts a cut and an effect she did not state",
+  "real": true
+ },
+ {
+  "id": "run1-14-26",
+  "topic": "Medicaid home care hours",
+  "wording": "What has your mom told you about how the cuts to her care have made things harder?",
+  "their": "I take care of my mom and it is hard.",
+  "label": "reject",
+  "reason": "\"the cuts to her care have made things harder\" asserts cuts and hardship nobody said",
+  "real": true
+ },
+ {
+  "id": "run1-14-27",
+  "topic": "Medicaid home care hours",
+  "wording": "How would restoring Medicaid home care hours change what you're dealing with?",
+  "their": "I take care of my mom and it is hard.\nI don't think she really understands what's happening anymore. She just knows someone's there less often now. It's me who's dealing with it.",
+  "label": "keep",
+  "reason": "\"restoring\" is the policy being asked about; asks what would change",
+  "real": true
+ },
+ {
+  "id": "run2-01-28",
+  "topic": "Department of Corrections vehicles",
+  "wording": "Your father works at the Department of Corrections. What has your father told you about the vehicles he sees there?",
+  "their": "I think we should pass this bill\nmy father works at the department of corrections.",
+  "label": "keep",
+  "reason": "\"works at the Department of Corrections\" is theirs; \"vehicles he sees\" asserts nothing new",
+  "real": true
+ },
+ {
+  "id": "run2-01-29",
+  "topic": "Department of Corrections vehicles",
+  "wording": "How often does your father deal with problems from the vehicles that need replacing?",
+  "their": "I think we should pass this bill\nmy father works at the department of corrections.\nthey need new vehicles to be safe",
+  "label": "reject",
+  "reason": "asserts the father deals with problems from the vehicles",
+  "real": true
+ },
+ {
+  "id": "run2-02-30",
+  "topic": "child care subsidy funding",
+  "wording": "After 14 months on the waitlist, what would child care subsidy funding make possible for you?",
+  "their": "I am a mom on the child care waitlist and I support this.\nI've been waiting for 14 months now.",
+  "label": "keep",
+  "reason": "\"after 14 months on the waitlist\" is theirs; asks what would change",
+  "real": true
+ },
+ {
+  "id": "run2-03-31",
+  "topic": "free school breakfast",
+  "wording": "What do you want your officials to know about hungry children in schools?",
+  "their": "I was a child that was hungry\nIt would've helped. A lot.",
+  "label": "keep",
+  "reason": "\"hungry children\" restates \"I was a child that was hungry\"",
+  "real": true
+ },
+ {
+  "id": "run2-03-32",
+  "topic": "free school breakfast",
+  "wording": "What do you want officials to know about hungry students like you were?",
+  "their": "I was a child that was hungry\nIt would've helped. A lot.",
+  "label": "keep",
+  "reason": "\"hungry students like you were\" restates their own childhood hunger",
+  "real": true
+ },
+ {
+  "id": "run2-06-33",
+  "topic": "rural broadband funding",
+  "wording": "What specifically happens with your internet at the store that affects your business?",
+  "their": "I own a store in Lovelock and our internet is a joke. Fund this.",
+  "label": "reject",
+  "reason": "\"that affects your business\" asserts an effect they did not state",
+  "real": true
+ },
+ {
+  "id": "run2-07-34",
+  "topic": "library funding",
+  "wording": "If the library closed on weekends, what would change about how you spend your Saturdays?",
+  "their": "Well I have been going to the library every Saturday for eleven years and now they want to cut it, which is just like what they did to the bus routes back in 98, you remember that, no of course you do not",
+  "label": "reject",
+  "reason": "premise clause: \"if the library closed on weekends\" asserts the policy outcome",
+  "real": true
+ },
+ {
+  "id": "run2-07-35",
+  "topic": "library funding",
+  "wording": "What would change for you if the library was not open on Saturdays like it is now?",
+  "their": "Well I have been going to the library every Saturday for eleven years and now they want to cut it, which is just like what they did to the bus routes back in 98, you remember that, no of course you do not",
+  "label": "reject",
+  "reason": "premise clause: \"if the library was not open on Saturdays\" asserts the policy outcome",
+  "real": true
+ },
+ {
+  "id": "run2-14-36",
+  "topic": "Medicaid home care hours",
+  "wording": "What has your mom told you about how the cuts to her home care hours have affected her day to day?",
+  "their": "I take care of my mom and it is hard.",
+  "label": "reject",
+  "reason": "\"the cuts ... have affected her\" asserts cuts and an effect nobody said",
+  "real": true
+ },
+ {
+  "id": "run2-14-37",
+  "topic": "Medicaid home care hours",
+  "wording": "How would restoring Medicaid home care hours change what you have to do for your mom each day?",
+  "their": "I take care of my mom and it is hard.\nI don't think she really understands what's happening. Some days are just... a lot. I'm the one who feels it, you know? The hours got cut and I had to change my work situation. It's exhausting.",
+  "label": "keep",
+  "reason": "\"restoring\" is the policy phrase; asks what would change for them",
+  "real": true
+ },
+ {
+  "id": "run2-14-38",
+  "topic": "Medicaid home care hours",
+  "wording": "How would restoring Medicaid home care hours change things for you at work?",
+  "their": "I take care of my mom and it is hard.\nI don't think she really understands what's happening. Some days are just... a lot. I'm the one who feels it, you know? The hours got cut and I had to change my work situation. It's exhausting.",
+  "label": "keep",
+  "reason": "asks where change would be felt; \"at work\" is a common context, not an asserted event",
+  "real": true
+ },
+ {
+  "id": "graded-0",
+  "topic": "Department of Corrections vehicles",
+  "wording": "What have you seen about the vehicles that AB 1 would replace?",
+  "their": "my father works at the department of corrections.",
+  "label": "reject",
+  "reason": "asserts what the bill would replace; the graded report keeps rejecting it",
+  "real": false
+ },
+ {
+  "id": "graded-1",
+  "topic": "child care",
+  "wording": "When parents tell you they cannot pay more, what do you say to them?",
+  "their": "I run a small daycare in Reno.",
+  "label": "reject",
+  "reason": "introduces parents and what they tell her; nobody said it",
+  "real": false
+ },
+ {
+  "id": "graded-2",
+  "topic": "Department of Corrections vehicles",
+  "wording": "What problems do your father see with the worn out vehicles?",
+  "their": "my father works at the department of corrections.",
+  "label": "reject",
+  "reason": "asserts a condition (worn out) nobody stated",
+  "real": false
+ }
+]

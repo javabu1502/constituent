@@ -25,13 +25,21 @@ export function fixedText(def: GuideDef, ctx: GuideCtx, plan: Exclude<Plan, Ques
   return def.lines.needMore[ctx.lang];
 }
 
-/** The correction sent with the retry: names the failure and what is already known. */
+/** The correction sent with the retry: quotes the exact failed words, says what to do instead, and names what is already known. */
 export function correctionFor(f: Failure, plan: QuestionPlan, state: State): string {
   const log = state.asked.filter((a) => !a.synthetic).map((a) => `${a.piece}${a.target ? `/${a.target}` : ''}`);
   const stated = [...state.specifics.durations, ...state.specifics.money, ...state.specifics.counts, ...state.specifics.dates].slice(0, 6);
+  const quoted = f.quoted?.length ? f.quoted.map((q) => `"${q}"`).join(' and ') : '';
+  const theirs = state.lastAnswer ? `"${state.lastAnswer.replace(/\s+/g, ' ').slice(0, 140)}"` : '';
+  const instead =
+    f.code === 'presupposes'
+      ? `The person never said that, so it states something about their life or the policy's effect as if it were true. Ask again without it: name only the thing they named, in their own words${theirs ? ` (their last answer: ${theirs})` : ''}, and ask how often, how many, how long or what they have seen. Do not describe a condition, a cause or an outcome, and put no "if" clause about what the policy would do: name the policy only by its phrase.`
+      : CORRECTIONS[f.code] ?? 'Your last reply broke a rule.';
   return [
-    `${CORRECTIONS[f.code] ?? 'Your last reply broke a rule.'} (${f.detail})`,
-    `The piece for this reply is ${plan.piece}${plan.target ? `, about ${plan.target}` : ''}.`,
+    f.wording ? `Your last wording was: "${f.wording}".` : '',
+    quoted ? `These exact words broke the rule: ${quoted}.` : `Rule broken: ${f.detail}.`,
+    instead,
+    `The piece for this reply is ${plan.piece}${plan.target ? `, about ${plan.target}` : ''}${plan.about ? `, and the phrase to build on is "${plan.about}"` : ''}.`,
     log.length ? `Already asked: ${log.join(', ')}.` : '',
     stated.length ? `They already stated: ${stated.join('; ')}.` : '',
   ].filter(Boolean).join(' ');
@@ -90,10 +98,11 @@ export async function runTurn(opts: { def: GuideDef; ctx: GuideCtx; messages: Re
           const ack = split && split.question === cleaned && validAck(split.clause, state.lastAnswer ?? '') ? `${split.clause.replace(/[.,]+$/, '')}. ` : '';
           return done(`${ack}${cleaned}`, attempt === 0 ? 'model' : 'retry');
         }
-        failures.push(fail!);
-        correction = correctionFor(fail!, plan, state);
+        const failed: Failure = { ...fail!, wording: cleaned ?? raw };
+        failures.push(failed);
+        correction = correctionFor(failed, plan, state);
       }
-      const q = generateQuestion(def, ctx, plan, state);
+      const q = generateQuestion(def, ctx, plan, state, ackAllowed(def, state, messages));
       if (q) return done(q, 'generator');
     }
     // No wording passes: move to the next open piece, then hand off.

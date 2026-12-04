@@ -7,6 +7,7 @@ import { sanitizeAiJurisdiction, getJurisdiction, jurisdictionSource } from '@/l
 import { validateCampaignAsk } from '@/lib/envelope';
 import { detectLanguage, translateToEnglish, type SupportedLanguage } from '@/lib/language';
 import { cleanBillTitle, answerTurns, letterProblems, stripLetterProblems, stripCadence, restoreSupporterFigures, restoreSupporterStanding, supporterStanding, type LetterContext } from '@/lib/letter-fidelity';
+import { detectStance } from '@/lib/guide-engine';
 import { classifyAnswer } from '@/lib/answer-kind';
 import { parseTalkingPoints, effectiveCoverage, missingPoints, appendMissingPoints, type PointJudge } from '@/lib/talking-points';
 import {
@@ -176,8 +177,13 @@ export async function draftCoreMessage(data: CoreInput, campaign: CoreCampaign |
   // In the freeform interview the guide's short version says whether a
   // personal detail was shared; their chat turns exist either way.
   const hasStory = fromInterview ? Boolean(inWhy) : Boolean(personalWhy);
+  // A view they stated in their own words (support/oppose markers, never a model) is their position even when the stance step said "undecided": the open weigh-in guide never asks again once it is volunteered.
+  const statedView =
+    campaign?.is_official && (!data.stance || data.stance === 'undecided')
+      ? detectStance([...allTurns, ...(inWhy ? [{ role: 'user', content: inWhy }] : [])])
+      : null;
   const officialStance =
-    campaign?.is_official && data.stance && data.stance !== 'undecided' ? data.stance : null;
+    campaign?.is_official && data.stance && data.stance !== 'undecided' ? data.stance : statedView;
   // Official weigh-ins are questions ("Should Congress protect Head Start
   // funding?"). "The constituent OPPOSES this" left "this" ambiguous and the
   // model argued the other side or refused (audit 2026-09-29), so the
@@ -193,7 +199,7 @@ export async function draftCoreMessage(data: CoreInput, campaign: CoreCampaign |
             ? ' The campaign description and talking points lay out the YES side. Treat them as the other side: use them only to know what the constituent is arguing against, and do not borrow their conclusion.'
             : ''
         }${hasStory ? '' : ' The constituent shared no words of their own. Do not invent reasons they hold this view. State the position plainly and ask the official to weigh it.'}`
-      : 'The constituent is still weighing this. Write a thoughtful message urging serious attention to the issue without taking a side for them.'
+      : 'The constituent has not stated a position. The letter states no position: it never says they support or oppose, are undecided, are still weighing or are still forming a view. Say who they are and what they told us, then ask the official to consider their experience.'
     : `This campaign asks officials to ${campaign.direction === 'oppose' ? 'OPPOSE' : 'SUPPORT'} it. Argue that side clearly.`;
 
   // Length follows the reader. Congressional offices skim; state legislators
@@ -287,8 +293,8 @@ Return ONLY JSON. Never explain, refuse, or add notes: {"body": "...", "subject"
 
   // The precise action the ask sentence must carry (validated after).
   const stanceVerb =
-    campaign?.is_official && data.stance && data.stance !== 'undecided'
-      ? data.stance
+    campaign?.is_official && officialStance
+      ? officialStance
       : campaign && !campaign.is_official
       ? campaign.direction === 'oppose' ? 'oppose' : 'support'
       : null;

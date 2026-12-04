@@ -37,6 +37,8 @@ export function cleanQuestion(raw: string, keepClause = false): string | null {
     .replace(/^\s*[-•]\s+/gm, '')
     .replace(/\s+/g, ' ')
     .trim();
+  // A question the model ended with a period ("What would it change for you.") is the same question: fix the mark in code instead of burning the retry.
+  if (!/[?¿]/.test(t) && sentences(t).length === 1 && /^\s*(what|how|who|when|where|which|why|do|does|did|would|could|can|have|has|is|are|qué|cómo|cuánt[oa]s?|quién|cuándo|dónde)\b/i.test(t)) t = t.replace(/[.\s]+$/, '') + '?';
   // Cut to the first sentence that asks.
   const parts = sentences(t);
   const firstAsk = parts.find((s) => /[?¿]/.test(s));
@@ -165,6 +167,90 @@ export function presupposedWords(question: string, their: string, subject: strin
 
 const commonPrefix = (a: string, b: string): number => { let i = 0; while (i < a.length && i < b.length && a[i] === b[i]) i++; return i; };
 
+
+// ------------------------------------------------------------------ Q7 precise: no assertion nobody made
+
+/**
+ * Words that state a condition, a problem or an outcome. A question may use one
+ * only when the person (or the policy phrase) used it first. Stems; the generic
+ * lexicon does NOT excuse these.
+ */
+const CLAIM_EN = /^(problem|trouble|struggl|hardship|worn|broke|broken|break|aging|failing|fail|failur|down|slow|dragg|drag|harder|worse|worsen|hurt|suffer|burden|shortage|unsafe|danger|dangerous|delay|delays|lose|lost|loss|losing|los|closed|closing|closure|clos|replac|reduc|cut|cuts|cutting|afford|affordable|manag|affect|gone|eliminat|ruin|damag|stuck|crisis|struggle)/;
+const CLAIM_ES = /^(problema|dificultad|dif[ií]cil|roto|falla|fall[oó]|cierre|cerr|recorte|recort|perd|p[eé]rdida|peor|da[nñ]ad|reducci|reduc|elimin|retras|insegur|peligro|carga|sufr|afect|ruin)/;
+/** A new person or group in the question: an assertion that someone exists or does something. */
+const PEOPLE_EN = /^(parent|customer|resident|neighbou?rs?$|worker|employee|patient|student|kid|child|children|famil|tenant|teacher|nurse|senior|veteran|voter|landlord|owner|boss|employer|doctor|clients?|people who|mother|father|mom|dad|son|daughter|husband|wife)/;
+const PEOPLE_ES = /^(padres|cliente|residente|vecin|trabajador|emplead|paciente|estudiante|ni[nñ]|hij|famil|inquilin|maestr|enfermer|veterano|due[nñ]|jefe|doctor)/;
+/** People words that stand for the same group: if they said one, the others are theirs. */
+const PEOPLE_GROUPS: RegExp[] = [/^(kid|child|children|student|pupil|ni[nñ]|estudiante)/, /^(parent|mom|mother|dad|father|padre|madre|mam|pap)/, /^(worker|employee|emplead|trabajador)/, /^(famil)/];
+const CLAUSE_MARKER = /\b(that|who|which|because|since|if|while|where|unless|until|whether|si|porque|que)\b/gi;
+
+export interface Presupposition {
+  /** The exact words of the question that assert something nobody said. */
+  quoted: string[];
+  reason: string;
+}
+
+/** The few words around the offending word, exactly as written, for the retry correction. */
+function phraseAround(question: string, word: string): string {
+  const toks = question.replace(/[?¿]/g, '').split(/\s+/);
+  const i = toks.findIndex((t) => t.toLowerCase().replace(/[^\p{L}']/gu, '').startsWith(word));
+  if (i < 0) return word;
+  return toks.slice(Math.max(0, i - 1), Math.min(toks.length, i + 3)).join(' ').replace(/[,.;]+$/, '');
+}
+
+/**
+ * Q7, precise: a wording fails only when it ASSERTS something about the person's
+ * life or the policy's effect that they did not say: a condition or outcome word
+ * (problems, worn, losing, cuts, affecting), a new person or group (parents,
+ * customers), or an unsaid word inside a clause that states a premise (that, who,
+ * which, because, if). A common word they did not use ("daily", "elected",
+ * "after") is not an assertion.
+ */
+export function presupposes(question: string, their: string, subject: string, extraLexicon = '', lang: Lang = 'en'): Presupposition | null {
+  const unsaid = new Set(presupposedWords(question, their, subject, extraLexicon, lang));
+  const said = new Set([...contentStems(their), ...contentStems(subject)]);
+  const saidRoots = [...said];
+  const stemmed = (question.match(/[\p{L}']+/gu) ?? []).map((w) => ({ raw: w, stem: stem(w.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')) }));
+  const theirs = (st: string) => said.has(st) || saidRoots.some((o) => Math.min(o.length, st.length) >= 4 && st.startsWith(o.slice(0, Math.min(o.length, st.length) - 1)));
+  const claim = lang === 'es' ? CLAIM_ES : CLAIM_EN;
+  const people = lang === 'es' ? PEOPLE_ES : PEOPLE_EN;
+  const quoted: string[] = [];
+  const reasons = new Set<string>();
+  for (const w of stemmed) {
+    const st = w.stem;
+    if (st.length < 3 || theirs(st)) continue;
+    const lower = w.raw.toLowerCase();
+    if (claim.test(lower) || claim.test(st)) { quoted.push(phraseAround(question, lower.slice(0, 5))); reasons.add('states a condition or outcome'); continue; }
+    if (people.test(lower)) {
+      // The same group under another name is theirs ("children" after "a child").
+      const grp = PEOPLE_GROUPS.find((g) => g.test(lower));
+      if (grp && saidRoots.some((o) => grp.test(o))) continue;
+      if (unsaid.has(st) || !said.has(st)) { quoted.push(phraseAround(question, lower.slice(0, 5))); reasons.add('introduces a person or group they did not mention'); }
+    }
+  }
+  // An unsaid content word inside a premise clause: "the vehicles that AB 1 would replace", "if the library closed".
+  const unsaidList = [...unsaid];
+  for (const m of question.matchAll(CLAUSE_MARKER)) {
+    const marker = m[1].toLowerCase();
+    const at = m.index ?? 0;
+    if (marker === 'that' || marker === 'que') {
+      // "that list" is a demonstrative; a clause needs a word or two between the marker and the unsaid word.
+      const after = question.slice(at + m[0].length).trim().split(/\s+/);
+      const hit = after.slice(1).find((x) => unsaidList.some((u) => stem(x.toLowerCase().replace(/[^\p{L}]/gu, '')).startsWith(u.slice(0, Math.max(3, u.length - 1)))));
+      if (hit && after.length > 2) { quoted.push(`${m[0]} ${after.slice(0, 4).join(' ').replace(/[,.;?]+$/, '')}`); reasons.add('states a premise they did not'); }
+      continue;
+    }
+    const tail = question.slice(at + m[0].length).split(/[,?]/)[0];
+    const hit = (tail.match(/[\p{L}']+/gu) ?? []).find((x) => {
+      const st = stem(x.toLowerCase());
+      return unsaidList.some((u) => st === u || (st.length >= 4 && st.startsWith(u.slice(0, Math.max(3, u.length - 1)))));
+    });
+    if (hit) { quoted.push(`${m[0]} ${tail.trim().split(/\s+/).slice(0, 5).join(' ')}`); reasons.add('states a premise they did not'); }
+  }
+  const uniq = [...new Set(quoted)];
+  return uniq.length ? { quoted: uniq.slice(0, 3), reason: [...reasons].join('; ') } : null;
+}
+
 // ------------------------------------------------------------------ language (Q12)
 
 const ES_INFORMAL = /\b(tu|tus|te|tienes|quieres|puedes|cu[eé]ntame|cu[eé]ntanos|dime|piensas|sientes|trabajas|vives|pagas)\b|\bt[uú]\b/i;
@@ -238,7 +324,7 @@ export function validateQuestion(text: string, v: ValidateInput): Failure | null
   // Q1/Q14: one question, not an either-or ("Are you X, or is it Y?") and not two in one.
   if (/^\W*(are|is|do|does|did|have|has|were|was|would|can|could|will|should|es|son|tiene|hay|ha)\b[^?]*\b(or|o)\b/i.test(text) || /\b(or|o)\s+(is|are|was|were|do|does|did|have|has|had|will|would|can|could|should|something|somewhere|somebody|someone else|how|what|who|when|where|es|son|hay|tiene|qu[eé]|c[oó]mo)\b/i.test(text.replace(/\byou or someone\b/i, ''))) return fail('either_or', 'offers a choice or asks two things');
   // Q12: Spanish that assumes a gender ("usted mismo" to a mother).
-  if (lang === 'es' && /\bmism[oa]\b/i.test(text)) return fail('gendered', 'a gendered form');
+  if (lang === 'es' && /\b(usted|ustedes?)\s+mism[oa]s?\b|\bmism[oa]s?\s+usted\b/i.test(text)) return fail('gendered', 'a gendered form');
 
   // Q8
   if (/\bBDR\b/i.test(text) || /\bthis issue\b/i.test(text) || ctx.forbidden.some((r) => r.test(text))) return fail('title', 'official title, BDR or "this issue"');
@@ -248,8 +334,8 @@ export function validateQuestion(text: string, v: ValidateInput): Failure | null
   const shape = BANNED_SHAPES.find((b) => b.re.test(text) && !(b.name === 'what_happened' && state.counters.questions > 0));
   if (shape) return fail('banned_shape', shape.name);
   // Q7
-  const extra = presupposedWords(text, their, subject, def.lexicon, lang);
-  if (extra.length) return fail('presupposes', `words nobody said: ${extra.slice(0, 5).join(', ')}`);
+  const pre = presupposes(text, their, subject, def.lexicon, lang);
+  if (pre) return { ...fail('presupposes', `${pre.reason}: ${pre.quoted.map((q) => `"${q}"`).join(', ')}`), quoted: pre.quoted };
   // Q3
   if (statedFact(text, their)) return fail('stated_fact', 'asks for a fact they stated');
 

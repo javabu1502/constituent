@@ -83,7 +83,7 @@ const PIECE_TEXT: Record<string, (policy: string, plan: QuestionPlan, state: Sta
       : plan.target === 'self'
       ? 'ONE CONCRETE DETAIL: something they have seen themselves, or been told, about the specific thing they just named. Build it from the nouns in their last answer.'
       : `ONE CONCRETE DETAIL about their ${state.relation ?? plan.target}: what the ${state.relation ?? plan.target} told them or what they saw. Build it from the nouns in their last answer ("my father works at the prison" becomes "What has your father told you about ...?"). Use "your ${plan.target}".`,
-  change: (policy) => `WHAT ${policy} WOULD CHANGE for them or the people they named, built from their words.`,
+  change: (policy) => `WHAT ${policy} WOULD CHANGE for them or the people they named, built from their words. Name the policy only by that phrase and ask what would change; never say what it would do (no "if it closed", "if it were cut", "if it passed").`,
   view: (policy) => `THEIR VIEW of ${policy}: where they lean. It is theirs to state. Ask it in one open question that leans neither way and does not mention officials.`,
   officials_know: (policy) => `WHAT THEY WANT OFFICIALS TO KNOW about ${policy}. Ask it openly, with no suggested answer.`,
 };
@@ -106,7 +106,7 @@ export function campaignGuideTurnDirective(
   const about = plan.about ? ` Ask it about "${plan.about}", their own words.` : '';
   const ackText = ack ? ' They just shared something personal. You may begin with ONE short clause of at most 8 words, ending in a period, that repeats a fact they gave using only their own words (for example "Two years, on Social Security."), then the one question. No sympathy, praise or evaluation in it. If you are unsure, skip the clause.' : '';
   const fix = correction ? `\n\n## CORRECTION\n${correction}` : '';
-  return `${facts} The hand-off sentence is never allowed in your reply. Ask exactly one question, one sentence, for this piece only: ${PIECE_TEXT[plan.piece](policy, plan, state)}${about}${ackText}${done}${known} Do not repeat or rephrase any earlier question of yours.${fix}`;
+  return `${facts} The hand-off sentence is never allowed in your reply. Ask exactly one question, one sentence, for this piece only: ${PIECE_TEXT[plan.piece](policy, plan, state)}${about}${ackText}${done}${known} Do not repeat or rephrase any earlier question of yours. Name the thing you ask about only in their own words, and assert nothing they did not say: no problem, condition, cause or outcome (no "problems", "worn", "cuts", "losing", "affecting", no "if" clause about what the policy would do, no new person such as "parents" or "customers").${fix}`;
 }
 
 export function buildCampaignInterviewBlocks(

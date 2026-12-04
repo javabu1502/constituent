@@ -19,12 +19,12 @@ export type PieceState = 'not_asked' | 'asked_answered' | 'declined' | 'voluntee
 export type DetectorName = 'relation' | 'situation' | 'request' | 'specifics' | 'need';
 export type Detector = DetectorName | ((text: string) => boolean);
 
-/** A question the code can build from the person's own nouns. Placeholders: {relation} {noun} {subject} {about}. */
+/** A question the code can build from the person's own nouns. Placeholders: {relation} {noun} {subject} {about} {phrase} (the judge's short noun phrase). */
 export interface Template {
   /** Only for this target; '@relation' means the target is the person's relation; omitted = any. */
   target?: string;
   /** Slots that must be known for the template to be used. */
-  needs?: ('relation' | 'noun' | 'role' | 'self')[];
+  needs?: ('relation' | 'noun' | 'role' | 'self' | 'phrase')[];
   text: Record<Lang, string>;
 }
 
@@ -40,6 +40,8 @@ export interface PieceDef {
   enabled?: (ctx: GuideCtx) => boolean;
   /** Deterministic detectors that mark the piece volunteered when it was never asked. */
   volunteeredBy?: Detector[];
+  /** The hand-off is impossible in code until this piece is volunteered, asked and answered, or declined, whatever the judge says. The judge is told it is still needed. */
+  gatesHandoff?: boolean;
   /** A disclosed hardship closes the piece as no_probe. */
   noProbe?: boolean;
   /** The question need not share a word with their last answer (it names the topic instead). */
@@ -198,6 +200,10 @@ export interface JudgeRequest {
 export interface Failure {
   code: string;
   detail: string;
+  /** The wording that failed, exactly as the model wrote it (the retry correction quotes it). */
+  wording?: string;
+  /** The exact words or phrases that broke the rule, as they appear in the wording. */
+  quoted?: string[];
 }
 
 export type Source = 'code' | 'model' | 'retry' | 'generator';

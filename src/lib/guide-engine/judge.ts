@@ -31,8 +31,12 @@ export function buildJudgeInput(def: GuideDef, _ctx: GuideCtx, state: State, mes
   const transcript = messages.map((m) => `${m.role === 'user' ? 'Constituent' : 'Guide'}: ${m.content}`).join('\n');
   const asked = state.asked.filter((a) => !a.synthetic || a.reply).map((a) => `${a.piece}${a.target ? `/${a.target}` : ''} (${!a.reply ? 'unanswered' : a.reply.kind === 'answer' ? 'answered' : 'declined'})`);
   const closed = def.pieces.filter((p) => statusOf(state, p.id) !== 'not_asked').map((p) => `${p.id}: ${statusOf(state, p.id)}`);
+  const needed = def.pieces.filter((p) => p.gatesHandoff && !state.blocked[p.id] && state.pieces[p.id] === 'not_asked' && (!p.enabled || p.enabled(_ctx)));
+  const still = needed.length
+    ? `\n## STILL NEEDED BY THE CODE\nThe constituent has not yet said where they stand (${needed.map((p) => p.id).join(', ')}). The letter cannot be written until it is volunteered, asked and answered, or declined, whatever you answer for "enough". You may name "${needed[0].id}" as missing.\n`
+    : '';
   return `${context}
-
+${still}
 ## TRANSCRIPT
 ${transcript}
 

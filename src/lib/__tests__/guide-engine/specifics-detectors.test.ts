@@ -78,3 +78,45 @@ describe('classifyAnswer', () => {
     expect(classifyAnswer('maybe 8')).toBe('answer');
   });
 });
+
+import { detectStance, stanceIn } from '@/lib/guide-engine';
+
+describe('stanceIn / detectStance (a view volunteered in their own words)', () => {
+  it.each([
+    ['I own a diner and I do not think this is a good idea.', 'oppose'],
+    ["I don't think this is a good idea", 'oppose'],
+    ["I'm against it", 'oppose'],
+    ['I oppose this', 'oppose'],
+    ['bad idea', 'oppose'],
+    ['we should not pass this', 'oppose'],
+    ['I do not support it', 'oppose'],
+    ['I support this', 'support'],
+    ['we should pass it', 'support'],
+    ['It is a good idea', 'support'],
+    ["I'm in favor", 'support'],
+    ['Apoyo esta propuesta', 'support'],
+    ['Creo que es una buena idea', 'support'],
+    ['Estoy en contra', 'oppose'],
+    ['No creo que sea buena idea', 'oppose'],
+    ['Me opongo', 'oppose'],
+  ] as const)('%s reads as %s', (text, want) => expect(stanceIn(text)).toBe(want));
+
+  it.each([
+    "That shouldn't happen.",
+    'My father works at the department of corrections',
+    'Kids need to eat. It is hard to learn when you are hungry.',
+    'I would rather not say whether I support it.',
+    'I am not sure yet',
+    'no',
+    'yes',
+  ])('no side in "%s"', (text) => {
+    expect(detectStance([{ role: 'user', content: text }])).toBeNull();
+  });
+
+  it('a bare yes or no counts only after a yes/no guide question, and the last stated side wins', () => {
+    expect(detectStance([{ role: 'assistant', content: 'Should Nevada raise the minimum wage?' }, { role: 'user', content: 'No' }])).toBe('oppose');
+    expect(detectStance([{ role: 'assistant', content: 'Should Nevada raise the minimum wage?' }, { role: 'user', content: 'yes' }])).toBe('support');
+    expect(detectStance([{ role: 'assistant', content: 'What is your view on the minimum wage?' }, { role: 'user', content: 'yes' }])).toBeNull();
+    expect(detectStance([{ role: 'user', content: 'I support this.' }, { role: 'user', content: 'Actually I am against it.' }])).toBe('oppose');
+  });
+});

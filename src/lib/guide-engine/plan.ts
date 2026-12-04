@@ -62,7 +62,23 @@ function anyOpen(def: GuideDef, ctx: GuideCtx, s: State, skip: ReadonlyArray<str
   return null;
 }
 
+/** The first piece that gates the hand-off and is still open (never volunteered, asked, declined or blocked), as a question to ask. */
+export function gatePiece(def: GuideDef, ctx: GuideCtx, s: State, skip: ReadonlyArray<string> = []): { piece: string; target: string } | null {
+  for (const p of def.pieces) {
+    if (!p.gatesHandoff || (p.enabled && !p.enabled(ctx)) || skip.includes(p.id) || s.blocked[p.id] || s.pieces[p.id] !== 'not_asked') continue;
+    const t = openTargets(p, s);
+    if (t.length) return { piece: p.id, target: t[0] };
+  }
+  return null;
+}
+
 const answeredQuestion = (s: State): boolean => s.asked.some((a) => a.reply?.kind === 'answer');
+
+/** The judge's noun phrase, when it is in their words and not first person ("doing everything myself" cannot be put back to them). */
+export function aboutPhrase(verdict: Pick<JudgeVerdict, 'about'>, s: State): string | null {
+  const a = verdict.about?.trim();
+  return a && !FIRST_PERSON_WORDS.test(a) && s.answers.join(' ').toLowerCase().includes(a.toLowerCase()) ? a : null;
+}
 
 /** The code guards that end or redirect a turn whatever any model says. Null when none applies. */
 function guardPlan(def: GuideDef, ctx: GuideCtx, s: State, skip: ReadonlyArray<string>): Plan | null {
@@ -76,6 +92,9 @@ function guardPlan(def: GuideDef, ctx: GuideCtx, s: State, skip: ReadonlyArray<s
   }
   if (s.counters.declines >= 2) return { kind: 'handoff', reason: 'declines' };
   if (s.counters.questions >= def.ceiling(ctx, s)) {
+    // A gating piece (the view, on an open campaign) is asked once more even at the ceiling: no hand-off without it.
+    const gate = gatePiece(def, ctx, s, skip);
+    if (gate) return { kind: 'question', piece: gate.piece, target: gate.target, fixed: false };
     const thin = underMinimum(def, s);
     return thin && s.counters.needMore === 0 ? { kind: 'say', line: 'need_more' } : { kind: 'handoff', reason: 'ceiling' };
   }
@@ -92,12 +111,15 @@ export function planFromState(def: GuideDef, ctx: GuideCtx, s: State, skip: Read
   if (guard) return guard;
   // The judge may only add a question: it names a still-open piece, or code picks the next open one, or the hand-off.
   if (verdict) {
-    if (verdict.enough) return { kind: 'handoff', reason: 'judge' };
+    if (verdict.enough) {
+      // Enough, but the code gate is still open: ask that piece first, whatever the judge says.
+      const gate = gatePiece(def, ctx, s, skip);
+      return gate ? { kind: 'question', piece: gate.piece, target: gate.target, fixed: false } : { kind: 'handoff', reason: 'judge' };
+    }
     const named = verdict.missing ? def.pieces.find((p) => p.id === verdict.missing) : undefined;
     const pick = named && isOpen(named, ctx, s, skip) ? { piece: named.id, target: openTargets(named, s)[0] } : nextPiece(def, ctx, s, skip, true) ?? anyOpen(def, ctx, s, skip);
     if (!pick) return { kind: 'handoff', reason: 'judge_exhausted' };
-    // The phrase must be in their words and must not be first person ("doing everything myself" cannot be put back to them).
-    const about = verdict.about && !FIRST_PERSON_WORDS.test(verdict.about) && s.answers.join(' ').toLowerCase().includes(verdict.about.toLowerCase()) ? verdict.about : null;
+    const about = aboutPhrase(verdict, s);
     return { kind: 'question', piece: pick.piece, target: pick.target, fixed: false, about };
   }
   return planByCode(def, ctx, s, skip);
@@ -126,5 +148,5 @@ export function canDraft(def: GuideDef, ctx: GuideCtx, messages: ReadonlyArray<M
   messages.forEach((m, i) => { if (m.role === 'user') lastUser = i; });
   if (lastUser < 0) return false;
   const s = deriveState(def, ctx, messages.slice(0, lastUser + 1));
-  return s.counters.wroteIt || s.counters.declines >= 1 || s.counters.questions >= def.ceiling(ctx, s);
+  return s.counters.wroteIt || s.counters.declines >= 2 || ((s.counters.declines >= 1 || s.counters.questions >= def.ceiling(ctx, s)) && !gatePiece(def, ctx, s));
 }
