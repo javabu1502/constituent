@@ -125,10 +125,13 @@ describe('i: weaving', () => {
     const body = 'I want the county to fund ambulances and I have been at this a while now. Thank you for reading.\n\nThe budget item pays for four full-time paramedics. It also replaces the two oldest ambulances. The cost is $1.2 million a year, about 1 percent of the county budget.';
     expect(reorderBlock(body, weavePlan(points, turns), ctx)).toBe(body);
   });
-  it('a paraphrase with a connecting clause is not sent back: the clause is cut in code and the point stays', async () => {
+  it('a paraphrase with a connecting clause is not sent back, and the clause is kept unless it brings a specific nobody gave', async () => {
     const vetPoints = ['Veterans exposed to burn pits and other toxins wait an average of 14 months for a decision on their claims.', 'S. 1972 adds conditions to the list the VA presumes are service-connected, so veterans do not have to prove the cause themselves.'];
     const ctx: LetterContext = { supporter: 'My dad served two tours in Iraq and got sick a few years after he came home.', material: vetPoints.join('\n'), billRef: 'S. 1972', points: vetPoints };
-    const s = 'Veterans exposed to burn pits wait an average of 14 months for a decision on their claims, and that long wait is why so many give up.';
+    const filler = 'Veterans exposed to burn pits wait an average of 14 months for a decision on their claims, and that long wait is why so many give up.';
+    expect(letterProblems(filler, ctx)).toEqual([]);
+    expect(stripLetterProblems(filler, ctx)).toBe(filler);
+    const s = 'Veterans exposed to burn pits wait an average of 14 months for a decision on their claims, and that long wait is why 3,000 of them gave up last year.';
     const why = letterProblems(s, ctx)[0]?.why;
     expect(why).toBeTruthy();
     expect(cutBackKeepsPoint(s, why!, ctx)).toBe(true);

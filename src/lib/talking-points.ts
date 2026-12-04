@@ -152,10 +152,10 @@ function asSentence(point: string): string {
 }
 
 /**
- * Last resort: the points still missing go in a final paragraph of the body,
- * which sits before the closing ask, rather than being left out.
+ * Last resort: the points still missing are added to the last paragraph of the body, which sits before the closing ask, rather than
+ * being left out. They join the last paragraph (never a loose paragraph of their own, which reads as pasted).
  */
 export function appendMissingPoints(body: string, missing: string[]): string {
   if (missing.length === 0) return body;
-  return `${body.trimEnd()}\n\n${missing.map(asSentence).join(' ')}`;
+  return `${body.trimEnd()} ${missing.map(asSentence).join(' ')}`;
 }

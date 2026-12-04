@@ -1,0 +1,784 @@
+{
+ "02A": {
+  "id": "02-snap-theft-terse-embed",
+  "campaign": {
+   "headline": "Replace food benefits stolen by card skimmers",
+   "description": "Ask Congress to pass S. 1408, which requires states to replace SNAP benefits stolen through card skimming and funds chip cards.",
+   "direction": "support",
+   "message_template": "Since federal replacement ended in December 2024, families whose benefits are stolen by skimmers get nothing back.",
+   "ask": "Cosponsor S. 1408.",
+   "is_official": false,
+   "bill_ref": "S. 1408",
+   "bill_title": null,
+   "stage_goal": null,
+   "bill_level": "federal",
+   "target_level": "federal",
+   "talking_points_coverage": "all"
+  },
+  "personalWhy": "my food stamps got stolen",
+  "interview": [
+   {
+    "role": "assistant",
+    "content": "Hi. I’m here to help you put your own experience into this letter. There is no rush, and you can skip anything.\n\nSpecifics help your officials understand: a number, a date, what you have seen. Share only what you want to.\n\nTo start: when it comes to SNAP benefits stolen through card skimming, how does it affect you or people you know? Where you live, what you have seen, what it would change."
+   },
+   {
+    "role": "user",
+    "content": "my food stamps got stolen"
+   },
+   {
+    "role": "assistant",
+    "content": "I have what I need to draft your letter. Press 'Draft my letter' when you're ready. You can edit every word."
+   }
+  ],
+  "drafts": [
+   "```json\n{\n  \"body\": \"I support S. 1408. My food stamps got stolen, and there was nothing I could do to get them back. Since federal replacement ended in December 2024, families whose benefits are stolen by skimmers get nothing back — and that is exactly what happened to me.\",\n  \"subject\": \"My food stamps were stolen and I got nothing back\",\n  \"opening\": \"I am writing as your constituent about SNAP benefits stolen by card skimmers.\",\n  \"standing\": \"\",\n  \"ask\": \"Please cosponsor S. 1408.\",\n  \"jurisdiction_reason\": \"Congress sets the rules for the federal SNAP program and controls its funding, so this message goes to your federal representatives.\",\n  \"federal_chamber\": \"both\",\n  \"jurisdiction\": {\"federal\": 2, \"state\": 0, \"local\": 0}\n}\n```",
+   "```json\n{\n  \"body\": \"I support S. 1408. My food stamps got stolen, and there was nothing I could do to get them back. Since federal replacement ended in December 2024, families whose benefits are stolen by skimmers get nothing back at all — which is exactly what happened to me.\",\n  \"subject\": \"My food stamps were stolen and I got nothing back\",\n  \"opening\": \"I am writing to you as your constituent about SNAP benefits stolen by card skimmers.\",\n  \"standing\": \"\",\n  \"ask\": \"Please cosponsor S. 1408.\",\n  \"jurisdiction_reason\": \"Congress sets SNAP policy and funding, so this message goes to your federal representatives.\",\n  \"federal_chamber\": \"both\",\n  \"jurisdiction\": {\"federal\": 2, \"state\": 0, \"local\": 0}\n}\n```",
+   "```json\n{\n  \"body\": \"I support S. 1408. My food stamps got stolen, and there was nothing I could do to get them back. Since federal replacement ended in December 2024, families whose benefits are stolen by skimmers get nothing back at all. S. 1408 would require states to replace stolen SNAP benefits and fund chip cards to stop this from happening in the first place.\",\n  \"subject\": \"My food stamps were stolen — please cosponsor S. 1408\",\n  \"opening\": \"I am writing as your constituent about SNAP benefits stolen through card skimming.\",\n  \"standing\": \"\",\n  \"ask\": \"Please cosponsor S. 1408.\",\n  \"jurisdiction_reason\": \"Congress sets the rules for the federal SNAP program and decides what protections and funding it includes, so this message goes to your federal representatives.\",\n  \"federal_chamber\": \"both\",\n  \"jurisdiction\": {\"federal\": 2, \"state\": 0, \"local\": 0}\n}\n```"
+  ],
+  "cheap": [],
+  "modelFinalBody": "I support S. 1408. My food stamps got stolen, and there was nothing I could do to get them back. Since federal replacement ended in December 2024, families whose benefits are stolen by skimmers get nothing back at all. S. 1408 would require states to replace stolen SNAP benefits and fund chip cards to stop this from happening in the first place.",
+  "stance": null
+ },
+ "02B": {
+  "id": "02-snap-theft-terse-embed",
+  "campaign": {
+   "headline": "Replace food benefits stolen by card skimmers",
+   "description": "Ask Congress to pass S. 1408, which requires states to replace SNAP benefits stolen through card skimming and funds chip cards.",
+   "direction": "support",
+   "message_template": "Since federal replacement ended in December 2024, families whose benefits are stolen by skimmers get nothing back.",
+   "ask": "Cosponsor S. 1408.",
+   "is_official": false,
+   "bill_ref": "S. 1408",
+   "bill_title": null,
+   "stage_goal": null,
+   "bill_level": "federal",
+   "target_level": "federal",
+   "talking_points_coverage": "all"
+  },
+  "personalWhy": "my food stamps got stolen",
+  "interview": [
+   {
+    "role": "assistant",
+    "content": "Hi. I’m here to help you put your own experience into this letter. There is no rush, and you can skip anything.\n\nSpecifics help your officials understand: a number, a date, what you have seen. Share only what you want to.\n\nTo start: when it comes to SNAP benefits stolen through card skimming, how does it affect you or people you know? Where you live, what you have seen, what it would change."
+   },
+   {
+    "role": "user",
+    "content": "my food stamps got stolen"
+   },
+   {
+    "role": "assistant",
+    "content": "I have what I need to draft your letter. Press 'Draft my letter' when you're ready. You can edit every word."
+   }
+  ],
+  "drafts": [
+   "```json\n{\n  \"body\": \"I support S. 1408. My food stamps got stolen, and I got nothing back. Since federal replacement ended in December 2024, families whose benefits are stolen by skimmers get nothing back — and that is exactly what happened to me.\",\n  \"subject\": \"My food stamps were stolen and I got nothing back\",\n  \"opening\": \"I am writing as your constituent about SNAP benefits stolen by card skimmers.\",\n  \"standing\": \"\",\n  \"ask\": \"Please cosponsor S. 1408.\",\n  \"jurisdiction_reason\": \"Congress sets the rules for the SNAP program and controls federal funding, so this message goes to your federal representatives.\",\n  \"federal_chamber\": \"senate\",\n  \"jurisdiction\": {\n    \"federal\": 2,\n    \"state\": 0,\n    \"local\": 0\n  }\n}\n```",
+   "```json\n{\n  \"body\": \"I support S. 1408. My food stamps got stolen, and there was nothing I could do to get them back. Since federal replacement ended in December 2024, families whose benefits are stolen by skimmers get nothing back at all — which is exactly what happened to me.\",\n  \"subject\": \"My food stamps got stolen and I want S. 1408 passed\",\n  \"opening\": \"I am writing as your constituent about SNAP benefits stolen by card skimmers.\",\n  \"standing\": \"\",\n  \"ask\": \"Please cosponsor S. 1408.\",\n  \"jurisdiction_reason\": \"Congress sets the rules for the federal SNAP program and controls whether states are required to replace stolen benefits, so this message goes to your federal senators and representatives.\",\n  \"federal_chamber\": \"both\",\n  \"jurisdiction\": {\"federal\": 2, \"state\": 0, \"local\": 0}\n}\n```",
+   "```json\n{\n  \"body\": \"I support S. 1408. My food stamps got stolen, and there was nothing I could do to get them back. Since federal replacement ended in December 2024, families whose benefits are stolen by skimmers get nothing back at all — which is exactly what happened to me.\",\n  \"subject\": \"My food stamps were stolen and I got nothing back\",\n  \"opening\": \"I am writing as your constituent about SNAP benefits stolen by card skimmers.\",\n  \"standing\": \"\",\n  \"ask\": \"Please cosponsor S. 1408.\",\n  \"jurisdiction_reason\": \"Congress sets the rules for the federal SNAP program and decides whether states must replace stolen benefits, so this message goes to your federal representatives.\",\n  \"federal_chamber\": \"both\",\n  \"jurisdiction\": {\"federal\": 2, \"state\": 0, \"local\": 0}\n}\n```"
+  ],
+  "cheap": [
+   "YES"
+  ],
+  "modelFinalBody": "I support S. 1408. My food stamps got stolen, and I got nothing back.",
+  "stance": null
+ },
+ "03A": {
+  "id": "03-daylight-time-terse-open-oppose",
+  "campaign": {
+   "headline": "Should Nevada stay on daylight saving time all year?",
+   "description": "AB 81 would keep Nevada on daylight saving time all year once federal law allows it, ending the clock change in March and November.",
+   "direction": null,
+   "message_template": "Car crashes rise about 6 percent in the week after the spring clock change.\nLater sunsets give families and businesses an extra hour of evening light in winter.",
+   "ask": null,
+   "is_official": true,
+   "bill_ref": "AB 81",
+   "bill_title": null,
+   "stage_goal": null,
+   "bill_level": "state",
+   "target_level": "state",
+   "talking_points_coverage": "all"
+  },
+  "personalWhy": "dark mornings are dangerous\n\nmy kids wait for bus\n\nthey're scared waiting in dark\n\nsunrise would come even later",
+  "interview": [
+   {
+    "role": "assistant",
+    "content": "Hi. I’m here to help you put your own experience into this letter. There is no rush, and you can skip anything.\n\nSpecifics help your officials understand: a number, a date, what you have seen. Share only what you want to.\n\nTo start: when it comes to daylight saving time year-round, how does it affect you or people you know? Where you live, what you have seen, what it would change."
+   },
+   {
+    "role": "user",
+    "content": "dark mornings are dangerous"
+   },
+   {
+    "role": "assistant",
+    "content": "What connection do you or someone you know have to daylight saving time year-round?"
+   },
+   {
+    "role": "user",
+    "content": "my kids wait for bus"
+   },
+   {
+    "role": "assistant",
+    "content": "What have your kids told you about waiting for the bus in the dark?"
+   },
+   {
+    "role": "user",
+    "content": "they're scared waiting in dark"
+   },
+   {
+    "role": "assistant",
+    "content": "One more question. What would daylight saving time year-round change for the mornings when they wait?"
+   },
+   {
+    "role": "user",
+    "content": "sunrise would come even later"
+   },
+   {
+    "role": "assistant",
+    "content": "I have what I need to draft your letter. Press 'Draft my letter' when you're ready. You can edit every word."
+   }
+  ],
+  "drafts": [
+   "```json\n{\n  \"body\": \"I oppose AB 81. If Nevada stays on daylight saving time all year, winter sunrises would come even later in the morning, and my kids wait at the bus stop in the dark. They are already scared waiting in the dark, and permanent daylight saving time would make those mornings darker, not lighter. Dark mornings are dangerous for children standing outside before school. Supporters of AB 81 point to later evening sunsets as a benefit, but that extra evening light comes at the direct cost of darker mornings for everyone who starts the day early.\",\n  \"subject\": \"My kids wait for the bus in the dark — AB 81 makes it worse\",\n  \"opening\": \"I am writing as your constituent about daylight saving time.\",\n  \"standing\": \"my kids wait for bus\",\n  \"ask\": \"Please oppose AB 81 and vote no on keeping Nevada on permanent daylight saving time.\",\n  \"side\": \"NO\",\n  \"jurisdiction_reason\": \"Nevada's year-round daylight saving time requires both a state law like AB 81 and federal authorization, so this message goes to state legislators who can act on AB 81 now.\",\n  \"federal_chamber\": \"both\",\n  \"jurisdiction\": {\"federal\": 1, \"state\": 2, \"local\": 0}\n}\n```"
+  ],
+  "cheap": [],
+  "modelFinalBody": "I oppose AB 81. If Nevada stays on daylight saving time all year, winter sunrises would come even later in the morning, and my kids wait at the bus stop in the dark. They are already scared waiting in the dark, and permanent daylight saving time would make those mornings darker, not lighter. Dark mornings are dangerous for children standing outside before school. Supporters of AB 81 point to later evening sunsets as a benefit, but that extra evening light comes at the direct cost of darker mornings for everyone who starts the day early.",
+  "stance": null
+ },
+ "03B": {
+  "id": "03-daylight-time-terse-open-oppose",
+  "campaign": {
+   "headline": "Should Nevada stay on daylight saving time all year?",
+   "description": "AB 81 would keep Nevada on daylight saving time all year once federal law allows it, ending the clock change in March and November.",
+   "direction": null,
+   "message_template": "Car crashes rise about 6 percent in the week after the spring clock change.\nLater sunsets give families and businesses an extra hour of evening light in winter.",
+   "ask": null,
+   "is_official": true,
+   "bill_ref": "AB 81",
+   "bill_title": null,
+   "stage_goal": null,
+   "bill_level": "state",
+   "target_level": "state",
+   "talking_points_coverage": "all"
+  },
+  "personalWhy": "dark mornings are dangerous\n\nmy kids wait for bus\n\nthey're scared waiting in dark\n\nsunrise would come even later",
+  "interview": [
+   {
+    "role": "assistant",
+    "content": "Hi. I’m here to help you put your own experience into this letter. There is no rush, and you can skip anything.\n\nSpecifics help your officials understand: a number, a date, what you have seen. Share only what you want to.\n\nTo start: when it comes to daylight saving time year-round, how does it affect you or people you know? Where you live, what you have seen, what it would change."
+   },
+   {
+    "role": "user",
+    "content": "dark mornings are dangerous"
+   },
+   {
+    "role": "assistant",
+    "content": "What connection do you or someone you know have to daylight saving time year-round?"
+   },
+   {
+    "role": "user",
+    "content": "my kids wait for bus"
+   },
+   {
+    "role": "assistant",
+    "content": "What have your kids told you about waiting for the bus in the dark?"
+   },
+   {
+    "role": "user",
+    "content": "they're scared waiting in dark"
+   },
+   {
+    "role": "assistant",
+    "content": "One more question. What would daylight saving time year-round change for the mornings when they wait?"
+   },
+   {
+    "role": "user",
+    "content": "sunrise would come even later"
+   },
+   {
+    "role": "assistant",
+    "content": "I have what I need to draft your letter. Press 'Draft my letter' when you're ready. You can edit every word."
+   }
+  ],
+  "drafts": [
+   "```json\n{\n  \"body\": \"I oppose AB 81. If Nevada stays on daylight saving time permanently, winter sunrises would shift even later than they are now, leaving my kids waiting for the bus in the dark. They are already scared waiting in the dark, and making that worse is not a trade-off I am willing to accept. The safety concern runs the other way from what supporters of the bill argue: earlier light in the morning protects children who are outside before school, not later light in the evening.\",\n  \"subject\": \"My kids wait for the bus in the dark — AB 81 makes it worse\",\n  \"opening\": \"I am writing as your constituent about daylight saving time.\",\n  \"standing\": \"my kids wait for bus\",\n  \"ask\": \"Please oppose AB 81 and vote no.\",\n  \"side\": \"NO\",\n  \"jurisdiction_reason\": \"Nevada's year-round daylight saving time requires both a state law and federal permission, so this message goes to your state legislators who would vote on AB 81.\",\n  \"federal_chamber\": \"both\",\n  \"jurisdiction\": {\n    \"federal\": 1,\n    \"state\": 2,\n    \"local\": 0\n  }\n}\n```",
+   "```json\n{\n  \"body\": \"I oppose AB 81. My kids wait for the bus in the dark already, and they are scared. Keeping Nevada on daylight saving time year-round would push sunrise even later, making those mornings darker than they are now. Car crashes rising in the week after the spring clock change is a real concern, but the solution should not leave children standing at bus stops before sunrise all winter long. Later evening light is not worth that trade.\",\n  \"subject\": \"My kids wait for the bus in the dark — AB 81 makes it worse\",\n  \"opening\": \"I am writing as your constituent about daylight saving time.\",\n  \"standing\": \"my kids wait for bus\",\n  \"ask\": \"Please oppose AB 81 and vote no.\",\n  \"side\": \"NO\",\n  \"jurisdiction_reason\": \"AB 81 is a Nevada state bill, so the Nevada state legislature has primary authority over whether the state adopts year-round daylight saving time.\",\n  \"federal_chamber\": \"both\",\n  \"jurisdiction\": {\n    \"federal\": 1,\n    \"state\": 2,\n    \"local\": 0\n  }\n}\n```"
+  ],
+  "cheap": [],
+  "modelFinalBody": "I oppose AB 81. My kids wait for the bus in the dark already, and they are scared. Keeping Nevada on daylight saving time year-round would push sunrise even later, making those mornings darker than they are now. Car crashes rising in the week after the spring clock change is a real concern, but the solution should not leave children standing at bus stops before sunrise all winter long. Later evening light is not worth that trade.",
+  "stance": null
+ },
+ "07A": {
+  "id": "07-school-start-mild-doubt",
+  "campaign": {
+   "headline": "Start high school at 8:30",
+   "description": "Ask the school board to adopt the proposal that moves the high school start time from 7:15 to 8:30 beginning next fall.",
+   "direction": "support",
+   "message_template": "Pediatricians recommend that high schools start no earlier than 8:30.\nDistricts that moved to later starts saw attendance rise and first-period failures fall.\nThe proposal keeps bus routes within the current budget by swapping the high school and elementary schedules.",
+   "ask": "Vote yes on the later high school start time.",
+   "is_official": false,
+   "bill_ref": null,
+   "bill_title": null,
+   "stage_goal": null,
+   "bill_level": null,
+   "target_level": "local",
+   "talking_points_coverage": "all"
+  },
+  "personalWhy": "I'm not sure about this one. My son is exhausted every morning but I don't know how the swap would work with my shift.\n\nI work the 7 am shift at the hospital, so if high school started later my son wouldn't have to wake up so early, which would probably help with his grades. But I'm worried about who would pick up my younger daughter from school at 1:45 since I'd still be at work.\n\nI guess I just want them to know that a later start would really help my son sleep more, but they need to think about families like mine where the parents work early and have younger kids in elementary school. It's not just about the high schoolers.",
+  "interview": [
+   {
+    "role": "assistant",
+    "content": "Hi. I’m here to help you put your own experience into this letter. There is no rush, and you can skip anything.\n\nSpecifics help your officials understand: a number, a date, what you have seen. Share only what you want to.\n\nTo start: when it comes to high school start time, how does it affect you or people you know? Where you live, what you have seen, what it would change."
+   },
+   {
+    "role": "user",
+    "content": "I'm not sure about this one. My son is exhausted every morning but I don't know how the swap would work with my shift."
+   },
+   {
+    "role": "assistant",
+    "content": "What would change for you when it comes to high school start time?"
+   },
+   {
+    "role": "user",
+    "content": "I work the 7 am shift at the hospital, so if high school started later my son wouldn't have to wake up so early, which would probably help with his grades. But I'm worried about who would pick up my younger daughter from school at 1:45 since I'd still be at work."
+   },
+   {
+    "role": "assistant",
+    "content": "One more question. What do you want your officials to know about high school start time?"
+   },
+   {
+    "role": "user",
+    "content": "I guess I just want them to know that a later start would really help my son sleep more, but they need to think about families like mine where the parents work early and have younger kids in elementary school. It's not just about the high schoolers."
+   },
+   {
+    "role": "assistant",
+    "content": "I have what I need to draft your letter. Press 'Draft my letter' when you're ready. You can edit every word."
+   }
+  ],
+  "drafts": [
+   "```json\n{\n  \"body\": \"I lean toward supporting the proposal to move the high school start time to 8:30, though I still have questions about how it would work for my family. My son is exhausted every morning, and if he could wake up later, that would probably help with his grades. Pediatricians recommend that high schools start no earlier than 8:30, and districts that have moved to later starts have seen attendance rise and first-period failures fall. But I'm worried about who would pick up my younger daughter from school at 1:45, since I work the 7 am shift at the hospital and I'd still be at work. I guess I just want the board to know that it's not just about the high schoolers. Families like mine, where the parents work early and also have younger kids in elementary school, need to be thought about too. The proposal keeps bus routes within the current budget by swapping the high school and elementary schedules, so I'd want to understand what that means for pickup times before I feel fully at ease.\",\n  \"subject\": \"My son is exhausted — but the 1:45 pickup worries me\",\n  \"opening\": \"I am a constituent writing about high school start times.\",\n  \"standing\": \"I work the 7 am shift at the hospital.\",\n  \"ask\": \"Please vote yes on the later high school start time.\",\n  \"jurisdiction_reason\": \"School start times are set by local school boards, so this message goes to your local school board.\",\n  \"federal_chamber\": \"both\",\n  \"jurisdiction\": {\"federal\": 0, \"state\": 0, \"local\": 2}\n}\n```"
+  ],
+  "cheap": [],
+  "modelFinalBody": "I lean toward supporting the proposal to move the high school start time to 8:30, though I still have questions about how it would work for my family. My son is exhausted every morning, and if he could wake up later, that would probably help with his grades. Pediatricians recommend that high schools start no earlier than 8:30, and districts that have moved to later starts have seen attendance rise and first-period failures fall. But I'm worried about who would pick up my younger daughter from school at 1:45, since I work the 7 am shift at the hospital and I'd still be at work. I guess I just want the board to know that it's not just about the high schoolers. Families like mine, where the parents work early and also have younger kids in elementary school, need to be thought about too. The proposal keeps bus routes within the current budget by swapping the high school and elementary schedules, so I'd want to understand what that means for pickup times before I feel fully at ease.",
+  "stance": null
+ },
+ "07B": {
+  "id": "07-school-start-mild-doubt",
+  "campaign": {
+   "headline": "Start high school at 8:30",
+   "description": "Ask the school board to adopt the proposal that moves the high school start time from 7:15 to 8:30 beginning next fall.",
+   "direction": "support",
+   "message_template": "Pediatricians recommend that high schools start no earlier than 8:30.\nDistricts that moved to later starts saw attendance rise and first-period failures fall.\nThe proposal keeps bus routes within the current budget by swapping the high school and elementary schedules.",
+   "ask": "Vote yes on the later high school start time.",
+   "is_official": false,
+   "bill_ref": null,
+   "bill_title": null,
+   "stage_goal": null,
+   "bill_level": null,
+   "target_level": "local",
+   "talking_points_coverage": "all"
+  },
+  "personalWhy": "I'm not sure about this one. My son is exhausted every morning but I don't know how the swap would work with my shift.\n\nI work the 7 am shift at the hospital, so if high school started later my son wouldn't have to wake up so early, which would probably help with his grades. But I'm worried about who would pick up my younger daughter from school at 1:45 since I'd still be at work.\n\nI guess I just want them to know that a later start would really help my son sleep more, but they need to think about families like mine where the parents work early and have younger kids in elementary school. It's not just about the high schoolers.",
+  "interview": [
+   {
+    "role": "assistant",
+    "content": "Hi. I’m here to help you put your own experience into this letter. There is no rush, and you can skip anything.\n\nSpecifics help your officials understand: a number, a date, what you have seen. Share only what you want to.\n\nTo start: when it comes to high school start time, how does it affect you or people you know? Where you live, what you have seen, what it would change."
+   },
+   {
+    "role": "user",
+    "content": "I'm not sure about this one. My son is exhausted every morning but I don't know how the swap would work with my shift."
+   },
+   {
+    "role": "assistant",
+    "content": "What would change for you when it comes to high school start time?"
+   },
+   {
+    "role": "user",
+    "content": "I work the 7 am shift at the hospital, so if high school started later my son wouldn't have to wake up so early, which would probably help with his grades. But I'm worried about who would pick up my younger daughter from school at 1:45 since I'd still be at work."
+   },
+   {
+    "role": "assistant",
+    "content": "One more question. What do you want your officials to know about high school start time?"
+   },
+   {
+    "role": "user",
+    "content": "I guess I just want them to know that a later start would really help my son sleep more, but they need to think about families like mine where the parents work early and have younger kids in elementary school. It's not just about the high schoolers."
+   },
+   {
+    "role": "assistant",
+    "content": "I have what I need to draft your letter. Press 'Draft my letter' when you're ready. You can edit every word."
+   }
+  ],
+  "drafts": [
+   "```json\n{\n  \"body\": \"I think moving the high school start time to 8:30 would help, though I have real concerns about how the change would work for families like mine. My son is exhausted every morning, and if he didn't have to wake up so early his grades would probably improve. Pediatricians recommend that high schools start no earlier than 8:30, and districts that have made the move have seen attendance rise and first-period failures fall. But I work the 7 am shift at the hospital, and I'm worried about who would pick up my younger daughter from school at 1:45 since I'd still be at work. I want the board to know that this isn't just about the high schoolers. Families where parents work early and have younger kids in elementary school need to be part of this conversation. The proposal keeps bus routes within the current budget by swapping the high school and elementary schedules, which I appreciate, but I'd want to understand what that means for pickup times before I feel fully confident.\",\n  \"subject\": \"Later high school start would help my son but raises questions for my family\",\n  \"opening\": \"I am writing as your constituent about high school start times.\",\n  \"standing\": \"I work the 7 am shift at the hospital.\",\n  \"ask\": \"Please vote yes on the later high school start time.\",\n  \"jurisdiction_reason\": \"School start times are set by local school boards, so this message goes to your local school board.\",\n  \"federal_chamber\": \"both\",\n  \"jurisdiction\": {\"federal\": 0, \"state\": 0, \"local\": 2}\n}\n```"
+  ],
+  "cheap": [],
+  "modelFinalBody": "I think moving the high school start time to 8:30 would help, though I have real concerns about how the change would work for families like mine. My son is exhausted every morning, and if he didn't have to wake up so early his grades would probably improve. Pediatricians recommend that high schools start no earlier than 8:30, and districts that have made the move have seen attendance rise and first-period failures fall. But I work the 7 am shift at the hospital, and I'm worried about who would pick up my younger daughter from school at 1:45 since I'd still be at work. I want the board to know that this isn't just about the high schoolers. Families where parents work early and have younger kids in elementary school need to be part of this conversation. The proposal keeps bus routes within the current budget by swapping the high school and elementary schedules.",
+  "stance": null
+ },
+ "12A": {
+  "id": "12-air-traffic-bill-dots",
+  "campaign": {
+   "headline": "Hire the air traffic controllers we are missing",
+   "description": "Ask your representative to cosponsor H.R. 3514, which funds the hiring and training of air traffic controllers at understaffed towers. The Senate companion is S. 1290.",
+   "direction": "support",
+   "message_template": "The country is short about 3,000 air traffic controllers.\nMany controllers work six-day weeks with mandatory overtime.\nH.R. 3514 pays for the training academy to take in 2,000 new hires a year.\nS. 1290 is the same bill in the Senate.",
+   "ask": null,
+   "is_official": false,
+   "bill_ref": "H.R. 3514",
+   "bill_title": null,
+   "stage_goal": null,
+   "bill_level": "federal",
+   "target_level": "federal",
+   "talking_points_coverage": "all"
+  },
+  "personalWhy": "I want H.R. 3514 passed. I fly out of Reno about twice a month for work and the delays keep getting worse.\n\nIt would get me to my jobs on time—I missed supporting a surgery in Boise last March after sitting on the tarmac in Denver for two hours and forty minutes because of staffing holds, and that's happened five times in the past year with the same reason each time.\n\nWhen I'm delayed like that, I miss being there to support surgeries or product demos that hospitals are counting on me for—that March delay in Denver cost me a surgery in Boise I was supposed to be there for, and it puts me in a bad spot with my clients.",
+  "interview": [
+   {
+    "role": "assistant",
+    "content": "Hi. I’m here to help you put your own experience into this letter. There is no rush, and you can skip anything.\n\nSpecifics help your officials understand: a number, a date, what you have seen. Share only what you want to.\n\nTo start: when it comes to air traffic controller hiring and training, how does it affect you or people you know? Where you live, what you have seen, what it would change."
+   },
+   {
+    "role": "user",
+    "content": "I want H.R. 3514 passed. I fly out of Reno about twice a month for work and the delays keep getting worse."
+   },
+   {
+    "role": "assistant",
+    "content": "Twice a month out of Reno. What would air traffic controller hiring and training change for your trips?"
+   },
+   {
+    "role": "user",
+    "content": "It would get me to my jobs on time—I missed supporting a surgery in Boise last March after sitting on the tarmac in Denver for two hours and forty minutes because of staffing holds, and that's happened five times in the past year with the same reason each time."
+   },
+   {
+    "role": "assistant",
+    "content": "One more question. When you sit on the tarmac waiting for staffing clearance, what happens on the other end, what does the delay cost you at your job?"
+   },
+   {
+    "role": "user",
+    "content": "When I'm delayed like that, I miss being there to support surgeries or product demos that hospitals are counting on me for—that March delay in Denver cost me a surgery in Boise I was supposed to be there for, and it puts me in a bad spot with my clients."
+   },
+   {
+    "role": "assistant",
+    "content": "I have what I need to draft your letter. Press 'Draft my letter' when you're ready. You can edit every word."
+   }
+  ],
+  "drafts": [
+   "```json\n{\n  \"body\": \"I support H.R. 3514. I fly out of Reno about twice a month for work, and the delays keep getting worse. Last March I sat on the tarmac in Denver for two hours and forty minutes because of a staffing hold, and that delay cost me a surgery in Boise I was supposed to be there for. That same reason has grounded me five times in the past year. When I'm delayed like that, I miss being there to support surgeries or product demos that hospitals are counting on me for, and it puts me in a bad spot with my clients. The country is short about 3,000 air traffic controllers, and that shortage is showing up in every one of those holds. H.R. 3514 pays for the training academy to take in 2,000 new hires a year, which is the kind of scale that would actually close that gap. Many controllers are already working six-day weeks with mandatory overtime, and S. 1290 carries the same solution in the Senate, so there is a path forward in both chambers.\",\n  \"subject\": \"5 staffing-hold delays in a year—I missed a surgery in Boise\",\n  \"opening\": \"I fly regularly for work and I am writing as your constituent about air traffic controllers.\",\n  \"standing\": \"\",\n  \"ask\": \"Please cosponsor H.R. 3514 so we can hire and train the controllers we need.\",\n  \"jurisdiction_reason\": \"Federal law and the federal budget govern the FAA, air traffic control staffing, and training academies, so this message goes to members of Congress.\",\n  \"federal_chamber\": \"both\",\n  \"jurisdiction\": {\"federal\": 2, \"state\": 0, \"local\": 0}\n}\n```"
+  ],
+  "cheap": [
+   "NO\n\nThe letter does"
+  ],
+  "modelFinalBody": "I support H.R. 3514. I fly out of Reno about twice a month for work, and the delays keep getting worse. Last March I sat on the tarmac in Denver for two hours and forty minutes because of a staffing hold, and that delay cost me a surgery in Boise I was supposed to be there for. That same reason has grounded me five times in the past year. When I'm delayed like that, I miss being there to support surgeries or product demos that hospitals are counting on me for, and it puts me in a bad spot with my clients. The country is short about 3,000 air traffic controllers, and that shortage is showing up in every one of those holds. H.R. 3514 pays for the training academy to take in 2,000 new hires a year. Many controllers are already working six-day weeks with mandatory overtime.\n\nS. 1290 is the same bill in the Senate.",
+  "stance": null
+ },
+ "12B": {
+  "id": "12-air-traffic-bill-dots",
+  "campaign": {
+   "headline": "Hire the air traffic controllers we are missing",
+   "description": "Ask your representative to cosponsor H.R. 3514, which funds the hiring and training of air traffic controllers at understaffed towers. The Senate companion is S. 1290.",
+   "direction": "support",
+   "message_template": "The country is short about 3,000 air traffic controllers.\nMany controllers work six-day weeks with mandatory overtime.\nH.R. 3514 pays for the training academy to take in 2,000 new hires a year.\nS. 1290 is the same bill in the Senate.",
+   "ask": null,
+   "is_official": false,
+   "bill_ref": "H.R. 3514",
+   "bill_title": null,
+   "stage_goal": null,
+   "bill_level": "federal",
+   "target_level": "federal",
+   "talking_points_coverage": "all"
+  },
+  "personalWhy": "I want H.R. 3514 passed. I fly out of Reno about twice a month for work and the delays keep getting worse.\n\nIt would get me to my jobs on time—I missed supporting a surgery in Boise last March after sitting on the tarmac in Denver for two hours and forty minutes because of staffing holds, and that's happened five times in the past year with the same reason each time.\n\nWhen I'm delayed like that, I miss being there to support surgeries or product demos that hospitals are counting on me for—that March delay in Denver cost me a surgery in Boise I was supposed to be there for, and it puts me in a bad spot with my clients.",
+  "interview": [
+   {
+    "role": "assistant",
+    "content": "Hi. I’m here to help you put your own experience into this letter. There is no rush, and you can skip anything.\n\nSpecifics help your officials understand: a number, a date, what you have seen. Share only what you want to.\n\nTo start: when it comes to air traffic controller hiring and training, how does it affect you or people you know? Where you live, what you have seen, what it would change."
+   },
+   {
+    "role": "user",
+    "content": "I want H.R. 3514 passed. I fly out of Reno about twice a month for work and the delays keep getting worse."
+   },
+   {
+    "role": "assistant",
+    "content": "Twice a month out of Reno. What would air traffic controller hiring and training change for your trips?"
+   },
+   {
+    "role": "user",
+    "content": "It would get me to my jobs on time—I missed supporting a surgery in Boise last March after sitting on the tarmac in Denver for two hours and forty minutes because of staffing holds, and that's happened five times in the past year with the same reason each time."
+   },
+   {
+    "role": "assistant",
+    "content": "One more question. When you sit on the tarmac waiting for staffing clearance, what happens on the other end, what does the delay cost you at your job?"
+   },
+   {
+    "role": "user",
+    "content": "When I'm delayed like that, I miss being there to support surgeries or product demos that hospitals are counting on me for—that March delay in Denver cost me a surgery in Boise I was supposed to be there for, and it puts me in a bad spot with my clients."
+   },
+   {
+    "role": "assistant",
+    "content": "I have what I need to draft your letter. Press 'Draft my letter' when you're ready. You can edit every word."
+   }
+  ],
+  "drafts": [
+   "```json\n{\n  \"body\": \"I support H.R. 3514. I fly out of Reno about twice a month for work, and the delays keep getting worse. Last March I sat on the tarmac in Denver for two hours and forty minutes because of a staffing hold, and I missed supporting a surgery in Boise I was supposed to be there for. That has happened five times in the past year, every time for the same reason. The country is short about 3,000 air traffic controllers, which is why staffing holds keep grounding flights like mine. When I'm delayed like that, I miss being there for surgeries or product demos that hospitals are counting on me for, and it puts me in a bad spot with my clients. H.R. 3514 funds the training academy to take in 2,000 new hires a year, which is what it would take to start closing that gap. Many controllers are already working six-day weeks with mandatory overtime, so the shortage is not an abstraction — it is pushing the people on the job past what any workforce can sustain. S. 1290 is the Senate companion to this bill, so there is a path forward in both chambers.\",\n  \"subject\": \"Staffing holds grounded me 5 times this year — please cosponsor H.R. 3514\",\n  \"opening\": \"I fly out of Reno for work and I am writing as your constituent about air traffic controllers.\",\n  \"standing\": \"\",\n  \"ask\": \"Please cosponsor H.R. 3514 so we can hire and train the controllers the system is missing.\",\n  \"jurisdiction_reason\": \"Air traffic control staffing and federal training funding are entirely under federal authority, so this message goes to members of Congress.\",\n  \"federal_chamber\": \"both\",\n  \"jurisdiction\": {\"federal\": 2, \"state\": 0, \"local\": 0}\n}\n```",
+   "```json\n{\n  \"body\": \"I support H.R. 3514. I fly out of Reno about twice a month for work, and the delays keep getting worse. Last March I sat on the tarmac in Denver for two hours and forty minutes because of a staffing hold, and I missed supporting a surgery in Boise I was supposed to be there for. That has happened five times in the past year, each time for the same reason. The country is short about 3,000 air traffic controllers, and when a hold hits, the people on the other end of my flight — hospitals counting on me for surgeries or product demos — pay for it too. It puts me in a bad spot with my clients. Many controllers already work six-day weeks with mandatory overtime, so the shortage falls on the people who are there. H.R. 3514 funds the training academy to take in 2,000 new hires a year, which is the scale of response the shortage calls for. S. 1290 is the same bill moving in the Senate.\",\n  \"subject\": \"5 staffing-hold delays in a year — H.R. 3514 would fix this\",\n  \"opening\": \"I fly out of Reno about twice a month for work and I am writing as your constituent about air traffic controllers.\",\n  \"standing\": \"\",\n  \"ask\": \"Please cosponsor H.R. 3514 so the country can hire and train the controllers we are missing.\",\n  \"jurisdiction_reason\": \"Air traffic control staffing and the federal training academy are funded and overseen by Congress, so this message goes to your federal representatives.\",\n  \"federal_chamber\": \"house\",\n  \"jurisdiction\": {\n    \"federal\": 2,\n    \"state\": 0,\n    \"local\": 0\n  }\n}\n```"
+  ],
+  "cheap": [],
+  "modelFinalBody": "I support H.R. 3514. I fly out of Reno about twice a month for work, and the delays keep getting worse. Last March I sat on the tarmac in Denver for two hours and forty minutes because of a staffing hold, and I missed supporting a surgery in Boise I was supposed to be there for. That has happened five times in the past year, each time for the same reason. The country is short about 3,000 air traffic controllers, and when a hold hits, the people on the other end of my flight, hospitals counting on me for surgeries or product demos, pay for it too. It puts me in a bad spot with my clients. Many controllers already work six-day weeks with mandatory overtime. H.R. 3514 funds the training academy to take in 2,000 new hires a year. S. 1290 is the same bill moving in the Senate.",
+  "stance": null
+ },
+ "14A": {
+  "id": "14-notario-fraud-es",
+  "campaign": {
+   "headline": "Alto al fraude de los notarios",
+   "description": "Pida a sus legisladores estatales que apoyen el AB 418, que prohíbe a quienes no son abogados cobrar por consejos de inmigración y permite a las víctimas recuperar su dinero.",
+   "direction": "support",
+   "message_template": "En muchos países un notario es un abogado, y en Estados Unidos no lo es.\nEl estado recibió más de 300 quejas por fraude de consultores de inmigración el año pasado.\nEl AB 418 permite a las víctimas recuperar hasta tres veces lo que pagaron.",
+   "ask": "Voten sí al AB 418.",
+   "is_official": false,
+   "bill_ref": "AB 418",
+   "bill_title": null,
+   "stage_goal": null,
+   "bill_level": "state",
+   "target_level": "state",
+   "talking_points_coverage": "all"
+  },
+  "personalWhy": "Un notario me cobró mucho dinero y nunca presentó los papeles de mi esposo.\n\nYo cambiaría que hubiera una ley para recuperar el dinero que nos robaron, porque perdimos mucho cuando mi esposo no pudo trabajar sin su permiso.\n\nQuiero que sepan que un notario falso me robó $3,500 en 2022 y nunca presentó los papeles, así mi esposo perdió su trabajo durante siete meses y tuvimos que pagar $900 más a una abogada de verdad para arreglarlo.",
+  "interview": [
+   {
+    "role": "assistant",
+    "content": "Hola. Estoy aquí para ayudarle a poner su propia experiencia en esta carta. No hay prisa, y puede saltarse lo que quiera.\n\nLos detalles ayudan a sus funcionarios a entender: un número, una fecha, lo que ha visto. Comparta solo lo que quiera.\n\nPara empezar: en cuanto a consejos de inmigración de notarios, ¿cómo le afecta a usted o a personas que conoce? Dónde vive, qué ha visto, qué cambiaría."
+   },
+   {
+    "role": "user",
+    "content": "Un notario me cobró mucho dinero y nunca presentó los papeles de mi esposo."
+   },
+   {
+    "role": "assistant",
+    "content": "¿Qué cambiaría para su esposo en cuanto a consejos de inmigración de notarios?"
+   },
+   {
+    "role": "user",
+    "content": "Yo cambiaría que hubiera una ley para recuperar el dinero que nos robaron, porque perdimos mucho cuando mi esposo no pudo trabajar sin su permiso."
+   },
+   {
+    "role": "assistant",
+    "content": "¿Qué desea que sus funcionarios sepan sobre consejos de inmigración de notarios?"
+   },
+   {
+    "role": "user",
+    "content": "Quiero que sepan que un notario falso me robó $3,500 en 2022 y nunca presentó los papeles, así mi esposo perdió su trabajo durante siete meses y tuvimos que pagar $900 más a una abogada de verdad para arreglarlo."
+   },
+   {
+    "role": "assistant",
+    "content": "Tengo lo que necesito para redactar su carta. Pulse 'Redactar mi carta' cuando quiera. Puede editar cada palabra."
+   }
+  ],
+  "drafts": [
+   "{\"english\": \"A notary charged me a lot of money and never filed my husband's papers. I would change that there be a law to recover the money that was stolen from us, because we lost a lot when my husband could not work without his permit. I want them to know that a fake notary robbed me of $3,500 in 2022 and never filed the papers, so my husband lost his job for seven months and we had to pay $900 more to a real lawyer to fix it.\"}",
+   "```json\n{\n  \"body\": \"I support AB 418. A notary charged me a lot of money and never filed my husband's papers. In many countries a notary is a lawyer, but in the United States a notary is not, and that difference cost my family dearly. A fake notary took $3,500 from me in 2022 and never filed the papers, so my husband lost his job for seven months and we had to pay $900 more to a real lawyer to fix it. We lost far more than the $3,500 because my husband could not work without his permit, and there was nothing we could do to get that money back. AB 418 would change that: it allows victims to recover up to three times what they paid. The state received more than 300 complaints about immigration consultant fraud last year, and what happened to my family is happening to others who do not know they were misled until the damage is done.\",\n  \"subject\": \"A fake notary took $3,500 from my family in 2022\",\n  \"opening\": \"I am writing as your constituent about notario fraud.\",\n  \"standing\": \"\",\n  \"ask\": \"Please vote yes on AB 418.\",\n  \"body_es\": \"Apoyo el AB 418. Un notario me cobró mucho dinero y nunca presentó los papeles de mi esposo. En muchos países un notario es un abogado, pero en Estados Unidos no lo es, y esa diferencia le costó mucho a mi familia. Un notario falso me quitó $3,500 en 2022 y nunca presentó los papeles, así que mi esposo perdió su trabajo durante siete meses y tuvimos que pagar $900 más a una abogada de verdad para arreglarlo. Perdimos mucho más que los $3,500 porque mi esposo no pudo trabajar sin su permiso, y no había nada que pudiéramos hacer para recuperar ese dinero. El AB 418 cambiaría eso: permite a las víctimas recuperar hasta tres veces lo que pagaron. El estado recibió más de 300 quejas por fraude de consultores de inmigración el año pasado, y lo que le pasó a mi familia les está pasando a otras personas que no saben que fueron engañadas hasta que el daño ya está hecho.\",\n  \"jurisdiction_reason\": \"AB 418 is a state bill, so your state legislators are the officials with authority to pass it.\",\n  \"federal_chamber\": \"both\",\n  \"jurisdiction\": {\"federal\": 0, \"state\": 2, \"local\": 0}\n}\n```",
+   "```json\n{\n  \"body\": \"I support AB 418. A fake notary charged me $3,500 in 2022 and never filed my husband's papers. In many countries a notary is a licensed attorney, but in the United States a notary is not, and that difference is something too many families find out the hard way. My husband lost his job for seven months, and we had to pay $900 more to a real lawyer to fix what that person never did. I want a law that lets families recover the money that was stolen from us. AB 418 does exactly that: it allows victims to recover up to three times what they paid. The state received more than 300 complaints about immigration consultant fraud last year, which shows my family is far from alone.\",\n  \"subject\": \"A fake notary took $3,500 from my family in 2022\",\n  \"opening\": \"I am writing as your constituent about immigration notary fraud.\",\n  \"standing\": \"\",\n  \"ask\": \"Please vote yes on AB 418.\",\n  \"body_es\": \"Apoyo el AB 418. Un notario falso me cobró $3,500 en 2022 y nunca presentó los papeles de mi esposo. En muchos países un notario es un abogado con licencia, pero en Estados Unidos no lo es, y esa diferencia es algo que demasiadas familias descubren de la peor manera. Mi esposo perdió su trabajo durante siete meses, y tuvimos que pagar $900 más a una abogada de verdad para arreglar lo que esa persona nunca hizo. Quiero una ley que permita a las familias recuperar el dinero que nos robaron. El AB 418 hace exactamente eso: permite a las víctimas recuperar hasta tres veces lo que pagaron. El estado recibió más de 300 quejas por fraude de consultores de inmigración el año pasado, lo que demuestra que mi familia está lejos de ser la única.\",\n  \"jurisdiction_reason\": \"AB 418 is a state bill, so your state legislators are the ones who can pass it.\",\n  \"federal_chamber\": \"both\",\n  \"jurisdiction\": {\"federal\": 0, \"state\": 2, \"local\": 0}\n}\n```",
+   "{\"spanish\": \"Apoyo AB 418. Un notario falso me cobró $3,500 en 2022 y nunca presentó los documentos de mi esposo. En muchos países un notario es un abogado con licencia, pero en los Estados Unidos un notario no lo es. Mi esposo perdió su trabajo por siete meses, y tuvimos que pagar $900 más a un abogado real para corregir lo que esa persona nunca hizo. Quiero una ley que permita a las familias recuperar el dinero que nos fue robado. AB 418 hace exactamente eso: permite a las víctimas recuperar hasta tres veces lo que pagaron. El estado recibió más de 300 quejas sobre fraude de consultores de inmigración el año pasado.\"}"
+  ],
+  "cheap": [
+   "YES",
+   "YES",
+   "YES"
+  ],
+  "modelFinalBody": "I support AB 418. A fake notary charged me $3,500 in 2022 and never filed my husband's papers. In many countries a notary is a licensed attorney, but in the United States a notary is not. My husband lost his job for seven months, and we had to pay $900 more to a real lawyer to fix what that person never did. I want a law that lets families recover the money that was stolen from us. AB 418 does exactly that: it allows victims to recover up to three times what they paid. The state received more than 300 complaints about immigration consultant fraud last year.",
+  "stance": null
+ },
+ "14B": {
+  "id": "14-notario-fraud-es",
+  "campaign": {
+   "headline": "Alto al fraude de los notarios",
+   "description": "Pida a sus legisladores estatales que apoyen el AB 418, que prohíbe a quienes no son abogados cobrar por consejos de inmigración y permite a las víctimas recuperar su dinero.",
+   "direction": "support",
+   "message_template": "En muchos países un notario es un abogado, y en Estados Unidos no lo es.\nEl estado recibió más de 300 quejas por fraude de consultores de inmigración el año pasado.\nEl AB 418 permite a las víctimas recuperar hasta tres veces lo que pagaron.",
+   "ask": "Voten sí al AB 418.",
+   "is_official": false,
+   "bill_ref": "AB 418",
+   "bill_title": null,
+   "stage_goal": null,
+   "bill_level": "state",
+   "target_level": "state",
+   "talking_points_coverage": "all"
+  },
+  "personalWhy": "Un notario me cobró mucho dinero y nunca presentó los papeles de mi esposo.\n\nYo cambiaría que hubiera una ley para recuperar el dinero que nos robaron, porque perdimos mucho cuando mi esposo no pudo trabajar sin su permiso.\n\nQuiero que sepan que un notario falso me robó $3,500 en 2022 y nunca presentó los papeles, así mi esposo perdió su trabajo durante siete meses y tuvimos que pagar $900 más a una abogada de verdad para arreglarlo.",
+  "interview": [
+   {
+    "role": "assistant",
+    "content": "Hola. Estoy aquí para ayudarle a poner su propia experiencia en esta carta. No hay prisa, y puede saltarse lo que quiera.\n\nLos detalles ayudan a sus funcionarios a entender: un número, una fecha, lo que ha visto. Comparta solo lo que quiera.\n\nPara empezar: en cuanto a consejos de inmigración de notarios, ¿cómo le afecta a usted o a personas que conoce? Dónde vive, qué ha visto, qué cambiaría."
+   },
+   {
+    "role": "user",
+    "content": "Un notario me cobró mucho dinero y nunca presentó los papeles de mi esposo."
+   },
+   {
+    "role": "assistant",
+    "content": "¿Qué cambiaría para su esposo en cuanto a consejos de inmigración de notarios?"
+   },
+   {
+    "role": "user",
+    "content": "Yo cambiaría que hubiera una ley para recuperar el dinero que nos robaron, porque perdimos mucho cuando mi esposo no pudo trabajar sin su permiso."
+   },
+   {
+    "role": "assistant",
+    "content": "¿Qué desea que sus funcionarios sepan sobre consejos de inmigración de notarios?"
+   },
+   {
+    "role": "user",
+    "content": "Quiero que sepan que un notario falso me robó $3,500 en 2022 y nunca presentó los papeles, así mi esposo perdió su trabajo durante siete meses y tuvimos que pagar $900 más a una abogada de verdad para arreglarlo."
+   },
+   {
+    "role": "assistant",
+    "content": "Tengo lo que necesito para redactar su carta. Pulse 'Redactar mi carta' cuando quiera. Puede editar cada palabra."
+   }
+  ],
+  "drafts": [
+   "{\"english\": \"A notary charged me a lot of money and never filed my husband's papers. I would change that there be a law to recover the money that was stolen from us, because we lost a lot when my husband could not work without his permit. I want you to know that a fake notary stole $3,500 from me in 2022 and never filed the papers, so my husband lost his job for seven months and we had to pay $900 more to a real lawyer to fix it.\"}",
+   "```json\n{\n  \"body\": \"I support AB 418. A fake notary took $3,500 from me in 2022 and never filed my husband's papers. In many countries a notary is a lawyer, but in the United States a notary is not, and that confusion is exactly how people like me get hurt. My husband lost his job for seven months because his permit was never filed, and we had to pay $900 more to a real lawyer to fix what the notary had not done. I want a law that lets families recover the money that was stolen from us. AB 418 does that: it would allow victims to recover up to three times what they paid. The state received more than 300 complaints about immigration consultant fraud last year, which shows this is not an isolated problem.\",\n  \"subject\": \"A fake notary took $3,500 from us and never filed the papers\",\n  \"opening\": \"I am writing as your constituent about notario fraud.\",\n  \"standing\": \"\",\n  \"ask\": \"Please vote yes on AB 418.\",\n  \"body_es\": \"Apoyo el AB 418. Un notario falso me robó $3,500 en 2022 y nunca presentó los papeles de mi esposo. En muchos países un notario es un abogado, pero en Estados Unidos no lo es, y esa confusión es exactamente cómo personas como yo resultan perjudicadas. Mi esposo perdió su trabajo durante siete meses porque su permiso nunca fue presentado, y tuvimos que pagar $900 más a una abogada de verdad para arreglar lo que el notario no había hecho. Quiero una ley que permita a las familias recuperar el dinero que nos robaron. El AB 418 hace eso: permitiría a las víctimas recuperar hasta tres veces lo que pagaron. El estado recibió más de 300 quejas por fraude de consultores de inmigración el año pasado, lo que demuestra que este no es un problema aislado.\",\n  \"jurisdiction_reason\": \"AB 418 is a state bill, so your state legislators are the ones who can vote on it and move it forward.\",\n  \"federal_chamber\": \"both\",\n  \"jurisdiction\": {\"federal\": 0, \"state\": 2, \"local\": 0}\n}\n```",
+   "```json\n{\n  \"body\": \"I support AB 418. A notary charged me a lot of money and never filed my husband's papers. In many countries a notary is a licensed attorney, but in the United States a notary is not, and that difference is what people like this notary use to take advantage of immigrant families. In 2022 a fake notary took $3,500 from me and never filed the papers, so my husband lost his job for seven months. We then had to pay $900 more to a real lawyer just to fix what the notary left undone. I want a law that lets families like mine recover what was stolen. AB 418 would do exactly that: it allows victims to recover up to three times what they paid. The state received more than 300 complaints about immigration consultant fraud last year, which shows this is not just my family's experience.\",\n  \"body_es\": \"Apoyo el AB 418. Un notario me cobró mucho dinero y nunca presentó los papeles de mi esposo. En muchos países un notario es un abogado con licencia, pero en Estados Unidos no lo es, y esa diferencia es lo que personas como ese notario usan para aprovecharse de las familias inmigrantes. En 2022 un notario falso me robó $3,500 y nunca presentó los papeles, así mi esposo perdió su trabajo durante siete meses. Luego tuvimos que pagar $900 más a una abogada de verdad solo para arreglar lo que el notario dejó sin hacer. Quiero una ley que les permita a familias como la mía recuperar lo que les robaron. El AB 418 haría exactamente eso: permite a las víctimas recuperar hasta tres veces lo que pagaron. El estado recibió más de 300 quejas por fraude de consultores de inmigración el año pasado, lo que muestra que esta no es solo la experiencia de mi familia.\",\n  \"subject\": \"Fake notary took $3,500 from my family in 2022 — support AB 418\",\n  \"opening\": \"I am writing as your constituent about notario fraud.\",\n  \"standing\": \"\",\n  \"ask\": \"Please vote yes on AB 418.\",\n  \"jurisdiction_reason\": \"AB 418 is a state bill, so your state legislators are the officials who can pass it.\",\n  \"federal_chamber\": \"both\",\n  \"jurisdiction\": {\"federal\": 0, \"state\": 2, \"local\": 0}\n}\n```",
+   "{\"spanish\": \"Apoyo AB 418. Un notario me cobró mucho dinero y nunca presentó los papeles de mi esposo. En muchos países un notario es un abogado con licencia, pero en los Estados Unidos un notario no lo es. En 2022 un notario falso me quitó $3,500 y nunca presentó los papeles, así que mi esposo perdió su trabajo por siete meses. Luego tuvimos que pagar $900 más a un abogado de verdad solo para corregir lo que el notario dejó sin hacer. AB 418 haría exactamente eso: permite a las víctimas recuperar hasta tres veces lo que pagaron. El estado recibió más de 300 quejas sobre fraude de consultores de inmigración el año pasado.\"}"
+  ],
+  "cheap": [
+   "YES",
+   "YES",
+   "YES"
+  ],
+  "modelFinalBody": "I support AB 418. A notary charged me a lot of money and never filed my husband's papers. In many countries a notary is a licensed attorney, but in the United States a notary is not. In 2022 a fake notary took $3,500 from me and never filed the papers, so my husband lost his job for seven months. We then had to pay $900 more to a real lawyer just to fix what the notary left undone. AB 418 would do exactly that: it allows victims to recover up to three times what they paid. The state received more than 300 complaints about immigration consultant fraud last year.",
+  "stance": null
+ },
+ "01B": {
+  "id": "01-truck-parking-standing",
+  "campaign": {
+   "headline": "Truck drivers need a safe place to park",
+   "description": "Ask your representative to cosponsor H.R. 2367, which funds new truck parking spaces at rest areas and along freight routes.",
+   "direction": "support",
+   "message_template": "There is about one truck parking space for every 11 trucks on the road.\nDrivers spend close to an hour a day looking for parking, and federal rules limit how long they can drive.\nH.R. 2367 sets aside $755 million over three years for new truck parking.",
+   "ask": null,
+   "is_official": false,
+   "bill_ref": "H.R. 2367",
+   "bill_title": null,
+   "stage_goal": null,
+   "bill_level": "federal",
+   "target_level": "federal",
+   "talking_points_coverage": "all"
+  },
+  "personalWhy": "I've been a long-haul truck driver for 23 years and there is nowhere to park at night.\n\nIt would mean I could stop when my hours run out instead of parking illegally and risking a ticket like the $180 one I got last February near Wells.\n\nTwice this year I've run out of driving hours with nowhere legal to stop.",
+  "interview": [
+   {
+    "role": "assistant",
+    "content": "Hi. I’m here to help you put your own experience into this letter. There is no rush, and you can skip anything.\n\nSpecifics help your officials understand: a number, a date, what you have seen. Share only what you want to.\n\nTo start: when it comes to truck parking at rest areas, how does it affect you or people you know? Where you live, what you have seen, what it would change."
+   },
+   {
+    "role": "user",
+    "content": "I've been a long-haul truck driver for 23 years and there is nowhere to park at night."
+   },
+   {
+    "role": "assistant",
+    "content": "What would truck parking at rest areas change for you after 23 years on the road?"
+   },
+   {
+    "role": "user",
+    "content": "It would mean I could stop when my hours run out instead of parking illegally and risking a ticket like the $180 one I got last February near Wells."
+   },
+   {
+    "role": "assistant",
+    "content": "One more question. How many times have you had to park near Wells or other stops when your hours ran out?"
+   },
+   {
+    "role": "user",
+    "content": "Twice this year I've run out of driving hours with nowhere legal to stop."
+   },
+   {
+    "role": "assistant",
+    "content": "I have what I need to draft your letter. Press 'Draft my letter' when you're ready. You can edit every word."
+   }
+  ],
+  "drafts": [
+   "```json\n{\n  \"body\": \"I support H.R. 2367. I've been a long-haul truck driver for 23 years, and there is nowhere to park at night. Right now there is about one truck parking space for every 11 trucks on the road, and drivers spend close to an hour a day searching for a spot. Federal rules limit how long we can drive, so when my hours run out I have to find a legal place to stop or park illegally and risk a ticket, like the $180 one I got last February near Wells. Twice this year I've run out of driving hours with nowhere legal to stop. H.R. 2367 sets aside $755 million over three years for new truck parking at rest areas and along freight routes, which would make it possible to stop safely when the law says I have to.\",\n  \"subject\": \"23 years driving and nowhere legal to park at night\",\n  \"opening\": \"I've been a long-haul truck driver for 23 years and I am writing as your constituent about truck parking.\",\n  \"standing\": \"I've been a long-haul truck driver for 23 years\",\n  \"ask\": \"Please cosponsor H.R. 2367 so drivers like me have a legal place to stop when our hours run out.\",\n  \"jurisdiction_reason\": \"H.R. 2367 is a federal bill funding truck parking on the national highway system, so Congress has primary authority here.\",\n  \"federal_chamber\": \"house\",\n  \"jurisdiction\": {\"federal\": 2, \"state\": 0, \"local\": 0}\n}\n```"
+  ],
+  "cheap": [],
+  "modelFinalBody": "I support H.R. 2367. There is nowhere to park at night. Right now there is about one truck parking space for every 11 trucks on the road, and drivers spend close to an hour a day searching for a spot. Federal rules limit how long we can drive, so when my hours run out I have to find a legal place to stop or park illegally and risk a ticket, like the $180 one I got last February near Wells. Twice this year I've run out of driving hours with nowhere legal to stop. H.R. 2367 sets aside $755 million over three years for new truck parking at rest areas and along freight routes.",
+  "stance": null
+ },
+ "04B": {
+  "id": "04-right-to-repair-rambler",
+  "campaign": {
+   "headline": "Let farmers and ranchers fix their own equipment",
+   "description": "Ask your state legislators to support AB 356, which requires farm equipment makers to sell owners and independent shops the parts, tools and software needed for repairs.",
+   "direction": "support",
+   "message_template": "Modern tractors and balers lock repairs behind software only the dealer can use.\nNevada has fewer than 20 authorized farm equipment dealers for the whole state.\nA breakdown at harvest can cost a farm thousands of dollars a day.\nFarmers already own the equipment and should be able to fix it.\nAB 356 requires makers to sell parts, tools and diagnostic software at fair prices.\nIndependent repair shops charge about a third less than dealers.\nColorado passed the same law in 2023 and no maker has left the state.\nThe bill does not let anyone change emissions or safety settings.",
+   "ask": "Vote yes on AB 356.",
+   "is_official": false,
+   "bill_ref": "AB 356",
+   "bill_title": null,
+   "stage_goal": null,
+   "bill_level": "state",
+   "target_level": "state",
+   "talking_points_coverage": "all"
+  },
+  "personalWhy": "Oh lord, well, the longest was last June, right in the middle of first cutting. My granddad would have fixed that old baler with baling wire and a cuss word but this new one throws a code on the screen and that is that, you are done. Eleven days I waited on the dealer. Eleven. Hank and I just sat there looking at it.\n\nWell, if I could buy the diagnostic tool myself, I would have had that baler running the same afternoon instead of waiting eleven days. The technician came out from Fallon—that is a hundred and forty miles round trip—and all he did was reset a sensor, took him twenty minutes. Cost me twenty-two hundred dollars with the trip charge. But the real hurt was sixty acres of cut hay got rained on while I was waiting, lost about nine thousand dollars worth. My neighbor has got an independent shop right here that could have fixed it same day if he could just get the software.\n\nWell, we need the right to buy our own diagnostic tools and software, same as any other business. I have been ranching thirty-one years and I never thought I would see the day when I could not fix my own equipment or take it to my neighbor who knows these machines inside and out. That sensor reset cost me twenty-two hundred dollars plus nine thousand in hay, all because I could not access the tool myself. My granddad would have had it running by lunch. These companies are locking us out of our own machinery and it is not right for family operations like mine.",
+  "interview": [
+   {
+    "role": "assistant",
+    "content": "Hi. I’m here to help you put your own experience into this letter. There is no rush, and you can skip anything.\n\nSpecifics help your officials understand: a number, a date, what you have seen. Share only what you want to.\n\nTo start: What is the longest you have waited on a dealer to fix a piece of equipment, and what did the wait cost you"
+   },
+   {
+    "role": "user",
+    "content": "Oh lord, well, the longest was last June, right in the middle of first cutting. My granddad would have fixed that old baler with baling wire and a cuss word but this new one throws a code on the screen and that is that, you are done. Eleven days I waited on the dealer. Eleven. Hank and I just sat there looking at it."
+   },
+   {
+    "role": "assistant",
+    "content": "Eleven days in the middle of first cutting. What would farm equipment repair rights change for that baler when it throws a code?"
+   },
+   {
+    "role": "user",
+    "content": "Well, if I could buy the diagnostic tool myself, I would have had that baler running the same afternoon instead of waiting eleven days. The technician came out from Fallon—that is a hundred and forty miles round trip—and all he did was reset a sensor, took him twenty minutes. Cost me twenty-two hundred dollars with the trip charge. But the real hurt was sixty acres of cut hay got rained on while I was waiting, lost about nine thousand dollars worth. My neighbor has got an independent shop right here that could have fixed it same day if he could just get the software."
+   },
+   {
+    "role": "assistant",
+    "content": "One more question. What do you want your state legislators to know about farm equipment repair rights?"
+   },
+   {
+    "role": "user",
+    "content": "Well, we need the right to buy our own diagnostic tools and software, same as any other business. I have been ranching thirty-one years and I never thought I would see the day when I could not fix my own equipment or take it to my neighbor who knows these machines inside and out. That sensor reset cost me twenty-two hundred dollars plus nine thousand in hay, all because I could not access the tool myself. My granddad would have had it running by lunch. These companies are locking us out of our own machinery and it is not right for family operations like mine."
+   },
+   {
+    "role": "assistant",
+    "content": "I have what I need to draft your letter. Press 'Draft my letter' when you're ready. You can edit every word."
+   }
+  ],
+  "drafts": [
+   "```json\n{\n  \"body\": \"I support AB 356.\\n\\nLast June, right in the middle of first cutting, my baler threw a code on the screen and that was that. My granddad would have fixed the old one with baling wire and a cuss word, but this new one locked me out completely. Eleven days I waited on the dealer. Nevada has fewer than 20 authorized farm equipment dealers for the whole state, so the technician came out from Fallon — that is a hundred and forty miles round trip — and all he did was reset a sensor. It took him twenty minutes. A breakdown at harvest can cost a farm thousands of dollars a day, and that is exactly what happened: the trip charge came to twenty-two hundred dollars, and sixty acres of cut hay got rained on while I was waiting, worth about nine thousand dollars. My neighbor has got an independent shop right here that could have fixed it the same day if he could just get the software. Independent repair shops charge about a third less than dealers, and that difference matters when you are already taking a loss. Modern tractors and balers lock repairs behind software only the dealer can use, which is what put me in that position.\\n\\nI have been ranching thirty-one years and I never thought I would see the day when I could not fix my own equipment or take it to my neighbor who knows these machines inside and out. Farmers already own the equipment and should be able to fix it. We need the right to buy our own diagnostic tools and software, same as any other business. AB 356 requires makers to sell parts, tools, and diagnostic software at fair prices, and it does not let anyone change emissions or safety settings. Colorado passed the same law in 2023 and no maker has left the state.\",\n  \"subject\": \"11-day wait cost me $11,200 — I need repair rights for my baler\",\n  \"opening\": \"I have been ranching thirty-one years and I am writing as your constituent about farm equipment repair rights.\",\n  \"standing\": \"I have been ranching thirty-one years\",\n  \"ask\": \"Please vote yes on AB 356.\",\n  \"jurisdiction_reason\": \"AB 356 is a state bill, so your state legislators are the ones with authority to pass it.\",\n  \"federal_chamber\": \"both\",\n  \"jurisdiction\": {\n    \"federal\": 0,\n    \"state\": 2,\n    \"local\": 0\n  }\n}\n```",
+   "```json\n{\n  \"body\": \"I support AB 356. Last June, right in the middle of first cutting, my baler threw a code on the screen and that was that. Eleven days I waited on the dealer — eleven. Nevada has fewer than 20 authorized farm equipment dealers for the whole state, so the technician came out from Fallon, a hundred and forty miles round trip, and all he did was reset a sensor in twenty minutes. That cost me twenty-two hundred dollars with the trip charge. A breakdown at harvest can cost a farm thousands of dollars a day, and I felt that: sixty acres of cut hay got rained on while I was waiting, and I lost about nine thousand dollars worth. My neighbor has got an independent shop right here that could have fixed it same day if he could just get the software. Independent repair shops charge about a third less than dealers, and that difference matters on a family operation. I have been ranching thirty-one years and I never thought I would see the day when I could not fix my own equipment or take it to my neighbor who knows these machines inside and out. I already own this machinery, and I should be able to repair it. We need the right to buy our own diagnostic tools and software, same as any other business. AB 356 requires makers to sell parts, tools, and diagnostic software at fair prices, which is exactly what that means in practice. Colorado passed the same law in 2023 and no maker has left the state. The bill does not let anyone change emissions or safety settings, so the concerns manufacturers raise about that do not hold up. These companies are locking us out of our own machinery and it is not right for family operations like mine.\",\n  \"subject\": \"11-day wait cost me $11,200 — I need repair rights for my baler\",\n  \"opening\": \"I have been ranching thirty-one years and I am writing as your constituent about farm equipment repair rights.\",\n  \"standing\": \"I have been ranching thirty-one years\",\n  \"ask\": \"Please vote yes on AB 356.\",\n  \"jurisdiction_reason\": \"AB 356 is a state bill, so your state legislators are the ones who can pass it.\",\n  \"federal_chamber\": \"both\",\n  \"jurisdiction\": {\n    \"federal\": 0,\n    \"state\": 2,\n    \"local\": 0\n  }\n}\n```",
+   "```json\n{\n  \"body\": \"I support AB 356. Last June, right in the middle of first cutting, my new baler threw a code on the screen and that was that. My granddad would have fixed the old one with baling wire and a cuss word, but this one locked me out. Eleven days I waited on the dealer — and Nevada has fewer than 20 authorized farm equipment dealers for the whole state, so the technician came out from Fallon, a hundred and forty miles round trip, and all he did was reset a sensor in twenty minutes. Modern tractors and balers lock repairs behind software only the dealer can use, which is exactly why he had to come at all.\\n\\nMy neighbor has got an independent shop right here that could have fixed it same day if he could just get the software. Independent repair shops charge about a third less than dealers, and AB 356 requires makers to sell parts, tools and diagnostic software at fair prices, so that option would actually be open to me.\\n\\nA breakdown at harvest can cost a farm thousands of dollars a day, and I lived that. That sensor reset cost me twenty-two hundred dollars with the trip charge plus nine thousand dollars in hay when sixty acres got rained on while I was waiting, all because I could not access the tool myself. I have been ranching thirty-one years and I never thought I would see the day when I could not fix my own equipment or take it to my neighbor who knows these machines inside and out. Farmers already own the equipment and should be able to fix it. These companies are locking us out of our own machinery and it is not right for family operations like mine.\\n\\nColorado passed the same law in 2023 and no maker has left the state. The bill does not let anyone change emissions or safety settings, so the concerns manufacturers raise about that do not hold up.\",\n  \"subject\": \"11-day wait and $11,200 lost — support AB 356\",\n  \"opening\": \"I have been ranching thirty-one years and I am writing as your constituent about farm equipment repair rights.\",\n  \"standing\": \"I have been ranching thirty-one years\",\n  \"ask\": \"Please vote yes on AB 356.\",\n  \"jurisdiction_reason\": \"AB 356 is a state bill, so your state legislators are the ones with authority to pass it.\",\n  \"federal_chamber\": \"both\",\n  \"jurisdiction\": {\n    \"federal\": 0,\n    \"state\": 2,\n    \"local\": 0\n  }\n}\n```"
+  ],
+  "cheap": [],
+  "modelFinalBody": "I support AB 356.\n\nLast June, right in the middle of first cutting, my baler threw a code on the screen and that was that. My granddad would have fixed the old one with baling wire and a cuss word, but this new one locked me out completely. Eleven days I waited on the dealer. Nevada has fewer than 20 authorized farm equipment dealers for the whole state, so the technician came out from Fallon, that is a hundred and forty miles round trip, and all he did was reset a sensor. It took him twenty minutes. A breakdown at harvest can cost a farm thousands of dollars a day, and that is exactly what happened: the trip charge came to twenty-two hundred dollars, and sixty acres of cut hay got rained on while I was waiting, worth about nine thousand dollars. My neighbor has got an independent shop right here that could have fixed it the same day if he could just get the software. Independent repair shops charge about a third less than dealers. Modern tractors and balers lock repairs behind software only the dealer can use.\n\nI never thought I would see the day when I could not fix my own equipment or take it to my neighbor who knows these machines inside and out. Farmers already own the equipment and should be able to fix it. We need the right to buy our own diagnostic tools and software, same as any other business. AB 356 requires makers to sell parts, tools, and diagnostic software at fair prices, and it does not let anyone change emissions or safety settings. Colorado passed the same law in 2023 and no maker has left the state.",
+  "stance": null
+ },
+ "10A": {
+  "id": "10-unemployment-backlog-unsure",
+  "campaign": {
+   "headline": "Pay unemployment claims on time",
+   "description": "Ask your state legislators to support AB 233, which requires the state to decide an unemployment claim within 21 days and report every month how many claims are late.",
+   "direction": "support",
+   "message_template": "Last year about 4 in 10 Nevada unemployment claims took longer than 21 days to pay.\nAB 233 sets a 21-day deadline for a decision and requires a public monthly report on late claims.\nPeople waiting on a claim still owe rent and car payments.",
+   "ask": "Vote yes on AB 233.",
+   "is_official": false,
+   "bill_ref": "AB 233",
+   "bill_title": null,
+   "stage_goal": null,
+   "bill_level": "state",
+   "target_level": "state",
+   "talking_points_coverage": "all"
+  },
+  "personalWhy": "I got laid off last spring and I think it was about nine weeks before my first unemployment payment came. Might have been ten.\n\nI wouldn't have had to borrow fourteen hundred from my sister for rent, and I'm pretty sure I wouldn't have gotten hit with that seventy-five dollar late fee on my car loan either.\n\nI'm not sure exactly what all she said, but she was worried about me and I know it put her in a tight spot too.",
+  "interview": [
+   {
+    "role": "assistant",
+    "content": "Hi. I’m here to help you put your own experience into this letter. There is no rush, and you can skip anything.\n\nSpecifics help your officials understand: a number, a date, what you have seen. Share only what you want to.\n\nTo start: when it comes to unemployment claim processing time, how does it affect you or people you know? Where you live, what you have seen, what it would change."
+   },
+   {
+    "role": "user",
+    "content": "I got laid off last spring and I think it was about nine weeks before my first unemployment payment came. Might have been ten."
+   },
+   {
+    "role": "assistant",
+    "content": "What would unemployment claim processing time change for you?"
+   },
+   {
+    "role": "user",
+    "content": "I wouldn't have had to borrow fourteen hundred from my sister for rent, and I'm pretty sure I wouldn't have gotten hit with that seventy-five dollar late fee on my car loan either."
+   },
+   {
+    "role": "assistant",
+    "content": "One more question. What has your sister told you about lending you that money?"
+   },
+   {
+    "role": "user",
+    "content": "I'm not sure exactly what all she said, but she was worried about me and I know it put her in a tight spot too."
+   },
+   {
+    "role": "assistant",
+    "content": "I have what I need to draft your letter. Press 'Draft my letter' when you're ready. You can edit every word."
+   }
+  ],
+  "drafts": [
+   "```json\n{\n  \"body\": \"I support AB 233. I got laid off last spring and I think it was about nine weeks before my first unemployment payment came — maybe ten. Last year about 4 in 10 Nevada unemployment claims took longer than 21 days to pay, and people waiting on a claim still owe rent and car payments. I had to borrow fourteen hundred dollars from my sister for rent, and I'm pretty sure I wouldn't have gotten hit with that seventy-five dollar late fee on my car loan if the payment had come through faster. My sister was worried about me, and lending that money put her in a tight spot too. AB 233 sets a 21-day deadline for a decision and requires a public monthly report on late claims, so there is accountability when the state falls short.\",\n  \"subject\": \"Nine weeks waiting on unemployment — I support AB 233\",\n  \"opening\": \"I am writing as your constituent about unemployment claims.\",\n  \"standing\": \"\",\n  \"ask\": \"Please vote yes on AB 233.\",\n  \"jurisdiction_reason\": \"Unemployment insurance administration and claim deadlines are set by state law, so your state legislators are the ones who can act on this.\",\n  \"federal_chamber\": \"both\",\n  \"jurisdiction\": {\"federal\": 0, \"state\": 2, \"local\": 0}\n}\n```"
+  ],
+  "cheap": [],
+  "modelFinalBody": "I support AB 233. I got laid off last spring and I think it was about nine weeks before my first unemployment payment came, maybe ten. Last year about 4 in 10 Nevada unemployment claims took longer than 21 days to pay, and people waiting on a claim still owe rent and car payments. I had to borrow fourteen hundred dollars from my sister for rent, and I'm pretty sure I wouldn't have gotten hit with that seventy-five dollar late fee on my car loan if the payment had come through faster. My sister was worried about me, and lending that money put her in a tight spot too. AB 233 sets a 21-day deadline for a decision and requires a public monthly report on late claims.",
+  "stance": null
+ },
+ "11B": {
+  "id": "11-stock-trading-nothing-personal-open",
+  "campaign": {
+   "headline": "Should members of Congress be banned from trading individual stocks?",
+   "description": "H.R. 1512 would bar members of Congress and their spouses from buying or selling individual stocks while in office.",
+   "direction": null,
+   "message_template": "Members of Congress get briefings on companies and industries before the public does.\nUnder H.R. 1512 members could still own broad index funds.",
+   "ask": null,
+   "is_official": true,
+   "bill_ref": "H.R. 1512",
+   "bill_title": null,
+   "stage_goal": null,
+   "bill_level": "federal",
+   "target_level": "federal",
+   "talking_points_coverage": "all"
+  },
+  "personalWhy": "Members of Congress should not be trading stocks. It is a conflict of interest.\n\nNothing personal, I just think it is wrong.\n\nI support the ban.\n\nNothing would change for me personally, but it's the right thing to do.\n\nI haven't seen anything specific, it's just that lawmakers shouldn't profit from information they get in office.",
+  "interview": [
+   {
+    "role": "assistant",
+    "content": "Hi. I’m here to help you put your own experience into this letter. There is no rush, and you can skip anything.\n\nSpecifics help your officials understand: a number, a date, what you have seen. Share only what you want to.\n\nTo start: when it comes to congressional stock trading, how does it affect you or people you know? Where you live, what you have seen, what it would change."
+   },
+   {
+    "role": "user",
+    "content": "Members of Congress should not be trading stocks. It is a conflict of interest."
+   },
+   {
+    "role": "assistant",
+    "content": "What connection do you or someone you know have to congressional stock trading?"
+   },
+   {
+    "role": "user",
+    "content": "Nothing personal, I just think it is wrong."
+   },
+   {
+    "role": "assistant",
+    "content": "What is your view on congressional stock trading?"
+   },
+   {
+    "role": "user",
+    "content": "I support the ban."
+   },
+   {
+    "role": "assistant",
+    "content": "What would change for you when it comes to congressional stock trading?"
+   },
+   {
+    "role": "user",
+    "content": "Nothing would change for me personally, but it's the right thing to do."
+   },
+   {
+    "role": "assistant",
+    "content": "When you say it is a conflict of interest, what have you heard or seen about how members of Congress use stock trading?"
+   },
+   {
+    "role": "user",
+    "content": "I haven't seen anything specific, it's just that lawmakers shouldn't profit from information they get in office."
+   },
+   {
+    "role": "assistant",
+    "content": "I have what I need to draft your letter. Press 'Draft my letter' when you're ready. You can edit every word."
+   }
+  ],
+  "drafts": [
+   "```json\n{\n  \"body\": \"I support H.R. 1512, which would bar members of Congress and their spouses from trading individual stocks while in office. I haven't seen anything specific myself, but lawmakers shouldn't profit from information they get in office. Members of Congress receive briefings on companies and industries before the public does, and trading on that access is a conflict of interest. Under H.R. 1512 they could still own broad index funds, so this is a targeted limit, not a sweeping restriction. It's just the right thing to do.\",\n  \"subject\": \"Lawmakers shouldn't profit from information they get in office\",\n  \"opening\": \"I am writing as your constituent about congressional stock trading.\",\n  \"standing\": \"\",\n  \"ask\": \"Please support and vote yes on H.R. 1512.\",\n  \"side\": \"YES\",\n  \"jurisdiction_reason\": \"Congress sets its own ethics and financial disclosure rules, so federal lawmakers have primary authority over whether members may trade individual stocks.\",\n  \"federal_chamber\": \"both\",\n  \"jurisdiction\": {\"federal\": 2, \"state\": 0, \"local\": 0}\n}\n```"
+  ],
+  "cheap": [],
+  "modelFinalBody": "I support H.R. 1512, which would bar members of Congress and their spouses from trading individual stocks while in office. I haven't seen anything specific myself, but lawmakers shouldn't profit from information they get in office. Members of Congress receive briefings on companies and industries before the public does, and trading on that access is a conflict of interest. Under H.R. 1512 they could still own broad index funds. It's just the right thing to do.",
+  "stance": null
+ }
+}
