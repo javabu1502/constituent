@@ -48,8 +48,33 @@ const CAMPAIGN_SHAPES = /\b(why does|why do|what about)\b[^?]{0,60}\bmatters?\b|
 /** The greeting asked how it touches them or who they know; the same question in other words is a repeat. */
 const CONNECTION_QUESTION = /\b(connection|connected|someone you know|people you know|who do you know|do you know (anyone|someone)|how (does|did|has|is) (this|it|that|the \w+)[^?]{0,40}\b(affect|affects|affected|touch|touches|touched) you|relaci[oó]n con|alguien que conoce|conoce a alguien)\b/i;
 
-/** An address in other words: the name of their block or street, which intersection. Never asked. */
-const BLOCK_OR_STREET = /\b(name of (your|the) (block|street|road|neighborhood)|which (block|street|road|intersection)|what (block|street|road|intersection)\b(?! ?lights?))\b/i;
+/**
+ * An address in other words: the name of their street, block, corner or intersection, which crossing, "where exactly".
+ * Never asked: the place they named is enough, and a street name is an address. English and Spanish.
+ */
+const PLACE_NOUN = '(?:crossing|crosswalk|intersection|corner|block|street|road|avenue|spot|light)';
+const BLOCK_OR_STREET = new RegExp([
+  '\\bname of (?:your|the) (?:block|street|road|neighborhood|intersection|corner)\\b',
+  '\\b(?:which|what) (?:block|street|road|avenue|intersection|corner|crossing|crosswalk|address)\\b(?! ?lights?)',
+  '\\b(?:which|what) (?:streets?|roads?|blocks?) (?:is|are|was|were|do|does|did)\\b',
+  '\\b(?:cross|nearest|closest) (?:street|streets|intersection)\\b',
+  '\\bstreet (?:name|number)\\b',
+  '\\b(?:what|which) (?:is|was) (?:the|your) (?:\\w+ ){0,2}address\\b',
+  '\\bwhere exactly\\b',
+  `\\bwhere (?:is|was|are|were|did|does) (?:the |that |this |your )?(?:\\w+ ){0,2}${PLACE_NOUN}\\b`,
+  '\\bat what (?:corner|intersection|crossing)\\b',
+  '\\b(?:en|por) qu[eé] (?:calle|cuadra|esquina|avenida|intersecci[oó]n|direcci[oó]n)\\b',
+  '\\bcu[aá]l (?:calle|cuadra|esquina|avenida|intersecci[oó]n|es (?:la|su) direcci[oó]n)\\b',
+  '\\bqu[eé] (?:calle|cuadra|esquina|avenida|intersecci[oó]n)\\b',
+  '\\bnombre de (?:la|su) (?:calle|cuadra|avenida|esquina)\\b',
+  '\\bd[oó]nde exactamente\\b',
+  '\\bd[oó]nde (?:queda|est[aá]|estaba|ocurri[oó]) (?:exactamente |el |la |ese |esa |su )?(?:\\w+ )?(?:cruce|paso peatonal|intersecci[oó]n|esquina|cuadra|calle)\\b',
+  '\\bentre qu[eé] calles\\b',
+  '\\bdirecci[oó]n exacta\\b',
+].join('|'), 'iu');
+
+/** "Where do/did your child or you cross, live, wait, catch, walk, go to school, work": a more exact place than they gave. */
+const WHERE_EXACT = /\bwhere (?:on|along|about|specifically)\b|\bwhere (?:did|does|do) (?:that|it|this) (?:happen|occur|take place)\b|\bwhere (?:do|does|did|will|would|can|could)\b[^?]{0,40}\b(?:cross|crosses|crossed|live|lives|lived|wait|waits|waited|catch|catches|caught the bus|walk|walks|walked|work|works|worked|park|parks|parked|go to school|goes to school|attend|attends)\b|\bwhere (?:is|was|are|were) (?:the |that |this |your |their |his |her )?(?:\w+ ){0,2}(?:school|bus stop|stop sign|building|home|house|apartment|workplace|job)\b|\bd[oó]nde (?:cruza|cruzan|cruz[oó]|vive|viven|espera|esperan|toma|toman|camina|caminan|trabaja|trabajan|estudia|estudian|queda|est[aá]) (?:su |sus |el |la )?(?:\w+ )?(?:hij[oa]s?|ni[ñn][oa]s?|escuela|parada|casa|trabajo|cruce)\b/i;
 
 /** "you or your neighbors", "he or she": a pair, not a choice offered to the person. */
 const PAIR_OR = /\b(you|he|she|they|we|i) or (your|my|our|their|his|her|someone|anyone|others|people)\b|\byour \w+ or your \w+\b/i;
@@ -155,7 +180,7 @@ export function checkCampaignReply(reply: string, ctx: GuardContext): CampaignVi
 
   // Never the name of their block or street.
   const blk = question.match(BLOCK_OR_STREET);
-  if (blk) push('e', 'hard', blk[0], 'never ask for the name of their block or street: that is an address');
+  if (blk) push('e', 'hard', blk[0], 'never ask which street, block, corner, crossing or address, or where exactly something is: the place they named is enough. Ask about what happened or what it would change instead');
 
   // Two questions joined by a comma.
   if (COMMA_COMPOUND.test(question) && !out.some((v) => v.guard === 'a' && v.tier === 'hard')) push('a', 'hard', question, 'two questions are joined in one sentence: ask one thing');
@@ -165,6 +190,9 @@ export function checkCampaignReply(reply: string, ctx: GuardContext): CampaignVi
     const probe = question.match(HARDSHIP_PROBE);
     if (probe) push('e', 'hard', probe[0], 'they raised a hardship: never ask how bad it was, how scary, what it cost or what the worst part was. Ask what happened in practical terms, who helped, or what would have made a difference');
   }
+
+  // "Where does/did/do [they or their child] cross, live, wait, catch, walk, go to school" asks for a place more exact than the one they gave.
+  if (WHERE_EXACT.test(question) && !out.some((v) => v.guard === 'e')) push('e', 'hard', question.slice(0, 60), 'never ask for a more exact place than they gave (a street, corner, crossing, building, school or stop). Ask instead what they have seen happen there, how often, or what it would change. Do not ask for a child\'s age or name');
 
   const shape = text.match(CAMPAIGN_SHAPES);
   if (shape) push('g', 'style', shape[0], 'a banned shape: ask for something concrete they saw, lived or were told');

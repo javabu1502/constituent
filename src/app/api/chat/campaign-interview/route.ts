@@ -45,7 +45,7 @@ export async function POST(request: Request) {
     return new Response(parsed.error, { status: 400 });
   }
 
-  const { campaignSlug, messages, stance, turnstileToken, surface } = parsed.data;
+  const { campaignSlug, messages, stance, turnstileToken, surface, withheld } = parsed.data;
 
   const identity = await resolveUsageIdentity(ip);
 
@@ -126,12 +126,14 @@ export async function POST(request: Request) {
       topic,
       messages: messages as Transcript[],
       surface,
+      withheld,
       // Sufficiency is a judgment for the app's default generation model; any failure falls back to the code rule.
       judge: (system, user) => callClaude(system, user, CAMPAIGN_JUDGE_MAX_TOKENS, { temperature: 0, signal: AbortSignal.timeout(12000), feature: 'campaign-guide-judge' }),
       // Every wording call (the first, the retry, the simpler third) is logged under its own feature name.
       complete: (system, turns, feature) => readAll(callClaudeStreamFast(system, turns, CAMPAIGN_GUIDE_MAX_TOKENS, undefined, feature)),
     });
-    return new Response(fixedTextStream(turn.reply), { headers });
+    // Sentences of theirs the letter must never carry travel back in a header, so the client can keep them out of every later request and the draft.
+    return new Response(fixedTextStream(turn.reply), { headers: turn.withheld.length ? { ...headers, 'X-Guide-Withheld': encodeURIComponent(JSON.stringify(turn.withheld)) } : headers });
   } catch (err) {
     console.error('Campaign interview chat API error:', err);
     return new Response('Something went wrong', { status: 500 });
