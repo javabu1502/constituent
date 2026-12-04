@@ -1,3 +1,4 @@
+import { inheritingRows } from '@/lib/action-bill';
 import { deliveryStatusInfo, deliveryNextStep } from '@/lib/delivery-status';
 import { resolveBillPositions } from '@/lib/card-bill-position';
 import type { Metadata } from 'next';
@@ -178,7 +179,9 @@ export default async function DashboardPage() {
       bill_type: (c.bill_type as string | null) ?? null,
       bill_number: (c.bill_number as string | null) ?? null,
     })),
-    allCampaigns.map((c) => ({
+    // An action about a bill of its own says nothing about where its
+    // campaign's bill has got to.
+    inheritingRows(allCampaigns).map((c) => ({
       parent_campaign_id: (c.parent_campaign_id as string | null) ?? null,
       stage_goal: (c.stage_goal as string | null) ?? null,
       created_at: (c.created_at as string | null) ?? null,

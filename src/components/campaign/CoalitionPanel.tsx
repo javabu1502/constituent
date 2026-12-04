@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { OUTCOMES } from '@/components/campaign/BillOutcomeControl';
 
 /**
  * Coalition + outcome panel — the org's map of who else is in the fight.
@@ -11,14 +12,6 @@ import { useCallback, useEffect, useState } from 'react';
 type Stakeholder = { id: string; name: string; side: 'support' | 'oppose' | 'neutral'; statement: string | null; created_at: string };
 type SNote = { id: string; stakeholder_id: string | null; body: string; created_at: string };
 
-const OUTCOMES: { value: string; label: string }[] = [
-  { value: '', label: 'Not decided yet' },
-  { value: 'passed', label: 'Passed' },
-  { value: 'failed', label: 'Failed' },
-  { value: 'died_committee', label: 'Died in committee' },
-  { value: 'vetoed', label: 'Vetoed' },
-  { value: 'withdrawn', label: 'Withdrawn' },
-];
 
 export function CoalitionPanel({ slug, initialOutcome, isDemo = false }: { slug: string; initialOutcome: string | null; isDemo?: boolean }) {
   const [stakeholders, setStakeholders] = useState<Stakeholder[]>([]);
