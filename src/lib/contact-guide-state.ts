@@ -108,6 +108,8 @@ export function caseworkIn(text: string): { casework: boolean; level: 'federal' 
   return { casework: false, level: null };
 }
 
+/** Somebody they asked has not answered: they contacted the office, whether or not they say so ("nobody at the building department will call me back"). */
+const NO_CALLBACK = /\b(?:call|calls|called|return|returns|answer|answers|respond|responds|reply|replies|write|writes|email|emails|get back to)\s+(?:me|us|my (?:calls?|e-?mails?|messages?))?\s*back\b|\b(?:return|returns|returned|answer|answers|answered|respond|responds|responded to|reply|replies)\s+(?:to\s+)?(?:my|our)\s+(?:calls?|e-?mails?|messages?|letters?)\b|\b(?:won'?t|will not|doesn'?t|does not|don'?t|do not|didn'?t|did not|never|can'?t|cannot)\s+(?:ever\s+)?(?:call|answer|respond|reply|return)\b|\b(?:no ?one|nobody)\s+(?:will\s+|has\s+|ever\s+)*(?:call|called|answer|answered|return|returned|respond|responded|reply|replied|get back)/i;
 const TRIED =
   /\b(called|calling|emailed|e-mailed|wrote|written|contacted|visited|went to|spoke|talked|told me|told us|they said|was told|were told|haven'?t heard|no response|never (heard|called|answered|responded)|appealed|reapplied|resubmitted|follow(ed)? up|llam[eé]|escrib[ií]|me dijeron|sin respuesta)\b/i;
 const WHEN = (t: string): boolean => {
@@ -138,7 +140,7 @@ const DETERMINERS = new Set(['the', 'a', 'an', 'my', 'our', 'la', 'el', 'los', '
  */
 export function issuePhrase(text: string): string | null {
   const toks = (sentences(text)[0] ?? text).replace(/[.,;:!?¿¡"“”()]/g, ' ').split(/\s+/).filter(Boolean);
-  const content = (w: string): boolean => contentStems(w).length > 0 && !ACTION_VERBS.has(w.toLowerCase()) && !(VAGUE.has(contentStems(w)[0]) && !GROUND.has(w.toLowerCase()));
+  const content = (w: string): boolean => contentStems(w).length > 0 && !ACTION_VERBS.has(w.toLowerCase()) && !FINITE_VERBS.has(w.toLowerCase()) && !(/^[a-z]{4,}ly$/i.test(w) && !/^(family|supply|assembly|reply|apply)$/i.test(w)) && !(VAGUE.has(contentStems(w)[0]) && !GROUND.has(w.toLowerCase()));
   // A determiner is the lead of the phrase, never its first word ("Los alquileres están" is "los alquileres", not "los alquileres están").
   const i = toks.findIndex((w) => content(w) && !/^(?:i|we|yo)$/i.test(w) && !DETERMINERS.has(w.toLowerCase()));
   if (i < 0) return null;
@@ -151,6 +153,8 @@ export function issuePhrase(text: string): string | null {
   const phrase = [...lead, ...run].join(' ');
   return /\d/.test(phrase) ? null : phrase;
 }
+/** A finite verb or an adverb ends a noun phrase: "my rent went up" is "my rent", "groceries mostly" is "groceries". */
+const FINITE_VERBS = new Set('went goes rose keeps got gets jumped doubled increased seems makes took takes paid pays became becomes'.split(' '));
 const ACTION_VERBS = new Set('cap pass stop fund fix lower raise ban end make give provide require protect expand reduce increase cut repeal build invest limit regulate eliminate restore keep bring reform change look investigate decide approve speed expedite process review reissue refund pay resolve'.split(' '));
 /** Broad words that still name what a person is writing about once they are the only noun ("the economy"). */
 const GROUND = new Set(['economy', 'healthcare', 'housing', 'education', 'immigration', 'environment', 'government', 'taxes', 'crime']);
@@ -240,8 +244,8 @@ const REDIRECT: Record<Lang, string> = {
 const TOPIC_MATCH = /\b(write (to your officials )?about|which issue|what issue|what about .{0,60}(concerns|worries|bothers) you|sobre qu[eé] (tema )?(quiere|desea)|qu[eé] (le )?preocupa|qu[eé] espec[ií]fic)/i;
 const ASK_MATCH =
   /\b(officials?|representatives?|senators?|funcionarios)\b[^?]{0,30}\b(to do|do about|hagan)\b|\bwhat (do|would) you want\b[^?]{0,60}\b(done|to do|different|to happen)\b|\bwhat outcome\b|\bhagan sus funcionarios\b|\bqu[eé] (quiere|desea|espera|le gustar[ií]a) que (hagan|hicieran|haga|sea|ocurra|pase|se)\b/i;
-const DETAIL_MATCH = /\b(how (much|long|many|soon)|for how long|an amount|a number)\b|\bcu[aá]nt[oa]s?\b|\bdesde cu[aá]ndo\b|\bcu[aá]nto tiempo\b/i;
-const PERSONAL_MATCH = /\b(cost you each\b|been dealing with\b|h[ae]n? costado\b|lidiando con\b|your own (experience|life|reason)|own experience|affect(ed|s)? you|your (own )?(life|family)|experiencia propia|le afecta|le ha afectado|su propia (vida|experiencia))\b/i;
+const DETAIL_MATCH = /\b(how (much|long|many|soon|often)|for how long|an amount|a number)\b|\bcu[aá]nt[oa]s?\b|\bdesde cu[aá]ndo\b|\bcu[aá]nto tiempo\b|\bcon qu[eé] frecuencia\b/i;
+const PERSONAL_MATCH = /\b(cost you each\b|changed for you\b|been dealing with\b|le (ha|han) cambiado\b|h[ae]n? costado\b|lidiando con\b|your own (experience|life|reason)|own experience|affect(ed|s)? you|your (own )?(life|family)|experiencia propia|le afecta|le ha afectado|su propia (vida|experiencia))\b/i;
 const AGENCY_MATCH = /\b(what|which) (agency|office|department)\b|\bqu[eé] (agencia|oficina|departamento)\b/i;
 const WHEN_MATCH = /\bhow long ago\b|\bwhen did\b|\bwhen was it filed\b|\bcu[aá]nto tiempo hace\b/i;
 const TRIED_MATCH = /\balready tried\b|\bbeen told\b|\bqu[eé] ha intentado\b|\bqu[eé] le han dicho\b/i;
@@ -249,6 +253,7 @@ const TRIED_MATCH = /\balready tried\b|\bbeen told\b|\bqu[eé] ha intentado\b|\b
 const askPiece = (casework: boolean): PieceDef => ({
   id: 'ask',
   required: true,
+  slotSubject: true,
   gatesHandoff: true,
   exemptFromBuildsOn: true,
   fixedOnWriteIt: () => true,
@@ -283,23 +288,27 @@ const policyPieces: PieceDef[] = [
   {
     id: 'personal',
     required: true,
+    needsAnchor: true,
+    slotSubject: true,
     volunteeredBy: [personalIn],
     match: [PERSONAL_MATCH],
     // Slot questions built on their own noun (no flat "What is your own experience with X?"); with nothing of theirs to build on the piece is skipped.
     templates: [
       { needs: ['anchor', 'money'], text: { en: 'What {has} {subject} cost you each month?', es: '¿Cuánto le {has} costado {subject} cada mes?' } },
-      { needs: ['anchor'], text: { en: 'How long have you been dealing with {subject}?', es: '¿Cuánto tiempo lleva lidiando con {subject}?' } },
+      { needs: ['anchor'], text: { en: 'What {has} {subject} changed for you?', es: '¿Qué le {has} cambiado {subject}?' } },
     ],
   },
   {
     id: 'detail',
     required: false,
     floorDriven: true,
+    needsAnchor: true,
+    slotSubject: true,
     noProbe: true,
     volunteeredBy: ['specifics'],
     match: [DETAIL_MATCH],
     templates: [
-      { needs: ['anchor'], text: { en: 'How long have you dealt with {subject}?', es: '¿Cuánto tiempo lleva usted con {subject}?' } },
+      { needs: ['anchor'], text: { en: 'How often does {subject} come up for you?', es: '¿Con qué frecuencia aparece {subject} en su día a día?' } },
       { needs: ['anchor'], text: { en: 'How much does {subject} cost you?', es: '¿Cuánto le cuesta {subject}?' } },
     ],
   },
@@ -323,7 +332,7 @@ const caseworkPieces: PieceDef[] = [
   {
     id: 'tried',
     required: true,
-    volunteeredBy: [(t) => TRIED.test(t)],
+    volunteeredBy: [(t) => TRIED.test(t) || NO_CALLBACK.test(t)],
     match: [TRIED_MATCH],
     templates: [{ text: { en: 'What have you already tried or been told about {subject}?', es: '¿Qué ha intentado usted o qué le han dicho sobre {subject}?' } }],
   },

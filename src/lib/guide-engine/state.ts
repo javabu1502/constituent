@@ -50,11 +50,16 @@ const ENGLISH_MARKERS = /\b(the|and|is|my|it|this|that|i|you|to|of|for|have|with
  */
 export function guideLanguage(userTurns: ReadonlyArray<string>, fallback: Lang): Lang {
   for (let i = userTurns.length - 1; i >= 0; i--) {
-    const t = userTurns[i];
-    if (looksSpanishWords(t)) return 'es';
-    if (ENGLISH_MARKERS.test(t)) return 'en';
+    const l = messageLanguage(userTurns[i]);
+    if (l) return l;
   }
   return fallback;
+}
+
+/** The language one message shows, or null when it shows neither ("yes", "8"). */
+export function messageLanguage(t: string): Lang | null {
+  if (looksSpanishWords(t)) return 'es';
+  return ENGLISH_MARKERS.test(t) ? 'en' : null;
 }
 
 export function deriveState(def: GuideDef, ctx: GuideCtx, messages: ReadonlyArray<Msg>): State {

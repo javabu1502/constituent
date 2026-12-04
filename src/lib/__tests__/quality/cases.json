@@ -4932,6 +4932,164 @@
           "expect": "pass"
         }
       ]
+    },
+    {
+      "id": "contact-12-clause-subject-skips-personal",
+      "guide": "contact",
+      "source": "side_by_side_2026_12_03",
+      "campaign": null,
+      "rules": [
+        "Q1"
+      ],
+      "note": "Side-by-side contact persona 4: the guide sent \"What has everything costs more cost you each month?\". With no plain noun to anchor a personal question the piece is skipped and the ask comes.",
+      "turns": [
+        {
+          "user": "the economy is bad",
+          "mock_model": [
+            "What about the economy concerns you most?"
+          ],
+          "expect": {
+            "kind": "question",
+            "piece": "issue"
+          }
+        },
+        {
+          "user": "everything costs more",
+          "mock_model": [
+            "What has everything costs more cost you each month?",
+            "What do you want your officials to do about everything costs more?"
+          ],
+          "expect": {
+            "kind": "question",
+            "piece": "ask",
+            "must_not_contain": [
+              "everything costs more"
+            ],
+            "max_model_calls": 2
+          }
+        }
+      ]
+    },
+    {
+      "id": "contact-13-statement-with-question-mark",
+      "guide": "contact",
+      "source": "side_by_side_2026_12_03",
+      "campaign": null,
+      "rules": [
+        "Q1"
+      ],
+      "note": "Side-by-side contact persona 2: \"You have contacted the building department about the sign permit already?\" is a statement with a question mark about what she had said (nobody will call her back). The tried piece is closed; the ask comes.",
+      "turns": [
+        {
+          "user": "I have been waiting five months for the city of Reno to approve a sign permit for my bakery and nobody at the building department will call me back. This is ridiculous.",
+          "mock_model": [
+            "You have contacted the building department about the sign permit already?",
+            "You have contacted the building department about the sign permit already?"
+          ],
+          "expect": {
+            "kind": "question",
+            "piece": "ask",
+            "must_not_match": [
+              "^you have"
+            ],
+            "state": {
+              "pieces": {
+                "tried": "volunteered"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "contact-14-no-dealing-with-shape",
+      "guide": "contact",
+      "source": "side_by_side_2026_12_03",
+      "campaign": null,
+      "rules": [
+        "Q6"
+      ],
+      "note": "Side-by-side contact personas 1 and 5: \"How long have you been dealing with rent?\" is the clumsy fixed shape. The personal question is about what it has cost or changed for them.",
+      "turns": [
+        {
+          "user": "rent is too high",
+          "mock_model": [
+            "What do you want your officials to do about rent?"
+          ],
+          "expect": {
+            "kind": "question",
+            "piece": "ask"
+          }
+        },
+        {
+          "user": "cap how much it can go up each year",
+          "mock_model": [
+            "How long have you been dealing with rent?",
+            "How long have you been dealing with rent?"
+          ],
+          "expect": {
+            "kind": "question",
+            "must_not_match": [
+              "dealing with"
+            ],
+            "must_match": "cost you each month",
+            "piece_any_of": [
+              "personal",
+              "detail"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "contact-15-payload-after-language-switch",
+      "guide": "contact",
+      "source": "side_by_side_2026_12_03",
+      "campaign": null,
+      "rules": [
+        "H8"
+      ],
+      "note": "Side-by-side contact persona 6: after the switch to English the issue is restated in English, a request refinement is the ask and not personalWhy, and joined answers carry sentence punctuation.",
+      "turns": [
+        {
+          "user": "Los alquileres están muy altos y no puedo pagarlos.",
+          "mock_model": [
+            "¿Qué quiere que hagan sus funcionarios sobre los alquileres?"
+          ],
+          "expect": {
+            "kind": "question",
+            "piece": "ask"
+          }
+        },
+        {
+          "user": "Sorry, I can write in English too. My rent went up 400 dollars this year.",
+          "mock_model": [
+            "What would you want to be different about rents?"
+          ],
+          "expect": {
+            "kind": "question",
+            "piece": "ask"
+          }
+        },
+        {
+          "user": "I want them to cap how much landlords can raise rent each year. Maybe like five or ten percent maximum.",
+          "mock_model": [],
+          "expect": {
+            "kind": "handoff",
+            "max_model_calls": 0,
+            "handoff_block": {
+              "issue": "my rent",
+              "ask_must_contain": [
+                "five or ten percent"
+              ],
+              "personalWhy_must_not_contain": [
+                "five or ten"
+              ],
+              "issueCategory": "Housing"
+            }
+          }
+        }
+      ]
     }
   ]
 }

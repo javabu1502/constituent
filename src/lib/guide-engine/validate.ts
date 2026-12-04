@@ -116,6 +116,40 @@ function statedFact(q: string, their: string): boolean {
   }
 }
 
+// ------------------------------------------------------------------ C1/C2: a question, and a plain noun as its subject
+
+/** An English question opens with an interrogative, an auxiliary in question order, or a preposition ("For how long", "About how much"). */
+const QUESTION_OPENER = /^\W*(?:what|how|who|whom|whose|when|where|which|why|do|does|did|is|are|was|were|have|has|had|can|could|would|will|shall|should|may|might|am|about|for|since|in|on|at|with|to|from|after|before|by)(?![\p{L}'])/iu;
+
+/** A word that makes a run of their words a clause. */
+const FINITE_WORD = /^(?:is|are|was|were|am|isn't|aren't|wasn't|costs|went|goes|gets|got|keeps|kept|rose|seems|needs|wants|takes|took|makes|made|pays|paid|raised|jumped|doubled|tripled|increased|closed|stopped|cancelled|canceled|won't|can't|doesn't|don't|didn't)$/;
+const CLAUSE_PRONOUN = /^(?:everything|nothing|something|everyone|nobody|somebody|it|this|that|they|we|i|he|she)$/;
+
+const wordsOf = (t: string): string[] => (t.toLowerCase().match(/[\p{L}\p{N}']+/gu) ?? []).map((w) => w.replace(/^'+|'+$/g, ''));
+
+/**
+ * The run of their own words a question inserted as a subject when that run is a clause: their whole message (five words or more), or two or more
+ * words of it with a finite verb in them ("everything costs more" in "What has everything costs more cost you each month?"). Null when it is a noun phrase.
+ */
+export function clauseSubject(question: string, answers: ReadonlyArray<string>): string | null {
+  const q = wordsOf(question);
+  for (const answer of answers) {
+    const a = wordsOf(answer);
+    for (let i = 0; i < q.length; i++) {
+      for (let j = 0; j < a.length; j++) {
+        let len = 0;
+        while (i + len < q.length && j + len < a.length && q[i + len] === a[j + len]) len++;
+        if (len < 2) continue;
+        const run = q.slice(i, i + len);
+        if (!contentStems(run.join(' ')).length) continue;
+        const clause = run.some((w, k) => FINITE_WORD.test(w) || (k < run.length - 1 && CLAUSE_PRONOUN.test(w) && !FINITE_WORD.test(run[k + 1]) && /^[\p{L}']+s$|^[\p{L}]+ed$/u.test(run[k + 1]) && contentStems(run[k + 1]).length > 0));
+        if (clause || (len === a.length && a.length >= 5)) return run.join(' ');
+      }
+    }
+  }
+  return null;
+}
+
 // ------------------------------------------------------------------ Q6 banned shapes
 
 const BANNED_SHAPES: { name: string; re: RegExp }[] = [
@@ -132,6 +166,7 @@ const BANNED_SHAPES: { name: string; re: RegExp }[] = [
   { name: 'meant_for', re: /\b(meant|mean|means)\s+(for|to)\b|\bwhat (has|have|had|does|do|did|would|will|could)\b[^?]{0,70}\bmeant?\b|\bwhat would (it|that|this) mean\b|\bqu[eé] (ha |han )?(significa|significad\w+|significar[ií]a\w*|ha supuesto|supone|supondr[ií]a\w*)\b|\blo que (significa|ha significado)\b/i },
   { name: 'own_experience', re: /\bwhat('?s| is| was) your (own )?experience (with|of)\b|\bqu[eé] experiencia (propia )?tiene (usted )?con\b/i },
   { name: 'dealing_with_clause', re: /\b(dealing|dealt) with\b[^?]*\b(is|are|was|were|costs|goes|went|gets|keeps|got)\b/i },
+  { name: 'dealing_with_noun', re: /\bhow long (have|has) (you|they|it|we)\b[^?]{0,15}\bbeen dealing with\b|\bhow long have you dealt with\b|\bcu[aá]nto tiempo lleva (usted )?lidiando\b/i },
   { name: 'what_happened', re: /\bwhat happened\b|\bqu[eé] pas[oó]\b/i },
 ];
 
@@ -284,6 +319,8 @@ export const CORRECTIONS: Record<string, string> = {
   sensitive: 'Your last reply asked for sensitive detail. Never ask for a diagnosis, income, status, a name, an address, a legal case or details of a hard event.',
   banned_shape: 'Your last reply used a stock shape ("tell me more", "walk me through", "what does it mean to you", "what happened"). Ask for something concrete they could know.',
   presupposes: 'Your last reply used words the person never said. Use only their own words, the policy phrase and plain question words.',
+  not_a_question: 'Your last reply was a statement with a question mark. Open with a question word (what, how, who, when) or an auxiliary in question order (do you, have you).',
+  clause_subject: 'Your last reply put a whole sentence of theirs into the question as if it were a noun ("What has everything costs more cost you"). Name one plain noun of theirs, such as "rent" or "groceries", or ask the next thing instead.',
   stated_fact: 'Your last reply asked for something they already told you. Ask about something else.',
   repeat: 'Your last reply repeated an earlier question. Ask about the piece and target named below.',
   wrong_piece: 'Your last reply asked for the wrong thing. Ask only the piece named below.',
@@ -336,9 +373,16 @@ export function validateQuestion(text: string, v: ValidateInput): Failure | null
   // Q6
   const shape = BANNED_SHAPES.find((b) => b.re.test(text) && !(b.name === 'what_happened' && state.counters.questions > 0));
   if (shape) return fail('banned_shape', shape.name);
+  // A statement with a question mark ("You have contacted the building department already?") is not a question: it opens with an auxiliary or a preposition, or holds a question word ("If it closed, what would change?").
+  if (lang === 'en' && !QUESTION_OPENER.test(text) && !/\b(what|how|who|whom|whose|when|where|which|why)\b/i.test(text)) return fail('not_a_question', 'does not open as a question');
   // Q7
   const pre = presupposes(text, their, subject, def.lexicon, lang);
   if (pre) return { ...fail('presupposes', `${pre.reason}: ${pre.quoted.map((q) => `"${q}"`).join(', ')}`), quoted: pre.quoted };
+  // A slot question names one plain noun of theirs, never their whole message or a clause of it.
+  if (def.pieces.find((p) => p.id === plan.piece)?.slotSubject) {
+    const clause = clauseSubject(text, state.answers);
+    if (clause) return { ...fail('clause_subject', `"${clause}" is a clause of theirs, not a noun`), quoted: [clause] };
+  }
   // Q3
   if (statedFact(text, their)) return fail('stated_fact', 'asks for a fact they stated');
 

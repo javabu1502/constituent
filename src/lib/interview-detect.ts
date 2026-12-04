@@ -33,6 +33,7 @@ const ISSUE_CATEGORIES: Record<string, string[]> = {
   'Transportation': ['transporte', 'carretera', 'transportation', 'infrastructure', 'roads', 'transit', 'highway', 'bridge'],
   'Social Security': ['social security', 'retirement', 'pension', 'seniors'],
   'Agriculture': ['agriculture', 'farming', 'farm bill', 'food stamp', 'snap', 'rural'],
+  'Local Government': ['permiso', 'ayuntamiento', 'permit', 'permits', 'building department', 'planning department', 'code enforcement', 'city hall', 'business license', 'business licence', 'city council', 'public works'],
   'Technology': ['technology', 'privacy', 'data', 'ai', 'artificial intelligence', 'social media', 'internet'],
 };
 

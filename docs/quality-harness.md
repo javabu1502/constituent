@@ -1,6 +1,6 @@
 # Quality harness
 
-Regression tests for the three chat guides (story, campaign letter, contact), story drafting and letter drafting. The bar is `docs/quality-bar.md` (rules Q1 to Q14, H1 to H8, S1 to S14, L1 to L14). The cases are `src/lib/__tests__/quality/cases.json` (68). No live model calls, no database, no product code changed.
+Regression tests for the three chat guides (story, campaign letter, contact), story drafting and letter drafting. The bar is `docs/quality-bar.md` (rules Q1 to Q14, H1 to H8, S1 to S14, L1 to L14). The cases are `src/lib/__tests__/quality/cases.json` (90). No live model calls, no database, no product code changed.
 
 ## Run it
 

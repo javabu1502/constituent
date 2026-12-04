@@ -88,7 +88,8 @@ describe('fixes from the live check', () => {
   });
   it('the category comes from the issue, not from a later aside', async () => {
     const t = await run(convo('I have been waiting five months for the city of Reno to approve a sign permit for my bakery and nobody at the building department will call me back.', 'What have you already tried or been told about your permit?', 'I called eleven times and emailed the planner.', 'What do you want to happen with your permit?', 'I want it approved. I am paying rent on a storefront with no sign.'));
-    expect(t.payload!.issueCategory).toBe('');
+    // A bakery owner's rent is not a housing issue; a permit is a local government matter.
+    expect(t.payload!.issueCategory).toBe('Local Government');
   });
   it('two issues: the other issue is cut from the sentence, not left in the hand-off', async () => {
     const t = await run(convo('I am worried about school funding and also the price of gas.', 'What do you want your officials to do about school funding?', 'I want them to fund schools. My daughter has 34 kids in her class.'));

@@ -22,6 +22,9 @@ export const cleanPhrase = (about: string | null | undefined): string | null => 
 /** A subject that names nothing in particular. */
 const GENERIC_SUBJECT = /^(the |these |those |all |todo |todos |las |los |la |el )?(costs?|prices?|things?|everything|stuff|it|this|that|money|economy|costos?|precios?|cosas?|todo|dinero)$/i;
 
+/** The context holds a plain noun phrase of theirs to build a slot question on. */
+export const hasAnchor = (ctx: GuideCtx): boolean => !!ctx.subject && !GENERIC_SUBJECT.test(ctx.subject.trim());
+
 /** Words that say an issue is about what something costs them. */
 const MONEYISH = /\b(rent|alquiler(es)?|renta|prices?|precios?|costs?|costos?|bills?|facturas?|groceries|comida|gas|gasolina|insurance|seguro|premiums?|tax(es)?|impuestos?|fees?|wages?|salary|sueldo|pay|paying|pago|pagar|afford|debt|deuda|loan|mortgage|hipoteca|prescriptions?|medicin\w+)\b/i;
 
@@ -75,7 +78,7 @@ function fill(t: Template, ctx: GuideCtx, state: State, plan: QuestionPlan, noun
   if (needs.includes('subject') && !ctx.subject) return null;
   if (needs.includes('role') && !role) return null;
   // A subject too thin to build a question on ("costs", "everything") is no anchor: the piece is skipped, never asked as a stock line.
-  if (needs.includes('anchor') && (!ctx.subject || GENERIC_SUBJECT.test(ctx.subject.trim()))) return null;
+  if (needs.includes('anchor') && !hasAnchor(ctx)) return null;
   // A cost question only for an issue that is about money in their own words (rent, prices, bills), never "school funding".
   if (needs.includes('money') && !MONEYISH.test(`${ctx.subject ?? ''} ${state.answers.join(' ')}`)) return null;
   const phrase = cleanPhrase(plan.about);
