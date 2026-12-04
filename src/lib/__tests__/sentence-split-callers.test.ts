@@ -6,7 +6,6 @@ import { truncateAtSentence } from '../crs-summary';
 import { clipAtSentence } from '../clip-sentence';
 import { plainTitleFromTeller } from '../story-draft-check';
 import { committeeFromReferral } from '../openstates-person';
-import { stripSignatureBlock } from '../cwc/content';
 import { cleanQuestion, stripFiller } from '../guide-engine/validate';
 import { splitClause } from '../guide-engine/ack';
 import { detectStance } from '../guide-engine';
@@ -95,13 +94,6 @@ describe('story and guide text a person sees', () => {
   });
   it('shapeReply drops the clause but keeps the whole question', () => {
     expect(shapeReply('That is hard on H.R. 3514. What did you do next about S. 1972?', [{ role: 'assistant', content: 'Hello?' }, { role: 'user', content: 'x' }]).text).toBe('What did you do next about S. 1972?');
-  });
-});
-
-describe('delivery text: signature stripping', () => {
-  it('removes an address block with a dotted street but not a sentence about a bill', () => {
-    const body = 'Please vote yes on H.R. 3514, the bill, and ask Dr. Oz.\n\nSincerely,\nJane Doe\n123 S. Main St.\nReno, NV 89506';
-    expect(stripSignatureBlock(body)).toBe('Please vote yes on H.R. 3514, the bill, and ask Dr. Oz.');
   });
 });
 

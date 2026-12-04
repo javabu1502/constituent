@@ -4,7 +4,6 @@
  */
 
 import type { CwcMessageContent } from './types';
-import { splitSentencesRaw } from '../sentences';
 
 // The closings we recognize as the start of a signature block. Multi-word
 // variants MUST precede their prefixes ("respectfully yours" before
@@ -36,7 +35,7 @@ function isSignatureishLine(line: string): boolean {
   if (!l) return true;
   if (l.length > 64) return false;
   if (l.split(/\s+/).length > 8) return false; // names/addresses are short; prose isn't
-  if (splitSentencesRaw(l, { loose: true }).length > 1) return false; // sentence boundary mid-line (never inside "123 S. Main St." or "H.R. 3514")
+  if (/[.!?]\s/.test(l)) return false; // sentence boundary mid-line
   if (/[!?]$/.test(l)) return false;
   return true;
 }
