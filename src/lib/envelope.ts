@@ -13,6 +13,7 @@
  * (committee membership, floor votes). Pool choice is seeded by the sender so
  * one person's letters are consistent while the population varies.
  */
+import { writerStandings, standingOpening } from './letter-fidelity';
 import { inOtherChamber, companionFor } from './bill-chamber';
 import type { Official } from '@/lib/types';
 import { lowerChamberName } from '@/lib/chambers';
@@ -324,7 +325,14 @@ export function buildEnvelope(
           [opts.city, opts.stateCode].filter(Boolean).join(', ') ||
           (opts.zip ? `ZIP code ${opts.zip.slice(0, 5)}` : '') ||
           'this city';
-        opener = opts.billRef ? pick(OPENERS_LOCAL)(target, place) : pick(OPENERS_LOCAL_PLAIN)(place);
+        // Where they live and who they are, when both exist: the core opening already holds their standing, so the place joins it.
+        const core = opts.coreOpening?.trim() ?? '';
+        const standing = core ? writerStandings([core])[0] : null;
+        opener = standing
+          ? opts.city && core.toLowerCase().includes(opts.city.toLowerCase())
+            ? core
+            : standingOpening(standing, { city: place, topic: opts.billRef ?? null }).replace(/ and I am writing to you as your constituent\.$/, '.')
+          : opts.billRef ? pick(OPENERS_LOCAL)(target, place) : pick(OPENERS_LOCAL_PLAIN)(place);
       } else {
         opener = opts.coreOpening?.trim() || pick(isExecutive || isNonVotingDelegate ? OPENERS_EXECUTIVE : OPENERS_DEFAULT)(target);
       }

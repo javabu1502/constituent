@@ -32,7 +32,7 @@ export function stem(word: string): string {
   return w;
 }
 
-const wordsOf = (t: string): string[] => (t || '').toLowerCase().match(/[\p{L}][\p{L}'’-]*/gu) ?? [];
+const wordsOf = (t: string): string[] => (t || '').toLowerCase().replace(/\bcan['’]?t\b/g, 'cannot').match(/[\p{L}][\p{L}'’-]*/gu) ?? [];
 
 /** The content stems of a text: no function words, no topic words. */
 export function contentStems(text: string, topic: ReadonlySet<string> = new Set()): string[] {
@@ -199,11 +199,60 @@ export function addedPresentAge(draft: string, tellerText: string): string[] {
 /** Title problems: a number or duration bound to words the teller did not
  *  bind it to ("Infant room closed four months" when the jobs were posted
  *  four months), and an evaluation word they never used. */
+
+/** A stem the set has, or one a typo away from one it has ("hosptial" and "hospital"). */
+function hasNear(set: ReadonlySet<string>, st: string): boolean {
+  if (set.has(st)) return true;
+  if (st.length < 5) return false;
+  const near = (a: string, b: string): boolean => {
+    if (Math.abs(a.length - b.length) > 1) return false;
+    let i = 0;
+    while (i < a.length && i < b.length && a[i] === b[i]) i++;
+    if (i === a.length || i === b.length) return true;
+    return a.slice(i + 1) === b.slice(i + 1) || a.slice(i + 1) === b.slice(i) || a.slice(i) === b.slice(i + 1) || (a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2));
+  };
+  for (const w of set) if (near(st, w)) return true;
+  return false;
+}
+
 export function titleProblems(title: string, tellerMsgs: string[], topic: ReadonlySet<string> = new Set()): string[] {
   const out: string[] = [];
   const tellerText = tellerMsgs.join('\n');
   const ev = addedEvaluation(title, tellerText);
   if (ev.length) out.push(`"${ev[0]}" is not something they said`);
+  // The title goes through the same supported-facts check as the draft: an event or a link it adds ("after permits were filed",
+  // "because of") is a claim they did not make. A new plain noun or a paraphrase is allowed.
+  const theirStems = new Set(contentStems(tellerText));
+  const tws = (title || '').split(/\s+/).filter(Boolean);
+  tws.forEach((w, i) => {
+    const bare = w.replace(/[^\p{L}'’-]/gu, '');
+    const st = contentStems(bare, topic)[0];
+    if (!st || hasNear(theirStems, st)) return;
+    const afterLink = tws.slice(Math.max(0, i - 4), i).some((x) => /^(after|before|since|because|once|until|when|despite|tras|porque|desde|despu[eé]s)$/i.test(x.replace(/[^\p{L}]/gu, '')));
+    const eventVerb = /^[a-z]{4,}ed$/i.test(bare);
+    if (afterLink || eventVerb) out.push(`the title says "${bare}", which they did not say`);
+  });
+  // A month in the title has to sit with the same words in what they said ("half doses since March" when it was June).
+  const MONTH = /^(january|february|march|april|may|june|july|august|september|october|november|december)$/i;
+  const twm = (title || '').split(/\s+/).filter(Boolean);
+  twm.forEach((tok, i) => {
+    const bare = tok.replace(/[^\p{L}]/gu, '');
+    if (!MONTH.test(bare) || (bare.toLowerCase() === 'may' && i > 0 && /^[a-z]/.test(tok) )) return;
+    const near = contentStems(twm.slice(Math.max(0, i - 3), i + 3).join(' '), topic).filter((x) => x !== stem(bare));
+    if (!near.length) return;
+    let hit = false;
+    tellerMsgs.forEach((msg, mi) => {
+      const mw = msg.split(/\s+/);
+      // The answer to a question about it sits in the message before: "taking half doses" then "since june".
+      const before = new Set(contentStems(tellerMsgs[mi - 1] ?? ''));
+      mw.forEach((w, j) => {
+        if (w.replace(/[^\p{L}]/gu, '').toLowerCase() !== bare.toLowerCase()) return;
+        const around = new Set([...contentStems(mw.slice(Math.max(0, j - 8), j + 9).join(' ')), ...before]);
+        if (near.some((x) => around.has(x))) hit = true;
+      });
+    });
+    if (!hit) out.push(`"${twm.slice(Math.max(0, i - 2), i + 2).join(' ')}" puts "${bare}" with words they did not put it with`);
+  });
   const tw = (title || '').split(/\s+/).filter(Boolean);
   const theirNums = numbersIn(tellerText);
   tw.forEach((tok, i) => {

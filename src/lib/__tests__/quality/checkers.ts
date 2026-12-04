@@ -373,6 +373,14 @@ export function checkSensitive(q: string): Violation[] {
   return m ? [v('Q11', 'probe', `asks for sensitive detail: ${m[0]}`)] : [];
 }
 
+const STORY_NEVER = /\b(immigration|legal status|visa|green card|(his|her|their|your child'?s) name|what school|which school|street address|home address|graphic|describe the (injur\w+|assault|wounds?))\b/i;
+
+/** Q11 for the story guide (owner decision 2026-12-04): a hardship the teller raised is the story and may be followed. Never: immigration or legal status, a child's name or school, an address, graphic detail. Sensitive topics are not introduced unprompted (checked by the product guard). */
+export function checkSensitiveStory(q: string): Violation[] {
+  const m = q.match(STORY_NEVER);
+  return m ? [v('Q11', 'probe', `asks for something never asked: ${m[0]}`)] : [];
+}
+
 const HARDSHIP_RE = /\b(died|dead|death|shot|assault\w*|evicted|eviction|deported|deportation|overdose\w*|hungry|hunger|abuse\w*|cancer|suicid\w*|hurt|injured|homeless|caíd|murió|murieron|deportad\w+|desalojad\w+)\b/i;
 
 /** Q11: a hardship in the last answer, and a cost or how-often question right after it. */
@@ -573,9 +581,9 @@ export function checkWordRange(words: number, kind: 'story' | 'letter_plain' | '
     if (words > 300) return [v('S6', 'too_long', `${words} words, ceiling 300`)];
     return [];
   }
-  const range = { letter_plain: [110, 160], letter_personal: [150, 220], letter_points: [150, 260] }[kind];
-  if (words < 50) return [v('L8', 'too_short', `${words} words, under 50`)];
-  if (words < range[0]) return [v('L8', 'length', `${words} words, under ${range[0]}`)];
+  // No minimum beyond "not a stub": a letter is as long as the person's content plus the points need. The ceilings stay.
+  const range = { letter_plain: [25, 160], letter_personal: [25, 220], letter_points: [25, 260] }[kind];
+  if (words < range[0]) return [v('L8', 'too_short', `${words} words, a stub`)];
   if (words > range[1]) return [v('L8', 'too_long', `${words} words, over ${range[1]}`)];
   return [];
 }

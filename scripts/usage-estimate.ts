@@ -18,7 +18,7 @@
  * pessimistic case for low traffic; at higher traffic the write is shared and
  * the "after" figures drop further.
  */
-import { buildStoryInterviewBlocks } from '../src/lib/story-interview-prompt';
+import { buildGuideBlocks } from '../src/lib/story-guide-prompt';
 import { buildCampaignInterviewBlocks } from '../src/lib/campaign-interview-prompt';
 import { campaignGuideCtx, campaignGuideDef } from '../src/lib/campaign-guide-state';
 import { deriveState } from '../src/lib/guide-engine';
@@ -61,8 +61,7 @@ const campCampaign = {
   language: 'en',
 } as never;
 
-// The small helper prompts (the YES/NO ask check and the contact needs check), by size.
-const ASK_CHECK_SYSTEM = 'x'.repeat(4 * 170);
+// The small helper prompt (the contact needs check), by size.
 const CONTACT_NEEDS_SYSTEM = 'x'.repeat(4 * 750);
 
 function conversation(turns: number, build: (turn: number) => SystemBlock[], helper?: { system: string; outputTokens: number }): Call[] {
@@ -80,13 +79,10 @@ const msgs = (n: number) =>
 
 const scenarios: Scenario[] = [
   {
-    // 5 questions then the closing; each turn also runs the ask check.
-    name: 'Story guide (6 turns + ask check each turn)',
+    // 5 questions then the fixed closing. The judge (default model) runs once the draft floor is met, from the third turn.
+    name: 'Story guide (5 wording calls; the judge is a separate, larger call)',
     model: 'claude-haiku-4-5-20251001',
-    calls: conversation(6, (t) => buildStoryInterviewBlocks(storyCampaign, t, 15 * t, msgs(2 * t - 1), t > 2), {
-      system: ASK_CHECK_SYSTEM,
-      outputTokens: 2,
-    }),
+    calls: conversation(5, (t) => buildGuideBlocks(storyCampaign, { asked: [], declined: [], facts: [], words: 15 * t, left: Math.max(1, 6 - t), terse: false, hardship: false, hint: null, lang: 'en' }), undefined),
   },
   {
     // 3 follow-ups; the engine decides every turn in code, so there is no needs check.

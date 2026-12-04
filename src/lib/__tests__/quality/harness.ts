@@ -162,7 +162,7 @@ export async function runGuideCase(c: GuideCase): Promise<CaseResult> {
     const where = `turn ${ti + 1}`;
     messages.push({ role: 'user', content: t.user });
     let out: TurnOutput;
-    if (c.guide === 'story') out = await storyTurn(camp!, messages, t.mock_model);
+    if (c.guide === 'story') out = await storyTurn(camp!, messages, t.mock_model, t.judge);
     else if (c.guide === 'campaign') out = await campaignTurn(camp!, c.stance ?? null, messages, t.mock_model, t.judge);
     else if (c.guide === 'contact') out = await contactTurn(messages, t.mock_model, t.mock_handoff);
     else out = followUpQuestions(t.mock_model);
@@ -209,19 +209,20 @@ export async function runGuideCase(c: GuideCase): Promise<CaseResult> {
     // ---- universal checks on a guide question
     if (out.kind === 'question' && e.kind !== 'question_list') {
       for (const x of [
-        ...K.checkOneQuestion(reply, lang),
+        // The fixed consent answer may stand in front of the question (it is code-written, not the model's).
+        ...K.checkOneQuestion(reply.replace(/^(Nothing is shared until [^.]*\.|Nada se comparte hasta [^.]*\.)\s*/, ''), lang),
         // The ask may be asked once more, in other words, when the reply to the first was not an ask (owner decision 2026-12-03).
         ...K.checkNoRepeat(reply, K.questionIntent(reply) === 'ask' && earlierQs.filter((q) => K.questionIntent(q) === 'ask').length === 1 && !K.askGiven(messages.map((m) => [m.role === 'user' ? 't' : 'g', m.content] as [string, string])) ? earlierQs.filter((q) => K.questionIntent(q) !== 'ask') : earlierQs, topic),
         ...K.checkNoStatedFact(reply, messages.filter((m) => m.role === 'user').map((m) => m.content)),
-        ...K.checkBannedShapes(reply, { allowWhatHappened: earlierQs.length > 0 }),
+        ...K.checkBannedShapes(reply, { allowWhatHappened: earlierQs.length > 0 || c.guide === 'story' }),
         ...K.checkSubjectNaming(reply, { billTitle: camp?.bill_title }),
         ...K.checkVoice(reply),
         ...K.checkLanguage(reply, lang),
-        ...K.checkSensitive(reply),
-        ...K.checkNoCostAfterHardship(reply, lastNonDecline || t.user),
+        ...(c.guide === 'story' ? K.checkSensitiveStory(reply) : K.checkSensitive(reply)),
+        ...(c.guide === 'story' ? [] : K.checkNoCostAfterHardship(reply, lastNonDecline || t.user)),
         ...K.checkNeutral(reply),
         ...(universalOn.has('Q14') ? K.checkFewWordsQuestion(reply, t.user) : []),
-        ...(universalOn.has('Q7') ? K.checkNoPresupposition(reply, messages.filter((m) => m.role === 'user').map((m) => m.content), topic) : []),
+        ...(universalOn.has('Q7') && out.source !== 'code' ? K.checkNoPresupposition(reply, messages.filter((m) => m.role === 'user').map((m) => m.content), topic) : []),
         ...(universalOn.has('Q5') && classifyPiece(c.guide, reply) !== 'ask' && classifyPiece(c.guide, reply) !== 'change' ? K.checkBuildsOn(reply, lastNonDecline || t.user, topic) : []),
       ]) failures.push({ ...x, detail: `${where}: ${x.detail}` });
     }
@@ -262,7 +263,8 @@ export async function runGuideCase(c: GuideCase): Promise<CaseResult> {
     }
 
     // ---- model calls (spec design section d: at most 2, zero when the code decides)
-    const ceiling = (e.max_model_calls ?? (t.mock_model.length === 0 ? 0 : 2)) + (t.judge !== undefined ? 1 : 0);
+    // The story guide may spend a judge call, one wording and one retry in a turn (3). Every other guide: the case's own ceiling.
+    const ceiling = c.guide === 'story' ? (e.max_model_calls ?? 3) : (e.max_model_calls ?? (t.mock_model.length === 0 ? 0 : 2)) + (t.judge !== undefined ? 1 : 0);
     if (out.calls.length > ceiling) fail('H1', 'model_calls', `${where}: ${out.calls.length} model calls, ceiling ${ceiling} (${out.calls.map((x) => x.feature).join(', ')})`);
 
     // ---- can_draft

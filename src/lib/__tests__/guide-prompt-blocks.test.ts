@@ -7,68 +7,11 @@
  */
 import { describe, it, expect } from 'vitest';
 import before from './fixtures/guide-prompts-before.json';
-import { buildStoryInterviewBlocks, buildStoryInterviewPrompt } from '../story-interview-prompt';
 import { buildCampaignInterviewBlocks, buildCampaignInterviewPrompt } from '../campaign-interview-prompt';
 import { campaignGuideCtx, campaignGuideDef } from '../campaign-guide-state';
 import { deriveState } from '../guide-engine';
 import { buildInterviewSystemBlocks, buildInterviewSystemPrompt } from '../interview-system-prompt';
 import { systemText, type SystemBlock } from '../system-blocks';
-
-/** Wording that had to change because a section moved. old line -> new line. */
-const EDITED: Array<[RegExp, string, string]> = [
-  [/The prompt above is what they asked storytellers about/, 'The prompt above is what they asked storytellers about', 'The prompt under THE TOPIC TO INTERVIEW AROUND is what they asked storytellers about'],
-  [/when the instruction above allows it/, 'when the instruction above allows it', 'when the instruction under THIS REPLY allows it'],
-];
-
-/** Story guide lines rewritten on purpose on 2026-12-03 (the literal example questions were deleted, the ask question takes its subject from the campaign, "what has that meant" shapes are banned). They are compared in story-guide-no-examples.test.ts instead. */
-const REWRITTEN = /^(- (When you ask for the fourth piece|Build on the teller's last answer|Banned openers and shapes|Bad:|Bad shapes|Good, after|When they have already said what is hard)|Questions left: \d+ .*Their last answer was short but willing)/;
-
-function lines(t: string): string[] {
-  return t.split('\n').map((l) => l.trim()).filter((l) => l && !REWRITTEN.test(l));
-}
-function applyEdits(oldText: string): string {
-  let t = oldText;
-  for (const [re, a, b] of EDITED) if (re.test(t)) t = t.replace(a, b);
-  return t;
-}
-function sameLines(oldText: string, newText: string) {
-  const a = lines(applyEdits(oldText)).sort();
-  // The first-follow-up rule is a new line, added on purpose after the fixtures were captured.
-  const b = lines(newText).filter((l) => !l.startsWith('This is your first follow-up:')).sort();
-  expect(b).toEqual(a);
-}
-
-describe('story guide blocks', () => {
-  for (const [i, f] of before.story.entries()) {
-    it(`fixture ${i}: same instructions as the old prompt`, () => {
-      const blocks = buildStoryInterviewBlocks(f.campaign as never, f.userTurns, f.tellerWords, f.messages, f.hasAsk);
-      sameLines(f.prompt, systemText(blocks));
-      expect(buildStoryInterviewPrompt(f.campaign as never, f.userTurns, f.tellerWords, f.messages, f.hasAsk)).toBe(systemText(blocks));
-    });
-  }
-  it('orders rules, then campaign, then the per-turn directive, with breakpoints after the first two', () => {
-    const f = before.story[0];
-    const b = buildStoryInterviewBlocks(f.campaign as never, f.userTurns, f.tellerWords, f.messages, f.hasAsk);
-    expect(b.map((x) => Boolean(x.cache))).toEqual([true, true, false]);
-    expect(b[0].text).toContain('## HOW TO INTERVIEW');
-    expect(b[0].text).not.toContain(f.campaign.headline);
-    expect(b[1].text).toContain('## THE TOPIC TO INTERVIEW AROUND');
-    expect(b[1].text).toContain(f.campaign.headline);
-    expect(b[2].text.startsWith('## THIS REPLY')).toBe(true);
-  });
-  it('the cached blocks are identical across turns and campaign-identical across conversations', () => {
-    const f0 = before.story[0];
-    const f1 = before.story[1];
-    const t1 = buildStoryInterviewBlocks(f0.campaign as never, 1, 12, before.story[0].messages, false);
-    const t2 = buildStoryInterviewBlocks(f0.campaign as never, 3, 31, before.story[1].messages, true);
-    expect(t2[0]).toEqual(t1[0]);
-    expect(t2[1]).toEqual(t1[1]);
-    expect(t2[2].text).not.toBe(t1[2].text);
-    const other = buildStoryInterviewBlocks(before.story[2].campaign as never, 1, 12, f1.messages, false);
-    expect(other[0]).toEqual(t1[0]);
-    expect(other[1].text).not.toBe(t1[1].text);
-  });
-});
 
 describe('campaign guide blocks', () => {
   const campaign = before.camp[0].campaign as never;
@@ -118,7 +61,7 @@ describe('guide max_tokens', () => {
   it('stays well above the longest sentence a guide is told to write', async () => {
     const { GUIDE_MAX_TOKENS } = await import('../story-guide-turn');
     const { CAMPAIGN_GUIDE_MAX_TOKENS } = await import('../campaign-interview-prompt');
-    const { CLOSING_EN, CLOSING_ES } = await import('../story-interview-prompt');
+    const { CLOSING_EN, CLOSING_ES } = await import('../story-guide-turn');
     expect(GUIDE_MAX_TOKENS).toBe(200);
     expect(CAMPAIGN_GUIDE_MAX_TOKENS).toBe(200);
     // Replies are capped at 60 words (about 80 tokens, 130 in Spanish at a 1.4x word-to-token ratio and 1.6x for Spanish).

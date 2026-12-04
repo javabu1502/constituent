@@ -44,7 +44,7 @@ describe('B3: never lose the ask, subject or opening', () => {
     const r = await run(loans, ['i have student loans', 'eighteen months so far', 'only gone down about nine hundred']);
     expect(r.json.ask).toBe('Please cosponsor H.R. 2718.');
     expect(r.json.opening).toBe('I am writing as your constituent about H.R. 2718.');
-    expect(r.json.subject).toMatch(/^H\.R\. 2718/);
+    expect(r.json.subject).toBe('Please support H.R. 2718');
   });
   it('an opening that shares only the campaign\'s topic words with the body is kept', async () => {
     const pfl = { ...base, bill_level: 'state', target_level: 'state', headline: 'Paid family leave for every Nevada worker', description: 'Ask your state legislators to support AB 164.', bill_ref: 'AB 164', ask: 'Vote yes on AB 164.', message_template: 'Most Nevada workers have no paid family leave through their job.' };
