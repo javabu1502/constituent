@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { decideFederalMatter, isValidFederalBasis, routingBasis } from '../federal-gate';
+import { decideFederalMatter, decideFederalMatterConfirmed, confirmBillRefs, isValidFederalBasis, routingBasis } from '../federal-gate';
 import { enqueueCwcDeliveries, setSendQueueClientFactory, setEnqueueComplianceGate } from '../queue';
 import { enqueueWebformDelivery, setWebformQueueClientFactory, setWebformGate } from '@/lib/webform/queue';
 import { memDb } from './mem-db';
@@ -98,5 +98,29 @@ describe('the queue layer refuses an item with no federal basis', () => {
     expect(m.upserts).toHaveLength(0);
     expect(screen).not.toHaveBeenCalled();
     expect(m.tables.messages[0].delivery_status).toBe('webform_blocked');
+  });
+});
+
+describe('bill references are confirmed by lookup, never by pattern', () => {
+  const withBill = { ...base, campaign: null, clientBasis: { source: 'router', evidence: 'jurisdiction:bill' }, message: 'Please vote for H.R. 22 on Social Security.' };
+  it('passes when the lookup finds the bill', async () => {
+    const lookup = vi.fn(async () => ({ title: 'x' }));
+    expect((await decideFederalMatterConfirmed(withBill, lookup)).ok).toBe(true);
+    expect(lookup).toHaveBeenCalledWith('hr', '22');
+  });
+  it('fails closed when the bill is not found or the lookup throws', async () => {
+    expect(await decideFederalMatterConfirmed(withBill, async () => null)).toMatchObject({ ok: false, code: 'bill_unconfirmed' });
+    expect(await decideFederalMatterConfirmed(withBill, async () => { throw new Error('down'); })).toMatchObject({ ok: false, code: 'error' });
+  });
+  it('a letter with no bill reference makes no lookup', async () => {
+    const lookup = vi.fn();
+    expect((await decideFederalMatterConfirmed({ ...withBill, message: 'Protect Social Security.' }, lookup)).ok).toBe(true);
+    expect(lookup).not.toHaveBeenCalled();
+    expect(await confirmBillRefs('no refs here', lookup)).toBeNull();
+  });
+  it('a campaign basis is not re-checked by pattern', async () => {
+    const lookup = vi.fn();
+    expect((await decideFederalMatterConfirmed({ ...base, hasCampaignId: true, campaign: { target_level: 'federal' }, message: 'H.R. 22' }, lookup)).ok).toBe(true);
+    expect(lookup).not.toHaveBeenCalled();
   });
 });

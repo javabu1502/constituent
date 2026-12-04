@@ -201,6 +201,26 @@ describe('POST /api/track-send', () => {
       expect(data.cwc).toEqual({ status: 'not_federal', reason: 'outside_federal' });
     });
 
+    // A deep link that preselects a representative, and a restored draft, reach
+    // the send step with Congress selected and NO routing decision. The server
+    // decides from the issue itself, so the client's silence is never a pass.
+    it('deep link / restored draft: no client basis, federal issue with positive evidence is queued', async () => {
+      const { federal_basis: _d, ...noBasis } = cwcBody as typeof cwcBody & { federal_basis?: unknown };
+      void _d;
+      mockEnqueue.mockResolvedValueOnce({ enqueued: 1, held: 0, blockedKeys: [], notFederalKeys: [], existing: [] });
+      const { data } = await post({ ...noBasis, issue_area: 'Social Security', issue_subtopic: 'Medicare coverage for seniors', message_body: 'Please protect Medicare coverage for seniors.' }, '10.8.0.40');
+      expect(data.cwc).toEqual({ status: 'queued' });
+      expect(mockEnqueue.mock.calls[0][0][0].federalBasis).toMatchObject({ source: 'router' });
+    });
+
+    it('deep link / restored draft: no client basis and a local issue is not queued', async () => {
+      const { federal_basis: _d, ...noBasis } = cwcBody as typeof cwcBody & { federal_basis?: unknown };
+      void _d;
+      const { data } = await post({ ...noBasis, issue_area: 'Potholes', issue_subtopic: 'potholes on my street', message_body: 'Please fix the potholes on my street.' }, '10.8.0.41');
+      expect(mockEnqueue).not.toHaveBeenCalled();
+      expect(data.cwc).toMatchObject({ status: 'not_federal' });
+    });
+
     it('reports not_federal when the queue layer refuses the item', async () => {
       mockEnqueue.mockResolvedValueOnce({ enqueued: 0, held: 0, blockedKeys: [], notFederalKeys: ['k'], existing: [] });
       expect((await post(cwcBody, '10.8.0.32')).data.cwc).toEqual({ status: 'not_federal' });
