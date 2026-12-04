@@ -143,7 +143,11 @@ export function DeleteCampaignButton({
               Delete &ldquo;{headline}&rdquo;?
             </p>
             <div className="text-sm text-gray-600 dark:text-gray-400 text-center mb-6 space-y-2" aria-live="polite">
-              {sentences ? (
+              {sentences?.blocked ? (
+                <p className="p-2 rounded-lg bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-700 text-red-700 dark:text-red-300 font-medium">
+                  {sentences.blocked}
+                </p>
+              ) : sentences ? (
                 <>
                   <p>{sentences.gone}</p>
                   {sentences.kept && <p>{sentences.kept}</p>}
@@ -152,15 +156,15 @@ export function DeleteCampaignButton({
                       {sentences.destroyed}
                     </p>
                   )}
+                  {sentences.storiesKept && <p>{sentences.storiesKept}</p>}
+                  <p>
+                    Your vote count, meeting notes and partner list go too. This cannot be undone.
+                    Download the letters list from the campaign page first.
+                  </p>
                 </>
               ) : (
                 <p>Checking what this will delete...</p>
               )}
-              <p>
-                Your vote count, meeting notes, partner list and the permissions people gave for
-                their stories go too. This cannot be undone. Download the letters list and the
-                stories list from the campaign page first.
-              </p>
             </div>
             {!closed && (
               <div className="mb-6 p-3 rounded-lg bg-gray-50 dark:bg-gray-900/40 border border-rule dark:border-gray-700">
@@ -197,6 +201,7 @@ export function DeleteCampaignButton({
               >
                 Cancel
               </button>
+              {!sentences?.blocked && (
               <button
                 onClick={handleDelete}
                 disabled={view.deleteDisabled || !sentences}
@@ -204,6 +209,7 @@ export function DeleteCampaignButton({
               >
                 {view.deleteLabel}
               </button>
+              )}
             </div>
           </div>
         </div>

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { canActForCampaign } from '@/lib/org-context';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase';
-import { getInitiativeCounts } from '@/lib/campaign-counts';
+import { planDelete } from '@/lib/delete-impact-load';
 
 /**
  * GET /api/campaigns/[slug]/delete-impact
@@ -32,15 +32,11 @@ export async function GET(
   }
 
   try {
-    const counts = await getInitiativeCounts(admin, campaign.id as string);
-    const isAction = !!campaign.parent_campaign_id;
-    return NextResponse.json({
-      actions: isAction ? 0 : Math.max(0, counts.campaignIds.length - 1),
-      letters: counts.messages,
-      stories: counts.stories,
-      signatures: counts.signatures,
-      isAction,
+    const { keepIds: _keep, ...impact } = await planDelete(admin, {
+      id: campaign.id as string,
+      parent_campaign_id: campaign.parent_campaign_id as string | null,
     });
+    return NextResponse.json(impact);
   } catch {
     return NextResponse.json({ error: 'Could not count what this campaign holds.' }, { status: 500 });
   }

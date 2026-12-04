@@ -17,7 +17,10 @@ function deleteCampaigns(match: (r: Row) => boolean) {
   db.campaigns = db.campaigns.filter((r) => !gone.has(r.id));
   for (const r of db.campaigns) if (gone.has(r.parent_campaign_id)) r.parent_campaign_id = null;
   for (const m of db.messages) if (gone.has(m.campaign_id)) m.campaign_id = null;
-  for (const t of ['campaign_actions', 'stories', 'campaign_signatures']) {
+  // Stories and their uses are never deleted by the app; this fake cascades
+  // like the database would so a regression that deletes a story campaign
+  // shows up as lost stories.
+  for (const t of ['campaign_actions', 'stories', 'campaign_signatures', 'story_uses']) {
     db[t] = db[t].filter((r) => !gone.has(r.campaign_id));
   }
 }
@@ -41,6 +44,12 @@ function from(table: string) {
     maybeSingle: async () => ({ data: rows[0] ?? null, error: null }),
     single: async () => ({ data: rows[0] ?? null, error: rows[0] ? null : { message: 'none' } }),
     delete() { del = true; return q; },
+    update(patch: Row) {
+      return { in: async (c: string, v: unknown[]) => {
+        for (const r of db[table]) if (v.includes(r[c])) Object.assign(r, patch);
+        return { error: null };
+      } };
+    },
     then(resolve: (v: unknown) => void) { resolve({ data: rows, error: null }); },
   };
   function run() {
@@ -71,127 +80,146 @@ const ids = (t: string) => db[t].map((r) => r.id);
 
 beforeEach(() => {
   signedIn = { id: 'owner' };
-  db.campaigns = [
-    { id: 'p', slug: 'parent', creator_id: 'owner', org_user_id: 'owner', parent_campaign_id: null },
-    { id: 'a1', slug: 'a1', creator_id: 'owner', org_user_id: 'owner', parent_campaign_id: 'p' },
-    { id: 'a2', slug: 'a2', creator_id: 'owner', org_user_id: 'owner', parent_campaign_id: 'p' },
-    { id: 'a3', slug: 'a3', creator_id: 'owner', org_user_id: 'owner', parent_campaign_id: 'p' },
-    { id: 'other', slug: 'other', creator_id: 'owner', org_user_id: 'owner', parent_campaign_id: null },
-  ];
+  const c = (id: string, parent: string | null = null) => ({ id, slug: id, creator_id: 'owner', org_user_id: 'owner', parent_campaign_id: parent, status: 'active' });
+  db.campaigns = [c('p'), c('a1', 'p'), c('a2', 'p'), c('a3', 'p'), c('a4', 'p'), c('other'), c('solo')];
   db.messages = [
     { id: 'm1', campaign_id: 'p', delivery_status: 'cwc_delivered', advocate_email: 'a@x.org' },
     { id: 'm2', campaign_id: 'a1', delivery_status: 'cwc_delivered', advocate_email: 'b@x.org' },
-    { id: 'm3', campaign_id: 'a2', delivery_status: 'called', advocate_email: 'c@x.org' },
-    { id: 'm4', campaign_id: 'other', delivery_status: 'cwc_delivered', advocate_email: 'd@x.org' },
+    { id: 'm3', campaign_id: 'other', delivery_status: 'cwc_delivered', advocate_email: 'd@x.org' },
   ];
-  db.campaign_actions = [
-    { id: 'x1', campaign_id: 'a1', participant_email: 'b@x.org' },
-    { id: 'x2', campaign_id: 'other', participant_email: 'd@x.org' },
-  ];
+  db.campaign_actions = [{ id: 'x1', campaign_id: 'a1', participant_email: 'b@x.org' }];
   db.stories = [
     { id: 's1', campaign_id: 'a3', status: 'active', revoked_at: null, storyteller_email: 's@x.org' },
+    { id: 's3', campaign_id: 'a3', status: 'revoked', revoked_at: '2026-01-01', storyteller_email: 'r@x.org' },
     { id: 's2', campaign_id: 'other', status: 'active', revoked_at: null, storyteller_email: 't@x.org' },
   ];
+  db.story_uses = [{ id: 'u1', story_id: 's1', campaign_id: 'a3' }];
   db.campaign_signatures = [{ id: 'g1', campaign_id: 'a2', email: 'g@x.org', withdrawn_at: null }];
   db.org_members = [{ member_user_id: 'teammate', org_user_id: 'owner', role: 'member' }];
 });
 
 describe('DELETE /api/campaigns/[slug] with actions', () => {
-  it('deleting a parent deletes its actions and keeps the letters, detached', async () => {
-    expect((await del('parent')).status).toBe(200);
-    expect(ids('campaigns')).toEqual(['other']);
-    expect(ids('campaign_actions')).toEqual(['x2']);
-    expect(ids('stories')).toEqual(['s2']);
+  it('deletes letter and sign-on actions, keeps the story action detached and closed, keeps letters', async () => {
+    expect((await del('p')).status).toBe(200);
+    expect(ids('campaigns')).toEqual(['a3', 'other', 'solo']);
+    const a3 = db.campaigns.find((x) => x.id === 'a3')!;
+    expect(a3.parent_campaign_id).toBeNull();
+    expect(a3.status).toBe('paused');
+    expect(ids('stories')).toEqual(['s1', 's3', 's2']);
+    expect(ids('story_uses')).toEqual(['u1']);
     expect(db.campaign_signatures).toEqual([]);
-    expect(ids('messages')).toEqual(['m1', 'm2', 'm3', 'm4']);
-    expect(db.messages.map((m) => m.campaign_id)).toEqual([null, null, null, 'other']);
+    expect(ids('campaign_actions')).toEqual([]);
+    expect(ids('messages')).toEqual(['m1', 'm2', 'm3']);
+    expect(db.messages.map((m) => m.campaign_id)).toEqual([null, null, 'other']);
   });
 
-  it('deleting one action leaves the parent and its siblings alone', async () => {
+  it('deletes a story action with zero stories along with the rest', async () => {
+    await del('p');
+    expect(db.campaigns.some((x) => x.id === 'a4')).toBe(false);
+  });
+
+  it('deleting one letter action leaves the parent and siblings alone', async () => {
     expect((await del('a1')).status).toBe(200);
-    expect(ids('campaigns')).toEqual(['p', 'a2', 'a3', 'other']);
-    expect(db.campaigns.find((c) => c.id === 'a2')?.parent_campaign_id).toBe('p');
-    expect(ids('campaign_actions')).toEqual(['x2']);
-    expect(db.messages.find((m) => m.id === 'm2')?.campaign_id).toBeNull();
-    expect(db.messages.find((m) => m.id === 'm1')?.campaign_id).toBe('p');
+    expect(ids('campaigns')).toEqual(['p', 'a2', 'a3', 'a4', 'other', 'solo']);
+    expect(db.campaigns.find((x) => x.id === 'a2')?.parent_campaign_id).toBe('p');
   });
 
-  it('deletes a container whose actions are of mixed types', async () => {
-    // a1 collects letters, a2 signatures, a3 stories.
-    expect((await del('parent')).status).toBe(200);
-    expect(db.campaigns.some((c) => ['p', 'a1', 'a2', 'a3'].includes(c.id as string))).toBe(false);
-    expect(db.stories.some((s) => s.campaign_id === 'a3')).toBe(false);
-    expect(db.campaign_signatures).toHaveLength(0);
-    expect(db.campaign_actions.some((a) => a.campaign_id === 'a1')).toBe(false);
+  it('refuses to delete a story action that has stories, and deletes nothing', async () => {
+    const res = await del('a3');
+    expect(res.status).toBe(409);
+    expect((await res.json()).error).toBe(
+      'This story collection has 2 stories, so it cannot be deleted. Close it to stop collecting new ones. The stories and their permissions are kept.',
+    );
+    expect(db.campaigns).toHaveLength(7);
+    expect(db.stories).toHaveLength(3);
   });
 
-  it('lets a teammate with access to the organization delete', async () => {
+  it('refuses a top-level story campaign with stories, and deletes nothing', async () => {
+    expect((await del('other')).status).toBe(409);
+    expect(ids('stories')).toContain('s2');
+    expect(db.campaigns.some((x) => x.id === 'other')).toBe(true);
+  });
+
+  it('deletes a story collection with zero stories', async () => {
+    expect((await del('solo')).status).toBe(200);
+    expect(db.campaigns.some((x) => x.id === 'solo')).toBe(false);
+  });
+
+  it('lets a teammate delete, and refuses a stranger', async () => {
     signedIn = { id: 'teammate' };
-    expect((await del('parent')).status).toBe(200);
-    expect(ids('campaigns')).toEqual(['other']);
-  });
-
-  it('refuses someone who is not a member, and deletes nothing', async () => {
+    expect((await del('p')).status).toBe(200);
+    db.campaigns.push({ id: 'z', slug: 'z', creator_id: 'owner', org_user_id: 'owner', parent_campaign_id: null, status: 'active' });
     signedIn = { id: 'stranger' };
-    expect((await del('parent')).status).toBe(403);
-    expect(db.campaigns).toHaveLength(5);
+    expect((await del('z')).status).toBe(403);
     signedIn = null;
-    expect((await del('parent')).status).toBe(401);
+    expect((await del('z')).status).toBe(401);
+    expect(db.campaigns.some((x) => x.id === 'z')).toBe(true);
   });
 });
 
 describe('GET /api/campaigns/[slug]/delete-impact', () => {
-  it('counts the actions, letters, stories and signatures that a delete touches', async () => {
-    const res = await impact('parent');
+  it('counts what is deleted and what is kept', async () => {
+    const res = await impact('p');
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ actions: 3, letters: 2, stories: 1, signatures: 1, isAction: false });
+    expect(await res.json()).toEqual({
+      actions: 3, letters: 2, signatures: 1, keptCollections: 1, keptStories: 2, ownStories: 0, isAction: false,
+    });
   });
 
-  it('reports an action as an action with no actions under it', async () => {
-    const body = await (await impact('a1')).json();
-    expect(body).toMatchObject({ actions: 0, letters: 1, isAction: true });
+  it('reports the stories on a story collection so the dialog can refuse', async () => {
+    expect(await (await impact('other')).json()).toMatchObject({ ownStories: 1, actions: 0 });
+    expect(await (await impact('a3')).json()).toMatchObject({ ownStories: 2, isAction: true });
   });
 
   it('is open to a teammate and closed to a stranger', async () => {
     signedIn = { id: 'teammate' };
-    expect((await impact('parent')).status).toBe(200);
+    expect((await impact('p')).status).toBe(200);
     signedIn = { id: 'stranger' };
-    expect((await impact('parent')).status).toBe(403);
+    expect((await impact('p')).status).toBe(403);
   });
 });
 
 describe('deleteImpactSentences', () => {
-  const base = { actions: 0, letters: 0, stories: 0, signatures: 0, isAction: false };
+  const base = { actions: 0, letters: 0, signatures: 0, keptCollections: 0, keptStories: 0, ownStories: 0, isAction: false };
+  const text = (i: typeof base) => {
+    const r = deleteImpactSentences(i);
+    return [r.gone, r.kept, r.destroyed, r.storiesKept].filter(Boolean).join(' ');
+  };
 
   it('builds the full example', () => {
-    expect(deleteImpactSentences({ ...base, actions: 3, letters: 45, stories: 12, signatures: 30 })).toEqual({
-      gone: 'This deletes the campaign and its 3 actions.',
-      kept: '45 letters stay in your records but will no longer be linked to a campaign.',
-      destroyed: '12 stories and 30 signatures are deleted and cannot be recovered.',
-    });
+    expect(text({ ...base, actions: 2, letters: 45, signatures: 30, keptCollections: 1, keptStories: 12 })).toBe(
+      'This deletes the campaign and its 2 actions. 45 letters stay in your records but will no longer be linked to a campaign. 30 signatures are deleted and cannot be recovered. Its story collection and 12 stories are kept as a closed story collection on your dashboard.',
+    );
   });
 
   it('uses singular forms', () => {
-    expect(deleteImpactSentences({ ...base, actions: 1, letters: 1, stories: 1 })).toEqual({
-      gone: 'This deletes the campaign and its 1 action.',
-      kept: '1 letter stays in your records but will no longer be linked to a campaign.',
-      destroyed: '1 story is deleted and cannot be recovered.',
-    });
-    expect(deleteImpactSentences({ ...base, stories: 1, signatures: 1 }).destroyed).toBe(
-      '1 story and 1 signature are deleted and cannot be recovered.',
+    expect(text({ ...base, actions: 1, letters: 1, signatures: 1, keptCollections: 1, keptStories: 1 })).toBe(
+      'This deletes the campaign and its 1 action. 1 letter stays in your records but will no longer be linked to a campaign. 1 signature is deleted and cannot be recovered. Its story collection and 1 story are kept as a closed story collection on your dashboard.',
+    );
+    expect(deleteImpactSentences({ ...base, keptCollections: 2, keptStories: 5 }).storiesKept).toBe(
+      'Its 2 story collections and 5 stories are kept as closed story collections on your dashboard.',
     );
   });
 
   it('omits a sentence when its number is zero', () => {
-    expect(deleteImpactSentences(base)).toEqual({ gone: 'This deletes the campaign.', kept: null, destroyed: null });
-    expect(deleteImpactSentences({ ...base, signatures: 2 }).destroyed).toBe('2 signatures are deleted and cannot be recovered.');
+    expect(text(base)).toBe('This deletes the campaign.');
+  });
+
+  it('refuses a story collection that holds stories', () => {
+    expect(deleteImpactSentences({ ...base, ownStories: 12, isAction: true }).blocked).toBe(
+      'This story collection has 12 stories, so it cannot be deleted. Close it to stop collecting new ones. The stories and their permissions are kept.',
+    );
+    expect(deleteImpactSentences({ ...base, ownStories: 1 }).blocked).toBe(
+      'This story collection has 1 story, so it cannot be deleted. Close it to stop collecting new ones. The story and its permissions are kept.',
+    );
+    expect(deleteImpactSentences(base).blocked).toBeNull();
   });
 
   it('words an action on its own', () => {
-    expect(deleteImpactSentences({ ...base, isAction: true, letters: 4 }).gone).toBe('This deletes the action.');
+    expect(deleteImpactSentences({ ...base, isAction: true }).gone).toBe('This deletes the action.');
   });
 
   it('has fallback wording with no numbers and no em dashes', () => {
-    for (const v of Object.values(DELETE_IMPACT_FALLBACK)) expect(v).not.toMatch(/\d|—/);
+    for (const v of Object.values(DELETE_IMPACT_FALLBACK)) if (v) expect(v).not.toMatch(/\d|\u2014/);
   });
 });
