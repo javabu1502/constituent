@@ -14,6 +14,7 @@ export async function letterModel(_system: string, user: string, _max: number, o
   const feature = opts.feature ?? 'unknown';
   letterScript.calls.push(feature);
   if (feature === 'point-check') return 'NO';
+  if (feature === 'claim-check') return JSON.stringify({ verdicts: [] });
   if (feature === 'translate-story') return JSON.stringify({ english: user });
   const c = letterScript.candidate;
   if (!c) return 'NO';

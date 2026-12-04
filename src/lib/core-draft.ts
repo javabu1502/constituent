@@ -10,6 +10,7 @@ import { validateCampaignAsk } from '@/lib/envelope';
 import { detectLanguage, translateToEnglish, translateToSpanish, type SupportedLanguage } from '@/lib/language';
 import { cleanBillTitle, answerTurns, letterProblems, pointBlockRun, stripLetterProblemsDetailed, stripCadenceDetailed, cadenceSentences, collapsedByChecks, restoreLostPoints, cosponsorToSupport, missingSupporterFigures, standingFromPhrase, standingOpening, openingHasStanding, statedDoubt, subjectUnsupported, cutBackKeepsPoint, dedupeStanding, type LetterContext } from '@/lib/letter-fidelity';
 import { weavePlan, weavePlanText, reorderBlock } from '@/lib/letter-weave';
+import { claimCandidates, claimCheckUser, claimRetryNote, lostAgainst, parseClaimVerdicts, CLAIM_CHECK_SYSTEM } from '@/lib/claim-check';
 import { detectStance } from '@/lib/guide-engine';
 import { hasFixedPosition, resolveCampaignStance } from '@/lib/campaign-stance';
 import { classifyAnswer } from '@/lib/answer-kind';
@@ -287,6 +288,12 @@ export async function draftCoreMessage(data: CoreInput, campaignIn: CoreCampaign
 - WORK THE POINTS IN. When the constituent shared their own words, attach each organization point to the nearest related thing they said, in the same sentence or the next ("Like him, about 60 percent of the people in county jails have not been convicted"). Points that connect to nothing they said go together in one short paragraph just before the ask. Never put three or more point sentences in a row, never a list, and never the whole set of points after their story as a block.
 - AN ORGANIZATION'S POINT IS THE ORGANIZATION'S. Never write it as the constituent's own experience ("I have seen...", "In my work...", "units like ours") unless they said it themselves. Say it as a plain fact about people in general, or tie it to what they did say.
 - NO CAUSES NOBODY STATED. Connecting and explaining sentences are welcome; a cause or a general fact about the world that neither the constituent nor the organization stated is not. Do not write "that is why", "exists because", "which means" or "because" to join two things unless the cause is in their words, the points or the campaign description. Bad: "that shortfall is why units like ours close", "Part-time rentals like mine add income for homeowners", "they are waiting for trial because they cannot come up with money", "and the harm to their lives keeps going long after they get out", "so the money does not have to come from somewhere else".
+- WHAT THE BILL DOES. Say what the bill does only in the words of its title, its summary, the campaign description and the organization's points. Do not add what it would or would not do beyond them, and do not say what it would have done for the constituent in other terms.
+- WHEN A POINT ANSWERS AN OPPOSING ARGUMENT, give the organization's answer in the organization's words and stop. Do not say the objection is wrong, does not hold or is settled, and do not add a wider claim than the answer makes.
+- WHY SOMETHING HAPPENS. Do not explain why something happens unless the constituent or a point said why. A point and the constituent's own fact can sit side by side, joined by "and" or a plain connective.
+- FEELINGS AND BELIEFS. Do not attribute a feeling, worry or belief to the constituent that they did not state. Their uncertainty is written as uncertainty ("I am not sure").
+- ASIDES. Add no asides, sayings or reported speech ("as I used to tell...", "as they say"). Keep an aside of theirs only whole, and only if it helps the letter.
+- Do not say how many other people share the constituent's situation unless a point says so.
 - WHEN THE ASK IS TO COSPONSOR, the position sentence says the constituent supports the bill by its number ("I support H.R. 3390."). Never write that Congress, the Senate or the House should cosponsor: the same body goes to both chambers, and only members of the chamber the bill is in can cosponsor it.
 - Carry the organization's points in different sentence forms. Never write three sentences in a row that begin the same way, and never one parallel sentence per point.
 - The body's first sentence is their position. It must not restate who the constituent is or where they are; the opening already did.
@@ -396,6 +403,10 @@ Draft the core message.`;
     let figuresRetried = false;
     let pasteRetried = false;
     let blockRetried = false;
+    // The claim check (claim-check.ts): one cheap call per letter, one named-sentence redraft, and the first draft back when the redraft is worse.
+    let claimsChecked = false;
+    let claimFirst: { body: string; out: CoreOut; lostFigures: string[] } | null = null;
+    const claimLog: { candidates: number; checked: boolean; unsupported: { cls: string | null; sentence: string }[]; outcome: string } = { candidates: 0, checked: false, unsupported: [], outcome: 'none' };
 
     const suppliedBills = new Set(billNumbers(`${statSource} ${inOwn} ${inIssue} ${inGoal}`));
 
@@ -626,6 +637,57 @@ Draft the core message.`;
         rejects.push(`attempt ${attempt}: ${correction.slice(0, 120)}`);
         body = '';
         continue;
+      }
+      // Claims nobody gave (a verdict, a cause, an effect of the bill, a feeling, an aside). Code only finds candidates; one cheap call judges
+      // them; at most one redraft names them. Nothing is deleted, and a redraft that loses a point or a figure of theirs is not used.
+      if (claimFirst) {
+        const first = claimFirst;
+        claimFirst = null;
+        const lost = lostAgainst({ body: first.body, lostFigures: first.lostFigures }, { body, lostFigures: missingSupporterFigures(`${String(out?.opening ?? '')} ${body}`, figureTurns) }, points);
+        if (lost.length > 0) {
+          claimLog.outcome = `kept first draft: the redraft lost ${lost.join(' | ')}`;
+          body = first.body;
+          out = first.out;
+          console.info('[generate-core] claim-check', JSON.stringify({ evt: 'claim_check', ...claimLog }));
+          break;
+        }
+        claimLog.outcome = 'redraft used';
+        console.info('[generate-core] claim-check', JSON.stringify({ evt: 'claim_check', ...claimLog }));
+      } else if (!claimsChecked && attempt < 2 && Date.now() < deadline - 8_000) {
+        claimsChecked = true;
+        const sources = {
+          supporter: letterCtx.supporter,
+          material: [campaign?.headline, campaign?.description, billTitleClean].filter(Boolean).join('\n'),
+          points,
+          billRef: campaign?.bill_ref ?? null,
+        };
+        const cands = claimCandidates(`${String(out?.opening ?? '')} ${body} ${String(out?.ask ?? '')}`, sources);
+        claimLog.candidates = cands.length;
+        if (cands.length === 0) {
+          claimLog.outcome = 'no candidates';
+          console.info('[generate-core] claim-check', JSON.stringify({ evt: 'claim_check', ...claimLog }));
+        } else {
+          let verdicts: ReturnType<typeof parseClaimVerdicts> = [];
+          try {
+            const raw = await callClaude(CLAIM_CHECK_SYSTEM, claimCheckUser(cands, { turns: supporterTurns.length ? supporterTurns : [userOwnWords].filter(Boolean), points, description: campaign?.description ?? `${inputIssue} ${inputGoal}`.trim(), summary: billTitleClean ?? '' }), 600, { temperature: 0, feature: 'claim-check', signal: AbortSignal.timeout(12_000) });
+            verdicts = parseClaimVerdicts(extractJSON(raw), cands);
+            claimLog.checked = true;
+          } catch (e) {
+            claimLog.outcome = `check failed: ${e instanceof Error ? e.message : 'error'}`;
+          }
+          const bad = verdicts.filter((v) => v.verdict === 'unsupported');
+          claimLog.unsupported = bad.map((b) => ({ cls: b.cls, sentence: b.sentence }));
+          if (bad.length > 0 && attempt < 2) {
+            claimFirst = { body, out, lostFigures: missingSupporterFigures(`${String(out?.opening ?? '')} ${body}`, figureTurns) };
+            claimLog.outcome = 'retry';
+            correction = claimRetryNote(bad);
+            rejects.push(`attempt ${attempt}: claim check named ${bad.length} sentence(s): ${bad.map((b) => b.cls).join(',')}`);
+            body = '';
+            continue;
+          }
+          if (claimLog.outcome === 'none') claimLog.outcome = claimLog.checked ? 'all supported' : claimLog.outcome;
+          console.info('[generate-core] claim-check', JSON.stringify({ evt: 'claim_check', ...claimLog, found: cands.map((c) => ({ hint: c.hint, trigger: c.trigger, sentence: c.sentence })) }));
+        }
       }
       const blocking = auditMessageQuality(body, { source: 'ai' }).filter((i) => i.level === 'block');
       if (blocking.length === 0) break;
