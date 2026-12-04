@@ -137,10 +137,11 @@ describe('stopping: the judge is the only sufficiency rule', () => {
 
 describe('no template question is ever sent', () => {
   const BAD = q('What is your view?', null);
-  it('when every wording fails a hard guard at the first question, the guide asks the person to say more, with no question mark', async () => {
+  it('when every wording fails a hard guard at the first question, the last resort is an open question on the campaign\'s own proposal, after the third call', async () => {
     const r = await run(camp(), m('my food stamps got stolen'), { script: [q('Why did you decide to report it?', 'they reported it'), q('How did you ask for help from the state?', 'they asked the state'), q('Why did they refuse you?', 'they were refused')] });
-    expect(r).toMatchObject({ kind: 'say', fixed: 'need_more', fallback: 'need_more', calls: { wording: 3 } });
-    expect(r.reply).not.toMatch(/\?/);
+    expect(r).toMatchObject({ kind: 'question', fixed: 'need_more', fallback: 'need_more', calls: { wording: 3 } });
+    expect(r.reply).toMatch(/^What would .+ change for you or someone you know\?$/);
+    expect(r.reply).not.toMatch(/this issue|how this touches you/i);
   });
   it('when a later question cannot be worded, the guide hands off, it does not invent one', async () => {
     const r = await run(camp(), m('my son eats there', 'Where?', 'cafeteria'), { script: [q('Why did you ask them to change it?', 'they asked')] });
@@ -291,7 +292,7 @@ describe('special cases', () => {
     expect(tu.reply).toBe('¿Cuánto tiempo estuvo sin trabajo?');
     expect(ok.prompts[0]).toMatch(/usted/);
     const stuck = await run(es, m('mi renta subió'), { script: [q('¿Qué te dijeron?')] });
-    expect(stuck.reply).toMatch(/^Cuénteme/);
+    expect(stuck.reply).toMatch(/^¿Qué cambiaría para usted, o para alguien que conoce, en cuanto a /);
   });
   it('the line for someone on the other side, with no letter, on page and embed (round four, person 6)', async () => {
     const lb = camp({ bill_ref: null, headline: 'Phase out gas leaf blowers', org_name: 'Quiet Reno', direction: 'support' });
@@ -338,8 +339,17 @@ describe('the second round of fixes (sxs grader)', () => {
     expect(CAMPAIGN_JUDGE_SYSTEM).toMatch(/How someone felt \(worried, scared, upset, stressed\) is not what it cost them/);
     expect(CAMPAIGN_JUDGE_SYSTEM).toMatch(/We have owned this house 26 years/);
     const long = 'We have owned this house in Verdi for 26 years and had no claim in 22 of them. Last June the company sent a non-renewal letter, our neighbors got the same one, and we have had three quotes since then.';
+    // The judge said enough on a substantial message: hand off, no question after "enough".
     const r = await run(camp(), m(long), { judge: enough, script: [q('What did the new quotes come to?')] });
-    expect(r.kind).toBe('question');
+    expect(r).toMatchObject({ kind: 'handoff', closeReason: 'judge' });
+  });
+  it('the thin-opening rule: a few words with nothing concrete is still asked about; 25 or more words, or a number, is handed off when the judge says enough', async () => {
+    const thin = await run(camp(), m('my landlord kept my deposit'), { judge: enough, script: [q('How long ago did that happen?')] });
+    expect(thin.kind).toBe('question');
+    const mid = await run(camp(), m('Night shift nurse, fourteen years. Storm last winter, road not plowed till noon. Slept in my car after a twelve hour shift.'), { judge: enough, script: [q('What time did it end?')] });
+    expect(mid).toMatchObject({ kind: 'handoff', closeReason: 'judge' });
+    const num = await run(camp(), m('I pay 900 a month and it went up'), { judge: enough, script: [q('What time did it end?')] });
+    expect(num.kind).toBe('handoff');
   });
   it('B3: a retry that is still two questions joined by a comma gets the third call', async () => {
     const r = await run(camp(), m('my daughter paid 2800 dollars in fees'), { script: [q('What happened with that money, did you already have it somehow?'), q('What happened with that money, did you find it somehow?'), q('How long did it take to pay it?')] });
@@ -431,5 +441,29 @@ describe('the prompt', () => {
     expect(t).toMatch(/one concrete specific an office could repeat/);
     expect(t).not.toMatch(/What would .* change for/);
     expect(t).toMatch(/Never lead/);
+  });
+});
+
+describe('round 7 guards: an age is not a stated duration; the bill\'s own number is not an added one', () => {
+  const base = { openingQuestion: null };
+  it('Spanish "tenía 4 años" does not block a how-long question; a real stated duration still does', () => {
+    const msgs = m('Mi departamento tenía moho en el baño y mi hijo tenía 4 años cuando empezó con la tos');
+    for (const t of ['¿Cuánto tiempo pasó desde que notó el moho hasta que su hijo empezó con la tos?', '¿Cuánto tiempo pasó antes de que el moho se reparara en su departamento?']) {
+      expect(checkCampaignReply(t, { ...base, messages: msgs, lang: 'es', campaignText: 'moho en rentas' }).some((v) => v.guard === 'd'), t).toBe(false);
+    }
+    const real = m('Mi hijo tose desde hace 5 meses por el moho en el baño');
+    expect(checkCampaignReply('¿Cuánto tiempo lleva tosiendo su hijo?', { ...base, messages: real, lang: 'es', campaignText: '' }).some((v) => v.guard === 'd')).toBe(true);
+  });
+  it('English ages: "she was 4", "my 4-year-old"', () => {
+    for (const said of ['My daughter was 4 when the mold started and she coughs at night', 'my 4-year-old coughs at night because of the mold']) {
+      expect(checkCampaignReply('How long did the cough last after the mold started?', { ...base, messages: m(said), lang: 'en', campaignText: '' }).some((v) => v.guard === 'd'), said).toBe(false);
+    }
+    expect(checkCampaignReply('How long did the cough last?', { ...base, messages: m('the cough lasted 4 months after the mold'), lang: 'en', campaignText: '' }).some((v) => v.guard === 'd')).toBe(true);
+  });
+  it('"$10,000" in the bill text is allowed in a question as 10000; a number nowhere is still blocked', () => {
+    const msgs = m('my brother has been on SSI for years and cannot save');
+    const q10 = 'If the limit went up to $10,000, what would be different for your brother?';
+    expect(checkCampaignReply(q10, { ...base, messages: msgs, lang: 'en', campaignText: 'Raise the SSI savings limit from $2,000 to $10,000.' }).some((v) => v.guard === 'f' && v.tier === 'hard')).toBe(false);
+    expect(checkCampaignReply(q10, { ...base, messages: msgs, lang: 'en', campaignText: 'Raise the SSI savings limit.' }).some((v) => v.guard === 'f' && v.tier === 'hard')).toBe(true);
   });
 });

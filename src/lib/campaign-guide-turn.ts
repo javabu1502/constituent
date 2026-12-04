@@ -101,7 +101,7 @@ export interface CampaignTurn {
 
 /** Spanish and English both carry the campaign's own words for the guards: a topic named there is raised. */
 function campaignText(c: CampaignGuideCampaign, topic: string | null | undefined): string {
-  return [c.headline, c.description, c.ask ?? '', c.bill_ref ?? '', topic ?? '', c.story_prompt ?? '', ...parseTalkingPoints(c.message_template)].join(' ');
+  return [c.headline, c.description, c.bill_title ?? '', c.ask ?? '', c.bill_ref ?? '', topic ?? '', c.story_prompt ?? '', ...parseTalkingPoints(c.message_template)].join(' ');
 }
 
 /** The engine context for a campaign and a transcript: language, subject, the facts the lines depend on. */
@@ -148,6 +148,8 @@ const WITHHELD = WITHHELD_MARK;
  * long enough, and naming someone (a name inside a sentence, or a title). Most last answers name no one, so most turns stay free.
  */
 const JUDGE_FOR_ACCUSATION_WORDS = 8;
+/** A first message under this many words, with no number or date in it, is asked about even when the judge says enough. */
+const THIN_OPENING_WORDS = 25;
 const ROLE_WORD = /\b(superintendent|principal|mayor|senator|governor|commissioner|councilm\w+|councilwoman|council member|trustee|sheriff|director|landlord|manager|boss|owner|ceo|president|chief|judge|congress\w*|representative|assemblym\w+|superintendente|alcalde\w*|directora?|senador\w*|concejal|comisionad\w+|jefe|jefa|due[nñ]o|due[nñ]a|propietari\w+|gerente|presidente|gobernador\w*|juez|jueza)\b/i;
 const couldHoldAccusation = (t: string): boolean =>
   wordCount(t) >= JUDGE_FOR_ACCUSATION_WORDS && (ROLE_WORD.test(t) || t.split(/(?<=[.!?])\s+|\n+/).some((x) => /\s\p{Lu}\p{L}{2,}/u.test(x.replace(/\bI\b/g, 'i'))));
@@ -292,7 +294,9 @@ async function runTurn(opts: CampaignTurnOptions, known: string[], preJudged: Ca
   const saidNothing = state.users.some((u) => SAYS_NOTHING_PERSONAL.test(u.text));
   let hint: string | null = null;
   if (judged?.enough) {
-    if (questions > 0 || firstComplete || saidNothing) {
+    // The thin-opening rule (never zero questions on a few-word opening) holds only for a really short opening with nothing concrete in it; a substantial message the judge calls enough is handed off.
+    const thinOpening = state.counters.answerWords < THIN_OPENING_WORDS && specificCount(specificsIn(state.answers.join(' '))) === 0;
+    if (questions > 0 || firstComplete || saidNothing || !thinOpening) {
       if (!askView) return handoff('judge');
     } else {
       judgeNote = 'judge said enough on a thin opening: asked instead';
@@ -414,8 +418,13 @@ async function runTurn(opts: CampaignTurnOptions, known: string[], preJudged: Ca
       fallback = 'handoff';
       return handoff('guard_fallback');
     }
+    // The last resort is still an open question, built on the campaign's own proposal; the simpler third call has already been tried.
     fallback = 'need_more';
-    return done(lines.needMore[lang], 'say', 'need_more', 'fixed', 'guard_fallback, nothing asked yet');
+    const named = ctx.subject;
+    const line = lang === 'es'
+      ? (named ? `¿Qué cambiaría para usted, o para alguien que conoce, en cuanto a ${named}?` : '¿Qué cambiaría para usted, o para alguien que conoce, con esta propuesta?')
+      : (named ? `What would ${named} change for you or someone you know?` : 'What would this proposal change for you or someone you know?');
+    return done(line, 'question', 'need_more', 'fixed', 'guard_fallback, nothing asked yet');
   }
 
   const q = questionOnly(sent.text);
