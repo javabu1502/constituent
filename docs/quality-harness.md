@@ -1,6 +1,6 @@
 # Quality harness
 
-Regression tests for the three chat guides (story, campaign letter, contact), story drafting and letter drafting. The bar is `docs/quality-bar.md` (rules Q1 to Q14, H1 to H8, S1 to S14, L1 to L14). The cases are `src/lib/__tests__/quality/cases.json`. No live model calls, no database, no product code changed.
+Regression tests for the three chat guides (story, campaign letter, contact), story drafting and letter drafting. The bar is `docs/quality-bar.md` (rules Q1 to Q14, H1 to H8, S1 to S14, L1 to L14). The cases are `src/lib/__tests__/quality/cases.json` (68). No live model calls, no database, no product code changed.
 
 ## Run it
 
@@ -56,7 +56,8 @@ Then run the suite. A new case that fails the product goes in `known-failures.js
 
 Decisions of 2026-12-03, each following the owner's stated intent:
 
-- **S6 (draft length).** The owner wants drafts "a little fuller" than the raw answers. The spec is now 1.3 to 2 times the teller's words, minimum 40, maximum 300, and no minimum ratio when the teller gave under 30 words. The checker applies it exactly (the old 0.85 tolerance is gone). compose-02's "short and exact" pass candidate was one word under the new floor and was lengthened. Spec text updated in `docs/quality-bar.md`.
+- **S6 (draft length), changed 2026-12-03 (second decision).** The owner's rule is now that faithful wins over fuller: a draft is as long as the facts allow, 300 words at most, with no minimum and no ratio. The 1.3x floor produced invented sentences (the retry padded a draft to reach it), so it is gone from the spec and from the product (`draftWordTarget`, the "too short" retry and "give the story room" are removed). The only floor left is that a body under 8 words is not a draft. `compose-01` and `compose-06` no longer expect `too_short` on their short fail candidates.
+- **S8 (the ask), changed 2026-12-03.** No ask given means no "I want decision-makers..." sentence. New spec code `invented_ask` and `added_hedge`; new cases `compose-11` to `compose-13`. The ask question may be asked a second time, in other words, when the reply to the first was not an ask, so Q2 does not count that one repeat.
 - **S5 (verbatim share).** The 25% cap applies only to drafts of 80 words or more, and runs kept in their words because of S13 or S1 are not counted. compose-06's pass candidate (60 words) is now outside the rule. compose-10's pasted draft was 52 words, so it was extended to 86 words (answers pasted plus two new sentences); it is still `copied` (30% after exclusions). The old "wholesale paste is flagged at any length" rule is removed.
 - **compose-02's first candidate.** I removed the staccato rule and changed the case: `cadence` is no longer an expected code for it. The owner objects to fragment endings, twist endings and closing lines that reframe, which S7 already lists. Plain short sentences are not on his list, and a staccato rule would flag honest terse drafts. The candidate still fails on `added_feeling` and `notes`.
 

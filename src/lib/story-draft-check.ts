@@ -1,7 +1,8 @@
 /**
- * Post-check a composed story against the storyteller's own words. Every
- * number in the draft must appear in what they typed (digits or number
- * words), the draft must respect the length cap, it must carry no dashes,
+ * Post-check a composed story against the storyteller's own words. A draft
+ * says only what the teller said, at whatever length that is: there is no
+ * length floor, only a 300-word cap. Every number in the draft must appear in
+ * what they typed (digits or number words), it must carry no dashes,
  * it must not add frequency words, it must keep Spanish family words in the
  * gender and number the storyteller used, and it must not introduce proper
  * nouns the storyteller never wrote. Returns human-readable problems for
@@ -11,8 +12,10 @@
  * and proper-noun checks).
  */
 import { addedFrequencyWords } from './message-quality';
+import { numbersIn } from './story-numbers';
+import { topicStems, addedHedges, addedPresentAge, askSentences, changedCountedNouns, isChatTalk, splitSentences, titleProblems, unsupportedSentences, ASK_SENTENCE_RE } from './story-faithful';
 
-export type DraftProblemCode = 'numbers' | 'too_long' | 'too_short' | 'dashes' | 'frequency' | 'gender' | 'names' | 'copied' | 'omitted_numbers' | 'cadence' | 'added_status';
+export type DraftProblemCode = 'numbers' | 'too_long' | 'dashes' | 'frequency' | 'gender' | 'names' | 'copied' | 'omitted_numbers' | 'cadence' | 'added_status' | 'unsupported' | 'invented_ask' | 'added_hedge' | 'changed_count' | 'title_fact' | 'chat_talk';
 
 export interface DraftProblem {
   code: DraftProblemCode;
@@ -32,6 +35,12 @@ export interface DraftCheckOptions {
   title?: string;
   /** Check employment status, household status and durations the teller never stated. On for a first draft, off for a revision. */
   addedStatus?: boolean;
+  /** The campaign's own words (headline, prompt). They do not count as the teller's. */
+  topic?: string[];
+  /** The teller gave an ask. False: the draft has no "I want decision-makers..." sentence. Undefined: not checked (a revision). */
+  gaveAsk?: boolean;
+  /** The teller's messages one by one (the title check reads the words around a number). */
+  tellerMsgs?: string[];
 }
 
 const sixGrams = (text: string): string[] => {
@@ -52,46 +61,7 @@ export function verbatimShare(draft: string, tellerText: string): number {
 
 export const MAX_VERBATIM_SHARE = 0.25;
 
-const NUM = /\$?\d[\d,.]*/g;
-const norm = (n: string) => n.replace(/[,$]/g, '').replace(/\.$/, '');
-
-// Number words from two upward. "one", "a", "un" and "una" are left alone:
-// they read as articles far more often than as counts.
-const UNITS: Record<string, number> = {
-  two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
-  eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20,
-  dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10,
-  once: 11, doce: 12, trece: 13, catorce: 14, quince: 15, dieciséis: 16, dieciseis: 16, diecisiete: 17, dieciocho: 18, diecinueve: 19, veinte: 20,
-};
-const TENS: Record<string, number> = {
-  twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90,
-  veinte: 20, treinta: 30, cuarenta: 40, cincuenta: 50, sesenta: 60, setenta: 70, ochenta: 80, noventa: 90,
-};
-const ONES: Record<string, number> = {
-  one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9,
-  uno: 1, un: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9,
-};
-const TENS_RE = new RegExp(`\\b(${Object.keys(TENS).join('|')})(?:[ -]y[ -]|[ -])(${Object.keys(ONES).join('|')})\\b`, 'giu');
-const UNITS_RE = new RegExp(`\\b(${Object.keys(UNITS).join('|')})\\b`, 'giu');
-
-/** Every number in a text, as normalized digit strings: "$1,375" and
- *  "twenty-five" come out as "1375" and "25". */
-export function numbersIn(text: string): Set<string> {
-  const out = new Set<string>();
-  // "10k" and "$2.5k" are 10000 and 2500, however the draft writes them.
-  text = text.replace(/\$?(\d[\d,]*(?:\.\d+)?)\s?k\b/gi, (_m, d: string) => ` ${Math.round(parseFloat(d.replace(/,/g, '')) * 1000)} `);
-  for (const n of text.match(NUM) ?? []) {
-    const v = norm(n);
-    if (v) out.add(v);
-  }
-  const lower = text.toLowerCase();
-  const compounds = lower.replace(TENS_RE, (_m, tens: string, ones: string) => {
-    out.add(String(TENS[tens] + ONES[ones]));
-    return ' ';
-  });
-  for (const m of compounds.match(UNITS_RE) ?? []) out.add(String(UNITS[m.toLowerCase()]));
-  return out;
-}
+export { numbersIn };
 
 const tokens = (text: string): string[] => (text || '').toLowerCase().match(/[\p{L}]+/gu) ?? [];
 
@@ -167,7 +137,7 @@ export function newProperNouns(draft: string, source: string, allow: string[] = 
   return found;
 }
 
-const PEOPLE_WORDS = ['daughter', 'daughters', 'son', 'sons', 'boy', 'girl', 'husband', 'wife', 'hija', 'hijas', 'hijo', 'hijos', 'niña', 'niño', 'esposo', 'esposa'];
+const PEOPLE_WORDS = ['daughter', 'daughters', 'son', 'sons', 'boy', 'girl', 'husband', 'wife', 'grandmother', 'grandfather', 'grandma', 'grandpa', 'mother', 'father', 'mom', 'dad', 'woman', 'man', 'hija', 'hijas', 'hijo', 'hijos', 'niña', 'niño', 'esposo', 'esposa'];
 
 /** Words about who a person is that the draft uses but the storyteller never
  *  did: the guide or the writer must not decide a child is a daughter. */
@@ -191,6 +161,10 @@ const CADENCE_RES: RegExp[] = [
   /\bhere(?:'s| is) (?:the|what)\b/i,
   /\bhard to (argue|see) (with|the point)\b/i,
   /\bat the end of the day\b/i,
+  // "This was never about insurance. It was about whether anyone is watching."
+  /\b(was|is|were|are) never about\b|\bit (was|is) about whether\b/i,
+  // A list of three in one voice: "I am tired, I am worried, and I am out of options."
+  /\bI (?:am|was|feel|felt) [\p{L}-]+(?: [\p{L}-]+)?, I (?:am|was|feel|felt) [\p{L}-]+(?: [\p{L}-]+)?,? and I (?:am|was|feel|felt)\b/iu,
   // A colon reveal: "<short clause>: <list or restatement>". No colon belongs in a story.
   /[^\s:][^.!?:\n]{0,60}[\p{L}\p{N})"”']:\s+\S/u,
 ];
@@ -239,8 +213,6 @@ export function addedStatusPhrases(draft: string, tellerText: string): string[] 
   return out;
 }
 
-const SENTENCE_SPLIT = /(?<=[.!?])\s+/;
-
 /** The storyteller's own words as a plain title: the first clause of their
  *  messages that reads as a statement of the issue (not "I ..."), 80
  *  characters at most. */
@@ -253,49 +225,93 @@ export function plainTitleFromTeller(tellerMsgs: string[]): string {
   return pick ? pick.charAt(0).toUpperCase() + pick.slice(1) : '';
 }
 
-/** After the corrective retry: remove each body sentence that still carries an
- *  added status phrase or a banned shape (only when it loses no number the
- *  teller gave that the rest of the story lacks), and replace a flagged title
- *  with a plain one built from the teller's own words. */
-export function repairDraft(title: string, body: string, tellerMsgs: string[]): { title: string; body: string; removed: string[]; titleReplaced: boolean } {
+/** Sentences of the draft that must go: an added status phrase, a banned
+ *  shape, a sentence that adds something the teller never said, an ask they
+ *  never gave, or chat with the guide. */
+export function badSentences(body: string, tellerText: string, opts: { topic?: string[]; gaveAsk?: boolean } = {}): { sentence: string; reason: string }[] {
+  const out: { sentence: string; reason: string }[] = [];
+  const topic = topicStems(opts.topic ?? []);
+  const seen = new Set<string>();
+  const add = (sentence: string, reason: string) => {
+    if (!seen.has(sentence)) {
+      seen.add(sentence);
+      out.push({ sentence, reason });
+    }
+  };
+  for (const sent of splitSentences(body)) {
+    const st = addedStatusPhrases(sent, tellerText);
+    if (st.length) add(sent, `states "${st[0]}", which they did not`);
+    if (hasRhetoricalCadence(sent)) add(sent, 'has a rhetorical shape');
+    if (isChatTalk(sent)) add(sent, 'is chat with the guide, not part of the story');
+    if (opts.gaveAsk === false && ASK_SENTENCE_RE.test(sent)) add(sent, 'is an ask they never gave');
+    const age = addedPresentAge(sent, tellerText);
+    if (age.length) add(sent, `states "${age[0]}", which they did not say`);
+  }
+  for (const u of unsupportedSentences(body, tellerText, topic)) add(u.sentence, u.reason);
+  return out;
+}
+
+/** After the corrective retry: remove each body sentence that still adds
+ *  something (only when it loses no number the teller gave that the rest of
+ *  the story lacks), put a changed count back in their noun, and replace a
+ *  flagged title with a plain one built from the teller's own words. */
+export function repairDraft(
+  title: string,
+  body: string,
+  tellerMsgs: string[],
+  opts: { topic?: string[]; gaveAsk?: boolean } = {},
+): { title: string; body: string; removed: string[]; titleReplaced: boolean } {
   const tellerText = tellerMsgs.join('\n');
-  const bad = (t: string) => addedStatusPhrases(t, tellerText).length > 0 || hasRhetoricalCadence(t);
+  const flagged = new Set(badSentences(body, tellerText, opts).map((b) => b.sentence));
   const removed: string[] = [];
   const paragraphs = body.split(/\n{2,}/).map((para) => {
-    const sentences = para.split(SENTENCE_SPLIT);
+    const sentences = splitSentences(para);
     const kept: string[] = [];
     sentences.forEach((sent, i) => {
-      if (!bad(sent)) return void kept.push(sent);
+      if (!flagged.has(sent)) return void kept.push(sent);
       const rest = [...kept, ...sentences.slice(i + 1)].join(' ') + ' ' + body.replace(para, '');
       const restNums = numbersIn(rest);
-      const loses = [...numbersIn(sent)].some((n) => !restNums.has(n));
+      const loses = [...numbersIn(sent)].some((n) => !restNums.has(n) && numbersIn(tellerText).has(n));
       if (loses) kept.push(sent);
       else removed.push(sent);
     });
     return kept.join(' ');
   });
+  let nextBody = paragraphs.filter((p) => p.trim()).join('\n\n');
+  // "eight families" for "eight babies": put their noun back.
+  for (const c of changedCountedNouns(nextBody, tellerText)) {
+    nextBody = nextBody.replace(c.draft, c.draft.replace(/\S+$/, c.theirs));
+  }
+  // A hedge they did not use ("about $1,350"): take the hedge off.
+  for (const h of addedHedges(nextBody, tellerText)) {
+    nextBody = nextBody.replace(h, h.replace(/^(about|around|roughly|approximately|nearly|almost|over|more than|close to)\s+/i, ''));
+  }
   let titleReplaced = false;
   let nextTitle = title;
-  if (title && bad(title)) {
+  const titleBad = (t: string) =>
+    addedStatusPhrases(t, tellerText).length > 0 ||
+    hasRhetoricalCadence(t) ||
+    addedPeopleWords(t, tellerText).length > 0 ||
+    titleProblems(t, tellerMsgs, topicStems(opts.topic ?? [])).length > 0;
+  if (title && titleBad(title)) {
     const plain = plainTitleFromTeller(tellerMsgs);
     if (plain) {
       nextTitle = plain;
       titleReplaced = true;
     }
   }
-  return { title: nextTitle, body: paragraphs.filter((p) => p.trim()).join('\n\n'), removed, titleReplaced };
+  return { title: nextTitle, body: nextBody, removed, titleReplaced };
 }
 
 export function draftProblemDetails(
   body: string,
   tellerText: string,
   maxWords: number | null,
-  minWords: number | null = null,
   opts: DraftCheckOptions = {},
 ): DraftProblem[] {
   const problems: DraftProblem[] = [];
   const known = numbersIn(tellerText);
-  const unknown = [...numbersIn(body)].filter((n) => n && !known.has(n));
+  const unknown = [...numbersIn(opts.title ? `${body}\n${opts.title}` : body)].filter((n) => n && !known.has(n));
   if (unknown.length) {
     const detail = unknown.slice(0, 5).join(', ');
     problems.push({ code: 'numbers', detail, message: `numbers the storyteller never wrote: ${detail}` });
@@ -314,17 +330,47 @@ export function draftProblemDetails(
   if (opts.addedStatus !== false) {
     const inBody = addedStatusPhrases(body, tellerText);
     const inTitle = opts.title ? addedStatusPhrases(opts.title, tellerText) : [];
-    if (inBody.length || inTitle.length) {
-      const named = [...inTitle.map((p) => `"${p}" (in the title)`), ...inBody.map((p) => `"${p}"`)];
-      problems.push({ code: 'added_status', detail: [...inTitle, ...inBody].join(', '), message: `facts the storyteller never stated: ${named.join(', ')}. Remove them from the title and the story. Say nothing about whether they work full or part time, how many jobs, who lives with them, or how long or how often something happens unless they said it, and keep a hypothetical a hypothetical ("just have my husband work" becomes "we would live on my husband's pay", never "my husband works")` });
+    const age = addedPresentAge(body, tellerText);
+    if (inBody.length || inTitle.length || age.length) {
+      const named = [...inTitle.map((p) => `"${p}" (in the title)`), ...inBody.map((p) => `"${p}"`), ...age.map((p) => `"${p}" (they gave their age only as something that happened at that age)`)];
+      problems.push({ code: 'added_status', detail: [...inTitle, ...inBody, ...age].join(', '), message: `facts the storyteller never stated: ${named.join(', ')}. Remove them from the title and the story. Say nothing about whether they work full or part time, how many jobs, who lives with them, their age, or how long or how often something happens unless they said it, and keep a hypothetical a hypothetical ("just have my husband work" becomes "we would live on my husband's pay", never "my husband works")` });
+    }
+    // Sentences that add something (feelings, evaluations, motives, claims), named so the retry can remove them.
+    const topic = topicStems(opts.topic ?? []);
+    const unsupported = unsupportedSentences(body, tellerText, topic).filter((u) => !(opts.gaveAsk === false && ASK_SENTENCE_RE.test(u.sentence)));
+    if (unsupported.length) {
+      problems.push({
+        code: 'unsupported',
+        detail: unsupported.map((u) => u.sentence).join(' | '),
+        message: `sentences that say something the storyteller did not say, which you must delete (do not reword them, and do not replace them with anything): ${unsupported.map((u) => `"${u.sentence}" (${u.reason})`).join('; ')}. Their facts stay; nothing is added. A draft this short is right`,
+      });
+    }
+    if (opts.gaveAsk === false) {
+      const asks = askSentences(body);
+      if (asks.length) {
+        problems.push({ code: 'invented_ask', detail: asks.join(' | '), message: `the storyteller gave no ask, so the story has no sentence that says what they want decision-makers, lawmakers or anyone to understand or do: delete ${asks.map((a) => `"${a}"`).join(', ')} and end on their last fact` });
+      }
+    }
+    const hedges = addedHedges(body, tellerText);
+    if (hedges.length) {
+      problems.push({ code: 'added_hedge', detail: hedges.join(', '), message: `hedges the storyteller never used: ${hedges.map((h) => `"${h}"`).join(', ')} (write the number exactly as they gave it, with no "about" they did not say)` });
+    }
+    const counts = changedCountedNouns(body, tellerText);
+    if (counts.length) {
+      problems.push({ code: 'changed_count', detail: counts.map((c) => c.draft).join(', '), message: `a counted thing changed: ${counts.map((c) => `"${c.draft}" (they said "${c.theirs}")`).join(', ')}. Keep the noun they used for each count` });
+    }
+    const chat = splitSentences(body).filter(isChatTalk);
+    if (chat.length) {
+      problems.push({ code: 'chat_talk', detail: chat.join(' | '), message: `chat with the guide is not part of the story: delete ${chat.map((c) => `"${c}"`).join(', ')}` });
+    }
+    if (opts.title) {
+      const tp = titleProblems(opts.title, opts.tellerMsgs ?? [tellerText], topic);
+      if (tp.length) problems.push({ code: 'title_fact', detail: tp.join('; '), message: `the title adds or misplaces a fact: ${tp.join('; ')}. Make it a plain statement of what happened in their terms` });
     }
   }
   const words = body.split(/\s+/).filter(Boolean).length;
   if (maxWords && words > Math.round(maxWords * 1.15)) {
-    problems.push({ code: 'too_long', detail: String(words), message: `too long (${words} words, limit ${maxWords})` });
-  }
-  if (minWords && words < Math.round(minWords * 0.85)) {
-    problems.push({ code: 'too_short', detail: String(words), message: `too short (${words} words, write at least ${minWords}): use more of what the storyteller said, and add nothing they did not say` });
+    problems.push({ code: 'too_long', detail: String(words), message: `too long (${words} words, limit ${maxWords}): cut the least important sentences whole; do not shorten any fact` });
   }
   if (/[—–]/.test(body)) problems.push({ code: 'dashes', detail: '', message: 'em or en dashes' });
   const freq = addedFrequencyWords(body, tellerText);
@@ -338,11 +384,11 @@ export function draftProblemDetails(
     problems.push({ code: 'gender', detail, message: `family words that do not match the storyteller: ${detail} (keep every person's gender and number exactly as given)` });
   }
   const share = verbatimShare(body, tellerText);
-  if (words >= 60 && share > MAX_VERBATIM_SHARE) {
+  if (words >= 80 && share > MAX_VERBATIM_SHARE) {
     const pct = String(Math.round(share * 100));
-    problems.push({ code: 'copied', detail: pct, message: `${pct}% of it is the storyteller's own sentences copied; reword every sentence in your own plain words (keep one or two short quoted phrases at most) without adding any fact` });
+    problems.push({ code: 'copied', detail: pct, message: `${pct}% of it is the storyteller's own sentences copied; vary the wording only where doing so adds nothing new` });
   }
-  const people = addedPeopleWords(body, tellerText);
+  const people = addedPeopleWords(opts.title ? `${body}\n${opts.title}` : body, tellerText);
   if (people.length && !family.length) {
     const detail = people.join(', ');
     problems.push({ code: 'gender', detail, message: `people words the storyteller never used: ${detail} (say "my child", "my partner" and so on until they said otherwise; never assume a gender or a relationship)` });
@@ -356,14 +402,8 @@ export function draftProblemDetails(
 }
 
 /** Problems as plain lines for the model's corrective retry. */
-export function draftProblems(
-  body: string,
-  tellerText: string,
-  maxWords: number | null,
-  minWords: number | null = null,
-  opts: DraftCheckOptions = {},
-): string[] {
-  return draftProblemDetails(body, tellerText, maxWords, minWords, opts).map((p) => p.message);
+export function draftProblems(body: string, tellerText: string, maxWords: number | null, opts: DraftCheckOptions = {}): string[] {
+  return draftProblemDetails(body, tellerText, maxWords, opts).map((p) => p.message);
 }
 
 /** Notes for the storyteller when a problem survives the retry. Length and
@@ -392,28 +432,11 @@ export function tellerNotes(problems: DraftProblem[], language: 'en' | 'es'): st
   return lines;
 }
 
-/** Floor for a draft: about 0.6x the storyteller's own words, 400 at most.
- *  It exists to catch a draft that dropped most of what they said, and for
- *  nothing else. It was 1.8x with a fixed 150-word minimum, which asked for
- *  313 to 400 words from someone who wrote 170 to 250, and the drafts met it
- *  by inventing ("they heard I had a good program", praying, facing it
- *  alone). At 1.2x it still asked for more words than the story held, since
- *  a teller's count includes repeats and refusals, and the retry padded the
- *  draft with lines they never said (live tests, 2026-12-02). */
-export function draftWordFloor(tellerWords: number): number {
-  return Math.min(400, Math.round(tellerWords * 0.6));
-}
-
-/** Aim for a draft: about 1.5x to 2x the storyteller's own words, capped near
- *  300. A little fuller than their raw answers, from their facts only. */
-export function draftWordTarget(tellerWords: number): { low: number; high: number } {
-  const high = draftWordBudget(tellerWords);
-  return { low: Math.min(high, Math.max(60, Math.round(tellerWords * 1.5))), high };
-}
-
-/** Length cap for a draft: about 2x the storyteller's own words, 100 to 300.
- *  The story is written, not pasted together, so it may run longer than the
- *  chat answers, but thin material gives a short story and is never padded. */
-export function draftWordBudget(tellerWords: number): number {
-  return Math.min(300, Math.max(100, Math.round(tellerWords * 2)));
+/** The only length rule: 300 words at most. There is no floor and no ratio.
+ *  A draft is as long as the facts allow: a teller who gave 40 words may get a
+ *  45-word draft. Fullness comes from better questions, never from added
+ *  sentences. */
+export const DRAFT_MAX_WORDS = 300;
+export function draftWordBudget(): number {
+  return DRAFT_MAX_WORDS;
 }

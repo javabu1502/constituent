@@ -10,7 +10,10 @@
  * calls (route.ts:151-171). For letters it is the product's own
  * `draftCoreMessage` with the model mocked (see `productLetterCodes`).
  */
-import { draftProblemDetails, hasRhetoricalCadence, draftWordBudget, draftWordTarget } from '@/lib/story-draft-check';
+import { draftProblemDetails, hasRhetoricalCadence, draftWordBudget } from '@/lib/story-draft-check';
+import { notesNeedCleaning, tellerDraftMessages } from '@/lib/story-faithful';
+import { tellerGaveAsk } from '@/lib/story-ask';
+import { declinedQuestions } from '@/lib/copy/storyteller';
 import { isRatherNotSay } from '@/lib/copy/storyteller';
 import { deDash } from '@/lib/claude';
 import { sharesVerbatimRun } from '@/lib/message-quality';
@@ -92,7 +95,9 @@ export const CODE_RULE: Record<string, { story: string; letter: string }> = {
   language: { story: 'S11', letter: 'L12' },
   gender: { story: 'S11', letter: 'S11' },
   wrong_side: { story: 'L11', letter: 'L11' },
-  invented_ask: { story: 'L14', letter: 'L14' },
+  invented_ask: { story: 'S8', letter: 'L14' },
+  added_hedge: { story: 'S2', letter: 'L5' },
+  title_fact: { story: 'S10', letter: 'S10' },
 };
 
 export const ruleOf = (code: string, stage: DraftCase['stage']): string => CODE_RULE[code]?.[stage === 'letter' ? 'letter' : 'story'] ?? 'S1';
@@ -167,6 +172,8 @@ export function specCodes(ctx: DraftContext, cand: Candidate): Set<string> {
     add('copied', K.wordCount(cand.body) >= K.SHARE_MIN_WORDS && K.verbatimShare(cand.body, own, keep) > 0.25);
     add('softened_disclosure', K.softenedDisclosure(full, own).length > 0);
     add('chat_meta', K.chatMeta(full).length > 0);
+    add('added_hedge', K.addedHedge(cand.body, own).length > 0);
+    add('invented_ask', def.stage === 'compose' && !K.askGiven(def.transcript ?? []) && K.hasAskSentence(cand.body));
     add('notes', K.checkNotes(cand.notes ?? [], declinedGuideQuestions(def)).length > 0);
     const lang = campaign?.language ?? 'en';
     add('gender', lang === 'es' && K.genderMismatch(full, own).length > 0);
@@ -214,27 +221,31 @@ export interface ProductVerdict {
   unprobed: Set<string>;
 }
 
-/** What the compose route would see: mirrors route.ts:88-91 and 146-151. */
+/** What the compose route sees: the same detectors the shared composer (src/lib/story-compose.ts) runs on a candidate. */
 export function productComposeCodes(ctx: DraftContext, cand: Candidate): ProductVerdict {
   const { def, campaign } = ctx;
   const isRevision = def.stage === 'revise';
   const msgs = (def.transcript ?? []).map(([r, t]) => ({ role: r === 't' ? 'user' : 'assistant', content: t }));
-  const tellerMsgs = msgs.filter((m) => m.role === 'user' && !isRatherNotSay(m.content)).map((m) => m.content);
-  // route.ts: the interview only. The revision note is NOT part of tellerText.
+  const rawMsgs = msgs.filter((m) => m.role === 'user' && !isRatherNotSay(m.content)).map((m) => m.content);
+  // The teller's words for the draft: no typed decline, no "just write it".
+  const tellerMsgs = tellerDraftMessages(rawMsgs);
+  // route: the interview only. The revision note is NOT part of tellerText.
   const tellerText = tellerMsgs.join('\n');
-  const words = tellerText.split(/\s+/).filter(Boolean).length;
-  const maxWords = draftWordBudget(words);
-  const target = draftWordTarget(words);
+  const maxWords = draftWordBudget();
   const allow = [campaign?.headline].filter((x): x is string => !!x);
-  const problems = draftProblemDetails(cand.body, tellerText, isRevision ? null : maxWords, isRevision ? null : target.low, {
+  const problems = draftProblemDetails(cand.body, tellerText, isRevision ? null : maxWords, {
     allow,
+    topic: allow,
     requireNumbers: !isRevision,
     title: isRevision ? undefined : cand.title,
     addedStatus: !isRevision,
+    gaveAsk: isRevision ? undefined : tellerGaveAsk(msgs),
+    tellerMsgs,
   });
   const map: Record<string, string> = {
-    numbers: 'added_number', omitted_numbers: 'omitted_specific', too_long: 'too_long', too_short: 'too_short', dashes: 'dash', frequency: 'added_status',
+    numbers: 'added_number', omitted_numbers: 'omitted_specific', too_long: 'too_long', dashes: 'dash', frequency: 'added_status',
     gender: 'gender', names: 'added_name', copied: 'copied', cadence: 'cadence', added_status: 'added_status',
+    unsupported: 'added_feeling', invented_ask: 'invented_ask', added_hedge: 'added_hedge', changed_count: 'omitted_specific', title_fact: 'added_status', chat_talk: 'chat_meta',
   };
   const codes = new Set<string>();
   for (const p of problems) {
@@ -243,9 +254,8 @@ export function productComposeCodes(ctx: DraftContext, cand: Candidate): Product
     if (p.code === 'added_status' && /present-tense work for a spouse/.test(p.detail + p.message) === false && /(husband|wife|partner|spouse)\s+(also |still |currently )?(works|is working)/i.test(cand.body)) codes.add('hypothetical_as_fact');
   }
   if (!isRevision && cand.title && hasRhetoricalCadence(cand.title)) codes.add('cadence');
-  // Chat talk: the route's tellerText keeps typed declines and "just write it".
-  // The draft's `chat_meta` is not detected by any product function.
-  // Notes: the route filters rule-talk only (route.ts:170), it never judges a note.
+  // Notes: the route keeps at most two single questions about a missing specific.
+  if (!isRevision && cand.notes?.length && notesNeedCleaning(cand.notes, { tellerText, guideQuestions: msgs.filter((m) => m.role === 'assistant').map((m) => m.content), declined: declinedQuestions(msgs) })) codes.add('notes');
   return { codes, unprobed: new Set() };
 }
 

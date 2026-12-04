@@ -20,8 +20,11 @@ const EDITED: Array<[RegExp, string, string]> = [
   [/when the instruction above allows it/, 'when the instruction above allows it', 'when the instruction under THIS REPLY allows it'],
 ];
 
+/** Story guide lines rewritten on purpose on 2026-12-03 (the literal example questions were deleted, the ask question takes its subject from the campaign, "what has that meant" shapes are banned). They are compared in story-guide-no-examples.test.ts instead. */
+const REWRITTEN = /^(- (When you ask for the fourth piece|Build on the teller's last answer|Banned openers and shapes|Bad:|Bad shapes|Good, after|When they have already said what is hard)|Questions left: \d+ .*Their last answer was short but willing)/;
+
 function lines(t: string): string[] {
-  return t.split('\n').map((l) => l.trim()).filter(Boolean);
+  return t.split('\n').map((l) => l.trim()).filter((l) => l && !REWRITTEN.test(l));
 }
 function applyEdits(oldText: string): string {
   let t = oldText;

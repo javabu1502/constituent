@@ -28,6 +28,7 @@ import {
   type DraftCase, type DraftContext,
 } from './drafts';
 import { classifyAnswer as storyClassify, isRatherNotSay, storyMinWords, tellerWordCount } from '@/lib/copy/storyteller';
+import { tellerDraftMessages } from '@/lib/story-faithful';
 import { looksSpanish, tryParseInterviewResult } from '@/lib/interview-handoff';
 import { parseTalkingPoints, talkingPointCoverage } from '@/lib/talking-points';
 
@@ -206,7 +207,8 @@ export async function runGuideCase(c: GuideCase): Promise<CaseResult> {
     if (out.kind === 'question' && e.kind !== 'question_list') {
       for (const x of [
         ...K.checkOneQuestion(reply, lang),
-        ...K.checkNoRepeat(reply, earlierQs, topic),
+        // The ask may be asked once more, in other words, when the reply to the first was not an ask (owner decision 2026-12-03).
+        ...K.checkNoRepeat(reply, K.questionIntent(reply) === 'ask' && earlierQs.filter((q) => K.questionIntent(q) === 'ask').length === 1 && !K.askGiven(messages.map((m) => [m.role === 'user' ? 't' : 'g', m.content] as [string, string])) ? earlierQs.filter((q) => K.questionIntent(q) !== 'ask') : earlierQs, topic),
         ...K.checkNoStatedFact(reply, messages.filter((m) => m.role === 'user').map((m) => m.content)),
         ...K.checkBannedShapes(reply, { allowWhatHappened: earlierQs.length > 0 }),
         ...K.checkSubjectNaming(reply, { billTitle: camp?.bill_title }),
@@ -355,7 +357,7 @@ export async function runDraftCase(def: DraftCase): Promise<CaseResult> {
   if (a.requires || a.body_es_must_include_specifics) skipped.push('Spanish body_es and original: built inline, src/app/api/generate-core-message/route.ts:593');
   if (def.stage === 'compose' && !a.result) {
     // S12 chat talk: the route keeps typed declines and "just write it" as the teller's words (route.ts:88-91).
-    const tellerText = msgs.filter((m) => m.role === 'user' && !isRatherNotSay(m.content)).map((m) => m.content).join('\n');
+    const tellerText = tellerDraftMessages(msgs.filter((m) => m.role === 'user' && !isRatherNotSay(m.content)).map((m) => m.content)).join('\n');
     const chatForbidden = (a.must_not_contain ?? []).filter((s) => /rather not|just write it|declined/i.test(s));
     if (chatForbidden.some((s) => tellerText.toLowerCase().includes(s.toLowerCase()))) fail('S12', 'chat_talk_counts', 'typed declines and "just write it" reach the model as the teller\'s own words');
   }

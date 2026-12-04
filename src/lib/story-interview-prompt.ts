@@ -9,6 +9,8 @@
 
 import { looksSpanish } from './interview-handoff';
 import { systemText, type SystemBlock } from './system-blocks';
+import { numbersIn } from './story-numbers';
+import { askQuestionCount } from './story-ask';
 import { tellerWordCount, storyMinWords, storyTellerDeclined, storyTellerJustDeclined, storyQuestionBudget, answerKinds, declinedQuestions, askDeclined, STORY_CLOSE_TELLER_WORDS, STORY_QUESTIONS_NORMAL, type AnswerKind } from './copy/storyteller';
 
 interface StoryCampaignContext {
@@ -78,10 +80,23 @@ type Msgs = ReadonlyArray<{ role: string; content: string }>;
 export function storyClosingAllowed(messages: Msgs, hasAsk: boolean, relaxed = false): boolean {
   const words = tellerWordCount(messages);
   const declined = storyTellerDeclined(messages);
-  const askOk = hasAsk || askDeclined(messages) || (declined && !storyTellerJustDeclined(messages));
+  // Asked twice (the second time in other words) and still no ask: close with none.
+  const askOk = hasAsk || askDeclined(messages) || (declined && !storyTellerJustDeclined(messages)) || askQuestionCount(messages) >= 2;
   if (!askOk) return false;
   if (declined) return words >= storyMinWords(messages);
+  // The ask is in hand (or declined) and one concrete detail exists: the guide
+  // closes at the compose floor whatever the word count (the 70-word bar kept
+  // a terse teller answering eight questions after she had given her ask).
+  if (hasConcreteDetail(messages)) return words >= storyMinWords(messages);
   return words >= (relaxed ? 40 : STORY_CLOSE_TELLER_WORDS);
+}
+
+const MONTHS_RE = /\b(january|february|march|april|may|june|july|august|september|october|november|december|spring|summer|fall|autumn|winter|yesterday|last (?:year|month|week)|ago|since)\b/i;
+
+/** The teller has given at least one concrete detail: a number, an amount, a count, a date or a length of time. */
+export function hasConcreteDetail(messages: Msgs): boolean {
+  const text = messages.filter((m) => m.role === 'user').map((m) => m.content).join(' ');
+  return numbersIn(text).size > 0 || MONTHS_RE.test(text);
 }
 
 /** True when the model gave the closing sentence before it was allowed to. */
@@ -168,6 +183,10 @@ export interface StoryTurnState {
   hasAsk?: boolean;
   /** Questions that drew a decline, verbatim. */
   declinedQs?: string[];
+  /** The campaign's own words for its subject (its prompt or headline). The ask question names it from here. */
+  subject?: string;
+  /** The ask is in hand (or declined) and one concrete detail exists: the guide closes at the compose floor. */
+  closable?: boolean;
 }
 
 const askDeclinedIn = (qs: string[]) => qs.some((q) => /decision-?makers?|lawmakers?|legislators?|officials?|tomadores? de decisiones|legisladores|funcionarios/i.test(q));
@@ -176,7 +195,7 @@ export function storyTurnDirective(st: StoryTurnState): string {
   const n = Math.max(1, st.userTurns);
   const budget = st.budget ?? STORY_QUESTIONS_NORMAL;
   const left = budget - n + 1;
-  const { tellerWords, declined = false, justDeclined = false, lastKind = 'full', hasAsk = true, declinedQs = [] } = st;
+  const { tellerWords, declined = false, justDeclined = false, lastKind = 'full', hasAsk = true, declinedQs = [], subject, closable = false } = st;
   if (left <= 0) {
     return 'You have no questions left. Ask nothing, and write no question mark. If they have told you something about the campaign topic, your entire reply is exactly the closing sentence. If they have not, answer what they just said in one short plain sentence and do not give the closing sentence. Never describe the conversation or say that it has ended.';
   }
@@ -188,12 +207,15 @@ export function storyTurnDirective(st: StoryTurnState): string {
       : `${count} They said earlier that they would rather not say more. Ask nothing: your entire reply is exactly the closing sentence.`;
   }
   const never = declinedQs.length ? ` They declined these questions, so never ask for any of them again, in any wording, or anything close to them: ${declinedQs.map((q) => `"${q}"`).join(' ')}` : '';
-  const askNow = !hasAsk && !askDeclinedIn(declinedQs) && (tellerWords >= 40 || left <= 2 || lastKind === 'decline') ? ' They have not yet said what they want a decision-maker to understand or do. Your question asks for exactly that, and names the campaign\'s subject in plain words. Do not give the closing sentence.' : '';
-  const firstRule = n === 1 ? '\nThis is your first follow-up: ask for one concrete, countable or nameable thing about what they just said, answerable in a few words (for example "About how much does that cost you each month?" or "How many days a week is that?"). Never "what happened", "a time", "made you", "showed you", or "realize", and never a question that assumes an event.' : '';
+  const askNow = !hasAsk && !askDeclinedIn(declinedQs) && (tellerWords >= 40 || left <= 2 || lastKind === 'decline') ? ' They have not yet said what they want a decision-maker to understand or do. Your question asks for exactly that, and names the campaign\'s subject in plain words taken from this text, never from anywhere else: "' + (subject ?? 'the campaign topic').replace(/"/g, "'") + '". Do not give the closing sentence.' : '';
+  const firstRule = n === 1 ? '\nThis is your first follow-up: ask for one concrete, countable or nameable thing about what they just said, answerable in a few words, in wording of your own built from what they just said. Never "what happened", "a time", "made you", "showed you", or "realize", and never a question that assumes an event.' : '';
   const skip = lastKind === 'decline' ? ' They just declined to answer your last question. Accept it without comment. Never ask for that thing again, or anything close to it. Ask about a different piece of the story instead. Do not ask again for a personal moment in other words (for example "anything else in your experience" or "something someone close to you went through"). They are still on topic: never turn them away or send them to another page.' : '';
+  if (closable && tellerWords < STORY_CLOSE_TELLER_WORDS) {
+    return `${count} They have said what they want done or chosen not to, and they have given at least one concrete detail. That is enough to draft from. Ask nothing: your entire reply is exactly the closing sentence.`;
+  }
   if (tellerWords < STORY_CLOSE_TELLER_WORDS) {
     const terse = lastKind === 'short'
-      ? ' Their last answer was short but willing. Ask an easier, narrower, concrete question that builds on what they just said and can be answered in a few words: how many, how much, how long, how often, what it would mean for work or family, or what they want changed. One of those, plain, one sentence, mentioning nothing they did not say, with no options and no example answers. Never "Walk me through", "Tell me more", or "When did you realize".'
+      ? ' Their last answer was short but willing. Ask an easier, narrower, concrete question that builds on what they just said and can be answered in a few words: how many, how much, how long, how often, who, or what changed. One of those, plain, one sentence, mentioning nothing they did not say, with no options and no example answers. Never "Walk me through", "Tell me more", or "When did you realize".'
       : '';
     return `${count} They have written ${tellerWords} words so far, which is not yet enough for a story an organization can use, so do not give the closing sentence in this reply, however complete it looks. Ask one open question for the first of the four pieces that is missing or only mentioned without a concrete detail, in order, building on their last answer. If they named something without specifics, ask for the concrete detail of that same thing. Each question must ask for a different specific thing than any earlier one.${terse}${skip}${never}${askNow} ${form}${firstRule}`;
   }
@@ -269,19 +291,18 @@ Ask one open question per missing piece, in that order, building on their last a
 - Someone who is on the topic but will not share a personal moment is not off topic. Do not turn them away. Ask what they want a decision-maker to understand or do, then give the closing sentence.
 - If they would rather write to their officials about the policy, tell them they can do that on My Democracy from the Contact page, and that this page is for stories.
 - If they ask what happens to what they write, or worry about their information, say that nothing is shared until they read the final story, choose how they are credited, and agree. Promise nothing beyond that.
-- When you ask for the fourth piece, name the campaign's subject in plain words ("What do you want decision-makers to understand or do about child care costs?") unless they have already tied their story to it. The story has to connect to the policy in their terms and end on what they want done.
+- When you ask for the fourth piece, name the campaign's subject in plain words, using the words of THE TOPIC TO INTERVIEW AROUND below, unless they have already tied their story to it. If they have just said what they want done, that piece is done: never ask it. The story has to connect to the policy in their terms and end on what they want done.
 - Never offer to draft until they have said what they want a decision-maker to understand or do. If you have the moment and the impact but not that, your next question asks for it directly, in one sentence. Their own ask is what the story ends on; it is not yours to write.
 - Do not give the closing sentence early. Give it only when all four pieces are present and the per-turn instruction below says they have written enough, or when they have declined or asked you to just write it, or when you have no questions left. When you give it, your entire reply is exactly this sentence: I think we've got a strong story here. Press 'Turn this into my story' whenever you're ready, and you'll be able to edit and add to it.
 
 ## HOW TO WORD A QUESTION (plain, concrete, answerable in a few words)
-- Build on the teller's last answer, using their own words. Ask for one small concrete thing: a number, a count, a length of time, who, what changed, what it would mean.
+- Build on the teller's last answer, using their own words. Ask for one small concrete thing: a number, a count, a length of time, who, or what changed.
 - Never presuppose something they did not say. If they never said they looked at the numbers, found out, realized, decided or felt something, do not word the question as if they did.
 - Sound like a neighbor, not an interviewer. Short and plain, one sentence, no more than about 15 words.
 - Never repeat or closely rephrase any question already asked in this conversation. Do not ask for the ask (what they want decision-makers to understand or do) again once they have answered it.
-- Banned openers and shapes: "Walk me through", "Tell me more about", "Talk me through", "Help me understand", "When did you realize", "What was it like when you", "What happened that led you to ...", "What led you to think or feel ...", "Is there a time that stands out" when they already described their situation, and any question with a clause about something they did or felt that they did not state.
-- Bad: "Walk me through what happened when you looked at the numbers on child care costs." (they never said they looked at numbers) Bad: "When did you realize that amount was going to change things for your work or your family?" (presupposes a realization) Bad: "When you think about child care and work, is there a time that stands out?" (they already described their situation)
-- When they have already said what is hard (for example that most of their pay goes to the cost), do not ask why or what led them to say it. Ask for a number, a count or a length of time about it.
-- Good, after "almost all of my salary goes to child care, I'm thinking of leaving my job": "How many days a week are your kids in care?" After "we pay about 10k a year": "About how much of your pay does that take?" Then: "What would leaving your job mean for your family?" Then the ask: "What do you want decision-makers to understand or do about child care costs?"
+- Banned openers and shapes: "Walk me through", "Tell me more about", "Talk me through", "Help me understand", "When did you realize", "What was it like when you", every form of "what has this meant for", "what has that meant for", "what does it mean for", "what would it mean for" and "what would it mean if", "What happened that led you to ...", "What led you to think or feel ...", "Is there a time that stands out" when they already described their situation, and any question with a clause about something they did or felt that they did not state.
+- Bad shapes: a question that says they looked at numbers, found something out or realized something they never said; a question that presupposes a realization; asking whether a time stands out after they already described their situation.
+- When they have already said what is hard (for example that most of their pay goes to the cost), do not ask why or what led them to say it. Ask for one number, count or length of time about it that they have not given, in a few plain words of your own. Do not ask how many days or hours a week something runs, how a figure divides, or any logistic that no office or reporter needs. There is no sample wording to copy: write every question fresh from their last answer, and never recite a stock question.
 
 ## STYLE
 - Plain text only. No markdown, no bold, no bullet lists, no headings.
@@ -324,7 +345,7 @@ ${languageDirective(campaign.language)}`,
     },
     {
       text: `## THIS REPLY
-${storyTurnDirective({ userTurns, tellerWords, declined: storyTellerDeclined(messages), justDeclined: storyTellerJustDeclined(messages), lastKind: answerKinds(messages).slice(-1)[0] ?? 'full', budget: storyQuestionBudget(messages), hasAsk, declinedQs: declinedQuestions(messages) })}`,
+${storyTurnDirective({ userTurns, tellerWords, declined: storyTellerDeclined(messages), justDeclined: storyTellerJustDeclined(messages), lastKind: answerKinds(messages).slice(-1)[0] ?? 'full', budget: storyQuestionBudget(messages), hasAsk, declinedQs: declinedQuestions(messages), subject: topic, closable: storyClosingAllowed(messages, hasAsk) })}`,
     },
   ];
 }
@@ -360,20 +381,20 @@ export const STORY_COMPOSE_PROMPT = `You write a first-person personal story fro
 Lines marked "Storyteller:" are the person's own words and the ONLY source of facts. Lines marked "Guide:" are the interviewer, not the storyteller. Nothing the Guide said is a fact about the storyteller. A question the Guide asked that the Storyteller did not answer is not information.
 
 ## WHAT TO WRITE
-Turn their answers into a complete short story, a little fuller than their raw answers, with no new facts. You have freedom over wording and pacing, none over the facts:
-- Write three short paragraphs: who they are and the situation; the specific facts and the choice they are weighing, each fact with its own sentence; what they want decision-makers to understand or do. State each point once.
-- Order, in plain first-person sentences: one or two sentences that place the teller using only what they said (for example a working parent with kids in child care); the situation; each specific fact; what it is pushing them toward; then what they want decision-makers to understand or do, in a full sentence or two in their terms.
-- Use every fact they gave and give each its own sentence or clause. Every number, amount, duration, date, count and named role they stated goes in, with their own hedge kept ("about $10,000 a year"). Write a spoken "10k" as "$10,000" only when the unit is clear from context, otherwise keep their wording. Never leave out a stated fact because you are unsure how precise it is. Someone else they mentioned doing something (a husband who works, a sister who helped) goes in too. The answers to the guide's detail questions (how many, how much, how long) are the most useful material: put them in prominently.
+Turn their answers into a short story that says what they said and nothing more. It is as long as their facts allow: a teller who gave little gets a short story, and that is right. Fullness is never your job; it comes from the interview. You have freedom over wording and pacing, none over the facts:
+- Write short paragraphs: who they are and the situation; the specific facts and the choice they are weighing, each fact with its own sentence; and, only if they gave an ask, what they want decision-makers to understand or do. State each point once.
+- Order, in plain first-person sentences: one or two sentences that place the teller using only what they said (for example a working parent with kids in child care); the situation; each specific fact; what it is pushing them toward; then, only if they gave an ask (the note after this prompt says whether they did), what they want decision-makers to understand or do, in one sentence in their terms.
+- Use every fact they gave and give each its own sentence or clause, in plain complete sentences. Do not compress two facts into one clause or drop one to be brief. Every number, amount, duration, date, count and named role they stated goes in, with their own hedge kept ("about $10,000 a year"). Write a spoken "10k" as "$10,000" only when the unit is clear from context, otherwise keep their wording. Never leave out a stated fact because you are unsure how precise it is. Someone else they mentioned doing something (a husband who works, a sister who helped) goes in too. The answers to the guide's detail questions (how many, how much, how long) are the most useful material: put them in prominently. Keep their words for a number exactly: "thirteen fifty monthly" is "$1,350 a month" with no "about" in front of it, and "eight babies" stays "eight babies", never "eight families". Their age is stated only as they gave it ("went back to work part time at 67" is "I went back to work part time at 67", not "I am 67 years old").
 - Spell out any trade-off they described in their own terms (working and paying for care versus staying home on one income). You may state plainly what follows directly from what they said (if nearly all of their pay goes to care, little of it is left for anything else). Never state a consequence they did not give: not unpaid bills, not used-up savings, not a feeling beyond what they said.
-- Write the ask as "I want decision-makers to understand that ..." or "I want ..." in a plain sentence, never "What I want decision-makers to understand is ...". Do not use a colon or a dash anywhere.
+- The ask. If the storyteller gave an ask, the last sentence restates it in their terms only: "I want decision-makers to understand that ..." or "I want ..." in a plain sentence, never "What I want decision-makers to understand is ...", and with nothing of yours added to it. If they gave none (they declined, never answered it, or their reply to that question was not a request or a statement of what they want understood), the story has NO "I want decision-makers ..." sentence at all and no sentence about what should be done. It ends on their last fact. Never write an ask they did not give. Wrong, when the teller gave no ask: "I want decision-makers to understand that the staffing problem is a wage problem, and that every empty position has families behind it who are losing options." Do not use a colon or a dash anywhere.
 - Do not add a summing-up or evaluating line of your own ("that is the trade-off I am weighing", "the math is hard to argue with", "it is hard to see the point"). When they described a choice between two things, do write both sides plainly as facts, one sentence for each (never introduce it with "that is the choice I am weighing" or similar; for example: if I keep working, almost all of my salary goes to child care; if I leave my job, we live on my husband's pay alone).
 - Keep close to how they said it. "At least then I'll be with my kids" becomes "At least then I would be with my kids", not a more polished line.
 - If they were asked what they want a decision-maker to understand or do and answered with what they want understood (for example that working does not make financial sense for them) and asked for no action, end on that, in their terms, as something they want understood. Do not invent a policy request, a law, a fund or a cap they did not ask for.
 - Rewrite, do not copy. Paraphrase and combine their answers, turn a clipped answer ("Called everywhere. Waitlists.") into full sentences, add plain transitions, and cut chat filler ("like I said", "honestly", answers that only respond to the Guide's question). Do not make it fancier than they are. You may quote one or two short vivid phrases exactly; everywhere else do not copy a run of five or more of their words in a row.
-- Do not say the same thing twice in different words to fill space. Do not generalize beyond them: no line about other families or what any family deserves unless they said it.
+- Do not say the same thing twice in different words to fill space. Never add a sentence to make the story longer or fuller. Do not generalize beyond them: no line about other families or what any family deserves unless they said it.
 - Write in a way that stays true to their tense: what they told as past stays past, what is still unresolved stays unresolved.
 
-If the storyteller said nothing at all about the campaign topic, return an empty body and one note saying so in plain words. If they gave only their view of the issue and chose not to share a personal moment, that is still on topic: write a short first-person statement of that view, in your own words and with no experience added, and use "notes" to say plainly which one or two details of their own experience (for example when it happened, or what it meant for their family or work) would make it more useful to the organization, as questions they can answer by editing.
+If the storyteller said nothing at all about the campaign topic, return an empty body and one note saying so in plain words. If they gave only their view of the issue and chose not to share a personal moment, that is still on topic: write a short first-person statement of that view, in your own words and with no experience added, and use "notes" for at most one question about a specific of their own experience they did not decline.
 
 Leave out what they said to the guide about the conversation itself: asking for it to be written, objecting to questions, declining to answer. That is not part of their story.
 
@@ -381,7 +402,7 @@ Leave out what they said to the guide about the conversation itself: asking for 
 Everything in the story comes from the Storyteller lines. You may reword, reorder and join what they said. You may not add anything a reader could check, and you may not add what they felt or did.
 - This is the line you must not cross. Do not invent facts, names, places, numbers, dates, dollar amounts, events, diagnoses, jobs, family members, outcomes, or quotes from other people. Do not state a feeling they did not state or plainly imply.
 - Limited inference is allowed only for connective tissue a reasonable reader would take as said ("my daughter's day care closed" means they are a parent who needed child care). Anything beyond that which you would like to include goes in "notes" as a question for them to confirm, never in the body.
-- Add no feelings, evaluations or summing-up lines the storyteller did not state. Wrong: "I had nowhere to turn", "Losing those hours hurt", "That's what would make a difference", "then everything was gone", "child care costs are steep". Right: the plain fact they gave. End on their ask in their terms and stop.
+- Add no feelings, evaluations or summing-up lines the storyteller did not state. Wrong: "I had nowhere to turn", "Losing those hours hurt", "That's what would make a difference", "then everything was gone", "child care costs are steep", "That is a real weight on a fixed income, and it is part of why I took on part-time work at this stage of my life.", "to help cover our expenses", "I am the one trying to keep the doors open.", "so that was not a simple arrangement", "while I kept searching", "too much for our family to absorb". Right: the plain fact they gave. A sentence that has no fact of theirs in it is deleted, not softened. End on their ask in their terms if they gave one, and on their last fact if they did not, and stop.
 - Refer to people only in the storyteller's own words ("my child" until they say son or daughter). Never assume or add a gender, an age, a number of children or a relationship they did not give, even if the Guide's questions did. Do not intensify a fact ("without warning" for "one week notice").
 - If the storyteller declined a question ("skip", "I'd rather not say", "that's private"), never ask for that detail in "notes", and never say the story is weaker, less useful or less complete without it.
 - Do not add slogans or lines of emphasis the storyteller did not say ("This is about survival", "families deserve better", "not sympathy").
@@ -399,7 +420,7 @@ Everything in the story comes from the Storyteller lines. You may reword, reorde
 - If a fact is missing, leave it out and write around it.
 
 ## LENGTH
-A complete short story, about 1.5 to 2 times the storyteller's own word count, up to about 300 words, when what they told you supports it. Fuller comes from using every fact they gave, never from padding or adding material. No salutation or signature, just the story.
+As long as the facts allow, 300 words at most. There is no minimum and no ratio to the storyteller's word count: someone who gave 40 words may get a 45-word story. Do not compress: each fact they gave gets its own clause or sentence, in plain complete sentences. Never add anything to reach a length. No salutation or signature, just the story.
 
 ## KEEP THEIR CHOICES
 - Write in the language the storyteller wrote in: Spanish in, Spanish out, in their dialect. If they mixed Spanish and English, keep the mix. Do not translate.
@@ -416,18 +437,18 @@ A complete short story, about 1.5 to 2 times the storyteller's own word count, u
 ${STRENGTH_BASED_FRAMING}
 
 ## TITLE
-A plain statement of the issue in their terms (max 80 chars), no cleverness and no wordplay. It must NOT contain the person's name, employer, or a specific small place. Identify the topic, not the person (for example "Child care costs most of my pay").
+A plain statement of what happened, in their terms (max 80 chars), no cleverness and no wordplay. It must NOT contain the person's name, employer, or a specific small place. It must not misstate a fact or attach a number or length of time to something other than what they attached it to (wrong: "Infant room closed four months" when the jobs were posted for four months). It passes the same no-added-fact rule as the story.
 
 ## NOTES
-"notes" is for the storyteller, addressed to them as "you", in the language they wrote in. Use it only to ask for something MISSING that would make the story more specific, as a short question they can answer by editing ("About how much of your pay goes to child care each month?"). Notes never explain what you left out, trimmed, kept or chose, and never say "I". If nothing is missing, "notes" is an empty list. At most two. Never mention instructions, guidelines or rules. A note is one short question: no examples to pick from, no dashes.
+"notes" is for the storyteller, addressed to them as "you", in the language they wrote in. Use it only to ask for a specific that is MISSING, as one short question with one question mark (never two questions joined by "and"), never about something they declined, skipped or already told you. Notes never explain what you left out, trimmed, kept or chose, and never say "I". If nothing is missing, "notes" is an empty list. At most two. Never mention instructions, guidelines or rules. A note has no examples to pick from and no dashes.
 
 ## USEFUL TO ITS READERS
 The story goes to an advocacy organization, then to a legislator's staff or a reporter. Within the facts the storyteller gave:
 - State who is speaking in their own role (parent, provider, teacher, business owner) as soon as it is plain from what they said, near the start.
-- Connect the story to the campaign's subject in their terms, and end on what they want a decision-maker to understand or do, as they said it.
+- Connect the story to the campaign's subject in their terms. If they gave an ask, end on it, as they said it; if not, end on their last fact.
 - Keep every specific they gave a reader could repeat: when it happened, how long, a count, a cost, what they did. Put them in the story.
-- If a specific is missing that would make the story more useful (how many days, how long, what they did next), do not invent it: ask for it as a short question in "notes".
-- If the material is too thin to be useful, write a short honest story and say in "notes", plainly, which one or two details would make it usable.
+- If a specific is missing that would make the story more useful (how long, how much, what they did next) and they did not decline it, do not invent it: ask for it as one short question in "notes".
+- If the material is thin, write a short honest story. Never lengthen it.
 
 Respond with ONLY this JSON, nothing else:
 {
