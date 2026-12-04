@@ -13,9 +13,9 @@
  */
 import { addedFrequencyWords } from './message-quality';
 import { numbersIn } from './story-numbers';
-import { contentStems, topicStems, addedHedges, addedPresentAge, askSentences, changedCountedNouns, isChatTalk, splitSentences, titleProblems, unsupportedSentences, ASK_SENTENCE_RE } from './story-faithful';
+import { topicStems, addedHedges, addedPresentAge, askSentences, changedCountedNouns, isChatTalk, splitSentences, titleProblems, unsupportedSentences, ASK_SENTENCE_RE } from './story-faithful';
 
-export type DraftProblemCode = 'numbers' | 'too_long' | 'dashes' | 'frequency' | 'gender' | 'names' | 'copied' | 'omitted_numbers' | 'cadence' | 'added_status' | 'unsupported' | 'invented_ask' | 'added_hedge' | 'changed_count' | 'title_fact' | 'chat_talk' | 'guide_premise';
+export type DraftProblemCode = 'numbers' | 'too_long' | 'dashes' | 'frequency' | 'gender' | 'names' | 'copied' | 'omitted_numbers' | 'cadence' | 'added_status' | 'unsupported' | 'invented_ask' | 'added_hedge' | 'changed_count' | 'title_fact' | 'chat_talk';
 
 export interface DraftProblem {
   code: DraftProblemCode;
@@ -37,8 +37,6 @@ export interface DraftCheckOptions {
   addedStatus?: boolean;
   /** The campaign's own words (headline, prompt). They do not count as the teller's. */
   topic?: string[];
-  /** Stems that only the guide's questions contain (see guideOnlyStems): a sentence built on one is not the teller's. */
-  guideOnly?: ReadonlySet<string>;
   /** The teller gave an ask. False: the draft has no "I want decision-makers..." sentence. Undefined: not checked (a revision). */
   gaveAsk?: boolean;
   /** The teller's messages one by one (the title check reads the words around a number). */
@@ -230,7 +228,7 @@ export function plainTitleFromTeller(tellerMsgs: string[]): string {
 /** Sentences of the draft that must go: an added status phrase, a banned
  *  shape, a sentence that adds something the teller never said, an ask they
  *  never gave, or chat with the guide. */
-export function badSentences(body: string, tellerText: string, opts: { topic?: string[]; gaveAsk?: boolean; guideOnly?: ReadonlySet<string> } = {}): { sentence: string; reason: string }[] {
+export function badSentences(body: string, tellerText: string, opts: { topic?: string[]; gaveAsk?: boolean } = {}): { sentence: string; reason: string }[] {
   const out: { sentence: string; reason: string }[] = [];
   const topic = topicStems(opts.topic ?? []);
   const seen = new Set<string>();
@@ -245,7 +243,6 @@ export function badSentences(body: string, tellerText: string, opts: { topic?: s
     if (st.length) add(sent, `states "${st[0]}", which they did not`);
     if (hasRhetoricalCadence(sent)) add(sent, 'has a rhetorical shape');
     if (isChatTalk(sent)) add(sent, 'is chat with the guide, not part of the story');
-    if (opts.guideOnly?.size && contentStems(sent).some((st) => opts.guideOnly!.has(st))) add(sent, 'rests on something only the guide said');
     if (opts.gaveAsk === false && ASK_SENTENCE_RE.test(sent)) add(sent, 'is an ask they never gave');
     const age = addedPresentAge(sent, tellerText);
     if (age.length) add(sent, `states "${age[0]}", which they did not say`);
@@ -262,7 +259,7 @@ export function repairDraft(
   title: string,
   body: string,
   tellerMsgs: string[],
-  opts: { topic?: string[]; gaveAsk?: boolean; guideOnly?: ReadonlySet<string> } = {},
+  opts: { topic?: string[]; gaveAsk?: boolean } = {},
 ): { title: string; body: string; removed: string[]; titleReplaced: boolean } {
   const tellerText = tellerMsgs.join('\n');
   const flagged = new Set(badSentences(body, tellerText, opts).map((b) => b.sentence));
@@ -347,12 +344,6 @@ export function draftProblemDetails(
         detail: unsupported.map((u) => u.sentence).join(' | '),
         message: `sentences that say something the storyteller did not say, which you must delete (do not reword them, and do not replace them with anything): ${unsupported.map((u) => `"${u.sentence}" (${u.reason})`).join('; ')}. Their facts stay; nothing is added. A draft this short is right`,
       });
-    }
-    if (opts.guideOnly?.size) {
-      const premise = splitSentences(body).filter((sent) => contentStems(sent).some((st) => opts.guideOnly!.has(st)));
-      if (premise.length) {
-        problems.push({ code: 'guide_premise', detail: premise.join(' | '), message: `sentences that rest on something only the guide's question said, never the storyteller: ${premise.map((x) => `"${x}"`).join('; ')}. Delete them: a fact that appears only in a question is not theirs` });
-      }
     }
     if (opts.gaveAsk === false) {
       const asks = askSentences(body);

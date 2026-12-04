@@ -261,7 +261,7 @@ export async function storyGuideTurn(input: StoryTurnInput): Promise<StoryTurn> 
   //   STYLE failures are retried once; if the retry also fails only style rules, the better of the two wordings is sent.
   const lastSlot = !info.pending && slots === 1;
   const lastHard = hardshipIn(last);
-  const blocks = buildGuideBlocks(campaign, {
+  const blocks0 = buildGuideBlocks(campaign, {
     asked,
     declined: declinedQuestions(messages),
     facts: statedFacts(messages),
@@ -273,6 +273,8 @@ export async function storyGuideTurn(input: StoryTurnInput): Promise<StoryTurn> 
     kinds: unaskedKinds(messages, ceiling === 8 || lastKind === 'short'),
     lang,
   });
+  // Their message asked what happens to what they write. The system has answered that; the model writes only the next interview question.
+  const blocks = asksData ? [...blocks0, { text: 'Their latest message asked what happens to what they write. That has already been answered by the system in a fixed sentence. Write only the next interview question, about what they told you. Do not mention sharing, privacy or credit.' }] : blocks0;
   const msgs = messages.map((m) => ({ role: m.role as 'user' | 'assistant', content: m.content }));
   interface Cand { text: string; v: Violation[] }
   const ctxBase = { messages, lang, topicText: [campaign.headline, campaign.description, campaign.story_prompt ?? '', topic ?? ''].join(' ') };

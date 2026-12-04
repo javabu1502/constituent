@@ -32,7 +32,7 @@ export function stem(word: string): string {
   return w;
 }
 
-const wordsOf = (t: string): string[] => (t || '').toLowerCase().match(/[\p{L}][\p{L}'’-]*/gu) ?? [];
+const wordsOf = (t: string): string[] => (t || '').toLowerCase().replace(/\bcan['’]?t\b/g, 'cannot').match(/[\p{L}][\p{L}'’-]*/gu) ?? [];
 
 /** The content stems of a text: no function words, no topic words. */
 export function contentStems(text: string, topic: ReadonlySet<string> = new Set()): string[] {
@@ -200,6 +200,21 @@ export function addedPresentAge(draft: string, tellerText: string): string[] {
  *  bind it to ("Infant room closed four months" when the jobs were posted
  *  four months), and an evaluation word they never used. */
 
+/** A stem the set has, or one a typo away from one it has ("hosptial" and "hospital"). */
+function hasNear(set: ReadonlySet<string>, st: string): boolean {
+  if (set.has(st)) return true;
+  if (st.length < 5) return false;
+  const near = (a: string, b: string): boolean => {
+    if (Math.abs(a.length - b.length) > 1) return false;
+    let i = 0;
+    while (i < a.length && i < b.length && a[i] === b[i]) i++;
+    if (i === a.length || i === b.length) return true;
+    return a.slice(i + 1) === b.slice(i + 1) || a.slice(i + 1) === b.slice(i) || a.slice(i) === b.slice(i + 1) || (a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2));
+  };
+  for (const w of set) if (near(st, w)) return true;
+  return false;
+}
+
 export function titleProblems(title: string, tellerMsgs: string[], topic: ReadonlySet<string> = new Set()): string[] {
   const out: string[] = [];
   const tellerText = tellerMsgs.join('\n');
@@ -212,7 +227,7 @@ export function titleProblems(title: string, tellerMsgs: string[], topic: Readon
   tws.forEach((w, i) => {
     const bare = w.replace(/[^\p{L}'’-]/gu, '');
     const st = contentStems(bare, topic)[0];
-    if (!st || theirStems.has(st)) return;
+    if (!st || hasNear(theirStems, st)) return;
     const afterLink = tws.slice(Math.max(0, i - 4), i).some((x) => /^(after|before|since|because|once|until|when|despite|tras|porque|desde|despu[eé]s)$/i.test(x.replace(/[^\p{L}]/gu, '')));
     const eventVerb = /^[a-z]{4,}ed$/i.test(bare);
     if (afterLink || eventVerb) out.push(`the title says "${bare}", which they did not say`);
@@ -333,25 +348,4 @@ export function cleanNotes(notes: string[], ctx: NoteContext): string[] {
 /** True when a note would be dropped by `cleanNotes` (for the harness). */
 export function notesNeedCleaning(notes: string[], ctx: NoteContext): boolean {
   return cleanNotes(notes, ctx).length < notes.filter((n) => n.trim()).length;
-}
-
-
-const AFFIRM = /^\W*(yes|yeah|yep|yup|sure|correct|right|exactly|that'?s right|i do|i did|i have|i am|s[ií]|claro)\b/i;
-
-/**
- * Stems that appear only in the guide's questions, not in anything the teller wrote, and that the teller did not
- * affirm in their reply ("yes", "yeah I skip them"). A fact that lives only in a question is not theirs: a bare
- * "last week" does not adopt the premise of "When did you last have to skip a dose?".
- */
-export function guideOnlyStems(messages: ReadonlyArray<{ role: string; content: string }>, topic: ReadonlySet<string> = new Set()): Set<string> {
-  const tellerStems = new Set(contentStems(messages.filter((m) => m.role === 'user').map((m) => m.content).join(' ')));
-  const out = new Set<string>();
-  messages.forEach((m, i) => {
-    if (i === 0 || m.role !== 'assistant' || !/[?？]/.test(m.content)) return;
-    if (/decision-?makers?|legislators?|lawmakers?|tomadores de decisiones|legislador/i.test(m.content)) return;
-    const reply = messages.slice(i + 1).find((x) => x.role === 'user')?.content ?? '';
-    if (AFFIRM.test(reply)) return;
-    for (const st of contentStems(m.content, topic)) if (st.length >= 4 && !tellerStems.has(st)) out.add(st);
-  });
-  return out;
 }

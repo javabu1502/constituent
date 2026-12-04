@@ -2,8 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { storyGuideTurn, topicFromHeadline, askFirst, askSecond, askInfo, questionCeiling, CLOSING_EN, CLOSING_ES, NEED_MORE_EN, type Complete, type StoryTurn } from '../story-guide-turn';
 import { contentSufficient } from '../story-guide-guards';
 import { tellerGaveAsk, tellerAskText } from '../story-ask';
-import { titleProblems, guideOnlyStems } from '../story-faithful';
-import { draftProblemDetails } from '../story-draft-check';
+import { titleProblems } from '../story-faithful';
+import { composeStory } from '../story-compose';
 import { addQuestionMark, dropSecondAlternative, stripOpener, unaskedKinds, isYesNo, checkReply, shapeReply, statedFactAsked, sameQuestion, validAck } from '../story-guide-guards';
 import { storyCanDraft, tellerWordCount } from '../copy/storyteller';
 
@@ -561,17 +561,27 @@ describe('fifth check: terse tellers keep their question, assumptions do not pla
     expect(bad.reply).not.toMatch(/skip/);
   });
 
-  it('2b: the draft uses only what the teller wrote: "last week" does not adopt "skip a dose"', () => {
-    const msgs = [GREETING, t('cant afford my insulin so i take half doses'), g('When did you last have to skip a dose?'), t('last week')];
-    const guideOnly = guideOnlyStems(msgs);
-    expect(guideOnly.has('skip')).toBe(true);
-    const tellerText = 'cant afford my insulin so i take half doses\nlast week';
-    const bad = draftProblemDetails('I cannot afford my insulin and I take half doses. I have been skipping doses.', tellerText, null, { guideOnly, tellerMsgs: tellerText.split('\n') });
-    expect(bad.map((p) => p.code)).toContain('guide_premise');
-    const ok = draftProblemDetails('I cannot afford my insulin and I take half doses.', tellerText, null, { guideOnly, tellerMsgs: tellerText.split('\n') });
-    expect(ok.map((p) => p.code)).not.toContain('guide_premise');
-    // an explicit "yeah I skip them" adopts it
-    expect(guideOnlyStems([GREETING, t('cant afford my insulin'), g('Do you skip a dose sometimes?'), t('yeah i skip them')]).has('skip')).toBe(false);
+  it('2b: a true draft sentence is never deleted for a word that also sits in a guide question (the insulin conversation)', async () => {
+    const msgs = [
+      GREETING, t('cant afford my insulin'), g('How much does your insulin cost per month?'), t('need two vials monthly'),
+      g('What have you done so far about affording the insulin you need?'), t('taking half doses now'), g('How long have you been taking half doses?'), t('since june when i got sick'),
+      g('What happened when you got sick in June?'), t('ended up in hosptial two days'), g('Who helped you after you left the hospital?'), t('nobody really helped me much'),
+      g('What is your situation with the insulin doses now?'), t('still taking half doses now'), g('Who at your doctor\'s office?'), t('dont go to doctor anymore'),
+      g(askFirst('insulin costs', 'en')), t('cap insulin price for uninsured'),
+    ];
+    const draft = { title: 'Taking Half Doses Since June', body: 'I cannot afford my insulin. I need two vials a month, and I have been taking half doses since June, when I got sick and ended up in the hospital for two days. Nobody really helped me much. I still take half doses now, and I no longer go to the doctor.\n\nI want decision-makers to cap the insulin price for the uninsured.' };
+    const r = await composeStory({ messages: msgs, language: 'en', allow: [], topic: ['insulin costs'], complete: async () => JSON.stringify({ ...draft, notes: [] }) });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    for (const must of ['two vials a month', 'since June', 'for two days', 'Nobody really helped me much', 'no longer go to the doctor', 'cap the insulin price']) expect(r.body, must).toContain(must);
+    expect(r.title).toBe('Taking Half Doses Since June');
+  });
+
+  it('2: contractions and typos match: cant is cannot, hosptial is hospital', () => {
+    const said = ['cant afford my insulin', 'ended up in hosptial two days', 'since june when i got sick'];
+    expect(titleProblems('Taking Half Doses Because I Cannot Afford My Insulin', said)).toEqual([]);
+    expect(titleProblems('Two Days in the Hospital Because I Cannot Afford My Insulin', said)).toEqual([]);
+    expect(titleProblems('Taking Half Doses After I Was Fired', said).length).toBeGreaterThan(0);
   });
 
   it('3: "what happens to this?" gets the fixed consent sentence, then the question as its own sentence', async () => {
@@ -580,6 +590,21 @@ describe('fifth check: terse tellers keep their question, assumptions do not pla
     expect(r.reply.startsWith('Nothing is shared until you read the final story, choose how you are credited, and agree to it. ')).toBe(true);
     expect(r.reply.split('Nothing is shared').length).toBe(2);
     expect(r.reply.match(/\?/g)).toHaveLength(1);
+  });
+
+  it('3: the model is called with the question-only note, and its reply is the fixed sentence plus only the question', async () => {
+    const msgs = [GREETING, t('the bus would pick up my kids at 6:10. wait what happens to this? like who sees it')];
+    let seen = '';
+    const r = await storyGuideTurn({ campaign, topic: TOPIC, messages: msgs, complete: async (b) => { seen = b.map((x) => x.text).join('\n'); return json('What time does your shift start?'); }, judge: NOT });
+    expect(seen).toContain('Write only the next interview question');
+    expect(r.reply).toBe('Nothing is shared until you read the final story, choose how you are credited, and agree to it. What time does your shift start?');
+  });
+
+  it('4: an identifying-school hit asks the retry to ask about the change, not which school', async () => {
+    const msgs = [GREETING, t('landlord gave us 30 days'), g('Where did you go?'), t('moving in with my brother. kids changing schools')];
+    const seen: string[] = [];
+    await storyGuideTurn({ campaign, topic: TOPIC, messages: msgs, complete: async (b) => { seen.push(b.map((x) => x.text).join('\n')); return seen.length === 1 ? json('What school are they at now?') : json('How is the move going for the kids?'); }, judge: NOT });
+    expect(seen[1]).toContain('Do not ask which school');
   });
 
   it('3: a line that still has two style faults is not sent: the other wording, or the fixed open line', async () => {

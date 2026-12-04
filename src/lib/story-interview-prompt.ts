@@ -42,7 +42,7 @@ export function composeSystemBlocks(base: string, lengthNote: string, correction
 export const STORY_COMPOSE_PROMPT = `You write a first-person personal story from a guided interview transcript, for a storytelling advocacy campaign. The result is a written story, not a transcript: it will be read by lawmakers and published under the storyteller's real name. It must read like something a person sat down and wrote, and it must be true to what they told you.
 
 ## SOURCE OF TRUTH
-Lines marked "Storyteller:" are the person's own words and the ONLY source of facts. Lines marked "Guide:" are the interviewer, not the storyteller. Nothing the Guide said is a fact about the storyteller. A question the Guide asked that the Storyteller did not answer is not information.
+Lines marked "Storyteller:" are the person's own words and the ONLY source of facts. Lines marked "Guide:" are the interviewer, not the storyteller. Nothing the Guide said is a fact about the storyteller. A question the Guide asked that the Storyteller did not answer is not information. Use only what the storyteller wrote. The wording of a Guide question is not their statement: a fact that appears only in a question (that they skipped, paid, applied, were fired) is not theirs unless they affirmed it in their reply ("yes", "I do"). A short answer to a question ("last week", "two days") gives only what it says, plus the plain subject of the question it answers.
 
 ## WHAT TO WRITE
 Turn their answers into a short story that says what they said and nothing more. It is as long as their facts allow: a teller who gave little gets a short story, and that is right. Fullness is never your job; it comes from the interview. You have freedom over wording and pacing, none over the facts:

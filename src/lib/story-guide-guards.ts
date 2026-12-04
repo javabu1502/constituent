@@ -543,7 +543,8 @@ export function checkReply(reply: string, ctx: GuardCtx): Violation[] {
 /** The correction appended to the prompt for the one retry: it quotes the failing words. */
 export function correctionFor(violations: Violation[]): string {
   const lines = violations.map((x) => `- "${x.quote}": ${x.why}`);
-  return `## CORRECTION\nYour last reply was rejected:\n${lines.join('\n')}\nWrite a different reply that avoids every one of these: one plain question, one sentence, about a different concrete thing from their last answer. Do not mention any of the quoted words.`;
+  const school = violations.some((x) => /child's name or identifying/.test(x.why)) ? '\nDo not ask which school. Ask about the change itself, as an open question: how the move went for the children.' : '';
+  return `## CORRECTION\nYour last reply was rejected:\n${lines.join('\n')}\nWrite a different reply that avoids every one of these: one plain question, one sentence, about a different concrete thing from their last answer. Do not mention any of the quoted words.${school}`;
 }
 
 /** The teller gave at least one repeatable specific: a number, a date or a length of time. */
