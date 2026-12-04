@@ -135,10 +135,11 @@ describe('d: the causal check and the trailing cut keep what the organization or
     const t = 'We have two counselors for about 1,100 students.';
     expect(letterProblems(t, couns)).toEqual([]);
   });
-  it('a cause nobody stated is still cut back', () => {
-    const s = 'Medicare payments do not cover what care costs, and that shortfall is why units like ours close.';
+  it('a cause with a specific nobody gave is cut back; plain connecting filler stays', () => {
     const ctx: LetterContext = { supporter: 'I am a nurse and we lost our unit.', material: 'Medicare payments do not cover what care costs.', points: ['Medicare payments do not cover what care costs.'] };
-    expect(stripLetterProblems(s, ctx)).toBe('Medicare payments do not cover what care costs.');
+    expect(stripLetterProblems('Medicare payments do not cover what care costs, and that shortfall is why the clinic in Elko closed in 2019.', ctx)).toBe('Medicare payments do not cover what care costs.');
+    const filler = 'Medicare payments do not cover what care costs, and that shortfall is why small hospitals struggle to stay open.';
+    expect(stripLetterProblems(filler, ctx)).toBe(filler);
   });
 });
 
