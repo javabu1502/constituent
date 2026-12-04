@@ -10,6 +10,8 @@
  * with real CRS markup.
  */
 
+import { endsInAbbreviation } from './sentences';
+
 export const CRS_SUMMARY_LIMIT = 600;
 
 const NAMED_ENTITIES: Record<string, string> = {
@@ -94,7 +96,8 @@ export function truncateAtSentence(text: string, limit: number = CRS_SUMMARY_LIM
   while ((m = ender.exec(text)) !== null) {
     const end = m.index + m[0].length;
     if (end > limit) break;
-    if (text[m.index] === '.' && ABBREVIATION.test(text.slice(0, m.index))) continue;
+    if (text[m.index] === '.' && (ABBREVIATION.test(text.slice(0, m.index)) || endsInAbbreviation(text.slice(0, m.index + 1)))) continue;
+    if (text[m.index] === '.' && /\d/.test(text[end + 1] ?? '')) continue; // "S. 1972"
     // A new sentence starts with a capital, a digit, a quote or a bracket.
     const next = text[end + 1] ?? '';
     if (!/[A-Z0-9"'“‘(]/.test(next)) continue;

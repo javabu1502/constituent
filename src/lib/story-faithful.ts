@@ -6,9 +6,9 @@
  */
 import { numbersIn } from './story-numbers';
 import { classifyAnswer } from './copy/storyteller';
+import { splitSentencesRaw } from './sentences';
 
-const SENT = /(?<=[.!?])\s+|\n+/;
-export const splitSentences = (text: string): string[] => (text || '').split(SENT).map((s) => s.trim()).filter(Boolean);
+export const splitSentences = (text: string): string[] => splitSentencesRaw(text, { loose: true, newlines: true });
 
 const FUNCTION = new Set(
   ('i me my mine myself we us our ours you your he she it its they them their theirs his her him this that these those the a an and but or nor so if when while whenever what who whom whose how why where which whether no not yes am is are was were be been being do does did done doing have has had having will would shall can could should may might must of to in on at for with from by as about into onto than then there here also just very too really only even still already all any some more most much many each every own same other such up out off over under again once get gets got getting go goes going gone went come came make makes made take takes took taken say says said tell told let lets put keep kept like want wants need needs thing things way ways lot because since until after before during though although however yet both either neither per via a bit little own one two three four five six seven eight nine ten now today ever never always often back away down around part')

@@ -8,7 +8,7 @@ import { callClaude, deDash, extractJSON } from '@/lib/claude';
 import { sanitizeAiJurisdiction, getJurisdiction, jurisdictionSource } from '@/lib/issue-jurisdiction';
 import { validateCampaignAsk } from '@/lib/envelope';
 import { detectLanguage, translateToEnglish, translateToSpanish, type SupportedLanguage } from '@/lib/language';
-import { cleanBillTitle, answerTurns, letterProblems, pointBlockRun, stripLetterProblems, stripCadence, missingSupporterFigures, standingFromPhrase, standingOpening, openingHasStanding, statedDoubt, subjectUnsupported, cutBackKeepsPoint, dedupeStanding, CAUSAL_WHY, ADDRESSED_WHY, type LetterContext } from '@/lib/letter-fidelity';
+import { cleanBillTitle, answerTurns, letterProblems, pointBlockRun, stripLetterProblems, stripCadence, cosponsorToSupport, missingSupporterFigures, standingFromPhrase, standingOpening, openingHasStanding, statedDoubt, subjectUnsupported, cutBackKeepsPoint, dedupeStanding, CAUSAL_WHY, ADDRESSED_WHY, type LetterContext } from '@/lib/letter-fidelity';
 import { weavePlan, weavePlanText, reorderBlock } from '@/lib/letter-weave';
 import { detectStance } from '@/lib/guide-engine';
 import { hasFixedPosition, resolveCampaignStance } from '@/lib/campaign-stance';
@@ -670,7 +670,7 @@ Draft the core message.`;
     if (body !== beforeCadence) codeChanges.push({ sentence: '(sentences removed for machine-writing shapes)', why: 'cadence' });
     if (codeChanges.length) console.info('[generate-core] code changes:', JSON.stringify(codeChanges));
     // "I want Congress to cosponsor H.R. 3390": members cosponsor, bodies do not, and this body goes to both chambers.
-    body = body.replace(/\b(?:I|we)\s+(?:want|ask|urge|hope)\s+(?:Congress|the Senate|the House|lawmakers|the Legislature|you|them)\s+to\s+co-?sponsor\s+([^.]+)\./gi, (_m, what: string) => `I support ${what.trim()}.`);
+    body = cosponsorToSupport(body);
     if (body.trim().length < 15) {
       // The checks must not leave a person without a letter: keep what the model wrote.
       console.warn('[generate-core] the fidelity checks left nothing; keeping the draft as written');

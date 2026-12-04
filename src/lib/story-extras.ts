@@ -6,6 +6,7 @@
 import { deDash, callClaude, extractJSON } from './claude';
 import { applyAttribution } from './story-attribution';
 import type { AttributionLevel } from './types';
+import { splitSentencesRaw } from './sentences';
 
 function escapeRegExp(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -52,7 +53,7 @@ export async function attributedExtras(
 }
 
 const squash = (t: string) => t.replace(/\s+/g, ' ').trim();
-const sentencesOf = (t: string): string[] => squash(t).match(/[^.!?]+[.!?]+(?=\s|$)|[^.!?]+$/g)?.map((x) => x.trim()).filter(Boolean) ?? [];
+const sentencesOf = (t: string): string[] => splitSentencesRaw(squash(t), { loose: true });
 const nWords = (t: string) => t.split(' ').filter(Boolean).length;
 const ASK_WORDS = /\b(i want|we want|want (them|decision|lawmakers?|officials?)|understand|should|must|need|fund|cap|please|quiero|necesit\w*|deber\w*|financ\w*|entiendan)\b/i;
 

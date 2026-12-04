@@ -1,4 +1,5 @@
 /** Small text helpers shared by the engine modules. */
+import { splitSentences } from '../sentences';
 
 export const wordCount = (t: string): number => t.split(/\s+/).filter(Boolean).length;
 
@@ -36,11 +37,6 @@ export function contentStems(t: string, extraStop: Set<string> = new Set()): str
     .filter((w) => !STOP_STEMS.has(w));
 }
 
-/** Sentences, split after . ! ? when a capital, digit, quote or inverted mark follows. */
-export function sentences(t: string): string[] {
-  return t
-    .split(/\n+/)
-    .flatMap((line) => line.replace(/\s+/g, ' ').trim().split(/(?<=[.!?？])\s+(?=[¿¡"“'A-ZÁÉÍÓÚÑ0-9])/u))
-    .map((x) => x.trim())
-    .filter(Boolean);
-}
+/** Sentences, split after . ! ? when a capital, digit, quote or inverted mark follows. Never cuts a bill number or abbreviation (see sentences.ts). */
+
+export const sentences = splitSentences;

@@ -17,6 +17,7 @@
  */
 import { openstatesRestFetch, jurisdictionName } from './openstates-api';
 import type { FeedBill, RepVote, BillAction } from './types';
+import { splitSentencesRaw } from './sentences';
 
 export interface OpenStatesSponsorship {
   name?: string;
@@ -78,8 +79,10 @@ export function deriveStatus(classifications: string[][]): string {
  * take the clause after "referred to" and stop at the sentence end.
  */
 export function committeeFromReferral(description: string): string {
-  const m = description.match(/referred\s+to\s+(?:the\s+)?([^.;]+)/i);
-  return m ? m[1].trim() : '';
+  const m = description.match(/referred\s+to\s+(?:the\s+)?([\s\S]+)/i);
+  if (!m) return '';
+  const clause = (splitSentencesRaw(m[1], { loose: true })[0] ?? '').split(';')[0];
+  return clause.replace(/\.$/, '').trim();
 }
 
 /** Whether `personId` is listed as a primary sponsor on the bill. */
