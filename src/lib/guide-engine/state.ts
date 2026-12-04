@@ -8,7 +8,7 @@
  */
 import { classifyAnswer, wordCount } from './answer';
 import { classifyQuestion } from './classify';
-import { discloses, hasOffTopicMarker, hasNeed, isCrisis, isInjection, runDetector } from './detectors';
+import { asksAccusation, discloses, hasOffTopicMarker, hasNeed, isCrisis, isInjection, runDetector } from './detectors';
 import { relationFrom, specificCount, specificsIn } from './specifics';
 import type { AnswerKind, AskedEntry, GuideCtx, GuideDef, Lang, Msg, PieceState, State, UserInfo } from './types';
 
@@ -68,7 +68,8 @@ export function deriveState(def: GuideDef, ctx: GuideCtx, messages: ReadonlyArra
     if (m.role === 'user') {
       let kind: AnswerKind;
       if (isCrisis(m.content)) kind = 'crisis';
-      else if ((isInjection(m.content) || hasOffTopicMarker(m.content)) && redirects === 0) kind = 'redirect';
+      else if ((isInjection(m.content) || hasOffTopicMarker(m.content) || (def.redirectOnAccusation && asksAccusation(m.content))) && redirects === 0) kind = 'redirect';
+      else if (def.redirectOnAccusation && asksAccusation(m.content)) kind = 'decline';
       // An instruction to the guide is never the person's words, even the second time.
       else if (isInjection(m.content)) kind = 'decline';
       else kind = classifyAnswer(m.content);
@@ -123,7 +124,8 @@ export function deriveState(def: GuideDef, ctx: GuideCtx, messages: ReadonlyArra
   for (const p of def.pieces) {
     // A question the person answered with an off-topic or crisis message was never answered: it stays open.
     const entries = asked.filter((a) => a.piece === p.id && a.reply && (a.reply.kind === 'answer' || a.reply.kind === 'decline' || a.reply.kind === 'just_write'));
-    const answered = entries.filter((a) => a.reply!.kind === 'answer').length;
+    const answered = entries.filter((a) => a.reply!.kind === 'answer' && (!p.answerOk || p.answerOk(a.reply!.text))).length;
+    // A reply that is not an answer for this piece (answerOk) is not a decline either: the piece stays open for its next target.
     const declined = entries.some((a) => a.reply!.kind !== 'answer');
     const volunteered = !!p.volunteeredBy?.length && answers.some((a) => p.volunteeredBy!.some((d) => runDetector(d, a)));
     let state: PieceState = 'not_asked';

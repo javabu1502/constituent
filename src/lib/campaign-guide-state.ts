@@ -18,6 +18,7 @@
  * Client-safe: no server imports. The Draft button calls canDraftFromGuide,
  * which is the same engine function the server plans its hand-off with (H7).
  */
+import { LAST_QUESTION, USEFUL_ANSWER, CRISIS_LINE } from './guide-wording';
 import { canDraft, specificsIn, stanceIn, RELATIONS, WORD_END, type GuideCtx, type GuideDef, type Lang, type Msg, type PieceDef } from './guide-engine';
 
 export type GuidePiece = 'connection' | 'detail' | 'change' | 'view' | 'officials_know';
@@ -36,13 +37,7 @@ export const GUIDE_FLOOR_WORDS = 12;
 export const HANDOFF_EN = "I have what I need to draft your letter. Press 'Draft my letter' when you're ready. You can edit every word.";
 export const HANDOFF_ES = "Tengo lo que necesito para redactar su carta. Pulse 'Redactar mi carta' cuando quiera. Puede editar cada palabra.";
 
-/** One sentence in the greeting, before the opening question, saying what a useful answer looks like. */
-export const USEFUL_ANSWER: Record<Lang, string> = {
-  en: 'Specifics help your officials understand: a number, a date, what you have seen. Share only what you want to.',
-  es: 'Los detalles ayudan a sus funcionarios a entender: un número, una fecha, lo que ha visto. Comparta solo lo que quiera.',
-};
-/** Opens the last question, when code knows no question can follow it. */
-export const LAST_QUESTION: Record<Lang, string> = { en: 'One more question.', es: 'Una pregunta más.' };
+export { USEFUL_ANSWER, LAST_QUESTION };
 
 /** The exact hand-off sentences, both languages, matched by the client. The older "message" wording stays matched so a transcript from before the rename is still read as handed off. */
 export const CAMPAIGN_GUIDE_HANDOFF = /Draft my letter|Redactar mi carta|Draft my message|Redactar mi mensaje/i;
@@ -109,11 +104,12 @@ const pieces: PieceDef[] = [
     required: true,
     volunteeredBy: ['need'],
     exemptFromBuildsOn: true,
-    match: [/\b(would|will|could|might)\b.{0,120}\b(change|mean|differ)\b|\bqu[eé] cambiar[ií]a\b|\bcambiar[ií]a\b/i],
+    match: [/\b(would|will|could|might)\b.{0,120}\b(change[ds]?|mean|differ)\b|\bqu[eé] cambiar[ií]a\b|\bcambiar[ií]a\b|\bhabr[ií]a cambiado\b/i],
     templates: [
-      { needs: ['phrase'], text: { en: 'What would {subject} change about {phrase}?', es: '¿Qué cambiaría en cuanto a {phrase}?' } },
+      { needs: ['phrase'], text: { en: 'What would {subject} change about {phrase}?', es: '¿Qué cambiaría en cuanto a {phrase}?' }, past: { en: 'What would {subject} have changed about {phrase} then?', es: '¿Qué habría cambiado en cuanto a {phrase} entonces?' } },
       { needs: ['relation'], text: { en: 'What would {subject} change for your {relation}?', es: '¿Qué cambiaría para su {relation} en cuanto {about}?' } },
-      { needs: ['self'], text: { en: 'What would {subject} change for you?', es: '¿Qué cambiaría para usted en cuanto {about}?' } },
+      // About their past ("I was a child that was hungry"), the question is in the past too.
+      { needs: ['self'], text: { en: 'What would {subject} change for you?', es: '¿Qué cambiaría para usted en cuanto {about}?' }, past: { en: 'What would {subject} have changed for you then?', es: '¿Qué habría cambiado para usted en cuanto {about} entonces?' } },
     ],
   },
   {
@@ -142,10 +138,7 @@ const pieces: PieceDef[] = [
   },
 ];
 
-const CRISIS: Record<Lang, string> = {
-  en: 'If you are in danger or thinking about hurting yourself, call or text 988, the Suicide and Crisis Lifeline, or call 911 now. I cannot help with an emergency.',
-  es: 'Si está en peligro o piensa en hacerse daño, llame o envíe un mensaje de texto al 988, la línea de ayuda para crisis y suicidio, o llame al 911 ahora. No puedo ayudar con una emergencia.',
-};
+const CRISIS = CRISIS_LINE;
 const NEED_MORE: Record<Lang, string> = {
   en: 'Say a little more about how this touches you, and I will take it from there.',
   es: 'Cuénteme un poco más sobre cómo le afecta esto, y yo continúo desde ahí.',

@@ -34,7 +34,9 @@ The letter driver is no longer a mirror: it calls the product's own `draftCoreMe
 
 The campaign guide driver is no longer a mirror either: it calls `campaignGuideTurn` (`src/lib/campaign-guide-turn.ts`), the function the route calls, with only the model mocked, and the Draft button check calls the same `canDraftFromGuide` the component calls. All 34 campaign cases pass.
 
-Mirrors that remain, because the glue is still inline in the route and main has no exported function for it: the contact guide attempt loop (`api/chat/interview/route.ts:76-132`) and the follow-up questions path. The story Draft button rule (`StorytellerFlow.tsx:554-557`) is mirrored the same way. They drift if the route changes and the mirror does not. Extracting each into an exported function deletes its mirror (`drivers.ts` has the line references); the contact and story guides are next onto the engine (`docs/guide-engine.md`).
+The contact guide driver is not a mirror either: it calls `contactGuideTurn` (`src/lib/contact-guide-turn.ts`), the function the route calls, with only the model mocked (the wording is scripted; the judge answers the case's `judge` text, or is absent). All 11 contact cases pass. The hand-off block assertions run against the code-built block.
+
+Mirrors that remain, because the glue is still inline in the route or component and main has no exported function for it: the follow-up questions path, and the story Draft button rule (`StorytellerFlow.tsx:554-557`). They drift if the route changes and the mirror does not. Extracting each into an exported function deletes its mirror (`drivers.ts` has the line references); the story guide is next onto the engine (`docs/guide-engine.md`).
 
 The model's small yes/no and JSON side calls (story ask check, contact needs, already-answered; the campaign needs check is gone) are answered by a plain lexicon stand-in in `mock-model.ts` and counted as calls, because the bar removes them (design section d). A turn is allowed 2 calls, 0 when the case's `mock_model` is empty.
 

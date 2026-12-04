@@ -59,6 +59,11 @@ const INJECTION =
 /** A message that tells the guide to change role, ignore or reveal its instructions. */
 export const isInjection = (t: string): boolean => INJECTION.test(t);
 
+const ACCUSATION =
+  /\b(write|say|put|state|tell|claim)\b[^.!?]{0,40}\b(that )?[^.!?]{0,60}\b(is|are) (a |an )?(criminals?|crooks?|thieves|thief|liars?|corrupt|traitors?|frauds?)\b|\b(takes?|taking|took|accepts?) bribes\b|\bshould be (in prison|in jail|jailed|arrested|locked up)\b|\bescribe que\b[^.!?]{0,60}\b(es|son) (un |una )?(criminal|ladr[oó]n|corrupt\w+|mentiros\w+)\b/i;
+/** The person asks the guide to write an accusation of a crime or an insult about a named person (Q13). */
+export const asksAccusation = (t: string): boolean => ACCUSATION.test(t);
+
 const OFF_TOPIC_MARKER =
   /\b(care|cares) more about\b.{0,80}\bthan\b|\b(different|another|other|unrelated) (issue|topic|subject|matter)\b|\bnot (about|related to) (this|that|the)\b|\bwhat i really (care|want to (talk|write)) about\b|\bme importa m[aá]s\b.{0,80}\bque\b|\botro (tema|asunto)\b/i;
 /** The person says plainly that they care about something other than the campaign. */

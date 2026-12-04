@@ -11,7 +11,8 @@ import { buildStoryInterviewBlocks, buildStoryInterviewPrompt } from '../story-i
 import { buildCampaignInterviewBlocks, buildCampaignInterviewPrompt } from '../campaign-interview-prompt';
 import { campaignGuideCtx, campaignGuideDef } from '../campaign-guide-state';
 import { deriveState } from '../guide-engine';
-import { buildInterviewSystemBlocks, buildInterviewSystemPrompt } from '../interview-system-prompt';
+import { contactGuideCtx, contactGuideDef } from '../contact-guide-state';
+import { buildContactBlocks } from '../interview-system-prompt';
 import { systemText, type SystemBlock } from '../system-blocks';
 
 /** Wording that had to change because a section moved. old line -> new line. */
@@ -100,17 +101,19 @@ describe('campaign guide blocks', () => {
 });
 
 describe('contact guide blocks', () => {
-  for (const f of before.iv) {
-    it(`turns=${f.turns} revising=${f.revising}: byte-identical to the old prompt`, () => {
-      const decision = ((f as { decision?: unknown }).decision ?? null) as never;
-      expect(buildInterviewSystemPrompt(f.turns, f.revising, decision)).toBe(f.prompt);
-      expect(systemText(buildInterviewSystemBlocks(f.turns, f.revising, decision))).toBe(f.prompt);
-    });
-  }
+  const state = deriveState(contactGuideDef, contactGuideCtx({ lang: 'en', mode: { def: contactGuideDef, casework: false, level: null, subject: null, focus: null, other: null } }), [{ role: 'assistant', content: 'Hi.' }, { role: 'user', content: 'rent is too high' }]);
+  const req = (piece: string) => ({ plan: { kind: 'question', piece, target: '', fixed: false } as never, state, subject: null });
   it('caches the rules and leaves the per-turn directive uncached and last', () => {
-    const b = buildInterviewSystemBlocks(2);
+    const b = buildContactBlocks(req('ask'));
     expect(b.map((x) => Boolean(x.cache))).toEqual([true, false]);
     expect(b[1].text.startsWith('## THIS REPLY')).toBe(true);
+  });
+  it('the cached block does not change from turn to turn', () => {
+    expect(buildContactBlocks(req('ask'))[0].text).toBe(buildContactBlocks(req('personal'))[0].text);
+  });
+  it('carries no instruction to work out what is missing or to write the hand-off JSON', () => {
+    const text = systemText(buildContactBlocks(req('ask')));
+    expect(text).not.toMatch(/work out which|"ready"|## THE HAND-OFF/i);
   });
 });
 
@@ -124,36 +127,5 @@ describe('guide max_tokens', () => {
     // Replies are capped at 60 words (about 80 tokens, 130 in Spanish at a 1.4x word-to-token ratio and 1.6x for Spanish).
     for (const s of [CLOSING_EN, CLOSING_ES]) expect(Math.ceil(s.length / 4) * 2).toBeLessThan(GUIDE_MAX_TOKENS);
     expect(60 * 1.4 * 1.6).toBeLessThan(GUIDE_MAX_TOKENS);
-  });
-});
-
-describe('contact guide: needs check skipped when it cannot matter', () => {
-  const revising = [
-    { role: 'user', content: 'rent is too high, I want them to cap it' },
-    { role: 'assistant', content: '```json\n{"ready": true, "issue": "rent"}\n```' },
-    { role: 'user', content: 'change the issue to rent and gas' },
-  ];
-  const fresh = [{ role: 'user', content: 'rent is too high' }];
-  const split = { issue: true, ask: true, personal: true, specific: true, issues: ['rent', 'gas prices'], sameOfficials: false, stated: ['rent up 20%'] };
-
-  it('is false only once a hand-off is already in the transcript', async () => {
-    const { contactNeedsCanMatter } = await import('../interview-system-prompt');
-    expect(contactNeedsCanMatter(revising)).toBe(false);
-    expect(contactNeedsCanMatter(fresh)).toBe(true);
-  });
-  it('the reply is identical with or without the flags while revising, so skipping changes nothing', async () => {
-    const { planInterviewReply } = await import('../interview-system-prompt');
-    const without = planInterviewReply(revising, null);
-    const withFlags = planInterviewReply(revising, split);
-    expect(without.decision.mode).toBe('handoff');
-    expect(withFlags.decision.mode).toBe('handoff');
-    expect(systemText(withFlags.system)).toBe(systemText(without.system));
-    expect(withFlags.prefill).toBe(without.prefill);
-  });
-  it('is not skipped when the flags do change the reply', async () => {
-    const { planInterviewReply } = await import('../interview-system-prompt');
-    const a = planInterviewReply(fresh, null);
-    const b = planInterviewReply(fresh, split);
-    expect(systemText(a.system)).not.toBe(systemText(b.system));
   });
 });

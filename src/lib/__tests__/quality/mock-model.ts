@@ -6,16 +6,9 @@
  *    last; an empty list means the model must not be called (it then returns a
  *    neutral valid line so the product has something to run on, and the call
  *    is counted, which fails the case's `max_model_calls`).
- *  - The product also makes small yes/no and JSON "needs" calls (story ask
- *    check, contact needs, already-answered). Those are
- *    answered by `standIn*` below: a plain lexicon that says what a competent
- *    model would. They are counted as calls too, because the spec removes them
- *    (design section d), but they never consume the script.
+ *  - A side call (the sufficiency judge, the story ask check) is answered by
+ *    `check`: counted as a call, never consuming the script.
  */
-import { hasFirstPersonSituation, hasRequest } from '@/lib/guide-questions';
-import { classifyAnswer } from '@/lib/answer-kind';
-import type { NeedsCaller } from '@/lib/contact-guide-needs';
-
 export interface ModelCall {
   feature: string;
   /** 'wording' = the guide's own question, 'check' = a yes/no or JSON side call. */
@@ -56,52 +49,4 @@ export class ScriptedModel {
   get count(): number {
     return this.calls.length;
   }
-}
-
-// ---------------------------------------------------------------- stand-ins
-
-const linesFrom = (user: string): string[] =>
-  user
-    .split('\n')
-    .filter((l) => l.startsWith('- '))
-    .map((l) => l.slice(2).trim());
-
-const answersOnly = (lines: string[]) => lines.filter((l) => classifyAnswer(l) === 'answer');
-
-const FACT = /\d|\b(months?|years?|weeks?|days?|meses|años?)\b/i;
-
-/** What a competent needs model answers for the contact guide. */
-export function standInContactNeeds(model: ScriptedModel): NeedsCaller {
-  return async (_system, user) => {
-    model.check('contact-needs', '');
-    const lines = answersOnly(linesFrom(user));
-    const own = lines.join(' ');
-    const first = lines[0] ?? '';
-    const words = own.split(/\s+/).filter(Boolean);
-    const twoIssues = /^[^.]{3,40}\sand\s[^.]{3,40}$/i.test(first) && first.split(/\s+/).length <= 10;
-    const issues = twoIssues ? first.split(/\s+and\s+/i).map((s) => s.trim()) : first ? [first.replace(/[.?!]+$/, '').split(/\s+/).slice(0, 5).join(' ')] : [];
-    const stated = [...own.matchAll(/(?:\$\s?\d[\d,]*|\d[\d,]*\s?(?:months?|years?|weeks?|days?|percent|%)|stuck for \d+ months)/gi)].map((m) => m[0]).slice(0, 6);
-    return JSON.stringify({
-      issue: words.length >= 2,
-      ask: hasRequest(own),
-      personal: hasFirstPersonSituation(own),
-      specific: FACT.test(own),
-      issues,
-      same_officials: !twoIssues,
-      stated,
-    });
-  };
-}
-
-/** A competent "is this question already answered" check: the person's words hold the slot. */
-export function standInAlreadyAnswered(model: ScriptedModel): NeedsCaller {
-  return async (_system, user) => {
-    model.check('contact-already-answered', '');
-    const question = (user.match(/Candidate question: (.*)/)?.[1] ?? '').toLowerCase();
-    const said = linesFrom(user).join(' ');
-    const yes =
-      (/how long|how many (months|years)|cuánto tiempo/.test(question) && /\d+\s*(months?|years?|weeks?)/i.test(said)) ||
-      (/how much/.test(question) && /\$\s?\d|\d+\s*(dollars|k\b)/i.test(said));
-    return JSON.stringify({ already_answered: yes });
-  };
 }

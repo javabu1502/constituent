@@ -7,7 +7,7 @@ export { classifyQuestion, type QuestionKind } from './classify';
 export { deriveState, guideLanguage, fixedLineOf } from './state';
 export { planTurn, planFromState, canDraft, nextPiece, openTargets, needsJudge, gatePiece, aboutPhrase } from './plan';
 export { validateQuestion, cleanQuestion, stripFiller, isNearRepeat, presupposedWords, presupposes, questionSlot, CORRECTIONS, MAX_QUESTION_WORDS } from './validate';
-export { generateQuestion, nounIn, cleanPhrase } from './generate';
+export { generateQuestion, nounIn, cleanPhrase, aboutThePast } from './generate';
 export { runTurn, fixedText, correctionFor, MAX_MODEL_CALLS, type Complete, type JudgeCall } from './run';
 export { buildJudgeSystem, buildJudgeInput, parseVerdict, JUDGE_MAX_TOKENS } from './judge';
 export { ackAllowed, splitClause, validAck, ACK_MAX_WORDS } from './ack';

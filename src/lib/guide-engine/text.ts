@@ -16,7 +16,7 @@ export const STOP = new Set(
   'a an the and or of to in on for with at by from is are was were be been being do does did would could should it its this that these those you your yours they their them we our us i my me mine he his him she her have has had what how why when where who which about any as if so than then there here also can will just very really too not no yes up out into over more most some such own much many after before during within instead while until through near ago currently usually daily left over'.split(' '),
 );
 export const ES_STOP = new Set(
-  'el la los las un una unos unas de del al y o en con por para que como es son fue su sus mi mis tu tus se lo le les me te nos a ha han he hay muy pero si no mas esto eso esta este cuando donde quien usted ustedes'.split(' '),
+  'el la los las un una unos unas de del al y o en con por para que como es fue su sus mi mis tu tus se lo le les me te nos a ha han he hay muy pero si no mas esto eso esta este cuando donde quien usted ustedes'.split(' '),
 );
 
 /** A light stem: "drives", "driving" and "drive" agree, and so do "vehicle" and "vehicles". */

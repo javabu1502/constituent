@@ -47,7 +47,6 @@ export const WHY: Record<string, string> = {
 };
 export const NEEDS: [RegExp, string][] = [
   [/state\.pieces: no pure piece-state/, 'extract a pure piece-state function for the story guide (src/lib/story-interview-prompt.ts:156 StoryTurnState)'],
-  [/state\.pieces\.\w+: the contact guide keeps no state/, 'add a detail piece to interviewPieces (src/lib/interview-system-prompt.ts:120)'],
   [/off_topic_422/, 'extract the empty-body branch from src/app/api/stories/compose/route.ts:119-128'],
   [/has_personal_content/, 'extract the own-words builder (src/components/campaign/CampaignParticipate.tsx:391) and the hasStory decision (src/app/api/generate-core-message/route.ts:203)'],
   [/ask_source/, 'extract the contact closing-ask choice, src/app/api/generate-core-message/route.ts:213,276'],

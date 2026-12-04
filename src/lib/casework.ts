@@ -28,6 +28,12 @@ const FEDERAL_AGENCY =
 const STATE_AGENCY =
   /\bdmv\b|driver'?s? licen|vehicle registration|unemployment|workers'? comp|state medicaid|food stamps|\bsnap\b|\bwic\b|welfare office|licensing board|professional licen|child support enforcement|state tax|state benefits/i;
 
+/** The person names an agency or office of the federal or state government (no personal-case test). */
+export const namesAgency = (text: string): boolean => FEDERAL_AGENCY.test(text) || STATE_AGENCY.test(text);
+
+/** The person states a personal stake in a specific case (their claim, their application, "I applied"). */
+export const isPersonalCase = (text: string): boolean => PERSONAL.some((p) => p.test(text || ''));
+
 export function detectCasework(text: string): CaseworkSignal {
   const t = (text || '').trim();
   if (!t) return { isCasework: false, level: null };

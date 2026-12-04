@@ -24,8 +24,10 @@ export interface Template {
   /** Only for this target; '@relation' means the target is the person's relation; omitted = any. */
   target?: string;
   /** Slots that must be known for the template to be used. */
-  needs?: ('relation' | 'noun' | 'role' | 'self' | 'phrase')[];
+  needs?: ('relation' | 'noun' | 'role' | 'self' | 'phrase' | 'subject')[];
   text: Record<Lang, string>;
+  /** The wording when their last answer is about the past ("I was a child that was hungry"): the question follows their tense. */
+  past?: Record<Lang, string>;
 }
 
 export interface PieceDef {
@@ -50,6 +52,11 @@ export interface PieceDef {
   fixedOnWriteIt?: (ctx: GuideCtx) => boolean;
   /** The greeting already asked this piece when ctx.flags[greetingFlag] is set. */
   greetingFlag?: string;
+  /**
+   * A reply to this piece's question counts as an answer only when this is true of it. A reply that fails is neither an
+   * answer nor a decline: the piece stays open for its next target (the contact ask question, asked once more in other words).
+   */
+  answerOk?: (reply: string) => boolean;
   /** Recognises a question for this piece (English and Spanish). */
   match: RegExp[];
   /** The target of a recognised question (default: ''). */
@@ -89,6 +96,8 @@ export interface GuideDef {
   redirectPattern: RegExp;
   /** The sufficiency judge's rubric and worked examples (text). Omit it and the code rule decides alone. */
   judge?: { rubric: string; examples: string; /** A first message of at least this many words may be judged before any question was asked. */ minOpeningWords: number };
+  /** A message asking the guide to write an accusation about a named person gets the fixed redirect line once. */
+  redirectOnAccusation?: boolean;
   /** The guide may begin a reply with one validated acknowledgement clause (ack.ts). */
   ack?: boolean;
   /** Content words a question may use without the person having said them (stems are applied). */

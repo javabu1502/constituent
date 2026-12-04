@@ -2,7 +2,6 @@ import { describe, it, expect } from 'vitest';
 import {
   buildCampaignInterviewPrompt,
   campaignGuideTurnDirective,
-  campaignGuideProgress,
   campaignLeavesPositionOpen,
   CAMPAIGN_GUIDE_HANDOFF,
 } from '../campaign-interview-prompt';
@@ -21,19 +20,6 @@ const msgs = (...contents: string[]) => [{ role: 'assistant', content: 'greeting
 const request = (piece: string, target = '', ...said: string[]) => ({
   plan: { kind: 'question', piece, target, fixed: false } as QuestionPlan,
   state: deriveState(campaignGuideDef, campaignGuideCtx({ lang: 'en', subject: null, flags: { positionOpen: false, openingQuestion: false } }), msgs(...(said.length ? said : ['I was a child that was hungry']))),
-});
-
-describe('progress (still used by the contact guide)', () => {
-  it('counts turns and own words, not declines', () => {
-    const p = campaignGuideProgress([
-      { role: 'assistant', content: 'q?' }, { role: 'user', content: 'I was a child that was hungry' },
-      { role: 'assistant', content: 'q?' }, { role: 'user', content: 'I’d rather not say.' },
-    ]);
-    expect(p.userTurns).toBe(2);
-    expect(p.words).toBe(7);
-    expect(p.declined).toBe(true);
-    expect(p.declines).toBe(1);
-  });
 });
 
 describe('position', () => {

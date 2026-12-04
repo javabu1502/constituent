@@ -1,6 +1,6 @@
 # The guide engine
 
-`src/lib/guide-engine/`. One engine for every chat guide. Code decides each turn from the transcript; the model only puts a planned question into words. Pure modules, client-safe, no server imports. Rules: `docs/quality-bar.md` (Q1 to Q14, H1 to H8). Today the campaign letter guide runs on it (`campaign-guide-state.ts` is its definition, `campaign-guide-turn.ts` its wrapper). The contact and story guides move next.
+`src/lib/guide-engine/`. One engine for every chat guide. Code decides each turn from the transcript; the model only puts a planned question into words. Pure modules, client-safe, no server imports. Rules: `docs/quality-bar.md` (Q1 to Q14, H1 to H8). The campaign letter guide (`campaign-guide-state.ts`, `campaign-guide-turn.ts`) and the /contact guide (`contact-guide-state.ts`, `contact-guide-turn.ts`) run on it. The story guide moves next. Wording shared by the guides (the greeting sentence about specifics, "One more question.", the crisis line) is data in `src/lib/guide-wording.ts`.
 
 ## What a turn is
 
@@ -37,6 +37,8 @@ Write a `GuideDef` (see `types.ts`) and a wrapper. No engine change.
 
 - `pieces`, in asking order. Each piece: `id`; `required` (blocks the hand-off until closed; a boolean or `(ctx) => boolean`); or `floorDriven` (asked only while the floors are unmet); `extraAsks` (more questions, each about a different target, while the floors are unmet); `enabled`; `volunteeredBy` (detectors `relation`, `situation`, `request`, `specifics`, `need`, or your own `(text) => boolean`); `gatesHandoff` (the hand-off is impossible until the piece is volunteered, asked and answered, or declined, whatever the judge says; the judge is told it is still needed. The campaign `view` piece on an open campaign);
 - `noProbe` (a hardship closes it); `fixedOnWriteIt` (still asked once, in fixed wording, after "just write it"); `greetingFlag` (the greeting already asked it); `exemptFromBuildsOn`; `match` (regexes that recognise a question for the piece, both languages); `targetOf` and `targets` (what a question is about, and the order to use); `templates` (English and Spanish, with `{relation}`, `{noun}`, `{subject}`, `{about}`).
+- `answerOk` (a reply is an answer for this piece only when it passes; a reply that fails is neither an answer nor a decline, so the piece stays open for its next target: the contact ask question is asked once more in other words, then the letter proposes nothing); `redirectOnAccusation` (a request to write an accusation about a named person gets the fixed redirect line, once).
+- `templates` may carry `past` (the wording when their last answer is about their own past, so a generated question follows their tense: "What would X have changed for you then?") and `needs: ['subject']` (the context must name a subject).
 - `defaultPiece` and `classifyOrder`: how an unrecognised question is read.
 - `ceiling`, `floors` (words or specifics), `minimumWords`.
 - `lines`: hand-off, crisis, need-more, redirect, in both languages; `handoffPattern` and `redirectPattern` so a transcript can be read back.
@@ -48,3 +50,7 @@ The wrapper builds a `GuideCtx` (language, `subject`, `flags` your definition re
 Two invariants to keep. Every template must read back as the piece and target it was written for (`classifyQuestion`), because the asked log is rebuilt from sent text; the unit test checks this for the campaign definition and a new definition should get the same test. And a decision never reads model output: if a rule needs a fact, add a detector.
 
 Tests: `src/lib/__tests__/guide-engine/` (modules, and a toy second guide), `campaign-guide-turn.test.ts` (the wrapper), and the quality harness (`docs/quality-harness.md`), whose campaign driver calls `campaignGuideTurn` directly.
+
+## The contact guide
+
+`contact-guide-state.ts` holds two definitions, chosen in code from the person's first substantive answer (`contactMode`): `policy` (issue, ask, personal, detail; ceiling 4) and `casework` (agency, when, tried, ask: what a caseworker needs, in that order, only what is missing). Casework uses the existing `detectCasework` for federal and state agencies and a local-office check beside it, so routing is untouched. `contactGuideTurn` also owns what the engine does not: no answer yet means the fixed lines (`SAY_LINES`, then nothing, which the route sends as HTTP 204), and the hand-off is a fenced JSON block assembled by `contact-handoff-block.ts` from the answers by piece (H8): `issue` and `personalWhy` are their sentences, `ask` restates only a request they made and is empty otherwise. The panel and the flow read the block exactly as before.

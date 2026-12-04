@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { MicButton } from '@/components/chat/MicButton';
 import { useTurnstile } from '@/components/ui/Turnstile';
-import { tryParseInterviewResult, interviewDisplayText, looksSpanish, type InterviewResult } from '@/lib/interview-handoff';
+import { tryParseInterviewResult, interviewDisplayText, type InterviewResult } from '@/lib/interview-handoff';
+import { guideLanguage } from '@/lib/guide-engine';
 import { interviewHandoffActions } from '@/lib/contact-handoff';
 import { INTERVIEW_GREETING } from '@/lib/interview-system-prompt';
 import type { ContactAction } from './ContactFlow';
@@ -72,8 +73,8 @@ export function InterviewPanel({
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
   }, [messages, streaming]);
 
-  // The language follows the person: Spanish once they have written in it.
-  const lang = looksSpanish(messages.filter((m) => m.role === 'user').map((m) => m.content).join(' ')) ? 'es' : 'en';
+  // The language follows the person's latest message that shows one, the same rule the server uses for its replies.
+  const lang = guideLanguage(messages.filter((m) => m.role === 'user').map((m) => m.content), 'en');
   const t = COPY[lang];
   useEffect(() => {
     onLanguage?.(lang);
@@ -101,7 +102,7 @@ export function InterviewPanel({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ messages: next.slice(-30), turnstileToken: turnstileToken || undefined }),
       });
-      // Nothing new to say (the person keeps sending empty requests): no new message.
+      // Nothing new to say (the person keeps sending "just write it" with no topic): no new message, no empty bubble. The `finally` below ends the spinner and re-enables the box, and the last line stays visible.
       if (res.status === 204) return;
       if (!res.ok || !res.body) {
         const detail = (await res.text().catch(() => '')).trim();

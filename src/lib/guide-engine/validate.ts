@@ -151,7 +151,7 @@ const LOADED = /\b(help(s|ed|ing)?|benefit\w*|protect\w*|improv\w*|safer|better|
 
 const GENERIC_LEXICON =
   'what has have had would could does did how many much long often who whom which where when tell told say said see seen saw change changed work works worked working mean meant affect affected happen happening happened go goes going come comes came know knew think thought want wanted need needed use used uses today now right since still people someone anyone else other another different more less first last next every each day week month year time times home household family number amount cost costs price kind sort part way thing things like connection connected view opinion stand lean officials understand employ employs stay stays end ends use uses take takes wait waits get gets drop drops fail fails run runs afford manage decide live lives make makes keep keeps give gives start stops ' +
-  'qué cómo cuánto cuántos cuántas quién cuándo dónde tiene tienen dicho visto cambiar cambiaría contado conoce relación opinión funcionarios sepan desea pasando ahora hoy persona personas alguien familia hogar tiempo veces día semana mes año cada misma mismo llegar ir usar tomar tiene hace ver dice usa toma vive trabaja pasa pasar';
+  'son qué cómo cuánto cuántos cuántas quién cuándo dónde tiene tienen dicho visto cambiar cambiaría contado conoce relación opinión funcionarios sepan desea pasando ahora hoy persona personas alguien familia hogar tiempo veces día semana mes año cada misma mismo llegar ir usar tomar tiene hace ver dice usa toma vive trabaja pasa pasar';
 
 const lexiconStems = (extra: string): Set<string> =>
   new Set(contentStems(`${GENERIC_LEXICON} ${extra}`));

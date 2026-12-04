@@ -201,8 +201,8 @@ export type Intent =
 /** What a question is for, from its wording. Used by Q2 (same intent twice). */
 export function questionIntent(q: string): Intent {
   const t = q.toLowerCase();
-  if (/\b(decision-?makers?|lawmakers?|officials?|legislators?|funcionarios|tomadores)\b.*\b(understand|know|do|done|hagan|entiendan)\b|\bwhat do you want\b.*\b(done|to do)\b|\bqué quiere que\b/.test(t)) return 'ask';
-  if (/\bwrite (to your officials )?about\b|\bwhich issue\b/.test(t)) return 'topic';
+  if (/\b(decision-?makers?|lawmakers?|officials?|legislators?|funcionarios|tomadores)\b.*\b(understand|know|do|done|hagan|entiendan)\b|\bwhat do you want\b.*\b(done|to do|to happen)\b|\bwhat would you want to be different\b|\bwhat outcome do you want\b|\bqué quiere que\b/.test(t)) return 'ask';
+  if (/\bwrite (to your officials )?about\b|\bwhich issue\b|\bwhat about .{0,60}(concerns|worries|bothers) you\b/.test(t)) return 'topic';
   if (/\bhow long|for how long|cuánto tiempo|desde cuándo/.test(t)) return 'how_long';
   if (/\bhow much|cuánto (cuesta|paga|le cuesta|pagó)/.test(t)) return 'how_much';
   const many = t.match(/\bhow many\s+(?:of\s+(?:your\s+)?)?([a-z]+)|cuánt[oa]s\s+([a-záéíóú]+)/);
@@ -213,7 +213,7 @@ export function questionIntent(q: string): Intent {
   if (/^\W*(¿)?where\b|dónde/.test(t)) return 'where';
   if (/\bconnected|you or someone you know|do you (know|work)|how does .* affect you or people you know|cómo le afecta a usted o a personas/.test(t)) return 'connection';
   if (/\bwould .* (change|mean)|qué cambiaría|qué ha tenido que cambiar|what has changed/.test(t)) return 'change';
-  if (/\b(meant? for you|affect(ed|s)? you|significado para usted|le afecta)\b/.test(t)) return 'personal';
+  if (/\b(meant? for you|affect(ed|s)? you|significado para usted|le afecta|your own experience|experiencia propia)\b/.test(t)) return 'personal';
   if (/\b(lean|where do you stand|your view|su opinión)\b/.test(t)) return 'view';
   return 'other';
 }

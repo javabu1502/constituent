@@ -57,10 +57,16 @@ const VERB_NOT_ROLE = new Set(['work', 'works', 'working']);
 
 const aboutEs = (s: string): string => (/^el /i.test(s) ? s.replace(/^el /i, 'al ') : `a ${s}`);
 
+const PAST_SELF_EN = /\b(i|we) (was|were|had|did|grew|lived|went|got|used to|didn'?t have|couldn'?t)\b|\bwhen (i|we) (was|were)\b|\bas a (child|kid)\b|\bgrowing up\b/i;
+const PAST_SELF_ES = /\bcuando (era|fui|ten[ií]a|viv[ií]a|[eé]ramos)\b|\b(era|fui|ten[ií]a|viv[ií]a|crec[ií]) (un |una )?(ni[ñn][oa]|chic[oa])\b|\bde ni[ñn][oa]\b|\bcuando [eé]ramos\b/i;
+/** Their last answer is about their own past: a generated question follows that tense. */
+export const aboutThePast = (answer: string | null, lang: Lang): boolean => !!answer && (lang === 'es' ? PAST_SELF_ES : PAST_SELF_EN).test(answer);
+
 function fill(t: Template, ctx: GuideCtx, state: State, plan: QuestionPlan, noun: string | null): string | null {
   const needs = t.needs ?? [];
   const role = state.specifics.roles.find((r) => r.length >= 3 && !VERB_NOT_ROLE.has(r) && !FAMILY_ROLE.test(r)) ?? null;
   if (needs.includes('relation') && !state.relation) return null;
+  if (needs.includes('subject') && !ctx.subject) return null;
   if (needs.includes('role') && !role) return null;
   const phrase = cleanPhrase(plan.about);
   if (needs.includes('phrase') && !phrase) return null;
@@ -70,7 +76,8 @@ function fill(t: Template, ctx: GuideCtx, state: State, plan: QuestionPlan, noun
   // A question must hold something of THEIRS: their noun, their relation or their role. Only a relation question may fall back to the policy phrase for its noun.
   const needsNoun = /\{noun\}/.test(t.text[ctx.lang]);
   if (needsNoun && !noun && !needs.includes('relation')) return null;
-  return t.text[ctx.lang]
+  const pastForm = t.past && aboutThePast(state.lastAnswer, ctx.lang) ? t.past[ctx.lang] : null;
+  return (pastForm ?? t.text[ctx.lang])
     .replace(/\{relation\}/g, state.relation ?? '')
     .replace(/\{role\}/g, role ?? '')
     .replace(/\{phrase\}/g, phrase ?? '')

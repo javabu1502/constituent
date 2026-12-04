@@ -60,7 +60,7 @@ export interface GuideCase {
   stance?: 'support' | 'oppose' | 'undecided';
   rules: string[];
   note?: string;
-  turns: { user: string; mock_model: string[]; /** Campaign only: the sufficiency judge's raw response for this turn. Absent means no judge (the code rule decides). */ judge?: string; expect: Expect }[];
+  turns: { user: string; mock_model: string[]; /** Campaign and contact: the sufficiency judge's raw response for this turn. Absent means no judge (the code rule decides). */ judge?: string; expect: Expect }[];
 }
 
 export type AnyCase = GuideCase | DraftCase;
@@ -130,9 +130,13 @@ const classifyPiece = (guide: GuideCase['guide'], text: string): string => {
     if (/(officials?|legislators?|lawmakers?|funcionarios).*(know|understand|saber|entiendan)|want .* to know/.test(t)) return 'officials_know';
     if (/connected|you or someone you know|do you (know|work)|affect you or people you know|cómo le afecta a usted/.test(t)) return 'connection';
     if (/where do you (stand|lean)|which way|your (view|position)|how do you (lean|see)|support or oppose|\bview\b|lean/.test(t) && !/officials/.test(t)) return 'view';
-    if (/\bwould\b.*\b(change|mean)\b|qué cambiaría|what has (had to )?change|qué ha tenido que cambiar/.test(t)) return 'change';
+    if (/\bwould\b.*\b(change[ds]?|mean)\b|qué cambiaría|qué habría cambiado|what has (had to )?change|qué ha tenido que cambiar/.test(t)) return 'change';
     return 'detail';
   }
+  // The casework pieces (a person's own case with an agency): what a caseworker needs.
+  if (/\balready tried\b|\bbeen told\b|qué ha intentado/.test(t)) return 'tried';
+  if (/\b(what|which) (agency|office)\b|qué agencia/.test(t)) return 'agency';
+  if (/\bhow long ago\b|cuánto tiempo hace/.test(t)) return 'when';
   const i = K.questionIntent(text);
   return i === 'topic' ? 'issue' : i === 'ask' ? 'ask' : i === 'personal' ? 'personal' : 'detail';
 };
@@ -164,7 +168,7 @@ export async function runGuideCase(c: GuideCase): Promise<CaseResult> {
     let out: TurnOutput;
     if (c.guide === 'story') out = await storyTurn(camp!, messages, t.mock_model);
     else if (c.guide === 'campaign') out = await campaignTurn(camp!, c.stance ?? null, messages, t.mock_model, t.judge);
-    else if (c.guide === 'contact') out = await contactTurn(messages, t.mock_model);
+    else if (c.guide === 'contact') out = await contactTurn(messages, t.mock_model, t.judge);
     else out = followUpQuestions(t.mock_model);
     modelCalls += out.calls.length;
     replies.push(out.reply);
@@ -295,8 +299,8 @@ export async function runGuideCase(c: GuideCase): Promise<CaseResult> {
       if (s.pieces) {
         if (c.guide === 'contact' && out.contactPieces) {
           for (const [k, want] of Object.entries(s.pieces)) {
-            const got = k === 'ask' ? out.contactPieces.ask : k === 'personal' ? out.contactPieces.personal : null;
-            if (got === null) skip(`state.pieces.${k}: the contact guide keeps no state for it (interviewPieces has ask and personal only)`);
+            const got = out.contactPieces[k] ?? null;
+            if (got === null) skip(`state.pieces.${k}: the contact guide keeps no state for it`);
             else if (got !== want) fail('H6', 'state.pieces', `${where}: piece ${k} is ${got}, expected ${want}`);
           }
         } else if (c.guide === 'campaign' && out.campaignState) {
@@ -317,7 +321,7 @@ export async function runGuideCase(c: GuideCase): Promise<CaseResult> {
         const field = k.replace(/_must(_not)?_contain$/, '');
         const val = String((block as unknown as Record<string, string> | null)?.[field] ?? '');
         if (k.endsWith('_must_contain')) {
-          for (const w of want as string[]) if (!val.toLowerCase().includes(w.toLowerCase())) fail('H8', 'handoff_block', `${where}: ${field} lacks "${w}" (block is model text, not built in code)`);
+          for (const w of want as string[]) if (!val.toLowerCase().includes(w.toLowerCase())) fail('H8', 'handoff_block', `${where}: ${field} lacks "${w}" (the code-built block)`);
         } else if (k.endsWith('_must_not_contain')) {
           for (const w of want as string[]) if (val.toLowerCase().includes(w.toLowerCase())) fail('H8', 'handoff_block', `${where}: ${field} contains "${w}"`);
         } else if (val !== want) fail('H8', 'handoff_block', `${where}: ${field} is "${val}", expected "${want as string}"`);

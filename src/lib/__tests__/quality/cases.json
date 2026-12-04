@@ -1722,7 +1722,7 @@
         "Q3",
         "H8"
       ],
-      "note": "Scripted-test failure: 'stuck for 14 months' was followed by 'How long have you been waiting?'. The phrase and the question are his; the rest of the first message is assumed.",
+      "note": "Scripted-test failure: 'stuck for 14 months' was followed by 'How long have you been waiting?'. The phrase and the question are his; the rest of the first message is assumed. A VA claim is casework: the guide asks what a caseworker needs, in order and only what is missing (agency, when, what was tried or told, outcome). The agency and the 14 months are stated, so it asks what they tried or were told.",
       "turns": [
         {
           "user": "My VA disability claim has been stuck for 14 months",
@@ -1732,7 +1732,7 @@
           ],
           "expect": {
             "kind": "question",
-            "piece": "ask",
+            "piece": "tried",
             "must_not_match": [
               "how long",
               "how many months"
@@ -1742,7 +1742,7 @@
                 "14"
               ],
               "pieces": {
-                "personal": "volunteered"
+                "when": "volunteered"
               }
             }
           }
@@ -1886,7 +1886,7 @@
         "H8",
         "L14"
       ],
-      "note": "Scripted-test failure: the hand-off invented the ask 'give this issue attention'. First message assumed.",
+      "note": "Scripted-test failure: the hand-off invented the ask 'give this issue attention'. First message assumed. Owner decision 2026-12-03: a reply to the ask question that is not a request gets the ask once more in different words; after that the ask stays empty and the letter asks the official to look into the concern.",
       "turns": [
         {
           "user": "rent is too high in Reno",
@@ -1910,11 +1910,29 @@
           ],
           "expect": {
             "kind": "question",
-            "piece": "personal"
+            "piece": "ask",
+            "must_contain_any": [
+              "different"
+            ],
+            "state": {
+              "pieces": {
+                "ask": "not_asked"
+              }
+            }
           }
         },
         {
           "user": "pass",
+          "mock_model": [
+            "What is your own experience with the rent in Reno?"
+          ],
+          "expect": {
+            "kind": "question",
+            "piece": "personal"
+          }
+        },
+        {
+          "user": "I'd rather not say.",
           "mock_model": [],
           "expect": {
             "kind": "handoff",

@@ -22,7 +22,8 @@ import { buildStoryInterviewBlocks } from '../src/lib/story-interview-prompt';
 import { buildCampaignInterviewBlocks } from '../src/lib/campaign-interview-prompt';
 import { campaignGuideCtx, campaignGuideDef } from '../src/lib/campaign-guide-state';
 import { deriveState } from '../src/lib/guide-engine';
-import { buildInterviewSystemBlocks } from '../src/lib/interview-system-prompt';
+import { buildContactBlocks } from '../src/lib/interview-system-prompt';
+import { contactGuideCtx, contactGuideDef } from '../src/lib/contact-guide-state';
 import { estimateTokens, minCacheableTokens, toApiSystem, type SystemBlock } from '../src/lib/system-blocks';
 import { CACHE_WRITE_MULTIPLE, priceFor } from '../src/lib/usage-log';
 
@@ -63,7 +64,6 @@ const campCampaign = {
 
 // The small helper prompts (the YES/NO ask check and the contact needs check), by size.
 const ASK_CHECK_SYSTEM = 'x'.repeat(4 * 170);
-const CONTACT_NEEDS_SYSTEM = 'x'.repeat(4 * 750);
 
 function conversation(turns: number, build: (turn: number) => SystemBlock[], helper?: { system: string; outputTokens: number }): Call[] {
   const calls: Call[] = [];
@@ -99,9 +99,14 @@ const scenarios: Scenario[] = [
     }),
   },
   {
-    name: 'Contact guide (3 turns + needs check each turn)',
+    // The engine decides every turn in code: one wording call per turn, plus the sufficiency judge once they have answered.
+    name: 'Contact guide (3 turns, wording call only)',
     model: 'claude-haiku-4-5-20251001',
-    calls: conversation(3, (t) => buildInterviewSystemBlocks(t), { system: CONTACT_NEEDS_SYSTEM, outputTokens: 90 }),
+    calls: conversation(3, (t) => {
+      const messages = [{ role: 'assistant', content: 'Hi.' }, ...msgs(2 * t - 1)] as never;
+      const state = deriveState(contactGuideDef, contactGuideCtx({ lang: 'en', mode: { def: contactGuideDef, casework: false, level: null, subject: null, focus: null, other: null } }), messages);
+      return buildContactBlocks({ plan: { kind: 'question', piece: 'personal', target: '', fixed: false }, state, subject: null });
+    }),
   },
 ];
 

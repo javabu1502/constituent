@@ -11,7 +11,6 @@
  * but only the constituent's own turns count as their words.
  */
 
-import { classifyAnswer, wordCount } from './answer-kind';
 import { CAMPAIGN_GUIDE_HANDOFF } from './campaign-guide-state';
 import type { QuestionPlan, State } from './guide-engine';
 import { systemText, type SystemBlock } from './system-blocks';
@@ -38,9 +37,6 @@ export interface CampaignInterviewContext {
 /** One question under 45 words, or the 35-word hand-off: about 70 tokens; 200 leaves room for Spanish. Was 300. */
 export const CAMPAIGN_GUIDE_MAX_TOKENS = 200;
 
-/** Under this many words it is never enough, whatever the check says. */
-export const CAMPAIGN_GUIDE_FLOOR_WORDS = 12;
-
 /** True when the campaign leaves the person's position open: an official
  *  weigh-in where they have not picked a side. */
 export function campaignLeavesPositionOpen(
@@ -48,30 +44,6 @@ export function campaignLeavesPositionOpen(
   stance?: 'support' | 'oppose' | 'undecided' | null,
 ): boolean {
   return Boolean(campaign.is_official) && stance !== 'support' && stance !== 'oppose';
-}
-
-type Turn = { role: string; content: string };
-
-export interface GuideProgress {
-  /** Turns the constituent has taken, including the one being answered. */
-  userTurns: number;
-  /** Words they wrote, not counting declines and requests to just write. */
-  words: number;
-  /** They declined something, or asked for the letter to just be written. */
-  declined: boolean;
-  /** How many of their turns were declines or requests to just write. */
-  declines: number;
-}
-
-/** Turns, words and declines, counted from the transcript. Used by the contact guide until it moves onto the engine. */
-export function campaignGuideProgress(messages: ReadonlyArray<Turn>): GuideProgress {
-  const theirs = messages.filter((m) => m.role === 'user').map((m) => ({ text: m.content, kind: classifyAnswer(m.content) }));
-  return {
-    userTurns: theirs.length,
-    words: theirs.filter((t) => t.kind === 'answer').reduce((n, t) => n + wordCount(t.text), 0),
-    declined: theirs.some((t) => t.kind !== 'answer'),
-    declines: theirs.filter((t) => t.kind !== 'answer').length,
-  };
 }
 
 const PIECE_TEXT: Record<string, (policy: string, plan: QuestionPlan, state: State) => string> = {

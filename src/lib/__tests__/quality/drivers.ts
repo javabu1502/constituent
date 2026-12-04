@@ -10,37 +10,26 @@
  *            route's own function; the route only adds auth, quota, the campaign
  *            lookup and the model call. Called directly, with the model mocked.
  *
- *   contact  MIRROR of src/app/api/chat/interview/route.ts lines 76-132, the
- *            attempt loop. Same status: every callee is product code, the loop
- *            itself is inline. Needs extraction (`contactGuideTurn`).
+ *   contact  contactGuideTurn (src/lib/contact-guide-turn.ts). This IS the
+ *            route's own function; the route only adds auth and quota around
+ *            it. Called directly, with only the model mocked.
  *
  *   follow   MIRROR of src/app/api/follow-up-questions/route.ts lines 72-80.
  *
  * A mirror drifts if the route changes and the mirror does not. The harness
- * header in docs/quality-harness.md lists the three extractions; each one
- * deletes a mirror.
+ * header in docs/quality-harness.md lists the extractions still to do.
  */
 import { storyGuideReply } from '@/lib/story-guide-turn';
 import { storytellerCopy } from '@/lib/copy/storyteller';
 import { participateCopy } from '@/lib/copy/participate';
-import { assessContactNeeds, questionAlreadyAnswered } from '@/lib/contact-guide-needs';
 import { campaignGuideTurn } from '@/lib/campaign-guide-turn';
-import { campaignGuideProgress } from '@/lib/campaign-interview-prompt';
 import { canDraftFromGuide } from '@/lib/campaign-guide-state';
 import { openingQuestion } from '@/lib/opening-question';
-import { guardedContactQuestion, templatedQuestion } from '@/lib/contact-guide-reply';
-import { SAY_LINES, questionIntent as productIntent, hasRequest, type QuestionIntent } from '@/lib/guide-questions';
-import { looksSpanish } from '@/lib/interview-handoff';
-import {
-  INTERVIEW_GREETING,
-  contactNeedsCanMatter,
-  interviewPieces,
-  planInterviewReply,
-  type InterviewPieces,
-} from '@/lib/interview-system-prompt';
+import { INTERVIEW_GREETING } from '@/lib/interview-system-prompt';
+import { contactGuideTurn } from '@/lib/contact-guide-turn';
 import { capFollowUpQuestions } from '@/lib/follow-up-questions';
 import { deDash, extractJSON } from '@/lib/claude';
-import { NEUTRAL, ScriptedModel, standInAlreadyAnswered, standInContactNeeds, type ModelCall } from './mock-model';
+import { NEUTRAL, ScriptedModel, type ModelCall } from './mock-model';
 
 export interface Msg {
   role: 'user' | 'assistant';
@@ -55,8 +44,8 @@ export interface TurnOutput {
   /** For question_list: the returned questions. */
   list?: string[];
   calls: ModelCall[];
-  /** The contact guide's piece states for the transcript, when it computed them. */
-  contactPieces?: InterviewPieces;
+  /** The contact guide's piece states for the transcript (the engine's own state). */
+  contactPieces?: Record<string, string>;
   /** The campaign guide's piece states and counters for the transcript (the engine's own state). */
   campaignState?: { pieces: Record<string, string>; declines: number; answerWords: number };
   /** Where the line came from: the code, the model's wording, the retry, or the generator. */
@@ -146,50 +135,20 @@ export async function campaignTurn(c: CampaignDef, stance: 'support' | 'oppose' 
 
 // ---------------------------------------------------------------- contact
 
-export async function contactTurn(messages: Msg[], script: string[]): Promise<TurnOutput> {
+export async function contactTurn(messages: Msg[], script: string[], judge?: string): Promise<TurnOutput> {
   const model = new ScriptedModel(script, NEUTRAL.contact);
-  const ownTurns = messages.filter((m) => m.role === 'user').map((m) => m.content);
-  const progress = campaignGuideProgress(messages);
-  const needs = progress.words > 0 && contactNeedsCanMatter(messages) ? await assessContactNeeds(ownTurns, standInContactNeeds(model)) : null;
-  const earlier = messages.slice(1).filter((m) => m.role === 'assistant').map((m) => m.content);
-  const language: 'en' | 'es' = looksSpanish(ownTurns.join(' ')) ? 'es' : 'en';
-  const discarded: QuestionIntent[] = [];
-  const done = (o: Omit<TurnOutput, 'calls' | 'contactPieces'>): TurnOutput => ({ ...o, calls: model.calls, contactPieces: interviewPieces(messages, needs, discarded) });
-
-  for (let attempt = 0; attempt < 3; attempt++) {
-    const { decision } = planInterviewReply(messages, needs, discarded);
-    if (decision.mode === 'say') {
-      if (!decision.say) return done({ reply: null, kind: 'none' });
-      return done({ reply: SAY_LINES[language][decision.say], kind: 'say' });
-    }
-    if (decision.mode === 'handoff') {
-      // The route streams the model's block, seeded with the prefill. The mock
-      // supplies a neutral valid block (never the case's question script).
-      return done({ reply: model.check('contact-interview-handoff', NEUTRAL.handoff), kind: 'handoff' });
-    }
-    const reply = await guardedContactQuestion({
-      earlier,
-      facts: decision.facts,
-      expect: ({ issue: 'topic', ask: 'ask', personal: 'personal', detail: 'detail', unknown: null } as const)[decision.missing ?? 'unknown'],
-      call: async () => model.wording('contact-interview'),
-      isAnswered: async (q) => (productIntent(q) === 'ask' && !hasRequest(ownTurns.join(' ')) ? false : questionAlreadyAnswered(q, ownTurns, standInAlreadyAnswered(model))),
-    });
-    if (reply !== null && typeof reply === 'object') {
-      const intent = productIntent(reply.answered);
-      if (intent && !discarded.includes(intent)) {
-        discarded.push(intent);
-        continue;
-      }
-      break;
-    }
-    if (typeof reply === 'string') return done({ reply, kind: 'question' });
-    break;
-  }
-  const last = planInterviewReply(messages, needs, discarded);
-  if (last.decision.mode === 'ask') {
-    return done({ reply: templatedQuestion(last.decision.missing ?? 'unknown', last.decision.topic ?? null, language), kind: 'question' });
-  }
-  return done({ reply: model.check('contact-interview-handoff', NEUTRAL.handoff), kind: 'handoff' });
+  // The real function the route calls. Only the model is mocked: the wording call is scripted, and the sufficiency judge answers the case's raw text (absent: no judge, the code rule decides).
+  const turn = await contactGuideTurn({
+    messages,
+    complete: async () => model.wording('contact-interview'),
+    judge: judge === undefined ? undefined : async () => model.check('contact-guide-judge', judge),
+  });
+  const kind: TurnKind =
+    turn.kind === 'handoff' ? 'handoff'
+    : turn.kind === 'none' ? 'none'
+    : turn.kind === 'say' ? (turn.plan?.kind === 'say' && turn.plan.line === 'redirect' ? 'redirect' : turn.plan?.kind === 'say' && turn.plan.line === 'crisis' ? 'crisis' : 'say')
+    : 'question';
+  return { reply: turn.reply, kind, calls: model.calls, source: turn.source, contactPieces: turn.state?.pieces };
 }
 
 // ------------------------------------------------------- follow-up questions
