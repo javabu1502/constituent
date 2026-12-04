@@ -66,6 +66,16 @@ const OPENERS_LOCAL = [
   (t: string, place: string) => `My household is in ${place}, and ${t} affects us directly.`,
 ];
 
+// With no bill to name, "I am writing about this issue" says nothing: the next
+// paragraph already says what they want. The opening then only states where
+// they live, which is their standing with a local body.
+const OPENERS_LOCAL_PLAIN = [
+  (place: string) => `I am a resident of ${place}.`,
+  (place: string) => `I live in ${place}.`,
+  (place: string) => `My home is in ${place}.`,
+  (place: string) => `I am writing as a resident of ${place}.`,
+];
+
 const OPENERS_COMMITTEE = [
   (c: string, t: string) => `As a member of the ${c}, you are one of the few people deciding what happens to ${t}.`,
   (c: string, t: string) => `You sit on the ${c}, which means ${t} is in your hands before it reaches anyone else.`,
@@ -309,11 +319,12 @@ export function buildEnvelope(
       if (official.level === 'local') {
         // Where they live is the whole of their standing here, so it goes in
         // the first sentence rather than in a signature block.
+        // City and state read as a place. A ZIP+4 in a sentence reads as a form.
         const place =
-          [[opts.city, opts.stateCode].filter(Boolean).join(', '), opts.zip].filter(Boolean).join(' ') ||
-          opts.stateCode ||
+          [opts.city, opts.stateCode].filter(Boolean).join(', ') ||
+          (opts.zip ? `ZIP code ${opts.zip.slice(0, 5)}` : '') ||
           'this city';
-        opener = pick(OPENERS_LOCAL)(target, place);
+        opener = opts.billRef ? pick(OPENERS_LOCAL)(target, place) : pick(OPENERS_LOCAL_PLAIN)(place);
       } else {
         opener = opts.coreOpening?.trim() || pick(isExecutive || isNonVotingDelegate ? OPENERS_EXECUTIVE : OPENERS_DEFAULT)(target);
       }
