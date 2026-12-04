@@ -4,7 +4,7 @@ import { NextResponse } from 'next/server';
 import { clipAtSentence } from '@/lib/clip-sentence';
 import { buildAskInstruction, deterministicAsk } from '@/lib/campaign-ask';
 import { z } from 'zod';
-import { callClaude, deDash, extractJSON } from '@/lib/claude';
+import { callClaude, deDash, deDashBody, hasDash, extractJSON } from '@/lib/claude';
 import { sanitizeAiJurisdiction, getJurisdiction, jurisdictionSource } from '@/lib/issue-jurisdiction';
 import { validateCampaignAsk } from '@/lib/envelope';
 import { detectLanguage, translateToEnglish, translateToSpanish, type SupportedLanguage } from '@/lib/language';
@@ -286,14 +286,14 @@ export async function draftCoreMessage(data: CoreInput, campaignIn: CoreCampaign
 - Write flat declarative sentences. Do not use these shapes: three parallel items in a row, "not X but Y", "this is not X, it is Y", "X is not Y. It is Z.", fragments for emphasis ("Not a month. Not a week."), "this is not abstract", a closing line that turns the meaning around, a stock opener ("X has real consequences for real people"), or any dash. If you want a dash, end the sentence and start a new one.
 - WORK THE POINTS IN. When the constituent shared their own words, attach each organization point to the nearest related thing they said, in the same sentence or the next ("Like him, about 60 percent of the people in county jails have not been convicted"). Points that connect to nothing they said go together in one short paragraph just before the ask. Never put three or more point sentences in a row, never a list, and never the whole set of points after their story as a block.
 - AN ORGANIZATION'S POINT IS THE ORGANIZATION'S. Never write it as the constituent's own experience ("I have seen...", "In my work...", "units like ours") unless they said it themselves. Say it as a plain fact about people in general, or tie it to what they did say.
-- WHEN A POINT ANSWERS AN OPPOSING ARGUMENT, give the organization's answer in the organization's words and stop. Do not say the objection is wrong, does not hold or is settled, and do not add a wider claim than the answer makes. Never state an opposing argument without the organization's answer in the same sentence or the next.
+- WHEN A POINT ANSWERS AN OPPOSING ARGUMENT, give the organization's answer in the organization's words and stop. Do not say the objection is wrong, does not hold or is settled, and do not add a wider claim than the answer makes. Never state an opposing argument without the organization's answer in the same sentence or the next. The organization's answer is the last thing in its sentence: the sentence ends there with a full stop, and the next sentence is about something else. Worked example. Point: "Opponents say the change would cost too much. The organization says it is paid for out of existing fees." Right: "Opponents say the change would cost too much, but the organization says it is paid for out of existing fees." Wrong: that same sentence with "so" or "which means" and a conclusion added after it ("so no one pays more", "so every seller is on equal footing", "so families would see no benefit"): the conclusion is a verdict the organization did not give.
 - NO CAUSES NOBODY STATED. Connecting and explaining sentences are welcome; a cause or a general fact about the world that neither the constituent nor the organization stated is not. Do not write "that is why", "exists because", "which means" or "because" to join two things unless the cause is in their words, the points or the campaign description. Bad: "that shortfall is why units like ours close", "Part-time rentals like mine add income for homeowners", "they are waiting for trial because they cannot come up with money", "and the harm to their lives keeps going long after they get out", "so the money does not have to come from somewhere else".
 - WHEN THE ASK IS TO COSPONSOR, the position sentence says the constituent supports the bill by its number ("I support H.R. 3390."). Never write that Congress, the Senate or the House should cosponsor: the same body goes to both chambers, and only members of the chamber the bill is in can cosponsor it.
 - Carry the organization's points in different sentence forms. Never write three sentences in a row that begin the same way, and never one parallel sentence per point.
 - The body's first sentence is their position. It must not restate who the constituent is or where they are; the opening already did.
 - ONE issue only — the one given. Do not drift into other topics.
 ${talkingPointsRule}
-- If the constituent shared a personal story, it follows the position sentence and it is the part no other letter has. Tell it in their words and keep their meaning exactly. Quote their own phrases where they fit. Say what they said and stop: do not set a scene, do not describe a feeling they did not name, and do not add stakes they did not state. Do not add ages, incomes, jobs, family members, diagnoses, insurance status, dollar amounts, dates, distances, durations, events, outcomes, or what other people said or intended. Then connect their experience to the issue in one or two plain sentences. Connecting and explaining sentences are welcome: a letter should read as a complete short letter, not a list of fragments.
+- If the constituent shared a personal story, it follows the position sentence and it is the part no other letter has. Tell it in their words and keep their meaning exactly. Quote their own phrases where they fit. Say what they said and stop: do not set a scene, do not describe a feeling they did not name, and do not add stakes they did not state. Do not add ages, incomes, jobs, family members, diagnoses, insurance status, dollar amounts, dates, distances, durations, events, outcomes, or what other people said or intended. WHAT THEY SAID WOULD OR COULD HAPPEN STAYS THAT WAY. When they answer what a bill or a change would do for them ("I could keep my dental plan", "we might be able to move"), the letter keeps it conditional and in their terms. Never turn a hope or a possibility into something that happened or is true now ("what I spend on rent is what used to let me keep my dental plan"), and never state a trade-off or a loss they did not state. Then connect their experience to the issue in one or two plain sentences. Connecting and explaining sentences are welcome: a letter should read as a complete short letter, not a list of fragments.
 ${campaign ? "- If the constituent shared no personal story, build the letter from the campaign's position, its talking points, and what the bill is about as the campaign states it. Speak about people in general, never about the constituent's own town, family, work, or experiences, and invent no story for them." : "- If the constituent shared no personal story, argue from their goal and general reasoning with real substance: why the issue matters, who is affected, what is at stake. Speak about people in general, never about the constituent's own town, family, work, or experiences. Do not describe local conditions or events as fact."}
 - Never change who people are: keep every person's gender, number, relationship, and age exactly as the constituent gave them (a daughter stays a daughter; one child stays one child). Never add frequency or duration words the constituent did not say ("every day", "always", "for years", "constantly").
 - Never invent a name for a bill. Refer to a bill by the number given and never copy its official title or any drafting number into the letter; use the title only to understand what the bill is about. Use a bill number only when the campaign or the constituent supplied it. Never bring in a bill from memory.
@@ -426,6 +426,8 @@ Draft the core message.`;
     // Why each attempt was rejected, so a 502 in the logs says what happened.
     const rejects: string[] = [];
     let pointsRetried = false;
+    let dashRetried = false;
+    const DASH_NOTE = 'YOUR PREVIOUS DRAFT USED A DASH (an em dash or en dash). Write the same text again with no dash anywhere. Keep every word and every fact, change nothing else. Where the dash joined two statements, make each statement its own sentence. Where it set something off, use commas.';
     // Three attempts. They are for a model that returned prose instead of
     // JSON, or narrated its own edit. Punctuation is not worth an attempt.
     for (let attempt = 0; attempt < 3; attempt++) {
@@ -453,7 +455,10 @@ Draft the core message.`;
         body = '';
         continue;
       }
-      body = deDash(rawBody);
+      // A dash is asked away once (see DASH_NOTE). Only a draft that still has one after that is repaired in code, and the repair
+      // makes a new sentence where two full statements were joined, never a comma splice.
+      const wantsDashRetry = hasDash(rawBody) && !dashRetried && attempt < 2 && Date.now() < deadline - 18_000;
+      body = deDashBody(rawBody);
       if (!body || body.length < 40) continue;
       if (officialStance) {
         const side = String(out?.side ?? '').trim().toUpperCase();
@@ -468,15 +473,24 @@ Draft the core message.`;
         }
       }
       registerCandidate(body, out);
+      if (wantsDashRetry) candidates[candidates.length - 1].hard += 0.5;
       // On the cleaned body, not the raw one. deDash has already turned the
       // dashes into commas, and a dash counts as a cadence tell, so checking
       // the raw text sent almost every draft back for a rewrite it did not
       // need: the model reaches for a dash most times it writes a paragraph.
       const cadence = detectAiCadence(body);
       if (attempt === 0 && cadence.length > 0) {
+        if (wantsDashRetry) dashRetried = true;
         const named = cadenceSentences(body).slice(0, 3);
-        correction = `YOUR PREVIOUS DRAFT used machine-writing shapes: ${cadence.slice(0, 3).map((c) => `"${c}"`).join(', ')}.${named.length ? ` They are in ${named.length === 1 ? 'this sentence' : 'these sentences'}: ${named.map((n) => `"${n}"`).join(' ')}` : ''} Rewrite ${named.length ? 'only those sentences' : 'the draft'} in flat declarative sentences with none of them, and keep every fact of the constituent's and every talking point they carry.`;
+        correction = `YOUR PREVIOUS DRAFT used machine-writing shapes: ${cadence.slice(0, 3).map((c) => `"${c}"`).join(', ')}.${named.length ? ` They are in ${named.length === 1 ? 'this sentence' : 'these sentences'}: ${named.map((n) => `"${n}"`).join(' ')}` : ''} Rewrite ${named.length ? 'only those sentences' : 'the draft'} in flat declarative sentences with none of them, and keep every fact of the constituent's and every talking point they carry.${wantsDashRetry ? ` ${DASH_NOTE}` : ''}`;
         rejects.push(`attempt ${attempt}: ${correction.slice(0, 120)}`);
+        body = '';
+        continue;
+      }
+      if (wantsDashRetry) {
+        dashRetried = true;
+        correction = DASH_NOTE;
+        rejects.push(`attempt ${attempt}: dash in the draft, asked once for the same text without it`);
         body = '';
         continue;
       }
@@ -822,7 +836,7 @@ Draft the core message.`;
     // Spanish reading copy of the core: for the participant's eyes, never sent.
     // The reading copy is of the letter that is sent. When code changed the English after the model translated it, the Spanish is
     // made again from the final English; when that fails there is no reading copy rather than one that disagrees.
-    let rawBodyEs = original ? deDash(String(out?.body_es ?? '').trim()) : '';
+    let rawBodyEs = original ? deDashBody(String(out?.body_es ?? '').trim()) : '';
     if (original && body !== bodyAsModelWrote) {
       rawBodyEs = (await translateToSpanish(body)) ?? '';
       if (!rawBodyEs) console.warn('[generate-core] the Spanish reading copy could not be rebuilt after a change to the English letter; none is returned');

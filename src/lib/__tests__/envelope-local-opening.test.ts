@@ -21,3 +21,19 @@ describe('the opening of a letter to a local official', () => {
     expect(msg.body).not.toMatch(/89506-2933/);
   });
 });
+
+describe('one constituent line in a state letter', () => {
+  const senator = { id: 's1', name: 'Pat Reyes', lastName: 'Reyes', title: 'Senator', level: 'state', chamber: 'upper', district: '15', state: 'NV' } as unknown as Official;
+  const o = { committeeName: null, verb: 'support', stageGoal: null, headline: 'lot rent', billRef: 'SB 318', senderName: 'Test Person', city: 'Reno', stateCode: 'NV', zip: '89501' } as const;
+  const count = (t: string) => (t.match(/constituent/gi) ?? []).length;
+  it('keeps the district line when the opening does not say it', () => {
+    const m = buildEnvelope('I support SB 318.', senator, { ...o, coreOpening: 'I live in Reno and I am writing about lot rent.' });
+    expect(m.body).toContain('I am a constituent in Senate District 15.');
+  });
+  it('drops it when the opening already says the writer is a constituent', () => {
+    const m = buildEnvelope('I support SB 318.', senator, { ...o, coreOpening: 'I am a constituent writing about mobile home lot rents.' });
+    expect(count(m.body)).toBe(1);
+    expect(m.body).toContain('I am a constituent writing about mobile home lot rents.');
+    expect(m.body).not.toContain('Senate District 15');
+  });
+});

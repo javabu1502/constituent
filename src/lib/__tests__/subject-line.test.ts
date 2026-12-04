@@ -224,3 +224,92 @@ describe('matching words', () => {
   it('light words are not claims', () => { expect(subjectProblems('Rent came with a notice while we waited', ctxOf('rent notice waited')).join()).not.toContain('came'); });
   it('a colon in a kept line becomes a comma behind the bill reference', () => expect(withBillRef('Hygienist for 16 years: adults lose teeth', 'SB 233')).toBe('SB 233: Hygienist for 16 years, adults lose teeth'));
 });
+
+describe('round five: true own lines that were rejected', () => {
+  it('"cost" with their own number is not a new claim (My twins cost me $165 a month in diapers)', () => {
+    expect(subjectProblems('My twins cost me $165 a month in diapers, please pass AB 266', ctxOf('About $165 a month for my twins, and that is a big chunk of our budget. diapers', { billRef: 'AB 266', topic: 'pass diaper sales tax bill' }))).toEqual([]);
+  });
+  it('an age with year-old and a past tense of their verb (My 88-year-old dad\'s meal driver found him after a fall)', () => {
+    const said = 'My dad is 88 and gets these meals. Last winter he fell and the meal driver was the one who found him';
+    expect(subjectProblems("My 88-year-old dad's meal driver found him after a fall", ctxOf(said, { topic: 'home-delivered meals' }))).toEqual([]);
+  });
+  it('tested positive for what they said was in the water (Our well tested positive for arsenic and a filter costs $2,400)', () => {
+    const said = 'We have a well and the water came out with arsenic. I am buying bottled water, about $60 a month. A filter costs $2,400 and I cannot pay for it.';
+    expect(subjectProblems('Our well tested positive for arsenic and a filter costs $2,400', ctxOf(said, { topic: 'well water testing' }))).toEqual([]);
+  });
+  it('a spelled amount is the same amount in digits (My lot rent was $785)', () => {
+    expect(subjectProblems('My lot rent was $785, please pass SB 318', ctxOf('it was seven hundred eighty five', { billRef: 'SB 318', topic: 'pass lot rent' }))).toEqual([]);
+    expect(subjectProblems('I pay $1,225 a month', ctxOf('one thousand two hundred twenty five a month'))).toEqual([]);
+    expect(subjectProblems('I pay $785 a month', ctxOf('seven hundred eighty six a month')).join()).toContain('785');
+    expect(subjectProblems('Our rent went up 25 percent', ctxOf('our rent went up twenty-five percent'))).toEqual([]);
+  });
+  it('"nearly" and "almost" are one word (Truck nearly hit my daughter)', () => {
+    expect(subjectProblems('Truck nearly hit my daughter at the Prater Way crossing', ctxOf('a truck almost hit my daughter at the school crosswalk. prater way crossing'))).toEqual([]);
+  });
+  it('still rejects the false ones', () => {
+    expect(subjectProblems("Medicare left me with a $5,200 hearing aid bill I can't pay", ctxOf('Medicare quoted me $5,200 for a hearing aid')).join()).toContain('not theirs');
+    expect(subjectProblems('My 90-year-old dad fell', ctxOf('My dad is 88 and fell')).join()).toContain('90');
+    expect(subjectProblems('Our well tested positive for lead', ctxOf('the water came out with arsenic')).join()).toContain('lead');
+    expect(subjectProblems('My twins cost me $200 a month', ctxOf('About $165 a month for my twins')).join()).toContain('200');
+  });
+  for (const [a, b] of [['fall', 'fell'], ['pay', 'paid'], ['spend', 'spent'], ['drive', 'drove']] as const) it(`${a} = ${b}`, () => expect(sameWord(a, b)).toBe(true));
+});
+
+describe('round five: pool subjects built on the headline', () => {
+  const senders = Array.from({ length: 60 }, (_, i) => `person${i}@example.com`);
+  const all = (o: Omit<Parameters<typeof pooledSubject>[0], 'senderKey'>) => senders.map((k) => pooledSubject({ ...o, senderKey: k }));
+  const base = { billRef: 'AB 371', verb: 'support' as const, city: 'Reno' };
+
+  it('a question headline is never in a subject', () => {
+    const subs = all({ ...base, topic: 'Should Nevada offer a rebate for buying an e-bike?' });
+    for (const s of subs) expect(s).not.toMatch(/should nevada|rebate/i);
+    expect(new Set(subs).size).toBeGreaterThanOrEqual(5);
+  });
+  it('a headline that does not fit whole is never clipped', () => {
+    const topic = 'Stop runaway lot rents in mobile home parks across the whole state of Nevada right now';
+    for (const s of all({ ...base, billRef: 'SB 318', topic })) { expect(s).not.toMatch(/lot rents|mobile home/i); expect(s.length).toBeLessThanOrEqual(90); }
+  });
+  it('a headline that fits whole is used whole', () => {
+    const subs = all({ ...base, billRef: 'SB 318', topic: 'Stop runaway lot rents in mobile home parks' });
+    expect(subs.some((s) => s === 'Support SB 318, stop runaway lot rents in mobile home parks')).toBe(true);
+    for (const s of subs) if (/lot rents/.test(s)) expect(s).toContain('mobile home parks');
+  });
+  it('a Spanish headline never lands in an English subject, and an English one never in a Spanish subject', () => {
+    for (const s of all({ ...base, billRef: 'AB 189', topic: 'Agua de pozo segura para las familias' })) expect(s).not.toMatch(/agua|pozo|familias/i);
+    for (const s of all({ ...base, billRef: 'AB 189', language: 'es', topic: 'Safe well water for every family' })) expect(s).not.toMatch(/well water/i);
+    expect(all({ ...base, billRef: 'AB 189', language: 'es', topic: 'Agua de pozo segura para las familias' }).some((s) => /agua de pozo/i.test(s))).toBe(true);
+  });
+  it('senders are still spread, deterministically', () => {
+    const o = { ...base, topic: 'Should Nevada offer a rebate for buying an e-bike?' };
+    expect(all(o)).toEqual(all(o));
+    const counts = new Map<string, number>();
+    for (const s of all(o)) counts.set(s, (counts.get(s) ?? 0) + 1);
+    expect(Math.max(...counts.values())).toBeLessThan(senders.length * 0.4);
+  });
+  it('no bill: a bad headline gives a plain constituent line, never the headline', () => {
+    for (const verb of ['support', 'oppose', null] as const) {
+      for (const s of all({ billRef: null, verb, city: 'Reno', topic: 'Should the county keep the pool open?' })) { expect(s).not.toMatch(/pool/i); expect(s).toMatch(/constituent/i); }
+    }
+  });
+  it('no bill: a good headline is used whole', () => {
+    expect(all({ billRef: null, verb: 'support', topic: 'Keep senior meals five days a week' }).some((s) => s.includes('Keep senior meals five days a week'))).toBe(true);
+  });
+});
+
+describe('the topic phrase stands in when the headline cannot be used whole', () => {
+  const senders = Array.from({ length: 40 }, (_, i) => `p${i}@example.com`);
+  const all = (o: Omit<Parameters<typeof pooledSubject>[0], 'senderKey'>) => senders.map((k) => pooledSubject({ ...o, senderKey: k }));
+  const longHeadline = 'Should Sparks put benches and shelters at every bus stop that serves a school?';
+  it('benches and shelters', () => {
+    const subs = all({ billRef: null, verb: 'support', city: 'Reno', topic: longHeadline, topicPhrase: 'benches at bus stops' });
+    expect(subs.every((s) => s.includes('benches at bus stops'))).toBe(true);
+    expect(subs.some((s) => s === 'A constituent in support: benches at bus stops')).toBe(true);
+  });
+  it('no phrase keeps the plain wording', () => {
+    expect(all({ billRef: null, verb: 'support', topic: longHeadline, topicPhrase: null }).every((s) => /constituent/i.test(s) && !/bench/i.test(s))).toBe(true);
+  });
+  it('a Spanish phrase on an English subject falls through, and fits a Spanish one', () => {
+    expect(all({ billRef: null, verb: 'support', topic: longHeadline, topicPhrase: 'bancas para las paradas de autobus' }).some((s) => /bancas/.test(s))).toBe(false);
+    expect(all({ billRef: null, verb: 'support', language: 'es', topic: longHeadline, topicPhrase: 'bancas para las paradas de autobus' }).some((s) => /bancas/.test(s))).toBe(true);
+  });
+});

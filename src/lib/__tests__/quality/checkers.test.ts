@@ -266,3 +266,16 @@ describe('L5 invented material', () => {
     expect(K.titleUsed('the vehicles used by the Department of Corrections', title)).toEqual([]);
   });
 });
+
+describe('L14 comma splices and L15 doubled constituent lines', () => {
+  it('finds the two quoted splices and leaves ordinary commas', () => {
+    expect(K.commaSplices('Under current law, the Forest Service can only charge fees at sites with restrooms and trash pickup, S. 1904 would remove that protection and allow fees.')).toHaveLength(1);
+    expect(K.commaSplices('Last winter he fell and the meal driver was the one who found him, it was February or March.')).toHaveLength(1);
+    expect(K.commaSplices('Last winter he fell, and the driver found him. It was February or March.')).toEqual([]);
+    expect(K.commaSplices('Under current law, the Forest Service can only charge fees at sites with restrooms. S. 1904 would remove that.')).toEqual([]);
+  });
+  it('counts constituent lines', () => {
+    expect(K.constituentLines('I am a constituent in Senate District 15.\n\nI am a constituent writing about lot rent.')).toHaveLength(2);
+    expect(K.constituentLines('I am a constituent in Senate District 15.\n\nI live in Reno and I am writing about lot rent.')).toHaveLength(1);
+  });
+});

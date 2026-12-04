@@ -77,7 +77,7 @@ function getPartyColors(party: string): { bg: string; text: string } {
 /** Starter draft for when AI generation is unavailable (CAPTCHA failure,
  * outage, daily quota). Built entirely from the user's own words — their
  * issue, ask, and story — so it still reads as their message. */
-function buildFallbackMessage(
+export function buildFallbackMessage(
   rep: ContactState['selectedReps'][number],
   opts: {
     contactMethod: ContactState['contactMethod'];

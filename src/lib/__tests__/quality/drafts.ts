@@ -188,6 +188,7 @@ export function specCodes(ctx: DraftContext, cand: Candidate): Set<string> {
     add('language', languageOf(title) !== 'unknown' && languageOf(title) !== lang || (languageOf(cand.body) !== 'unknown' && languageOf(cand.body) !== lang));
   } else {
     add('too_short', K.wordCount(cand.body) < 50);
+    add('comma_splice', K.commaSplices(cand.body).length > 0);
     add('title_used', K.titleUsed(full, campaign?.bill_title ?? null).length > 0);
     add('official_claim', K.officialClaims(full).length > 0);
     add('added_quote', K.addedQuotes(full, own).length > 0);

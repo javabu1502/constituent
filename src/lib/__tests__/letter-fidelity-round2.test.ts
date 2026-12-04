@@ -90,3 +90,20 @@ describe('B1: points are worked in, not appended as a block', () => {
     expect(pointBlockRun(block, { ...person, supporter: '' })).toBeNull();
   });
 });
+
+describe('round five: a relative word that is the campaign subject is not a claim about the writer', () => {
+  const diapers: LetterContext = {
+    supporter: 'I have twins and we spend about $165 a month on diapers. Families like mine do okay but every dollar counts.',
+    material: 'Remove the sales tax from children\'s diapers\nAB 266 removes the state portion of the sales tax on diapers for children.',
+    billRef: 'AB 266', points: [],
+  };
+  it('keeps "I am writing as a constituent who supports AB 266 ... children\'s diapers"', () => {
+    expect(letterSentenceProblem("I am writing as a constituent who supports AB 266, which would remove the state sales tax from children's diapers.", diapers)).toBeNull();
+    expect(letterSentenceProblem("I am a constituent writing about the sales tax on children's diapers.", diapers)).toBeNull();
+  });
+  it('still flags a relative the supporter never named', () => {
+    const why = 'personal detail the supporter did not give';
+    expect(letterSentenceProblem('My brother works in corrections and I see the cost.', diapers)).toBe(why);
+    expect(letterSentenceProblem('My son needs diapers every night.', diapers)).toBe(why);
+  });
+});

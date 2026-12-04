@@ -477,3 +477,59 @@ describe('round 4 follow-ups from the live run', () => {
     expect(repairQuestion(t, ctx({ ackSentence: true }))).toBe('Changing the clocks twice a year can be its own letter afterwards. What do you want your officials to do about the fireworks?');
   });
 });
+
+describe('round five: "you or people you know" is one group, a yes/no stake question is asked again open', () => {
+  const t = ['SSA office in Elko closed', 'reopen it', 'drove 4 hrs to reno for a card'];
+  it('no either-or fault on an inclusive pair', () => {
+    for (const q of [
+      'How has the closure of the SSA office in Elko affected you or people you know?',
+      'How does the gravel pit affect you or your family?',
+      'How does the traffic affect you or your neighbors?',
+      'How does this affect you or someone you know?',
+    ]) expect(code(q, { ownTurns: t })).toBeNull();
+    expect(code('¿Cómo le afecta esto a usted o a su familia?', { lang: 'es', ownTurns: ['el cierre'] })).toBeNull();
+  });
+  it('a real choice is still an either-or', () => {
+    expect(code('Has this delay affected your household or financial situation in any way?', { ownTurns: t })).toBe('either_or');
+    expect(code('Is it the cost or the distance that hurts more?', { ownTurns: t })).toBe('either_or');
+  });
+  it('a yes/no with the pair is a yes/no fault and the repair does not cut it', () => {
+    const q = 'Would the gravel pit operations affect you or people you know?';
+    expect(code(q, { ownTurns: t })).toBe('yes_no');
+    expect(repairQuestion(q, ctx())).toBe(q);
+  });
+  it('yes/no, then yes/no again: the retry asks for the same question in open form and the clean third call is sent', async () => {
+    const seen: (string | undefined)[] = [];
+    const replies = ['Would the gravel pit operations affect you or people you know?', 'Does the gravel pit affect you?', 'How would the gravel pit affect you or people you know?'];
+    let i = 0;
+    const out = await guardedContactQuestion({ earlier: [], ownTurns: ['the gravel pit permit near the school'], call: async (x) => { seen.push(x); return replies[i++]; } });
+    expect(seen[1]).toMatch(/Write the same question again in open form/);
+    expect(seen[1]).toMatch(/begin with "how" or "what"/);
+    expect(seen[2]).toMatch(/begins with "how" or "what"/);
+    expect(out).toBe('How would the gravel pit affect you or people you know?');
+  });
+  it('the open retry is used when it is clean', async () => {
+    const replies = ['Would the gravel pit operations affect you or people you know?', 'How would the gravel pit operations affect you or people you know?'];
+    let i = 0;
+    expect(await guardedContactQuestion({ earlier: [], ownTurns: ['the gravel pit permit near the school'], call: async () => replies[i++] })).toBe(replies[1]);
+  });
+});
+
+describe('round five: payload', () => {
+  const msgs = [G, U('ssa office in elko closed'), A('What do you want your officials to do about the SSA office in Elko closing?'), U('reopen it')];
+  it('a bare "reopen it" does not replace the model\'s ask that names the thing', () => {
+    const r = repairAsk('Reopen the SSA office in Elko.', { messages: msgs, ownTurns: ['ssa office in elko closed', 'reopen it'] });
+    expect(r.text).toBe('Reopen the SSA office in Elko.');
+    expect(r.changed).toBeNull();
+  });
+  it('an empty model ask is still filled from their words', () => {
+    expect(repairAsk('', { messages: msgs, ownTurns: ['ssa office in elko closed', 'reopen it'] }).text).toBe('reopen it');
+  });
+  it('a label that is a noun and a past-tense verb is a clause', () => {
+    const c = { their: 'ssa office in elko closed the va shuttle from pahrump got cancelled', lang: 'en' as const, mixed: false };
+    expect(issueFault('SSA office in Elko closed', c)).toMatch(/clause/);
+    expect(issueFault('VA shuttle from Pahrump cancelled', c)).toMatch(/clause/);
+    expect(issueFault('the SSA office closing in Elko', c)).toBeNull();
+    expect(issueFault('the VA shuttle cancellation', c)).toBeNull();
+  });
+});
