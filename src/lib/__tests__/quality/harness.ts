@@ -59,7 +59,7 @@ export interface GuideCase {
   stance?: 'support' | 'oppose' | 'undecided';
   rules: string[];
   note?: string;
-  turns: { user: string; mock_model: string[]; expect: Expect }[];
+  turns: { user: string; mock_model: string[]; /** Campaign only: the sufficiency judge's raw response for this turn. Absent means no judge (the code rule decides). */ judge?: string; expect: Expect }[];
 }
 
 export type AnyCase = GuideCase | DraftCase;
@@ -162,7 +162,7 @@ export async function runGuideCase(c: GuideCase): Promise<CaseResult> {
     messages.push({ role: 'user', content: t.user });
     let out: TurnOutput;
     if (c.guide === 'story') out = await storyTurn(camp!, messages, t.mock_model);
-    else if (c.guide === 'campaign') out = await campaignTurn(camp!, c.stance ?? null, messages, t.mock_model);
+    else if (c.guide === 'campaign') out = await campaignTurn(camp!, c.stance ?? null, messages, t.mock_model, t.judge);
     else if (c.guide === 'contact') out = await contactTurn(messages, t.mock_model);
     else out = followUpQuestions(t.mock_model);
     modelCalls += out.calls.length;
@@ -257,7 +257,7 @@ export async function runGuideCase(c: GuideCase): Promise<CaseResult> {
     }
 
     // ---- model calls (spec design section d: at most 2, zero when the code decides)
-    const ceiling = e.max_model_calls ?? (t.mock_model.length === 0 ? 0 : 2);
+    const ceiling = (e.max_model_calls ?? (t.mock_model.length === 0 ? 0 : 2)) + (t.judge !== undefined ? 1 : 0);
     if (out.calls.length > ceiling) fail('H1', 'model_calls', `${where}: ${out.calls.length} model calls, ceiling ${ceiling} (${out.calls.map((x) => x.feature).join(', ')})`);
 
     // ---- can_draft

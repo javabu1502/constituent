@@ -102,8 +102,9 @@ export function campaignGuideTurnDirective(
   const done = asked.length ? ` Already asked, never ask again in any wording: ${asked.join(', ')}.` : '';
   const stated = [...state.specifics.durations, ...state.specifics.money, ...state.specifics.counts, ...state.specifics.dates];
   const known = stated.length ? ` They already told you: ${stated.slice(0, 6).join('; ')}. Never ask for those again.` : '';
+  const about = plan.about ? ` Ask it about "${plan.about}", their own words.` : '';
   const fix = correction ? `\n\n## CORRECTION\n${correction}` : '';
-  return `${facts} The hand-off sentence is never allowed in your reply. Ask exactly one question, one sentence, for this piece only: ${PIECE_TEXT[plan.piece](policy, plan, state)}${done}${known} Do not repeat or rephrase any earlier question of yours.${fix}`;
+  return `${facts} The hand-off sentence is never allowed in your reply. Ask exactly one question, one sentence, for this piece only: ${PIECE_TEXT[plan.piece](policy, plan, state)}${about}${done}${known} Do not repeat or rephrase any earlier question of yours.${fix}`;
 }
 
 export function buildCampaignInterviewBlocks(

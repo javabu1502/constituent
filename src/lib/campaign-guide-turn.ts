@@ -18,11 +18,16 @@ import { guideLanguage, runTurn, type TurnResult } from './guide-engine';
 import { guideSubject, openingQuestion, titleGuards } from './opening-question';
 import type { SystemBlock } from './system-blocks';
 
+/** The sufficiency judge's call: the default generation model, JSON back as text. */
+export type CampaignJudge = (system: string, user: string) => Promise<string>;
+
 export type Stance = 'support' | 'oppose' | 'undecided' | null | undefined;
 
 export interface CampaignGuideCampaign extends CampaignInterviewContext {
   campaign_type?: string | null;
   story_prompt?: string | null;
+  /** The organization's talking points, when it wrote any. */
+  message_template?: string | null;
 }
 
 export interface Transcript {
@@ -51,14 +56,26 @@ export async function campaignGuideTurn(opts: {
   topic: string | null | undefined;
   messages: ReadonlyArray<Transcript>;
   complete: CampaignComplete;
+  /** Omit to decide by the code rule alone. */
+  judge?: CampaignJudge;
 }): Promise<TurnResult> {
-  const { campaign, stance, topic, messages, complete } = opts;
+  const { campaign, stance, topic, messages, complete, judge } = opts;
   const ctx = campaignGuideContext(campaign, stance, topic, messages);
   const withOpening = { ...campaign, topic, opening_question: openingQuestion(campaign) };
+  const ask = campaign.is_official
+    ? 'An official weigh-in: the organization asks a yes or no question and takes no side.'
+    : `The organization asks officials to ${campaign.direction === 'oppose' ? 'OPPOSE' : 'SUPPORT'} it${campaign.bill_ref ? ` (${campaign.bill_ref})` : ''}.`;
+  const judgeContext = `## CAMPAIGN
+Policy: ${ctx.subject ?? 'unnamed'}. Headline: ${campaign.headline}. ${campaign.description}
+${ask}
+Position: ${campaign.is_official ? `the constituent's stance is ${stance ?? 'not given'}` : 'the constituent chose to take part'}.
+The organization's own talking points: ${campaign.message_template?.trim() ? 'yes, they will be added to the letter' : 'none'}.`;
   return runTurn({
     def: campaignGuideDef,
     ctx,
     messages,
+    judgeContext,
+    judge: judge ? (req) => judge(req.system, req.user) : undefined,
     complete: (req) =>
       complete(
         buildCampaignInterviewBlocks(withOpening, stance, { plan: req.plan, state: req.state, correction: req.correction }),

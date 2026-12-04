@@ -61,7 +61,7 @@ function fill(t: Template, ctx: GuideCtx, state: State, noun: string | null): st
 export function generateQuestion(def: GuideDef, ctx: GuideCtx, plan: QuestionPlan, state: State): string | null {
   const piece = def.pieces.find((p) => p.id === plan.piece);
   if (!piece) return null;
-  let noun: string | null = null;
+  let noun: string | null = plan.about ?? null;
   for (let i = state.answers.length - 1; i >= 0 && !noun; i--) noun = nounIn(state.answers[i], ctx.lang);
   for (const t of piece.templates) {
     if (t.target === '@relation' ? !state.relation || plan.target !== state.relation : t.target !== undefined && t.target !== plan.target) continue;

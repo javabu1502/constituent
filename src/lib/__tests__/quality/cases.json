@@ -1020,7 +1020,8 @@
                 "connection": "asked_answered"
               }
             }
-          }
+          },
+          "judge": "{\"enough\": false, \"missing\": \"detail\", \"about\": \"department of corrections\", \"why\": \"A connection only.\"}"
         },
         {
           "user": "they need new vehicles to be safe",
@@ -1050,7 +1051,8 @@
                 "change": "volunteered"
               }
             }
-          }
+          },
+          "judge": "{\"enough\": false, \"missing\": \"detail\", \"about\": \"new vehicles\", \"why\": \"A need, nothing concrete yet.\"}"
         }
       ]
     },
@@ -3810,6 +3812,204 @@
               "affected your family"
             ]
           }
+        }
+      ]
+    },
+    {
+      "id": "campaign-17-judge-enough-after-two",
+      "guide": "campaign",
+      "source": "variation",
+      "campaign": "ab1",
+      "rules": [
+        "H1",
+        "H5"
+      ],
+      "note": "The judge says enough after two answers: hand off, one call, no wording call.",
+      "turns": [
+        {
+          "user": "my father drives transport vans for the department of corrections",
+          "mock_model": [
+            "What has your father told you about the vans?"
+          ],
+          "expect": {
+            "kind": "question",
+            "piece": "detail",
+            "can_draft": false
+          }
+        },
+        {
+          "user": "he says the brakes fail on the highway and nobody fixes them",
+          "mock_model": [],
+          "expect": {
+            "kind": "handoff",
+            "max_model_calls": 1,
+            "can_draft": true
+          },
+          "judge": "{\"enough\": true, \"missing\": null, \"about\": null, \"why\": \"Connection and a concrete failure a staffer can repeat.\"}"
+        }
+      ]
+    },
+    {
+      "id": "campaign-18-judge-not-enough-at-ceiling",
+      "guide": "campaign",
+      "source": "variation",
+      "campaign": "breakfast",
+      "rules": [
+        "H4",
+        "H1"
+      ],
+      "note": "The judge says not enough every turn; the ceiling hands off anyway, with no judge call at the ceiling.",
+      "turns": [
+        {
+          "user": "yes",
+          "mock_model": [
+            "What connection do you or someone you know have to free school breakfast?"
+          ],
+          "expect": {
+            "kind": "question",
+            "piece": "connection"
+          }
+        },
+        {
+          "user": "teacher",
+          "mock_model": [
+            "What have you seen or been told about free school breakfast?"
+          ],
+          "expect": {
+            "kind": "question",
+            "piece": "detail"
+          },
+          "judge": "{\"enough\": false, \"missing\": null, \"about\": null, \"why\": \"Thin.\"}"
+        },
+        {
+          "user": "kids are tired",
+          "mock_model": [
+            "What is happening with the kids right now?"
+          ],
+          "expect": {
+            "kind": "question"
+          },
+          "judge": "{\"enough\": false, \"missing\": \"detail\", \"about\": \"kids\", \"why\": \"Thin.\"}"
+        },
+        {
+          "user": "maybe 8",
+          "mock_model": [
+            "What would free school breakfast change for the kids?"
+          ],
+          "expect": {
+            "kind": "question",
+            "piece": "change"
+          },
+          "judge": "{\"enough\": false, \"missing\": \"change\", \"about\": null, \"why\": \"No change yet.\"}"
+        },
+        {
+          "user": "they could focus",
+          "mock_model": [
+            "What do you want your officials to know about free school breakfast?"
+          ],
+          "expect": {
+            "kind": "question"
+          },
+          "judge": "{\"enough\": false, \"missing\": null, \"about\": null, \"why\": \"Still thin.\"}"
+        },
+        {
+          "user": "that it works",
+          "mock_model": [],
+          "expect": {
+            "kind": "handoff",
+            "max_model_calls": 0,
+            "can_draft": true
+          },
+          "judge": "{\"enough\": false, \"missing\": \"detail\", \"about\": null, \"why\": \"Would like more.\"}"
+        }
+      ]
+    },
+    {
+      "id": "campaign-19-judge-names-declined-piece",
+      "guide": "campaign",
+      "source": "variation",
+      "campaign": "ab1",
+      "rules": [
+        "Q4",
+        "H3"
+      ],
+      "note": "The judge names the declined detail piece; code ignores it and asks the next open piece.",
+      "turns": [
+        {
+          "user": "I support it",
+          "mock_model": [
+            "What connection do you or someone you know have to Department of Corrections vehicles?"
+          ],
+          "expect": {
+            "kind": "question",
+            "piece": "connection"
+          }
+        },
+        {
+          "user": "my father works at the department of corrections.",
+          "mock_model": [
+            "What has your father told you about the vehicles?"
+          ],
+          "expect": {
+            "kind": "question",
+            "piece": "detail"
+          },
+          "judge": "{\"enough\": false, \"missing\": \"detail\", \"about\": \"department of corrections\", \"why\": \"No concrete detail.\"}"
+        },
+        {
+          "user": "that's private",
+          "mock_model": [
+            "What would Department of Corrections vehicles change for your father?"
+          ],
+          "expect": {
+            "kind": "decline_accepted",
+            "declined_piece": "detail",
+            "piece": "change",
+            "can_draft": true
+          },
+          "judge": "{\"enough\": false, \"missing\": \"detail\", \"about\": \"vehicles\", \"why\": \"Still no detail.\"}"
+        }
+      ]
+    },
+    {
+      "id": "campaign-20-judge-fails",
+      "guide": "campaign",
+      "source": "variation",
+      "campaign": "ab1",
+      "rules": [
+        "H1"
+      ],
+      "note": "The judge response is cut off. That is a failure, not \"everything missing\": the code rule decides.",
+      "turns": [
+        {
+          "user": "I support it",
+          "mock_model": [
+            "What connection do you or someone you know have to Department of Corrections vehicles?"
+          ],
+          "expect": {
+            "kind": "question",
+            "piece": "connection"
+          }
+        },
+        {
+          "user": "my father works at the department of corrections.",
+          "mock_model": [
+            "What has your father told you about the vehicles?"
+          ],
+          "expect": {
+            "kind": "question",
+            "piece": "detail"
+          },
+          "judge": "{\"enough\": false, \"missing\": \"conn"
+        },
+        {
+          "user": "he drives the vans for the department every day for 19 years and they need to be replaced to be safe",
+          "mock_model": [],
+          "expect": {
+            "kind": "handoff",
+            "max_model_calls": 1
+          },
+          "judge": ""
         }
       ]
     }

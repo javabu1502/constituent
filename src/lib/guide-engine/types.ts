@@ -81,6 +81,8 @@ export interface GuideDef {
   handoffPattern: RegExp;
   /** Recognises a redirect line in a transcript. */
   redirectPattern: RegExp;
+  /** The sufficiency judge's rubric and worked examples (text). Omit it and the code rule decides alone. */
+  judge?: { rubric: string; examples: string };
   /** Content words a question may use without the person having said them (stems are applied). */
   lexicon: string;
 }
@@ -172,8 +174,24 @@ export interface QuestionPlan {
   target: string;
   /** Built by code with no model call (the write-it question). */
   fixed: boolean;
+  /** The judge's noun phrase for the question, when it is in their own words. */
+  about?: string | null;
 }
 export type Plan = QuestionPlan | { kind: 'handoff'; reason: string } | { kind: 'say'; line: SayLine };
+
+export interface JudgeVerdict {
+  enough: boolean;
+  /** A piece id the next question should be for, when not enough. */
+  missing: string | null;
+  /** A short noun phrase from the person's own words. */
+  about: string | null;
+  why: string;
+}
+
+export interface JudgeRequest {
+  system: string;
+  user: string;
+}
 
 export interface Failure {
   code: string;
@@ -189,7 +207,14 @@ export interface TurnResult {
   plan: Plan;
   state: State;
   failures: Failure[];
+  /** Wording calls (at most 2). */
   modelCalls: number;
+  /** 1 when the sufficiency judge was consulted. */
+  judgeCalls: number;
+  /** The judge's verdict, or null when it was not consulted or failed. */
+  verdict: JudgeVerdict | null;
+  /** Why the judge was skipped or failed, for logs. */
+  judgeNote: string | null;
 }
 
 /** What the engine asks the guide's wrapper to put into words. */

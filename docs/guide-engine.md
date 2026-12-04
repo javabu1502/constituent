@@ -13,6 +13,10 @@
 
 `canDraft(def, ctx, messages)` is the Draft button rule: true once a hand-off line was sent, else exactly when `planTurn` for their last message is the hand-off. Server and client call the same function (H7).
 
+## The sufficiency judge
+
+Whether there is enough is a model judgment, made inside code guards (`judge.ts`, `plan.ts`). After each answer, if no guard decides the turn (crisis, redirect, write-it, two declines, the ceiling) and the person has answered at least one question, `runTurn` makes one judge call: the definition's `judge.rubric` and `judge.examples`, the guide's context text, the transcript, and the pieces already asked or declined. It returns strict JSON `{enough, missing, about, why}`. `enough` hands off. Otherwise the piece it names is asked only if still open (a closed or declined piece is ignored and the next open piece is used; none open means hand-off), about the `about` phrase when that phrase is in their words. A failed, timed-out, truncated or off-schema response (`parseVerdict` returns null) is not a verdict: the code rule decides. `JUDGE_MAX_TOKENS` leaves room for the whole JSON. The client never runs the judge: `canDraft` is true once the server's hand-off line is in the transcript, after a decline or write-it, or at the ceiling. Calls per turn: judge plus at most two wording calls; one when the judge says enough.
+
 ## Adding a guide
 
 Write a `GuideDef` (see `types.ts`) and a wrapper. No engine change.
@@ -21,9 +25,10 @@ Write a `GuideDef` (see `types.ts`) and a wrapper. No engine change.
 - `defaultPiece` and `classifyOrder`: how an unrecognised question is read.
 - `ceiling`, `floors` (words or specifics), `minimumWords`.
 - `lines`: hand-off, crisis, need-more, redirect, in both languages; `handoffPattern` and `redirectPattern` so a transcript can be read back.
+- `judge` (optional): `{ rubric, examples }` text for the sufficiency judge, with the piece ids as the allowed `missing` values. Omit it and the code rule decides alone.
 - `lexicon`: content words a question may use without the person having said them (the Q7 check).
 
-The wrapper builds a `GuideCtx` (language, `subject`, `flags` your definition reads, `forbidden` patterns such as a long bill title) and supplies `complete`, which turns a `WordingRequest` (plan, state, correction) into a model call and returns text. It must keep `max_tokens` capped and log usage as before.
+The wrapper builds a `GuideCtx` (language, `subject`, `flags` your definition reads, `forbidden` patterns such as a long bill title) supplies `judge` (a call on the default generation model; log it as its own feature) and `complete`, which turns a `WordingRequest` (plan, state, correction) into a model call and returns text. It must keep `max_tokens` capped and log usage as before.
 
 Two invariants to keep. Every template must read back as the piece and target it was written for (`classifyQuestion`), because the asked log is rebuilt from sent text; the unit test checks this for the campaign definition and a new definition should get the same test. And a decision never reads model output: if a rule needs a fact, add a detector.
 

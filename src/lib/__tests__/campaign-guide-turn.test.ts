@@ -98,7 +98,7 @@ describe('the hand-off', () => {
     expect(out.kind).toBe('question');
     expect(out.reply).not.toMatch(/Draft my letter/);
   });
-  it('the Draft button uses the same function: it is enabled exactly when the server plans the hand-off', async () => {
+  it('the Draft button is enabled when the server handed off, after a decline or "just write it", never on a bare position', async () => {
     const q = 'What connection do you or someone you know have to AB 1?';
     const all: Transcript[][] = [
       [{ role: 'assistant', content: GREETING }, { role: 'user', content: 'I support it' }],
@@ -106,11 +106,11 @@ describe('the hand-off', () => {
       [{ role: 'assistant', content: GREETING }, { role: 'user', content: 'x y' }, { role: 'assistant', content: q }, { role: 'user', content: "I'd rather not say" }],
       [{ role: 'assistant', content: GREETING }, { role: 'user', content: 'My father has driven vans for 19 years and they need to be replaced to be safe, I want my legislators to pass AB1 and I mean it with every word of this sentence here' }],
     ];
-    for (const m of all) {
+    const before = [false, true, true, false];
+    for (const [i, m] of all.entries()) {
       const t = await turn(AB1, m, ['What has your father told you about the vans?']);
-      expect(canDraftFromGuide(m)).toBe(t.kind === 'handoff');
-      if (t.kind === 'handoff') expect(canDraftFromGuide([...m, { role: 'assistant', content: t.reply }])).toBe(true);
-      else expect(canDraftFromGuide([...m, { role: 'assistant', content: t.reply }])).toBe(false);
+      expect(canDraftFromGuide(m)).toBe(before[i]);
+      expect(canDraftFromGuide([...m, { role: 'assistant', content: t.reply }])).toBe(t.kind === 'handoff' || before[i]);
     }
   });
   it('is never enabled on a bare position, and never disabled after a hand-off line', () => {
@@ -124,7 +124,7 @@ describe('weigh-in campaigns', () => {
     const m1: Transcript[] = [{ role: 'assistant', content: 'Hi.' }, { role: 'user', content: 'just write it' }];
     const t1 = await turn(WEIGH_IN, m1, ['x'], { stance: 'undecided', topic: 'Head Start funding' });
     expect(t1).toMatchObject({ kind: 'question', calls: 0, reply: 'What is your view on Head Start funding?' });
-    expect(canDraftFromGuide(m1, { open: true })).toBe(false);
+    expect(canDraftFromGuide(m1, { open: true })).toBe(true);
     const m2: Transcript[] = [...m1, { role: 'assistant', content: t1.reply }, { role: 'user', content: 'I am not sure yet' }];
     const t2 = await turn(WEIGH_IN, m2, ['x'], { stance: 'undecided', topic: 'Head Start funding' });
     expect(t2.kind).toBe('handoff');

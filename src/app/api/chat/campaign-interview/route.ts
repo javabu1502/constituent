@@ -1,6 +1,8 @@
 import { callClaudeStreamFast, fixedTextStream } from '@/lib/claude-stream';
 import { CAMPAIGN_GUIDE_MAX_TOKENS } from '@/lib/campaign-interview-prompt';
 import { campaignGuideTurn, type Transcript } from '@/lib/campaign-guide-turn';
+import { callClaude } from '@/lib/claude';
+import { JUDGE_MAX_TOKENS } from '@/lib/guide-engine';
 import { campaignChatSchema, parseBody } from '@/lib/schemas';
 import { chatLimiter, getClientIp } from '@/lib/rate-limit';
 import { verifyTurnstile } from '@/lib/turnstile';
@@ -70,7 +72,7 @@ export async function POST(request: Request) {
   const admin = createAdminClient();
   const { data: campaign } = await admin
     .from('campaigns')
-    .select('id, headline, description, is_official, issue_area, issue_subtopic, bill_title, ask, parent_campaign_id, direction, language, campaign_type, approval_status, bill_ref, stage_goal, story_prompt')
+    .select('id, headline, description, is_official, issue_area, issue_subtopic, bill_title, ask, parent_campaign_id, direction, language, campaign_type, approval_status, bill_ref, stage_goal, story_prompt, message_template')
     .in('slug', campaignSlugCandidates(campaignSlug))
     .eq('approval_status', 'approved')
     .neq('campaign_type', 'storytelling')
@@ -121,6 +123,8 @@ export async function POST(request: Request) {
       stance,
       topic,
       messages: messages as Transcript[],
+      // Sufficiency is a judgment for the app's default generation model; any failure falls back to the code rule.
+      judge: (system, user) => callClaude(system, user, JUDGE_MAX_TOKENS, { temperature: 0, signal: AbortSignal.timeout(12000), feature: 'campaign-guide-judge' }),
       complete: (system, turns) => readAll(callClaudeStreamFast(system, turns, CAMPAIGN_GUIDE_MAX_TOKENS, undefined, 'campaign-interview')),
     });
     return new Response(fixedTextStream(turn.reply), { headers });

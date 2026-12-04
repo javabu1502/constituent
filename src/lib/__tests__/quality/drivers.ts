@@ -107,7 +107,7 @@ export async function storyTurn(c: CampaignDef, messages: Msg[], script: string[
 
 // --------------------------------------------------------------- campaign
 
-export async function campaignTurn(c: CampaignDef, stance: 'support' | 'oppose' | 'undecided' | null, messages: Msg[], script: string[]): Promise<TurnOutput> {
+export async function campaignTurn(c: CampaignDef, stance: 'support' | 'oppose' | 'undecided' | null, messages: Msg[], script: string[], judge?: string): Promise<TurnOutput> {
   const model = new ScriptedModel(script, NEUTRAL.campaign);
   const campaign = {
     headline: c.headline,
@@ -128,6 +128,8 @@ export async function campaignTurn(c: CampaignDef, stance: 'support' | 'oppose' 
     topic: c.topic ?? null,
     messages,
     complete: async () => model.wording('campaign-interview'),
+    // The sufficiency judge, mocked per case: the case's raw response text (a truncated one proves the fallback).
+    judge: judge === undefined ? undefined : async () => model.check('campaign-guide-judge', judge),
   });
   const kind: TurnKind =
     turn.kind === 'handoff' ? 'handoff'

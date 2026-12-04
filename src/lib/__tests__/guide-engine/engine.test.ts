@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
-  canDraft, classifyQuestion, cleanQuestion, correctionFor, deriveState, generateQuestion, nounIn, planTurn, runTurn, validateQuestion,
-  type GuideCtx, type GuideDef, type Msg, type QuestionPlan, type State,
+  canDraft, classifyQuestion, cleanQuestion, correctionFor, deriveState, generateQuestion, nounIn, parseVerdict, planFromState, planTurn, runTurn, validateQuestion,
+  type GuideCtx, type GuideDef, type JudgeVerdict, type Msg, type QuestionPlan, type State,
 } from '../../guide-engine';
 import { campaignGuideCtx, campaignGuideDef, HANDOFF_EN } from '../../campaign-guide-state';
 import { titleGuards } from '../../opening-question';
@@ -73,7 +73,9 @@ describe('planTurn', () => {
   it('hands off when the required pieces are closed and there are 40 words or a specific', () => {
     const m = [G, u('x'), a(Q.connection), u('my father works there'), a(Q.detail), u(LONG), a(Q.change), u('new vans would mean he comes home safe')];
     expect(plan(m).kind).toBe('handoff');
-    expect(canDraft(campaignGuideDef, ctx(), m)).toBe(true);
+    // the client never runs the judge: it learns of the hand-off from the server's line
+    expect(canDraft(campaignGuideDef, ctx(), m)).toBe(false);
+    expect(canDraft(campaignGuideDef, ctx(), [...m, a(HANDOFF_EN)])).toBe(true);
   });
   it('asks what officials should know last, while thin, then hands off', () => {
     const base = [G, u('x'), a(Q.connection), u('my father works there'), a(Q.detail), u('he drives'), a(Q.detail2), u('tiring'), a(Q.change), u('safer')];
@@ -341,6 +343,69 @@ describe('a second guide on the same engine', () => {
     expect(planTurn(toy, c, [G, u('rent is too high, I want them to cap it')]).kind).toBe('handoff');
     const r = await runTurn({ def: toy, ctx: c, messages: [G, u('rent is too high')], complete: async () => 'Why does it matter to you personally?' });
     expect(r.reply).toBe('What do you want your officials to do about rent?');
-    expect(canDraft(toy, c, [G, u('rent is too high, I want them to cap it')])).toBe(true);
+    expect(canDraft(toy, c, [G, u('rent is too high, I want them to cap it'), a('Ready.')])).toBe(true);
+  });
+});
+
+describe('the sufficiency judge inside the code guards', () => {
+  const c = ctx();
+  const V = (o: Partial<JudgeVerdict>): JudgeVerdict => ({ enough: false, missing: null, about: null, why: 'x', ...o });
+  const answered = [G, u('I support it'), a(Q.connection), u('my father works at the department of corrections.')];
+  const plan = (msgs: Msg[], v: JudgeVerdict | null) => planFromState(campaignGuideDef, c, deriveState(campaignGuideDef, c, msgs), [], v);
+
+  it('parses a strict verdict and treats a truncated, empty or off-schema response as a failure, never as "missing everything"', () => {
+    expect(parseVerdict('{"enough": false, "missing": "detail", "about": "the vans", "why": "x"}', campaignGuideDef)).toEqual({ enough: false, missing: 'detail', about: 'the vans', why: 'x' });
+    expect(parseVerdict('```json\n{"enough": true, "missing": null, "about": null, "why": "ok"}\n```', campaignGuideDef)?.enough).toBe(true);
+    for (const bad of ['', '{"enough": false, "missing": "conn', '{"enough": false, "missing": "detail"', 'not json', '{"enough": "no", "missing": null, "why": "x"}', '{"enough": false, "missing": "bogus", "about": null, "why": "x"}', '{"enough": false, "missing": null, "about": null}']) {
+      expect(parseVerdict(bad, campaignGuideDef), bad).toBeNull();
+    }
+    expect(parseVerdict(null, campaignGuideDef)).toBeNull();
+  });
+  it('enough hands off, even before the code rule would', () => {
+    expect(plan(answered, V({ enough: true }))).toEqual({ kind: 'handoff', reason: 'judge' });
+  });
+  it('not enough asks the piece it names, about their words, only when that piece is open', () => {
+    expect(plan(answered, V({ missing: 'detail', about: 'department of corrections' }))).toMatchObject({ kind: 'question', piece: 'detail', target: 'father', about: 'department of corrections' });
+    expect(plan(answered, V({ missing: 'detail', about: 'something they never said' }))).toMatchObject({ piece: 'detail', about: null });
+  });
+  it('a closed or declined piece it names is ignored: the next open piece, else the hand-off', () => {
+    expect(plan(answered, V({ missing: 'connection' }))).toMatchObject({ kind: 'question', piece: 'detail' });
+    const declined = [...answered, a(Q.detail), u("that's private")];
+    expect(plan(declined, V({ missing: 'detail' }))).toMatchObject({ kind: 'question', piece: 'change' });
+    const spent = [G, u('x'), a(Q.connection), u('my father drives'), a(Q.detail), u('vans'), a(Q.detail2), u('old'), a(Q.change), u('safer'), a(Q.know), u('yes')];
+    expect(plan(spent, V({ missing: 'change' })).kind).toBe('handoff');
+  });
+  it('the guards win over the judge: ceiling, two declines, write-it, crisis', () => {
+    const five = [G, u('a b'), a(Q.connection), u('c d'), a(Q.detail), u('e f'), a(Q.detail2), u('g h'), a(Q.change), u('i j'), a(Q.know), u('k l')];
+    expect(plan(five, V({ missing: 'detail' }))).toEqual({ kind: 'handoff', reason: 'ceiling' });
+    expect(plan([...answered, a(Q.detail), u('no'), a(Q.change), u('skip')], V({ missing: 'detail' }))).toEqual({ kind: 'handoff', reason: 'declines' });
+    expect(plan([...answered, u('just write it')], V({}))).toEqual({ kind: 'handoff', reason: 'write_it' });
+    expect(plan([G, u('I want to kill myself')], V({ enough: true }))).toEqual({ kind: 'say', line: 'crisis' });
+  });
+  const run = (msgs: Msg[], judgeText: string | Error, lines = [Q.detail]) => {
+    let calls = 0;
+    return runTurn({
+      def: campaignGuideDef, ctx: c, messages: msgs,
+      complete: async () => lines[Math.min(calls++, lines.length - 1)],
+      judge: async () => { if (judgeText instanceof Error) throw judgeText; return judgeText; },
+    });
+  };
+  it('runTurn: the judge is skipped before any answered question, and at the guards', async () => {
+    expect((await run([G, u('I support it')], '{"enough": true}')).judgeCalls).toBe(0);
+    expect((await run([G, u('just write it')], '{"enough": true}')).judgeCalls).toBe(0);
+  });
+  it('runTurn: enough costs one call and no wording call; not enough costs the judge plus the wording', async () => {
+    const e = await run(answered, '{"enough": true, "missing": null, "about": null, "why": "ok"}');
+    expect(e).toMatchObject({ kind: 'handoff', judgeCalls: 1, modelCalls: 0 });
+    const n = await run(answered, '{"enough": false, "missing": "detail", "about": null, "why": "no detail"}');
+    expect(n).toMatchObject({ kind: 'question', judgeCalls: 1, modelCalls: 1, source: 'model' });
+    expect(n.verdict?.why).toBe('no detail');
+  });
+  it('runTurn: a judge that throws or is cut off falls back to the code rule', async () => {
+    for (const bad of [new Error('timeout'), '{"enough": tr', '']) {
+      const r = await run(answered, bad);
+      expect(r).toMatchObject({ kind: 'question', verdict: null, judgeCalls: 1 });
+      expect(r.judgeNote).toBeTruthy();
+    }
   });
 });

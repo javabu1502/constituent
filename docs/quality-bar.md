@@ -32,12 +32,12 @@ Enforcement key: **C** = deterministic code. **P** = prompt. **R** = code check,
 
 | # | Rule | How |
 |---|---|---|
-| H1 | The hand-off is a pure function of the transcript: piece states, counters, `specificsIn`. No model output is read to decide it. The model never emits the hand-off sentence; code sends the fixed one. | C |
+| H1 | Control flow is decided by code, except sufficiency, which a model judges inside the code guards. Code alone decides: never repeating or reopening an asked-and-answered or declined piece and target, a decline or "just write it" ending the questions, the question ceiling (hand off at the ceiling whatever the judge says), crisis and redirect lines, the validators on every question, and no judge call before the person has answered a question. The judge may only add a question within those guards (a piece or target it names that is closed is ignored); when its call fails or its JSON is incomplete the code rule decides. The model never emits the hand-off sentence; code sends the fixed one. | C, judge J |
 | H2 | "Just write it": hand off at once when the guide's minimum is present; otherwise ask exactly one fixed question for the one missing required piece, then hand off whatever the reply. | C |
 | H3 | One decline closes a piece. Two declines end the questions. | C |
 | H4 | Question ceilings: story 8 while under 70 words, else 5; campaign 5; contact 4. At the ceiling: hand-off, or the fixed "say a little more" line when under the minimum. | C |
-| H5 | Not too thin (data, section b). Without a decline, write-it or spent budget, no hand-off until the required pieces are closed AND the word and specifics floors are met. | C |
-| H6 | A piece is `volunteered` only by deterministic detectors (relation, first-person situation, request verb, specifics). Never by a model flag. | C |
+| H5 | Not too thin. The sufficiency judge decides whether there is enough for a letter that is specific to this person and credible (substance, not length); the code rule (required pieces closed AND the floors in section b) is the fallback when the judge is unavailable and the only rule before the first answer. Hand-off at the ceiling, after two declines, or on write-it needs no judge. | J, C fallback |
+| H6 | A piece is `volunteered` only by deterministic detectors (relation, first-person situation, request verb, specifics). Never by a model flag; the judge's verdict never changes a piece state. | C |
 | H7 | The draft button uses the same exported function as the server, so it is never enabled before the rule and never disabled after a hand-off. | C |
 | H8 | Contact only: the hand-off block is assembled in code from the answers by piece. "ask" is empty unless `hasRequest(their words)`. | C |
 

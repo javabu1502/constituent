@@ -112,6 +112,24 @@ const NEED_MORE: Record<Lang, string> = {
   es: 'Cuénteme un poco más sobre cómo le afecta esto, y yo continúo desde ahí.',
 };
 
+const JUDGE_RUBRIC = `You judge whether a constituent has told a guide enough, in their own words, for a letter to their legislator that is specific to them and credible. You see the campaign, the transcript and the pieces already asked. You do not write questions.
+
+A strong letter needs three things from the constituent: (1) who they are in this, their own connection to the policy; (2) at least one concrete thing they have seen, lived or been told that a legislative staffer could repeat (an event, a place, a number, what a named person said happens), not a feeling or a general complaint; (3) what the policy would change for them or the people they named. "Enough" means a letter drafted from their lines plus the organization's own points would be specific to this person and credible, not that every piece is long. Judge substance, not length: three short concrete answers can be enough; a long vague answer is not. Count only the constituent's lines, never the guide's. If a hardship was disclosed, never ask them to describe it: judge on what they gave. If not enough, "missing" is the most useful piece still open (connection, detail, change, view, officials_know) and "about" is a short phrase copied from their words that the next question should be about.`;
+
+const JUDGE_EXAMPLES = `Policy: AB 1, Department of Corrections vehicles.
+
+Constituent lines: "I think we should pass this bill" / "my father works at the department of corrections." / "they need new vehicles to be safe"
+{"enough": false, "missing": "detail", "about": "new vehicles", "why": "A connection and a need, but nothing concrete anyone saw or was told yet."}
+
+Same, then: "the vans they use break down a lot"
+{"enough": false, "missing": "detail", "about": "the vans", "why": "A concrete problem, but nothing about what his work with them is like; one more question about his father's work with the vans."}
+
+Same, then: "he drives inmates to court and medical visits"
+{"enough": true, "missing": null, "about": null, "why": "Connection, a concrete problem and what the vans are used for: a staffer could repeat it."}
+
+Policy: school breakfast. Constituent lines: "This is such an important issue for our whole community and lawmakers need to do the right thing for every single child, it really matters to all of us."
+{"enough": false, "missing": "connection", "about": "our whole community", "why": "Long but vague: no connection of their own and nothing concrete."}`;
+
 /** The campaign letter guide. */
 export const campaignGuideDef: GuideDef = {
   id: 'campaign',
@@ -130,6 +148,7 @@ export const campaignGuideDef: GuideDef = {
         ? `Esta carta trata sobre ${ctx.subject ?? 'esta campaña'}. Para escribirles a sus funcionarios sobre otro tema, use la página de Contacto.`
         : `This letter is about ${ctx.subject ?? 'this campaign'}. To write to your officials about a different issue, use the Contact page.`,
   },
+  judge: { rubric: JUDGE_RUBRIC, examples: JUDGE_EXAMPLES },
   handoffPattern: CAMPAIGN_GUIDE_HANDOFF,
   redirectPattern: /use the Contact page|use la página de Contacto/i,
   lexicon: 'sobre tema carta campaña conoce relación opinión desea sepan funcionarios ahora pasando',

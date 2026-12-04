@@ -5,10 +5,11 @@
  * generator. Hand-offs and fixed lines cost no model call.
  */
 import { generateQuestion } from './generate';
-import { planFromState } from './plan';
+import { buildJudgeInput, buildJudgeSystem, parseVerdict } from './judge';
+import { needsJudge, planFromState } from './plan';
 import { deriveState } from './state';
 import { CORRECTIONS, cleanQuestion, validateQuestion } from './validate';
-import type { Failure, GuideCtx, GuideDef, Msg, Plan, QuestionPlan, Source, State, TurnResult, WordingRequest } from './types';
+import type { Failure, GuideCtx, GuideDef, JudgeRequest, JudgeVerdict, Msg, Plan, QuestionPlan, Source, State, TurnResult, WordingRequest } from './types';
 
 /** The most model calls one turn may make: the wording and one retry. */
 export const MAX_MODEL_CALLS = 2;
@@ -35,19 +36,34 @@ export function correctionFor(f: Failure, plan: QuestionPlan, state: State): str
   ].filter(Boolean).join(' ');
 }
 
-export async function runTurn(opts: { def: GuideDef; ctx: GuideCtx; messages: ReadonlyArray<Msg>; complete: Complete }): Promise<TurnResult> {
+export type JudgeCall = (req: JudgeRequest) => Promise<string>;
+
+export async function runTurn(opts: { def: GuideDef; ctx: GuideCtx; messages: ReadonlyArray<Msg>; complete: Complete; judge?: JudgeCall; judgeContext?: string }): Promise<TurnResult> {
   const { def, ctx, messages, complete } = opts;
   const state = deriveState(def, ctx, messages);
   const failures: Failure[] = [];
   let modelCalls = 0;
+  // One sufficiency call, only when the code guards leave the turn open. A failed or incomplete answer is no verdict: the code rule decides.
+  let verdict: JudgeVerdict | null = null;
+  let judgeCalls = 0;
+  let judgeNote: string | null = null;
+  if (opts.judge && needsJudge(def, ctx, state)) {
+    judgeCalls = 1;
+    try {
+      verdict = parseVerdict(await opts.judge({ system: buildJudgeSystem(def), user: buildJudgeInput(def, ctx, state, messages, opts.judgeContext ?? '') }), def);
+      if (!verdict) judgeNote = 'invalid or incomplete JSON';
+    } catch (err) {
+      judgeNote = err instanceof Error ? err.message : 'judge call failed';
+    }
+  }
   const skip: string[] = [];
 
   for (;;) {
-    const plan = planFromState(def, ctx, state, skip);
+    const plan = planFromState(def, ctx, state, skip, verdict);
     if (plan.kind !== 'question') {
-      return { reply: fixedText(def, ctx, plan), kind: plan.kind === 'handoff' ? 'handoff' : 'say', source: 'code', plan, state, failures, modelCalls };
+      return { reply: fixedText(def, ctx, plan), kind: plan.kind === 'handoff' ? 'handoff' : 'say', source: 'code', plan, state, failures, modelCalls, judgeCalls, verdict, judgeNote };
     }
-    const done = (reply: string, source: Source): TurnResult => ({ reply, kind: 'question', source, plan, state, failures, modelCalls });
+    const done = (reply: string, source: Source): TurnResult => ({ reply, kind: 'question', source, plan, state, failures, modelCalls, judgeCalls, verdict, judgeNote });
 
     if (plan.fixed) {
       const q = generateQuestion(def, ctx, plan, state);
