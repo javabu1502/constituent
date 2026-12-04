@@ -88,7 +88,7 @@ interface Conv {
   scriptedAt?: Record<number, string>;
 }
 
-import { CONVS as RAW } from '/private/tmp/claude-501/-Users-jaredbusker/9f778453-36c0-43fd-bd0f-958de2825fad/scratchpad/sample-tests/campaign-sxs/personas';
+import { CONVS as RAW } from './sxs-personas';
 const CONVS = (RAW as unknown as Conv[]).map((c) => ({ ...c, campaign: { ...c.campaign, ask: c.ask } })) as Conv[];
 
 const readAll = async (s: ReadableStream<Uint8Array>) => { const r = s.getReader(); const d = new TextDecoder(); let o = ''; for (;;) { const { done, value } = await r.read(); if (done) break; o += d.decode(value, { stream: true }); } return o; };
