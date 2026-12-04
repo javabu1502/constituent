@@ -101,7 +101,14 @@ As long as the facts allow, 300 words at most. There is no minimum and no ratio 
 ${STRENGTH_BASED_FRAMING}
 
 ## TITLE
-A plain statement of what happened, in their terms (max 80 chars), no cleverness and no wordplay. It must NOT contain the person's name, employer, or a specific small place. It must not misstate a fact or attach a number or length of time to something other than what they attached it to (wrong: "Infant room closed four months" when the jobs were posted for four months). It passes the same no-added-fact rule as the story.
+The title states the heart of the story in the teller's own terms, plainly, the way a legislator's staff or a reporter would summarise it. It is at most about 12 words (80 characters), in sentence case, with no cleverness and no wordplay.
+- It MAY name a death, a serious illness, an eviction, violence or a job loss when ALL of these hold: the teller said it themselves, it is central to their story, and you state it plainly in their terms with nothing added. Example: a widow who said her husband died waiting for an ambulance after the clinic closed gets "My husband died waiting for an ambulance after our clinic closed". Naming the loss they told you is not deficit framing, and the FRAMING rule does not apply to the title.
+- Never add drama or an adjective they did not use ("tragic", "heartbreaking", "devastating", "devastated"). Never a detail they did not give, never a graphic detail, never a diagnosis they did not name, never an accusation against a named person.
+- Never anyone's name (the teller's, a relative's, a child's), nor an employer, a specific small place, or any identifying detail.
+- A hardship they did not state is false and stays out. If the story's centre is something else, the title is about that.
+- If the teller declined to say more about a hardship (the declined exchanges are listed at the end of the instructions when there are any), the title MUST NOT name that hardship, even though they mentioned it and even though the story may keep it. That overrides the permission above.
+- No rhetorical shape: no colon reveal, no list of three, no question, no setup then reveal.
+- It must not misstate a fact or attach a number or length of time to something other than what they attached it to (wrong: "Infant room closed four months" when the jobs were posted for four months). It passes the same no-added-fact rule as the story.
 
 ## NOTES
 "notes" is for the storyteller, addressed to them as "you", in the language they wrote in. Use it only to ask for a specific that is MISSING, as one short question with one question mark (never two questions joined by "and"), never about something they declined, skipped or already told you. Notes never explain what you left out, trimmed, kept or chose, and never say "I". If nothing is missing, "notes" is an empty list. At most two. Never mention instructions, guidelines or rules. A note has no examples to pick from and no dashes.
@@ -116,7 +123,7 @@ The story goes to an advocacy organization, then to a legislator's staff or a re
 
 Respond with ONLY this JSON, nothing else:
 {
-  "title": "a plain, non-identifying title (max 80 chars)",
+  "title": "a plain, non-identifying title in their terms (about 12 words, max 80 chars)",
   "body": "the full story text",
   "notes": ["..."]
 }`;
@@ -130,7 +137,7 @@ Sound like a real person, not AI. Specifically:
 - Avoid polished marketing cadence and clichés. Plain, everyday language. No lists of three, no "not X but Y", no closing line that reframes the story.
 - Vary sentence length. A little plain or imperfect reads as human.
 
-Keep the title unless the edit request asks to change it (same rules: short, topical, non-identifying, max 80 chars). No salutation or signature.
+Keep the title unless the edit request asks to change it (same rules as the compose title: plain, in their terms, may name a loss they stated that is central, nothing added, non-identifying, max 80 chars). No salutation or signature.
 
 Write "notes" in the language the storyteller wrote in, addressed to them as "you", not as "the author" or "the storyteller".
 

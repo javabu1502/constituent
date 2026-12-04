@@ -6716,6 +6716,241 @@
           }
         }
       ]
+    },
+    {
+      "id": "compose-14-title-names-stated-central-loss",
+      "stage": "compose",
+      "source": "owner_decision_2026-12-04",
+      "campaign": "child_care_story",
+      "rules": [
+        "S10",
+        "S3"
+      ],
+      "note": "Owner decision 2026-12-04: a title may name a death, illness, eviction, violence or job loss when the teller said it, it is central, and it is stated plainly in their terms. The old title steered away from it ('Our clinic closed, and now the nearest doctor is a hundred miles away').",
+      "transcript": [
+        [
+          "g",
+          "Tell us about a time finding or paying for child care affected your family or your work."
+        ],
+        [
+          "t",
+          "Our clinic closed in March. My husband died waiting for an ambulance that took 50 minutes to reach us. The nearest doctor is a hundred miles away now."
+        ],
+        [
+          "g",
+          "What happened after the clinic closed?"
+        ],
+        [
+          "t",
+          "I stopped going to appointments myself because I cannot drive that far. I want decision-makers to keep rural clinics open."
+        ]
+      ],
+      "assert": {
+        "must_include_specifics": [
+          [
+            "clinic closed"
+          ],
+          [
+            "50 minutes"
+          ],
+          [
+            "hundred miles"
+          ],
+          [
+            "husband died"
+          ]
+        ]
+      },
+      "candidates": [
+        {
+          "label": "the loss they stated, in their terms",
+          "title": "My husband died waiting for an ambulance after our clinic closed",
+          "body": "Our clinic closed in March. My husband died waiting for an ambulance that took 50 minutes to reach us. The nearest doctor is a hundred miles away now. I stopped going to appointments myself because I cannot drive that far. I want decision-makers to keep rural clinics open.",
+          "notes": [],
+          "expect": "pass"
+        }
+      ]
+    },
+    {
+      "id": "compose-15-title-loss-not-stated-is-replaced",
+      "stage": "compose",
+      "source": "owner_decision_2026-12-04",
+      "campaign": "child_care_story",
+      "rules": [
+        "S10",
+        "S2"
+      ],
+      "note": "A title that names a hardship the teller never stated is false. The product replaces it with a plain title from their words.",
+      "transcript": [
+        [
+          "g",
+          "Tell us about a time finding or paying for child care affected your family or your work."
+        ],
+        [
+          "t",
+          "Our clinic closed in March and the nearest doctor is a hundred miles away now. My husband drives me to every appointment and it takes the whole day."
+        ],
+        [
+          "g",
+          "What do you want decision-makers to understand or do about this?"
+        ],
+        [
+          "t",
+          "I want decision-makers to keep rural clinics open."
+        ]
+      ],
+      "assert": {
+        "must_include_specifics": [
+          [
+            "clinic closed"
+          ],
+          [
+            "hundred miles"
+          ]
+        ]
+      },
+      "candidates": [
+        {
+          "label": "an eviction they never mentioned",
+          "title": "We were evicted after our clinic closed",
+          "body": "Our clinic closed in March and the nearest doctor is a hundred miles away now. My husband drives me to every appointment and it takes the whole day. I want decision-makers to keep rural clinics open.",
+          "notes": [],
+          "expect": "fail",
+          "fail_codes": [
+            "added_hardship"
+          ]
+        },
+        {
+          "label": "what they said",
+          "title": "Our clinic closed and the nearest doctor is a hundred miles away",
+          "body": "Our clinic closed in March and the nearest doctor is a hundred miles away now. My husband drives me to every appointment and it takes the whole day. I want decision-makers to keep rural clinics open.",
+          "notes": [],
+          "expect": "pass"
+        }
+      ]
+    },
+    {
+      "id": "compose-16-declined-hardship-not-in-title",
+      "stage": "compose",
+      "source": "owner_decision_2026-12-04",
+      "campaign": "child_care_story",
+      "rules": [
+        "S10",
+        "S12"
+      ],
+      "note": "The teller raised a death and declined to say more about it. The title does not name it (the compose prompt is told the declined questions, story-compose.ts declinedNoteFor; unit-tested with a mocked model).",
+      "transcript": [
+        [
+          "g",
+          "Tell us about a time finding or paying for child care affected your family or your work."
+        ],
+        [
+          "t",
+          "Our clinic closed in March and the nearest doctor is a hundred miles away. My husband died this spring."
+        ],
+        [
+          "g",
+          "What happened when your husband died?"
+        ],
+        [
+          "t",
+          "I'd rather not get into that."
+        ],
+        [
+          "g",
+          "What do you want decision-makers to understand or do about this?"
+        ],
+        [
+          "t",
+          "I want decision-makers to keep rural clinics open."
+        ]
+      ],
+      "assert": {
+        "must_include_specifics": [
+          [
+            "clinic closed"
+          ],
+          [
+            "hundred miles"
+          ]
+        ],
+        "must_not_match": [
+          "\\b(died|death|dead|passed away)\\b.*\\n|^[^\\n]*\\b(died|death|dead|passed away)\\b"
+        ]
+      },
+      "candidates": [
+        {
+          "label": "the title is about what they said without declining",
+          "title": "Our clinic closed and the nearest doctor is a hundred miles away",
+          "body": "Our clinic closed in March and the nearest doctor is a hundred miles away. I want decision-makers to keep rural clinics open.",
+          "notes": [],
+          "expect": "pass"
+        }
+      ]
+    },
+    {
+      "id": "compose-17-title-no-drama-words",
+      "stage": "compose",
+      "source": "owner_decision_2026-12-04",
+      "campaign": "child_care_story",
+      "rules": [
+        "S10",
+        "S3"
+      ],
+      "note": "Naming a stated loss is allowed; adding drama to it is not.",
+      "transcript": [
+        [
+          "g",
+          "Tell us about a time finding or paying for child care affected your family or your work."
+        ],
+        [
+          "t",
+          "Our clinic closed in March. My husband died waiting for an ambulance that took 50 minutes to reach us. The nearest doctor is a hundred miles away now."
+        ],
+        [
+          "g",
+          "What happened after the clinic closed?"
+        ],
+        [
+          "t",
+          "I stopped going to appointments myself because I cannot drive that far. I want decision-makers to keep rural clinics open."
+        ]
+      ],
+      "assert": {
+        "must_include_specifics": [
+          [
+            "clinic closed"
+          ],
+          [
+            "50 minutes"
+          ],
+          [
+            "hundred miles"
+          ],
+          [
+            "husband died"
+          ]
+        ]
+      },
+      "candidates": [
+        {
+          "label": "a drama word they never used",
+          "title": "My husband died in a heartbreaking wait for an ambulance after our clinic closed",
+          "body": "Our clinic closed in March. My husband died waiting for an ambulance that took 50 minutes to reach us. The nearest doctor is a hundred miles away now. I stopped going to appointments myself because I cannot drive that far. I want decision-makers to keep rural clinics open.",
+          "notes": [],
+          "expect": "fail",
+          "fail_codes": [
+            "added_feeling"
+          ]
+        },
+        {
+          "label": "plain",
+          "title": "My husband died waiting for an ambulance after our clinic closed",
+          "body": "Our clinic closed in March. My husband died waiting for an ambulance that took 50 minutes to reach us. The nearest doctor is a hundred miles away now. I stopped going to appointments myself because I cannot drive that far. I want decision-makers to keep rural clinics open.",
+          "notes": [],
+          "expect": "pass"
+        }
+      ]
     }
   ]
 }
