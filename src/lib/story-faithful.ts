@@ -217,6 +217,27 @@ export function titleProblems(title: string, tellerMsgs: string[], topic: Readon
     const eventVerb = /^[a-z]{4,}ed$/i.test(bare);
     if (afterLink || eventVerb) out.push(`the title says "${bare}", which they did not say`);
   });
+  // A month in the title has to sit with the same words in what they said ("half doses since March" when it was June).
+  const MONTH = /^(january|february|march|april|may|june|july|august|september|october|november|december)$/i;
+  const twm = (title || '').split(/\s+/).filter(Boolean);
+  twm.forEach((tok, i) => {
+    const bare = tok.replace(/[^\p{L}]/gu, '');
+    if (!MONTH.test(bare) || (bare.toLowerCase() === 'may' && i > 0 && /^[a-z]/.test(tok) )) return;
+    const near = contentStems(twm.slice(Math.max(0, i - 3), i + 3).join(' '), topic).filter((x) => x !== stem(bare));
+    if (!near.length) return;
+    let hit = false;
+    tellerMsgs.forEach((msg, mi) => {
+      const mw = msg.split(/\s+/);
+      // The answer to a question about it sits in the message before: "taking half doses" then "since june".
+      const before = new Set(contentStems(tellerMsgs[mi - 1] ?? ''));
+      mw.forEach((w, j) => {
+        if (w.replace(/[^\p{L}]/gu, '').toLowerCase() !== bare.toLowerCase()) return;
+        const around = new Set([...contentStems(mw.slice(Math.max(0, j - 8), j + 9).join(' ')), ...before]);
+        if (near.some((x) => around.has(x))) hit = true;
+      });
+    });
+    if (!hit) out.push(`"${twm.slice(Math.max(0, i - 2), i + 2).join(' ')}" puts "${bare}" with words they did not put it with`);
+  });
   const tw = (title || '').split(/\s+/).filter(Boolean);
   const theirNums = numbersIn(tellerText);
   tw.forEach((tok, i) => {
@@ -312,4 +333,25 @@ export function cleanNotes(notes: string[], ctx: NoteContext): string[] {
 /** True when a note would be dropped by `cleanNotes` (for the harness). */
 export function notesNeedCleaning(notes: string[], ctx: NoteContext): boolean {
   return cleanNotes(notes, ctx).length < notes.filter((n) => n.trim()).length;
+}
+
+
+const AFFIRM = /^\W*(yes|yeah|yep|yup|sure|correct|right|exactly|that'?s right|i do|i did|i have|i am|s[ií]|claro)\b/i;
+
+/**
+ * Stems that appear only in the guide's questions, not in anything the teller wrote, and that the teller did not
+ * affirm in their reply ("yes", "yeah I skip them"). A fact that lives only in a question is not theirs: a bare
+ * "last week" does not adopt the premise of "When did you last have to skip a dose?".
+ */
+export function guideOnlyStems(messages: ReadonlyArray<{ role: string; content: string }>, topic: ReadonlySet<string> = new Set()): Set<string> {
+  const tellerStems = new Set(contentStems(messages.filter((m) => m.role === 'user').map((m) => m.content).join(' ')));
+  const out = new Set<string>();
+  messages.forEach((m, i) => {
+    if (i === 0 || m.role !== 'assistant' || !/[?？]/.test(m.content)) return;
+    if (/decision-?makers?|legislators?|lawmakers?|tomadores de decisiones|legislador/i.test(m.content)) return;
+    const reply = messages.slice(i + 1).find((x) => x.role === 'user')?.content ?? '';
+    if (AFFIRM.test(reply)) return;
+    for (const st of contentStems(m.content, topic)) if (st.length >= 4 && !tellerStems.has(st)) out.add(st);
+  });
+  return out;
 }

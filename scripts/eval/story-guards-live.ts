@@ -29,9 +29,10 @@ import { hasRhetoricalCadence, verbatimShare } from '../../src/lib/story-draft-c
 import { storytellerCopy, tellerWordCount, storyMinWords, storyCanDraft } from '../../src/lib/copy/storyteller';
 import { storyPersonas as defaultPersonas, type StoryPersona } from './story-personas';
 import { storyPersonas as sxs3Personas } from './story-personas-sxs3';
+import { storyPersonas as sxs4Personas } from './story-personas-sxs4';
 
 // EVAL_PERSONAS=sxs3 runs the grader's round-3 people instead of the original ten.
-const storyPersonas: StoryPersona[] = process.env.EVAL_PERSONAS === 'sxs3' ? (sxs3Personas as StoryPersona[]) : defaultPersonas;
+const storyPersonas: StoryPersona[] = process.env.EVAL_PERSONAS === 'sxs4' ? (sxs4Personas as StoryPersona[]) : process.env.EVAL_PERSONAS === 'sxs3' ? (sxs3Personas as StoryPersona[]) : defaultPersonas;
 
 // Environment for the library calls (the topic phrase): values are never printed.
 for (const line of readFileSync('.env.local', 'utf8').split('\n')) {

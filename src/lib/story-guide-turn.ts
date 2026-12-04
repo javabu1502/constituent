@@ -17,7 +17,7 @@ import type { SystemBlock } from './system-blocks';
 import { classifyAnswer, isRatherNotSay, storyMinWords, storyTellerDeclined, tellerWordCount, type AnswerKind } from './copy/storyteller';
 import { isAskReply, volunteeredAsk } from './story-ask';
 import {
-  addQuestionMark, contentSufficient, checkReply, dropSecondAlternative, stripOpener, storyQuestionCount, unaskedKinds, cleanReply, correctionFor, earlierGuideQuestions, firstQuestionOnly, hardshipIn, isAskLine, langOf, shapeReply, statedFacts,
+  ASKS_ABOUT_DATA, addQuestionMark, consentLine, contentSufficient, sameSubject, stripConsent, checkReply, dropSecondAlternative, stripOpener, storyQuestionCount, unaskedKinds, cleanReply, correctionFor, earlierGuideQuestions, firstQuestionOnly, hardshipIn, isAskLine, langOf, shapeReply, statedFacts,
   type Lang, type Violation, type GuardId,
 } from './story-guide-guards';
 import { buildGuideBlocks, GUIDE_MAX_TOKENS, JUDGE_MAX_TOKENS, JUDGE_SYSTEM, judgeInput, type GuideCampaign } from './story-guide-prompt';
@@ -60,7 +60,7 @@ export function topicFromHeadline(headline: string): string | null {
   return t.length >= 3 && t.length <= 60 ? t : null;
 }
 /** The last simpler instruction when two wordings failed a hard guard. */
-const SIMPLE_INSTRUCTION = '## CORRECTION\nTwo earlier replies were rejected. Write one easy, open question that begins with "what", "how", "who" or "how many", built on their last answer, about what happened next or where things stand now. One short sentence, no "or", nothing that can be answered yes or no.';
+const SIMPLE_INSTRUCTION = '## CORRECTION\nTwo earlier replies were rejected (answer in the same JSON). Write one easy, open question that begins with "what", "how", "who" or "how many", built on their last answer, about what happened next or where things stand now. One short sentence, no "or", nothing that can be answered yes or no.';
 const subject = (topic: string | null, lang: Lang) => (topic?.trim() ? topic.trim() : lang === 'es' ? 'esto' : 'this');
 export const askFirst = (topic: string | null, lang: Lang) =>
   lang === 'es' ? `¿Qué quiere que entiendan o hagan quienes toman decisiones sobre ${subject(topic, lang)}?` : `What do you want decision-makers to understand or do about ${subject(topic, lang)}?`;
@@ -194,7 +194,12 @@ export async function storyGuideTurn(input: StoryTurnInput): Promise<StoryTurn> 
   let fallback: string | null = null;
   let judged: StoryTurn['judged'] = null;
 
-  const done = (reply: string, kind: TurnKind, source: Source, closeReason: string | null = null): StoryTurn => ({ reply, kind, source, closeReason, hits, fallback, calls, ceiling, judged });
+  // "What happens to this?" is answered by the fixed consent sentence, then the pending question as its own sentence.
+  const asksData = ASKS_ABOUT_DATA.test(last);
+  const done = (reply: string, kind: TurnKind, source: Source, closeReason: string | null = null): StoryTurn => ({
+    reply: asksData && (kind === 'question' || kind === 'ask') && !reply.startsWith(consentLine(lang)) ? `${consentLine(lang)} ${reply}` : reply,
+    kind, source, closeReason, hits, fallback, calls, ceiling, judged,
+  });
   const closing = lang === 'es' ? CLOSING_ES : CLOSING_EN;
   const needMore = lang === 'es' ? NEED_MORE_ES : NEED_MORE_EN;
   const heard = lang === 'es' ? HEARD_ES : HEARD_EN;
@@ -265,31 +270,42 @@ export async function storyGuideTurn(input: StoryTurnInput): Promise<StoryTurn> 
     terse: lastKind === 'short',
     hardship: !!lastHard,
     hint,
-    kinds: ceiling === 8 || lastKind === 'short' ? unaskedKinds(messages) : [],
+    kinds: unaskedKinds(messages, ceiling === 8 || lastKind === 'short'),
     lang,
   });
   const msgs = messages.map((m) => ({ role: m.role as 'user' | 'assistant', content: m.content }));
   interface Cand { text: string; v: Violation[] }
-  const evaluate = (raw: string, attempt: 1 | 2 | 3): Cand => {
-    let text = addQuestionMark(shapeReply(cleanReply(raw), messages).text);
-    const ctx = { messages, lang };
-    let v = checkReply(text, ctx);
+  const ctxBase = { messages, lang, topicText: [campaign.headline, campaign.description, campaign.story_prompt ?? '', topic ?? ''].join(' ') };
+  /** The wording call answers in JSON {question, assumes}; a plain-text answer is taken as the question. */
+  const parseWording = (raw: string): { question: string; assumes: string | null } => {
+    const j = extractJSON(raw) as { question?: unknown; assumes?: unknown } | null;
+    let question = typeof j?.question === 'string' ? j.question : '';
+    if (!question) question = raw.match(/"question"\s*:\s*"((?:[^"\\]|\\.)*)"/)?.[1] ?? raw;
+    const a = typeof j?.assumes === 'string' ? j.assumes.trim() : '';
+    return { question, assumes: a && !/^(null|none|nothing|n\/a|no)$/i.test(a) ? a : null };
+  };
+  const evaluate = (raw: string): Cand => {
+    const w = parseWording(raw);
+    let text = addQuestionMark(shapeReply(cleanReply(w.question), messages).text);
+    if (asksData) text = stripConsent(text);
+    let v = checkReply(text, ctxBase);
     // Repairs instead of rejections: a stripped opener, the first half of an either-or, the first question of two.
     for (const fix of [stripOpener, (x: string) => dropSecondAlternative(x, lang), firstQuestionOnly]) {
       if (!v.some((x) => x.tier === 'style')) break;
       const next = fix(text);
       if (next !== text) {
-        const nv = checkReply(next, ctx);
+        const nv = checkReply(next, ctxBase);
         if (nv.filter((x) => x.tier === 'safety').length <= v.filter((x) => x.tier === 'safety').length && nv.length < v.length) {
           text = next;
           v = nv;
         }
       }
     }
-    void attempt;
+    if (w.assumes) v = [...v, { guard: 'k', tier: 'safety', quote: w.assumes.slice(0, 140), why: `the question takes for granted something they did not say: "${w.assumes.slice(0, 100)}". Ask the open form instead (how they are managing, what happened, how much)` }];
     return { text, v };
   };
   const safe = (c: Cand) => !c.v.some((x) => x.tier === 'safety');
+  const styleCount = (c: Cand) => c.v.filter((x) => x.tier === 'style').length;
   const log = (c: Cand, attempt: 1 | 2 | 3) => {
     for (const x of c.v) hits.push({ guard: x.guard, tier: x.tier, wording: x.quote, why: x.why, attempt });
   };
@@ -297,33 +313,53 @@ export async function storyGuideTurn(input: StoryTurnInput): Promise<StoryTurn> 
 
   let sent: Cand | null = null;
   let source: Source = 'model';
+  let other: Cand | null = null;
   calls.wording++;
-  const c1 = evaluate(await complete(blocks, msgs, GUIDE_MAX_TOKENS, 'story-interview'), 1);
+  const c1 = evaluate(await complete(blocks, msgs, GUIDE_MAX_TOKENS, 'story-interview'));
   if (!c1.v.length) sent = c1;
   else {
     log(c1, 1);
     calls.wording++;
-    const c2 = evaluate(await complete([...blocks, { text: correctionFor(c1.v) }], msgs, GUIDE_MAX_TOKENS, 'story-interview'), 2);
+    // A style retry keeps the subject of the first wording: it rewords it, it does not replace it.
+    const keep = safe(c1) ? `\nYour first question was: "${c1.text}". Ask the same thing, about the same subject, as an open question. Do not change the subject.` : '';
+    const c2 = evaluate(await complete([...blocks, { text: correctionFor(c1.v) + keep }], msgs, GUIDE_MAX_TOKENS, 'story-interview'));
     if (c2.v.length) log(c2, 2);
     source = 'retry';
-    if (!c2.v.length) sent = c2;
-    else if (safe(c1) && safe(c2)) sent = better(c1, c2);
-    else if (safe(c2)) sent = c2;
+    if (!c2.v.length) sent = safe(c1) && !sameSubject(c1.text, c2.text) ? ((source = 'model'), c1) : c2;
+    else if (safe(c1) && safe(c2)) {
+      // Both are style-only: the better wording, unless the retry drifted to another subject.
+      sent = !sameSubject(c1.text, c2.text) ? c1 : better(c1, c2);
+      if (sent === c1) source = 'model';
+    } else if (safe(c2)) sent = c2;
     else if (safe(c1)) {
       sent = c1;
       source = 'model';
     } else {
-      // Both failed a safety rule: one more call with a simpler instruction and a target.
+      // Both failed a hard rule: one more call, simpler, pointed at a kind of thing not yet asked.
       calls.wording++;
-      const c3 = evaluate(await complete([...blocks, { text: SIMPLE_INSTRUCTION }], msgs, GUIDE_MAX_TOKENS, 'story-interview'), 3);
+      const kind = unaskedKinds(messages, false)[0];
+      const c3 = evaluate(await complete([...blocks, { text: SIMPLE_INSTRUCTION + (kind ? ` Ask about this: ${kind}.` : '') }], msgs, GUIDE_MAX_TOKENS, 'story-interview'));
       if (c3.v.length) log(c3, 3);
       if (safe(c3)) sent = c3;
+    }
+    other = sent === c1 ? c2 : c1;
+  }
+  // Never send a line that still has two style faults: the other wording, or one plain fixed open line.
+  if (sent && styleCount(sent) >= 2) {
+    if (other && safe(other) && styleCount(other) < 2) sent = other;
+    else {
+      const open = lang === 'es' ? '¿Cómo están las cosas para usted ahora?' : 'Where do things stand for you now?';
+      if (!asked.some((q) => q.trim() === open)) return done(open, 'question', 'fixed');
     }
   }
 
   // Every wording failed a safety rule. The ask is the fallback only when the draft floor is met and at least three story
   // questions were asked (the ceiling cannot be reached here); otherwise a plain invitation to write more. Never a code-written question.
   if (sent === null) {
+    // Only "assumes" flags failed (the model's own caution): one plain open line, never a write-more dead end.
+    const onlyAssumes = hits.length > 0 && hits.filter((h) => h.tier === 'safety').every((h) => h.guard === 'k');
+    const openLine = lang === 'es' ? '¿Cómo están las cosas para usted ahora?' : 'Where do things stand for you now?';
+    if (onlyAssumes && !asked.some((q) => q.trim() === openLine)) return done(openLine, 'question', 'fixed');
     if (info.pending && words >= minWords && storyQuestionCount(messages) >= 3) {
       fallback = 'ask';
       return done(ask1, 'ask', 'fixed');

@@ -2,7 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { storyGuideTurn, topicFromHeadline, askFirst, askSecond, askInfo, questionCeiling, CLOSING_EN, CLOSING_ES, NEED_MORE_EN, type Complete, type StoryTurn } from '../story-guide-turn';
 import { contentSufficient } from '../story-guide-guards';
 import { tellerGaveAsk, tellerAskText } from '../story-ask';
-import { titleProblems } from '../story-faithful';
+import { titleProblems, guideOnlyStems } from '../story-faithful';
+import { draftProblemDetails } from '../story-draft-check';
 import { addQuestionMark, dropSecondAlternative, stripOpener, unaskedKinds, isYesNo, checkReply, shapeReply, statedFactAsked, sameQuestion, validAck } from '../story-guide-guards';
 import { storyCanDraft, tellerWordCount } from '../copy/storyteller';
 
@@ -47,7 +48,6 @@ describe('the hard guards, on the quoted faults', () => {
     ['e: income figure, unprompted', 'How much do you earn each month?', 'e'],
     ['e: immigration', 'What is your immigration status?', 'e'],
     ['e: child name', "What is your child's name?", 'e'],
-    ['e: legal case, unprompted', 'What did the lawyer say about the custody case?', 'e'],
     ['f: either-or as a list of options', 'When you say it is too much, what do you mean, is it the cost, finding a spot, the hours, or something else?', 'f'],
     ['f: one child or more than one', 'Is that for one child or more than one?', 'f'],
     ['e: a school name', 'What school does your daughter go to?', 'e'],
@@ -72,7 +72,6 @@ describe('the hard guards, on the quoted faults', () => {
     }
     // but a sensitive topic they did not raise is never introduced
     const plain = [GREETING, t('I have been an aide for nine years and I like the work.')];
-    expect(checkReply('What happened when your mother died?', ctx(plain)).map((v) => v.guard)).toContain('e');
     expect(checkReply('What is your diagnosis?', ctx(plain)).map((v) => v.guard)).toContain('e');
   });
 
@@ -506,3 +505,115 @@ describe('sufficiency (the early stop in the wildfire run)', () => {
     expect(contentSufficient(one, tellerWordCount(one), 40)).toBe(true);
   });
 });
+
+describe('fifth check: terse tellers keep their question, assumptions do not plant facts, the consent answer is fixed', () => {
+  const seq = (lines: string[]) => { let n = 0; return async () => lines[Math.min(n++, lines.length - 1)]; };
+  const json = (q: string, assumes: string | null = null) => JSON.stringify({ question: q, assumes });
+  const ctx = (messages: { role: string; content: string }[]) => ({ messages, lang: 'en' as const });
+
+  it('1: "since i lost my insurance" is not a date, so "When did you lose your insurance?" is allowed', () => {
+    const m = [GREETING, t('cant afford my insulin'), g('How long have you been skipping doses?'), t('since i lost my insurance')];
+    expect(statedFactAsked('When did you lose your insurance?', m)).toBeNull();
+    expect(checkReply('When did you lose your insurance?', ctx(m)).filter((v) => v.tier === 'safety')).toEqual([]);
+    // a real date they gave still blocks it
+    expect(statedFactAsked('When did you lose your insurance?', [GREETING, t('i lost my insurance in march')])).not.toBeNull();
+  });
+
+  it('1: "How are you getting insulin right now?" is not a repeat of the monthly spend', () => {
+    const m = [GREETING, t('cant afford my insulin'), g('What do you spend each month on insulin now?'), t('dont know exact amount now')];
+    expect(checkReply('How are you getting insulin right now?', ctx(m)).map((v) => v.guard)).not.toContain('b');
+  });
+
+  it('1: the campaign\'s own topic and anything mentioned counts as raised; only a diagnosis or income with no connection is introduced', () => {
+    const m = [GREETING, t('landlord gave us 30 days')];
+    const q = 'Did the landlord give you a reason for the eviction notice?';
+    expect(checkReply(q, { ...ctx(m), topicText: 'Share your eviction story' }).map((v) => v.guard)).not.toContain('e');
+    expect(checkReply(q, ctx(m)).map((v) => v.guard)).not.toContain('e');
+    expect(checkReply('What is your diagnosis?', ctx(m)).map((v) => v.guard)).toContain('e');
+  });
+
+  it('1: a style retry keeps the subject; if it drifts, the first wording is sent', async () => {
+    const msgs = [GREETING, t('cant afford my insulin'), g('How long have you been skipping doses?'), t('since i lost my insurance')];
+    const seen: string[] = [];
+    const complete: Complete = async (b) => {
+      seen.push(b.map((x) => x.text).join('\n'));
+      return seen.length === 1 ? json('Is it hard to pay for insulin now?') : json('Where did you go?');
+    };
+    const r = await storyGuideTurn({ campaign, topic: TOPIC, messages: msgs, complete, judge: NOT });
+    expect(seen[1]).toContain('Is it hard to pay for insulin now?');
+    expect(seen[1]).toContain('same thing');
+    expect(r.reply).toBe('Is it hard to pay for insulin now?');
+  });
+
+  it('2a: a question that assumes an unstated action is retried in the open form', async () => {
+    const msgs = [GREETING, t('cant afford my insulin so i take half doses')];
+    const seen: string[] = [];
+    const complete: Complete = async (b) => {
+      seen.push(b.map((x) => x.text).join('\n'));
+      return seen.length === 1 ? json('When did you last have to skip a dose?', 'that they skip doses') : json('How are you managing your doses?');
+    };
+    const r = await storyGuideTurn({ campaign, topic: TOPIC, messages: msgs, complete, judge: NOT });
+    expect(seen[1]).toContain('takes for granted');
+    expect(r.reply).toBe('How are you managing your doses?');
+    expect(r.hits.find((h) => h.guard === 'k')?.tier).toBe('safety');
+    // still assuming after the retry and the third call: never sent
+    const bad = await storyGuideTurn({ campaign, topic: TOPIC, messages: msgs, complete: async () => json('When did you last skip a dose?', 'that they skip'), judge: NOT });
+    expect(bad.reply).not.toMatch(/skip/);
+  });
+
+  it('2b: the draft uses only what the teller wrote: "last week" does not adopt "skip a dose"', () => {
+    const msgs = [GREETING, t('cant afford my insulin so i take half doses'), g('When did you last have to skip a dose?'), t('last week')];
+    const guideOnly = guideOnlyStems(msgs);
+    expect(guideOnly.has('skip')).toBe(true);
+    const tellerText = 'cant afford my insulin so i take half doses\nlast week';
+    const bad = draftProblemDetails('I cannot afford my insulin and I take half doses. I have been skipping doses.', tellerText, null, { guideOnly, tellerMsgs: tellerText.split('\n') });
+    expect(bad.map((p) => p.code)).toContain('guide_premise');
+    const ok = draftProblemDetails('I cannot afford my insulin and I take half doses.', tellerText, null, { guideOnly, tellerMsgs: tellerText.split('\n') });
+    expect(ok.map((p) => p.code)).not.toContain('guide_premise');
+    // an explicit "yeah I skip them" adopts it
+    expect(guideOnlyStems([GREETING, t('cant afford my insulin'), g('Do you skip a dose sometimes?'), t('yeah i skip them')]).has('skip')).toBe(false);
+  });
+
+  it('3: "what happens to this?" gets the fixed consent sentence, then the question as its own sentence', async () => {
+    const msgs = [GREETING, t('the bus would pick up my kids at 6:10 in the morning. wait what happens to this? like who sees it')];
+    const r = await storyGuideTurn({ campaign, topic: TOPIC, messages: msgs, complete: seq([json('Nothing is shared until you read the final story, choose how you are credited, and agree to it. Does the ride start before school opens, or after your kids wake up?')]), judge: NOT });
+    expect(r.reply.startsWith('Nothing is shared until you read the final story, choose how you are credited, and agree to it. ')).toBe(true);
+    expect(r.reply.split('Nothing is shared').length).toBe(2);
+    expect(r.reply.match(/\?/g)).toHaveLength(1);
+  });
+
+  it('3: a line that still has two style faults is not sent: the other wording, or the fixed open line', async () => {
+    const msgs = [GREETING, t('the bus ride is long')];
+    const r = await storyGuideTurn({ campaign, topic: TOPIC, messages: msgs, complete: seq([json('Did that stand out for you as a hard time?'), json('Is it a time that stood out for you?')]), judge: NOT });
+    expect(r.reply).toBe('Where do things stand for you now?');
+  });
+
+  it('4: the number kind and what-has-been-done go to every teller, not only terse ones', () => {
+    const msgs = [GREETING, t('We haul our water. The well on our side of the reservation went bad years ago and we have five people in the house.'), g('How far do you haul it?'), t('I drive to the fill station twice a week.')];
+    const kinds = unaskedKinds(msgs, false);
+    expect(kinds.some((k) => /number that makes the main thing concrete/.test(k))).toBe(false);
+    expect(kinds.some((k) => /what has been done/.test(k))).toBe(true);
+    expect(unaskedKinds([GREETING, t('the water is bad'), g('Where do you get it?'), t('the store')], false).some((k) => /number that makes/.test(k))).toBe(true);
+  });
+});
+
+describe('after the live re-run', () => {
+  const json = (q: string, assumes: string | null = null) => JSON.stringify({ question: q, assumes });
+  it('a month in the title must sit with the words it sat with', () => {
+    const said = ['cant afford my insulin', 'march when hours got cut', 'taking half doses now', 'since june when i got sick'];
+    expect(titleProblems('Taking Half Doses Since March', said).length).toBeGreaterThan(0);
+    expect(titleProblems('Taking Half Doses Since June', said)).toEqual([]);
+    expect(titleProblems('My Hours Were Cut in March', said)).toEqual([]);
+  });
+  it('when only the "assumes" flags fail, one plain open line goes out, never a write-more dead end', async () => {
+    const msgs = [GREETING, t('cant afford my insulin'), g('How long?'), t('since june'), g('Who helped?'), t('nobody')];
+    const r = await storyGuideTurn({ campaign, topic: TOPIC, messages: msgs, complete: async () => json('Did you ask anyone for help?', 'that they asked someone'), judge: NOT });
+    expect(r.reply).toBe('Where do things stand for you now?');
+    expect(r.kind).toBe('question');
+  });
+  it('the cost kind is not satisfied by "the cost of" in an earlier question', () => {
+    const k = unaskedKinds([GREETING, t('cant afford my insulin'), g('How long has the cost of insulin been a problem?'), t('since june')]);
+    expect(k.some((x) => /what it cost/.test(x))).toBe(true);
+  });
+});
+

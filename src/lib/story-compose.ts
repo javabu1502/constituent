@@ -11,6 +11,7 @@
 import { extractJSON, deDash } from './claude';
 import { STORY_COMPOSE_PROMPT, STORY_REVISE_PROMPT, composeSystemBlocks } from './story-interview-prompt';
 import type { SystemBlock } from './system-blocks';
+import { guideOnlyStems, topicStems } from './story-faithful';
 import { draftProblemDetails, draftWordBudget, hasRhetoricalCadence, repairDraft, tellerNotes, type DraftProblem } from './story-draft-check';
 import { cleanNotes, tellerDraftMessages } from './story-faithful';
 import { tellerAskText, tellerGaveAsk } from './story-ask';
@@ -68,6 +69,7 @@ export async function composeStory(input: ComposeInput): Promise<ComposeResult> 
   const topic = input.topic ?? [];
   const maxWords = draftWordBudget();
   const gaveAsk = tellerGaveAsk(messages);
+  const guideOnly = guideOnlyStems(messages, topicStems(topic));
   const log: string[] = [];
 
   const userContent = isRevision
@@ -94,6 +96,7 @@ export async function composeStory(input: ComposeInput): Promise<ComposeResult> 
       title: isRevision ? undefined : json.title,
       addedStatus: !isRevision,
       gaveAsk: isRevision ? undefined : gaveAsk,
+      guideOnly: isRevision ? undefined : guideOnly,
       tellerMsgs,
     });
     if (!isRevision && typeof json.title === 'string' && hasRhetoricalCadence(json.title)) {
@@ -113,7 +116,7 @@ export async function composeStory(input: ComposeInput): Promise<ComposeResult> 
   // that carries a number the teller gave), fix a changed count or hedge, and
   // replace a flagged title with a plain one in their own words.
   if (!isRevision) {
-    const fixed = repairDraft(typeof json.title === 'string' ? json.title : '', json.body, tellerMsgs, { topic, gaveAsk });
+    const fixed = repairDraft(typeof json.title === 'string' ? json.title : '', json.body, tellerMsgs, { topic, gaveAsk, guideOnly });
     if (fixed.removed.length || fixed.titleReplaced || fixed.body !== json.body) {
       log.push(`repair: removed ${JSON.stringify(fixed.removed)}; title replaced ${fixed.titleReplaced}`);
       if (fixed.body.trim().length >= 20) {
@@ -121,7 +124,7 @@ export async function composeStory(input: ComposeInput): Promise<ComposeResult> 
         json.body = fixed.body;
       }
     }
-    remaining = draftProblemDetails(json.body, tellerText, maxWords, { allow, topic, requireNumbers: true, title: json.title, gaveAsk, tellerMsgs });
+    remaining = draftProblemDetails(json.body, tellerText, maxWords, { allow, topic, requireNumbers: true, title: json.title, gaveAsk, guideOnly, tellerMsgs });
   }
   if (remaining.length) console.warn('[stories/compose] draft kept problems after retry:', remaining.map((p) => p.message).join('; '));
 

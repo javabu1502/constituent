@@ -209,7 +209,8 @@ export async function runGuideCase(c: GuideCase): Promise<CaseResult> {
     // ---- universal checks on a guide question
     if (out.kind === 'question' && e.kind !== 'question_list') {
       for (const x of [
-        ...K.checkOneQuestion(reply, lang),
+        // The fixed consent answer may stand in front of the question (it is code-written, not the model's).
+        ...K.checkOneQuestion(reply.replace(/^(Nothing is shared until [^.]*\.|Nada se comparte hasta [^.]*\.)\s*/, ''), lang),
         // The ask may be asked once more, in other words, when the reply to the first was not an ask (owner decision 2026-12-03).
         ...K.checkNoRepeat(reply, K.questionIntent(reply) === 'ask' && earlierQs.filter((q) => K.questionIntent(q) === 'ask').length === 1 && !K.askGiven(messages.map((m) => [m.role === 'user' ? 't' : 'g', m.content] as [string, string])) ? earlierQs.filter((q) => K.questionIntent(q) !== 'ask') : earlierQs, topic),
         ...K.checkNoStatedFact(reply, messages.filter((m) => m.role === 'user').map((m) => m.content)),

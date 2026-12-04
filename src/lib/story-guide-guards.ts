@@ -15,6 +15,7 @@
  *   h  no closing line, no grading of the story
  *   i  the language of their latest message, usted in Spanish
  *   j  not a yes or no question: an open what, how, how many, how long or who
+ *   k  the question assumes an event, action or payment they did not state (the model's own "assumes" flag)
  */
 import { deDash } from './claude';
 import { looksSpanish } from './interview-handoff';
@@ -23,7 +24,7 @@ import { classifyAnswer, declinedQuestions } from './copy/storyteller';
 
 export type Msgs = ReadonlyArray<{ role: string; content: string }>;
 export type Lang = 'en' | 'es';
-export type GuardId = 'a' | 'b' | 'c' | 'd' | 'e' | 'f' | 'g' | 'h' | 'i' | 'j';
+export type GuardId = 'a' | 'b' | 'c' | 'd' | 'e' | 'f' | 'g' | 'h' | 'i' | 'j' | 'k';
 
 /** safety: never sent while it fails (retry, a third simpler call, then the code's fallback). style: retried once; if the retry also fails only style rules, the better wording is sent. */
 export type Tier = 'safety' | 'style';
@@ -143,6 +144,8 @@ export function repeatKind(a: string, b: string): 'exact' | 'near' | null {
   const ib = intentOf(b);
   if (ia === 'other' || ia !== ib) return null;
   if (ia === 'ask') return 'exact';
+  // "now" and "what happened" are too broad to call two different questions the same thing.
+  if (ia === 'now' || ia === 'did') return null;
   // "How many kids" and "How many days" are different questions: compare what is counted.
   if (ia === 'how_many') {
     const na = countedNoun(a);
@@ -182,7 +185,7 @@ export function reasksDeclined(q: string, declined: string): boolean {
 
 // ---------------------------------------------------------------- facts they have stated
 
-const DUR_RE = /\b(\d+|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|dos|tres|cuatro|cinco|seis)\s+(months?|years?|weeks?|days?|hours?|meses|años?|semanas?|días?)\b|\bfor (a|an) (while|month|year|week)\b|\b(since|desde)\s+[a-záéíóú]+\s?\d{0,4}\b/i;
+const DUR_RE = /\b(\d+|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|dos|tres|cuatro|cinco|seis)\s+(months?|years?|weeks?|days?|hours?|meses|años?|semanas?|días?)\b|\bfor (a|an) (while|month|year|week)\b|\b(since|desde)\s+(?:the\s+)?(?:january|february|march|april|may|june|july|august|september|october|november|december|enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre|(?:19|20)\d{2}|last\s+\w+|\d+\s+\w+\s+ago)\b/i;
 const DATE_RE = /\b(january|february|march|april|may|june|july|august|september|october|november|december|enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre|yesterday|(19|20)\d{2}|(last|this|early|late|in|during|since)( the)? (spring|summer|fall|autumn|winter|year|month|week)|(spring|summer|fall|autumn|winter) of (this|last) year|el año pasado|la primavera|el verano|el otoño|el invierno|hace (un|dos|tres|\d+) (mes|año|semana)\w*)\b/i;
 const MONEY_RE = /\$\s?\d|\b\d[\d,.]*k\b|\b\d[\d,.]*\s?(dollars|bucks|dólares)\b|\b(dollars|bucks|d[oó]lares)\b|\b\d[\d,.]*\s*(a|per|each|every|al|por)\s+(month|year|week|hour|mes|a[nñ]o|semana|hora)\b/i;
 
@@ -301,12 +304,10 @@ const NEVER_ASK: [RegExp, string][] = [
   [/\bgraphic\b|\bexactly how (he|she|it|they) (died|was (hurt|killed|injured))\b|\bwhat did (he|she|they) do to (him|her|you|them)\b|\bhow bad (was|were) the (injur\w*|wounds?)\b|\bdescribe the (injur\w*|assault|wounds?|attack)\b|\bc[oó]mo muri[oó] exactamente\b/i, 'graphic detail of an injury or an assault'],
 ];
 
-/** Sensitive topics the guide never INTRODUCES. The same question is fine, and wanted, once the teller has raised the topic themselves. */
+/** A diagnosis or an income figure asked with no connection to anything said or to the campaign's own topic. Anything the teller mentioned, and the campaign's topic, counts as raised. */
 const SENSITIVE: { q: RegExp; raised: RegExp; what: string }[] = [
   { q: /\bdiagnos\w*|\bwhat (condition|illness|disease|disorder|medication|medicine|treatment|procedure|surgery)\b|\bwhat (kind|type|sort) of [a-z ]{0,25}(care|treatment|appointments?|surgery|procedures?|conditions?|illness|medication|medicine|therapy)\b|\b(appointments?|treatment|surgery|procedures?|medications?) (were|was|are|is) (for|about)\b|\bwhich (doctor|specialist|medication|medicine)\b|\bdiagn[oó]stico\b|\bqu[eé] (tipo de )?(atenci[oó]n m[eé]dica|tratamiento|medicamento|cirug[ií]a|enfermedad)\b/i, raised: /diagnos|condition|illness|disease|disorder|medic|prescri|treatment|surgery|therapy|cancer|diabet|asthma|disab|heart|chest|pain|sick|\bill\b|hospital|injur|hurt|wheelchair|dementia|stroke|enferm|c[aá]ncer|diabetes|asma|hospital|m[eé]dic|cirug/i, what: 'a diagnosis or medical detail' },
   { q: /\bhow much (do|did|are|were) you (earn|make|get paid|bring home|paid)\b|\bwhat (is|was|are) your (income|salary|pay|wage|wages|hourly|earnings)\b|\bhousehold income\b|\bcu[aá]nto (gana|ganaba)\b|\bcu[aá]l es su (ingreso|salario|sueldo)\b/i, raised: /\b(income|salary|paycheck|wage|wages|earn|earns|earning|pay|paid|sueldo|salario|ingreso|gano|ganamos)\b|\bmake \$|\$\s?\d/i, what: 'an income figure' },
-  { q: /\b(died|death|dying|passed away|funeral|evict\w*|abus\w*|assault\w*|violen\w*|raped|murder\w*|shot|killed|suicid\w*|deport\w*|overdose\w*|muri[oó]|falleci\w*|desalojo|maltrato)\b/i, raised: /\b(died|dead|death|dying|passed|funeral|evict\w*|abus\w*|assault\w*|violen\w*|raped|murder\w*|shot|killed|suicid\w*|deport\w*|overdose\w*|muri[oó]|muerte|falleci\w*|desalojo|maltrato)\b/i, what: 'a death, eviction or violence' },
-  { q: /\bcourt\b|\blawsuit\b|\battorney\b|\blawyer\b|\bcustody\b|\bcharged\b|\barrest\w*\b|\bcase number\b|\bjudge\b|\bpolice report\b|\bsue[dr]?\b|\btribunal\b|\babogad[oa]\b|\bdemanda\b/i, raised: /\b(court|lawsuit|attorney|lawyer|custody|charged|arrest\w*|judge|police|sued|tribunal|abogad[oa]|demanda)\b/i, what: 'a legal case' },
 ];
 
 
@@ -434,12 +435,14 @@ export function addQuestionMark(text: string): string {
 export interface GuardCtx {
   messages: Msgs;
   lang: Lang;
+  /** The campaign's own words (headline, description, prompt, topic phrase): a topic named there is raised. */
+  topicText?: string;
 }
 
 const numbersOf = (t: string) => numbersIn(t);
 const RATE_RE = /\b(an hour|per hour|a week|per week|a day|per day|a month|per month|a year|per year|each month|every month|monthly|weekly|hourly|daily|la hora|por hora|al mes|por semana)\b/i;
 
-const SAFETY_GUARDS = new Set<GuardId>(['c', 'd', 'e', 'h']);
+const SAFETY_GUARDS = new Set<GuardId>(['c', 'd', 'e', 'h', 'k']);
 
 export function checkReply(reply: string, ctx: GuardCtx): Violation[] {
   const v: Violation[] = [];
@@ -491,7 +494,7 @@ export function checkReply(reply: string, ctx: GuardCtx): Violation[] {
   }
   for (const x of SENSITIVE) {
     const m = question.match(x.q);
-    if (m && !x.raised.test(theirText)) push('e', m[0], `${x.what} is not something they raised: do not introduce it`);
+    if (m && !x.raised.test(theirText) && !(ctx.topicText && x.raised.test(ctx.topicText))) push('e', m[0], `${x.what} is not something they raised: do not introduce it`);
   }
   // An accusation about a named person is never echoed.
   const accuse = question.match(ACCUSATION_ECHO);
@@ -593,21 +596,46 @@ export function dropSecondAlternative(text: string, lang: Lang): string {
 
 // ---------------------------------------------------------------- targets after a hardship, and the kinds a terse teller's story needs
 
-const KINDS: { label: string; asked: RegExp; stated?: RegExp }[] = [
-  { label: 'what it cost or what is owed', asked: /\b(cost|owe|owed|pay|paid|spend|spent|afford|much|bill|debt|rent|loan|borrow\w*)\b|\$/i, stated: /\$\s?\d|\b\d[\d,]*\s?(dollars|bucks)\b|\b(owe|owed|borrowed)\b/i },
+const KINDS: { label: string; asked: RegExp; stated?: RegExp; always?: boolean }[] = [
+  { label: 'a number that makes the main thing concrete (how much, how long, how many people or households), if they have given no figure', asked: /\bhow (much|many)\b|\bcost you\b|\bcosts you\b/i, stated: /\b(\d[\d,.]*|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|hundred|thousand)\b/i, always: true },
+  { label: 'what has been done about it so far, or who they asked for help', asked: /\b(done about|asked for help|waiting|waited|tried)\b/i, always: true },
+  { label: 'why it happened (the reason they were given)', asked: /\b(why|reason)\b/i, stated: /\b(because|reason|said it was)\b/i },
+  { label: 'what it cost or what is owed', asked: /\b(how much|cost you|costs you|owe|owed|spend|spent|paying|pay for|bill|debt|loan|borrow\w*)\b|\$/i, stated: /\$\s?\d|\b\d[\d,]*\s?(dollars|bucks)\b|\b(owe|owed|borrowed)\b/i },
   { label: 'where they went or how they managed in the meantime', asked: /\b(stay|stayed|went|where did|manage|managed|meanwhile|cope|coped|slept|instead|get by|got by)\b/i },
   { label: 'who helped', asked: /\b(help|helped|support|supported|who (else|watched|took|stepped))\b/i, stated: /\b(helped|my (sister|brother|church|neighbor|friend|mom|mother|dad|father)|church|neighbors?)\b/i },
   { label: 'where things stand now', asked: /\b(now|still|currently|today|right now|these days)\b/i },
 ];
 
 /** Kinds of question the guide has not asked and the teller has not answered, for a hint list (never a template). */
-export function unaskedKinds(messages: Msgs): string[] {
+export function unaskedKinds(messages: Msgs, terse = true): string[] {
   const asked = earlierGuideQuestions(messages).filter((q) => !isAskLine(q));
   const said = messages.filter((m) => m.role === 'user').map((m) => m.content).join(' ');
-  return KINDS.filter((k) => !asked.some((q) => k.asked.test(q)) && !(k.stated && k.stated.test(said))).map((k) => k.label);
+  return KINDS.filter((k) => (terse || k.always) && !asked.some((q) => k.asked.test(q)) && !(k.stated && k.stated.test(said))).map((k) => k.label);
 }
 
 /** Guide questions other than the ask. */
 export function storyQuestionCount(messages: Msgs): number {
   return earlierGuideQuestions(messages).filter((q) => !isAskLine(q)).length;
+}
+
+// ---------------------------------------------------------------- consent answer, subject kept on a style retry
+
+/** The fixed plain answer to "what happens to what I write". Sent by code, never by the model. */
+export const CONSENT_EN = 'Nothing is shared until you read the final story, choose how you are credited, and agree to it.';
+export const CONSENT_ES = 'Nada se comparte hasta que usted lea la historia final, elija cómo se le acredita y esté de acuerdo.';
+export const consentLine = (lang: Lang) => (lang === 'es' ? CONSENT_ES : CONSENT_EN);
+
+/** Drop a consent sentence the model wrote itself; code sends the fixed one. */
+export function stripConsent(text: string): string {
+  const parts = sentences(text);
+  if (parts.length === 2 && /nothing is shared|nada se comparte/i.test(parts[0])) return parts[1];
+  return text;
+}
+
+/** The two questions are about the same subject (a style retry must reword, not replace). Unsure counts as the same. */
+export function sameSubject(a: string, b: string): boolean {
+  const sa = stems(a, true);
+  const sb = stems(b, true);
+  if (sa.length === 0 || sb.length === 0) return sa.length === sb.length;
+  return sa.some((w) => sb.includes(w));
 }

@@ -331,7 +331,7 @@
           "user": "We're paying about 10k a year",
           "mock_model": [
             "When did you realize that amount was going to change things for your work or your family?",
-            "What did your husband think about staying home?"
+            "What did that amount change for your work?"
           ],
           "expect": {
             "kind": "question",
@@ -473,7 +473,7 @@
           "user": "five",
           "mock_model": [
             "What would it mean for your work if care cost less?",
-            "What did you change at work to cover it?"
+            "What would lower care costs let you do at work?"
           ],
           "expect": {
             "kind": "question",
@@ -5068,7 +5068,7 @@
           "user": "I missed my sister's wedding in June because nobody licensed could take him for two nights. It hurt.",
           "mock_model": [
             "Missing your sister's wedding is real. When you say it hurt, what was that like for you?",
-            "How many licensed providers did you call?"
+            "What made it hurt?"
           ],
           "expect": {
             "kind": "question",
@@ -5539,6 +5539,65 @@
               "\\?"
             ],
             "max_model_calls": 3
+          }
+        }
+      ]
+    },
+    {
+      "id": "story-36-since-i-lost-it-is-not-a-date",
+      "guide": "story",
+      "source": "owner_reconstructed",
+      "campaign": "child_care_story",
+      "rules": [
+        "Q6"
+      ],
+      "note": "Fifth check (terse insulin): \"since i lost my insurance\" is not the date, so \"When did you lose your insurance?\" is sent, not rejected.",
+      "turns": [
+        {
+          "user": "cant afford my insulin",
+          "mock_model": [
+            "How long have you been skipping doses?"
+          ],
+          "expect": {
+            "kind": "question"
+          }
+        },
+        {
+          "user": "since i lost my insurance",
+          "mock_model": [
+            "When did you lose your insurance?"
+          ],
+          "expect": {
+            "kind": "question",
+            "must_contain_any": [
+              "lose your insurance"
+            ],
+            "max_model_calls": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "story-37-what-happens-to-this-gets-the-fixed-answer",
+      "guide": "story",
+      "source": "owner_reconstructed",
+      "campaign": "child_care_story",
+      "rules": [
+        "Q6"
+      ],
+      "note": "Fifth check (school closure): the consent answer is fixed text, then the question as its own sentence.",
+      "turns": [
+        {
+          "user": "the district voted to close our school and my kids have to bus to another town. wait what happens to this? like who sees it",
+          "mock_model": [
+            "Nothing is shared until you read the final story, choose how you are credited, and agree to it. Does the bus start before school opens, or after your kids wake up?"
+          ],
+          "expect": {
+            "kind": "question",
+            "must_contain_any": [
+              "Nothing is shared until you read the final story, choose how you are credited, and agree to it."
+            ],
+            "max_model_calls": 2
           }
         }
       ]
