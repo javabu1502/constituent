@@ -15,7 +15,7 @@
  */
 import { writerStandings, standingOpening } from './letter-fidelity';
 import { inOtherChamber, companionFor } from './bill-chamber';
-import { pooledSubject, withBillRef, type SubjectLang } from './subject-line';
+import { pooledSubject, withBillRef, federalSubjectProblem, noBillFederalSubject, GENERIC_FEDERAL_SUBJECT, type SubjectLang } from './subject-line';
 import type { Official } from '@/lib/types';
 import { lowerChamberName } from '@/lib/chambers';
 import { salutationTitle } from '@/lib/utils';
@@ -262,6 +262,8 @@ export function buildEnvelope(
     coreSubjectDrafted?: boolean;
     /** Email, else name: picks the variant for state and local letters. Falls back to senderName. */
     senderKey?: string;
+    /** Street address, only so a federal subject can be checked for it (the chambers carry it in its own field). */
+    senderStreet?: string;
     /** Language of the subject pool for state and local letters. Default English. */
     subjectLanguage?: SubjectLang;
     /** AI-drafted opening in the sender's voice (no official facts). Used
@@ -309,18 +311,19 @@ export function buildEnvelope(
     closer = pick(THANKS_CLOSERS);
   } else {
     // Congress (CWC and web form) keeps the code-built subject exactly as it was; a model line that is not true to the person never goes there.
+    const sender = { name: opts.senderName, street: opts.senderStreet };
+    const legacyDrafted = opts.coreSubjectDrafted && !opts.personalSubject ? '' : opts.coreSubject?.trim();
     const legacy = opts.billRef
       ? otherChamber
         ? `Please support ${opts.billRef}`
         : opts.stageGoal === 'cosponsor'
         ? `Please cosponsor ${opts.billRef}`
         : `Please ${opts.verb === 'oppose' ? 'oppose' : 'support'} ${opts.billRef}`
-      : (opts.coreSubjectDrafted && !opts.personalSubject ? '' : opts.coreSubject?.trim()) ||
-        (opts.city
-          ? `From your constituent in ${opts.city}: ${opts.headline.slice(0, 60)}`
-          : `From your constituent: ${opts.headline.slice(0, 60)}`);
+      : // A kept line goes to Congress only inside the delivery rules (length, no name or street, no dashes); else the code-built one.
+        (legacyDrafted && !federalSubjectProblem(stripDashes(legacyDrafted), sender) ? legacyDrafted : '') ||
+        noBillFederalSubject(opts.headline, opts.city);
     if (official.level === 'federal') {
-      subject = legacy;
+      subject = federalSubjectProblem(stripDashes(legacy), sender) ? GENERIC_FEDERAL_SUBJECT : legacy;
     } else {
       // State and local (email): their own true line, with the bill in front; otherwise a plain variant picked per sender.
       const personal = opts.personalSubject?.trim() ? (opts.billRef ? withBillRef(opts.personalSubject.trim(), opts.billRef) : opts.personalSubject.trim()) : null;

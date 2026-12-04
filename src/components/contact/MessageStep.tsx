@@ -567,6 +567,7 @@ export function MessageStep({ state, dispatch, onBack }: MessageStepProps) {
         personalSubject: state.coreFrame?.subjectPersonal ?? null,
         coreSubjectDrafted: state.coreFrame?.subjectDrafted === true,
         senderKey: state.userEmail || state.userName || '',
+        senderStreet: state.address?.street ?? '',
         coreOpening: state.coreFrame?.opening ?? null,
         coreAsk: state.coreFrame?.ask ?? null,
           originalWords: state.coreFrame?.original ?? null,

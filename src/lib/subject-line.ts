@@ -371,3 +371,45 @@ export function pooledSubject(o: PooledSubjectOptions): string {
   if (pool.length === 0) return o.language === 'es' ? 'Carta de un constituyente' : 'A letter from a constituent';
   return pool[subjectHash(`${o.senderKey.trim().toLowerCase()}|${o.billRef ?? ''}`) % pool.length];
 }
+
+// ---- Subjects that go to Congress -------------------------------------------------------------------------------------------------
+// The delivery rules are coded in src/lib/cwc (length in FIELD_LIMITS, no name or street address in the subject in
+// content.ts, the same pass in xml.ts). This module only keeps a subject inside them before it is shown, so the person sees
+// what is delivered. The CWC validators themselves are exercised in the tests.
+
+const CONTROL = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/;
+const DASHES = /[\u2012\u2013\u2014\u2015\u2212]|\s-{1,2}\s|--/;
+
+export interface SubjectSender { name?: string; street?: string }
+
+const escapeRe = (v: string) => v.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+');
+
+/** Why a subject cannot go to a federal office as written; null when it can. */
+export function federalSubjectProblem(subject: string, sender: SubjectSender = {}): string | null {
+  const t = subject.trim();
+  if (t.length < 6) return 'too short';
+  if (t.length > 500) return 'too long';
+  if (CONTROL.test(subject)) return 'control character';
+  if (DASHES.test(subject)) return 'dash';
+  if (/[<>]/.test(subject)) return 'markup';
+  const name = (sender.name ?? '').trim();
+  if (name.length >= 5 && new RegExp(escapeRe(name), 'i').test(t)) return 'sender name';
+  const parts = name.split(/\s+/);
+  if (parts.length > 1) {
+    const full = `${parts[0]} ${parts[parts.length - 1]}`;
+    if (full.length >= 5 && new RegExp(escapeRe(full), 'i').test(t)) return 'sender name';
+  }
+  const street = (sender.street ?? '').trim();
+  if (street.length >= 6 && new RegExp(escapeRe(street), 'i').test(t)) return 'street address';
+  return null;
+}
+
+/** The code-built subject for a letter with no bill: "From your constituent in {city}: {headline}", the headline cut at a word boundary. */
+export function noBillFederalSubject(headline: string, city: string): string {
+  const topic = clipWords(headline.replace(CONTROL, ' ').replace(/[<>]/g, ''), 60);
+  const place = city.replace(CONTROL, ' ').replace(/\s+/g, ' ').trim();
+  const lead = place ? `From your constituent in ${place}` : 'From your constituent';
+  return topic ? `${lead}: ${topic}` : lead;
+}
+
+export const GENERIC_FEDERAL_SUBJECT = 'A letter from your constituent';

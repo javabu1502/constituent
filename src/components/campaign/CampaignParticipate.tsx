@@ -878,6 +878,7 @@ export function CampaignParticipate({
             personalSubject: personalSubj,
             coreSubjectDrafted: subjectDrafted,
             senderKey: email.trim() || name.trim(),
+            senderStreet: street.trim(),
             subjectLanguage: 'en',
             coreOpening,
             coreAsk,
