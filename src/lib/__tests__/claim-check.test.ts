@@ -42,6 +42,9 @@ describe('the pre-filter finds each sentence from the report', () => {
     ['C', 'The money comes from a separate fund, so the objection that it opens the door to unsafe modifications does not hold.', 'does not hold'],
     ['C', 'That is a significant expansion of the personal data those companies hold, with no guarantee it stays secure.', 'with no guarantee'],
     ['D', 'The bill also makes recovery from donation count for job-protected medical leave, so donors would not have to absorb unpaid weeks the way I did.', ''],
+    ['C', 'Backyard homes are a straightforward way to add housing without displacing anyone.', 'without displacing'],
+    ['C', 'Others say the bill takes zoning away from cities, and that is not what AB 287 does.', 'not what AB 287 does'],
+    ['C', 'S. 1877 does not change that.', 'does not change'],
     ['E', 'The utility asked to cut the credit, which is what worries me.', 'worries me'],
     ['E', 'The utility asked to cut the credit, and that is what concerns me.', 'concerns me'],
   ];

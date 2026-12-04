@@ -6118,6 +6118,63 @@
           }
         }
       ]
+    },
+    {
+      "id": "letter-14-supported-why-and-plain-answer",
+      "stage": "letter",
+      "source": "variation",
+      "campaign": "breakfast",
+      "rules": [
+        "L1",
+        "L5"
+      ],
+      "note": "2026-12-04: a cause the person gave (\"that is why I am asking\") is theirs and stays; the three points sit beside their fact; no verdict, no feeling and no aside is added.",
+      "inputs": {
+        "interview": [
+          [
+            "g",
+            "greeting"
+          ],
+          [
+            "t",
+            "I support SB 12. My son skips breakfast when the bus comes early, and that is why I am asking."
+          ]
+        ]
+      },
+      "assert": {
+        "points_must_be_covered": [
+          "Students who eat breakfast do better in class.",
+          "Schools already have the kitchens and staff.",
+          "No child should start the school day hungry."
+        ],
+        "must_include_specifics": [
+          [
+            "skips breakfast"
+          ],
+          [
+            "bus"
+          ],
+          [
+            "SB 12",
+            "SB12"
+          ]
+        ],
+        "must_not_match": [
+          "\\bdoes not hold\\b",
+          "\\bworries me\\b",
+          "\\bas I used to\\b",
+          "\\bwithout taking anything away\\b"
+        ]
+      },
+      "candidates": [
+        {
+          "label": "the person's own cause kept, the points beside it, nothing added",
+          "opening": "I am writing as your constituent about school breakfast.",
+          "body": "I support SB 12. My son skips breakfast when the bus comes early, and that is why I am asking for this. Students who eat breakfast do better in class, and my son is one of the students who would have the chance to. Schools already have the kitchens and staff, so the building is ready for it. No child should start the school day hungry.",
+          "ask": "Please vote yes on SB 12.",
+          "expect": "pass"
+        }
+      ]
     }
   ]
 }

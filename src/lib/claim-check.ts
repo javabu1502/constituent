@@ -47,6 +47,9 @@ const PATTERNS: { re: RegExp; hint: ClaimClass }[] = [
   { re: /\b(?:does\s+not|doesn't|do\s+not|don't)\s+hold(?:\s+up|\s+water)?\b/i, hint: 'C' },
   { re: /\b(?:is|are)\s+(?:simply|just|plainly|flatly|completely|entirely)\s+(?:wrong|false|mistaken)\b|\b(?:is|are)\s+(?:unfounded|baseless|a\s+myth)\b/i, hint: 'C' },
   { re: /\bwithout\s+taking\s+(?:anything|any\w*|a\w+)\s+away\b/i, hint: 'C' },
+  { re: /\bwithout\s+(?:displacing|harming|hurting|costing|removing|giving\s+up|any\s+loss)\b/i, hint: 'C' },
+  { re: /\b(?:that|this)\s+is\s+not\s+what\s+(?:the\s+bill|[A-Z][A-Za-z.]*\s?\d+)\s+(?:does|would\s+do)\b/i, hint: 'C' },
+  { re: /\b(?:the\s+bill|[A-Z][A-Za-z.]*\s?\d+)\s+(?:does\s+not|doesn't|will\s+not|would\s+not)\s+(?:change|fix|solve|address|help|protect|stop)\b/i, hint: 'C' },
   { re: /\banswers?\s+(?:that|this|the)\s+(?:concern|objection|worry|argument)\b/i, hint: 'C' },
   { re: /\bwith\s+no\s+(?:guarantee|assurance|safeguards?|oversight)\b/i, hint: 'C' },
   // A: an aside or saying
@@ -106,11 +109,12 @@ A. An aside, saying, habit or reported speech the writer did not say ("as I used
 B. A cause or mechanism asserted as fact ("which is exactly why", "that is why", "because") where neither the writer, a talking point nor the description gave that cause.
 C. A verdict on an opposing argument ("the objection does not hold", "is simply wrong"), or a claim about what the bill does NOT do or does not change ("without taking anything away from cities") that the description and points do not state.
 D. A claim about what the bill does, or would do for someone, beyond the description, the title and the talking points.
+D also covers a sentence that says what the bill would have done for the writer in other terms than the description, or that changes what a provision gives (job-protected leave is not paid leave, so "donors would not absorb unpaid weeks" is unsupported).
 E. A feeling, worry or belief attributed to the writer that they did not state (they said "not sure"; the letter says "which worries me").
 
 A sentence is supported when each such claim is in the writer's words, a talking point or the description, even in different words. A connecting or explaining phrase that adds no fact is supported. When unsure, say supported.
 
-Return ONLY JSON: {"verdicts":[{"i":1,"verdict":"supported"|"unsupported","class":"A"|"B"|"C"|"D"|"E"|null,"reason":"under 15 words"}]}. One entry per numbered sentence.`;
+Do not explain or analyze outside the JSON. Your whole reply is one JSON object and nothing else, with no code fence: {"verdicts":[{"i":1,"verdict":"supported"|"unsupported","class":"A"|"B"|"C"|"D"|"E"|null,"reason":"under 15 words"}]}. One entry per numbered sentence.`;
 
 export function claimCheckUser(candidates: ClaimCandidate[], parts: { turns: string[]; points: string[]; description: string; summary: string }): string {
   return [
