@@ -85,7 +85,7 @@ type QSlot = 'how_long' | 'how_much' | 'how_many' | 'who' | 'when' | 'where';
 export function questionSlot(q: string): { slot: QSlot; noun: string | null } | null {
   const t = q.toLowerCase();
   if (/\bhow long|for how long|how many (months|years|weeks|days)|cu[aá]nto tiempo|desde cu[aá]ndo/.test(t)) return { slot: 'how_long', noun: null };
-  if (/\bhow much|cu[aá]nto (cuesta|paga|le cuesta|subi[oó]|aument[oó])|\bhow expensive\b|\bwhat (has|have|does|did|do|would|will)\b[^?]{0,60}\bcost(s)?\b|\bcost(s)? you\b|\bto pay (for|each|every)\b|\bpay (each|every|per) (month|week|year)\b|\bqu[eé] (le )?cuesta\b/.test(t)) return { slot: 'how_much', noun: null };
+  if (/\bhow much|cu[aá]nto (cuesta|paga|le cuesta|subi[oó]|aument[oó])|\bhow expensive\b|\bwhat (has|have|does|did|do|would|will)\b[^?]{0,60}\bcost\b|\bcost(s)? you\b|\bto pay (for|each|every)\b|\bpay (each|every|per) (month|week|year)\b|\bqu[eé] (le )?cuesta\b/.test(t)) return { slot: 'how_much', noun: null };
   const many = t.match(/\bhow many\s+(?:of\s+(?:your\s+)?)?([a-z]+)|cu[aá]nt[oa]s\s+([a-záéíóú]+)/);
   if (many) return { slot: 'how_many', noun: many[1] ?? many[2] ?? null };
   if (/(^|\b(and|but)\s|[.?]\s*)\W*who (works?|is|are|did|do|does|in|else)\b|^\W*(¿)?(who|qui[eé]n)\b|\bwho (do|does) you know\b/.test(t)) return { slot: 'who', noun: null };
@@ -130,6 +130,8 @@ const BANNED_SHAPES: { name: string; re: RegExp }[] = [
   { name: 'matters_personally', re: /\bmatters? to you personally\b/i },
   { name: 'how_do_you_feel', re: /\bhow (do|does|did) (you|that|it) (feel|make you feel)\b|\bc[oó]mo se (siente|sinti[oó])\b/i },
   { name: 'meant_for', re: /\b(meant|mean|means)\s+(for|to)\b|\bwhat (has|have|had|does|do|did|would|will|could)\b[^?]{0,70}\bmeant?\b|\bwhat would (it|that|this) mean\b|\bqu[eé] (ha |han )?(significa|significad\w+|significar[ií]a\w*|ha supuesto|supone|supondr[ií]a\w*)\b|\blo que (significa|ha significado)\b/i },
+  { name: 'own_experience', re: /\bwhat('?s| is| was) your (own )?experience (with|of)\b|\bqu[eé] experiencia (propia )?tiene (usted )?con\b/i },
+  { name: 'dealing_with_clause', re: /\b(dealing|dealt) with\b[^?]*\b(is|are|was|were|costs|goes|went|gets|keeps|got)\b/i },
   { name: 'what_happened', re: /\bwhat happened\b|\bqu[eé] pas[oó]\b/i },
 ];
 
@@ -354,7 +356,9 @@ export function validateQuestion(text: string, v: ValidateInput): Failure | null
     const mine = contentStems(text);
     const subj = new Set(contentStems(subject));
     const rel = state.relation ? stem(state.relation) : null;
-    if (!mine.some((w) => theirs.has(w) || subj.has(w) || w === rel)) return fail('builds_on', 'shares no noun with their last answer');
+    // A short question that points back at their answer ("How long ago did that happen?") builds on it.
+    const points = wordCount(text) <= 10 && /\b(that|this|those|these|eso|esto|esa|ese|esos|esas)\b/i.test(text);
+    if (!points && !mine.some((w) => theirs.has(w) || subj.has(w) || w === rel)) return fail('builds_on', 'shares no noun with their last answer');
   }
 
   // Q10

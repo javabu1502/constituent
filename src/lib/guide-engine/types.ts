@@ -24,7 +24,7 @@ export interface Template {
   /** Only for this target; '@relation' means the target is the person's relation; omitted = any. */
   target?: string;
   /** Slots that must be known for the template to be used. */
-  needs?: ('relation' | 'noun' | 'role' | 'self' | 'phrase' | 'subject')[];
+  needs?: ('relation' | 'noun' | 'role' | 'self' | 'phrase' | 'subject' | 'money' | 'anchor')[];
   text: Record<Lang, string>;
   /** The wording when their last answer is about the past ("I was a child that was hungry"): the question follows their tense. */
   past?: Record<Lang, string>;
@@ -112,6 +112,8 @@ export interface GuideCtx {
   flags: Record<string, boolean>;
   /** Patterns a guide line may never contain (the long bill title, a BDR number). */
   forbidden: RegExp[];
+  /** One short fixed sentence code puts in front of the guide's FIRST question (the contact guide's "The price of gas can be its own letter."). Never in the model's wording; validators run on the question alone. */
+  prefix?: string;
 }
 
 export type AnswerKind = 'answer' | 'decline' | 'just_write' | 'redirect' | 'crisis';

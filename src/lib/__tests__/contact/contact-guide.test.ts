@@ -87,7 +87,7 @@ describe('fixes from the live check', () => {
     expect(askFrom("I don't know, cap the increases")).toBe('cap the increases');
   });
   it('the category comes from the issue, not from a later aside', async () => {
-    const t = await run(convo('I have been waiting five months for the city of Reno to approve a sign permit for my bakery and nobody at the building department will call me back.', 'What do you want to happen with your permit?', 'I want it approved. I am paying rent on a storefront with no sign.'));
+    const t = await run(convo('I have been waiting five months for the city of Reno to approve a sign permit for my bakery and nobody at the building department will call me back.', 'What have you already tried or been told about your permit?', 'I called eleven times and emailed the planner.', 'What do you want to happen with your permit?', 'I want it approved. I am paying rent on a storefront with no sign.'));
     expect(t.payload!.issueCategory).toBe('');
   });
   it('two issues: the other issue is cut from the sentence, not left in the hand-off', async () => {
@@ -199,7 +199,7 @@ describe('casework', () => {
     expect(generateQuestion(contactCaseworkDef, ctx, plan('when'), s)).toBe('How long ago did your application start?');
   });
   it('builds a hand-off from a casework conversation: their words, no invented remedy', async () => {
-    const msgs = convo('I have been waiting five months for the city of Reno to approve a sign permit for my bakery and nobody at the building department will call me back.', 'What do you want to happen with your permit?', 'I want it approved');
+    const msgs = convo('I have been waiting five months for the city of Reno to approve a sign permit for my bakery and nobody at the building department will call me back.', 'What have you already tried or been told about your permit?', 'I called eleven times and emailed the planner.', 'What do you want to happen with your permit?', 'I want it approved');
     const t = await run(msgs);
     expect(t.kind).toBe('handoff');
     expect(t.payload!.ask).toBe('I want it approved');
@@ -213,7 +213,14 @@ describe('two issues', () => {
     const msgs = convo('I am worried about school funding and also the price of gas.');
     const t = await run(msgs, ['What do you want your officials to do about school funding?']);
     expect(t.reply).toMatch(/school funding/);
-    expect(t.reply).not.toMatch(/gas/);
+    // One fixed sentence says the other issue can be its own letter; the one question is about the first only.
+    expect(t.reply).toBe('The price of gas can be its own letter. What do you want your officials to do about school funding?');
+    expect(t.reply!.split('?')[0].split('. ').pop()).not.toMatch(/gas/);
+  });
+  it('the sentence comes once, before the first question only, and never from the model', async () => {
+    const msgs = convo('I am worried about school funding and also the price of gas.', 'The price of gas can be its own letter. What do you want your officials to do about school funding?', 'I want them to fund schools.');
+    const t = await run(msgs, ['The price of gas can be its own letter. What has school funding cost you each month?']);
+    expect(t.reply).not.toMatch(/its own letter/);
   });
   it('the same officials keep both', () => {
     const mode = contactMode(['rent and utilities are too high'], () => 'state');
@@ -228,7 +235,7 @@ describe('the generator reads back as the piece it was written for', () => {
       it(`${def.id} ${l}: every template classifies as its own piece and target`, () => {
         for (const p of def.pieces) {
           for (const t of p.templates) {
-            const text = t.text[l].replace('{subject}', l === 'es' ? 'la renta' : 'the rent').replace('{noun}', l === 'es' ? 'la renta' : 'the rent');
+            const text = t.text[l].replace('{subject}', l === 'es' ? 'la renta' : 'the rent').replace('{noun}', l === 'es' ? 'la renta' : 'the rent').replace('{has}', l === 'es' ? 'ha' : 'has');
             expect(classifyQuestion(def, text)?.piece, `${def.id} ${p.id}: ${text}`).toBe(p.id);
             if (t.target) expect(classifyQuestion(def, text)?.target).toBe(t.target);
           }
@@ -241,6 +248,9 @@ describe('the generator reads back as the piece it was written for', () => {
       ['I want my officials to cap rent increases', 'en', 'personal'],
       ['La renta está muy cara y quiero que pongan un límite', 'es', 'personal'],
       ['rent is too high in Reno', 'en', 'ask'],
+      ['Los alquileres están muy altos y no puedo pagarlos.', 'es', 'ask'],
+      ['I want my officials to cap rent increases', 'en', 'personal'],
+      ['Los alquileres están muy altos', 'es', 'personal'],
     ];
     for (const [said, lang2, piece] of cases) {
       const mode = contactMode([said], noOfficials);

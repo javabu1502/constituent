@@ -1,0 +1,135 @@
+{
+  "note": "Real wordings the live runs of 2026-12-03 rejected (runs engine-story/run2-run4, engine-contact/run2), each labelled by hand: keep = a good wording the validators must pass, reject = a wording they must stop, with the code that stops it. The test requires every label to agree with validateQuestion.",
+  "cases": [
+    {
+      "guide": "contact",
+      "lang": "en",
+      "turns": [
+        "I want them to pass laws that actually cap or limit rent increases."
+      ],
+      "first": "rent is too high",
+      "plan": [
+        "personal",
+        ""
+      ],
+      "question": "What has rent cost you each month?",
+      "label": "keep",
+      "was": "the slot question the generator now builds on their noun"
+    },
+    {
+      "guide": "contact",
+      "lang": "en",
+      "turns": [
+        "I want them to pass laws that actually cap or limit rent increases."
+      ],
+      "first": "rent is too high",
+      "plan": [
+        "personal",
+        ""
+      ],
+      "question": "What is your own experience with rent?",
+      "label": "reject",
+      "code": "banned_shape",
+      "was": "the flat generator line, now a banned shape"
+    },
+    {
+      "guide": "contact",
+      "lang": "en",
+      "turns": [
+        "I want them to pass laws that actually cap or limit rent increases."
+      ],
+      "first": "rent is too high",
+      "plan": [
+        "personal",
+        ""
+      ],
+      "question": "How much has your rent increased?",
+      "label": "reject",
+      "code": "wrong_piece",
+      "was": "wrong_piece: a good wording that reads as the detail piece, not the planned personal piece; the prompt now gives the two personal shapes so the model uses them"
+    },
+    {
+      "guide": "contact",
+      "lang": "en",
+      "turns": [],
+      "first": "My VA disability claim has been stuck for 14 months and nobody will tell me anything.",
+      "plan": [
+        "tried",
+        ""
+      ],
+      "question": "Who have you contacted about this claim, and what did they tell you?",
+      "label": "reject",
+      "code": "joined",
+      "was": "joined"
+    },
+    {
+      "guide": "contact",
+      "lang": "en",
+      "turns": [],
+      "first": "My VA disability claim has been stuck for 14 months and nobody will tell me anything.",
+      "plan": [
+        "tried",
+        ""
+      ],
+      "question": "What have you already tried or been told about your claim?",
+      "label": "keep",
+      "was": "the casework generator line"
+    },
+    {
+      "guide": "contact",
+      "lang": "en",
+      "turns": [],
+      "first": "I have been waiting five months for the city of Reno to approve a sign permit for my bakery and nobody at the building department will call me back. This is ridiculous.",
+      "plan": [
+        "tried",
+        ""
+      ],
+      "question": "Have you reached out to anyone else about the permit, or has someone there told you why it hasn't been approved?",
+      "label": "reject",
+      "code": "either_or",
+      "was": "either_or"
+    },
+    {
+      "guide": "contact",
+      "lang": "en",
+      "turns": [],
+      "first": "I have been waiting five months for the city of Reno to approve a sign permit for my bakery and nobody at the building department will call me back. This is ridiculous.",
+      "plan": [
+        "tried",
+        ""
+      ],
+      "question": "What have you done to follow up with them about the permit?",
+      "label": "keep",
+      "was": "retry line, kept"
+    },
+    {
+      "guide": "contact",
+      "lang": "es",
+      "turns": [],
+      "first": "Los alquileres están muy altos y no puedo pagarlos.",
+      "plan": [
+        "ask",
+        "do"
+      ],
+      "question": "¿Qué quiere que hagan sus funcionarios sobre los alquileres?",
+      "label": "keep",
+      "was": "presupposes (hagan, sobre): the canonical Spanish ask failed its own validator, so the Spanish conversation never asked the ask"
+    },
+    {
+      "guide": "contact",
+      "lang": "en",
+      "turns": [
+        "everything costs more"
+      ],
+      "first": "the economy is bad",
+      "plan": [
+        "personal",
+        ""
+      ],
+      "question": "How long have you been dealing with everything costs more?",
+      "label": "reject",
+      "code": "banned_shape",
+      "was": "a clause put after dealing with: ungrammatical, built from a phrase that is not a noun"
+    }
+  ]
+}

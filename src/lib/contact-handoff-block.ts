@@ -63,7 +63,8 @@ export function buildContactHandoff(state: State, opts: HandoffOptions = {}): In
     const parts = trimmed.filter(onTopic);
     const reqs = new Set(requestSentences(trimmed.join(' ')));
     for (const s of parts) {
-      if (isHedge(s)) continue;
+      // A hedge with a request in it ("i dont know, fix it") keeps the request; a bare hedge is chat.
+      if (isHedge(s) && !reqs.has(s)) continue;
       const isReq = reqs.has(s) || (piece === 'ask' && givesAsk(u.text) && !reqs.size);
       const split = isReq ? splitRequest(s) : null;
       if (isReq) asks.push(askFrom(split!.request));

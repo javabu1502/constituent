@@ -109,7 +109,7 @@ export function caseworkIn(text: string): { casework: boolean; level: 'federal' 
 }
 
 const TRIED =
-  /\b(called|calling|emailed|e-mailed|wrote|written|contacted|visited|went to|spoke|talked|told me|told us|they said|was told|were told|no one|nobody|noone|haven'?t heard|no response|never (heard|called|answered|responded)|appealed|reapplied|resubmitted|follow(ed)? up|llam[eé]|escrib[ií]|me dijeron|nadie|sin respuesta)\b/i;
+  /\b(called|calling|emailed|e-mailed|wrote|written|contacted|visited|went to|spoke|talked|told me|told us|they said|was told|were told|haven'?t heard|no response|never (heard|called|answered|responded)|appealed|reapplied|resubmitted|follow(ed)? up|llam[eé]|escrib[ií]|me dijeron|sin respuesta)\b/i;
 const WHEN = (t: string): boolean => {
   const s = specificsIn(t);
   return s.durations.length > 0 || s.dates.length > 0 || /\b(since|desde)\b/i.test(t);
@@ -139,7 +139,8 @@ const DETERMINERS = new Set(['the', 'a', 'an', 'my', 'our', 'la', 'el', 'los', '
 export function issuePhrase(text: string): string | null {
   const toks = (sentences(text)[0] ?? text).replace(/[.,;:!?¿¡"“”()]/g, ' ').split(/\s+/).filter(Boolean);
   const content = (w: string): boolean => contentStems(w).length > 0 && !ACTION_VERBS.has(w.toLowerCase()) && !(VAGUE.has(contentStems(w)[0]) && !GROUND.has(w.toLowerCase()));
-  const i = toks.findIndex((w) => content(w) && !/^(?:i|we|yo)$/i.test(w));
+  // A determiner is the lead of the phrase, never its first word ("Los alquileres están" is "los alquileres", not "los alquileres están").
+  const i = toks.findIndex((w) => content(w) && !/^(?:i|we|yo)$/i.test(w) && !DETERMINERS.has(w.toLowerCase()));
   if (i < 0) return null;
   const before = toks[i - 1];
   const lead = before && DETERMINERS.has(before.toLowerCase()) ? [before.toLowerCase()] : [];
@@ -181,7 +182,8 @@ export function askFrom(sentence: string): string {
   if (stance) return strip(`${/^(support|in support|in favou?r)/i.test(stance[1]) ? 'support' : 'oppose'} ${stance[2]}`);
   const bare = s.replace(/^(?:i\s+do\s*n'?o?t\s+know|i\s+dunno|not\s+sure|idk|no\s+s[eé])\W+(?=\S)/i, '');
   const lead = bare.replace(/^(?:please\s+)?(?:i|we)\s+(?:really\s+|also\s+)?(?:want|would like|need|wish|hope|ask|urge)\s+(?:(?:(?:my|our|the|all|your|all of the)\s+)?(?:(?:state|local|federal|city|county|elected)\s+)*(?:officials?|senators?|representatives?|reps?|legislators?|lawmakers?|congress(?:man|woman|people)?|government|council(?:\s?members?)?|them|you)\s+)?to\s+/iu, '');
-  return strip(lead === bare ? bare.replace(/^please\s+/i, '') : lead);
+  const es = lead.replace(/^(?:yo\s+)?(?:quiero|queremos|necesito|necesitamos|pido|pedimos)\s+que\s+/i, '');
+  return strip(lead === bare ? bare.replace(/^please\s+/i, '').replace(/^(?:yo\s+)?(?:quiero|queremos|necesito|necesitamos|pido|pedimos)\s+que\s+/i, '') : es);
 }
 
 /** Where a sentence turns to what they want: "The rent is too high and I want them to cap it" has the issue before it and the ask from it. */
@@ -239,7 +241,7 @@ const TOPIC_MATCH = /\b(write (to your officials )?about|which issue|what issue|
 const ASK_MATCH =
   /\b(officials?|representatives?|senators?|funcionarios)\b[^?]{0,30}\b(to do|do about|hagan)\b|\bwhat (do|would) you want\b[^?]{0,60}\b(done|to do|different|to happen)\b|\bwhat outcome\b|\bhagan sus funcionarios\b|\bqu[eé] (quiere|desea|espera|le gustar[ií]a) que (hagan|hicieran|haga|sea|ocurra|pase|se)\b/i;
 const DETAIL_MATCH = /\b(how (much|long|many|soon)|for how long|an amount|a number)\b|\bcu[aá]nt[oa]s?\b|\bdesde cu[aá]ndo\b|\bcu[aá]nto tiempo\b/i;
-const PERSONAL_MATCH = /\b(your own (experience|life|reason)|own experience|affect(ed|s)? you|your (own )?(life|family)|experiencia propia|le afecta|le ha afectado|su propia (vida|experiencia))\b/i;
+const PERSONAL_MATCH = /\b(cost you each\b|been dealing with\b|h[ae]n? costado\b|lidiando con\b|your own (experience|life|reason)|own experience|affect(ed|s)? you|your (own )?(life|family)|experiencia propia|le afecta|le ha afectado|su propia (vida|experiencia))\b/i;
 const AGENCY_MATCH = /\b(what|which) (agency|office|department)\b|\bqu[eé] (agencia|oficina|departamento)\b/i;
 const WHEN_MATCH = /\bhow long ago\b|\bwhen did\b|\bwhen was it filed\b|\bcu[aá]nto tiempo hace\b/i;
 const TRIED_MATCH = /\balready tried\b|\bbeen told\b|\bqu[eé] ha intentado\b|\bqu[eé] le han dicho\b/i;
@@ -283,7 +285,11 @@ const policyPieces: PieceDef[] = [
     required: true,
     volunteeredBy: [personalIn],
     match: [PERSONAL_MATCH],
-    templates: [{ needs: ['subject'], text: { en: 'What is your own experience with {subject}?', es: '¿Qué experiencia propia tiene usted con {subject}?' } }],
+    // Slot questions built on their own noun (no flat "What is your own experience with X?"); with nothing of theirs to build on the piece is skipped.
+    templates: [
+      { needs: ['anchor', 'money'], text: { en: 'What {has} {subject} cost you each month?', es: '¿Cuánto le {has} costado {subject} cada mes?' } },
+      { needs: ['anchor'], text: { en: 'How long have you been dealing with {subject}?', es: '¿Cuánto tiempo lleva lidiando con {subject}?' } },
+    ],
   },
   {
     id: 'detail',
@@ -293,8 +299,8 @@ const policyPieces: PieceDef[] = [
     volunteeredBy: ['specifics'],
     match: [DETAIL_MATCH],
     templates: [
-      { needs: ['subject'], text: { en: 'How long have you dealt with {subject}?', es: '¿Cuánto tiempo lleva usted con {subject}?' } },
-      { needs: ['subject'], text: { en: 'How much does {subject} cost you?', es: '¿Cuánto le cuesta {subject}?' } },
+      { needs: ['anchor'], text: { en: 'How long have you dealt with {subject}?', es: '¿Cuánto tiempo lleva usted con {subject}?' } },
+      { needs: ['anchor'], text: { en: 'How much does {subject} cost you?', es: '¿Cuánto le cuesta {subject}?' } },
     ],
   },
 ];
@@ -357,7 +363,7 @@ Person: "My passport application is stuck."
 
 // ------------------------------------------------------------------ the definitions
 
-const LEXICON = 'concerns concern experience own different officials write about this agency office handling start started tried told already outcome happen letter';
+const LEXICON = 'concerns concern experience own different officials write about this agency office handling start started tried told already outcome happen letter quiere quieren hagan haga ocurra pase sea diferente funcionarios agencia oficina empezó intentado dicho cada lleva lidiando costado';
 const lines = (needMore: Record<Lang, string>) => ({
   handoff: CONTACT_HANDOFF,
   usefulAnswer: USEFUL_ANSWER,
@@ -374,7 +380,7 @@ export const contactGuideDef: GuideDef = {
   id: 'contact',
   pieces: policyPieces,
   defaultPiece: 'detail',
-  classifyOrder: ['issue', 'ask', 'detail', 'personal'],
+  classifyOrder: ['issue', 'ask', 'personal', 'detail'],
   ceiling: () => CONTACT_MAX_QUESTIONS,
   floors: { words: CONTACT_FLOOR_WORDS, specifics: 1 },
   minimumWords: CONTACT_FLOOR_WORDS,
@@ -432,6 +438,12 @@ export function contactMode(answers: ReadonlyArray<string>, officials: (issue: s
   return { def: contactGuideDef, casework: false, level: null, subject: phrase, focus: null, other: null };
 }
 
+/** The fixed sentence before the first question when two issues go to different officials: the other can be its own letter. */
+export function otherIssueLine(other: string, lang: Lang): string {
+  const o = other.charAt(0).toUpperCase() + other.slice(1);
+  return lang === 'es' ? `${o} puede ser su propia carta.` : `${o} can be its own letter.`;
+}
+
 export function contactGuideCtx(opts: { lang: Lang; mode: ContactMode }): GuideCtx {
-  return { lang: opts.lang, subject: opts.mode.subject, flags: { casework: opts.mode.casework }, forbidden: [] };
+  return { lang: opts.lang, subject: opts.mode.subject, flags: { casework: opts.mode.casework }, forbidden: [], prefix: opts.mode.other ? otherIssueLine(opts.mode.other, opts.lang) : undefined };
 }

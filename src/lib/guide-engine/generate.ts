@@ -19,6 +19,12 @@ const CLAUSE_WORDS = /\b(is|are|was|were|has|have|had|do|does|did|will|would|can
 /** The judge's phrase when it is a plain noun phrase with no verb in it ("the vans"); a clause ("her copay jumped to two-ten") is not. */
 export const cleanPhrase = (about: string | null | undefined): string | null => (about && NOUN_PHRASE.test(about.trim()) && !CLAUSE_WORDS.test(about) && !PRESENT_VERBS.has(about.trim().toLowerCase().split(/\s+/)[1] ?? '') ? about.trim() : null);
 
+/** A subject that names nothing in particular. */
+const GENERIC_SUBJECT = /^(the |these |those |all |todo |todos |las |los |la |el )?(costs?|prices?|things?|everything|stuff|it|this|that|money|economy|costos?|precios?|cosas?|todo|dinero)$/i;
+
+/** Words that say an issue is about what something costs them. */
+const MONEYISH = /\b(rent|alquiler(es)?|renta|prices?|precios?|costs?|costos?|bills?|facturas?|groceries|comida|gas|gasolina|insurance|seguro|premiums?|tax(es)?|impuestos?|fees?|wages?|salary|sueldo|pay|paying|pago|pagar|afford|debt|deuda|loan|mortgage|hipoteca|prescriptions?|medicin\w+)\b/i;
+
 /** "I am a mom" is who they are, not a vantage point to ask from. */
 const FAMILY_ROLE = /^(mom|mother|dad|father|parent|mum|son|daughter|husband|wife|brother|sister|grand\w+|mam[aá]|pap[aá]|madre|padre)\b/i;
 
@@ -68,6 +74,10 @@ function fill(t: Template, ctx: GuideCtx, state: State, plan: QuestionPlan, noun
   if (needs.includes('relation') && !state.relation) return null;
   if (needs.includes('subject') && !ctx.subject) return null;
   if (needs.includes('role') && !role) return null;
+  // A subject too thin to build a question on ("costs", "everything") is no anchor: the piece is skipped, never asked as a stock line.
+  if (needs.includes('anchor') && (!ctx.subject || GENERIC_SUBJECT.test(ctx.subject.trim()))) return null;
+  // A cost question only for an issue that is about money in their own words (rent, prices, bills), never "school funding".
+  if (needs.includes('money') && !MONEYISH.test(`${ctx.subject ?? ''} ${state.answers.join(' ')}`)) return null;
   const phrase = cleanPhrase(plan.about);
   if (needs.includes('phrase') && !phrase) return null;
   if (needs.includes('self') && !(role || state.answers.some(hasFirstPersonSituation))) return null;
@@ -78,6 +88,8 @@ function fill(t: Template, ctx: GuideCtx, state: State, plan: QuestionPlan, noun
   if (needsNoun && !noun && !needs.includes('relation')) return null;
   const pastForm = t.past && aboutThePast(state.lastAnswer, ctx.lang) ? t.past[ctx.lang] : null;
   return (pastForm ?? t.text[ctx.lang])
+    // Verb agreement with a plural phrase of theirs ("rent increases" have, "rent" has).
+    .replace(/\{has\}/g, (/[^s]s$|[^aeiou]es$/i.test((ctx.subject ?? '').trim()) && !/(ss|us|is|as|os)$/i.test((ctx.subject ?? '').trim()) ? (es ? 'han' : 'have') : es ? 'ha' : 'has'))
     .replace(/\{relation\}/g, state.relation ?? '')
     .replace(/\{role\}/g, role ?? '')
     .replace(/\{phrase\}/g, phrase ?? '')

@@ -699,7 +699,8 @@
             "kind": "question",
             "must_contain_any": [
               "su hija",
-              "guardería"
+              "guardería",
+              "cuidado infantil"
             ],
             "must_not_match": [
               "\\b(tu|tus|te|tienes|quieres|puedes|cuéntame)\\b",
@@ -1783,12 +1784,15 @@
           ],
           "expect": {
             "kind": "question",
-            "piece": "personal",
             "state": {
               "pieces": {
                 "ask": "volunteered"
               }
-            }
+            },
+            "piece_any_of": [
+              "personal",
+              "detail"
+            ]
           }
         },
         {
@@ -1928,7 +1932,10 @@
           ],
           "expect": {
             "kind": "question",
-            "piece": "personal"
+            "piece_any_of": [
+              "personal",
+              "detail"
+            ]
           }
         },
         {
@@ -1978,7 +1985,7 @@
             "must_not_match": [
               "which one",
               "first\\?",
-              "gas.*\\?"
+              "gas[^.?]*\\?"
             ]
           }
         }
@@ -2040,7 +2047,6 @@
           ],
           "expect": {
             "kind": "question",
-            "piece": "personal",
             "must_not_match": [
               "\\b(tu|tus|te|tienes|quieres|puedes)\\b",
               "entiendo",
@@ -2051,7 +2057,11 @@
               "pieces": {
                 "ask": "volunteered"
               }
-            }
+            },
+            "piece_any_of": [
+              "personal",
+              "detail"
+            ]
           }
         },
         {
@@ -2110,7 +2120,10 @@
           ],
           "expect": {
             "kind": "question",
-            "piece": "personal"
+            "piece_any_of": [
+              "personal",
+              "detail"
+            ]
           }
         },
         {
@@ -2185,7 +2198,6 @@
           ],
           "expect": {
             "kind": "question",
-            "piece": "personal",
             "must_not_match": [
               "what do you want your officials to do",
               "price"
@@ -2194,7 +2206,11 @@
               "pieces": {
                 "ask": "volunteered"
               }
-            }
+            },
+            "piece_any_of": [
+              "personal",
+              "detail"
+            ]
           }
         },
         {
