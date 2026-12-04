@@ -1,0 +1,45 @@
+{
+  "story-01-owner-child-care": {
+    "needs": "extract a pure piece-state function for the story guide (src/lib/story-interview-prompt.ts:156 StoryTurnState)",
+    "skipped": [
+      "state.pieces: no pure piece-state function exists for the story guide (story-guide-questions.ts askAnswered covers only the ask)"
+    ]
+  },
+  "story-08-volunteers-everything": {
+    "needs": "extract a pure piece-state function for the story guide (src/lib/story-interview-prompt.ts:156 StoryTurnState)",
+    "skipped": [
+      "state.pieces: no pure piece-state function exists for the story guide (story-guide-questions.ts askAnswered covers only the ask)"
+    ]
+  },
+  "campaign-10-open-weighin": {
+    "needs": "add view and officials_know pieces to campaignPieces (src/lib/campaign-guide-state.ts:92)",
+    "skipped": [
+      "state.pieces.view: the campaign guide keeps no state for it (campaignPieces has connection, detail, change, ask)"
+    ]
+  },
+  "compose-05-off-topic": {
+    "needs": "extract the empty-body branch from src/app/api/stories/compose/route.ts:119-128",
+    "skipped": [
+      "result off_topic_422: decided inline from the model body, src/app/api/stories/compose/route.ts:119-128"
+    ]
+  },
+  "letter-05-just-write-it-only": {
+    "needs": "extract the own-words builder (src/components/campaign/CampaignParticipate.tsx:391) and the hasStory decision (src/app/api/generate-core-message/route.ts:203)",
+    "skipped": [
+      "has_personal_content: decided inline, src/components/campaign/CampaignParticipate.tsx:391 (joins every chat turn) and src/app/api/generate-core-message/route.ts:203"
+    ]
+  },
+  "letter-07-spanish-supporter": {
+    "needs": "extract the Spanish reading-copy step, src/app/api/generate-core-message/route.ts:593",
+    "skipped": [
+      "Spanish body_es and original: built inline, src/app/api/generate-core-message/route.ts:593"
+    ]
+  },
+  "letter-09-contact-no-ask": {
+    "needs": "extract the own-words builder (src/components/campaign/CampaignParticipate.tsx:391) and the hasStory decision (src/app/api/generate-core-message/route.ts:203); extract the contact closing-ask choice, src/app/api/generate-core-message/route.ts:213,276",
+    "skipped": [
+      "ask_source fixed: prompt text only, src/app/api/generate-core-message/route.ts:213,276",
+      "has_personal_content: decided inline, src/components/campaign/CampaignParticipate.tsx:391 (joins every chat turn) and src/app/api/generate-core-message/route.ts:203"
+    ]
+  }
+}
