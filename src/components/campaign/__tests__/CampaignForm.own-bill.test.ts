@@ -96,3 +96,34 @@ describe('a new campaign and a story collection', () => {
     expect(text).not.toContain('Bill for this action');
   });
 });
+
+describe('where you stand on an action\'s own bill', () => {
+  it('is not shown while the action uses the campaign\'s bill', async () => {
+    const text = plain(await render(Q, { parentBill: BILL, parentDirection: 'support' }));
+    expect(text).not.toContain('Where you stand on this bill');
+  });
+
+  it('is shown under the picker when the campaign has no bill, starting from the campaign\'s position', async () => {
+    const html = await render(Q, { parentBill: null, parentDirection: 'support' });
+    const text = plain(html);
+    expect(text).toContain('Where you stand on this bill');
+    expect(text.indexOf('Where you stand on this bill')).toBeGreaterThan(text.indexOf('Bill for this action (optional)'));
+    expect(text).toContain('Neutral');
+    expect(html).toMatch(/aria-pressed="true"[^>]*>(?:(?!<button).)*Support/);
+  });
+
+  it('is shown on an action with its own bill, at edit', async () => {
+    const text = plain(await render('', {
+      initialType: 'signon', parentBill: BILL,
+      edit: {
+        slug: 's',
+        initial: {
+          campaignType: 'signon', isChild: true, headline: 'Sign', description: 'Sign the letter to the committee.', language: 'en', issueArea: '', issueCategory: '',
+          targetLevel: 'federal', direction: 'oppose', messageTemplate: '', storyPrompt: '', usageStatement: '', usageTags: [], letterBody: 'Dear Chair Smith, we ask you.',
+          ownBill: true, resolvedBill: { level: 'federal', ref: 'H.R. 2184', title: 'T', url: 'https://x' },
+        },
+      },
+    }));
+    expect(text).toContain('Where you stand on this bill');
+  });
+});

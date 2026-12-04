@@ -235,3 +235,73 @@ describe('changing the campaign\'s bill', () => {
     expect(db.campaigns[2]).toMatchObject({ bill_ref: 'AB 1', target_level: 'state' });
   });
 });
+
+describe('an action\'s position', () => {
+  const OPP = { direction: 'oppose' };
+
+  it('an action on its own bill keeps its own position, even against the campaign\'s', async () => {
+    await post(letter({ ...own(FED), ...OPP }));
+    expect(db.inserted[0]).toMatchObject({ bill_ref: 'H.R. 2184', direction: 'oppose' });
+  });
+
+  it('an action on its own bill may take no position', async () => {
+    await post(letter({ ...own(FED), direction: null }));
+    expect(db.inserted[0].direction).toBeNull();
+  });
+
+  it('an own-bill action that says nothing starts from the campaign\'s position', async () => {
+    await post(letter({ ...own(FED), direction: undefined }));
+    expect(db.inserted[0].direction).toBe('support');
+  });
+
+  it('an action on the campaign\'s bill follows the campaign, whatever the request says', async () => {
+    await post(letter(OPP));
+    expect(db.inserted[0]).toMatchObject({ bill_ref: 'AB 1', direction: 'support' });
+  });
+
+  it('a sign-on action on its own bill takes its own position', async () => {
+    await post(signon({ ...own(FED), ...OPP }));
+    expect(db.inserted[0]).toMatchObject({ campaign_type: 'signon', direction: 'oppose' });
+  });
+
+  describe('editing', () => {
+    beforeEach(() => {
+      db.campaigns = [
+        parent(),
+        { id: 'a', slug: 'act-a', parent_campaign_id: PID, campaign_type: 'advocacy', creator_id: 'u1', org_user_id: 'u1', target_level: 'state', target_filter: null, headline: 'A', direction: 'support', ...STATE },
+      ];
+    });
+
+    it('gives an action its own bill and its own position, and keeps the position when the bill is its own', async () => {
+      expect((await patch('act-a', { ...own(FED), direction: 'oppose' })).status).toBe(200);
+      expect(db.campaigns[1]).toMatchObject({ bill_ref: 'H.R. 2184', direction: 'oppose' });
+      expect((await patch('act-a', { direction: null })).status).toBe(200);
+      expect(db.campaigns[1].direction).toBeNull();
+    });
+
+    it('ignores a position for an action on the campaign\'s bill', async () => {
+      await patch('act-a', { direction: 'oppose' });
+      expect(db.campaigns[1].direction).toBe('support');
+    });
+
+    it('going back to the campaign\'s bill resets the position to the campaign\'s', async () => {
+      await patch('act-a', { ...own(FED), direction: 'oppose' });
+      await patch('act-a', { use_campaign_bill: true });
+      expect(db.campaigns[1]).toMatchObject({ bill_ref: 'AB 1', direction: 'support' });
+    });
+
+    it('when the campaign\'s position changes, actions on its bill follow and own-bill actions keep theirs', async () => {
+      db.campaigns.push({ id: 'b', slug: 'act-b', parent_campaign_id: PID, campaign_type: 'advocacy', creator_id: 'u1', org_user_id: 'u1', target_level: 'federal', target_filter: null, headline: 'B', direction: 'oppose', ...FED });
+      db.campaigns.push({ id: 's', slug: 'act-s', parent_campaign_id: PID, campaign_type: 'storytelling', creator_id: 'u1', org_user_id: 'u1', target_filter: null, headline: 'S', direction: null, ...NONE });
+      expect((await patch('fund-child-care', { direction: 'oppose' })).status).toBe(200);
+      expect(db.campaigns[0].direction).toBe('oppose');
+      expect(db.campaigns[1].direction).toBe('oppose');
+      expect(db.campaigns[2].direction).toBe('oppose');
+      expect(db.campaigns[3].direction).toBeNull();
+      await patch('fund-child-care', { direction: 'support' });
+      expect(db.campaigns[1].direction).toBe('support');
+      // Its own bill, its own position: still opposed.
+      expect(db.campaigns[2].direction).toBe('oppose');
+    });
+  });
+});

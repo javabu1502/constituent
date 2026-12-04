@@ -143,7 +143,8 @@ export const createCampaignSchema = z.object({
   // Advocacy fields
   target_level: z.enum(['federal', 'state', 'both', 'local']).optional(),
   // Directional stance for advocacy campaigns (one way only, chosen at creation).
-  direction: z.enum(['support', 'oppose']).optional(),
+  // null is an action that takes no position on its own bill.
+  direction: z.enum(['support', 'oppose']).nullish(),
   message_template: z.string().max(2000).nullish(),
   // One sentence saying what the official should DO. Null falls back to the
   // sentence stage_goal implies (src/lib/campaign-ask.ts), so existing

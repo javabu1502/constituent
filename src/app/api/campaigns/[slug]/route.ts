@@ -9,7 +9,7 @@ import { checkRedirectTarget } from '@/lib/redirect-target';
 import { planDelete } from '@/lib/delete-impact-load';
 import { CLOSED_STATUS } from '@/lib/campaign-close';
 import { revalidateCampaignViews } from '@/lib/revalidate-campaign';
-import { billColumns, propagateParentBill, targetLevelForBill } from '@/lib/action-bill';
+import { actionBill, billColumns, propagateParentBill, propagateParentPosition, targetLevelForBill } from '@/lib/action-bill';
 import { buildCountsIndex, fetchInitiativeSources, initiativeLinks, personKey } from '@/lib/campaign-counts';
 
 function publicCampaign(campaign: Record<string, unknown>) {
@@ -219,8 +219,10 @@ export async function PATCH(
   for (const [key, value] of Object.entries(parsed.data)) {
     if (value !== undefined) updates[key] = value;
   }
+  // An action about its own bill may state its own position (null is none).
+  const bodyDirection = parsed.data.direction;
   if (isLetterAction) {
-    const billOnly = new Set(['bill_level', 'bill_state', 'bill_ref', 'bill_title', 'bill_url', 'use_campaign_bill']);
+    const billOnly = new Set(['bill_level', 'bill_state', 'bill_ref', 'bill_title', 'bill_url', 'use_campaign_bill', 'direction']);
     if (!Object.keys(updates).every((k) => billOnly.has(k))) {
       return NextResponse.json({ error: 'Letter actions cannot be edited. Edit the main campaign instead.' }, { status: 400 });
     }
@@ -334,7 +336,7 @@ export async function PATCH(
     if (asksForBill) {
       const { data: parentRow } = await admin
         .from('campaigns')
-        .select('target_level, bill_level, bill_state, bill_ref, bill_title, bill_url')
+        .select('target_level, direction, bill_level, bill_state, bill_ref, bill_title, bill_url')
         .eq('id', campaign.parent_campaign_id)
         .single();
       if (!parentRow) return NextResponse.json({ error: 'Campaign not found' }, { status: 404 });
@@ -354,6 +356,25 @@ export async function PATCH(
       delete updates.use_campaign_bill;
       Object.assign(updates, chosen);
       updates.target_level = level ?? parentRow.target_level ?? 'federal';
+      // Its own bill, its own position (none is allowed; unsaid keeps the
+      // campaign's). The campaign's bill, the campaign's position.
+      if (wantsOwn) {
+        if (bodyDirection !== undefined) updates.direction = bodyDirection;
+        else if (!('direction' in updates)) updates.direction = parentRow.direction ?? null;
+      } else if (parentRow.direction) {
+        updates.direction = parentRow.direction;
+      } else {
+        delete updates.direction;
+      }
+    } else if (isLetterAction || 'direction' in updates) {
+      // A position alone changes only an action about its own bill.
+      const { data: parentRow } = await admin
+        .from('campaigns')
+        .select('direction, bill_level, bill_state, bill_ref')
+        .eq('id', campaign.parent_campaign_id)
+        .single();
+      const ownNow = !!parentRow && actionBill(campaign, parentRow).own;
+      if (!ownNow || bodyDirection === undefined) delete updates.direction;
     }
   }
   delete updates.use_campaign_bill;
@@ -379,6 +400,15 @@ export async function PATCH(
       await propagateParentBill(admin, campaign.id, campaign, billColumns(updated));
     } catch (err) {
       console.error('[campaigns] Could not move actions to the new bill:', err);
+    }
+  }
+
+  // The actions on the campaign's bill follow its position.
+  if (!campaign.parent_campaign_id && typeof parsed.data.direction === 'string') {
+    try {
+      await propagateParentPosition(admin, campaign.id, billColumns(updated), parsed.data.direction);
+    } catch (err) {
+      console.error('[campaigns] Could not move actions to the new position:', err);
     }
   }
 

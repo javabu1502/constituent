@@ -153,3 +153,35 @@ describe('the guide and the topic phrase use the action\'s own bill', () => {
     expect(await getCampaignTopicWithParent({ id: 'kid', headline: 'Write', ...STATE }, parent, get)).toBe('state budget funding');
   });
 });
+
+import { actionPosition, isNeutralAction } from '../action-bill';
+
+describe('actionPosition', () => {
+  const P = { ...STATE, direction: 'support' };
+  it('an action on the campaign\'s bill follows the campaign, even over a stale copy', () => {
+    expect(actionPosition({ ...STATE, direction: 'oppose' }, P)).toEqual({ own: false, direction: 'support' });
+  });
+  it('an action on its own bill keeps its own position, or none', () => {
+    expect(actionPosition({ ...FED, direction: 'oppose' }, P)).toEqual({ own: true, direction: 'oppose' });
+    expect(actionPosition({ ...FED, direction: null }, P)).toEqual({ own: true, direction: null });
+  });
+  it('an action keeps the position it was given when its campaign takes none', () => {
+    expect(actionPosition({ ...STATE, direction: 'oppose' }, { ...STATE, direction: null }).direction).toBe('oppose');
+  });
+  it('a neutral action is an action with no position, not a campaign without one', () => {
+    expect(isNeutralAction({ direction: null, parent_campaign_id: 'p' })).toBe(true);
+    expect(isNeutralAction({ direction: null, parent_campaign_id: null })).toBe(false);
+    expect(isNeutralAction({ direction: null, parent_campaign_id: 'p', is_official: true })).toBe(false);
+    expect(isNeutralAction({ direction: 'oppose', parent_campaign_id: 'p' })).toBe(false);
+  });
+});
+
+import { campaignLeavesPositionOpen } from '../campaign-interview-prompt';
+
+describe('the guide for a neutral action', () => {
+  it('leaves the position open, and not for an action that takes a side', () => {
+    expect(campaignLeavesPositionOpen({ direction: null, parent_campaign_id: 'p' }, null)).toBe(true);
+    expect(campaignLeavesPositionOpen({ direction: 'oppose', parent_campaign_id: 'p' }, null)).toBe(false);
+    expect(campaignLeavesPositionOpen({ direction: null, parent_campaign_id: null }, null)).toBe(false);
+  });
+});

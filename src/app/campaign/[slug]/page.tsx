@@ -23,7 +23,7 @@ import { US_STATES } from '@/lib/constants';
 import { countCampaignParticipants } from '@/lib/campaign-counts';
 import { isTopic } from '@/lib/campaign-actions';
 import { fetchOpenActions, listIntro } from '@/lib/topic-open-actions';
-import { actionBill } from '@/lib/action-bill';
+import { actionBill, actionPosition } from '@/lib/action-bill';
 import { OpenActionsList } from '@/components/campaign/OpenActionsList';
 import { proofFigures, publicCampaignCounts } from '@/lib/public-counts';
 import type { Campaign } from '@/lib/types';
@@ -201,13 +201,14 @@ export default async function CampaignPage({ params }: PageProps) {
   if (campaign.parent_campaign_id) {
     const { data: parentRow } = await admin
       .from('campaigns')
-      .select('id, slug, headline, description, bill_title, bill_ref, bill_level, bill_state, issue_area, issue_subtopic, ask, language')
+      .select('id, slug, headline, description, bill_title, bill_ref, bill_level, bill_state, issue_area, issue_subtopic, ask, language, direction')
       .eq('id', campaign.parent_campaign_id)
       .eq('approval_status', 'approved')
       .single();
     parentCampaign = parentRow ? { slug: parentRow.slug, headline: parentRow.headline } : null;
     parentTopicInput = parentRow ?? null;
     ownBillAction = !!parentRow && actionBill(campaign, parentRow).own;
+    if (parentRow) campaign.direction = actionPosition(campaign, parentRow).direction;
   }
 
   // What the campaign is about, in a few words, for the letter guide's first

@@ -130,7 +130,9 @@ export async function POST(request: NextRequest) {
     }
     // A letter action takes its campaign's position, or brings one when the
     // campaign has none.
-    if (campaign_type === 'advocacy' && !direction && !parentRow.direction) {
+    // An action about its own bill may take no position (direction: null).
+    const ownBillRequest = !!bill_ref && !!bill_level && campaign_type !== 'storytelling';
+    if (campaign_type === 'advocacy' && !direction && !parentRow.direction && !(ownBillRequest && direction === null)) {
       return NextResponse.json({ error: 'Choose a position for this letter action' }, { status: 400 });
     }
     if (target_committee) {
@@ -233,7 +235,13 @@ export async function POST(request: NextRequest) {
               : target_level,
       // Stages inherit position and talking points from the parent unless
       // they bring their own (talking points usually DO change per stage).
-      direction: isStory ? null : (direction || parent?.direction || null),
+      // An action on its own bill has its own position (none is allowed).
+      // Otherwise it follows its campaign's, or brings one when the campaign has none.
+      direction: isStory
+        ? null
+        : ownBill
+          ? (direction === undefined ? parent?.direction ?? null : direction)
+          : (parent?.direction || direction || null),
       message_template: isStory || isSignon ? null : (message_template || parent?.message_template || null),
       // An action with its own points chooses its own coverage; one that reuses
       // the parent's points reuses the parent's coverage too.

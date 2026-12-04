@@ -1,3 +1,4 @@
+import { actionPosition } from '@/lib/action-bill';
 import { withCurrentBranding } from '@/lib/campaign-branding';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
@@ -65,12 +66,13 @@ export default async function CampaignEmbedPage({ params }: PageProps) {
   if (campaign.parent_campaign_id) {
     const { data: parentRow } = await admin
       .from('campaigns')
-      .select('id, slug, headline, description, bill_title, bill_ref, bill_level, bill_state, issue_area, issue_subtopic, ask, language')
+      .select('id, slug, headline, description, bill_title, bill_ref, bill_level, bill_state, issue_area, issue_subtopic, ask, language, direction')
       .eq('id', campaign.parent_campaign_id)
       .eq('approval_status', 'approved')
       .single();
     parentCampaign = parentRow ? { slug: parentRow.slug, headline: parentRow.headline } : null;
     parentTopicInput = parentRow ?? null;
+    if (parentRow) campaign.direction = actionPosition(campaign, parentRow).direction;
   }
 
   // What the campaign is about, in a few words, for the letter guide's first

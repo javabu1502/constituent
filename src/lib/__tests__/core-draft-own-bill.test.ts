@@ -53,3 +53,27 @@ describe('the letter of an action about its own bill', () => {
     expect(JSON.stringify(json)).toContain('H.R. 2184');
   });
 });
+
+describe('the position of an action on its own bill', () => {
+  const run = (c: CoreCampaign) => draftCoreMessage(
+    {
+      campaignSlug: 'x', personalWhy: 'school meals matter to my family and our whole community here',
+      interview: [{ role: 'assistant', content: 'What brings you to this?' }, { role: 'user', content: 'school meals matter to my family and our community' }],
+    } as never,
+    c,
+  );
+
+  it('argues the action\'s own side, which can be the opposite of its campaign\'s', async () => {
+    await run({ ...action, direction: 'oppose' });
+    const user = calls.find((c) => c.feature === 'core-message')!.user;
+    expect(user).toContain('OPPOSE');
+    expect(user).not.toContain('SUPPORT it');
+  });
+
+  it('a neutral action states no position for the supporter', async () => {
+    await run({ ...action, direction: null, parent_campaign_id: 'p' });
+    const user = calls.find((c) => c.feature === 'core-message')!.user;
+    expect(user).toContain('has not stated a position');
+    expect(user).not.toContain('OPPOSE');
+  });
+});

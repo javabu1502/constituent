@@ -48,7 +48,7 @@ export default async function EditCampaignPage({
   const { data: parentRow } = campaign.parent_campaign_id
     ? await admin
         .from('campaigns')
-        .select('bill_level, bill_state, bill_ref, bill_title, bill_url')
+        .select('bill_level, bill_state, bill_ref, bill_title, bill_url, direction')
         .eq('id', campaign.parent_campaign_id)
         .maybeSingle()
     : { data: null };

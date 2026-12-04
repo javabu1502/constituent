@@ -499,7 +499,8 @@ function reportBills(campaign: CampaignRow, actionBills: BillOutcome[]): ReportB
     title: b.title,
     result: b.result,
     note: b.note,
-    goalMet: b.result ? outcomeMatchesPosition(b.result, b.direction) : null,
+    // Judged against THIS bill's position. An action that takes none has no match to claim.
+    goalMet: b.result && b.direction ? outcomeMatchesPosition(b.result, b.direction) : null,
   });
   const own = campaign.bill_ref
     ? [toBill({ ref: campaign.bill_ref, title: campaign.bill_title ?? null, result: campaign.outcome ?? null, note: campaign.outcome_note ?? null, direction: campaign.direction })]

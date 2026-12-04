@@ -157,7 +157,9 @@ export async function OrgReportView({
     }
     for (const b of ownBillsOf.get(c.id as string) ?? []) {
       if (!b.result) { ongoing += 1; continue; }
-      if (outcomeMatchesPosition(b.result, b.direction ?? (c.direction as string | null))) wins += 1; else losses += 1;
+      // An action that takes no position on its bill is neither a win nor a loss.
+      if (!b.direction) continue;
+      if (outcomeMatchesPosition(b.result, b.direction)) wins += 1; else losses += 1;
     }
   }
   // People, letters, officials, and every part of the delivery line come from
@@ -334,7 +336,7 @@ export async function OrgReportView({
                     <span key={b.ref} className="md:basis-full flex flex-wrap items-center gap-x-3 text-xs text-gray-500 dark:text-gray-400 pl-3">
                       <span>Also about {b.ref}{b.title ? `: ${b.title}` : ''}</span>
                       <span className="font-semibold">
-                        {b.result ? outcomeLabel(b.result, b.direction ?? (c.direction as string | null)) ?? OUTCOME_LABELS[b.result] ?? b.result : 'No outcome recorded'}
+                        {b.result ? outcomeLabel(b.result, b.direction) ?? OUTCOME_LABELS[b.result] ?? b.result : 'No outcome recorded'}
                       </span>
                     </span>
                   ))}

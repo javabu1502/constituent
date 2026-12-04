@@ -63,10 +63,13 @@ export function CampaignForm({
   initialType,
   edit,
   parentBill = null,
+  parentDirection = null,
 }: {
   initialType?: 'advocacy' | 'storytelling' | 'signon' | 'topic';
   /** The campaign's bill, "AB 156, Title", shown when adding an action. */
   parentBill?: string | null;
+  /** The campaign's position, which an action about its own bill starts from. */
+  parentDirection?: 'support' | 'oppose' | null;
   edit?: { slug: string; initial: CampaignEditInitial };
 } = {}) {
   const router = useRouter();
@@ -95,7 +98,7 @@ export function CampaignForm({
   const [targetMode, setTargetMode] = useState<TargetMode>('all');
   const [targetOfficials, setTargetOfficials] = useState<TargetOfficial[]>([]);
   const [targetParty, setTargetParty] = useState<TargetParty>({ party: 'D', chamber: 'both', level: 'federal' });
-  const [direction, setDirection] = useState<'support' | 'oppose' | ''>(edit?.initial.direction ?? '');
+  const [direction, setDirection] = useState<'support' | 'oppose' | ''>(edit?.initial.direction ?? (searchParams.get('parent') ? parentDirection ?? '' : ''));
   const [messageTemplate, setMessageTemplate] = useState(edit?.initial.messageTemplate ?? '');
   // The one sentence saying what the official should DO. Empty falls back to
   // the sentence stage_goal implies, which is what every campaign did before.
@@ -243,6 +246,8 @@ export function CampaignForm({
   const actionTarget = ownLevel ?? targetLevel;
   const committeeState = ownBillActive ? (ownBillState ?? '') : stageState;
   const ownLevelKey = ownLevel ? `${ownLevel}:${ownBillState ?? ''}` : '';
+  // An action about its own bill has its own position, which starts as the campaign's.
+  const showOwnStand = actionBillMode && pickerOpen;
   const resetToCampaignBill = () => {
     setDifferentBill(false);
     setBillLevel('');
@@ -251,6 +256,7 @@ export function CampaignForm({
     setResolvedBill(null);
     setBillStatus('idle');
     clearFieldError('actionBill');
+    setDirection(parentDirection ?? '');
   };
 
   // The list is the committees of the legislature this action writes to: its
@@ -308,6 +314,38 @@ export function CampaignForm({
     fieldErrors[field] ? (
       <p className="text-sm text-red-600 dark:text-red-400 mt-1">{fieldErrors[field]}</p>
     ) : null;
+
+  const renderStand = (label: React.ReactNode, help: string) => (
+    <div data-field="direction">
+        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+          {label}
+        </label>
+        <div className="grid grid-cols-3 gap-3">
+          {([['support', 'Support'], ['oppose', 'Oppose'], ['', 'Neutral']] as const).map(([d, lbl]) => (
+            <button
+              key={d || 'neutral'}
+              type="button"
+              aria-pressed={direction === d}
+              onClick={() => { setDirection(d); clearFieldError('direction'); }}
+              className={`px-4 py-3 rounded-xl border-2 text-left transition-colors ${
+                direction === d
+                  ? d === 'support'
+                    ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-900/20'
+                    : d === 'oppose'
+                      ? 'border-rose-500 bg-rose-50 dark:bg-rose-900/20'
+                      : 'border-purple-500 bg-purple-50 dark:bg-purple-900/20'
+                  : 'border-gray-200 dark:border-gray-600 hover:border-gray-300 dark:hover:border-gray-500'
+              }`}
+            >
+              <span className="block text-base font-semibold text-gray-900 dark:text-white">{lbl}</span>
+            </button>
+          ))}
+        </div>
+        <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+          {help}
+        </p>
+      </div>
+  );
 
   // Draft persistence — a refresh or crash shouldn't cost the org its work.
   // Stage mode is skipped: those forms carry URL context (parent, goal,
@@ -551,7 +589,7 @@ export function CampaignForm({
         errs.issueArea = 'Choose a topic. Offices in Congress sort mail by topic.';
       }
       // Stages inherit the parent's position — only standalone campaigns pick.
-      if (!direction && (!parentCampaignId || needsOwnDirection)) {
+      if (!direction && (!parentCampaignId || needsOwnDirection) && !(ownBillActive && showOwnStand)) {
         errs.direction = 'Choose whether this campaign asks people to support or oppose';
       }
     } else if (isSignon) {
@@ -621,6 +659,7 @@ export function CampaignForm({
             target_level: actionTarget,
             ...(targetLevel === 'local' && localState ? { bill_state: localState } : {}),
             ...topicBill,
+            ...(ownBillActive ? { direction: direction || null } : {}),
             ...(parentCampaignId ? { parent_campaign_id: parentCampaignId } : {}),
           }
         : campaignType === 'advocacy'
@@ -628,7 +667,8 @@ export function CampaignForm({
             ...sharedBody,
             target_level: actionTarget,
             ...(targetLevel === 'local' && localState ? { bill_state: localState } : {}),
-            direction: direction || undefined,
+            // On its own bill an action may take no position: null says so.
+            direction: ownBillActive ? direction || null : direction || undefined,
             message_template: messageTemplate.trim() || null,
             ask: ask.trim() || null,
             opening_question: openingQ.trim() || null,
@@ -700,6 +740,7 @@ export function CampaignForm({
                     bill_ref: resolvedBill!.ref,
                     bill_title: resolvedBill!.title,
                     bill_url: resolvedBill!.url,
+                    direction: direction || null,
                   }
                 : { use_campaign_bill: true }
               : {
@@ -1209,36 +1250,9 @@ export function CampaignForm({
         </div>
       )}
 
-      {isTopic && (
-      <div data-field="direction">
-        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-          Where you stand <span className="text-gray-400 dark:text-gray-500 font-normal">(optional)</span>
-        </label>
-        <div className="grid grid-cols-3 gap-3">
-          {([['support', 'Support'], ['oppose', 'Oppose'], ['', 'Neutral']] as const).map(([d, lbl]) => (
-            <button
-              key={d || 'neutral'}
-              type="button"
-              aria-pressed={direction === d}
-              onClick={() => { setDirection(d); clearFieldError('direction'); }}
-              className={`px-4 py-3 rounded-xl border-2 text-left transition-colors ${
-                direction === d
-                  ? d === 'support'
-                    ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-900/20'
-                    : d === 'oppose'
-                      ? 'border-rose-500 bg-rose-50 dark:bg-rose-900/20'
-                      : 'border-purple-500 bg-purple-50 dark:bg-purple-900/20'
-                  : 'border-gray-200 dark:border-gray-600 hover:border-gray-300 dark:hover:border-gray-500'
-              }`}
-            >
-              <span className="block text-base font-semibold text-gray-900 dark:text-white">{lbl}</span>
-            </button>
-          ))}
-        </div>
-        <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-          A letter action asks officials to take this position. With no position, you choose one when you add a letter action.
-        </p>
-      </div>
+      {isTopic && renderStand(
+        <>Where you stand <span className="text-gray-400 dark:text-gray-500 font-normal">(optional)</span></>,
+        'A letter action asks officials to take this position. With no position, you choose one when you add a letter action.',
       )}
 
       {/* Related Bill (optional). An action uses the campaign's bill. */}
@@ -1408,13 +1422,17 @@ export function CampaignForm({
       </div>
 
       )}
+      {showOwnStand && renderStand(
+        'Where you stand on this bill',
+        'The letters for this action ask officials to take this position. With no position, the guide asks each supporter where they stand.',
+      )}
 
       {isTopic && languageField}
 
       {/* Direction — advocacy campaigns are one-way by design. Stages don't
           ask: a cosponsor push or a thank-you can't "oppose" its own
           initiative — the position carries over from the parent campaign. */}
-      {(needsOwnDirection || (!parentCampaignId && !isTopic && !isSignon)) && (
+      {((needsOwnDirection && !showOwnStand) || (!parentCampaignId && !isTopic && !isSignon)) && (
       <div data-field="direction">
         <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
           What position is this campaign taking? <span className="text-red-500">*</span>

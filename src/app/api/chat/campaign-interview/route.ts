@@ -1,3 +1,4 @@
+import { actionPosition } from '@/lib/action-bill';
 import { callClaudeStreamFast, fixedTextStream } from '@/lib/claude-stream';
 import { CAMPAIGN_GUIDE_MAX_TOKENS } from '@/lib/campaign-interview-prompt';
 import { campaignGuideTurn, type Transcript } from '@/lib/campaign-guide-turn';
@@ -96,11 +97,13 @@ export async function POST(request: Request) {
   if (campaign.parent_campaign_id) {
     const { data: parent } = await admin
       .from('campaigns')
-      .select('id, headline, description, bill_title, bill_ref, bill_level, bill_state, issue_area, issue_subtopic, ask, language')
+      .select('id, headline, description, bill_title, bill_ref, bill_level, bill_state, issue_area, issue_subtopic, ask, language, direction')
       .eq('id', campaign.parent_campaign_id)
       .single();
     parentHeadline = parent?.headline ?? null;
     parentInput = parent ?? null;
+    // The position of an action follows its campaign's unless its bill is its own.
+    if (parent) campaign.direction = actionPosition(campaign, parent).direction;
   }
   // Cached per campaign, so this is a lookup after the page has loaded once.
   const topic = await getCampaignTopicWithParent({ ...campaign, parentHeadline }, parentInput);

@@ -70,3 +70,15 @@ describe('How the bills ended', () => {
     expect(r.bills.map((b) => [b.ref, b.goalMet])).toEqual([['AB 1', true], ['H.R. 2184', false]]);
   });
 });
+
+describe('each bill is judged against its own position', () => {
+  it('a campaign that supports one bill and an action that opposes another', async () => {
+    tables.campaigns = [
+      camp('p', 'fund', 'topic', null, { ...STATE, direction: 'support', outcome: 'passed' }),
+      camp('b', 'fund-b', 'advocacy', 'p', { ...FED, direction: 'oppose', stage_goal: 'custom', outcome: 'passed' }),
+      camp('c', 'fund-c', 'advocacy', 'p', { ...FED, bill_ref: 'S. 9', direction: null, stage_goal: 'custom', outcome: 'passed' }),
+    ];
+    const r = await buildCampaignReport(PARENT(), NOW);
+    expect(r.bills.map((b) => [b.ref, b.goalMet])).toEqual([['AB 1', true], ['H.R. 2184', false], ['S. 9', null]]);
+  });
+});

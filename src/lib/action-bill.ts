@@ -202,3 +202,65 @@ export function inheritingRows<T extends object>(rows: T[]): T[] {
     return !parent || !actionBill(row, parent).own;
   });
 }
+
+/**
+ * An action that takes no position: an action of a campaign, with no
+ * direction, that is not an official weigh-in. It behaves as an open-position
+ * campaign: the guide asks the person's view and the letter states the
+ * person's own, never the organization's.
+ */
+export function isNeutralAction(c: { is_official?: boolean | null; direction?: string | null; parent_campaign_id?: string | null } | null | undefined): boolean {
+  return !!c && !c.is_official && !c.direction && !!c.parent_campaign_id;
+}
+
+export interface ActionPosition {
+  /** True when the action has a bill of its own, and so a position of its own. */
+  own: boolean;
+  /** null is neutral: no position. */
+  direction: 'support' | 'oppose' | null;
+}
+
+const asDirection = (d: string | null | undefined): 'support' | 'oppose' | null => (d === 'support' || d === 'oppose' ? d : null);
+
+/**
+ * Where an action stands. An action about its own bill has its own position,
+ * which may be none (neutral). An action on its campaign's bill follows the
+ * campaign's position as it is now; when the campaign takes none, the action
+ * keeps the one it was given.
+ */
+export function actionPosition(
+  action: BillFields & { direction?: string | null },
+  parent: (BillFields & { direction?: string | null }) | null | undefined,
+): ActionPosition {
+  const own = actionBill(action, parent).own;
+  if (own || !parent) return { own, direction: asDirection(action.direction) };
+  return { own, direction: asDirection(parent.direction) ?? asDirection(action.direction) };
+}
+
+/**
+ * A campaign's position changed: the actions on the campaign's bill follow
+ * it. Actions with a bill of their own keep theirs, and so do story
+ * collections. A campaign with no position leaves its actions as they are.
+ */
+export async function propagateParentPosition(
+  admin: Admin,
+  parentId: string,
+  parentBill: BillFields,
+  direction: string | null | undefined,
+): Promise<number> {
+  const next = asDirection(direction);
+  if (!next) return 0;
+  const res = await admin
+    .from('campaigns')
+    .select('id, campaign_type, direction, bill_level, bill_state, bill_ref')
+    .eq('parent_campaign_id', parentId);
+  const kids: Array<BillFields & { id: string; campaign_type: string | null; direction: string | null }> = Array.isArray(res?.data) ? res.data : [];
+  let moved = 0;
+  for (const kid of kids) {
+    if (kid.campaign_type === 'storytelling' || actionBill(kid, parentBill).own || kid.direction === next) continue;
+    const { error } = await admin.from('campaigns').update({ direction: next }).eq('id', kid.id);
+    if (error) throw new Error('Could not update an action to the campaign\'s new position');
+    moved += 1;
+  }
+  return moved;
+}

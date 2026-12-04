@@ -159,7 +159,7 @@ export default async function CampaignReportPage({ params, searchParams }: PageP
                   </span>
                   <span className="text-xs sm:shrink-0 text-gray-600 dark:text-gray-300">
                     {b.result
-                      ? `${OUTCOME_LABELS[b.result] ?? b.result}. ${b.goalMet ? 'This matches the position taken.' : 'This does not match the position taken.'}`
+                      ? `${OUTCOME_LABELS[b.result] ?? b.result}.${b.goalMet === null ? '' : b.goalMet ? " This matches the campaign's position on this bill." : " This does not match the campaign's position on this bill."}`
                       : 'No outcome recorded'}
                   </span>
                 </li>
