@@ -570,9 +570,9 @@ export function checkWordRange(words: number, kind: 'story' | 'letter_plain' | '
     if (words > 300) return [v('S6', 'too_long', `${words} words, ceiling 300`)];
     return [];
   }
-  const range = { letter_plain: [110, 160], letter_personal: [150, 220], letter_points: [150, 260] }[kind];
-  if (words < 50) return [v('L8', 'too_short', `${words} words, under 50`)];
-  if (words < range[0]) return [v('L8', 'length', `${words} words, under ${range[0]}`)];
+  // No minimum beyond "not a stub": a letter is as long as the person's content plus the points need. The ceilings stay.
+  const range = { letter_plain: [25, 160], letter_personal: [25, 220], letter_points: [25, 260] }[kind];
+  if (words < range[0]) return [v('L8', 'too_short', `${words} words, a stub`)];
   if (words > range[1]) return [v('L8', 'too_long', `${words} words, over ${range[1]}`)];
   return [];
 }

@@ -22,7 +22,7 @@ vi.mock('@/lib/claude', async () => {
 
 import { draftCoreMessage } from '@/lib/core-draft';
 import { detectUnsourcedStats, detectUnsupportedIdentityClaims } from '@/lib/message-quality';
-import { letterProblems, stripLetterProblems, missingSupporterFigures, restoreSupporterStanding, type LetterContext } from '@/lib/letter-fidelity';
+import { letterProblems, stripLetterProblems, missingSupporterFigures, writerStandings, openingHasStanding, type LetterContext } from '@/lib/letter-fidelity';
 import { parseTalkingPoints } from '@/lib/talking-points';
 
 const out = (o: Record<string, unknown>) => JSON.stringify({ jurisdiction: { federal: 2, state: 0, local: 0 }, jurisdiction_reason: 'x', federal_chamber: 'both', ...o });
@@ -105,9 +105,9 @@ describe('c: a figure of theirs that is missing is asked for once, never pasted 
     expect(r.json.body).not.toContain('propane truck');
     expect(r.json.body).toBe(body);
   });
-  it('standing already in the letter as "nine years" is not restored from "9 years"', () => {
-    const body = 'I want the county to fund it. Rural crews are almost all volunteers.';
-    expect(restoreSupporterStanding(body, 'I have been a volunteer EMT for nine years.', ['I have been a volunteer EMT going on 9 years.'])).toBe(body);
+  it('standing already in the opening as "nine years" is found from "9 years"', () => {
+    const st = writerStandings(['I have been a volunteer EMT going on 9 years.'])[0];
+    expect(openingHasStanding('I have been a volunteer EMT for nine years.', st)).toBe(true);
   });
 });
 

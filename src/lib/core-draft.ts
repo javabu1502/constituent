@@ -7,7 +7,8 @@ import { callClaude, deDash, extractJSON } from '@/lib/claude';
 import { sanitizeAiJurisdiction, getJurisdiction, jurisdictionSource } from '@/lib/issue-jurisdiction';
 import { validateCampaignAsk } from '@/lib/envelope';
 import { detectLanguage, translateToEnglish, translateToSpanish, type SupportedLanguage } from '@/lib/language';
-import { cleanBillTitle, answerTurns, letterProblems, pointBlockRun, stripLetterProblems, stripCadence, missingSupporterFigures, restoreSupporterStanding, supporterStanding, type LetterContext } from '@/lib/letter-fidelity';
+import { cleanBillTitle, answerTurns, letterProblems, pointBlockRun, stripLetterProblems, stripCadence, missingSupporterFigures, writerStandings, standingOpening, openingHasStanding, statedDoubt, subjectUnsupported, cutBackKeepsPoint, CAUSAL_WHY, ADDRESSED_WHY, type LetterContext } from '@/lib/letter-fidelity';
+import { weavePlan, weavePlanText, reorderBlock } from '@/lib/letter-weave';
 import { detectStance } from '@/lib/guide-engine';
 import { hasFixedPosition, resolveCampaignStance } from '@/lib/campaign-stance';
 import { classifyAnswer } from '@/lib/answer-kind';
@@ -193,16 +194,19 @@ export async function draftCoreMessage(data: CoreInput, campaignIn: CoreCampaign
   // personal detail was shared; their chat turns exist either way.
   const hasStory = fromInterview ? Boolean(inWhy) : Boolean(personalWhy);
   // A view they stated in their own words (support/oppose markers, never a model) is their position even when the stance step said "undecided": the open weigh-in guide never asks again once it is volunteered.
+  // An action that takes no position reads a stated view the same way an official weigh-in does.
+  const takesView = !!campaign && (!!campaign.is_official || isNeutralAction(campaign));
   const statedView =
-    campaign?.is_official && (!data.stance || data.stance === 'undecided')
+    takesView && (!data.stance || data.stance === 'undecided')
       ? detectStance([...allTurns, ...(inWhy ? [{ role: 'user', content: inWhy }] : [])])
       : null;
   const officialStance =
-    campaign?.is_official && data.stance && data.stance !== 'undecided' ? data.stance : statedView;
+    takesView && data.stance && data.stance !== 'undecided' ? data.stance : statedView;
   // Official weigh-ins are questions ("Should Congress protect Head Start
   // funding?"). "The constituent OPPOSES this" left "this" ambiguous and the
   // model argued the other side or refused (audit 2026-09-29), so the
   // position is spelled out as the answer to the question.
+  const doubt = campaign && hasFixedPosition(campaign) && !isNeutralAction(campaign) ? statedDoubt([...allTurns.filter((m) => m.role === 'user').map((m) => m.content), inWhy].filter(Boolean)) : null;
   const position = !campaign
     ? inputGoal
       ? "THE CONSTITUENT'S GOAL is their position. Argue for it and only for it. If their story seems to cut against the goal, keep the goal, use only the parts of the story that fit, and never write an ask they did not state."
@@ -215,7 +219,11 @@ export async function draftCoreMessage(data: CoreInput, campaignIn: CoreCampaign
             : ''
         }${hasStory ? '' : ' The constituent shared no words of their own. Do not invent reasons they hold this view. State the position plainly and ask the official to weigh it.'}`
       : 'The constituent has not stated a position. The letter states no position: it never says they support or oppose, are undecided, are still weighing or are still forming a view. Say who they are and what they told us, then ask the official to consider their experience.'
-    : `This campaign asks officials to ${campaign.direction === 'oppose' ? 'OPPOSE' : 'SUPPORT'} it. Argue that side clearly.`;
+    : `This campaign asks officials to ${campaign.direction === 'oppose' ? 'OPPOSE' : 'SUPPORT'} it. Argue that side clearly.${
+        doubt
+          ? ` The constituent is not certain ("${doubt.slice(0, 160)}"). Their letter supports the campaign's ask without claiming a certainty they did not express: state the position as what they think ("I think ${campaign.bill_ref || 'this'} would help", "I lean toward supporting it"), never "I strongly support" or "I am certain". Keep the doubt or concern they raised as their own, in their words. Never write that their concern "is addressed", "is answered" or "is resolved" unless they said so.`
+          : ''
+      }`;
 
   // Length follows the reader. Congressional offices skim; state legislators
   // often read the letter themselves and have smaller staffs, so a state-only
@@ -227,7 +235,7 @@ export async function draftCoreMessage(data: CoreInput, campaignIn: CoreCampaign
   // alone, and the opening and ask rode on top). The ceilings below are
   // unchanged.
   const lengthRule =
-    'The opening, the body and the ask are read as one letter. Together they run up to 220 words when the constituent shared a personal story, and up to 160 words when they did not. A short letter is fine. Do not pad to reach a length.';
+    'The opening, the body and the ask are read as one letter. Together they run up to 220 words when the constituent shared a personal story, and up to 160 words when they did not. A letter is as long as the constituent\'s own content and the organization\'s points need, no longer and no shorter. Never pad to reach a length.';
   const longWordsBase = stateOnly ? 230 : 270;
   const longTargetBase = stateOnly ? 180 : 220;
   // The opening and the ask add roughly fifty words to the body, so the
@@ -250,6 +258,14 @@ export async function draftCoreMessage(data: CoreInput, campaignIn: CoreCampaign
   const talkingPointsRule = requireAllPoints
     ? `- The organization's talking points are listed as separate items. Carry EVERY one of them (there are ${points.length}) into the letter, each in your own words and in the constituent's voice, in whatever order reads best. Whatever a point says, it goes in: you may reword it and combine it with the constituent's reasons, but you may not skip it, soften it, shorten it to nothing, or judge whether it is good, relevant or sensible. A point may be one short sentence. Work the points into the letter's connecting sentences where that reads naturally. Numbers from the talking points may be used. Never paste.`
     : '- Use the campaign\'s talking points that fit what the constituent wrote, in your own order and your own words, and leave out any that do not fit. Do not stretch a point to make it fit. Numbers from the talking points may be used when they strengthen the case. Never paste.';
+
+  // Who the writer says they are, from their own words (the English translation when they wrote in Spanish).
+  const standingSource = original ? [personalWhy] : (interview.filter((m) => m.role === 'user').map((m) => m.content.trim()).length ? interview.filter((m) => m.role === 'user').map((m) => m.content.trim()) : [inOwn].filter(Boolean));
+  const standing = writerStandings(standingSource)[0] ?? null;
+  const standingRule = standing
+    ? `The writer's own words give their standing: "${standing.phrase}". The opening carries it, in their words, for example "${standingOpening(standing, { city, topic: '[the topic in at most three words]' })}". Do NOT open with the generic "I am writing as your constituent about..." line, and the body must not repeat the standing.`
+    : '';
+  const weaveText = requireAllPoints && hasStory ? weavePlanText(weavePlan(points, standingSource.length ? standingSource : [inOwn])) : '';
 
   const judgePoint: PointJudge = async (point, letter) => {
     const raw = await callClaude(
@@ -289,7 +305,7 @@ ${campaign ? "- If the constituent shared no personal story, build the letter fr
 
 Also write "subject": an email subject line in the constituent's own voice, specific to their actual concern, under 80 characters, no official's name. The subject may only contain facts and numbers the constituent wrote. Never generic labels like "A constituent message", "Regarding my concerns", or a bare topic word. Good: "Groceries in our house cost a third more than in 2022". Bad: "A constituent message: Inflation".
 
-Also write "opening": exactly one sentence that opens the email, before the body. It says the writer is a constituent${city ? `, says they live in ${city},` : ''} and names the topic in at most three words ("about Medicaid", "about rent", "about my street"), for example "I live in Sparks and I am writing as your constituent about Medicaid." The topic is a subject, never a number, a bill, or the thing they want done. ${city ? '' : 'No city was given, so do not name one. '}Do not put the position, the bill or the story in the opening: the body's first sentence carries the position. No official's name, title, chamber, or committee (unknown at this point). In their own voice, and worded for this person rather than copied from the example. The opening and the body are read back to back: the body must NOT repeat the opening's facts, credentials, or phrasing. If the opening gives the constituent's job, family role, or town, the body must not give it again in any wording.
+Also write "opening": exactly one sentence that opens the email, before the body. It says the writer is a constituent${city ? `, says they live in ${city},` : ''} and names the topic in at most three words ("about Medicaid", "about rent", "about my street"), ${standing ? '' : 'for example "I live in Sparks and I am writing as your constituent about Medicaid." '}${standingRule} The topic is a subject, never a number, a bill, or the thing they want done. ${city ? '' : 'No city was given, so do not name one. '}Do not put the position, the bill or the story in the opening: the body's first sentence carries the position. No official's name, title, chamber, or committee (unknown at this point). In their own voice, and worded for this person rather than copied from the example. The opening and the body are read back to back: the body must NOT repeat the opening's facts, credentials, or phrasing. If the opening gives the constituent's job, family role, or town, the body must not give it again in any wording.
 
 Also write "ask": the closing request of the email, one sentence, or two when the constituent's goal has two parts, in the constituent's voice and matching their position exactly. The ask is addressed to the ELECTED OFFICIAL who is reading the email, so it asks THEM to act. When the constituent's goal names an agency, department, company, or other third party (for example "Urge HHS to rescind the rule"), the ask must request that the official press that party: "Please urge HHS to rescind the proposed rule and preserve the Head Start standards." Never write the ask as if the reader were the third party ("I urge HHS to..."). Cover every part of the constituent's goal; do not drop the second half. No greeting, no sign-off, no official's name.${!campaign && !inputGoal ? ' The constituent stated no goal, so the ask is only a request that the official look into this concern and respond. Propose no policy, no bill and no remedy.' : ''}
 
@@ -312,12 +328,12 @@ leadership are "house". Nearly everything else is "both", so use "both"
 unless one chamber plainly cannot act. Never contradict what you wrote in
 jurisdiction_reason: if the reason names senators, this is "senate".
 
-${officialStance ? '\nAlso write "side": the answer you argued for, exactly "YES" or "NO".\n' : ''}${original ? '\nThe constituent wrote in Spanish. Also write "body_es": a faithful Spanish rendering of "body", sentence for sentence, so they can read what is being sent in their name. Same facts, same order, nothing added. No dashes.\n' : ''}
+${officialStance ? '\nAlso write "side": the answer you argued for, exactly "YES" or "NO".\n' : ''}${weaveText ? `\n${weaveText}\n` : ''}${original ? '\nThe constituent wrote in Spanish. Also write "body_es": a faithful Spanish rendering of "body", sentence for sentence, so they can read what is being sent in their name. Same facts, same order, nothing added. No dashes.\n' : ''}
 Return ONLY JSON. Never explain, refuse, or add notes: {"body": "...", "subject": "...", "opening": "...", "ask": "..."${officialStance ? ', "side": "YES"|"NO"' : ''}${original ? ', "body_es": "..."' : ''}, "jurisdiction_reason": "...", "federal_chamber": "senate"|"house"|"both", "jurisdiction": {"federal": 0|1|2, "state": 0|1|2, "local": 0|1|2}}`;
 
   // The precise action the ask sentence must carry (validated after).
   const stanceVerb =
-    campaign?.is_official && officialStance
+    takesView && officialStance
       ? officialStance
       : campaign && !campaign.is_official && !isNeutralAction(campaign)
       ? campaign.direction === 'oppose' ? 'oppose' : 'support'
@@ -498,7 +514,7 @@ Draft the core message.`;
         const run = pointBlockRun(body, letterCtx);
         if (run) {
           blockRetried = true;
-          correction = `YOUR PREVIOUS DRAFT PASTED THE ORGANIZATION'S POINTS AS A BLOCK: ${run.length} sentences in a row that hold only the organization's points and nothing the constituent said: ${run.map((r) => `"${r}"`).join(' ')} Work each point into the letter by attaching it to the nearest related thing the constituent said, in the same sentence or the next. Points that connect to nothing they said go together in one short paragraph before the ask. Never three point sentences in a row. Keep every point and every detail of theirs.`;
+          correction = `YOUR PREVIOUS DRAFT PASTED THE ORGANIZATION'S POINTS AS A BLOCK: ${run.length} sentences in a row that hold only the organization's points and nothing the constituent said: ${run.map((r) => `"${r}"`).join(' ')} Work each point into the letter by attaching it to the nearest related thing the constituent said, in the same sentence or the next. Points that connect to nothing they said go together in one short paragraph before the ask. Never three point sentences in a row. Keep every point and every detail of theirs.\n${weaveText}`;
           rejects.push(`attempt ${attempt}: ${correction.slice(0, 120)}`);
           body = '';
           continue;
@@ -559,7 +575,8 @@ Draft the core message.`;
         }
       }
       if (!lettersRetried) {
-        const problems = letterProblems(body, letterCtx);
+        // A clause cut back in code leaves the point itself standing, so it is no reason for another draft (a paraphrase of a point is never one).
+        const problems = letterProblems(body, letterCtx).filter((x) => !cutBackKeepsPoint(x.sentence, x.why, letterCtx));
         if (problems.length > 0) {
           lettersRetried = true;
           correction = `YOUR PREVIOUS DRAFT said things nobody gave you. Remove ${problems.length === 1 ? 'this sentence' : 'these sentences'} and do not replace ${problems.length === 1 ? 'it' : 'them'} with other claims: ${problems.slice(0, 4).map((x) => `"${x.sentence}" (${x.why})`).join(' ')} Connecting sentences that explain what the constituent said, the talking points, or what the bill is about as the campaign states it are fine. Invented numbers, dates, quotes, relatives, jobs, events, claims about what the bill does beyond the campaign material, and claims about the official are not.`;
@@ -634,8 +651,17 @@ Draft the core message.`;
     // gave, machine-writing shapes, figures the supporter gave that were lost,
     // and then the organization's points.
     const beforeStrip = body;
+    const codeChanges = letterProblems(body, letterCtx).map((x) => ({ sentence: x.sentence, why: x.why }));
     body = stripLetterProblems(body, letterCtx);
+    if (requireAllPoints && hasStory) {
+      const reordered = reorderBlock(body, weavePlan(points, standingSource.length ? standingSource : [inOwn]), letterCtx);
+      if (reordered !== body) codeChanges.push({ sentence: '(whole sentences moved next to the sentence of theirs they pair with)', why: 'block of organization points' });
+      body = reordered;
+    }
+    const beforeCadence = body;
     body = stripCadence(body);
+    if (body !== beforeCadence) codeChanges.push({ sentence: '(sentences removed for machine-writing shapes)', why: 'cadence' });
+    if (codeChanges.length) console.info('[generate-core] code changes:', JSON.stringify(codeChanges));
     // "I want Congress to cosponsor H.R. 3390": members cosponsor, bodies do not, and this body goes to both chambers.
     body = body.replace(/\b(?:I|we)\s+(?:want|ask|urge|hope)\s+(?:Congress|the Senate|the House|lawmakers|the Legislature|you|them)\s+to\s+co-?sponsor\s+([^.]+)\./gi, (_m, what: string) => `I support ${what.trim()}.`);
     if (body.trim().length < 15) {
@@ -665,8 +691,11 @@ Draft the core message.`;
     // Frame fields are best-effort: null (deterministic seeded pools
     // client-side) beats a generic or wrong one slipping through.
     const rawSubject = deDash(String(out?.subject ?? '')).replace(/^["'\s]+|["'\s]+$/g, '');
+    // The subject goes through the same supported-claim check as the body: the bill reference, the topic and facts they stated.
+    const subjectClaims = subjectUnsupported(rawSubject, { supporter: letterCtx.supporter, allowed: [campaign?.bill_ref, campaign?.headline, campaign?.description, inputIssue, inputGoal].filter(Boolean).join(' ') });
+    if (subjectClaims.length > 0) console.info('[generate-core] subject states what they did not give; rebuilt:', rawSubject, subjectClaims);
     const subject =
-      rawSubject.length >= 8 && !/constituent message/i.test(rawSubject) && detectUnsourcedStats(rawSubject, statSource).length === 0
+      rawSubject.length >= 8 && subjectClaims.length === 0 && !/constituent message/i.test(rawSubject) && detectUnsourcedStats(rawSubject, statSource).length === 0
         ? rawSubject.slice(0, 90)
         : null;
     const rawOpening = deDash(String(out?.opening ?? '').trim());
@@ -675,17 +704,20 @@ Draft the core message.`;
         ? rawOpening
         : null;
     // Who the writer is must be in the letter. A null opening is built from their own sentence when they gave one; a dropped standing is put back.
-    const standingTurns = supporterTurns.length ? supporterTurns : [inOwn].filter(Boolean);
-    const standing = supporterStanding(standingTurns)[0];
     let openingFinal = opening;
-    if (!openingFinal && standing && standing.sentence.length >= 20 && standing.sentence.length <= 400 && !openingRepeatsBody(standing.sentence, body, campaign?.headline ?? '')) openingFinal = deDash(standing.sentence);
+    // Who the writer is goes in the opening, from their own words. A model opening that does not carry it is built in code.
+    if (standing && !(openingFinal && openingHasStanding(openingFinal, standing))) {
+      const topic = /\babout\s+([^.]{2,60}?)\.?$/i.exec(rawOpening)?.[1] ?? null;
+      const built = deDash(standingOpening(standing, { city, topic: topic ?? campaign?.bill_ref ?? null }));
+      if (built.length <= 400 && !openingRepeatsBody(built, body, campaign?.headline ?? '')) openingFinal = built;
+      else if (!openingFinal && standing.sentence.length >= 20 && standing.sentence.length <= 400 && !openingRepeatsBody(standing.sentence, body, campaign?.headline ?? '')) openingFinal = deDash(standing.sentence);
+    }
     const repaired: string[] = [];
     // Never lose the opening: their own stated standing, else the neutral constituent opening.
     if (!openingFinal && campaign) {
       openingFinal = campaign.bill_ref ? `I am writing as your constituent about ${campaign.bill_ref}.` : 'I am writing as your constituent.';
       repaired.push('opening');
     }
-    body = restoreSupporterStanding(body, openingFinal ?? '', standingTurns);
     const rawAsk = deDash(String(out?.ask ?? '').trim());
     // Campaign asks must name the bill and match the direction exactly —
     // anything off falls back to the deterministic closers.
@@ -708,8 +740,11 @@ Draft the core message.`;
     // Never lose the subject: from the bill reference and the first fact of theirs that carries a figure or a standing.
     let subjectFinal: string | null = subject;
     if (!subjectFinal && campaign) {
-      const fact = [...supporterTurns, inOwn].filter(Boolean).flatMap((t) => t.split(/(?<=[.!?])\s+|\n+/)).map((x) => x.trim().replace(/[.!?]+$/, '')).find((x) => x.length >= 12 && x.length <= 70 && (/\d|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|forty|fifty)\b/i.test(x) || supporterStanding([x]).length > 0));
-      const made = clipAtSentence(deDash([campaign.bill_ref, fact].filter(Boolean).join(': ') || campaign.headline), 90);
+      const facts = [...standingSource, inOwn].filter(Boolean).flatMap((t) => t.split(/(?<=[.!?])\s+|\n+/)).map((x) => x.trim().replace(/[.!?]+$/, '')).filter((x) => x.length >= 12 && x.length <= 70);
+      // One stated fact: a figure first, then who they are.
+      const fact = facts.find((x) => /\d/.test(x)) ?? facts.find((x) => writerStandings([x]).length > 0) ?? facts.find((x) => /\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|forty|fifty)\b/i.test(x));
+      const stated = fact ?? standing?.phrase ?? null;
+      const made = clipAtSentence(deDash([campaign.bill_ref, stated ?? (campaign.bill_ref ? campaign.headline : null)].filter(Boolean).join(': ') || campaign.headline), 90);
       if (made && made.length >= 8) { subjectFinal = made; repaired.push('subject'); }
     }
     if (repaired.length) console.info('[generate-core] repaired in code:', repaired.join(', '));
