@@ -16,6 +16,8 @@
 export const PAGE_SIZE = 1000;
 /** A long `.in()` becomes a URL PostgREST will not accept, so ids go in slices. */
 export const IN_CHUNK = 100;
+/** How many slices of ids are read at once. */
+const SLICE_CONCURRENCY = 4;
 
 type PageResult = PromiseLike<{ data: unknown[] | null; error: unknown }>;
 
@@ -60,12 +62,21 @@ export async function fetchAllRowsIn<T>(
   page: (slice: string[], from: number, to: number) => PageResult,
   chunk: number = IN_CHUNK,
 ): Promise<T[] | null> {
+  const slices: string[][] = [];
+  for (let i = 0; i < ids.length; i += chunk) slices.push(ids.slice(i, i + chunk));
+  // Slices are independent reads, so they run together, a few at a time. The
+  // rows still come back in slice order.
   const out: T[] = [];
-  for (let i = 0; i < ids.length; i += chunk) {
-    const slice = ids.slice(i, i + chunk);
-    const rows = await fetchAllRows<T>((from, to) => page(slice, from, to));
-    if (!rows) return null;
-    out.push(...rows);
+  for (let i = 0; i < slices.length; i += SLICE_CONCURRENCY) {
+    const batch = await Promise.all(
+      slices.slice(i, i + SLICE_CONCURRENCY).map((slice) =>
+        fetchAllRows<T>((from, to) => page(slice, from, to)),
+      ),
+    );
+    for (const rows of batch) {
+      if (!rows) return null;
+      out.push(...rows);
+    }
   }
   return dedupeById(out);
 }
