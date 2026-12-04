@@ -74,6 +74,9 @@ const OPPOSE =
   /\b(i|we)\s+(do not|don'?t|dont)\s+think\s+(we|they|you|the (state|city|county|government|schools?))\s+should\s+(do|pass|fund|spend|have|adopt|approve|expand|raise|create|keep|continue|require)\b|\b(it'?s|this is|that'?s|it is)\s+(just\s+)?a\s+(total\s+|complete\s+)?waste of\s+(money|time|taxpayer\w*|resources)\b|\b(no creo que|no pienso que)\s+(debamos|deber[ií]amos|debemos|deban)\b|\bes\s+un\s+desperdicio\s+de\s+(dinero|tiempo|recursos)\b|\b(i|we)\s+(do not|don'?t|dont|cannot|can'?t|would not|wouldn'?t)\s+(think|believe|feel)\b[^.!?]{0,40}\b(good|great|right|wise|smart|fair|needed)\b|\b(i|we)\s+(do not|don'?t|dont|cannot|can'?t)\s+(support|favou?r|back|agree with)\b|\b(i'?m|i am|we'?re|we are)\s+(against|opposed|not in favou?r|not for)\b|\b(against|opposed to)\s+(it|this|that)\b|\bi\s+(oppose|disagree with)\b|\b(bad|terrible|awful|horrible|dangerous|foolish|silly|poor)\s+(idea|plan|policy|proposal|bill|law)\b|\bnot a (good|great|smart|wise)\s+(idea|plan|policy|proposal|move)\b|\b(should not|shouldn'?t|must not|mustn'?t)\s+(pass|go through|be passed|be approved|be adopted|become law)\b|\bvote\s+no\b|^\W*no way\W*$|\b(estoy|estamos)\s+en\s+contra\b|\bme\s+opongo\b|\bno\s+(apoyo|apoyamos|estoy de acuerdo|creo que (sea|es) (una )?buena)\b|\bmala\s+idea\b|\ben\s+contra\b|\bno\s+deber[ií]a\s+(aprobarse|pasar)\b/i;
 const SUPPORT =
   /\b(i|we)\s+(fully |strongly |completely |totally )?(support|favou?r|back|endorse|agree with)\b|\b(i'?m|i am|we'?re|we are)\s+(for|in favou?r|supportive|behind)\b|\bin favou?r\b|\b(should|must|need to|needs to|has to|have to|ought to)\s+(pass|be passed|be approved|be adopted|go through|become law)\b|\b(we|they|you|congress|the legislature|lawmakers)\s+(should|must)\s+(pass|approve|vote yes)\b|\b(good|great|smart|wise|excellent|right|fair|necessary)\s+(idea|plan|policy|proposal|bill|law|move)\b|\bvote\s+yes\b|\bpass (it|this|the bill)\b|\b(apoyo|apoyamos|estoy a favor|estamos a favor|a favor|estoy de acuerdo|me parece bien)\b|\bbuena\s+idea\b|\bdeber[ií]a\s+(aprobarse|pasar)\b|\bdeben\s+(aprobar|aprobarlo|apoyar)\b/i;
+/** Mild doubt is not a side: "I wouldn't say I'm against it", "part of me thinks it's a bad idea". */
+const MILD =
+  /\b(wouldn'?t|would not|won'?t|can'?t really) say\b|\bnot (exactly|really|completely|totally|necessarily|entirely)\b|\bpart of me\b|\b(sort|kind) of\b|\bi guess\b|\bmaybe\b|\bnot sure\b|\bno (estoy|s[eé]) (segur[oa]|si)\b|\bparte de m[ií]\b/i;
 const BARE_YES = /^\W*(yes|yeah|yep|yup|absolutely|definitely|s[ií]|claro que s[ií])\W*$/i;
 const BARE_NO = /^\W*(no|nope|nah|no way|absolutely not|definitely not)\W*$/i;
 
@@ -93,6 +96,7 @@ export function stanceIn(text: string, bareAnswersYesNo = false): StanceWord | n
   }
   let found: StanceWord | null = null;
   for (const s of splitSentencesRaw(t, { loose: true }).flatMap((x) => x.split(/(?<=;)\s+/))) {
+    if (MILD.test(s)) continue;
     if (OPPOSE.test(s)) found = 'oppose';
     else if (SUPPORT.test(s)) found = 'support';
   }
@@ -117,6 +121,33 @@ export function detectStance(messages: ReadonlyArray<{ role: string; content: st
     if (classifyAnswer(m.content) !== 'answer' && !bare) return;
     const s = stanceIn(m.content, YES_NO_QUESTION.test(prev.trim()));
     if (s) found = s;
+  });
+  return found;
+}
+
+
+/** A sentence whose object is the campaign itself, not the bill: "I support what you are doing", "I'm against this campaign". */
+const CAMPAIGN_OBJECT =
+  /\bwhat (you|you all|you guys|y'?all|they|your (team|group|organi[sz]ation)|the (campaign|organi[sz]ation|group)) (are|is|were|do|does|did|'re) (doing|asking( for)?|proposing|trying( to do)?|pushing( for)?)\b|\b(this|the|your|our) (campaign|effort|petition|cause|work)\b|\byour (team|group|organi[sz]ation)\b|\blo que (hacen|piden|proponen|est[aá]n haciendo)\b|\b(esta|su|la) campa[nñ]a\b/i;
+
+/**
+ * Where the person stands relative to a campaign with a fixed direction, latest explicit statement wins.
+ * A view of the bill is read against the campaign's own direction: when the organization OPPOSES a bill,
+ * a person who opposes the bill agrees with the campaign and one who supports it disagrees. A view of the
+ * campaign itself ("I support what you are doing") is the same on either direction.
+ */
+export function detectViewOfCampaign(messages: ReadonlyArray<{ role: string; content: string }>, direction: StanceWord): 'agree' | 'disagree' | null {
+  let found: 'agree' | 'disagree' | null = null;
+  messages.forEach((m, i) => {
+    if (m.role !== 'user') return;
+    const prev = i > 0 && messages[i - 1].role === 'assistant' ? messages[i - 1].content : '';
+    const bare = BARE_YES.test(m.content.trim()) || BARE_NO.test(m.content.trim());
+    if (classifyAnswer(m.content) !== 'answer' && !bare) return;
+    for (const s of splitSentencesRaw(m.content.trim(), { loose: true }).flatMap((x) => x.split(/(?<=;)\s+/))) {
+      const side = stanceIn(s, YES_NO_QUESTION.test(prev.trim()));
+      if (!side) continue;
+      found = CAMPAIGN_OBJECT.test(s) ? (side === 'support' ? 'agree' : 'disagree') : side === direction ? 'agree' : 'disagree';
+    }
   });
   return found;
 }
