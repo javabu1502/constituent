@@ -114,7 +114,8 @@ describe('the ask (A3)', () => {
   });
   it('is not given by "I can\'t say what I want them to understand"', () => {
     expect(tellerGaveAsk(conv("I can't state what I want legislators to understand. I can only tell you how things stand now: an empty room with cribs."))).toBe(false);
-    expect(askReplyWasNotAsk(conv("I don't know what I want them to understand, I can only tell you how things stand now."))).toBe(true);
+    // "I don't know" is a decline of the ask: accepted, not asked again.
+    expect(askReplyWasNotAsk(conv("I don't know what I want them to understand, I can only tell you how things stand now."))).toBe(false);
   });
   it('is given when volunteered anywhere', () => {
     expect(volunteeredAsk('Help for grandparents like me.')).toBe(true);
@@ -153,6 +154,7 @@ describe('the title (A6)', () => {
   ];
   it('does not move "four months" onto the closing', () => {
     expect(titleProblems('Infant room closed four months', msgs).length).toBeGreaterThan(0);
+    expect(titleProblems('Nine months waiting for services meant to start in 45 days', ['He waited nine months for speech therapy.', 'My son waited nine months when he was supposed to get services within 45 days.'])).toEqual([]);
     expect(titleProblems('Two openings posted for four months, infant room closed', msgs)).toEqual([]);
     expect(titleProblems('Eight babies lost their spot', msgs)).toEqual([]);
   });
@@ -167,9 +169,9 @@ describe('the title (A6)', () => {
     expect(titleProblems('A heavy burden on a small center', msgs).length).toBeGreaterThan(0);
   });
   it('is replaced by a plain title from their words in the repair', () => {
-    const r = repairDraft('Infant room closed four months', 'I had two openings posted for four months.', msgs);
+    const r = repairDraft('Infant room closed nine months', 'I had two openings posted for four months.', msgs);
     expect(r.titleReplaced).toBe(true);
-    expect(r.title).not.toMatch(/closed four months/);
+    expect(r.title).not.toMatch(/nine months/);
   });
 });
 

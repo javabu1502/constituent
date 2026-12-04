@@ -48,6 +48,40 @@ function skippedQuestions(messages: Msg[]): string[] {
   return out;
 }
 
+/** One decline: what the teller had just said, the guide question they declined, and their reply. */
+export interface DeclinedExchange { before: string; question: string; reply: string }
+
+/** Every declined guide question with the teller's message before it (what the question followed up on) and the decline. */
+/** The teller pulls back from something: the guide's decline forms plus the obvious ones in either language. Local to
+ *  the title note; the guide's own detector is not touched. */
+const PULLED_BACK_RE = /\b(?:(?:do not|don't|dont|do ?n't|would rather not|'d rather not|rather not|prefer not to|not ready to|can't|cannot|won't)\s+(?:want\s+to\s+)?(?:go\s+(?:in|into|over|back)|get\s+into|talk|speak|discuss|think|say|share|relive|revisit|return|dwell|go\s+through)|(?:can|could) we (?:skip|move on|not)|let's (?:skip|not)|skip (?:that|it)|no quiero (?:hablar|volver|repasar|pensar|contar)|prefiero no (?:hablar|contar|decir|volver|pensar)|mejor no hablar|(?:podemos|saltemos|omitamos) (?:saltar|omitir|eso)|no me gusta hablar)\b/i;
+const pulledBack = (m: string) => classifyAnswer(m) === 'decline' || (m.split(/\s+/).length <= 40 && PULLED_BACK_RE.test(m));
+
+export function declinedExchanges(messages: Msg[]): DeclinedExchange[] {
+  const out: DeclinedExchange[] = [];
+  messages.forEach((m, i) => {
+    if (m.role !== 'user' || !pulledBack(m.content)) return;
+    const q = messages[i - 1];
+    if (!q || q.role !== 'assistant' || !/[?？]/.test(q.content)) return;
+    const before = messages.slice(0, i - 1).reverse().find((x) => x.role === 'user' && !pulledBack(x.content));
+    out.push({ before: before?.content ?? '', question: q.content, reply: m.content });
+  });
+  return out;
+}
+
+/** What the title must leave out: a hardship the teller raised and then declined to say more about. Empty when they
+ *  declined nothing. */
+export function declinedNoteFor(declined: DeclinedExchange[]): string {
+  const clip = (x: string) => x.replace(/\s+/g, ' ').replace(/"/g, "'").trim().slice(0, 400);
+  const seen = new Set<string>();
+  const items = declined
+    .map((d) => `They had said: "${clip(d.before)}" The guide asked: "${clip(d.question)}" They declined: "${clip(d.reply)}"`)
+    .filter((x) => (seen.has(x) ? false : (seen.add(x), true)))
+    .slice(0, 5);
+  if (!items.length) return '';
+  return `\n\nDECLINED TOPICS. The storyteller declined to say more in these exchanges. ${items.join(' ')} Rule for the title, which has no exceptions: where what they had just said raised a hardship (a death, an illness, an eviction, violence, a job loss) and they then declined to say more, the title MUST NOT name or point to that hardship (no "died", "death", "lost", "evicted" or the like for it), even though they said it once and even though the story itself may keep it. The title is about what they said and did not decline.`;
+}
+
 export function lengthNoteFor(tellerWords: number, gaveAsk: boolean, askText: string): string {
   const ask = gaveAsk
     ? `\n\nTheir ask, in their own words: "${askText.replace(/"/g, "'").slice(0, 300)}". The last sentence restates it in their terms only, adding nothing to it.`
@@ -74,7 +108,7 @@ export async function composeStory(input: ComposeInput): Promise<ComposeResult> 
     ? `INTERVIEW TRANSCRIPT (source of truth for facts):\n${transcript}\n\nCURRENT TITLE: ${input.currentTitle?.trim() || '(none)'}\n\nCURRENT DRAFT:\n${input.currentBody!.trim()}\n\nSTORYTELLER'S EDIT REQUEST: ${input.revisionNote!.trim()}`
     : transcript;
   const systemBase = isRevision ? STORY_REVISE_PROMPT : STORY_COMPOSE_PROMPT;
-  const lengthNote = isRevision ? '' : lengthNoteFor(tellerWords, gaveAsk, tellerAskText(messages));
+  const lengthNote = isRevision ? '' : lengthNoteFor(tellerWords, gaveAsk, tellerAskText(messages)) + declinedNoteFor(declinedExchanges(messages));
 
   type Composed = { title?: string; body?: string; notes?: unknown };
   let json = null as Composed | null;

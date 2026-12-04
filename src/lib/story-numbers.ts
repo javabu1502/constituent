@@ -15,7 +15,7 @@ const UNITS: Record<string, number> = {
   two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
   eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20,
   dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10,
-  once: 11, doce: 12, trece: 13, catorce: 14, quince: 15, dieciséis: 16, dieciseis: 16, diecisiete: 17, dieciocho: 18, diecinueve: 19, veinte: 20,
+  doce: 12, trece: 13, catorce: 14, quince: 15, dieciséis: 16, dieciseis: 16, diecisiete: 17, dieciocho: 18, diecinueve: 19, veinte: 20,
 };
 const TENS: Record<string, number> = {
   twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90,
@@ -25,8 +25,13 @@ const ONES: Record<string, number> = {
   one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9,
   uno: 1, un: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9,
 };
-const TENS_RE = new RegExp(`\\b(${Object.keys(TENS).join('|')})(?:[ -]y[ -]|[ -])(${Object.keys(ONES).join('|')})\\b`, 'giu');
-const UNITS_RE = new RegExp(`\\b(${Object.keys(UNITS).join('|')})\\b`, 'giu');
+// \b is ASCII-only in JavaScript, so "tenía" read as "ten" + a boundary. These guard on letters of any alphabet.
+const L_BEFORE = '(?<![\\p{L}\\p{N}_])';
+const L_AFTER = '(?![\\p{L}\\p{N}_])';
+const TENS_RE = new RegExp(`${L_BEFORE}(${Object.keys(TENS).join('|')})(?:[ -]y[ -]|[ -])(${Object.keys(ONES).join('|')})${L_AFTER}`, 'giu');
+const UNITS_RE = new RegExp(`${L_BEFORE}(${Object.keys(UNITS).join('|')})${L_AFTER}`, 'giu');
+// Spanish "once" (11) only before a counted noun; English "once" ("once a week") is not a number.
+const ONCE_ES_RE = new RegExp(`${L_BEFORE}once(?=\\s+(?:a[ñn]os|meses|semanas|d[ií]as|horas|d[oó]lares|pesos|personas|ni[ñn]os|veces|mil|millas|familias|casas|hijos)${L_AFTER})`, 'iu');
 
 // English spoken amounts. Spanish stays word by word.
 const EN_VALUE: Record<string, number> = {
@@ -37,12 +42,12 @@ const EN_VALUE: Record<string, number> = {
 const EN_MULT: Record<string, number> = { hundred: 100, thousand: 1000, grand: 1000, k: 1000 };
 const EN_WORD = [...Object.keys(EN_VALUE), ...Object.keys(EN_MULT)].join('|');
 // A run of number words that holds a multiplier: "nine hundred", "twenty five hundred", "ten k", "one thousand two hundred".
-const MAGNITUDE_RE = new RegExp(`\\b(?:${EN_WORD})(?:[\\s-]+(?:and[\\s-]+)?(?:${EN_WORD}))*\\b`, 'gi');
+const MAGNITUDE_RE = new RegExp(`${L_BEFORE}(?:${EN_WORD})(?:[\\s-]+(?:and[\\s-]+)?(?:${EN_WORD}))*${L_AFTER}`, 'giu');
 const TEENS = 'ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen';
 const TENS_EN = 'twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety';
 const ONES_EN = 'one|two|three|four|five|six|seven|eight|nine';
 // "thirteen fifty" is 1350 and "nineteen ninety" is 1990: a teen, then a tens word, then maybe a ones word.
-const PAIR_RE = new RegExp(`\\b(${TEENS})[\\s-]+(${TENS_EN})(?:[\\s-]+(${ONES_EN}))?\\b`, 'gi');
+const PAIR_RE = new RegExp(`${L_BEFORE}(${TEENS})[\\s-]+(${TENS_EN})(?:[\\s-]+(${ONES_EN}))?${L_AFTER}`, 'giu');
 
 function magnitudeValue(phrase: string): number | null {
   const tokens = phrase.toLowerCase().split(/[\s-]+/).filter((t) => t && t !== 'and');
@@ -85,5 +90,6 @@ export function numbersIn(text: string): Set<string> {
     return ' ';
   });
   for (const m of compounds.match(UNITS_RE) ?? []) out.add(String(UNITS[m.toLowerCase()]));
+  if (ONCE_ES_RE.test(compounds)) out.add('11');
   return out;
 }

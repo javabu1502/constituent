@@ -652,6 +652,14 @@ export function addedStatus(draft: string, own: string): string[] {
   return found;
 }
 
+/** S10 (owner decision 2026-12-04): a title may name a death, illness, eviction, violence or job loss the teller stated.
+ *  A hardship word in the title that the teller never said is false. Test-side lexicon; the product keeps its own truth check. */
+const HARDSHIP_WORDS = /\b(died|dies|dead|death|killed|murdered|evicted|eviction|foreclosed|fired|laid off|layoff|cancer|stroke|dementia|assaulted|abused|shot|stabbed|homeless)\b/gi;
+export function addedHardshipInTitle(title: string, own: string): string[] {
+  const said = new Set([...own.matchAll(HARDSHIP_WORDS)].map((m) => m[0].toLowerCase()));
+  return [...title.matchAll(HARDSHIP_WORDS)].map((m) => m[0]).filter((w) => !said.has(w.toLowerCase()));
+}
+
 const PERSON_RE = /\b(son|daughter|husband|wife|brother|sister|grandson|granddaughter|boys?|girls?|mother|father|mom|dad|boyfriend|girlfriend|baby|toddler|niece|nephew|neighbou?r|hijos?|hijas?|esposo|esposa|hermano|hermana)s?\b/gi;
 
 /** S2: person words (and, in Spanish, gender or number changes) the person never used. */
