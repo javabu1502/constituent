@@ -43,20 +43,28 @@ const MONTHS = 'january february march april may june july august september octo
 const NOT_PLACES = new Set([...MONTHS, 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']);
 
 const DUR_RE = /\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten|a|an|un|una|dos|tres|cinco)\s+(months?|years?|weeks?|days?|meses|años?|semanas?|días?)\b|\bfor (a|an) (while|month|year|week)\b|\b(since|desde) [a-záéíóú]*\s?\d{4}\b/gi;
+/** Amounts stated loosely: "like 1400 a month", "about 10k a year", "almost all my salary". */
+const LOOSE_MONEY_RE = /\b(?:like|about|around|almost|roughly|nearly|over|under|casi|como|unos)\s+(?:\$\d[\d,.]*k?|\d[\d,.]*k\b|\d[\d,.]*\s*(?:a|per|each|every|al|por)\s+(?:month|year|week|day|hour|mes|a[nñ]o|semana|d[ií]a)\b|(?!(?:19|20)\d\d\b)\d{3,}(?:,\d{3})*\b)|\b\d[\d,.]*k?\s*(?:a|per|each|every|al|por)\s+(?:month|year|week|mes|a[nñ]o|semana)\b|\b(?:all|most|half|a third|much) of my (?:salary|pay|paycheck|income|wages|check)\b|\b(?:almost|nearly) (?:all|every(?:thing)?) (?:of )?my (?:salary|pay|paycheck|income|wages)\b|\b(?:todo|casi todo|la mitad de) (?:mi|el) (?:sueldo|salario|ingreso)\b/gi;
 const MONEY_RE = /\$\s?\d[\d,]*(?:\.\d+)?k?|\b\d[\d,]*k\b|\b\d[\d,.]*\s?(dollars|bucks|dólares)\b/gi;
 const COUNT_RE = /\b(\d[\d,]*|one|two|three|four|five|six|seven|eight|nine|ten|dos|tres|cuatro|cinco|seis)\s+(?!in\b|for\b|of\b|to\b|and\b|the\b|on\b|at\b|per\b|a\b|months?|years?|weeks?|days?|meses|años?|semanas?|días?)([a-záéíóú]+)/gi;
 const DATE_RE = new RegExp(`\\b(${MONTHS.join('|')})\\b|\\b(19|20)\\d{2}\\b|\\blast (spring|summer|fall|winter|year|month|week)\\b|\\bthis (year|month|week)\\b|\\beste año\\b|\\bel año pasado\\b`, 'gi');
 const ROLE_RE = /\b(?:i am|i'm|i was|soy|era)\s+(?:an?|un|una)\s+([a-záéíóú]+(?:\s[a-záéíóú]+)?)|\b(?:works?|worked|trabaja|trabajo)\s+(?:at|for|in|as|en|para|de)\s+(?:the\s+|an?\s+|el\s+|la\s+)?([a-záéíóú]+(?:\s(?:of|de)\s[a-záéíóú]+)?)|\bi (teach|nurse|drive|cook|clean|farm)\b/gi;
 
+const VERB_ROLES: Record<string, string> = { teach: 'teacher', nurse: 'nurse', drive: 'driver', cook: 'cook', clean: 'cleaner', farm: 'farmer' };
+const roleNoun = (r: string): string => VERB_ROLES[r] ?? r;
+
 const grab = (re: RegExp, text: string): string[] => [...text.matchAll(new RegExp(re.source, re.flags.includes('g') ? re.flags : re.flags + 'g'))].map((m) => m[0]);
 
 export function specificsIn(text: string): Specifics {
   const durations = grab(DUR_RE, text);
-  const money = grab(MONEY_RE, text);
+  const money = [...grab(MONEY_RE, text), ...grab(LOOSE_MONEY_RE, text)];
   const counts = grab(COUNT_RE, text);
   const dates = grab(DATE_RE, text);
   const relations = [...text.matchAll(REL_AFTER_POSSESSIVE)].map((m) => m[1].toLowerCase());
-  const roles = [...text.matchAll(ROLE_RE)].map((m) => (m[1] ?? m[2] ?? m[3] ?? '').toLowerCase()).filter(Boolean);
+  const roles = [...text.matchAll(ROLE_RE)].map((m) => roleNoun((m[1] ?? m[2] ?? m[3] ?? '').toLowerCase())).filter(Boolean);
+  // A bare one-word answer that is not yes, no or maybe is the role they gave: "teacher".
+  const bare = text.trim().replace(/[.!]+$/, '');
+  if (/^[a-záéíóúñ]{4,}$/i.test(bare) && !/^(yes|nope|maybe|none|nothing|nada|claro|tal vez|quizas)$/i.test(bare) && !roles.length) roles.push(bare.toLowerCase());
   const places = [...text.matchAll(/\b(?:in|at|en|from|near)\s+([A-Z][a-z]+(?:\s[A-Z][a-z]+)?)/g)].map((m) => m[1]).filter((p) => !NOT_PLACES.has(p.toLowerCase()));
   const numbers = numbersIn(text);
   const slots = new Set<Slot>();

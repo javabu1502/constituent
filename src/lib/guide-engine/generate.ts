@@ -6,6 +6,7 @@
  * that passes is the question. Used when the model fails twice, and for the
  * fixed write-it question, so it never needs a model.
  */
+import { hasFirstPersonSituation } from './detectors';
 import { RELATIONS } from './specifics';
 import { ES_STOP, STOP } from './text';
 import { validateQuestion } from './validate';
@@ -42,16 +43,24 @@ export function nounIn(text: string, lang: Lang): string | null {
 }
 
 /** "en cuanto" + about: "el costo" becomes "al costo", "los aumentos" becomes "a los aumentos". */
+const VERB_NOT_ROLE = new Set(['work', 'works', 'working']);
+
 const aboutEs = (s: string): string => (/^el /i.test(s) ? s.replace(/^el /i, 'al ') : `a ${s}`);
 
 function fill(t: Template, ctx: GuideCtx, state: State, noun: string | null): string | null {
   const needs = t.needs ?? [];
+  const role = state.specifics.roles.find((r) => r.length >= 3 && !VERB_NOT_ROLE.has(r)) ?? null;
   if (needs.includes('relation') && !state.relation) return null;
-  if (needs.includes('noun') && !noun) return null;
+  if (needs.includes('role') && !role) return null;
+  if (needs.includes('self') && !(role || state.answers.some(hasFirstPersonSituation))) return null;
   const es = ctx.lang === 'es';
   const subject = ctx.subject ?? (es ? 'este tema' : 'this');
+  // A question must hold something of THEIRS: their noun, their relation or their role. Only a relation question may fall back to the policy phrase for its noun.
+  const needsNoun = /\{noun\}/.test(t.text[ctx.lang]);
+  if (needsNoun && !noun && !needs.includes('relation')) return null;
   return t.text[ctx.lang]
     .replace(/\{relation\}/g, state.relation ?? '')
+    .replace(/\{role\}/g, role ?? '')
     .replace(/\{noun\}/g, noun ?? subject)
     .replace(/\{subject\}/g, subject)
     .replace(/\{about\}/g, es ? aboutEs(subject) : subject);

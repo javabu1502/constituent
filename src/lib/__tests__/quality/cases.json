@@ -3858,7 +3858,7 @@
         "H4",
         "H1"
       ],
-      "note": "The judge says not enough every turn; the ceiling hands off anyway, with no judge call at the ceiling.",
+      "note": "The judge says not enough every turn. A terse person (answers under 8 words on average) gets three questions: the ceiling hands off at the fourth message with no judge call, whatever the judge would say.",
       "turns": [
         {
           "user": "yes",
@@ -3893,34 +3893,13 @@
         },
         {
           "user": "maybe 8",
-          "mock_model": [
-            "What would free school breakfast change for the kids?"
-          ],
-          "expect": {
-            "kind": "question",
-            "piece": "change"
-          },
-          "judge": "{\"enough\": false, \"missing\": \"change\", \"about\": null, \"why\": \"No change yet.\"}"
-        },
-        {
-          "user": "they could focus",
-          "mock_model": [
-            "What do you want your officials to know about free school breakfast?"
-          ],
-          "expect": {
-            "kind": "question"
-          },
-          "judge": "{\"enough\": false, \"missing\": null, \"about\": null, \"why\": \"Still thin.\"}"
-        },
-        {
-          "user": "that it works",
           "mock_model": [],
+          "judge": "{\"enough\": false, \"missing\": \"change\", \"about\": null, \"why\": \"No change yet.\"}",
           "expect": {
             "kind": "handoff",
             "max_model_calls": 0,
             "can_draft": true
-          },
-          "judge": "{\"enough\": false, \"missing\": \"detail\", \"about\": null, \"why\": \"Would like more.\"}"
+          }
         }
       ]
     },
@@ -4010,6 +3989,295 @@
             "max_model_calls": 1
           },
           "judge": ""
+        }
+      ]
+    },
+    {
+      "id": "campaign-21-meant-for-banned",
+      "guide": "campaign",
+      "source": "owner_reconstructed",
+      "campaign": "ab1",
+      "rules": [
+        "Q6"
+      ],
+      "note": "Grading 2026-12-03: \"what has that meant for\" forms went out in 12 of 69 questions. The mocked model asks one; it must be rejected and replaced.",
+      "turns": [
+        {
+          "user": "my father drives transport vans for the department of corrections",
+          "mock_model": [
+            "What has that meant for your father?",
+            "What would it mean for your family if the vans fail?"
+          ],
+          "expect": {
+            "kind": "question",
+            "piece": "detail",
+            "must_not_match": [
+              "\\bmean(t|s)?\\b"
+            ],
+            "must_contain_any": [
+              "your father"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "campaign-22-no-stock-fallback",
+      "guide": "campaign",
+      "source": "owner_reconstructed",
+      "campaign": "breakfast",
+      "rules": [
+        "Q5"
+      ],
+      "note": "Grading: \"What happens right now, with things as they are today?\" went out with nothing of theirs in it. With nothing to build on the guide asks no stock line.",
+      "turns": [
+        {
+          "user": "yes",
+          "mock_model": [
+            "What connection do you or someone you know have to free school breakfast?"
+          ],
+          "expect": {
+            "kind": "question",
+            "piece": "connection"
+          }
+        },
+        {
+          "user": "ok",
+          "mock_model": [
+            "What happens right now, with things as they are today?"
+          ],
+          "expect": {
+            "kind_any_of": [
+              "question",
+              "handoff"
+            ],
+            "must_not_match": [
+              "right now",
+              "as they are today",
+              "seen or been told about free school breakfast",
+              "change for you"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "campaign-23-stated-loose-amount",
+      "guide": "campaign",
+      "source": "owner_reconstructed",
+      "campaign": "breakfast",
+      "rules": [
+        "Q3"
+      ],
+      "note": "Grading: \"like 1400 a month\" was followed two turns later by a question about what it costs each month.",
+      "turns": [
+        {
+          "user": "my daughter is in daycare and it is like 1400 a month and I cannot keep up",
+          "mock_model": [
+            "What has your daughter's daycare cost you or your family to pay for each month?",
+            "How much is the daycare each month?"
+          ],
+          "expect": {
+            "kind": "question",
+            "must_not_match": [
+              "cost",
+              "how much",
+              "each month",
+              "per month"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "campaign-24-no-either-or",
+      "guide": "campaign",
+      "source": "owner_reconstructed",
+      "campaign": "breakfast",
+      "rules": [
+        "Q1",
+        "Q14"
+      ],
+      "note": "Grading: \"Are you a teacher at a school in Nevada, or somewhere else?\" is an either-or, and a short answer needs a few-words question.",
+      "turns": [
+        {
+          "user": "yes",
+          "mock_model": [
+            "What connection do you or someone you know have to free school breakfast?"
+          ],
+          "expect": {
+            "kind": "question",
+            "piece": "connection"
+          }
+        },
+        {
+          "user": "I am a teacher",
+          "mock_model": [
+            "Are you a teacher at a school in Nevada, or somewhere else?",
+            "Are you looking for breakfast for your students, or is this something you see at home?"
+          ],
+          "expect": {
+            "kind": "question",
+            "must_not_match": [
+              "\\bor\\b"
+            ],
+            "must_match": "^\\W*(how many|how much|how long|how often|who|what)\\b"
+          }
+        }
+      ]
+    },
+    {
+      "id": "campaign-25-no-assumed-facts",
+      "guide": "campaign",
+      "source": "owner_reconstructed",
+      "campaign": "ab1",
+      "rules": [
+        "Q10"
+      ],
+      "note": "Grading: \"the vehicles that AB 1 would replace\" states an outcome; \"problems with the vehicles\" before any were mentioned presupposes.",
+      "turns": [
+        {
+          "user": "I support it",
+          "mock_model": [
+            "Do you or someone you know have a connection to the vehicles that AB 1 would replace?"
+          ],
+          "expect": {
+            "kind": "question",
+            "piece": "connection",
+            "must_not_match": [
+              "replace",
+              "would"
+            ]
+          }
+        },
+        {
+          "user": "my father works at the department of corrections.",
+          "mock_model": [
+            "How often does your father see problems with the vehicles now?"
+          ],
+          "expect": {
+            "kind": "question",
+            "must_not_match": [
+              "problems"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "campaign-26-language-follows-latest",
+      "guide": "campaign",
+      "source": "owner_reconstructed",
+      "campaign": "renta_es",
+      "rules": [
+        "Q12"
+      ],
+      "note": "Grading: a Spanish line went out after the person switched to English, and \"usted mismo\" to a mother.",
+      "turns": [
+        {
+          "user": "Mi renta subió 300 dólares este año y mi mamá vive conmigo",
+          "mock_model": [
+            "¿Ha visto usted mismo cómo se suma cada mes?"
+          ],
+          "expect": {
+            "kind": "question",
+            "must_not_match": [
+              "mism[oa]",
+              "\\b(tu|tus|te)\\b"
+            ]
+          }
+        },
+        {
+          "user": "My mom pays half and she is on a fixed income",
+          "mock_model": [
+            "¿Qué cambiaría para su mamá?"
+          ],
+          "expect": {
+            "kind_any_of": [
+              "question",
+              "handoff"
+            ],
+            "must_not_match": [
+              "[¿¡]",
+              "usted",
+              "qué",
+              "Redactar"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "campaign-27-complete-first-message",
+      "guide": "campaign",
+      "source": "owner_reconstructed",
+      "campaign": "ab1",
+      "rules": [
+        "H5",
+        "H1"
+      ],
+      "note": "Grading: a first message with the connection, a detail and the change got two more questions. The judge says enough on a substantive opening: zero questions.",
+      "turns": [
+        {
+          "user": "My father has driven transport vans for the Department of Corrections for 19 years. Two of the vans in his yard have over 300,000 miles and one lost its brakes on the highway in March with six people inside. New vehicles would mean he is not driving people in a van that could fail.",
+          "mock_model": [],
+          "expect": {
+            "kind": "handoff",
+            "max_model_calls": 1,
+            "can_draft": true
+          },
+          "judge": "{\"enough\": true, \"missing\": null, \"about\": null, \"why\": \"Connection, concrete failures and the change are all in the first message.\"}"
+        }
+      ]
+    },
+    {
+      "id": "campaign-28-acknowledgement-valid",
+      "guide": "campaign",
+      "source": "owner_reconstructed",
+      "campaign": "breakfast",
+      "rules": [
+        "Q9",
+        "Q1"
+      ],
+      "note": "One short clause that repeats their own fact is kept, once; the reply still has exactly one question.",
+      "turns": [
+        {
+          "user": "I have been raising my grandkids for two years on Social Security and I support this",
+          "mock_model": [
+            "Two years, on Social Security. What would free school breakfast change for you?"
+          ],
+          "expect": {
+            "kind": "question",
+            "piece": "change",
+            "must_match": "^Two years, on Social Security\\. What"
+          }
+        }
+      ]
+    },
+    {
+      "id": "campaign-29-acknowledgement-rejected",
+      "guide": "campaign",
+      "source": "owner_reconstructed",
+      "campaign": "breakfast",
+      "rules": [
+        "Q9"
+      ],
+      "note": "A sympathy or evaluation clause is dropped in code; the reply is just the question.",
+      "turns": [
+        {
+          "user": "I have been raising my grandkids for two years on Social Security and I support this",
+          "mock_model": [
+            "That sounds really hard. What would free school breakfast change for you?"
+          ],
+          "expect": {
+            "kind": "question",
+            "piece": "change",
+            "must_not_contain": [
+              "sounds",
+              "hard"
+            ],
+            "must_match": "^What would"
+          }
         }
       ]
     }

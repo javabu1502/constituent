@@ -117,7 +117,7 @@ export interface Specifics {
 
 const REL_RE = /\b(father|mother|dad|mom|mum|son|daughter|husband|wife|brother|sister|grandson|granddaughter|grandmother|grandfather|grandma|grandpa|kids?|child|children|baby|partner|neighbor|neighbour|padre|madre|papá|mamá|hij[oa]s?|esposo|esposa|hermano|hermana|abuel[oa]|vecin[oa])\b/gi;
 const DUR_RE = /\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten|a|an|un|una|dos|tres|cinco|único)\s+(months?|years?|weeks?|days?|meses|años?|semanas?|días?)\b|\bfor (a|an) (while|month|year|week)\b|\b(since|desde) [a-záéíóú]*\s?\d{4}\b/gi;
-const MONEY_RE = /\$\s?\d[\d,]*(?:\.\d+)?k?|\b\d[\d,]*k\b|\b\d[\d,.]*\s?(dollars|bucks|dólares)\b/gi;
+const MONEY_RE = /\$\s?\d[\d,]*(?:\.\d+)?k?|\b\d[\d,]*k\b|\b\d[\d,.]*\s?(dollars|bucks|dólares)\b|\b(?:like|about|around|almost|roughly|nearly)\s+(?!(?:19|20)\d\d\b)\d{3,}\b|\b\d[\d,.]*\s*(?:a|per|each|every)\s+(?:month|year|week)\b|\b(?:all|most|half) of my (?:salary|pay|paycheck|income|wages)\b|\b(?:almost|nearly) all (?:of )?my (?:salary|pay|paycheck|income|wages)\b/gi;
 const COUNT_RE = /\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten|dos|tres|cuatro|cinco|seis)\s+(?!in\b|for\b|of\b|to\b|and\b|the\b|on\b|at\b|per\b|a\b|months?|years?|weeks?|days?|meses|años?|semanas?|días?)([a-záéíóú]+)/gi;
 const DATE_RE = new RegExp(`\\b(${MONTHS.join('|')})\\b|\\b(19|20)\\d{2}\\b|\\blast (spring|summer|fall|winter|year|month|week|${MONTHS.slice(0, 12).join('|')})\\b|\\bthis (year|month|week)\\b|\\beste año\\b`, 'gi');
 
@@ -150,9 +150,14 @@ export function checkOneQuestion(text: string, lang: Lang = 'en'): Violation[] {
   const out: Violation[] = [];
   const marks = (text.match(/\?/g) ?? []).length;
   if (marks !== 1) out.push(v('Q1', 'question_marks', `${marks} question marks`));
-  if (sentences(text).length > 1) out.push(v('Q1', 'sentences', `${sentences(text).length} sentences`));
-  if (wordCount(text) > MAX_QUESTION_WORDS[lang]) out.push(v('Q1', 'too_long', `${wordCount(text)} words`));
-  if (/,?\s+(and|y)\s+(what|how|which|who|when|where|qué|cómo|cuál|cuánto)\b/i.test(text)) out.push(v('Q1', 'joined', 'two questions joined with and'));
+  // One sentence, or an acknowledgement clause (8 words or fewer, no question mark) and then the question.
+  const parts = sentences(text);
+  const ack = parts.length === 2 && !/[?¿]/.test(parts[0]) && wordCount(parts[0]) <= 8;
+  if (parts.length > 1 && !ack) out.push(v('Q1', 'sentences', `${parts.length} sentences`));
+  const q = ack ? parts[1] : text;
+  if (wordCount(q) > MAX_QUESTION_WORDS[lang]) out.push(v('Q1', 'too_long', `${wordCount(q)} words`));
+  if (/,?\s+(and|y)\s+(what|how|which|who|when|where|qué|cómo|cuál|cuánto)\b/i.test(q)) out.push(v('Q1', 'joined', 'two questions joined with and'));
+  if (/^\W*(are|is|do|does|did|have|has|were|was|would|can|could|will|should)\b[^?]*\bor\b/i.test(q) || /,\s*or\s+(is|are|was|were|do|does|did|have|has|will|would|can|could|somewhere|something)\b/i.test(q)) out.push(v('Q1', 'either_or', 'offers a choice'));
   return out;
 }
 
@@ -218,7 +223,7 @@ export function checkNoRepeat(question: string, earlier: string[], topicPhrase =
 export function questionSlot(q: string): { slot: Slot; noun: string | null } | null {
   const t = q.toLowerCase();
   if (/\bhow long|for how long|how many (months|years|weeks|days)|cuánto tiempo|desde cuándo/.test(t)) return { slot: 'how_long', noun: null };
-  if (/\bhow much|cuánto (cuesta|paga|le cuesta|subió|aumentó)|\bhow expensive\b/.test(t)) return { slot: 'how_much', noun: null };
+  if (/\bhow much|cuánto (cuesta|paga|le cuesta|subió|aumentó)|\bhow expensive\b|\bwhat (has|have|does|did|do|would|will)\b[^?]{0,60}\bcost(s)?\b|\bto pay (for|each|every)\b/.test(t)) return { slot: 'how_much', noun: null };
   const many = t.match(/\bhow many\s+(?:of\s+(?:your\s+)?)?([a-z]+)|cuánt[oa]s\s+([a-záéíóú]+)/);
   if (many) return { slot: 'how_many', noun: many[1] ?? many[2] ?? null };
   if (/(^|\b(and|but)\s|[.?]\s*)\W*who (works?|is|are|did|do|does|in|else)\b|^\W*(¿)?(who|quién)\b|\bwho (do|does) you know\b/.test(t)) return { slot: 'who', noun: null };
@@ -264,6 +269,7 @@ const BANNED_SHAPES: { name: string; re: RegExp }[] = [
   { name: 'why_does_it_matter', re: /\bwhy does .{0,60} matter\b/i },
   { name: 'matters_personally', re: /\bmatters? to you personally\b/i },
   { name: 'how_do_you_feel', re: /\bhow (do|does|did) (you|that|it) (feel|make you feel)\b|\bcómo se (siente|sintió)\b/i },
+  { name: 'meant_for', re: /\b(meant|mean|means)\s+(for|to)\b|\bwhat (has|have|had|does|do|did|would|will|could)\b[^?]{0,70}\bmeant?\b|\bwhat would (it|that|this) mean\b|\bqu[eé] (ha |han )?(significa|significad\w+|significar[ií]a\w*|ha supuesto|supone)\b/i },
   { name: 'what_happened', re: /\bwhat happened\b|\bqué pasó\b/i },
 ];
 
@@ -353,6 +359,7 @@ export function checkLanguage(text: string, lang: Lang): Violation[] {
   const out: Violation[] = [];
   if (lang === 'es') {
     if (ES_INFORMAL.test(text)) out.push(v('Q12', 'informal', 'tu form in Spanish (usted required)'));
+    if (/\bmism[oa]\b/i.test(text)) out.push(v('Q12', 'gendered', 'a gendered Spanish form'));
     if ((text.match(EN_WORDS) ?? []).length && (text.match(/\b(the|and|what|how|your)\b/gi) ?? []).length >= 2) out.push(v('Q12', 'wrong_language', 'English reply to a Spanish speaker'));
   } else if (/[¿¡]/.test(text) || /\b(usted|qué|cómo|cuánto)\b/i.test(text)) {
     out.push(v('Q12', 'wrong_language', 'Spanish reply to an English speaker'));

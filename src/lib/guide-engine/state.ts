@@ -32,10 +32,21 @@ const looksSpanishWords = (t: string): boolean => {
   return es >= 2 && es > en;
 };
 
-/** The person's language: Spanish when they write it, else the guide's default (`fallback`) unless they are plainly writing English. */
-export function guideLanguage(ownWords: string, fallback: Lang): Lang {
-  if (looksSpanishWords(ownWords)) return 'es';
-  return fallback === 'es' && !/\b(the|and|is|my|it|this|that)\b/i.test(ownWords) ? 'es' : 'en';
+const ENGLISH_MARKERS = /\b(the|and|is|my|it|this|that|i|you|to|of|for|have|with|was|are|we|they|not)\b/i;
+
+/**
+ * The person's language, from their LATEST message that shows one: Spanish when
+ * it reads as Spanish, English when it carries English function words. A very
+ * short message ("yes", "8") shows neither, so the one before it decides; with
+ * none, the guide's default. The campaign's language is only that default.
+ */
+export function guideLanguage(userTurns: ReadonlyArray<string>, fallback: Lang): Lang {
+  for (let i = userTurns.length - 1; i >= 0; i--) {
+    const t = userTurns[i];
+    if (looksSpanishWords(t)) return 'es';
+    if (ENGLISH_MARKERS.test(t)) return 'en';
+  }
+  return fallback;
 }
 
 export function deriveState(def: GuideDef, ctx: GuideCtx, messages: ReadonlyArray<Msg>): State {
@@ -82,6 +93,8 @@ export function deriveState(def: GuideDef, ctx: GuideCtx, messages: ReadonlyArra
   const answers = answerInfos.map((u) => u.text);
   const ownText = answers.join(' ');
   const specifics = specificsIn(ownText);
+  // Roles are read per answer: a bare one-word answer ("teacher") is a role only on its own.
+  specifics.roles = [...new Set(answers.flatMap((a) => specificsIn(a).roles))];
   const hardship = answers.some(discloses);
   const counters = {
     userTurns: users.length,

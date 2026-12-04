@@ -14,7 +14,7 @@ import {
   campaignLeavesPositionOpen,
   type CampaignInterviewContext,
 } from './campaign-interview-prompt';
-import { guideLanguage, runTurn, type TurnResult } from './guide-engine';
+import { ackAllowed, guideLanguage, runTurn, type TurnResult } from './guide-engine';
 import { guideSubject, openingQuestion, titleGuards } from './opening-question';
 import type { SystemBlock } from './system-blocks';
 
@@ -40,7 +40,7 @@ export type CampaignComplete = (system: SystemBlock[], messages: Transcript[]) =
 
 /** The engine context for a campaign and a transcript: language, subject, and the two facts the plan depends on. */
 export function campaignGuideContext(campaign: CampaignGuideCampaign, stance: Stance, topic: string | null | undefined, messages: ReadonlyArray<Transcript>) {
-  const own = messages.filter((m) => m.role === 'user').map((m) => m.content).join(' ');
+  const own = messages.filter((m) => m.role === 'user').map((m) => m.content);
   return campaignGuideCtx({
     lang: guideLanguage(own, campaign.language === 'es' ? 'es' : 'en'),
     // The topic phrase, else the short bill reference, else "this". Never the long bill title.
@@ -78,7 +78,7 @@ The organization's own talking points: ${campaign.message_template?.trim() ? 'ye
     judge: judge ? (req) => judge(req.system, req.user) : undefined,
     complete: (req) =>
       complete(
-        buildCampaignInterviewBlocks(withOpening, stance, { plan: req.plan, state: req.state, correction: req.correction }),
+        buildCampaignInterviewBlocks(withOpening, stance, { plan: req.plan, state: req.state, correction: req.correction, ack: ackAllowed(campaignGuideDef, req.state, messages) }),
         [...messages],
       ),
   });

@@ -24,7 +24,7 @@ export interface Template {
   /** Only for this target; '@relation' means the target is the person's relation; omitted = any. */
   target?: string;
   /** Slots that must be known for the template to be used. */
-  needs?: ('relation' | 'noun')[];
+  needs?: ('relation' | 'noun' | 'role' | 'self')[];
   text: Record<Lang, string>;
 }
 
@@ -65,7 +65,7 @@ export interface GuideDef {
   /** Order in which pieces are tried when classifying a question. */
   classifyOrder: string[];
   /** Questions the guide may ask (not counting the greeting). */
-  ceiling: (ctx: GuideCtx) => number;
+  ceiling: (ctx: GuideCtx, state: State) => number;
   /** Hand-off needs one of these once the required pieces are closed (waived after a decline, write-it or a spent budget). */
   floors: { words: number; specifics: number };
   /** Under this, at the ceiling or with nothing left to ask, the fixed need-more line is sent once. */
@@ -82,7 +82,9 @@ export interface GuideDef {
   /** Recognises a redirect line in a transcript. */
   redirectPattern: RegExp;
   /** The sufficiency judge's rubric and worked examples (text). Omit it and the code rule decides alone. */
-  judge?: { rubric: string; examples: string };
+  judge?: { rubric: string; examples: string; /** A first message of at least this many words may be judged before any question was asked. */ minOpeningWords: number };
+  /** The guide may begin a reply with one validated acknowledgement clause (ack.ts). */
+  ack?: boolean;
   /** Content words a question may use without the person having said them (stems are applied). */
   lexicon: string;
 }

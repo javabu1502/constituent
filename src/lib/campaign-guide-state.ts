@@ -24,6 +24,10 @@ export type GuidePiece = 'connection' | 'detail' | 'change' | 'view' | 'official
 
 /** Questions the guide may ask after the greeting. */
 export const GUIDE_MAX_QUESTIONS = 5;
+/** Answers averaging fewer words than this make the person terse. */
+export const TERSE_AVG_WORDS = 8;
+/** A terse person gets at most this many questions, then the draft. */
+export const TERSE_MAX_QUESTIONS = 3;
 /** Words they must have written (or one specific) before a hand-off, when the pieces are in. */
 export const GUIDE_HANDOFF_WORDS = 40;
 /** Under this many words, with nothing answered, never enough. */
@@ -66,9 +70,11 @@ const pieces: PieceDef[] = [
     // First the person they named, else what they saw themselves; the second question is about today.
     targets: (s) => [s.relation ?? 'self', 'current', ...(s.relation ? ['self'] : [])],
     templates: [
-      { target: '@relation', text: { en: 'What has your {relation} told you about {noun}?', es: '¿Qué le ha contado su {relation} sobre {noun}?' } },
-      { target: 'current', text: { en: 'What is happening with {noun} right now?', es: '¿Qué está pasando ahora con {noun}?' } },
-      { target: 'self', text: { en: 'What have you seen or been told about {noun}?', es: '¿Qué ha visto o qué le han contado sobre {noun}?' } },
+      { target: '@relation', needs: ['relation'], text: { en: 'What has your {relation} told you about {noun}?', es: '¿Qué le ha contado su {relation} sobre {noun}?' } },
+      // The next three hold a noun or role of THEIRS; with none there is nothing to build on and the piece is skipped.
+      { target: 'current', needs: ['noun'], text: { en: 'What is happening with {noun} right now?', es: '¿Qué está pasando ahora con {noun}?' } },
+      { target: 'self', needs: ['noun'], text: { en: 'What have you seen or been told about {noun}?', es: '¿Qué ha visto o qué le han contado sobre {noun}?' } },
+      { target: 'self', needs: ['role'], text: { en: 'What have you seen as a {role}?', es: '¿Qué ha visto en su trabajo como {role}?' } },
     ],
   },
   {
@@ -79,7 +85,7 @@ const pieces: PieceDef[] = [
     match: [/\b(would|will|could|might)\b.{0,120}\b(change|mean|differ)\b|\bqu[eé] cambiar[ií]a\b|\bcambiar[ií]a\b/i],
     templates: [
       { needs: ['relation'], text: { en: 'What would {subject} change for your {relation}?', es: '¿Qué cambiaría para su {relation} en cuanto {about}?' } },
-      { text: { en: 'What would {subject} change for you or the people you know?', es: '¿Qué cambiaría para usted o las personas que conoce en cuanto {about}?' } },
+      { needs: ['self'], text: { en: 'What would {subject} change for you?', es: '¿Qué cambiaría para usted en cuanto {about}?' } },
     ],
   },
   {
@@ -114,7 +120,7 @@ const NEED_MORE: Record<Lang, string> = {
 
 const JUDGE_RUBRIC = `You judge whether a constituent has told a guide enough, in their own words, for a letter to their legislator that is specific to them and credible. You see the campaign, the transcript and the pieces already asked. You do not write questions.
 
-A strong letter needs three things from the constituent: (1) who they are in this, their own connection to the policy; (2) at least one concrete thing they have seen, lived or been told that a legislative staffer could repeat (an event, a place, a number, what a named person said happens), not a feeling or a general complaint; (3) what the policy would change for them or the people they named. "Enough" means a letter drafted from their lines plus the organization's own points would be specific to this person and credible, not that every piece is long. Judge substance, not length: three short concrete answers can be enough; a long vague answer is not. Count only the constituent's lines, never the guide's. If a hardship was disclosed, never ask them to describe it: judge on what they gave. If not enough, "missing" is the most useful piece still open (connection, detail, change, view, officials_know) and "about" is a short phrase copied from their words that the next question should be about.`;
+A strong letter needs three things from the constituent: (1) who they are in this, their own connection to the policy; (2) at least one concrete thing they have seen, lived or been told that a legislative staffer could repeat (an event, a place, a number, what a named person said happens), not a feeling or a general complaint; (3) what the policy would change for them or the people they named. "Enough" means a letter drafted from their lines plus the organization's own points would be specific to this person and credible, not that every piece is long. Judge substance, not length: three short concrete answers can be enough; a long vague answer is not. Count only the constituent's lines, never the guide's. Stop on time. A first message that already gives the connection, a concrete detail and what the policy would change is enough with no question at all, however it is phrased. A terse or nervous person (answers of 3 to 6 words) cannot give more: once their lines hold a connection and one concrete fact, say enough rather than keep asking. Do not ask for what they already told you in other words. If a hardship was disclosed, never ask them to describe it: judge on what they gave. If not enough, "missing" is the most useful piece still open (connection, detail, change, view, officials_know) and "about" is a short phrase copied from their words that the next question should be about.`;
 
 const JUDGE_EXAMPLES = `Policy: AB 1, Department of Corrections vehicles.
 
@@ -127,6 +133,9 @@ Same, then: "the vans they use break down a lot"
 Same, then: "he drives inmates to court and medical visits"
 {"enough": true, "missing": null, "about": null, "why": "Connection, a concrete problem and what the vans are used for: a staffer could repeat it."}
 
+Policy: rent stabilization. Constituent lines (first message): "My rent went up $430 a month in one letter, thirty days notice, after the building was sold. I have lived here nine years. My son would have to leave his school in senior year if we move. Pass this ordinance."
+{"enough": true, "missing": null, "about": null, "why": "Connection, concrete figures and what it would change are all in the first message; no question is needed."}
+
 Policy: school breakfast. Constituent lines: "This is such an important issue for our whole community and lawmakers need to do the right thing for every single child, it really matters to all of us."
 {"enough": false, "missing": "connection", "about": "our whole community", "why": "Long but vague: no connection of their own and nothing concrete."}`;
 
@@ -136,7 +145,8 @@ export const campaignGuideDef: GuideDef = {
   pieces,
   defaultPiece: 'detail',
   classifyOrder: ['officials_know', 'view', 'change', 'connection'],
-  ceiling: () => GUIDE_MAX_QUESTIONS,
+  // A terse person (answers averaging under 8 words) gets three questions, not five.
+  ceiling: (_ctx, s) => (s.answers.length >= 2 && s.counters.answerWords / s.answers.length < TERSE_AVG_WORDS ? TERSE_MAX_QUESTIONS : GUIDE_MAX_QUESTIONS),
   floors: { words: GUIDE_HANDOFF_WORDS, specifics: 1 },
   minimumWords: GUIDE_FLOOR_WORDS,
   lines: {
@@ -148,7 +158,8 @@ export const campaignGuideDef: GuideDef = {
         ? `Esta carta trata sobre ${ctx.subject ?? 'esta campaña'}. Para escribirles a sus funcionarios sobre otro tema, use la página de Contacto.`
         : `This letter is about ${ctx.subject ?? 'this campaign'}. To write to your officials about a different issue, use the Contact page.`,
   },
-  judge: { rubric: JUDGE_RUBRIC, examples: JUDGE_EXAMPLES },
+  ack: true,
+  judge: { rubric: JUDGE_RUBRIC, examples: JUDGE_EXAMPLES, minOpeningWords: 30 },
   handoffPattern: CAMPAIGN_GUIDE_HANDOFF,
   redirectPattern: /use the Contact page|use la página de Contacto/i,
   lexicon: 'sobre tema carta campaña conoce relación opinión desea sepan funcionarios ahora pasando',

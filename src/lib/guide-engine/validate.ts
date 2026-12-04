@@ -25,7 +25,7 @@ export function stripFiller(text: string): string | null {
  * and cuts a reply to its first question. Returns null when a filler opener
  * cannot be stripped (the reply is retried).
  */
-export function cleanQuestion(raw: string): string | null {
+export function cleanQuestion(raw: string, keepClause = false): string | null {
   let t = raw.trim().replace(/^["“]|["”]$/g, '');
   const stripped = stripFiller(t);
   if (stripped === null) return null;
@@ -40,7 +40,7 @@ export function cleanQuestion(raw: string): string | null {
   // Cut to the first sentence that asks.
   const parts = sentences(t);
   const firstAsk = parts.find((s) => /[?¿]/.test(s));
-  if (firstAsk && (parts.length > 1 || (t.match(/\?/g) ?? []).length > 1)) t = firstAsk;
+  if (!keepClause && firstAsk && (parts.length > 1 || (t.match(/\?/g) ?? []).length > 1)) t = firstAsk;
   return t;
 }
 
@@ -82,7 +82,7 @@ type QSlot = 'how_long' | 'how_much' | 'how_many' | 'who' | 'when' | 'where';
 export function questionSlot(q: string): { slot: QSlot; noun: string | null } | null {
   const t = q.toLowerCase();
   if (/\bhow long|for how long|how many (months|years|weeks|days)|cu[aá]nto tiempo|desde cu[aá]ndo/.test(t)) return { slot: 'how_long', noun: null };
-  if (/\bhow much|cu[aá]nto (cuesta|paga|le cuesta|subi[oó]|aument[oó])|\bhow expensive\b/.test(t)) return { slot: 'how_much', noun: null };
+  if (/\bhow much|cu[aá]nto (cuesta|paga|le cuesta|subi[oó]|aument[oó])|\bhow expensive\b|\bwhat (has|have|does|did|do|would|will)\b[^?]{0,60}\bcost(s)?\b|\bcost(s)? you\b|\bto pay (for|each|every)\b|\bpay (each|every|per) (month|week|year)\b|\bqu[eé] (le )?cuesta\b/.test(t)) return { slot: 'how_much', noun: null };
   const many = t.match(/\bhow many\s+(?:of\s+(?:your\s+)?)?([a-z]+)|cu[aá]nt[oa]s\s+([a-záéíóú]+)/);
   if (many) return { slot: 'how_many', noun: many[1] ?? many[2] ?? null };
   if (/(^|\b(and|but)\s|[.?]\s*)\W*who (works?|is|are|did|do|does|in|else)\b|^\W*(¿)?(who|qui[eé]n)\b|\bwho (do|does) you know\b/.test(t)) return { slot: 'who', noun: null };
@@ -126,6 +126,7 @@ const BANNED_SHAPES: { name: string; re: RegExp }[] = [
   { name: 'why_does_it_matter', re: /\bwhy does .{0,60} matter\b/i },
   { name: 'matters_personally', re: /\bmatters? to you personally\b/i },
   { name: 'how_do_you_feel', re: /\bhow (do|does|did) (you|that|it) (feel|make you feel)\b|\bc[oó]mo se (siente|sinti[oó])\b/i },
+  { name: 'meant_for', re: /\b(meant|mean|means)\s+(for|to)\b|\bwhat (has|have|had|does|do|did|would|will|could)\b[^?]{0,70}\bmeant?\b|\bwhat would (it|that|this) mean\b|\bqu[eé] (ha |han )?(significa|significad\w+|significar[ií]a\w*|ha supuesto|supone|supondr[ií]a\w*)\b|\blo que (significa|ha significado)\b/i },
   { name: 'what_happened', re: /\bwhat happened\b|\bqu[eé] pas[oó]\b/i },
 ];
 
@@ -146,17 +147,23 @@ const LOADED = /\b(help(s|ed|ing)?|benefit\w*|protect\w*|improv\w*|safer|better|
 // ------------------------------------------------------------------ Q7 lexicon
 
 const GENERIC_LEXICON =
-  'what has have had would could does did how many much long often who whom which where when tell told say said see seen saw change changed work works worked working mean meant affect affected happen happening happened go goes going come comes came know knew think thought want wanted need needed use used uses today now right since still people someone anyone else other another different more less first last next every each day week month year time times home household family number amount cost costs price kind sort part way thing things like connection connected view opinion stand lean officials understand ' +
-  'qué cómo cuánto cuántos cuántas quién cuándo dónde tiene tienen dicho visto cambiar cambiaría contado conoce relación opinión funcionarios sepan desea pasando ahora hoy persona personas alguien familia hogar tiempo veces día semana mes año';
+  'what has have had would could does did how many much long often who whom which where when tell told say said see seen saw change changed work works worked working mean meant affect affected happen happening happened go goes going come comes came know knew think thought want wanted need needed use used uses today now right since still people someone anyone else other another different more less first last next every each day week month year time times home household family number amount cost costs price kind sort part way thing things like connection connected view opinion stand lean officials understand employ employs stay stays end ends use uses take takes wait waits get gets drop drops fail fails run runs afford manage decide live lives make makes keep keeps give gives start stops ' +
+  'qué cómo cuánto cuántos cuántas quién cuándo dónde tiene tienen dicho visto cambiar cambiaría contado conoce relación opinión funcionarios sepan desea pasando ahora hoy persona personas alguien familia hogar tiempo veces día semana mes año cada misma mismo llegar ir usar tomar tiene hace ver dice usa toma vive trabaja pasa pasar';
 
 const lexiconStems = (extra: string): Set<string> =>
   new Set(contentStems(`${GENERIC_LEXICON} ${extra}`));
 
 /** Q7: content words nobody said (not in their words, the subject, or the lexicon). */
-export function presupposedWords(question: string, their: string, subject: string, extraLexicon = ''): string[] {
+export function presupposedWords(question: string, their: string, subject: string, extraLexicon = '', lang: Lang = 'en'): string[] {
   const ok = new Set([...contentStems(their), ...contentStems(subject), ...lexiconStems(extraLexicon)]);
-  return [...new Set(contentStems(question))].filter((w) => !ok.has(w));
+  const okList = [...ok];
+  // A form of a word they used (toma/tomo, employ/employees) is theirs: it shares all but its last letters.
+  const floor = lang === 'es' ? 4 : 6;
+  const near = (w: string) => okList.some((o) => Math.min(o.length, w.length) >= floor && commonPrefix(o, w) >= Math.min(o.length, w.length) - 1);
+  return [...new Set(contentStems(question))].filter((w) => !ok.has(w) && !near(w));
 }
+
+const commonPrefix = (a: string, b: string): number => { let i = 0; while (i < a.length && i < b.length && a[i] === b[i]) i++; return i; };
 
 // ------------------------------------------------------------------ language (Q12)
 
@@ -193,8 +200,11 @@ export const CORRECTIONS: Record<string, string> = {
   wrong_piece: 'Your last reply asked for the wrong thing. Ask only the piece named below.',
   builds_on: 'Your last reply did not build on what they just said. Use a noun or relation from their last answer.',
   neutral: 'Your last reply was not neutral: no examples, no options, no named benefit or stance.',
+  meant_for: 'Do not ask what something means or has meant for them. Ask for a concrete fact.',
   few_words: 'After a short answer, open with how many, how much, how long, how often, who or what.',
   hardship_cost: 'They described a hardship. Do not ask about cost or how often.',
+  either_or: 'Your last reply offered a choice or asked two things. Ask one plain question with no "or".',
+  gendered: 'Your last reply used a gendered Spanish form. Use a neutral wording.',
   voice: 'Your last reply had a dash, an exclamation mark or markdown. Plain words only.',
 };
 
@@ -202,7 +212,7 @@ export function validateQuestion(text: string, v: ValidateInput): Failure | null
   const { def, ctx, plan, state } = v;
   const fail = (code: string, detail: string): Failure => ({ code, detail });
   const lang = ctx.lang;
-  const their = state.answers.join(' ');
+  const their = [...state.answers, ...state.specifics.roles].join(' ');
   const subject = ctx.subject ?? '';
 
   // Q12
@@ -225,6 +235,11 @@ export function validateQuestion(text: string, v: ValidateInput): Failure | null
   if (wordCount(text) > MAX_QUESTION_WORDS[lang]) return fail('too_long', `${wordCount(text)} words`);
   if (/,?\s+(and|y)\s+(what|how|which|who|when|where|qué|cómo|cuál|cuánto)\b/i.test(text)) return fail('joined', 'two questions joined');
 
+  // Q1/Q14: one question, not an either-or ("Are you X, or is it Y?") and not two in one.
+  if (/^\W*(are|is|do|does|did|have|has|were|was|would|can|could|will|should|es|son|tiene|hay|ha)\b[^?]*\b(or|o)\b/i.test(text) || /\b(or|o)\s+(is|are|was|were|do|does|did|have|has|had|will|would|can|could|should|something|somewhere|somebody|someone else|how|what|who|when|where|es|son|hay|tiene|qu[eé]|c[oó]mo)\b/i.test(text.replace(/\byou or someone\b/i, ''))) return fail('either_or', 'offers a choice or asks two things');
+  // Q12: Spanish that assumes a gender ("usted mismo" to a mother).
+  if (lang === 'es' && /\bmism[oa]\b/i.test(text)) return fail('gendered', 'a gendered form');
+
   // Q8
   if (/\bBDR\b/i.test(text) || /\bthis issue\b/i.test(text) || ctx.forbidden.some((r) => r.test(text))) return fail('title', 'official title, BDR or "this issue"');
   // Q11
@@ -233,7 +248,7 @@ export function validateQuestion(text: string, v: ValidateInput): Failure | null
   const shape = BANNED_SHAPES.find((b) => b.re.test(text) && !(b.name === 'what_happened' && state.counters.questions > 0));
   if (shape) return fail('banned_shape', shape.name);
   // Q7
-  const extra = presupposedWords(text, their, subject, def.lexicon);
+  const extra = presupposedWords(text, their, subject, def.lexicon, lang);
   if (extra.length) return fail('presupposes', `words nobody said: ${extra.slice(0, 5).join(', ')}`);
   // Q3
   if (statedFact(text, their)) return fail('stated_fact', 'asks for a fact they stated');
@@ -248,7 +263,7 @@ export function validateQuestion(text: string, v: ValidateInput): Failure | null
   // Q5
   const pieceDef = def.pieces.find((p) => p.id === plan.piece);
   if (!pieceDef?.exemptFromBuildsOn && state.lastAnswer) {
-    const theirs = new Set(contentStems(state.answers.slice(-1).join(' ')));
+    const theirs = new Set(contentStems([...state.answers.slice(-1), ...state.specifics.roles].join(' ')));
     const mine = contentStems(text);
     const subj = new Set(contentStems(subject));
     const rel = state.relation ? stem(state.relation) : null;

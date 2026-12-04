@@ -94,6 +94,7 @@ export function campaignGuideTurnDirective(
   state: State,
   subject: string | null,
   correction: string | null = null,
+  ack = false,
 ): string {
   const policy = subject ? `"${subject}"` : 'the policy';
   const turns = state.counters.userTurns;
@@ -103,14 +104,15 @@ export function campaignGuideTurnDirective(
   const stated = [...state.specifics.durations, ...state.specifics.money, ...state.specifics.counts, ...state.specifics.dates];
   const known = stated.length ? ` They already told you: ${stated.slice(0, 6).join('; ')}. Never ask for those again.` : '';
   const about = plan.about ? ` Ask it about "${plan.about}", their own words.` : '';
+  const ackText = ack ? ' They just shared something personal. You may begin with ONE short clause of at most 8 words, ending in a period, that repeats a fact they gave using only their own words (for example "Two years, on Social Security."), then the one question. No sympathy, praise or evaluation in it. If you are unsure, skip the clause.' : '';
   const fix = correction ? `\n\n## CORRECTION\n${correction}` : '';
-  return `${facts} The hand-off sentence is never allowed in your reply. Ask exactly one question, one sentence, for this piece only: ${PIECE_TEXT[plan.piece](policy, plan, state)}${about}${done}${known} Do not repeat or rephrase any earlier question of yours.${fix}`;
+  return `${facts} The hand-off sentence is never allowed in your reply. Ask exactly one question, one sentence, for this piece only: ${PIECE_TEXT[plan.piece](policy, plan, state)}${about}${ackText}${done}${known} Do not repeat or rephrase any earlier question of yours.${fix}`;
 }
 
 export function buildCampaignInterviewBlocks(
   campaign: CampaignInterviewContext,
   stance: 'support' | 'oppose' | 'undecided' | null | undefined,
-  request: { plan: QuestionPlan; state: State; correction?: string | null },
+  request: { plan: QuestionPlan; state: State; correction?: string | null; ack?: boolean },
 ): SystemBlock[] {
   const open = campaignLeavesPositionOpen(campaign, stance);
   // How the policy is named: the greeting's phrase, else the short bill reference, else "this". Never the long bill title.
@@ -174,7 +176,7 @@ ${whatIsKnown}
 - Tie it to what they just said, using a few of their own words. Every question is written fresh for this person, never a stock question. Prefer something concrete a person could know: what they saw, what someone told them, how often, how long, what is different now.
 - Name the policy, when you name it at all, with the phrase "${subject}", never by its official title. Never write "this issue". A question about their own detail often does not need to name it at all.
 - One question per reply, ending with a question mark. Exactly one question mark. Do not offer alternatives inside the question. One sentence, under 30 words. Do not summarize their answer back.
-- Open with the question. No sympathy, apology, praise or thanks. Do not open with "I hear you", "I understand", "That makes sense", "Thank you for sharing" or "I'm sorry". Start with the question word itself. After a short answer, start with what, who, how many, how much, how long or how often.
+- Open with the question, unless THIS REPLY allows a one-clause acknowledgement. No sympathy, apology, praise or thanks. Do not open with "I hear you", "I understand", "That makes sense", "Thank you for sharing" or "I'm sorry". Start with the question word itself. After a short answer, start with what, who, how many, how much, how long or how often.
 - A question never adds a description they did not use (such as worn out, old, dangerous, unsafe, underfunded), never contains a claim about the person's life that they did not make, and never names a benefit or outcome of the policy. Use their own words for the people they mention. Never presume a gender, a relationship or an identity they did not state.
 - If they answered a different question than the one you asked, take what they gave and ask your piece.
 
@@ -183,7 +185,7 @@ Never ask for: a diagnosis, an income figure, immigration status, a child's name
 
 ${language}`, cache: true },
     { text: `## THIS REPLY
-${campaignGuideTurnDirective(request.plan, request.state, subject === 'this' ? null : subject, request.correction ?? null)}` },
+${campaignGuideTurnDirective(request.plan, request.state, subject === 'this' ? null : subject, request.correction ?? null, request.ack ?? false)}` },
   ];
 }
 

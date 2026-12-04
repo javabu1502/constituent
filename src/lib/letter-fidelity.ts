@@ -171,3 +171,39 @@ export function restoreSupporterFigures(body: string, supporterTurns: string[]):
   }
   return out;
 }
+
+// ---- who the writer is (L3): a stated role, job or tenure is a specific that must appear
+
+const NUM_WORDS = 'one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety';
+const DURATION = `(?:\\d+|(?:${NUM_WORDS})(?:[- ](?:one|two|three|four|five|six|seven|eight|nine))?)\\s+(?:years?|decades?)`;
+const ROLE_WORDS = 'teacher|nurse|veteran|owner|driver|caregiver|farmer|mechanic|retired|student|parent|cook|clerk|officer|firefighter|nurse|janitor|cashier|manager|small business';
+const STANDING = new RegExp(`\\b(?:i|we)\\s+(?:was|am|have been|worked|taught|served|teach|work|ran|run|own|owned|retired|spent|raised)\\b[^.!?]*?(${DURATION}|\\b(?:${ROLE_WORDS})\\b)`, 'i');
+
+/** Sentences in which the supporter says who they are: a job, a role, how long they did it. */
+export function supporterStanding(turns: string[]): { sentence: string; anchor: string }[] {
+  const out: { sentence: string; anchor: string }[] = [];
+  for (const turn of turns) {
+    for (const sentence of turn.split(/(?<=[.!?])\s+|\n+/).map((x) => x.trim()).filter(Boolean)) {
+      const m = sentence.match(STANDING);
+      if (m) out.push({ sentence: /[.!?]$/.test(sentence) ? sentence : `${sentence}.`, anchor: m[1].toLowerCase() });
+    }
+  }
+  return out;
+}
+
+/**
+ * Their standing is in the letter, in the opening or the body. When the model
+ * dropped it, their sentence goes back in after the body's first sentence (the
+ * position stays first).
+ */
+export function restoreSupporterStanding(body: string, opening: string, turns: string[]): string {
+  let out = body;
+  for (const { sentence, anchor } of supporterStanding(turns)) {
+    const hay = `${opening} ${out}`.toLowerCase();
+    if (hay.includes(anchor)) continue;
+    const cap = `${sentence.charAt(0).toUpperCase()}${sentence.slice(1)}`;
+    const m = out.match(/^[^.!?]*[.!?]\s+/);
+    out = m ? `${out.slice(0, m[0].length)}${cap} ${out.slice(m[0].length)}` : `${out} ${cap}`;
+  }
+  return out;
+}

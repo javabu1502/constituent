@@ -10,3 +10,4 @@ export { validateQuestion, cleanQuestion, stripFiller, isNearRepeat, presupposed
 export { generateQuestion, nounIn } from './generate';
 export { runTurn, fixedText, correctionFor, MAX_MODEL_CALLS, type Complete, type JudgeCall } from './run';
 export { buildJudgeSystem, buildJudgeInput, parseVerdict, JUDGE_MAX_TOKENS } from './judge';
+export { ackAllowed, splitClause, validAck, ACK_MAX_WORDS } from './ack';

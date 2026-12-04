@@ -9,6 +9,8 @@
 import { deriveState } from './state';
 import type { GuideCtx, GuideDef, JudgeVerdict, Msg, PieceDef, Plan, State } from './types';
 
+const FIRST_PERSON_WORDS = /\b(i|me|my|mine|myself|i'm|i've|we|our|ours|ourselves|yo|mi|mis|m[ií]o|nosotros|nuestr\w+)\b/i;
+
 const isRequired = (p: PieceDef, ctx: GuideCtx): boolean => (typeof p.required === 'function' ? p.required(ctx) : p.required);
 
 /** The targets a piece can still be asked about, in the guide's order. */
@@ -47,7 +49,17 @@ const underMinimum = (def: GuideDef, s: State): boolean =>
 function isOpen(p: PieceDef, ctx: GuideCtx, s: State, skip: ReadonlyArray<string>): boolean {
   if ((p.enabled && !p.enabled(ctx)) || skip.includes(p.id) || s.blocked[p.id]) return false;
   if (!openTargets(p, s).length) return false;
-  return s.pieces[p.id] === 'not_asked' || (!!p.extraAsks && s.counts[p.id] < 1 + p.extraAsks);
+  return s.pieces[p.id] === 'not_asked' || !!p.extraAsks;
+}
+
+/** The first enabled piece with a target nobody has asked about: the judge may take a piece past its usual extra asks, never a repeat. */
+function anyOpen(def: GuideDef, ctx: GuideCtx, s: State, skip: ReadonlyArray<string>): { piece: string; target: string } | null {
+  for (const p of def.pieces) {
+    if ((p.enabled && !p.enabled(ctx)) || skip.includes(p.id) || s.blocked[p.id] || s.pieces[p.id] === 'declined' || s.pieces[p.id] === 'no_probe') continue;
+    const t = openTargets(p, s);
+    if (t.length && p.extraAsks) return { piece: p.id, target: t[0] };
+  }
+  return null;
 }
 
 const answeredQuestion = (s: State): boolean => s.asked.some((a) => a.reply?.kind === 'answer');
@@ -63,7 +75,7 @@ function guardPlan(def: GuideDef, ctx: GuideCtx, s: State, skip: ReadonlyArray<s
     return { kind: 'handoff', reason: 'write_it' };
   }
   if (s.counters.declines >= 2) return { kind: 'handoff', reason: 'declines' };
-  if (s.counters.questions >= def.ceiling(ctx)) {
+  if (s.counters.questions >= def.ceiling(ctx, s)) {
     const thin = underMinimum(def, s);
     return thin && s.counters.needMore === 0 ? { kind: 'say', line: 'need_more' } : { kind: 'handoff', reason: 'ceiling' };
   }
@@ -72,7 +84,7 @@ function guardPlan(def: GuideDef, ctx: GuideCtx, s: State, skip: ReadonlyArray<s
 
 /** Whether the sufficiency judge should be asked this turn: the guide has a judge, no guard decides the turn, and they answered at least one question. */
 export function needsJudge(def: GuideDef, ctx: GuideCtx, s: State): boolean {
-  return !!def.judge && guardPlan(def, ctx, s, []) === null && answeredQuestion(s);
+  return !!def.judge && guardPlan(def, ctx, s, []) === null && (answeredQuestion(s) || s.counters.answerWords >= def.judge.minOpeningWords);
 }
 
 export function planFromState(def: GuideDef, ctx: GuideCtx, s: State, skip: ReadonlyArray<string> = [], verdict: JudgeVerdict | null = null): Plan {
@@ -82,9 +94,10 @@ export function planFromState(def: GuideDef, ctx: GuideCtx, s: State, skip: Read
   if (verdict) {
     if (verdict.enough) return { kind: 'handoff', reason: 'judge' };
     const named = verdict.missing ? def.pieces.find((p) => p.id === verdict.missing) : undefined;
-    const pick = named && isOpen(named, ctx, s, skip) ? { piece: named.id, target: openTargets(named, s)[0] } : nextPiece(def, ctx, s, skip, true);
+    const pick = named && isOpen(named, ctx, s, skip) ? { piece: named.id, target: openTargets(named, s)[0] } : nextPiece(def, ctx, s, skip, true) ?? anyOpen(def, ctx, s, skip);
     if (!pick) return { kind: 'handoff', reason: 'judge_exhausted' };
-    const about = verdict.about && s.answers.join(' ').toLowerCase().includes(verdict.about.toLowerCase()) ? verdict.about : null;
+    // The phrase must be in their words and must not be first person ("doing everything myself" cannot be put back to them).
+    const about = verdict.about && !FIRST_PERSON_WORDS.test(verdict.about) && s.answers.join(' ').toLowerCase().includes(verdict.about.toLowerCase()) ? verdict.about : null;
     return { kind: 'question', piece: pick.piece, target: pick.target, fixed: false, about };
   }
   return planByCode(def, ctx, s, skip);
@@ -113,5 +126,5 @@ export function canDraft(def: GuideDef, ctx: GuideCtx, messages: ReadonlyArray<M
   messages.forEach((m, i) => { if (m.role === 'user') lastUser = i; });
   if (lastUser < 0) return false;
   const s = deriveState(def, ctx, messages.slice(0, lastUser + 1));
-  return s.counters.wroteIt || s.counters.declines >= 1 || s.counters.questions >= def.ceiling(ctx);
+  return s.counters.wroteIt || s.counters.declines >= 1 || s.counters.questions >= def.ceiling(ctx, s);
 }

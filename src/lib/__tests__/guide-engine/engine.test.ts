@@ -63,9 +63,9 @@ describe('planTurn', () => {
     expect(q(plan([G, u('I think we should pass this bill'), a(Q.connection), u('my father works there')]))).toBe('detail/father');
   });
   it('asks a second detail about today while the letter is thin, before the change', () => {
-    const m = [G, u('x'), a(Q.connection), u('my father works there'), a(Q.detail), u('he drives all day')];
+    const m = [G, u('x'), a(Q.connection), u('my father works there at the prison in the north of the state'), a(Q.detail), u('he drives all day on the highways between the prisons')];
     expect(q(plan(m))).toBe('detail/current');
-    expect(q(plan([...m, a(Q.detail2), u('they break down')]))).toBe('change/');
+    expect(q(plan([...m, a(Q.detail2), u('they break down on the highway every week and it is dangerous')]))).toBe('change/');
     // when they already said what is needed, the change is closed and the second detail is still about today
     const said = [G, u('x'), a(Q.connection), u('my father works there'), a(Q.detail), u('they need new vehicles to be safe')];
     expect(q(plan(said))).toBe('detail/current');
@@ -77,10 +77,11 @@ describe('planTurn', () => {
     expect(canDraft(campaignGuideDef, ctx(), m)).toBe(false);
     expect(canDraft(campaignGuideDef, ctx(), [...m, a(HANDOFF_EN)])).toBe(true);
   });
-  it('asks what officials should know last, while thin, then hands off', () => {
-    const base = [G, u('x'), a(Q.connection), u('my father works there'), a(Q.detail), u('he drives'), a(Q.detail2), u('tiring'), a(Q.change), u('safer')];
-    expect(q(plan(base))).toBe('officials_know/');
-    expect(plan([...base, a(Q.know), u('that it matters')]).kind).toBe('handoff');
+  it('asks what officials should know last, only while thin; with the floors met it hands off', () => {
+    const base = [G, u('x'), a(Q.connection), u('my father works there at the prison in the north of the state'), a(Q.detail), u('he drives all day on the highways between the prisons'), a(Q.detail2), u('it is tiring work and the days are long for everyone'), a(Q.change), u('it would be safer for him and for the people he carries')];
+    expect(plan(base).kind).toBe('handoff');
+    const s = deriveState(campaignGuideDef, ctx(), base);
+    expect(planFromState(campaignGuideDef, ctx(), s, [], { enough: false, missing: 'officials_know', about: null, why: 'x' })).toMatchObject({ kind: 'question', piece: 'officials_know' });
   });
   it('is never done before the ceiling of five questions', () => {
     const five = [G, u('a b'), a(Q.connection), u('c d'), a(Q.detail), u('e f'), a(Q.detail2), u('g h'), a(Q.change), u('i j'), a(Q.know), u('k l')];
@@ -237,7 +238,10 @@ describe('generateQuestion', () => {
   it('has a question for every piece when they gave no relation, from the policy phrase', () => {
     const m = [G, u('I support it')];
     expect(gen('connection', '', m)).toBe('What connection do you or someone you know have to Department of Corrections vehicles?');
-    expect(gen('detail', 'self', m)).toBe('What have you seen or been told about Department of Corrections vehicles?');
+    // nothing of theirs to build on: no stock line, the piece is skipped
+    expect(gen('detail', 'self', m)).toBeNull();
+    expect(gen('detail', 'self', [G, u('the vans break down a lot')])).toBe('What have you seen or been told about the vans?');
+    expect(gen('detail', 'self', [G, u('teacher')])).toBe('What have you seen as a teacher?');
     expect(gen('officials_know', '', m)).toMatch(/^What do you want your officials to know/);
     expect(gen('view', '', m)).toBe('What is your view on Department of Corrections vehicles?');
   });
@@ -374,6 +378,11 @@ describe('the sufficiency judge inside the code guards', () => {
     expect(plan(declined, V({ missing: 'detail' }))).toMatchObject({ kind: 'question', piece: 'change' });
     const spent = [G, u('x'), a(Q.connection), u('my father drives'), a(Q.detail), u('vans'), a(Q.detail2), u('old'), a(Q.change), u('safer'), a(Q.know), u('yes')];
     expect(plan(spent, V({ missing: 'change' })).kind).toBe('handoff');
+  });
+  it('the judge about-phrase must be in their words and never first person', () => {
+    const m = [G, u('I support it'), a(Q.connection), u('my father works at the department of corrections. I am doing everything myself')];
+    expect(plan(m, V({ missing: 'detail', about: 'doing everything myself' }))).toMatchObject({ piece: 'detail', about: null });
+    expect(plan(m, V({ missing: 'detail', about: 'the department of corrections' }))).toMatchObject({ piece: 'detail', about: 'the department of corrections' });
   });
   it('the guards win over the judge: ceiling, two declines, write-it, crisis', () => {
     const five = [G, u('a b'), a(Q.connection), u('c d'), a(Q.detail), u('e f'), a(Q.detail2), u('g h'), a(Q.change), u('i j'), a(Q.know), u('k l')];

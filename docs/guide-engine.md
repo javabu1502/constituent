@@ -13,6 +13,12 @@
 
 `canDraft(def, ctx, messages)` is the Draft button rule: true once a hand-off line was sent, else exactly when `planTurn` for their last message is the hand-off. Server and client call the same function (H7).
 
+## Other code-validated pieces
+
+- `ack.ts`: the optional acknowledgement clause (once, after a personal disclosure, only their own words, 8 words at most, no evaluation); a failing clause is dropped.
+- A generated question must hold a noun, relation or role of THEIRS; with none, the piece is skipped (never a topic-only stock line).
+- `guideLanguage` follows the latest message that shows a language. `ceiling(ctx, state)` may depend on the transcript (the campaign guide uses 3 for terse answers).
+
 ## The sufficiency judge
 
 Whether there is enough is a model judgment, made inside code guards (`judge.ts`, `plan.ts`). After each answer, if no guard decides the turn (crisis, redirect, write-it, two declines, the ceiling) and the person has answered at least one question, `runTurn` makes one judge call: the definition's `judge.rubric` and `judge.examples`, the guide's context text, the transcript, and the pieces already asked or declined. It returns strict JSON `{enough, missing, about, why}`. `enough` hands off. Otherwise the piece it names is asked only if still open (a closed or declined piece is ignored and the next open piece is used; none open means hand-off), about the `about` phrase when that phrase is in their words. A failed, timed-out, truncated or off-schema response (`parseVerdict` returns null) is not a verdict: the code rule decides. `JUDGE_MAX_TOKENS` leaves room for the whole JSON. The client never runs the judge: `canDraft` is true once the server's hand-off line is in the transcript, after a decline or write-it, or at the ceiling. Calls per turn: judge plus at most two wording calls; one when the judge says enough.

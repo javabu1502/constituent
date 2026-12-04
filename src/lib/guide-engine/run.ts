@@ -5,6 +5,7 @@
  * generator. Hand-offs and fixed lines cost no model call.
  */
 import { generateQuestion } from './generate';
+import { ackAllowed, splitClause, validAck } from './ack';
 import { buildJudgeInput, buildJudgeSystem, parseVerdict } from './judge';
 import { needsJudge, planFromState } from './plan';
 import { deriveState } from './state';
@@ -82,8 +83,13 @@ export async function runTurn(opts: { def: GuideDef; ctx: GuideCtx; messages: Re
           break;
         }
         const cleaned = cleanQuestion(raw);
+        // The optional acknowledgement: kept only when allowed and valid; otherwise the reply is just the question (cleanQuestion cuts to it).
+        const split = ackAllowed(def, state, messages) ? splitClause(cleanQuestion(raw, true) ?? '') : null;
         const fail = cleaned === null ? ({ code: 'filler', detail: 'opens with filler' } as Failure) : validateQuestion(cleaned, { def, ctx, plan, state });
-        if (cleaned !== null && !fail) return done(cleaned, attempt === 0 ? 'model' : 'retry');
+        if (cleaned !== null && !fail) {
+          const ack = split && split.question === cleaned && validAck(split.clause, state.lastAnswer ?? '') ? `${split.clause.replace(/[.,]+$/, '')}. ` : '';
+          return done(`${ack}${cleaned}`, attempt === 0 ? 'model' : 'retry');
+        }
         failures.push(fail!);
         correction = correctionFor(fail!, plan, state);
       }

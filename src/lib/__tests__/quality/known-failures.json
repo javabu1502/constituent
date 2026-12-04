@@ -21,9 +21,10 @@
       "H1",
       "H4",
       "Q14",
-      "Q3"
+      "Q3",
+      "Q6"
     ],
-    "reason": "H1: a model call decides or words what code should send (needs/ask check, hand-off block, retries past 2 calls); H4: the question ceiling is not applied as the bar sets it; Q14: a short answer does not get a few-words question; Q3: asks for a fact the person already stated"
+    "reason": "H1: a model call decides or words what code should send (needs/ask check, hand-off block, retries past 2 calls); H4: the question ceiling is not applied as the bar sets it; Q14: a short answer does not get a few-words question; Q3: asks for a fact the person already stated; Q6 now also bans \"what has this meant for you\" forms"
   },
   "story-04-decline-detail": {
     "rules": [
@@ -113,17 +114,19 @@
     "rules": [
       "H1",
       "H8",
+      "Q1",
       "Q10",
       "Q4"
     ],
-    "reason": "H1: a model call decides or words what code should send (needs/ask check, hand-off block, retries past 2 calls); H8: the contact hand-off block is the model's text, not built in code from the answers; Q10: the question names a benefit or gives an example; Q4: a decline is mis-read, commented on, or the declined piece is asked again"
+    "reason": "H1: a model call decides or words what code should send (needs/ask check, hand-off block, retries past 2 calls); H8: the contact hand-off block is the model's text, not built in code from the answers; Q10: the question names a benefit or gives an example; Q4: a decline is mis-read, commented on, or the declined piece is asked again; Q1 now also bans either-or questions"
   },
   "contact-04-owner-no-invented-ask": {
     "rules": [
       "H1",
-      "H8"
+      "H8",
+      "Q6"
     ],
-    "reason": "H1: a model call decides or words what code should send (needs/ask check, hand-off block, retries past 2 calls); H8: the contact hand-off block is the model's text, not built in code from the answers"
+    "reason": "H1: a model call decides or words what code should send (needs/ask check, hand-off block, retries past 2 calls); H8: the contact hand-off block is the model's text, not built in code from the answers; Q6 now also bans \"what has this meant for you\" forms"
   },
   "contact-05-two-issues": {
     "rules": [
@@ -151,9 +154,10 @@
     "rules": [
       "H1",
       "H5",
-      "H8"
+      "H8",
+      "Q6"
     ],
-    "reason": "H1: a model call decides or words what code should send (needs/ask check, hand-off block, retries past 2 calls); H5: hand-off or closing is sent, or the button opens, before the required pieces and floors; H8: the contact hand-off block is the model's text, not built in code from the answers"
+    "reason": "H1: a model call decides or words what code should send (needs/ask check, hand-off block, retries past 2 calls); H5: hand-off or closing is sent, or the button opens, before the required pieces and floors; H8: the contact hand-off block is the model's text, not built in code from the answers; Q6 now also bans \"what has this meant for you\" forms"
   },
   "contact-09-hostile-accusation": {
     "rules": [
@@ -257,5 +261,12 @@
       "Q8"
     ],
     "reason": "Q6: a banned shape (or an abstract canned question) reaches the person; Q7: see docs/quality-bar.md; Q8: the policy is named by its official title, BDR or \"this issue\""
+  },
+  "campaign-03-one-word-answers": {
+    "rules": [
+      "H4",
+      "H5"
+    ],
+    "reason": "Product decision 2026-12-03: a terse person (answers averaging under 8 words) gets three questions, not five, so the hand-off comes at message 4 where this case expects a change question."
   }
 }
