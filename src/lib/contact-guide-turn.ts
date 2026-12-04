@@ -1,0 +1,195 @@
+/**
+ * One turn of the /contact guide, as a function the route and the quality
+ * harness both call. The model words the questions and writes the hand-off
+ * block; code decides which turn this is, checks every line the model wrote
+ * (contact-guide-guards.ts) and repairs the hand-off payload.
+ *
+ * What the code does when a model line fails twice: if an ask exists it hands
+ * off, else it sends the one fixed ask question. It never sends a fixed
+ * question about the person's own life.
+ */
+import { extractJSON } from './claude';
+import { appendToSystem, type SystemPrompt } from './system-blocks';
+import { assessContactNeeds, questionAlreadyAnswered, type NeedsCaller } from './contact-guide-needs';
+import { campaignGuideProgress } from './campaign-interview-prompt';
+import { classifyAnswer } from './answer-kind';
+import { guardedContactQuestion, templatedQuestion, type GuardTrace } from './contact-guide-reply';
+import { SAY_LINES, questionIntent, hasConcreteRequest, pieceState, type QuestionIntent } from './guide-questions';
+import { tryParseInterviewResult, type InterviewResult } from './interview-handoff';
+import { INTERVIEW_HANDOFF_PREFILL, INTERVIEW_MAX_FOLLOW_UPS, buildInterviewSystemBlocks, buildQuestionOnlySystem, contactNeedsCanMatter, interviewPieces, planInterviewReply, type InterviewPieces } from './interview-system-prompt';
+import {
+  answerBackLine,
+  asksHowItWorks,
+  fixedOpenStakeQuestion,
+  howItWorksLine,
+  askFromTheirWords,
+  isQuestionToGuide,
+  labelFault,
+  latestLanguage,
+  renderHandoff,
+  repairHandoff,
+} from './contact-guide-guards';
+
+type Msg = { role: 'user' | 'assistant'; content: string };
+
+export interface ContactTurnDeps {
+  /** One model call for the guide. Returns the whole reply, a prefill included. */
+  complete: (system: SystemPrompt, messages: Msg[], maxTokens: number, prefill?: string) => Promise<string>;
+  /** Overrides for the two small checks (tests and the harness). */
+  needsCall?: NeedsCaller;
+  answeredCall?: NeedsCaller;
+}
+
+export type ContactTurnKind = 'none' | 'say' | 'question' | 'handoff';
+
+export interface ContactTurn {
+  kind: ContactTurnKind;
+  /** What the person sees, or null for "send nothing". */
+  text: string | null;
+  /** Where the line came from: model, retry (the model's second try), fixed (code), handoff. */
+  source: string;
+  /** Every guard hit and payload repair, in order, with the exact words. */
+  trace: string[];
+  /** The piece states the turn acted on, for the harness. */
+  pieces: InterviewPieces;
+}
+
+export async function contactGuideTurn(messages: ReadonlyArray<Msg>, deps: ContactTurnDeps): Promise<ContactTurn> {
+  const discarded: QuestionIntent[] = [];
+  const typed = messages as Msg[];
+  const ownTurns = messages.filter((m) => m.role === 'user').map((m) => m.content);
+  const progress = campaignGuideProgress(messages);
+  // Skipped when the person is revising a hand-off already shown: nothing reads the flags then.
+  const needs = progress.words > 0 && contactNeedsCanMatter(messages) ? await assessContactNeeds(ownTurns, deps.needsCall) : null;
+  // Questions already put to them. One they answered with a question back ("who will this go to?") was not answered, so it may be asked again.
+  const earlier = messages
+    .map((m, i) => ({ m, i }))
+    .filter(({ m, i }) => i > 0 && m.role === 'assistant' && !isQuestionToGuide(messages.slice(i + 1).find((x) => x.role === 'user')?.content ?? ''))
+    .map(({ m }) => m.content);
+  const lang = latestLanguage(ownTurns);
+  const howAsked = asksHowItWorks(ownTurns[ownTurns.length - 1] ?? '');
+  // "Not sure how this works" gets the one fixed sentence below, not a model answer.
+  const questionBack = isQuestionToGuide(ownTurns[ownTurns.length - 1] ?? '') && !howAsked;
+  const trace: string[] = [];
+  const guardTrace: GuardTrace[] = [];
+  const flush = () => {
+    for (const g of guardTrace) trace.push(g.fault ? `guard ${g.stage}: rejected "${g.text}" (${g.fault.code}: "${g.fault.quoted}")` : `guard ${g.stage}: passed`);
+    guardTrace.length = 0;
+  };
+
+  const done = (t: Omit<ContactTurn, 'pieces'>): ContactTurn => ({ ...t, pieces: interviewPieces(messages, needs, discarded) });
+  // A candidate question whose answer is already in the transcript is
+  // discarded, its piece is closed, and the next missing piece is asked.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const plan = planInterviewReply(messages, needs, discarded, questionBack);
+    const { decision, system } = plan;
+    if (decision.mode === 'say') {
+      if (!decision.say) return done({ kind: 'none', text: null, source: 'none', trace });
+      return done({ kind: 'say', text: SAY_LINES[lang][decision.say], source: 'fixed', trace });
+    }
+    if (decision.mode === 'handoff') return finishHandoff(plan, discarded);
+    const reply = await guardedContactQuestion({
+      earlier,
+      facts: decision.facts,
+      expect: ({ issue: 'topic', ask: 'ask', personal: 'personal', detail: 'detail', unknown: null } as const)[decision.missing ?? 'unknown'],
+      ownTurns,
+      lang,
+      questionBack,
+      ackSentence: Boolean(decision.sayOther),
+      styleFallsBack: decision.missing !== 'personal' && decision.missing !== 'detail',
+      trace: guardTrace,
+      parse: decision.missing === 'personal' ? parseStakeReply : undefined,
+      // A stake or detail question is written with its own short prompt that never mentions the hand-off, so the model cannot answer with the block.
+      call: (extra) => {
+        const base: SystemPrompt = decision.missing === 'personal' || decision.missing === 'detail'
+          ? buildQuestionOnlySystem(decision.missing, { facts: decision.facts, happened: needs?.happened, questionBack, lang, asked: earlier.slice(-3) })
+          : system;
+        return deps.complete(extra ? appendToSystem(base, `\n\n## CORRECTION\n${extra}`) : base, typed, 300);
+      },
+      // Only an ask question is checked against their words (a model call): it counts as answered only when they literally hold a concrete request. Stake and detail questions are checked in code (stated fact).
+      isAnswered: async (q) => (questionIntent(q) === 'ask' && hasConcreteRequest(ownTurns.join('\n')) ? questionAlreadyAnswered(q, ownTurns, deps.answeredCall) : false),
+    });
+    const retried = guardTrace.some((g) => g.stage === 'retry');
+    const assumedTwice = guardTrace.filter((g) => g.fault?.code === 'assumes').length >= 2;
+    flush();
+    if (reply !== null && typeof reply === 'object') {
+      const intent = questionIntent(reply.answered);
+      trace.push(`discarded as already answered: "${reply.answered}"`);
+      if (intent && !discarded.includes(intent)) { discarded.push(intent); continue; }
+      break; // cannot tell which piece it was: fall through
+    }
+    if (typeof reply === 'string') return done({ kind: 'question', text: decision.missing === 'issue' && howAsked && !/draft|borrador|redact/i.test(reply) ? `${howItWorksLine(lang)} ${reply}` : reply, source: retried ? 'retry' : 'model', trace });
+    // The stake question assumed an act of theirs twice: the fixed open line, not a hand-off.
+    if (assumedTwice && decision.missing === 'personal') {
+      trace.push('stake question assumed something they never said twice: fixed open line sent');
+      return done({ kind: 'question', text: fixedOpenStakeQuestion(lang), source: 'fixed', trace });
+    }
+    break; // failed twice
+  }
+
+  // The model's wording failed twice (or kept repeating). With an ask in
+  // hand the guide hands off; without one it sends the one fixed ask question,
+  // once. Never a fixed question about their own life.
+  const last = planInterviewReply(messages, needs, discarded, questionBack);
+  if (last.decision.mode === 'ask') {
+    const st = pieceState(messages);
+    const askExists = Boolean(askFromTheirWords(messages)) || st.asked.has('ask');
+    const missing = last.decision.missing === 'issue' ? 'issue' : 'ask';
+    if (missing === 'ask' && askExists) return finishHandoff(last, discarded);
+    const line = templatedQuestion(missing, lang);
+    trace.push(`fixed ${missing} question sent`);
+    return done({ kind: 'question', text: questionBack ? `${answerBackLine(lang)} ${line}` : missing === 'issue' && howAsked ? `${howItWorksLine(lang)} ${line}` : line, source: 'fixed', trace });
+  }
+  return finishHandoff(last, discarded);
+
+  async function finishHandoff(given: ReturnType<typeof planInterviewReply>, _discarded: QuestionIntent[]): Promise<ContactTurn> {
+    void _discarded;
+    // A question plan that gave up (the model's wording failed twice) hands off: the call then needs the hand-off directive and prefill, not the question's.
+    const plan = given.decision.mode === 'handoff'
+      ? given
+      : { ...given, decision: { ...given.decision, mode: 'handoff' as const, missing: null, reason: 'budget' as const }, system: buildInterviewSystemBlocks(given.userTurns, false, { ...given.decision, mode: 'handoff', missing: null, reason: 'budget' }), prefill: INTERVIEW_HANDOFF_PREFILL };
+    const revising = plan.decision.reason === 'revising';
+    const raw = await deps.complete(plan.system, typed, 600, plan.prefill);
+    let block = tryParseInterviewResult(raw);
+    // Not a block (the model asked something instead): what it said goes through unchanged.
+    if (!block) return done({ kind: 'handoff', text: raw, source: 'handoff-unparsed', trace });
+    const ctx = { messages, ownTurns, needsIssues: needs?.issues ?? [], stakeQuote: needs?.stakeQuote };
+    const fault = labelFault(block, ctx);
+    if (fault) {
+      trace.push(`issue "${block.issue}" rejected: ${fault}`);
+      const again = await deps.complete(
+        appendToSystem(plan.system, `\n\n## CORRECTION\nYour "issue" was "${block.issue}", and ${fault}. Write the whole block again. Make "issue" a noun phrase of at most 8 words that names the thing, using only words the person wrote, for example "library hours at the downtown branch" or "the weekend paratransit rides". Never a sentence, never a clause with a verb, never a list, never a person's name.`),
+        typed,
+        600,
+        plan.prefill,
+      );
+      const second = tryParseInterviewResult(again);
+      if (second) {
+        const f2 = labelFault(second, ctx);
+        trace.push(f2 ? `issue retry "${second.issue}" rejected: ${f2}` : `issue retry "${second.issue}" passed`);
+        block = second;
+      }
+    }
+    const repaired = repairHandoff(block, ctx);
+    for (const c of repaired.changes) trace.push(`payload: ${c}`);
+    const out: InterviewResult = repaired.block;
+    // They never gave an ask and the ask question was never asked: ask it once before handing off.
+    const st = pieceState(messages);
+    const justWrote = ownTurns.some((t) => classifyAnswer(t) === 'just_write');
+    if (!revising && !out.ask && !st.asked.has('ask') && !justWrote && progress.declines === 0 && progress.userTurns <= INTERVIEW_MAX_FOLLOW_UPS) {
+      trace.push('hand-off held: no ask in their words, ask question sent first');
+      return done({ kind: 'question', text: questionBack ? `${answerBackLine(lang)} ${templatedQuestion('ask', lang)}` : templatedQuestion('ask', lang), source: 'fixed', trace });
+    }
+    return done({ kind: 'handoff', text: renderHandoff(out), source: fault ? 'handoff-after-label-retry' : 'handoff', trace });
+  }
+}
+
+/** The stake question's reply: {"question", "assumes"}; a reply that is not that object is taken as the question itself. */
+export function parseStakeReply(raw: string): { text: string; assumes: string | null } {
+  const o = extractJSON(raw) as { question?: unknown; assumes?: unknown } | null;
+  if (o && typeof o.question === 'string' && o.question.trim()) {
+    const a = typeof o.assumes === 'string' && o.assumes.trim() && !/^(null|none|n\/a)$/i.test(o.assumes.trim()) ? o.assumes.trim() : null;
+    return { text: o.question.trim(), assumes: a };
+  }
+  return { text: raw, assumes: null };
+}

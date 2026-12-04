@@ -39,10 +39,10 @@ const ISSUE_ONLY = { issue: true, ask: false, personal: false, ...X };
 const LONG = 'My rent went up 300 dollars in January and I work two jobs already, my kids share a room and I have started skipping my own meals so they can eat. I want my representatives to cap how much a landlord can raise rent in one year, because families like mine are one bad month from losing the apartment.';
 
 describe('the turn budget', () => {
-  it('is three follow-up questions', () => {
-    expect(INTERVIEW_MAX_FOLLOW_UPS).toBe(3);
-    expect(interviewIsFinalTurn(3)).toBe(false);
-    expect(interviewIsFinalTurn(4)).toBe(true);
+  it('is four follow-up questions', () => {
+    expect(INTERVIEW_MAX_FOLLOW_UPS).toBe(4);
+    expect(interviewIsFinalTurn(4)).toBe(false);
+    expect(interviewIsFinalTurn(5)).toBe(true);
   });
 
   it('treats a zero or negative count as the first turn', () => {
@@ -85,7 +85,7 @@ describe('interviewDecision', () => {
     expect(interviewDecision(convo('rent is too high', 'rather not say', 'skip'), ISSUE_ONLY)).toMatchObject({ mode: 'handoff', reason: 'declines' });
   });
   it('hands off when the budget is spent, however little was said', () => {
-    expect(interviewDecision(convo('a', 'b', 'c', 'd'), ISSUE_ONLY)).toMatchObject({ mode: 'handoff', reason: 'budget' });
+    expect(interviewDecision(convo('a', 'b', 'c', 'd', 'e'), ISSUE_ONLY)).toMatchObject({ mode: 'handoff', reason: 'budget' });
   });
   it('treats every unasked piece as not asked when the check is unavailable', () => {
     expect(interviewDecision(convo('rent is too high'), null)).toMatchObject({ mode: 'ask', missing: 'issue' });
@@ -135,7 +135,7 @@ describe('two issues', () => {
 describe('the reply directive', () => {
   it('names what is missing and keeps the limits', () => {
     const d = interviewTurnDirective(1, { mode: 'ask', missing: 'ask', reason: 'asking' });
-    expect(d).toMatch(/3 questions left/);
+    expect(d).toMatch(/4 questions left/);
     expect(d).toMatch(/never ask which level of government/);
     expect(d).toMatch(/no choices/);
   });
@@ -156,7 +156,7 @@ describe('planInterviewReply', () => {
   it('forces the hand-off by seeding the reply when the decision is to hand off', () => {
     const plan = planInterviewReply(convo(LONG), ALL);
     expect(plan.prefill).toBe(INTERVIEW_HANDOFF_PREFILL);
-    const spent = planInterviewReply(convo('a b c', 'b d e', 'c f g', 'd h i'), ISSUE_ONLY);
+    const spent = planInterviewReply(convo('a b c', 'b d e', 'c f g', 'd h i', 'e j k'), ISSUE_ONLY);
     expect(spent.prefill).toBe(INTERVIEW_HANDOFF_PREFILL);
     expect(spent.systemPrompt).toMatch(/Ask nothing/);
   });
@@ -185,7 +185,8 @@ describe('the prompt', () => {
   const p = buildInterviewSystemPrompt(1);
 
   it('has one word limit', () => {
-    expect(p).toMatch(/under 60 words/);
+    expect(p).toMatch(/one or two sentences/);
+    expect(p).not.toMatch(/under 60 words/);
     expect(p).not.toMatch(/80 words/);
   });
 
@@ -266,9 +267,11 @@ describe('faults from the live transcripts', () => {
     expect(d.missing).not.toBe('personal');
     expect(d).toMatchObject({ mode: 'ask', missing: 'detail' });
   });
-  it('1b. when the retry also repeats, the guard returns null (the route then uses the templated question)', async () => {
-    const earlier = ['What has the rent going up meant for you?'];
-    expect(await guardedContactQuestion({ earlier, call: async () => 'What has this meant for you?' })).toBeNull();
+  it('1b. when the retry also repeats (a hard fault), the guard returns null (the route then hands off or sends the fixed question)', async () => {
+    const earlier = ['What has the rent going up cost you?'];
+    expect(await guardedContactQuestion({ earlier, call: async () => 'What has the rent cost you each month?' })).toBeNull();
+    // A style fault alone is never null: the better wording is sent.
+    expect(await guardedContactQuestion({ earlier: [], call: async () => 'What has this meant for you?' })).toBe('What has this meant for you?');
   });
   it('2. a declined personal piece is not asked again: hand off with issue and ask in hand', () => {
     const msgs = [g, u('I want my senators to support capping insulin prices at 35 dollars a month.'), a('How has insulin pricing affected you or your family?'), u('I would rather not say. But I know the current prices are way too high and people are rationing insulin because they cannot afford it.')];
@@ -287,7 +290,7 @@ describe('faults from the live transcripts', () => {
     expect(interviewTurnDirective(1, d)).toMatch(/do not ask how long it has been/);
     const seen: (string | undefined)[] = [];
     await guardedContactQuestion({ earlier: ['What has the rent going up meant for you?'], facts: ['stuck for 14 months'], call: async (x) => { seen.push(x); return 'What has this meant for you?'; } });
-    expect(seen[1]).toMatch(/stuck for 14 months/);
+    expect(seen[1]).toMatch(/banned shape/);
   });
   it('5. just-write-it: topic question, then once the few-words line, then a final line, then nothing', () => {
     const say = (n: number) => {
@@ -378,7 +381,7 @@ describe('2026-12-03 round three', () => {
   });
   it('payload fields are first person in the person\'s language', () => {
     expect(interviewTurnDirective(4, { mode: 'handoff', missing: null, reason: 'budget' })).toMatch(/Me preocupa", never "Le preocupa/);
-    expect(buildInterviewSystemPrompt(1)).toMatch(/first person and in the language they wrote/);
+    expect(buildInterviewSystemPrompt(1)).toMatch(/first-person sentences they wrote about their own life/);
   });
 });
 
@@ -394,7 +397,7 @@ describe('guardedContactQuestion', () => {
   });
   it('retries a repeat and takes the different question', async () => {
     const earlier = ['What do you want your officials to do about rent increases?'];
-    const replies = ['What do you want your officials to do about rent increases here?', 'What has the rent going up meant for you?'];
+    const replies = ['What do you want your officials to do about rent increases here?', 'What has the rent going up cost you?'];
     let i = 0;
     expect(await guardedContactQuestion({ earlier, call: async () => replies[i++] })).toMatch(/^What has the rent/);
   });
@@ -413,18 +416,18 @@ describe('handoffAllowed (deterministic hand-off rule)', () => {
   const wordsList = [5, 11, 12, 60];
   const specificList = [false, true];
   const issueList = [false, true];
-  const turnsList = [1, 2, 3, 4];
+  const turnsList = [1, 2, 3, 4, 5];
   const declinesList = [0, 1, 2];
 
   // Written independently of the implementation.
   const expected = (c: { issue: boolean; ask: string; personal: string; specific: boolean; words: number; turns: number; declines: number }) => {
-    if (c.turns > 3) return true; // budget spent
+    if (c.turns > 4) return true; // budget spent
     if (c.declines >= 2) return true; // two declines end the questions
     if (c.words < 12 && c.declines === 0) return false; // under 12 words, no decline
     if (!c.issue) return false;
     if (c.ask === 'not_asked') return false; // an empty ask only with a decline or a spent budget
     if (c.personal === 'not_asked') return false;
-    if (c.personal === 'asked_answered' && !c.specific) return false; // one detail follow-up
+    if ((c.personal === 'asked_answered' || c.personal === 'volunteered') && !c.specific) return false; // one detail follow-up
     return true;
   };
 
@@ -450,22 +453,22 @@ describe('the two transcripts that handed off too early', () => {
     const msgs = [g, u('Los alquileres están muy altos y no puedo pagarlos.')];
     const d = interviewDecision(msgs, flags({ ask: true, personal: true, specific: true }));
     expect(d).toMatchObject({ mode: 'ask', missing: 'ask' });
-    expect(templatedQuestion('ask', 'los alquileres altos', 'es')).toBe('¿Qué quiere que hagan sus funcionarios al respecto?');
-    expect(templatedQuestion('ask', 'the high rents', 'en')).toBe('What do you want your officials to do about this?');
+    expect(templatedQuestion('ask', 'es')).toBe('¿Qué quiere que hagan sus funcionarios al respecto?');
+    expect(templatedQuestion('ask', 'en')).toBe('What do you want your officials to do about this?');
   });
   it('mold: asks the personal question when the person only stated a wish', () => {
     const msgs = [g, u('I want a law that requires landlords to fix mold in rentals.')];
     expect(hasFirstPersonSituation(msgs[1].content)).toBe(false);
     const d = interviewDecision(msgs, flags({ ask: true, personal: true, specific: true, issues: ['mold in rentals'] }));
     expect(d).toMatchObject({ mode: 'ask', missing: 'personal' });
-    expect(templatedQuestion('personal', 'mold in rentals', 'en')).toBe('What has this meant for you?');
-    expect(templatedQuestion('ask', 'landlords required to fix mold in rentals', 'en')).toBe('What do you want your officials to do about this?');
+    // No fixed question about their own life exists any more: the fixed lines are the topic and ask questions only.
+    expect(templatedQuestion('issue', 'en')).toBe('What do you want to write to your officials about?');
   });
-  it('a Spanish question is not mistaken for a compound one, and the wrong piece is retried', async () => {
+  it('a Spanish question is not mistaken for a compound one, and a different but reasonable question is not discarded', async () => {
     expect(isCompound('¿Qué quiere que hagan sus funcionarios al respecto?')).toBe(false);
-    const replies = ['What do you want your officials to do about this?', 'What has the mold meant for you?'];
+    const replies = ['What do you want your officials to do about this?', 'What has the mold cost you so far?'];
     let i = 0;
-    expect(await guardedContactQuestion({ earlier: [], expect: 'personal', call: async () => replies[i++] })).toBe('What has the mold meant for you?');
+    expect(await guardedContactQuestion({ earlier: [], expect: 'personal', call: async () => replies[i++] })).toBe('What do you want your officials to do about this?');
   });
   it('a failed flags call asks, never assumes a piece is present', () => {
     expect(interviewDecision([g, u('I want a law that requires landlords to fix mold in rentals.')], null).mode).toBe('ask');

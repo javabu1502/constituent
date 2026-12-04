@@ -4,19 +4,9 @@
  * earlier question. Retried once; if it still fails the answer is null and the server hands
  * off. There is no stock question.
  */
-import { stripFiller, isNearRepeat } from './guide-engine/validate';
-import { questionIntent, type QuestionIntent } from './guide-questions';
-
-const NO_JSON = 'Your last reply was the hand-off block, which is not allowed yet. Reply with exactly one question instead, built on what they just said.';
-const NO_FILLER = 'Your last reply began with a lead-in such as "I understand" or "Thank you". Begin with the question word itself.';
-const NO_COMPOUND = 'Your last reply asked two things in one. Ask exactly one thing, the one that is still missing.';
-const wrongPiece = (expect: QuestionIntent) =>
-  `Your last reply asked for the wrong thing. Ask only ${
-    expect === 'personal' ? 'what the issue has meant for them, built from their own words, without assuming it happened to them (the ask is already known)'
-    : expect === 'detail' ? 'for one specific about what they said (how much, how long, when)'
-    : expect === 'ask' ? 'what they want their officials to do'
-    : 'which issue they want to write about'}.`;
-const NO_REPEAT = 'Your last reply repeated an earlier question in other words. Ask for something different that is still missing.';
+import { isNearRepeat } from './guide-engine/validate';
+import { questionIntent, SAY_LINES, type QuestionIntent } from './guide-questions';
+import { cleanQuestionText, fixedAskQuestion, questionFault, NOT_A_REWORD, repairQuestion, rewordWorse, type Lang, type QuestionFault } from './contact-guide-guards';
 
 /** The greeting already told them they can skip anything, so no question repeats it. */
 export function stripSkipSuffix(text: string): string {
@@ -45,6 +35,13 @@ export function stripDashes(text: string): string {
   return text.replace(/\s*[—–]\s*/g, ', ').replace(/\s+-\s+/g, ', ');
 }
 
+export interface GuardTrace {
+  stage: 'first' | 'retry';
+  text: string;
+  /** The rule the line broke and the exact words, or null when it passed. */
+  fault: { code: string; quoted: string } | null;
+}
+
 export async function guardedContactQuestion(opts: {
   /** The guide's earlier questions (not the greeting). */
   earlier: string[];
@@ -55,50 +52,67 @@ export async function guardedContactQuestion(opts: {
   expect?: QuestionIntent | null;
   /** True when the person's words already answer this question. */
   isAnswered?: (question: string) => Promise<boolean>;
+  /** Their own turns, for the stated-fact check. */
+  ownTurns?: string[];
+  /** The language of their latest message. */
+  lang?: Lang;
+  questionBack?: boolean;
+  ackSentence?: boolean;
+  /** True for the issue and ask questions, which have a fixed line: a style fault left after the retry gives that line instead of the model's. Stake and detail questions send the better wording. */
+  styleFallsBack?: boolean;
+  /** Reads the model's reply as a question and the act of theirs it assumes (the stake question's {question, assumes} form). Absent means the reply is the question. */
+  parse?: (raw: string) => { text: string; assumes: string | null };
+  /** Receives every line tried and what failed it. */
+  trace?: GuardTrace[];
 }): Promise<string | null | { answered: string }> {
-  const { earlier, call, facts = [], isAnswered, expect = null } = opts;
-  const check = (raw: string): { text: string; fix: string | null } => {
-    const stripped = stripFiller(stripDashes(stripSkipSuffix(raw.trim())));
-    if (stripped === null) return { text: raw.trim(), fix: NO_FILLER };
-    if (/"ready"\s*:\s*true|```/.test(stripped)) return { text: stripped, fix: NO_JSON };
-    if (isCompound(stripped)) return { text: stripped, fix: NO_COMPOUND };
-    const kind = questionIntent(stripped);
-    if (expect && kind && kind !== expect) return { text: stripped, fix: wrongPiece(expect) };
-    if (repeatsEarlier(stripped, earlier)) return { text: stripped, fix: NO_REPEAT + (facts.length ? ` Facts already given, never ask for them: ${facts.join('; ')}.` : '') };
-    return { text: stripped, fix: null };
+  const { earlier, call, facts = [], isAnswered, expect = null, ownTurns = [], lang = 'en', questionBack, ackSentence, trace, styleFallsBack, parse } = opts;
+  const qctx = { earlier: earlier.map(stripSkipSuffix), expect, ownTurns, lang, facts, questionBack, ackSentence, onNote: (n: string) => trace?.push({ stage: 'first', text: n, fault: null }) } as const;
+  type Checked = { text: string; fault: QuestionFault | null; fix: string | null };
+  const check = (raw: string, stage: 'first' | 'retry'): Checked => {
+    const parsed = parse ? parse(raw) : { text: raw, assumes: null };
+    const cleaned = cleanQuestionText(parsed.text);
+    // An acknowledgement or answer sentence and the question are joined with a space, never dropped for being two paragraphs.
+    let text = ackSentence || questionBack ? cleaned.text.replace(/\s*\n+\s*/g, ' ') : cleaned.text;
+    let fault: QuestionFault | null = parsed.assumes ? { code: 'assumes', severity: 'hard', quoted: parsed.assumes, fix: `Your question takes for granted something they never said (${parsed.assumes}). Ask openly how this affects them or people they know, without asserting any act or experience of theirs.` } : cleaned.fix ? { code: 'filler', severity: 'style', quoted: raw.trim().slice(0, 60), fix: cleaned.fix } : questionFault(text, qctx);
+    if (fault) trace?.push({ stage, text, fault: { code: fault.code, quoted: fault.quoted } });
+    // A style fault is repaired in code when it can be.
+    if (fault && fault.severity === 'style') {
+      const repaired = repairQuestion(text, qctx);
+      if (repaired !== text) {
+        const again = questionFault(repaired, qctx);
+        if (!again || again.severity === 'style') { text = repaired; fault = again; trace?.push({ stage, text, fault: again ? { code: again.code, quoted: again.quoted } : null }); }
+      }
+    } else if (!fault) trace?.push({ stage, text, fault: null });
+    // A reply that is still not a question after repair is unusable.
+    if (fault?.code === 'one_question') fault = { ...fault, severity: 'hard' };
+    return { text, fault, fix: fault ? `${fault.fix} The failing words were: "${fault.quoted}".` : null };
   };
   // A question whose answer is already in the transcript is discarded, not sent.
-  const settle = async (r: { text: string; fix: string | null }) => (!r.fix && isAnswered && (await isAnswered(r.text)) ? { answered: r.text } : r.fix ? null : r.text);
-  const first = check(await call());
-  if (!first.fix) return (await settle(first)) as string | { answered: string };
-  const second = check(await call(first.fix));
-  if (!second.fix) return (await settle(second)) as string | { answered: string };
-  // No stock line: the server hands off instead.
+  const settle = async (r: Checked) => (isAnswered && (await isAnswered(r.text)) ? { answered: r.text } : r.text);
+  const first = check(await call(), 'first');
+  if (!first.fault) return settle(first);
+  // A style retry asks for the same question reworded; a hard fault asks for a different question.
+  const retryNote = first.fault.severity === 'style' && first.text.includes('?') && !NOT_A_REWORD.has(first.fault.code)
+    ? `Your last reply was: "${first.text}". It had this fault: ${first.fix} Write the same question again, reworded to fix that: same subject, no longer than before.`
+    : first.fix ?? undefined;
+  const second = check(await call(retryNote), 'retry');
+  // A reworded style retry that got worse (a grammar slip, much longer, another subject) is not used: the first wording goes out.
+  if (first.fault.severity === 'style' && !NOT_A_REWORD.has(first.fault.code)) {
+    const worse = !second.fault || second.fault.severity === 'style' ? rewordWorse(first.text, second.text) : 'hard fault';
+    if (worse) {
+      trace?.push({ stage: 'retry', text: `retry not used (${worse}): "${second.text}"`, fault: null });
+      return styleFallsBack ? null : settle(first);
+    }
+  }
+  if (!second.fault) return settle(second);
+  // A style fault never causes a hand-off: send the better wording. Only two hard faults give up.
+  if (styleFallsBack) return null;
+  if (second.fault.severity === 'style') return settle(second);
+  if (first.fault.severity === 'style') return settle(first);
   return null;
 }
 
-/**
- * The one templated question: used only when the model keeps answering with
- * the hand-off block (or repeating itself) while the code says a question is
- * due. It uses the person's own words for the topic.
- */
-export function templatedQuestion(missing: 'issue' | 'ask' | 'personal' | 'detail' | 'unknown', topic: string | null, language: 'en' | 'es'): string {
-  const raw = (topic ?? '').trim().replace(/[.?!]+$/, '');
-  // The person's words can be a clause ("rent is too high"), which reads
-  // wrongly after "about". A noun phrase cannot be told from a clause here,
-  // so the fallback never quotes it and says "this".
-  void raw;
-  const t = '';
-  if (language === 'es') {
-    const about = t ? `sobre ${t}` : 'al respecto';
-    if (missing === 'personal') return '¿Qué ha significado esto para usted?';
-    if (missing === 'detail') return `¿Puede darme un dato concreto ${t ? `sobre ${t}` : 'sobre eso'}, como una cantidad o cuánto tiempo?`;
-    if (missing === 'issue') return '¿Sobre qué quiere escribirles a sus funcionarios?';
-    return `¿Qué quiere que hagan sus funcionarios ${about}?`;
-  }
-  const about = t ? `about ${t}` : 'about this';
-  if (missing === 'personal') return 'What has this meant for you?';
-  if (missing === 'detail') return `Can you give one specific ${t ? `about ${t}` : 'about that'}, such as how much or how long?`;
-  if (missing === 'issue') return 'What do you want to write to your officials about?';
-  return `What do you want your officials to do ${about}?`;
+/** The fixed lines used when the model's own wording failed twice: a topic question or the ask question. Never a personal or detail question. */
+export function templatedQuestion(missing: 'issue' | 'ask', language: Lang): string {
+  return missing === 'issue' ? SAY_LINES[language].topic_question : fixedAskQuestion(language);
 }

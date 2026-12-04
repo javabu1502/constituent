@@ -104,7 +104,7 @@ export function questionSlot(q: string): { slot: QSlot; noun: string | null } | 
 const KIDS: Record<string, string> = { children: 'kids', kids: 'kids', child: 'kids', kid: 'kids' };
 
 /** Q3: the question asks for a fact their own words already hold. */
-function statedFact(q: string, their: string): boolean {
+export function statedFact(q: string, their: string): boolean {
   const asked = questionSlot(q);
   if (!asked) return false;
   const sp = specificsIn(their);
@@ -125,7 +125,7 @@ function statedFact(q: string, their: string): boolean {
 
 // ------------------------------------------------------------------ Q6 banned shapes
 
-const BANNED_SHAPES: { name: string; re: RegExp }[] = [
+export const BANNED_SHAPES: { name: string; re: RegExp }[] = [
   { name: 'walk_me_through', re: /\b(walk|talk|take) (me|us) through\b/i },
   { name: 'tell_me_more', re: /\btell (me|us) more\b|\bcu[eé]nt(e|a)me m[aá]s\b|\bd[ií]game m[aá]s\b/i },
   { name: 'help_me_understand', re: /\bhelp me understand\b/i },
@@ -142,7 +142,7 @@ const BANNED_SHAPES: { name: string; re: RegExp }[] = [
 
 // ------------------------------------------------------------------ Q11 sensitive
 
-const SENSITIVE_PROBE =
+export const SENSITIVE_PROBE =
   /\b(diagnos\w*|immigration status|legal status|status now|income|salary|how much (do|did) you (earn|make)|what (do|did) you (earn|make)|(his|her|their|your child'?s) name|street address|home address|court|legal case|what happened (to|when|that)|how (bad|badly|serious|hungry)|worst|injur\w+|traumatic|frighten\w*|scared|diagn[oó]stico|ingresos|salario|estatus migratorio|direcci[oó]n|tribunal|lo peor)\b/i;
 const COST_OR_FREQUENCY = /\bhow much\b|\bcost you\b|\bhow often\b|\bevery (month|week|day)\b|\bcu[aá]nto (le )?cuesta\b|\bcon qu[eé] frecuencia\b/i;
 
@@ -266,7 +266,7 @@ export function presupposes(question: string, their: string, subject: string, ex
 
 // ------------------------------------------------------------------ language (Q12)
 
-const ES_INFORMAL = /\b(tu|tus|te|tienes|quieres|puedes|cu[eé]ntame|cu[eé]ntanos|dime|piensas|sientes|trabajas|vives|pagas)\b|\bt[uú]\b/i;
+export const ES_INFORMAL = /\b(tu|tus|te|tienes|quieres|puedes|cu[eé]ntame|cu[eé]ntanos|dime|piensas|sientes|trabajas|vives|pagas)\b|\bt[uú]\b/i;
 
 // ------------------------------------------------------------------ the validator
 

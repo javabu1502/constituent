@@ -44,10 +44,10 @@ describe('campaign guide blocks', () => {
 
 describe('contact guide blocks', () => {
   for (const f of before.iv) {
-    it(`turns=${f.turns} revising=${f.revising}: byte-identical to the old prompt`, () => {
+    // The contact prompt was rewritten on purpose on 2026-12-04 (stake question, noun-phrase label, one or two sentences): the old text is no longer the reference, the joined blocks are the single prompt.
+    it(`turns=${f.turns} revising=${f.revising}: the joined blocks are the single prompt`, () => {
       const decision = ((f as { decision?: unknown }).decision ?? null) as never;
-      expect(buildInterviewSystemPrompt(f.turns, f.revising, decision)).toBe(f.prompt);
-      expect(systemText(buildInterviewSystemBlocks(f.turns, f.revising, decision))).toBe(f.prompt);
+      expect(systemText(buildInterviewSystemBlocks(f.turns, f.revising, decision))).toBe(buildInterviewSystemPrompt(f.turns, f.revising, decision));
     });
   }
   it('caches the rules and leaves the per-turn directive uncached and last', () => {

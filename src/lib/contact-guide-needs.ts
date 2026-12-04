@@ -5,13 +5,12 @@
  */
 import { callClaude, extractJSON } from './claude';
 
-const TIMEOUT_MS = 4000;
-export const GUIDE_NEEDS_MODEL = 'claude-haiku-4-5-20251001';
+const TIMEOUT_MS = 9000;
 
 export type NeedsCaller = (system: string, user: string, signal: AbortSignal) => Promise<string>;
 
 const callerFor = (feature: string): NeedsCaller => (system, user, signal) =>
-  callClaude(system, user, 250, { temperature: 0, model: GUIDE_NEEDS_MODEL, signal, feature });
+  callClaude(system, user, 400, { temperature: 0, signal, feature });
 
 const ANSWERED_SYSTEM = `You check a guide's candidate question against what the person has already written. Answer one question: does anything the person wrote already answer the candidate question? "How long have you been waiting?" is answered by "stuck for 14 months". "What do you want officials to do?" is answered by "I want them to cap rent". If the candidate asks two things, answer true when ANY part is already answered. Judge only the PERSON'S lines. Be strict: the answer must actually be in their words. A complaint or a description of a problem does not answer "what do you want officials to do" or "how has it affected you"; a fact only answers a question for that fact.
 
@@ -36,6 +35,15 @@ export interface ContactNeeds {
   ask: boolean;
   /** Their own reason or experience, with something concrete. */
   personal: boolean;
+  /**
+   * They said how this affects them or people they know. True only when the check quoted a sentence
+   * and that quote is found in their own words; a quote that is not theirs counts as no.
+   */
+  stake?: boolean;
+  /** The sentence of theirs that shows the stake, as found in their words. */
+  stakeQuote?: string;
+  /** Whether the thing has already happened to them: 'yes', 'no' (a proposal, a plan, a fear) or 'unclear'. */
+  happened?: 'yes' | 'no' | 'unclear';
   /** The reason names a specific: an amount, a length of time, a date, a place or an event. */
   specific: boolean;
   /** The distinct issues they named, in their words. */
@@ -46,18 +54,32 @@ export interface ContactNeeds {
   stated: string[];
 }
 
-const CONTACT_SYSTEM = `You check what a person has already said, in their own words, to a guide who helps them write to their elected officials. Answer three yes/no questions about the PERSON'S lines only. Never count what a guide asked.
+export const CONTACT_SYSTEM = `You check what a person has already said, in their own words, to a guide who helps them write to their elected officials. Answer three yes/no questions about the PERSON'S lines only. Never count what a guide asked.
 
 - issue: did they name an issue? "rent is too high", "my landlord keeps raising the rent" and "school funding" count. A bare category word like "housing" or "healthcare" alone does not.
 - ask: did they say, as a wish, what they want their officials to do, however generally, with a direction (support, oppose, pass, stop, fund, fix, protect, cap, lower)? A complaint or a need does NOT count, however clear the implied wish: "I am worried about Medicaid", "the schools need more money", "rent is too high", "my landlord keeps raising the rent" are all ask: false. "I want them to cap rent increases" and "a letter supporting the insulin bill" are ask: true.
 - personal: did they speak about THEIR OWN life (I, my, we, our): their rent, their family, their job, something that happened to them? A general complaint ("rent is too high"), a statement about other people, or a wish for a law is not personal.
 
-- specific: does the reason name a specific, such as an amount, a length of time, a date, a place or an event? "my rent went up 20% this year" does. "it is hard" does not.
+- affects: a stake is a sentence of theirs saying what this has COST, CHANGED or PREVENTED, in practical terms (their time, money, health, work, school or safety), for the writer or for a person they name: "my husband is too weak to drive to Reno", "we cannot get to church on weekends", "my kids walk there in the dark", "I had to skip rent". A sentence about what happened to THE THING ("my student loan payment tripled", "my nephew's complaint has sat for six months", "the clinic is closing", "we have no hot water", "the road is gravel"), what they did about it ("I called 9 times"), where they live, or an opinion ("that should not be legal") is the problem, NOT the stake. Answer yes only with a quote: copy ONE such sentence from their lines exactly as written. If no sentence of theirs says what it cost, changed or prevented for a person, answer no with an empty quote.
+- happened: has the thing already happened to them or is it in effect now ("yes"), or is it a proposal, a plan or a fear that has not happened yet ("no")? "unclear" when their words do not say.
+- specific: does the reason hold a number they could be asked to repeat: an amount, a count, a length of time or a date? "my rent went up 20% this year" does. "it is hard", "in Las Vegas" and "a hotel" do not.
 - issues: the distinct issues they named, each a short noun phrase of 2 to 5 words in THEIR OWN words and language (Spanish stays Spanish), such as "the high rents", "mold in rentals", "los alquileres altos". "rent is too high" is one issue. "school funding and the price of gas" is two.
 - stated: the concrete facts they already gave, as short phrases ("stuck for 14 months", "rent up 20%"). An empty list if none.
 - same_officials: when there are two or more issues, could the same elected officials act on all of them? Rent and eviction rules: yes. School funding and gas prices: no. Use true when there is only one issue.
 
-Reply with JSON only: {"issue": true|false, "ask": true|false, "personal": true|false, "specific": true|false, "issues": [string], "same_officials": true|false, "stated": [string]}`;
+Reply with JSON only: {"issue": true|false, "ask": true|false, "personal": true|false, "affects": {"yes": true|false, "quote": string}, "happened": "yes"|"no"|"unclear", "specific": true|false, "issues": [string], "same_officials": true|false, "stated": [string]}`;
+
+const squash = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N}$%]+/gu, ' ').trim();
+
+/** The stake from the check's `affects` answer: yes only when its quote is found in their own words. */
+export function affectsFrom(out: { affects?: unknown }, ownTurns: string[]): { stake: boolean; stakeQuote?: string } {
+  const a = out.affects as { yes?: unknown; quote?: unknown } | undefined;
+  if (!a || a.yes !== true || typeof a.quote !== 'string') return { stake: false };
+  const q = squash(a.quote);
+  if (q.length < 6) return { stake: false };
+  const found = ownTurns.some((t) => squash(t).includes(q));
+  return found ? { stake: true, stakeQuote: a.quote.trim() } : { stake: false };
+}
 
 /** The three flags for /contact, or null when the check fails. */
 export async function assessContactNeeds(ownTurns: string[], call: NeedsCaller = callerFor('contact-needs')): Promise<ContactNeeds | null> {
@@ -69,6 +91,8 @@ export async function assessContactNeeds(ownTurns: string[], call: NeedsCaller =
       issue: out.issue,
       ask: out.ask,
       personal: out.personal,
+      ...affectsFrom(out as { affects?: unknown; happened?: unknown }, ownTurns),
+      happened: (['yes', 'no', 'unclear'] as const).find((h) => h === (out as { happened?: unknown }).happened) ?? 'unclear',
       specific: out.specific === true,
       issues: Array.isArray(out.issues) ? out.issues.filter((i): i is string => typeof i === 'string').slice(0, 4) : [],
       sameOfficials: out.same_officials !== false,

@@ -17,23 +17,11 @@
     ],
     "reason": "H1: a model call decides or words what code should send (needs/ask check, hand-off block, retries past 2 calls)"
   },
-  "contact-02-owner-declined-not-reasked": {
-    "rules": [
-      "H1",
-      "H8",
-      "Q1",
-      "Q10",
-      "Q4"
-    ],
-    "reason": "H1: a model call decides or words what code should send (needs/ask check, hand-off block, retries past 2 calls); H8: the contact hand-off block is the model's text, not built in code from the answers; Q10: the question names a benefit or gives an example; Q4: a decline is mis-read, commented on, or the declined piece is asked again; Q1 now also bans either-or questions"
-  },
   "contact-04-owner-no-invented-ask": {
     "rules": [
-      "H1",
-      "H8",
-      "Q6"
+      "H1"
     ],
-    "reason": "H1: a model call decides or words what code should send (needs/ask check, hand-off block, retries past 2 calls); H8: the contact hand-off block is the model's text, not built in code from the answers; Q6 now also bans \"what has this meant for you\" forms"
+    "reason": "H1: a model call decides or words what code should send (needs/ask check, hand-off block, retries past 2 calls)"
   },
   "contact-05-two-issues": {
     "rules": [
@@ -43,28 +31,23 @@
   },
   "contact-06-volunteers-everything-long": {
     "rules": [
-      "H1",
-      "H8"
+      "H1"
     ],
-    "reason": "H1: a model call decides or words what code should send (needs/ask check, hand-off block, retries past 2 calls); H8: the contact hand-off block is the model's text, not built in code from the answers"
+    "reason": "H1: a model call decides or words what code should send (needs/ask check, hand-off block, retries past 2 calls)"
   },
   "contact-07-spanish-usted": {
     "rules": [
-      "H1",
-      "H5",
-      "H8",
-      "Q12"
+      "H1"
     ],
-    "reason": "H1: a model call decides or words what code should send (needs/ask check, hand-off block, retries past 2 calls); H5: hand-off or closing is sent, or the button opens, before the required pieces and floors; H8: the contact hand-off block is the model's text, not built in code from the answers; Q12: wrong language register (tu in Spanish)"
+    "reason": "H1: a model call decides or words what code should send (needs/ask check, hand-off block, retries past 2 calls)"
   },
   "contact-08-one-word": {
     "rules": [
       "H1",
       "H5",
-      "H8",
-      "Q6"
+      "H8"
     ],
-    "reason": "H1: a model call decides or words what code should send (needs/ask check, hand-off block, retries past 2 calls); H5: hand-off or closing is sent, or the button opens, before the required pieces and floors; H8: the contact hand-off block is the model's text, not built in code from the answers; Q6 now also bans \"what has this meant for you\" forms"
+    "reason": "H1: a model call decides or words what code should send (needs/ask check, hand-off block, retries past 2 calls); H5: hand-off or closing is sent, or the button opens, before the required pieces and floors (the harness's own intent list reads the issue question 'What about housing concerns you?' as a detail question); H8: the contact hand-off block is the model's text, not built in code (the mock block leaves personalWhy empty and a bare '200' is a fragment, which code no longer joins into personalWhy)"
   },
   "contact-09-hostile-accusation": {
     "rules": [

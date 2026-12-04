@@ -213,7 +213,7 @@ export function questionIntent(q: string): Intent {
   if (/^\W*(¿)?where\b|dónde/.test(t)) return 'where';
   if (/\bconnected|you or someone you know|do you (know|work)|how does .* affect you or people you know|cómo le afecta a usted o a personas/.test(t)) return 'connection';
   if (/\bwould .* (change|mean)|qué cambiaría|qué ha tenido que cambiar|what has changed/.test(t)) return 'change';
-  if (/\b(meant? for you|affect(ed|s)? you|significado para usted|le afecta)\b/.test(t)) return 'personal';
+  if (/\b(meant? for you|affect(ed|s)? you|significado para usted|le afecta|cost(s|ing)? (you|your|them)|changed? (for|in|about) (you|your)|qu[eé] le (ha )?(cost[oó]|cambi[oó])|le ha (costado|cambiado))\b/.test(t)) return 'personal';
   if (/\b(lean|where do you stand|your view|su opinión)\b/.test(t)) return 'view';
   return 'other';
 }
@@ -302,6 +302,9 @@ const BANNED_SHAPES: { name: string; re: RegExp }[] = [
   { name: 'how_do_you_feel', re: /\bhow (do|does|did) (you|that|it) (feel|make you feel)\b|\bcómo se (siente|sintió)\b/i },
   { name: 'meant_for', re: /\b(meant|mean|means)\s+(for|to)\b|\bwhat (has|have|had|does|do|did|would|will|could)\b[^?]{0,70}\bmeant?\b|\bwhat would (it|that|this) mean\b|\bqu[eé] (ha |han )?(significa|significad\w+|significar[ií]a\w*|ha supuesto|supone)\b/i },
   { name: 'what_happened', re: /\bwhat happened\b|\bqué pasó\b/i },
+  { name: 'what_was_that_like', re: /\bwhat (was|is|has been) (that|it|this) like\b/i },
+  { name: 'how_did_that_feel', re: /\bhow (did|does) (that|it|this) feel\b/i },
+  { name: 'generic_one_specific', re: /\b(give|share) (me )?(one|a) specific\b|\bone specific\b/i },
 ];
 
 /** Q6: banned shapes. Returns the names of every shape that matches. */
