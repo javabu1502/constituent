@@ -232,23 +232,24 @@ describe('generateQuestion', () => {
   const gen = (piece: string, target: string, msgs: Msg[], c = ctx()) => generateQuestion(campaignGuideDef, c, { kind: 'question', piece, target, fixed: false }, st(msgs, c));
   it('builds from the relation and the nouns in what they said', () => {
     const m = [G, u('my father works at the department of corrections.')];
-    expect(gen('detail', 'father', m)).toBe('What has your father told you about the department of corrections?');
-    expect(gen('change', '', m)).toBe('What would Department of Corrections vehicles change for your father?');
+    // no bare noun in a fixed frame: a detail question needs a noun and a verb of theirs
+    expect(gen('detail', 'father', m)).toBeNull();
+    expect(gen('change', '', m)).toBe('What would change for your father when it comes to Department of Corrections vehicles?');
   });
   it('has a question for every piece when they gave no relation, from the policy phrase', () => {
     const m = [G, u('I support it')];
     expect(gen('connection', '', m)).toBe('What connection do you or someone you know have to Department of Corrections vehicles?');
     // nothing of theirs to build on: no stock line, the piece is skipped
     expect(gen('detail', 'self', m)).toBeNull();
-    expect(gen('detail', 'self', [G, u('the vans break down a lot')])).toBe('What have you seen or been told about the vans?');
-    expect(gen('detail', 'self', [G, u('teacher')])).toBe('What have you seen as a teacher?');
+    expect(gen('detail', 'self', [G, u('the vans break down a lot')])).toBe('How often do the vans break down?');
+    expect(gen('detail', 'self', [G, u('teacher')])).toBeNull();
     expect(gen('officials_know', '', m)).toMatch(/^What do you want your officials to know/);
     expect(gen('view', '', m)).toBe('What is your view on Department of Corrections vehicles?');
   });
   it('speaks Spanish with usted', () => {
     const es = ctx({ lang: 'es', subject: 'el costo del cuidado infantil' });
     const m = [G, u('Mi mamá cuida a los niños')];
-    expect(gen('detail', 'mamá', m, es)).toBe('¿Qué le ha contado su mamá sobre los niños?');
+    expect(gen('detail', 'mamá', m, es)).toBeNull();
     expect(gen('change', '', m, es)).toBe('¿Qué cambiaría para su mamá en cuanto al costo del cuidado infantil?');
   });
   it('uses "this" when the policy has no name, never the title', () => {
@@ -290,7 +291,9 @@ describe('runTurn', () => {
   it('falls to the generator after two failures, never a third call', async () => {
     const r = await run(base, ['Tell me more about your father?']);
     expect(r).toMatchObject({ source: 'generator', modelCalls: 2 });
-    expect(r.reply).toBe('What has your father told you about the department of corrections?');
+    // the generator has nothing safe for the detail piece, so the engine moves to the next open piece
+    expect(r.plan).toMatchObject({ piece: 'change' });
+    expect(r.reply).toBe('What would change for your father when it comes to Department of Corrections vehicles?');
   });
   it('falls to the generator when the model call throws', async () => {
     const r = await runTurn({ def: campaignGuideDef, ctx: ctx(), messages: base, complete: async () => { throw new Error('boom'); } });
@@ -365,8 +368,26 @@ describe('the sufficiency judge inside the code guards', () => {
     }
     expect(parseVerdict(null, campaignGuideDef)).toBeNull();
   });
-  it('enough hands off, even before the code rule would', () => {
-    expect(plan(answered, V({ enough: true }))).toEqual({ kind: 'handoff', reason: 'judge' });
+  it('enough hands off once two questions were asked and answered, even before the code rule would', () => {
+    const two = [...answered, a(Q.detail), u('the vans break down a lot')];
+    expect(plan(two, V({ enough: true }))).toEqual({ kind: 'handoff', reason: 'judge' });
+  });
+  it('enough after ONE answered question is not a hand-off: one more question, promised as the last', () => {
+    const p = plan(answered, V({ enough: true }));
+    expect(p).toMatchObject({ kind: 'question', last: true });
+  });
+  it('the minimum is waived for a decline, "just write it" and a first message that holds every required piece', () => {
+    expect(plan([...answered, a(Q.detail), u("that's private")], V({ enough: true })).kind).toBe('handoff');
+    expect(plan([G, u('just write it')], V({ enough: true })).kind).toBe('handoff');
+    const all = [G, u('My father works at the department of corrections for eleven years and they need new vehicles to be safe.')];
+    const s = deriveState(campaignGuideDef, c, all);
+    expect(s.openingComplete).toBe(true);
+    expect(planFromState(campaignGuideDef, c, s, [], V({ enough: true }))).toEqual({ kind: 'handoff', reason: 'judge' });
+  });
+  it('a question opened with "One more question." is the last: the next answer is handed off whatever the judge says', () => {
+    const lastQ = 'One more question. What would the vans change for your father?';
+    const m = [...answered, a(Q.detail), u('the vans break down a lot'), a(lastQ), u('they are a danger')];
+    expect(plan(m, V({ missing: 'detail' }))).toEqual({ kind: 'handoff', reason: 'last_question' });
   });
   it('not enough asks the piece it names, about their words, only when that piece is open', () => {
     expect(plan(answered, V({ missing: 'detail', about: 'department of corrections' }))).toMatchObject({ kind: 'question', piece: 'detail', target: 'father', about: 'department of corrections' });
@@ -404,7 +425,8 @@ describe('the sufficiency judge inside the code guards', () => {
     expect((await run([G, u('just write it')], '{"enough": true}')).judgeCalls).toBe(0);
   });
   it('runTurn: enough costs one call and no wording call; not enough costs the judge plus the wording', async () => {
-    const e = await run(answered, '{"enough": true, "missing": null, "about": null, "why": "ok"}');
+    const two = [...answered, a(Q.detail), u('the vans break down a lot')];
+    const e = await run(two, '{"enough": true, "missing": null, "about": null, "why": "ok"}');
     expect(e).toMatchObject({ kind: 'handoff', judgeCalls: 1, modelCalls: 0 });
     const n = await run(answered, '{"enough": false, "missing": "detail", "about": null, "why": "no detail"}');
     expect(n).toMatchObject({ kind: 'question', judgeCalls: 1, modelCalls: 1, source: 'model' });

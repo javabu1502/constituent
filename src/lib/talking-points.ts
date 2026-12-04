@@ -19,6 +19,34 @@ const STOP = new Set([
 
 export const MAX_REQUIRED_POINTS = 5;
 
+/** Letters and digits in a string: a "point" with fewer than three is never a point ("H.R." has two). */
+const contentChars = (t: string): number => (t.match(/[\p{L}\p{N}]/gu) ?? []).length;
+
+/** Words whose period does not end a sentence: titles, "No.", "St.", and bill prefixes ("H.R.", "S.", "U.S."). */
+const ABBREVIATION = /(?:^|[\s("“'])(?:(?:[A-Za-z]\.){2,}$|(?:Dr|Mr|Mrs|Ms|Mx|Prof|Sen|Sens|Rep|Reps|Gov|Lt|Col|Gen|Sgt|Hon|Jr|Sr|St|Mt|Ft|No|Nos|Vol|Inc|Co|Corp|Ltd|vs|etc|e\.g|i\.e|cf|approx|Dept|Assn|Res|Con|Ch|Sec|Art|Ave|Blvd)\.$)/;
+/** A bare capital letter and a period that sits in front of a number: "S. 1318". */
+const BILL_LETTER = /(?:^|\s)[A-Z]\.$/;
+
+/** Sentence split that never breaks inside "H.R. 2184", "S. 1318", "U.S.", "Dr.", "Sen.", "Rep.", "No. 5" or a decimal. */
+export function splitSentences(text: string): string[] {
+  const out: string[] = [];
+  let start = 0;
+  const re = /[.!?]+["”')\]]*\s+(?=[A-Z0-9"“])/g;
+  for (let m = re.exec(text); m; m = re.exec(text)) {
+    const end = m.index + m[0].length;
+    const head = text.slice(start, m.index + m[0].trimEnd().length);
+    const next = text.slice(end);
+    const endsWithDot = /\.$/.test(head);
+    if (endsWithDot && ABBREVIATION.test(head)) continue;
+    // "S. 1318": a single capital letter and a period, then a number.
+    if (endsWithDot && BILL_LETTER.test(head) && /^\d/.test(next)) continue;
+    out.push(head.trim());
+    start = end;
+  }
+  out.push(text.slice(start).trim());
+  return out.filter(Boolean);
+}
+
 /** Split a template into points: one per line, bullet, or numbered item; sentences as a fallback. */
 export function parseTalkingPoints(template: string | null | undefined): string[] {
   const text = (template || '').replace(/\r/g, '').trim();
@@ -26,13 +54,10 @@ export function parseTalkingPoints(template: string | null | undefined): string[
   const lines = text
     .split(/\n+/)
     .map((l) => l.replace(/^\s*(?:[-*•▪·]|\d+[.)]|[a-z][.)])\s+/i, '').trim())
-    .filter((l) => l.length >= 3);
+    .filter((l) => contentChars(l) >= 3);
   if (lines.length >= 2) return lines;
   // One paragraph: fall back to sentences.
-  return text
-    .split(/(?<=[.!?])\s+(?=[A-Z0-9"“])/)
-    .map((s) => s.trim())
-    .filter((s) => s.length >= 3);
+  return splitSentences(text).filter((s) => contentChars(s) >= 3);
 }
 
 /** Function words that never identify a point, short ones included. */

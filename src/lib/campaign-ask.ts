@@ -57,3 +57,21 @@ export function buildAskInstruction(input: AskInput): string {
         : 'support it / vote yes';
   return `THE ASK SENTENCE MUST: name ${ref} and ask them to ${verb}.`;
 }
+
+/**
+ * A closing ask built in code from the campaign, used when the model's ask is missing or fails a check, so a letter
+ * never loses its ask: the organization's own sentence ("Cosponsor H.R. 2718." becomes "Please cosponsor H.R. 2718."),
+ * else the bill reference and the position. Null when there is neither a bill nor an organization ask.
+ */
+export function deterministicAsk(input: AskInput): string | null {
+  const own = normalizeAsk(input.ask);
+  const ref = String(input.billRef ?? '').trim();
+  if (own && /^[A-Za-z]/.test(own) && !/[\u00C0-\u017F\u00BF\u00A1]/.test(own) && !/\b(el|la|los|las|de|del|que|para|por|con)\b/i.test(own)) {
+    const t = own.replace(/[.!\s]+$/, '');
+    const body = /^(please|i )/i.test(t) ? t : `Please ${t.charAt(0).toLowerCase()}${t.slice(1)}`;
+    return `${body}${ref && !body.toLowerCase().replace(/[.\s]/g, '').includes(ref.toLowerCase().replace(/[.\s]/g, '')) ? ` (${ref})` : ''}.`;
+  }
+  if (!ref) return null;
+  if (input.stageGoal === 'cosponsor') return `Please cosponsor ${ref}.`;
+  return input.stance === 'oppose' ? `Please vote no on ${ref}.` : `Please vote yes on ${ref}.`;
+}

@@ -13,6 +13,7 @@
  * (committee membership, floor votes). Pool choice is seeded by the sender so
  * one person's letters are consistent while the population varies.
  */
+import { inOtherChamber, companionFor } from './bill-chamber';
 import type { Official } from '@/lib/types';
 import { lowerChamberName } from '@/lib/chambers';
 import { salutationTitle } from '@/lib/utils';
@@ -181,7 +182,8 @@ export function validateCampaignAsk(
   }
   if (stageGoal === 'cosponsor') return /cosponsor/i.test(a);
   if (verb === 'oppose') return /(oppose|vote no|against|reject)/i.test(a) && !/(support|vote yes)\b/i.test(a);
-  if (verb === 'support') return /(support|vote yes|back|pass|approve)/i.test(a) && !/(oppose|vote no|against)\b/i.test(a);
+  // A cosponsor ask is a support ask: an organization's own "Cosponsor H.R. 2718." is never thrown away for lacking the word "support".
+  if (verb === 'support') return /(support|vote yes|back|pass|approve|co-?sponsor|sign on)/i.test(a) && !/(oppose|vote no|against)\b/i.test(a);
   return true;
 }
 
@@ -256,6 +258,8 @@ export function buildEnvelope(
      *  appended after the ask so the official gets both the English letter
      *  and the original. Plain lines only: no closing, no name. */
     originalWords?: { language: SupportedLanguage; text: string } | null;
+    /** Text that may name a companion bill (the campaign's description, ask and points). */
+    campaignText?: string;
   }
 ): OfficialMessage {
   const lastName = official.lastName || official.name.split(' ').pop() || official.name;
@@ -269,6 +273,13 @@ export function buildEnvelope(
   const isExecutive = /mayor|supervisor|executive|governor/i.test(official.title || '') || (official.level !== 'local' && EXECUTIVE_TITLE.test(official.title || ''));
   const isNonVotingDelegate = official.level === 'federal' && NON_VOTING.has((official.state || '').toUpperCase());
 
+  // A cosponsor ask goes only to members of the chamber the bill is in. To the other chamber the ask is to support the bill,
+  // or its companion in that chamber when the campaign names one. The same core letter goes to everyone; only the ask is tailored.
+  const cosponsorAsk = opts.stageGoal === 'cosponsor' || /co-?sponsor/i.test(opts.coreAsk ?? '');
+  const otherChamber = !!opts.billRef && cosponsorAsk && opts.intent !== 'thank' && inOtherChamber(opts.billRef, official);
+  const companion = otherChamber ? companionFor(opts.campaignText ?? '', opts.billRef, official) : null;
+  const supportAsk = otherChamber ? `Please support ${opts.billRef}${companion ? `, or its companion ${companion}` : ''}.` : null;
+
   let subject: string;
   let opener: string;
   let closer: string;
@@ -278,7 +289,9 @@ export function buildEnvelope(
     closer = pick(THANKS_CLOSERS);
   } else {
     subject = opts.billRef
-      ? opts.stageGoal === 'cosponsor'
+      ? otherChamber
+        ? `Please support ${opts.billRef}`
+        : opts.stageGoal === 'cosponsor'
         ? `Please cosponsor ${opts.billRef}`
         : `Please ${opts.verb === 'oppose' ? 'oppose' : 'support'} ${opts.billRef}`
       : opts.coreSubject?.trim() ||
@@ -310,6 +323,8 @@ export function buildEnvelope(
     // otherwise the sender's validated AI ask wins, pools as fallback.
     if (opts.committeeName) {
       closer = pick(CLOSERS_COMMITTEE)(voteWord);
+    } else if (supportAsk) {
+      closer = supportAsk;
     } else if (opts.coreAsk?.trim()) {
       closer = opts.coreAsk.trim();
     } else if (opts.stageGoal === 'cosponsor' && opts.billRef) {

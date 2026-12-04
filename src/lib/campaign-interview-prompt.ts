@@ -14,7 +14,7 @@
 import { isNeutralAction } from '@/lib/action-bill';
 import { classifyAnswer, wordCount } from './answer-kind';
 import { CAMPAIGN_GUIDE_HANDOFF } from './campaign-guide-state';
-import type { QuestionPlan, State } from './guide-engine';
+import { cleanPhrase, type QuestionPlan, type State } from './guide-engine';
 import { systemText, type SystemBlock } from './system-blocks';
 import { guideSubject } from './opening-question';
 
@@ -50,7 +50,8 @@ export function campaignLeavesPositionOpen(
   campaign: Pick<CampaignInterviewContext, 'is_official' | 'direction' | 'parent_campaign_id'>,
   stance?: 'support' | 'oppose' | 'undecided' | null,
 ): boolean {
-  return (Boolean(campaign.is_official) || isNeutralAction(campaign)) && stance !== 'support' && stance !== 'oppose';
+  // A campaign with a fixed direction never leaves the position open.
+  return (Boolean(campaign.is_official) || isNeutralAction(campaign)) && !campaign.direction && stance !== 'support' && stance !== 'oppose';
 }
 
 type Turn = { role: string; content: string };
@@ -86,7 +87,7 @@ const PIECE_TEXT: Record<string, (policy: string, plan: QuestionPlan, state: Sta
       : plan.target === 'self'
       ? 'ONE CONCRETE DETAIL: something they have seen themselves, or been told, about the specific thing they just named. Build it from the nouns in their last answer.'
       : `ONE CONCRETE DETAIL about their ${state.relation ?? plan.target}: what the ${state.relation ?? plan.target} told them or what they saw. Build it from the nouns in their last answer ("my father works at the prison" becomes "What has your father told you about ...?"). Use "your ${plan.target}".`,
-  change: (policy) => `WHAT ${policy} WOULD CHANGE for them or the people they named, built from their words. Name the policy only by that phrase and ask what would change; never say what it would do (no "if it closed", "if it were cut", "if it passed").`,
+  change: (policy) => `WHAT ${policy} WOULD CHANGE for them or the people they named, built from their words: "What would ${policy} change for [their word for the person or thing]?". Name the policy only by that phrase and ask what would change; never say what it would do or what is true now (no "if it closed", "if it were cut", no outcome, no new person).`,
   view: (policy) => `THEIR VIEW of ${policy}: where they lean. It is theirs to state. Ask it in one open question that leans neither way and does not mention officials.`,
   officials_know: (policy) => `WHAT THEY WANT OFFICIALS TO KNOW about ${policy}. Ask it openly, with no suggested answer.`,
 };
@@ -106,7 +107,8 @@ export function campaignGuideTurnDirective(
   const done = asked.length ? ` Already asked, never ask again in any wording: ${asked.join(', ')}.` : '';
   const stated = [...state.specifics.durations, ...state.specifics.money, ...state.specifics.counts, ...state.specifics.dates];
   const known = stated.length ? ` They already told you: ${stated.slice(0, 6).join('; ')}. Never ask for those again.` : '';
-  const about = plan.about ? ` Ask it about "${plan.about}", their own words.` : '';
+  // Only a plain noun phrase of theirs is put to the model as the thing to ask about; a clause ("only gone down about nine hundred") pasted into a question reads as garbage.
+  const about = plan.about ? (cleanPhrase(plan.about) ? ` Ask it about "${plan.about}", their own words.` : ` Their words, for context only and never pasted into the question: "${plan.about}". Build the question on a noun in them.`) : '';
   const ackText = ack ? ' They just shared something personal. You may begin with ONE short clause of at most 8 words, ending in a period, that repeats a fact they gave using only their own words (for example "Two years, on Social Security."), then the one question. No sympathy, praise or evaluation in it. If you are unsure, skip the clause.' : '';
   const fix = correction ? `\n\n## CORRECTION\n${correction}` : '';
   return `${facts} The hand-off sentence is never allowed in your reply. Ask exactly one question, one sentence, for this piece only: ${PIECE_TEXT[plan.piece](policy, plan, state)}${about}${ackText}${done}${known} Do not repeat or rephrase any earlier question of yours. Name the thing you ask about only in their own words, and assert nothing they did not say: no problem, condition, cause or outcome (no "problems", "worn", "cuts", "losing", "affecting", no "if" clause about what the policy would do, no new person such as "parents" or "customers").${fix}`;
