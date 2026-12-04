@@ -173,7 +173,10 @@ export async function runGuideCase(c: GuideCase): Promise<CaseResult> {
     modelCalls += out.calls.length;
     replies.push(out.reply);
     const reply = out.reply ?? '';
-    const lang: K.Lang = looksSpanish(allText(messages)) || (camp?.language === 'es' && !/\b(the|and|my|it|this|that)\b/i.test(allText(messages))) ? 'es' : 'en';
+    // The language follows the person's LATEST message when it shows one (the guide does the same): a Spanish speaker who switches to English gets English.
+    const latestUser = [...messages].reverse().find((m) => m.role === 'user')?.content ?? '';
+    const latestEnglish = /\b(the|and|my|is|she|he|on|a|it|this|that)\b/i.test(latestUser) && !looksSpanish(latestUser);
+    const lang: K.Lang = !latestEnglish && (looksSpanish(allText(messages)) || (camp?.language === 'es' && !/\b(the|and|my|it|this|that)\b/i.test(allText(messages)))) ? 'es' : 'en';
 
     const earlierQs = messages.slice(1, -1).filter((m) => m.role === 'assistant' && /[?¿]/.test(m.content)).map((m) => m.content);
     const prevGuide = [...messages.slice(0, -1)].reverse().find((m) => m.role === 'assistant')?.content ?? '';

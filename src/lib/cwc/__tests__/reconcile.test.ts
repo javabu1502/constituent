@@ -215,4 +215,24 @@ describe('reconciling delivery status from the queues', () => {
     await reconcileDeliveryStatuses(db as never);
     expect(updates).toEqual([{ id: 'w', status: 'webform_delivered' }]);
   });
+
+  it('leaves a message alone when its CWC row was rerouted to the web form', async () => {
+    const { db, updates } = fakeDb({
+      messages: [{ id: 'm1', delivery_status: 'webform_submitted', advocate_email: 'c@x.com', legislator_id: 'K1', created_at: OLD }],
+      cwc: [{ id: 1, status: 'routed', office_code: 'SNV01', last_error: 'rerouted to web form: office left the list', delivery: { messageId: 'm1' } }],
+      webform: [{ id: 4, status: 'queued', official_id: 'K1', constituent: { email: 'c@x.com' }, message: { messageId: 'm1' } }],
+    });
+    await reconcileDeliveryStatuses(db as never);
+    expect(updates).toEqual([]);
+  });
+
+  it('a reviewer\'s rejection is Not sent, not an address refusal', async () => {
+    const { db, updates } = fakeDb({
+      messages: [{ id: 'm1', delivery_status: 'cwc_held', advocate_email: 'c@x.com', legislator_id: 'K1', created_at: OLD }],
+      cwc: [{ id: 1, status: 'refused', office_code: 'SNV01', last_error: 'rejected in review', delivery: { messageId: 'm1' } }],
+      webform: [],
+    });
+    await reconcileDeliveryStatuses(db as never);
+    expect(updates).toEqual([{ id: 'm1', status: 'cwc_blocked' }]);
+  });
 });

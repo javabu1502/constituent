@@ -77,6 +77,8 @@ export interface GuideDef {
   defaultPiece: string;
   /** Order in which pieces are tried when classifying a question. */
   classifyOrder: string[];
+  /** The hand-off cannot happen before this many questions were asked AND answered, unless the person declined, said to just write it, or gave every required piece in their first message. Default 0. */
+  minAnsweredQuestions?: number;
   /** Questions the guide may ask (not counting the greeting). */
   ceiling: (ctx: GuideCtx, state: State) => number;
   /** Hand-off needs one of these once the required pieces are closed (waived after a decline, write-it or a spent budget). */
@@ -89,6 +91,8 @@ export interface GuideDef {
     crisis: Record<Lang, string>;
     needMore: Record<Lang, string>;
     redirect: (ctx: GuideCtx) => string;
+    /** Sent once, then the guide stops, when ctx.flags.contrary is set (the person's stated view is against a fixed-position campaign). */
+    contrary?: (ctx: GuideCtx) => string;
     /** The short sentence that opens the last question ("One more question."). Omit it and the guide never says so. */
     lastQuestion?: Record<Lang, string>;
     /** One sentence in the greeting saying what a useful answer looks like (copy reads it; the engine does not). */
@@ -114,6 +118,8 @@ export interface GuideCtx {
   subject: string | null;
   /** Switches the guide definition reads (campaign: positionOpen, openingQuestion). */
   flags: Record<string, boolean>;
+  /** A short reference for the campaign's subject (a bill number), when there is one. */
+  ref?: string | null;
   /** Patterns a guide line may never contain (the long bill title, a BDR number). */
   forbidden: RegExp[];
   /** One short fixed sentence code puts in front of the guide's FIRST question (the contact guide's "The price of gas can be its own letter."). Never in the model's wording; validators run on the question alone. */
@@ -189,9 +195,13 @@ export interface State {
   changeStated: boolean;
   floorsMet: boolean;
   language: Lang;
+  /** Guide questions the person answered (a decline or an off-topic reply is not an answer). */
+  answeredQuestions: number;
+  /** Their first message alone held every required piece, by the deterministic detectors. */
+  openingComplete: boolean;
 }
 
-export type SayLine = 'crisis' | 'redirect' | 'need_more';
+export type SayLine = 'crisis' | 'redirect' | 'need_more' | 'contrary';
 
 export interface QuestionPlan {
   kind: 'question';

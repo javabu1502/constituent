@@ -37,13 +37,18 @@ export async function GET(request: NextRequest) {
     const db = createAdminClient();
     const nowIso = new Date().toISOString();
 
-    // Claimable means queued and due. A row whose run_after is in the future
-    // is a backoff we should not cut short.
+    // Claimable means queued and due, or leased with a lease that has run
+    // out. The second case is a worker that died mid-run: the claim function
+    // reclaims such a row, but this check used to count only 'queued', so a
+    // crashed run left its row stranded until GitHub's own schedule next
+    // fired, which is hours. A row whose run_after is in the future is a
+    // backoff we should not cut short.
     const { count, error } = await db
       .from('webform_send_queue')
       .select('id', { count: 'exact', head: true })
-      .eq('status', 'queued')
-      .or(`run_after.is.null,run_after.lte.${nowIso}`);
+      .or(
+        `and(status.eq.queued,run_after.is.null),and(status.eq.queued,run_after.lte.${nowIso}),and(status.eq.leased,lease_expires_at.lt.${nowIso})`,
+      );
 
     if (error) {
       console.error('[webform-dispatch] queue read failed:', error.message);

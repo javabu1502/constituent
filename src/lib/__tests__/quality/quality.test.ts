@@ -37,11 +37,11 @@ if (process.env.QUALITY_REGEN === '1') {
 }
 
 describe('case file', () => {
-  it('has the 90 cases, by area', () => {
+  it('has the 91 cases, by area', () => {
     const by: Record<string, number> = {};
     for (const c of CASES.cases) by[areaOf(c)] = (by[areaOf(c)] ?? 0) + 1;
-    expect(CASES.cases).toHaveLength(90);
-    expect(by).toEqual({ campaign: 34, story: 15, letter: 12, contact: 15, compose: 11, revise: 2, follow_up_questions: 1 });
+    expect(CASES.cases).toHaveLength(91);
+    expect(by).toEqual({ campaign: 35, story: 15, letter: 12, contact: 15, compose: 11, revise: 2, follow_up_questions: 1 });
   });
   it('has unique ids', () => expect(new Set(CASES.cases.map((c) => c.id)).size).toBe(CASES.cases.length));
 });

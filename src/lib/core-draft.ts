@@ -1,14 +1,15 @@
 import { isNeutralAction } from '@/lib/action-bill';
 import { NextResponse } from 'next/server';
 import { clipAtSentence } from '@/lib/clip-sentence';
-import { buildAskInstruction } from '@/lib/campaign-ask';
+import { buildAskInstruction, deterministicAsk } from '@/lib/campaign-ask';
 import { z } from 'zod';
 import { callClaude, deDash, extractJSON } from '@/lib/claude';
 import { sanitizeAiJurisdiction, getJurisdiction, jurisdictionSource } from '@/lib/issue-jurisdiction';
 import { validateCampaignAsk } from '@/lib/envelope';
 import { detectLanguage, translateToEnglish, type SupportedLanguage } from '@/lib/language';
-import { cleanBillTitle, answerTurns, letterProblems, stripLetterProblems, stripCadence, restoreSupporterFigures, restoreSupporterStanding, supporterStanding, type LetterContext } from '@/lib/letter-fidelity';
+import { cleanBillTitle, answerTurns, letterProblems, pointBlockRun, stripLetterProblems, stripCadence, restoreSupporterFigures, restoreSupporterStanding, supporterStanding, type LetterContext } from '@/lib/letter-fidelity';
 import { detectStance } from '@/lib/guide-engine';
+import { hasFixedPosition, resolveCampaignStance } from '@/lib/campaign-stance';
 import { classifyAnswer } from '@/lib/answer-kind';
 import { parseTalkingPoints, effectiveCoverage, missingPoints, appendMissingPoints, type PointJudge } from '@/lib/talking-points';
 import {
@@ -95,7 +96,16 @@ export type CoreInput = z.infer<typeof coreSchema>;
  * a test (or a script) can run the same prompt and gates against a campaign
  * object and a mocked model.
  */
-export async function draftCoreMessage(data: CoreInput, campaign: CoreCampaign | null): Promise<NextResponse> {
+export async function draftCoreMessage(data: CoreInput, campaignIn: CoreCampaign | null): Promise<NextResponse> {
+  // A campaign with a fixed direction is never an open weigh-in, whatever else it is flagged as: the position is the campaign's.
+  const campaign: CoreCampaign | null = campaignIn && hasFixedPosition(campaignIn) ? { ...campaignIn, is_official: false } : campaignIn;
+  if (campaign && hasFixedPosition(campaignIn!)) {
+    // Defence in depth behind the guide: someone who said the opposite gets no letter under this campaign's ask or points.
+    const said = [...(data.interview ?? []).filter((m) => m.role === 'user').map((m) => ({ role: 'user', content: m.content })), ...(data.personalWhy ? [{ role: 'user', content: data.personalWhy }] : [])];
+    if (resolveCampaignStance(campaignIn!, said).kind === 'contrary') {
+      return NextResponse.json({ error: 'not_available', reason: 'contrary_stance', message: 'This campaign is for people who share its position. To share a different view, write to your officials from the Write to Your Officials page.' }, { status: 409 });
+    }
+  }
   // Bilingual: a participant who writes in Spanish gets an English letter
   // drafted from a faithful translation of their words, plus their original
   // Spanish appended by the envelope, plus a Spanish reading copy of the
@@ -216,11 +226,11 @@ export async function draftCoreMessage(data: CoreInput, campaign: CoreCampaign |
   // unchanged.
   const lengthRule =
     'The opening, the body and the ask are read as one letter. Together they run up to 220 words when the constituent shared a personal story, and up to 160 words when they did not. A short letter is fine. Do not pad to reach a length.';
-  const longWords = stateOnly ? 230 : 270;
-  const longTarget = stateOnly ? 180 : 220;
+  const longWordsBase = stateOnly ? 230 : 270;
+  const longTargetBase = stateOnly ? 180 : 220;
   // The opening and the ask add roughly fifty words to the body, so the
   // whole-letter ceiling sits above the body ceiling by about that much.
-  const longWordsFull = stateOnly ? 290 : 340;
+  const longWordsFullBase = stateOnly ? 290 : 340;
   // Talking points: an organization's campaign makes every point by default
   // (that is what the org is asking for); official weigh-ins and "fit" mode
   // use the ones that connect. Points are always paraphrased, never pasted.
@@ -230,6 +240,11 @@ export async function draftCoreMessage(data: CoreInput, campaign: CoreCampaign |
   const billTitleClean = cleanBillTitle(campaign?.bill_title);
   const city = data.city?.trim().replace(/[\r\n"]+/g, ' ') || '';
   const requireAllPoints = !!campaign && effectiveCoverage(campaign) === 'all' && points.length > 0;
+  // Room for the points: about 25 words for each point beyond three, on top of the base range, never past 320 in the body.
+  const pointRoom = requireAllPoints ? 25 * Math.max(0, points.length - 3) : 0;
+  const longWords = Math.min(320, longWordsBase + pointRoom);
+  const longTarget = Math.min(longWords - 20, longTargetBase + pointRoom);
+  const longWordsFull = Math.min(380, longWordsFullBase + pointRoom);
   const talkingPointsRule = requireAllPoints
     ? `- The organization's talking points are listed as separate items. Carry EVERY one of them (there are ${points.length}) into the letter, each in your own words and in the constituent's voice, in whatever order reads best. Whatever a point says, it goes in: you may reword it and combine it with the constituent's reasons, but you may not skip it, soften it, shorten it to nothing, or judge whether it is good, relevant or sensible. A point may be one short sentence. Work the points into the letter's connecting sentences where that reads naturally. Numbers from the talking points may be used. Never paste.`
     : '- Use the campaign\'s talking points that fit what the constituent wrote, in your own order and your own words, and leave out any that do not fit. Do not stretch a point to make it fit. Numbers from the talking points may be used when they strengthen the case. Never paste.';
@@ -249,9 +264,13 @@ export async function draftCoreMessage(data: CoreInput, campaign: CoreCampaign |
 - Do NOT address any official, reference any specific official, or assume which chamber or committee will read it.
 - Do NOT include a greeting, sign-off, the constituent's name, or their address anywhere.
 - Do NOT end the body with a request to the reader. The closing request is the separate "ask" field.
-- First person, plain human language. ${lengthRule}${requireAllPoints ? ' If making every talking point needs more room, the letter may run to 260 words.' : ''}
+- First person, plain human language. ${lengthRule}${requireAllPoints ? ` If making every talking point needs more room, the letter may run to ${Math.min(320, 260 + pointRoom)} words.` : ''}
 - THE ORDER OF THE LETTER. An office reads the first two sentences to learn who is writing and what they want, so those come first. Sentence one is the "opening": who the writer is. Sentence two is the first sentence of the body: their position, which is the specific thing they want done, stated as their own view ("I want Congress to keep Medicaid funding where it is."). If POSITION says they have not taken a side, that sentence says so plainly instead. After it comes their personal story in their own words, when they shared one. The "ask" closes the letter and restates what they want once. The position is stated in those two places and nowhere else.
 - Write flat declarative sentences. Do not use these shapes: three parallel items in a row, "not X but Y", "this is not X, it is Y", "X is not Y. It is Z.", fragments for emphasis ("Not a month. Not a week."), "this is not abstract", a closing line that turns the meaning around, a stock opener ("X has real consequences for real people"), or any dash. If you want a dash, end the sentence and start a new one.
+- WORK THE POINTS IN. When the constituent shared their own words, attach each organization point to the nearest related thing they said, in the same sentence or the next ("Like him, about 60 percent of the people in county jails have not been convicted"). Points that connect to nothing they said go together in one short paragraph just before the ask. Never put three or more point sentences in a row, never a list, and never the whole set of points after their story as a block.
+- AN ORGANIZATION'S POINT IS THE ORGANIZATION'S. Never write it as the constituent's own experience ("I have seen...", "In my work...", "units like ours") unless they said it themselves. Say it as a plain fact about people in general, or tie it to what they did say.
+- NO CAUSES NOBODY STATED. Connecting and explaining sentences are welcome; a cause or a general fact about the world that neither the constituent nor the organization stated is not. Do not write "that is why", "exists because", "which means" or "because" to join two things unless the cause is in their words, the points or the campaign description. Bad: "that shortfall is why units like ours close", "Part-time rentals like mine add income for homeowners", "they are waiting for trial because they cannot come up with money", "and the harm to their lives keeps going long after they get out", "so the money does not have to come from somewhere else".
+- WHEN THE ASK IS TO COSPONSOR, the position sentence says the constituent supports the bill by its number ("I support H.R. 3390."). Never write that Congress, the Senate or the House should cosponsor: the same body goes to both chambers, and only members of the chamber the bill is in can cosponsor it.
 - Carry the organization's points in different sentence forms. Never write three sentences in a row that begin the same way, and never one parallel sentence per point.
 - The body's first sentence is their position. It must not restate who the constituent is or where they are; the opening already did.
 - ONE issue only — the one given. Do not drift into other topics.
@@ -346,12 +365,14 @@ Draft the core message.`;
     const supporterTurns = interview.filter((m) => m.role === 'user').map((m) => m.content.trim());
     const letterCtx: LetterContext = {
       supporter: [userOwnWords, inOwn, inWhy, ...supporterTurns, original?.text ?? ''].filter(Boolean).join(' '),
-      material: [campaign?.headline, campaign?.description, billTitleClean, campaign?.message_template].filter(Boolean).join(' '),
+      material: [campaign?.headline, campaign?.description, billTitleClean, campaign?.message_template].filter(Boolean).join('\n'),
       billRef: campaign?.bill_ref ?? null,
+      points,
       billTitle: billTitleClean,
       noGoal: !campaign && !inputGoal,
     };
     let lettersRetried = false;
+    let blockRetried = false;
 
     const suppliedBills = new Set(billNumbers(`${statSource} ${inOwn} ${inIssue} ${inGoal}`));
 
@@ -464,6 +485,18 @@ Draft the core message.`;
           continue;
         }
       }
+      // The points were appended as a block after the person's story: three or more sentences in a row that are each a point and hold nothing of theirs. One retry.
+      if (requireAllPoints && !blockRetried && hasStory) {
+        const run = pointBlockRun(body, letterCtx);
+        if (run) {
+          blockRetried = true;
+          correction = `YOUR PREVIOUS DRAFT PASTED THE ORGANIZATION'S POINTS AS A BLOCK: ${run.length} sentences in a row that hold only the organization's points and nothing the constituent said: ${run.map((r) => `"${r}"`).join(' ')} Work each point into the letter by attaching it to the nearest related thing the constituent said, in the same sentence or the next. Points that connect to nothing they said go together in one short paragraph before the ask. Never three point sentences in a row. Keep every point and every detail of theirs.`;
+          rejects.push(`attempt ${attempt}: ${correction.slice(0, 120)}`);
+          keepSoft(body, out);
+          body = '';
+          continue;
+        }
+      }
       // An invented bill name ("Breakfast for Every Nevada Student Act") is
       // a fact the office will check (2026-10-13 quality run).
       const actNames = [...draftFull.matchAll(/\b((?:[A-Z][\w'-]*\s+){1,7}Act)\b/g)].map((m) => m[1]);
@@ -546,7 +579,7 @@ Draft the core message.`;
         continue;
       }
       const openingText = String(out?.opening ?? '').trim();
-      if (attempt === 0 && openingText && openingRepeatsBody(openingText, body)) {
+      if (attempt === 0 && openingText && openingRepeatsBody(openingText, body, campaign?.headline ?? '')) {
         correction = 'YOUR PREVIOUS DRAFT repeated the opening sentence inside the body. The opening and the body are read together: state the constituent\'s background ONCE. Rewrite the body so it starts with the case, not with the same introduction.';
         rejects.push(`attempt ${attempt}: ${correction.slice(0, 120)}`);
         body = '';
@@ -575,6 +608,8 @@ Draft the core message.`;
     // and then the organization's points.
     body = stripLetterProblems(body, letterCtx);
     body = stripCadence(body);
+    // "I want Congress to cosponsor H.R. 3390": members cosponsor, bodies do not, and this body goes to both chambers.
+    body = body.replace(/\b(?:I|we)\s+(?:want|ask|urge|hope)\s+(?:Congress|the Senate|the House|lawmakers|the Legislature|you|them)\s+to\s+co-?sponsor\s+([^.]+)\./gi, (_m, what: string) => `I support ${what.trim()}.`);
     body = restoreSupporterFigures(body, supporterTurns.length ? supporterTurns : [inOwn].filter(Boolean));
     if (body.trim().length < 15) {
       console.warn('[generate-core] refused: nothing left after the fidelity checks');
@@ -599,14 +634,20 @@ Draft the core message.`;
         : null;
     const rawOpening = deDash(String(out?.opening ?? '').trim());
     const opening =
-      rawOpening.length >= 20 && rawOpening.length <= 400 && !/^dear\b/i.test(rawOpening) && !/i am writing to you as your constituent because your vote/i.test(rawOpening) && detectUnsourcedStats(rawOpening, statSource).length === 0 && !openingRepeatsBody(rawOpening, body)
+      rawOpening.length >= 20 && rawOpening.length <= 400 && !/^dear\b/i.test(rawOpening) && !/i am writing to you as your constituent because your vote/i.test(rawOpening) && detectUnsourcedStats(rawOpening, statSource).length === 0 && !openingRepeatsBody(rawOpening, body, campaign?.headline ?? '')
         ? rawOpening
         : null;
     // Who the writer is must be in the letter. A null opening is built from their own sentence when they gave one; a dropped standing is put back.
     const standingTurns = supporterTurns.length ? supporterTurns : [inOwn].filter(Boolean);
     const standing = supporterStanding(standingTurns)[0];
     let openingFinal = opening;
-    if (!openingFinal && standing && standing.sentence.length >= 20 && standing.sentence.length <= 400 && !openingRepeatsBody(standing.sentence, body)) openingFinal = deDash(standing.sentence);
+    if (!openingFinal && standing && standing.sentence.length >= 20 && standing.sentence.length <= 400 && !openingRepeatsBody(standing.sentence, body, campaign?.headline ?? '')) openingFinal = deDash(standing.sentence);
+    const repaired: string[] = [];
+    // Never lose the opening: their own stated standing, else the neutral constituent opening.
+    if (!openingFinal && campaign) {
+      openingFinal = campaign.bill_ref ? `I am writing as your constituent about ${campaign.bill_ref}.` : 'I am writing as your constituent.';
+      repaired.push('opening');
+    }
     body = restoreSupporterStanding(body, openingFinal ?? '', standingTurns);
     const rawAsk = deDash(String(out?.ask ?? '').trim());
     // Campaign asks must name the bill and match the direction exactly —
@@ -621,6 +662,20 @@ Draft the core message.`;
           ? null
           : rawAsk
         : null;
+    // Never lose the ask: when it is missing or failed a check, build it from the campaign's own ask and bill reference.
+    let askFinal = ask;
+    if (!askFinal && campaign && (campaign.bill_ref || campaign.ask)) {
+      askFinal = deterministicAsk({ ask: campaign.ask, billRef: campaign.bill_ref, stageGoal: campaign.stage_goal, stance: stanceVerb === 'oppose' ? 'oppose' : 'support' });
+      if (askFinal) repaired.push('ask');
+    }
+    // Never lose the subject: from the bill reference and the first fact of theirs that carries a figure or a standing.
+    let subjectFinal: string | null = subject;
+    if (!subjectFinal && campaign) {
+      const fact = [...supporterTurns, inOwn].filter(Boolean).flatMap((t) => t.split(/(?<=[.!?])\s+|\n+/)).map((x) => x.trim().replace(/[.!?]+$/, '')).find((x) => x.length >= 12 && x.length <= 70 && (/\d|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|forty|fifty)\b/i.test(x) || supporterStanding([x]).length > 0));
+      const made = clipAtSentence(deDash([campaign.bill_ref, fact].filter(Boolean).join(': ') || campaign.headline), 90);
+      if (made && made.length >= 8) { subjectFinal = made; repaired.push('subject'); }
+    }
+    if (repaired.length) console.info('[generate-core] repaired in code:', repaired.join(', '));
     // AI jurisdiction is advisory: the client applies it ONLY when no
     // deterministic rule matched the issue text.
     const jurisdiction = sanitizeAiJurisdiction(out?.jurisdiction)?.weights ?? null;
@@ -639,7 +694,7 @@ Draft the core message.`;
     // Spanish reading copy of the core: for the participant's eyes, never sent.
     const rawBodyEs = original ? deDash(String(out?.body_es ?? '').trim()) : '';
     const body_es = rawBodyEs.length >= 40 ? rawBodyEs : null;
-    return NextResponse.json({ body, subject, opening: openingFinal, ask, jurisdiction, jurisdiction_reason, federal_chamber, jurisdiction_source: routingSource, body_es, original });
+    return NextResponse.json({ body, subject: subjectFinal, opening: openingFinal, ask: askFinal, jurisdiction, jurisdiction_reason, federal_chamber, jurisdiction_source: routingSource, body_es, original });
   } catch (err) {
     console.error('[generate-core] failed:', err);
     return NextResponse.json({ error: 'Message drafting is unavailable right now' }, { status: 503 });

@@ -20,6 +20,10 @@ interface AddressAutocompleteProps {
   label?: string;
   /** Show the optional hint text */
   optional?: boolean;
+  /** Label classes, so the field can match the form it sits in. */
+  labelClassName?: string;
+  /** Mark the label as required, as the fields around it are. */
+  required?: boolean;
   /** The language of the fields around it. Omitted, English. */
   lang?: string | null;
 }
@@ -107,6 +111,8 @@ export function AddressAutocomplete({
   onAddressChange,
   label = 'Address',
   optional = false,
+  labelClassName = 'label block mb-1.5',
+  required = false,
   lang,
 }: AddressAutocompleteProps) {
   const c = campaignPageCopy(lang);
@@ -259,8 +265,8 @@ export function AddressAutocomplete({
         </p>
       )}
       <div>
-        <label htmlFor="address-autocomplete" className="label block mb-1.5">
-          {label}
+        <label htmlFor="address-autocomplete" className={labelClassName}>
+          {label}{required && <> <span className="text-red-500">*</span></>}
         </label>
         <input
           ref={inputRef}

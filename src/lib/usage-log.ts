@@ -117,6 +117,47 @@ export function logUsage(input: UsageLogInput): void {
   }
 }
 
+export interface RoutingLogInput {
+  /** 'rule:<name>' | 'model' | 'failed' */
+  source: string;
+  level: string | null;
+  body: string;
+  confidence: string;
+  status: string;
+  needsConfirmation: boolean;
+  checkRan: boolean;
+  checkAgreed: boolean | null;
+  checkChanged: boolean;
+}
+
+/**
+ * One line per routing decision (feature "routing"). No words from the person
+ * and no letter text: only which rule or model decided, and what it decided.
+ */
+export function routingRecord(i: RoutingLogInput) {
+  return {
+    evt: 'routing_decision',
+    feature: 'routing',
+    source: i.source,
+    level: i.level,
+    body: i.body,
+    confidence: i.confidence,
+    status: i.status,
+    needs_confirmation: i.needsConfirmation,
+    check_ran: i.checkRan,
+    check_agreed: i.checkAgreed,
+    check_changed: i.checkChanged,
+  };
+}
+
+export function logRoutingDecision(input: RoutingLogInput): void {
+  try {
+    console.log(JSON.stringify(routingRecord(input)));
+  } catch {
+    // ignore
+  }
+}
+
 /**
  * Merge streamed usage events into one usage object. `message_start` carries
  * the input and cache counts, `message_delta` carries cumulative output_tokens

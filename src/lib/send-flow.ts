@@ -119,6 +119,9 @@ export interface DoneCopy {
   doneSent: (name: string) => string;
   doneSending: (name: string) => string;
   doneLabelled: (name: string, label: string) => string;
+  /** A line for a letter that did not arrive, with what to do next when there is something to do. */
+  doneNotDelivered?: (name: string, label: string, next: string | null) => string;
+  nextStep?: (status: string) => string | null;
   doneOpened: (name: string) => string;
   doneFormOpened: (name: string) => string;
   doneCopied: (name: string) => string;
@@ -145,6 +148,7 @@ export function doneLineFor(
   const text =
     kind === 'sent' ? copy.doneSent(name)
       : kind === 'sending' ? copy.doneSending(name)
+      : kind === 'not_delivered' && copy.doneNotDelivered ? copy.doneNotDelivered(name, copy.statusLabel(status ?? ''), copy.nextStep?.(status ?? '') ?? null)
       : kind === 'held' || kind === 'not_delivered' ? copy.doneLabelled(name, copy.statusLabel(status ?? ''))
       : kind === 'opened' ? copy.doneOpened(name)
       : kind === 'form_opened' ? copy.doneFormOpened(name)
@@ -186,6 +190,8 @@ export interface DoneHeadlineCopy {
   sent: string;
   done: string;
   finishInEmail: string;
+  /** Optional: every letter is with us but not all are delivered yet. */
+  onItsWay?: string;
   nothingSentYet: string;
   sentCount: (sent: number, total: number) => string;
 }
@@ -197,7 +203,14 @@ export interface DoneHeadlineCopy {
 export function doneHeadline(summary: DoneSummary, copy: DoneHeadlineCopy, phone = false): string {
   if (!summary.anyActed) return copy.nothingSentYet;
   if (!summary.allActed) return copy.sentCount(summary.actedCount, summary.lines.length);
-  if (summary.anyDeliveredByUs) return copy.sent;
+  // "Sent" is a claim about every letter. One that was only opened in the
+  // person's email app is not sent until they press send there, so a mix of
+  // ours and theirs no longer reads "Sent".
+  const byUs = summary.lines.every((l) => l.kind === 'sent' || l.kind === 'sending' || l.kind === 'held');
+  if (byUs) {
+    const everyDelivered = summary.lines.every((l) => l.kind === 'sent');
+    return everyDelivered || !copy.onItsWay ? copy.sent : copy.onItsWay;
+  }
   return phone ? copy.done : copy.finishInEmail;
 }
 

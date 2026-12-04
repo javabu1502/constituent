@@ -106,6 +106,11 @@ export const trackSendSchema = z.object({
   // fields feed the send queue's delivery record; they are NOT written to
   // the messages table (the queue is service-role-only and needs the full
   // address for constituent verification + the XML payload).
+  // The /contact router's decision that the matter is federal. Optional: the
+  // server also derives one, and a campaign's comes from its own row.
+  // A policy area a model chose at draft time. Validated against the 32 values on the server.
+  loc_topic: z.string().max(80).optional(),
+  federal_basis: z.object({ source: z.literal('router'), evidence: z.string().min(1).max(100) }).optional(),
   cwc: z
     .object({
       prefix: z.enum(['Mr.', 'Mrs.', 'Miss', 'Ms.', 'Dr.']),
@@ -416,6 +421,7 @@ export const storyChatSchema = z.object({
 // Guided chat on an advocacy campaign's participation flow; same shape as
 // the story chat plus the participant's stance.
 export const campaignChatSchema = z.object({
+  surface: z.enum(['page', 'embed', 'custom']).optional(),
   stance: z.enum(['support', 'oppose', 'undecided']).optional(),
   campaignSlug: z.string().min(1).max(120),
   messages: z

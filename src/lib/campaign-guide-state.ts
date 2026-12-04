@@ -18,7 +18,8 @@
  * Client-safe: no server imports. The Draft button calls canDraftFromGuide,
  * which is the same engine function the server plans its hand-off with (H7).
  */
-import { LAST_QUESTION, USEFUL_ANSWER, CRISIS_LINE } from './guide-wording';
+import { resolveCampaignStance } from './campaign-stance';
+import { CRISIS_LINE, LAST_QUESTION, USEFUL_ANSWER } from './guide-wording';
 import { canDraft, specificsIn, stanceIn, RELATIONS, WORD_END, type GuideCtx, type GuideDef, type Lang, type Msg, type PieceDef } from './guide-engine';
 
 export type GuidePiece = 'connection' | 'detail' | 'change' | 'view' | 'officials_know';
@@ -85,31 +86,22 @@ const pieces: PieceDef[] = [
     match: [],
     targetOf: detailTarget,
     // First the person they named, else what they saw themselves; the second question is about today.
+    // No template here: a detail question the generator can send must be safe by construction, so it is built by `slotQuestion`
+    // (generate.ts) from a noun and a verb of THEIRS in their last answer, or not at all. A noun dropped into a fixed frame is never sent.
     targets: (s) => [s.relation ?? 'self', 'current', ...(s.relation ? ['self'] : [])],
-    templates: [
-      { target: '@relation', needs: ['relation'], text: { en: 'What has your {relation} told you about {noun}?', es: '¿Qué le ha contado su {relation} sobre {noun}?' } },
-      // Built on the judge's own noun phrase from their words ("the vans"); two forms per target, rotated, so two lines in a row do not read alike.
-      { target: 'current', needs: ['phrase'], text: { en: 'What is happening with {phrase} right now?', es: '¿Qué está pasando ahora con {phrase}?' } },
-      { target: 'current', needs: ['phrase'], text: { en: 'What have you noticed about {phrase} right now?', es: '¿Qué ha notado ahora sobre {phrase}?' } },
-      { target: 'self', needs: ['phrase'], text: { en: 'What have you seen or heard about {phrase}?', es: '¿Qué ha visto o escuchado sobre {phrase}?' } },
-      { target: 'self', needs: ['phrase'], text: { en: 'What do you know firsthand about {phrase}?', es: '¿Qué sabe usted de primera mano sobre {phrase}?' } },
-      // The next three hold a noun or role of THEIRS; with none there is nothing to build on and the piece is skipped.
-      { target: 'current', needs: ['noun'], text: { en: 'What is happening with {noun} right now?', es: '¿Qué está pasando ahora con {noun}?' } },
-      { target: 'self', needs: ['noun'], text: { en: 'What have you seen or been told about {noun}?', es: '¿Qué ha visto o qué le han contado sobre {noun}?' } },
-      { target: 'self', needs: ['role'], text: { en: 'What have you seen as a {role}?', es: '¿Qué ha visto en su trabajo como {role}?' } },
-    ],
+    templates: [],
   },
   {
     id: 'change',
     required: true,
     volunteeredBy: ['need'],
     exemptFromBuildsOn: true,
-    match: [/\b(would|will|could|might)\b.{0,120}\b(change[ds]?|mean|differ)\b|\bqu[eé] cambiar[ií]a\b|\bcambiar[ií]a\b|\bhabr[ií]a cambiado\b/i],
+    match: [/\b(would|will|could|might)\b.{0,120}\b(chang(e|ed)|mean|differ(ent)?)\b|\bqu[eé] cambiar[ií]a\b|\bcambiar[ií]a\b|\bhabr[ií]a sido diferente\b|\bser[ií]a diferente\b/i],
     templates: [
-      { needs: ['phrase'], text: { en: 'What would {subject} change about {phrase}?', es: '¿Qué cambiaría en cuanto a {phrase}?' }, past: { en: 'What would {subject} have changed about {phrase} then?', es: '¿Qué habría cambiado en cuanto a {phrase} entonces?' } },
-      { needs: ['relation'], text: { en: 'What would {subject} change for your {relation}?', es: '¿Qué cambiaría para su {relation} en cuanto {about}?' } },
-      // About their past ("I was a child that was hungry"), the question is in the past too.
-      { needs: ['self'], text: { en: 'What would {subject} change for you?', es: '¿Qué cambiaría para usted en cuanto {about}?' }, past: { en: 'What would {subject} have changed for you then?', es: '¿Qué habría cambiado para usted en cuanto {about} entonces?' } },
+      // Every form mirrors the greeting ("when it comes to {subject}"), so it reads whatever the topic phrase is: an action ("capping co-pays"), a thing ("school bus driver pay") or a group ("los equipos de crisis"). Built on THEIR words: the judge's phrase, a relation, a role, else "you".
+      { needs: ['relation'], text: { en: 'What would change for your {relation} when it comes to {subject}?', es: '¿Qué cambiaría para su {relation} en cuanto {about}?' } },
+      { needs: ['role'], text: { en: 'What would change in your work as a {role} when it comes to {subject}?', es: '¿Qué cambiaría en su trabajo como {role} en cuanto {about}?' } },
+      { needs: ['self'], text: { en: 'What would change for you when it comes to {subject}?', es: '¿Qué cambiaría para usted en cuanto {about}?' } },
     ],
   },
   {
@@ -132,7 +124,6 @@ const pieces: PieceDef[] = [
     exemptFromBuildsOn: true,
     match: [/\b(officials?|funcionarios|legislators?|lawmakers?|representatives?|senators?)\b.{0,60}\b(know|understand|do|sepan|entiendan|hagan|conozcan)\b/i],
     templates: [
-      { needs: ['phrase'], text: { en: 'What do you want your officials to know about {phrase}?', es: '¿Qué desea que sus funcionarios sepan sobre {phrase}?' } },
       { text: { en: 'What do you want your officials to know about {subject}?', es: '¿Qué desea que sus funcionarios sepan sobre {subject}?' } },
     ],
   },
@@ -146,7 +137,7 @@ const NEED_MORE: Record<Lang, string> = {
 
 const JUDGE_RUBRIC = `You judge whether a constituent has told a guide enough, in their own words, for a letter to their legislator that is specific to them and credible. You see the campaign, the transcript and the pieces already asked. You do not write questions.
 
-A strong letter needs three things from the constituent: (1) who they are in this, their own connection to the policy; (2) at least one concrete thing they have seen, lived or been told that a legislative staffer could repeat (an event, a place, a number, what a named person said happens), not a feeling or a general complaint; (3) what the policy would change for them or the people they named. "Enough" means a letter drafted from their lines plus the organization's own points would be specific to this person and credible, not that every piece is long. Judge substance, not length: three short concrete answers can be enough; a long vague answer is not. Count only the constituent's lines, never the guide's. Stop on time. A first message that already gives the connection, a concrete detail and what the policy would change is enough with no question at all, however it is phrased. A terse or nervous person (answers of 3 to 6 words) cannot give more: once their lines hold a connection and one concrete fact, say enough rather than keep asking. Do not ask for what they already told you in other words. If a hardship was disclosed, never ask them to describe it: judge on what they gave. If not enough, "missing" is the most useful piece still open (connection, detail, change, view, officials_know) and "about" is a short phrase copied from their words that the next question should be about.`;
+A strong letter needs three things from the constituent: (1) who they are in this, their own connection to the policy; (2) at least one concrete thing they have seen, lived or been told that a legislative staffer could repeat (an event, a place, a number, what a named person said happens), not a feeling or a general complaint; (3) what the policy would change for them or the people they named. "Enough" means a letter drafted from their lines plus the organization's own points would be specific to this person and credible, not that every piece is long. Judge substance, not length: three short concrete answers can be enough; a long vague answer is not. Count only the constituent's lines, never the guide's. Stop on time. A first message that already gives the connection, a concrete detail and what the policy would change is enough with no question at all, however it is phrased. A terse or nervous person (answers of 3 to 6 words) cannot give more: once their lines hold a connection and one concrete fact, say enough rather than keep asking. Before you say enough, check that their lines hold one repeatable specific an office could quote: a number, a duration, a named place or role ("eight nights a month", "thirty years driving", "our hospital in Winnemucca"). A connection and a view with none of those is not enough, unless the person declined to give one. Do not say enough after a single answered question unless their first message already gave the connection, a concrete specific and what the policy would change; the code does not hand off before two questions were answered, so a first answer is never the end. Do not ask for what they already told you in other words. If a hardship was disclosed, never ask them to describe it: judge on what they gave. If not enough, "missing" is the most useful piece still open (connection, detail, change, view, officials_know) and "about" is a short phrase copied from their words that the next question should be about.`;
 
 const JUDGE_EXAMPLES = `Policy: AB 1, Department of Corrections vehicles.
 
@@ -162,6 +153,9 @@ Same, then: "he drives inmates to court and medical visits"
 Policy: rent stabilization. Constituent lines (first message): "My rent went up $430 a month in one letter, thirty days notice, after the building was sold. I have lived here nine years. My son would have to leave his school in senior year if we move. Pass this ordinance."
 {"enough": true, "missing": null, "about": null, "why": "Connection, concrete figures and what it would change are all in the first message; no question is needed."}
 
+Policy: a cap on short-term rentals. Constituent lines: "I rent out my basement to guests a few nights a month and I do not agree with this cap." / "About 8 nights a month on average."
+{"enough": false, "missing": "change", "about": null, "why": "A connection, a number and a view, but nothing yet about what the cap would change for her; one answered question is not the end."}
+
 Policy: school breakfast. Constituent lines: "This is such an important issue for our whole community and lawmakers need to do the right thing for every single child, it really matters to all of us."
 {"enough": false, "missing": "connection", "about": "our whole community", "why": "Long but vague: no connection of their own and nothing concrete."}`;
 
@@ -173,6 +167,8 @@ export const campaignGuideDef: GuideDef = {
   classifyOrder: ['officials_know', 'view', 'change', 'connection'],
   // A terse person gets three questions, not five, but only while their answers average under 5 words AND the last one added nothing specific.
   ceiling: (_ctx, s) => (s.answers.length >= 2 && s.counters.answerWords / s.answers.length < TERSE_AVG_WORDS && !addedSpecific(s.answers) ? TERSE_MAX_QUESTIONS : GUIDE_MAX_QUESTIONS),
+  // The hand-off waits for two answered questions, unless they declined, said to just write it, or gave connection, a specific and what would change in one message.
+  minAnsweredQuestions: 2,
   floors: { words: GUIDE_HANDOFF_WORDS, specifics: 1 },
   minimumWords: GUIDE_FLOOR_WORDS,
   lines: {
@@ -185,6 +181,7 @@ export const campaignGuideDef: GuideDef = {
       ctx.lang === 'es'
         ? `Esta carta trata sobre ${ctx.subject ?? 'esta campaña'}. Para escribirles a sus funcionarios sobre otro tema, use la página de Contacto.`
         : `This letter is about ${ctx.subject ?? 'this campaign'}. To write to your officials about a different issue, use the Contact page.`,
+    contrary: (ctx) => contraryLine(ctx, !!ctx.flags.campaignOpposes, ctx.flags.surfaceEmbed ? 'embed' : ctx.flags.surfaceCustom ? 'custom' : 'page'),
   },
   ack: true,
   judge: { rubric: JUDGE_RUBRIC, examples: JUDGE_EXAMPLES, minOpeningWords: 30 },
@@ -200,8 +197,43 @@ export interface CampaignGuideFlags {
   openingQuestion: boolean;
 }
 
-export function campaignGuideCtx(opts: { lang: Lang; subject: string | null; flags: CampaignGuideFlags; forbidden?: RegExp[] }): GuideCtx {
-  return { lang: opts.lang, subject: opts.subject, flags: { ...opts.flags }, forbidden: opts.forbidden ?? [] };
+export function campaignGuideCtx(opts: { lang: Lang; subject: string | null; flags: Partial<CampaignGuideFlags> & { contrary?: boolean; campaignOpposes?: boolean; surfaceEmbed?: boolean; surfaceCustom?: boolean }; forbidden?: RegExp[]; ref?: string | null }): GuideCtx {
+  return { lang: opts.lang, subject: opts.subject, ref: opts.ref ?? null, flags: { positionOpen: false, openingQuestion: false, ...opts.flags }, forbidden: opts.forbidden ?? [] };
+}
+
+/** Where the guide is running: My Democracy's own page, an embed in an organization's site (iframe), or an organization's custom domain. Set by the server component, never inferred in the browser. */
+export type GuideSurface = 'page' | 'embed' | 'custom';
+
+/** The page where a person writes to their officials in their own words. */
+export const CONTRARY_PAGE = { path: '/contact', name: { en: 'Write to Your Officials', es: 'Escriba a sus funcionarios' } as Record<Lang, string> };
+
+/** Second half of the contrary line, also the helper text under the disabled Draft button. */
+export const CONTRARY_HINT: Record<Lang, string> = {
+  en: `To share a different view, write to your officials from the ${CONTRARY_PAGE.name.en} page.`,
+  es: `Para compartir otra opinión, escriba a sus funcionarios desde la página ${CONTRARY_PAGE.name.es}.`,
+};
+
+/**
+ * The one fixed line sent when their stated view is against a fixed-position campaign. On My Democracy's own page it
+ * has two sentences and links to the writing page; in an embed or on an organization's domain it is the first sentence
+ * only, with no link and no other page (the visitor belongs to the organization, and a link inside an iframe is awkward).
+ */
+export function contraryLine(ctx: GuideCtx, opposes: boolean, surface: GuideSurface = 'page'): string {
+  const what = ctx.ref ?? ctx.subject ?? (ctx.lang === 'es' ? 'esta campaña' : 'this');
+  const first = ctx.lang === 'es' ? `Esta campaña es para personas que ${opposes ? 'se oponen a' : 'apoyan'} ${what}.` : `This campaign is for people who ${opposes ? 'oppose' : 'support'} ${what}.`;
+  return surface === 'page' ? `${first} ${CONTRARY_HINT[ctx.lang]}` : first;
+}
+
+/** Whether the contrary line may link to another page. */
+export const contraryLinks = (surface: GuideSurface): boolean => surface === 'page';
+
+/**
+ * Whether the person's stated view (their latest explicit support or opposition, by markers only)
+ * is the opposite of a campaign whose position is fixed. Open weigh-ins never are: there the view is theirs.
+ * Mild or ambiguous disagreement is not a stance, so it is never contrary.
+ */
+export function isContraryToCampaign(messages: ReadonlyArray<Msg>, campaign: { is_official?: boolean | null; direction?: string | null }): boolean {
+  return resolveCampaignStance(campaign, messages).kind === 'contrary';
 }
 
 /**
@@ -210,7 +242,7 @@ export function campaignGuideCtx(opts: { lang: Lang; subject: string | null; fla
  * never disabled after a hand-off (H7). `open` and `openingQuestion` are the
  * two facts about the campaign the plan depends on.
  */
-export function canDraftFromGuide(messages: ReadonlyArray<Msg>, opts: { open?: boolean; openingQuestion?: boolean } = {}): boolean {
-  const ctx = campaignGuideCtx({ lang: 'en', subject: null, flags: { positionOpen: !!opts.open, openingQuestion: !!opts.openingQuestion } });
+export function canDraftFromGuide(messages: ReadonlyArray<Msg>, opts: { open?: boolean; openingQuestion?: boolean; contrary?: boolean } = {}): boolean {
+  const ctx = campaignGuideCtx({ lang: 'en', subject: null, flags: { positionOpen: !!opts.open, openingQuestion: !!opts.openingQuestion, contrary: !!opts.contrary } });
   return canDraft(campaignGuideDef, ctx, messages);
 }
