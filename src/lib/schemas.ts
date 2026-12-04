@@ -433,6 +433,8 @@ export const campaignChatSchema = z.object({
     )
     .min(1)
     .max(60),
+  /** Sentences an earlier guide reply withheld from the letter (an accusation); the client sends them back so the guide never reads them. */
+  withheld: z.array(z.string().min(1).max(1000)).max(20).optional(),
   turnstileToken: z.string().optional(),
 });
 

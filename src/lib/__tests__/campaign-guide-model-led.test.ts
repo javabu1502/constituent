@@ -154,7 +154,7 @@ describe('no template question is ever sent', () => {
 });
 
 describe('hard guards: retried, a third simpler call, never sent while failing', () => {
-  const second = ['Where does he sit to eat?'];
+  const second = ['What does he eat for lunch there?'];
   async function hardCase(bad: string, assumes: string | null, msgs: Transcript[], guard: string, camp_ = camp()) {
     const r = await run(camp_, msgs, { script: [q(bad, assumes), q(second[0])] });
     expect(r.reply).not.toContain(bad);

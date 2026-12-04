@@ -231,7 +231,8 @@ export function dropNumberFromTitle(title: string): string | null {
   if (out.length < 4) return null;
   const word = (t: string) => t.toLowerCase().replace(/[^\p{L}]/gu, '');
   if (TITLE_FUNCTION.has(word(out[out.length - 1]))) return null;
-  for (let i = 1; i < out.length; i++) if (TITLE_FUNCTION.has(word(out[i])) && TITLE_FUNCTION.has(word(out[i - 1])) && !/^(of|to|in|for|on|with)$/.test(word(out[i])) ) return null;
+  const PREP = /^(for|in|over|after|within|past|about|of|to|on|with|at|by|from|and|or|but)$/;
+  for (let i = 1; i < out.length; i++) if (PREP.test(word(out[i])) && PREP.test(word(out[i - 1]))) return null;
   const joined = out.join(' ').replace(/\s+([,.])/g, '$1');
   return joined.charAt(0).toUpperCase() + joined.slice(1);
 }
