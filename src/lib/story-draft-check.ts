@@ -214,16 +214,52 @@ export function addedStatusPhrases(draft: string, tellerText: string): string[] 
   return out;
 }
 
-/** The storyteller's own words as a plain title: the first clause of their
- *  messages that reads as a statement of the issue (not "I ..."), 80
- *  characters at most. */
-export function plainTitleFromTeller(tellerMsgs: string[]): string {
-  const clauses = tellerMsgs
-    .flatMap((m) => splitSentencesRaw(m, { loose: true, newlines: true }))
-    .map((c) => c.trim().replace(/[.!?,;:\s]+$/, ''))
-    .filter((c) => c.split(/\s+/).length >= 3 && c.length <= 80);
-  const pick = clauses.find((c) => !/^(i|i'm|i've|we|we're|we've|my|just|that)\b/i.test(c)) ?? clauses[0] ?? (tellerMsgs[0] ?? '').trim().slice(0, 80);
-  return pick ? pick.charAt(0).toUpperCase() + pick.slice(1) : '';
+const TITLE_FUNCTION = new Set('a an the and or of to in on for with at by from is are was were be been that this his her their my our your over after within past about but as'.split(' '));
+
+/** The model's own title with a misplaced number and its unit taken out ("My son died waiting nine weeks for a treatment
+ *  bed" becomes "My son died waiting for a treatment bed"). Null when that would not leave a grammatical title. */
+export function dropNumberFromTitle(title: string): string | null {
+  const toks = title.trim().split(/\s+/);
+  const idx = toks.findIndex((t) => numbersIn(t.replace(/[,.]$/, '')).size > 0);
+  if (idx < 0) return null;
+  const unit = /^(days?|weeks?|months?|years?|hours?|minutes?|miles?|times|dollars?|a[nñ]os|meses|semanas|d[ií]as|horas)\b/i.test(toks[idx + 1] ?? '') ? 1 : 0;
+  let from = idx;
+  // "for nine weeks" / "in 45 days": the little word before it goes too, unless a little word follows ("waiting for" stays one).
+  const next = toks[idx + 1 + unit];
+  if (from > 0 && /^(for|in|over|after|within|past|about)$/i.test(toks[from - 1]) && (!next || TITLE_FUNCTION.has(next.toLowerCase().replace(/[^\p{L}]/gu, '')) === false)) from -= 1;
+  const out = [...toks.slice(0, from), ...toks.slice(idx + 1 + unit)];
+  if (out.length < 4) return null;
+  const word = (t: string) => t.toLowerCase().replace(/[^\p{L}]/gu, '');
+  if (TITLE_FUNCTION.has(word(out[out.length - 1]))) return null;
+  const PREP = /^(for|in|over|after|within|past|about|of|to|on|with|at|by|from|and|or|but)$/;
+  for (let i = 1; i < out.length; i++) if (PREP.test(word(out[i])) && PREP.test(word(out[i - 1]))) return null;
+  const joined = out.join(' ').replace(/\s+([,.])/g, '$1');
+  return joined.charAt(0).toUpperCase() + joined.slice(1);
+}
+
+/** The storyteller's own words as a plain title, for when the model's title carried a claim they did not make. It comes
+ *  from their FIRST message that has a statement (never a later sentence about how things are now): its clauses
+ *  (a long sentence is split at commas and "and"/"but"), the one that carries a number or the campaign topic first,
+ *  80 characters at most. */
+export function plainTitleFromTeller(tellerMsgs: string[], topic: string[] = []): string {
+  const topicSet = topicStems(topic);
+  const NUMBERISH = /\d|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|forty|fifty|hundred|thousand|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez)\b/i;
+  const tidy = (c: string) => c.trim().replace(/[.!?,;:\s]+$/, '');
+  for (const m of tellerMsgs) {
+    const sentences = splitSentencesRaw(m, { loose: true, newlines: true }).map(tidy).filter(Boolean);
+    const clauses = sentences
+      .flatMap((c) => (c.length <= 80 ? [c] : c.split(/,\s+|\s+(?:and|but|y|pero)\s+/i).map(tidy)))
+      .filter((c) => c.split(/\s+/).length >= 3 && c.length <= 80);
+    if (!clauses.length) continue;
+    const score = (c: string) => (NUMBERISH.test(c) ? 1 : 0) + [...topicStems(c)].filter((x) => topicSet.has(x)).length * 2;
+    // Within that one message, a clause that is not a bare "I ..." first.
+    const notI = clauses.filter((c) => !/^(?:i|i'm|i've|i'd|we|we're|we've)\b/i.test(c));
+    const pool = notI.length ? notI : clauses;
+    const best = pool.reduce((acc, c) => (score(c) > score(acc) ? c : acc), pool[0]);
+    return best.charAt(0).toUpperCase() + best.slice(1);
+  }
+  const first = (tellerMsgs[0] ?? '').trim().slice(0, 80).replace(/\s+\S*$/, '');
+  return first ? first.charAt(0).toUpperCase() + first.slice(1) : '';
 }
 
 /** Sentences of the draft that must go: an added status phrase, a banned
@@ -295,7 +331,14 @@ export function repairDraft(
     addedPeopleWords(t, tellerText).length > 0 ||
     titleProblems(t, tellerMsgs, topicStems(opts.topic ?? [])).length > 0;
   if (title && titleBad(title)) {
-    const plain = plainTitleFromTeller(tellerMsgs);
+    // A number moved from one event to another: take the number out of the model's own title when what is left is a
+    // grammatical title that passes the same checks. Never swaps in other words.
+    const onlyNumber = titleProblems(title, tellerMsgs, topicStems(opts.topic ?? [])).every((p) => /^the title (puts|states) "/.test(p));
+    const dropped = onlyNumber && !addedStatusPhrases(title, tellerText).length && !hasRhetoricalCadence(title) ? dropNumberFromTitle(title) : null;
+    if (dropped && !titleBad(dropped)) {
+      return { title: dropped, body: nextBody, removed, titleReplaced: true };
+    }
+    const plain = plainTitleFromTeller(tellerMsgs, opts.topic ?? []);
     if (plain) {
       nextTitle = plain;
       titleReplaced = true;

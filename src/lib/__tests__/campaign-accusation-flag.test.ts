@@ -253,7 +253,7 @@ describe('never ask which street, block, intersection or address (round five, pe
 });
 
 // Depends on PR #79 (fixes "tenía" in story-numbers.ts); skipped until it merges.
-describe.skip('a Spanish question with "tenía" is not a number (round five, person 12; needs #79)', () => {
+describe('a Spanish question with "tenía" is not a number (round five, person 12; needs #79)', () => {
   it.each(['¿Cuándo se enteró de que el agua tenía arsénico?', '¿Qué hacían cuando tenían el pozo?', 'Usted tenía un filtro', 'Cuando tenía hijos'])('%s', (t) => expect([...numbersIn(t)]).toEqual([]));
   it('real Spanish and English numbers still count', () => {
     expect([...numbersIn('Tengo diez años y veinte y tres pozos')].sort()).toEqual(['10', '23']);

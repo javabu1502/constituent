@@ -16,7 +16,7 @@ import { extractJSON } from './claude';
 import { isAccusationAsk } from './guide-engine/detectors';
 import type { SystemBlock } from './system-blocks';
 import { classifyAnswer, isRatherNotSay, storyMinWords, storyTellerDeclined, tellerWordCount, type AnswerKind } from './copy/storyteller';
-import { isAskReply, volunteeredAsk } from './story-ask';
+import { isAskReply, isAskDecline, volunteeredAsk } from './story-ask';
 import {
   ASKS_ABOUT_DATA, addQuestionMark, consentLine, contentSufficient, sameSubject, stripConsent, checkReply, dropSecondAlternative, stripOpener, storyQuestionCount, unaskedKinds, cleanReply, correctionFor, earlierGuideQuestions, firstQuestionOnly, hardshipIn, isAskLine, langOf, shapeReply, statedFacts,
   type Lang, type Violation, type GuardId,
@@ -61,7 +61,7 @@ export function topicFromHeadline(headline: string): string | null {
   return t.length >= 3 && t.length <= 60 ? t : null;
 }
 /** The last simpler instruction when two wordings failed a hard guard. */
-const SIMPLE_INSTRUCTION = '## CORRECTION\nTwo earlier replies were rejected (answer in the same JSON). Write one easy, open question that begins with "what", "how", "who" or "how many", built on their last answer, about what happened next or where things stand now. One short sentence, no "or", nothing that can be answered yes or no.';
+const SIMPLE_INSTRUCTION = '## CORRECTION\nTwo earlier replies were rejected (answer in the same JSON). Write one easy, open question that begins with "what", "how" or "how many", built on their last answer, about what happened next or where things stand now. One short sentence, no "or", nothing that can be answered yes or no.';
 const subject = (topic: string | null, lang: Lang) => (topic?.trim() ? topic.trim() : lang === 'es' ? 'esto' : 'this');
 export const askFirst = (topic: string | null, lang: Lang) =>
   lang === 'es' ? `¿Qué quiere que entiendan o hagan quienes toman decisiones sobre ${subject(topic, lang)}?` : `What do you want decision-makers to understand or do about ${subject(topic, lang)}?`;
@@ -143,7 +143,7 @@ export function askInfo(messages: Msgs): AskInfo {
   });
   const volunteered = userMsgs(messages).some((m) => !['decline', 'write_it'].includes(classifyAnswer(m.content)) && volunteeredAsk(m.content));
   const gave = volunteered || ex.some((e) => e.reply !== null && isAskReply(e.reply));
-  const declined = ex.some((e) => e.reply !== null && classifyAnswer(e.reply) === 'decline');
+  const declined = ex.some((e) => e.reply !== null && isAskDecline(e.reply));
   const lastAssistant = [...messages].map((m, i) => ({ m, i })).filter((x) => x.i > 0 && x.m.role === 'assistant').pop();
   const lastIsAsk = !!lastAssistant && ex.some((e) => e.idx === lastAssistant.i);
   const lastReply = ex[ex.length - 1]?.reply ?? null;

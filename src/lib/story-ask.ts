@@ -25,8 +25,8 @@ const REQUEST_RE = new RegExp(
 );
 
 // Sentences that read as a request when they stand alone: "Help for grandparents like me."
-const IMPERATIVE_VERBS = 'help|fund|stop|cap|lower|pass|make|give|provide|require|ban|expand|increase|reduce|protect|support|pay|keep|hire|build|open|reopen|restore|bring|send|put|let|allow|stay|end|fix|change|raise|cut|speed|streamline|add|set|create|improve|invest|train|staff|cover|extend|guarantee|ensure|offer|take|get|start|use|repair|replace|enforce|limit|waive|lift|subsidize|subsidise|update|review|listen|look|treat|count|include|find|reinstate|ayuden|financien|apoyen|bajen|cambien|paguen|mantengan|contraten|construyan|abran|arreglen|reduzcan|aumenten|protejan';
-const IMPERATIVE_START = new RegExp(`^\\W*(${IMPERATIVE_VERBS})\\b|^\\W*que\\s+(la|las|los|el|se|nos|le|les|ellos|ellas|usted|ustedes|haya|hagan|den|pongan)\\b`, 'i');
+const IMPERATIVE_VERBS = 'finish|complete|hire|help|fund|stop|cap|lower|pass|make|give|provide|require|ban|expand|increase|reduce|protect|support|pay|keep|hire|build|open|reopen|restore|bring|send|put|let|allow|stay|end|fix|change|raise|cut|speed|streamline|add|set|create|improve|invest|train|staff|cover|extend|guarantee|ensure|offer|take|get|start|use|repair|replace|enforce|limit|waive|lift|subsidize|subsidise|update|review|listen|look|treat|count|include|find|reinstate|ayuden|financien|apoyen|bajen|cambien|paguen|mantengan|contraten|construyan|abran|arreglen|reduzcan|aumenten|protejan';
+const IMPERATIVE_START = new RegExp(`^\\W*(${IMPERATIVE_VERBS})\\b|^\\W*que\\s+\\w+(?:an|en)\\b|^\\W*que\\s+(la|las|los|el|se|nos|le|les|ellos|ellas|usted|ustedes|haya|hagan|den|pongan)\\b`, 'i');
 
 // Said without being asked: who the want is aimed at.
 const AIMED_RE = /\b(legislat\w+|lawmakers?|decision-?makers?|officials?|government|congress|senators?|representatives?|politicians?|policy ?makers?|state|city|county|everyone|people|someone|somebody|they|legisladores?|gobierno|funcionarios|tomadores)\b/i;
@@ -46,14 +46,32 @@ export function isAskSentence(sentence: string): boolean {
   return REQUEST_RE.test(s) || IMPERATIVE_START.test(s) || FRAGMENT_START.test(s);
 }
 
-/** True when the reply to the ask question is itself an ask. */
+// A sentence that describes how things stand (or says there is nothing more) rather than asking for anything.
+const DESCRIPTION_START = /^\W*(?:the|i|i'm|i've|we|we're|we've|my|our|he|she|they|it|it's|there|this|that|that's|no|nope|nothing|nada|ya|pues|yo|tengo|tenemos|mi|nuestro|nuestra|es|fue|era|hay)\b/i;
+
+// "I don't know" / "not sure" / "no sé" as the answer to the ask question: they have no ask to give.
+const DONT_KNOW = /^\W*(?:honestly,?\s+|um+,?\s+|well,?\s+)?(?:i\s+)?(?:really\s+)?(?:don'?t|do not|dunno|not sure|no idea|idk|no s[eé](?![a-zA-Z])|no estoy segur[oa]|ni idea|no lo s[eé])/i;
+
+/** A reply to the ask question that says they have no ask ("I don't know. I'm just telling you what happened."). */
+export function isAskDecline(reply: string): boolean {
+  if (classifyAnswer(reply) === 'decline') return true;
+  const first = splitSent(reply)[0] ?? '';
+  return DONT_KNOW.test(first) && !splitSent(reply).slice(1).some(isAskSentence);
+}
+
+/** True when the reply to the ask question is itself an ask. Any real reply to that question is the ask: a decline, an
+ *  "I don't know" and "just write it" are not. */
 export function isAskReply(reply: string): boolean {
   if (classifyAnswer(reply) === 'decline' || classifyAnswer(reply) === 'write_it') {
     // "just write it. more slots so nobody waits" can still carry an ask.
     const rest = splitSent(reply).filter((s) => classifyAnswer(s) !== 'write_it' && classifyAnswer(s) !== 'decline');
     return rest.some(isAskSentence);
   }
-  return splitSent(reply).some(isAskSentence);
+  if (isAskDecline(reply)) return false;
+  if (splitSent(reply).some(isAskSentence)) return true;
+  // A real reply with no marker word ("finish the drainage project", "que resuelvan las quejas") is still what they want.
+  // Not a description of how things stand, not "that is it".
+  return reply.trim().split(/\s+/).length >= 3 && !NOT_AN_ASK.test(reply) && !splitSent(reply).every((x) => DESCRIPTION_START.test(x));
 }
 
 /** An ask said outside the answer to the ask question: a want or a "should"
@@ -65,6 +83,7 @@ export function volunteeredAsk(text: string): boolean {
     if (IMPERATIVE_START.test(t) && !/^\W*(make|give)\b/i.test(t)) return true;
     if (/\bI (want|would like|need|wish|hope)\b[^.!?]{0,60}\b(legislat\w+|lawmakers?|decision-?makers?|officials?|government|congress|them to|people to|everyone to|someone to|understand|fund|help|change)\b/i.test(t)) return true;
     if (/\bwhat I (want|need)\b/i.test(t)) return true;
+    if (/\bI (want|would like|need|wish|hope) (?:the |our |this |my |these |those )?[\w'-]+(?: [\w'-]+){0,3} to [a-z]+/i.test(t) && AIMED_RE.test(t)) return true;
     if (AIMED_RE.test(t) && /\b(should|must|ought|need to|needs to|have to|has to)\b/i.test(t)) return true;
     if (/\b(quiero que|necesito que|necesitamos que|deber[ií]an|que (?:ayuden|financien|apoyen|entiendan))\b/i.test(t)) return true;
     return false;
@@ -110,5 +129,5 @@ export function askReplyWasNotAsk(messages: Msgs): boolean {
   const ex = askExchanges(messages);
   if (!ex.length || tellerGaveAsk(messages)) return false;
   const last = ex[ex.length - 1];
-  return last.reply !== null && classifyAnswer(last.reply) !== 'decline';
+  return last.reply !== null && !isAskDecline(last.reply);
 }

@@ -98,6 +98,7 @@ export const CODE_RULE: Record<string, { story: string; letter: string }> = {
   invented_ask: { story: 'S8', letter: 'L14' },
   added_hedge: { story: 'S2', letter: 'L5' },
   title_fact: { story: 'S10', letter: 'S10' },
+  added_hardship: { story: 'S10', letter: 'S10' },
 };
 
 export const ruleOf = (code: string, stage: DraftCase['stage']): string => CODE_RULE[code]?.[stage === 'letter' ? 'letter' : 'story'] ?? 'S1';
@@ -166,6 +167,7 @@ export function specCodes(ctx: DraftContext, cand: Candidate): Set<string> {
   if (!letter) {
     add('added_feeling', K.addedFeelings(full, own).length > 0);
     add('added_status', K.addedStatus(full, own).length > 0);
+    add('added_hardship', K.addedHardshipInTitle(title, own).length > 0);
     add('hypothetical_as_fact', K.hypotheticalAsFact(cand.body, own).length > 0);
     const keep = (def.assert.must_include_specifics ?? []).flat();
     // S5 (owner decision 2026-12-03): 25% of 6-word runs, for drafts of 80 words or more; runs kept for S1 or S13 are not counted.
@@ -250,6 +252,8 @@ export function productComposeCodes(ctx: DraftContext, cand: Candidate): Product
   const codes = new Set<string>();
   for (const p of problems) {
     codes.add(map[p.code] ?? p.code);
+    if (p.code === 'title_fact' && /is not something they said/.test(p.detail)) codes.add('added_feeling');
+    if (p.code === 'title_fact' && /which they did not say/.test(p.detail)) codes.add('added_hardship');
     if (p.code === 'gender') codes.add('added_person');
     if (p.code === 'added_status' && /present-tense work for a spouse/.test(p.detail + p.message) === false && /(husband|wife|partner|spouse)\s+(also |still |currently )?(works|is working)/i.test(cand.body)) codes.add('hypothetical_as_fact');
   }
