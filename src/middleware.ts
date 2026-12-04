@@ -1,3 +1,4 @@
+import { isPlatformHost } from '@/lib/platform-host';
 import { NextResponse, type NextRequest } from 'next/server';
 import { updateSession } from '@/lib/supabase/middleware';
 import { retiredSlugHit } from '@/lib/campaign-slug-redirects';
@@ -75,19 +76,8 @@ function applySecurityHeaders(response: NextResponse, pathname?: string): NextRe
 // Everything else on that host (assets, /api/*) passes through unchanged so
 // the campaign page's relative calls keep working.
 
-const PLATFORM_HOSTS = new Set(['www.mydemocracy.app', 'mydemocracy.app']);
 const DOMAIN_TTL_MS = 5 * 60 * 1000;
 const domainCache = new Map<string, { slug: string | null; expires: number }>();
-
-function isPlatformHost(rawHost: string): boolean {
-  const host = rawHost.split(':')[0].toLowerCase();
-  return (
-    PLATFORM_HOSTS.has(host) ||
-    host === 'localhost' ||
-    host === '127.0.0.1' ||
-    host.endsWith('.vercel.app')
-  );
-}
 
 async function resolveCustomDomain(host: string): Promise<string | null> {
   const cached = domainCache.get(host);

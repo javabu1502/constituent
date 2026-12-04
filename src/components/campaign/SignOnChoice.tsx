@@ -29,8 +29,10 @@ export function SignOnChoice({
   campaign,
   parentCampaign,
   topic = null,
+  surface = 'page',
 }: {
   campaign: Campaign;
+  surface?: 'page' | 'embed' | 'custom';
   parentCampaign: { slug: string; headline: string } | null;
   topic?: string | null;
 }) {
@@ -78,7 +80,7 @@ export function SignOnChoice({
               language={campaign.language}
             />
             <div className="mt-6">
-              <CampaignParticipate campaign={campaign} parentCampaign={parentCampaign} topic={topic} />
+              <CampaignParticipate campaign={campaign} parentCampaign={parentCampaign} topic={topic} surface={surface} />
             </div>
           </>
         )}
