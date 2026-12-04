@@ -73,7 +73,7 @@ async function checkSendShapes() {
     const { label, ...ids } = shape;
     const body = {
       dry_run: true,
-      advocate_name: 'Canary',
+      advocate_name: 'Canary Check',
       advocate_city: 'Reno',
       advocate_state: 'NV',
       legislator_name: 'Canary Target',
