@@ -6,8 +6,6 @@ import type { ContactState, ContactAction, OfficialMessage } from './ContactFlow
 import { Button } from '@/components/ui/Button';
 import { useTurnstile } from '@/components/ui/Turnstile';
 import { buildEnvelope } from '@/lib/envelope';
-import { jurisdictionSource, sanitizeAiJurisdiction, selectLevels, type GovLevel } from '@/lib/issue-jurisdiction';
-import { chooseLocalOfficials } from '@/lib/local-routing';
 import { detectCasework } from '@/lib/casework';
 import { auditMessageQuality } from '@/lib/message-quality';
 import { salutationTitle } from '@/lib/utils';
@@ -37,15 +35,10 @@ function levelGroups(c: ContactSendCopy): { level: string; label: string }[] {
 
 function RecipientChips({
   reps,
-  available,
-  onAdd,
   copy,
 }: {
   copy: ContactSendCopy;
   reps: ContactState['selectedReps'];
-  /** Officials the router left out (never local); each renders as an add chip. */
-  available?: ContactState['selectedReps'];
-  onAdd?: (rep: ContactState['selectedReps'][number]) => void;
 }) {
   return (
     <div className="space-y-1.5">
@@ -66,22 +59,6 @@ function RecipientChips({
           </div>
         );
       })}
-      {available && available.length > 0 && onAdd && (
-        <div className="pt-1.5 mt-1.5 border-t border-gray-200 dark:border-gray-600 flex flex-wrap items-center justify-center gap-1.5">
-          <span className="text-xs text-gray-500 dark:text-gray-400">{copy.alsoWriteTo}</span>
-          {available.map((rep) => (
-            <button
-              key={rep.id}
-              type="button"
-              onClick={() => onAdd(rep)}
-              className="inline-flex items-center gap-1 px-2 py-0.5 text-xs rounded-full border border-dashed border-purple-300 dark:border-purple-600 text-purple-700 dark:text-purple-300 hover:bg-purple-50 dark:hover:bg-purple-900/20"
-            >
-              <span aria-hidden="true">+</span>
-              {rep.name}
-            </button>
-          ))}
-        </div>
-      )}
     </div>
   );
 }
@@ -152,15 +129,13 @@ export function MessageStep({ state, dispatch, onBack }: MessageStepProps) {
   const c = contactSendCopy(lang);
   const x = extraCopy[lang];
   const phone = contactMethod === 'phone';
-  // The routing decision made at the address step. The extra recipients a
-  // person can add are only ever state legislators, so the "Not right?" prompt
-  // is shown only when there is someone to add.
+  // The routing decision made at the address step. The platform decides who
+  // gets the letter; the person is only told who and why.
   const routing = state.routing;
-  const addable = state.officials.filter((o) => o.level === 'state' && !selectedReps.some((s) => s.id === o.id));
-  const reasonText = routing ? routingLine(routing, lang, addable.length > 0) : clipAtSentence(state.coreFrame?.jurisdictionReason, 240);
-  // The body that holds the power is one the product cannot reach: no recipients, and
-  // the person is given the letter to send themselves.
-  const sendYourself = routing?.status === 'unreachable' && routing.targets.levels.length === 0;
+  const reasonText = routing ? routingLine(routing, lang) : clipAtSentence(state.coreFrame?.jurisdictionReason, 240);
+  // No one can be written to from here (a body the product cannot reach, or no body
+  // could be named): the person is given the letter to send themselves.
+  const sendYourself = !!routing && selectedReps.length === 0;
   const [reviewIndex, setReviewIndex] = useState(0);
   const [isGenerating, setIsGenerating] = useState(false);
   // Message-first path: true while the ONE core message is being drafted,
@@ -541,42 +516,9 @@ export function MessageStep({ state, dispatch, onBack }: MessageStepProps) {
             },
           });
 
-          // Routing: the classifier decides which levels get the message,
-          // choosing from EVERY official at the address (so it can add
-          // Congress back, not just trim). A bill reference or casework is
-          // unambiguous and stays authoritative. (Jared, 2026-10-13: a
-          // "televised executions" letter went to state and local only.)
-          // Documented priority: bill reference > casework > hand-audited
-          // rule > AI. So the model's jurisdiction guess is consulted only
-          // when none of the three above matched. This used to also defer to
-          // a level the interview had asked the person for; the platform
-          // makes that determination now, through the rules.
-          const issueText = `${state.issue || ''} ${state.issueCategory || ''} ${state.ask || ''}`;
-          const source = jurisdictionSource(issueText);
-          if (data.jurisdiction && source === 'none' && !state.routing) {
-            const ai = sanitizeAiJurisdiction(data.jurisdiction);
-            if (ai) {
-              const levels = new Set(selectLevels(ai));
-              const pool = state.officials.length > 0 ? state.officials : repsNeedingMessages;
-              // One chamber, when only one can act. The classifier returns
-              // levels, so a federal match used to mean both senators and the
-              // House member even where the reason it printed said
-              // "senators": a message about the Senate majority leader, who
-              // is chosen by senators alone, still went to a member of the
-              // House. Only ever narrows, and only on an explicit answer.
-              const chamber = typeof data.federal_chamber === 'string' ? data.federal_chamber : null;
-              const inScope = (o: { level?: string | null; chamber?: string | null }) => {
-                if (!levels.has((o.level as GovLevel) ?? 'federal')) return false;
-                if (o.level !== 'federal' || !chamber) return true;
-                const isSenate = o.chamber === 'senate';
-                return chamber === 'senate' ? isSenate : chamber === 'house' ? !isSenate : true;
-              };
-              const chosen = chooseLocalOfficials(pool.filter(inScope), `${issueText} ${state.personalWhy || ''}`);
-              if (chosen.length > 0) {
-                dispatch({ type: 'SELECT_REPS', payload: chosen });
-              }
-            }
-          }
+          // Who gets the letter was decided at the address step (src/lib/routing).
+          // The draft's own jurisdiction guess no longer selects recipients: a
+          // guess must never be able to add Congress.
           // Envelopes are built by the effect below, once the office list
           // has resolved, so a CWC-bound letter carries no signature.
         } catch (err) {
@@ -834,13 +776,6 @@ export function MessageStep({ state, dispatch, onBack }: MessageStepProps) {
           )}
           <RecipientChips
             reps={selectedReps}
-            // Only STATE legislators can be added by hand. Congress is decided by the
-            // jurisdiction router alone (Jared, 2026-09-28): a constituent must never
-            // route an out-of-jurisdiction message to a congressional office.
-            available={state.officials.filter(
-              (o) => o.level === 'state' && !selectedReps.some((s) => s.id === o.id),
-            )}
-            onAdd={(rep) => dispatch({ type: 'TOGGLE_REP', payload: rep })}
             copy={c}
           />
         </div>

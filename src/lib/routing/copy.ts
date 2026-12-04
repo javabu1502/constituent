@@ -26,38 +26,32 @@ const NAME: Record<BodyId, { en: string; es: string }> = {
 const T = {
   en: {
     goes: (to: string, why: string) => `This goes to ${to}${why ? `, because ${why}` : ''}.`,
-    unclear: (to: string) => `We could not tell which office can act on this, so it goes to ${to} for now.`,
+    unclear: () => 'We could not tell who handles this, so we are not sending it to anyone for you. Here is your letter to copy.',
     via: (holder: string, to: string) => `${holder} decides this, and we cannot reach it from here. This goes to ${to}, who can influence it.`,
     noReach: (holder: string) => `${holder} decides this, and we cannot reach it from here. We will draft the letter for you to send yourself.`,
-    notRight: 'Not right? Choose who should get it.',
   },
   es: {
     goes: (to: string, why: string) => `Esto va a ${to}${why ? `, porque ${why}` : ''}.`,
-    unclear: (to: string) => `No pudimos saber qué oficina puede actuar sobre esto, así que por ahora va a ${to}.`,
+    unclear: () => 'No pudimos saber quién se encarga de esto, así que no lo enviamos a nadie por usted. Aquí está su carta para copiar.',
     via: (holder: string, to: string) => `${holder} decide esto, y no podemos contactarla desde aquí. Esto va a ${to}, quienes pueden influir en la decisión.`,
     noReach: (holder: string) => `${holder} decide esto, y no podemos contactarla desde aquí. Le prepararemos la carta para que la envíe usted.`,
-    notRight: '¿No es correcto? Elija quién debe recibirla.',
   },
 } as const;
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-/**
- * `canChange` is false when the screen has no control for changing recipients;
- * the line then states the decision without promising one.
- */
-export function routingLine(d: RoutingDecision, lang: Lang = 'en', canChange = true): string {
+export function routingLine(d: RoutingDecision, lang: Lang = 'en'): string {
   const l = lang === 'es' ? 'es' : 'en';
   const t = T[l];
   const n = (b: BodyId) => NAME[b][l];
   let line: string;
   if (d.status === 'unclear') {
-    line = t.unclear(n(d.targets.chamber === 'house' ? 'us_house' : 'us_congress'));
+    line = t.unclear();
   } else if (d.status === 'unreachable') {
     const holder = cap(n(d.bodies[0]));
     line = d.viaBody ? t.via(holder, n(d.viaBody)) : t.noReach(holder);
   } else {
     line = t.goes(d.bodies.map(n).join(l === 'es' ? ' y ' : ' and '), d.reason.replace(/[.!]+$/, ''));
   }
-  return d.needsConfirmation && canChange ? `${line} ${t.notRight}` : line;
+  return line;
 }

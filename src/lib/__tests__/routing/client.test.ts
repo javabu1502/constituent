@@ -10,9 +10,9 @@ describe('requestRouting when the server cannot be reached', () => {
     const d = await requestRouting({ issue: 'x', ask: 'vote yes on AB 88' }, down);
     expect(d).toMatchObject({ status: 'routed', targets: { levels: ['state'] } });
   });
-  it('with no rule it is unclear and narrow, never everyone', async () => {
+  it('with no rule nothing is delivered, and never Congress', async () => {
     const d = await requestRouting({ issue: 'the economy is bad' }, down);
-    expect(d).toMatchObject({ status: 'unclear', needsConfirmation: true, targets: { levels: ['federal'], chamber: 'house' } });
+    expect(d).toMatchObject({ status: 'unclear', federalOk: false, targets: { levels: [] } });
   });
   it('uses the server decision when it answers', async () => {
     const decision = { status: 'routed', needsConfirmation: false, bodies: ['city_council'], targets: { levels: ['local'], localBodies: ['city'], chamber: null }, confidence: 'high', source: 'model', reason: 'r', check: { ran: true, agreed: true, changed: false } };

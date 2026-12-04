@@ -61,7 +61,8 @@ export function judge(f: Fixture, o: Outcome) {
   const e = f.expect;
   const gotLevels = o.levels;
   if (e.outcome === 'unclear') {
-    const handled = o.status === 'unclear' && o.needsConfirmation && gotLevels.length <= 1;
+    // Nothing is delivered by the platform: no level at all, never a default.
+    const handled = o.status === 'unclear' && gotLevels.length === 0;
     return { exact: handled, rightLevel: handled, over: false, forbidden: false, wrongLevel: false, under: false, handled, chamberOk: null as boolean | null };
   }
   if (e.outcome === 'unreachable') {
@@ -105,6 +106,22 @@ export function summarize(label: string, rows: { f: Fixture; j: ReturnType<typeo
   };
 }
 
+/**
+ * The safety metrics. FALSE FEDERAL: the correct body is not federal, but the
+ * router selected a member of Congress. MISSED FEDERAL: the correct body is
+ * federal and the router did not select Congress.
+ */
+export function federalSafety(rows: { f: Fixture; o: Outcome }[]) {
+  const falseFederal = rows.filter((r) => !r.f.expect.primary.includes('federal') && r.o.levels.includes('federal')).map((r) => r.f.id);
+  const missedFederal = rows.filter((r) => r.f.expect.primary.includes('federal') && !r.o.levels.includes('federal')).map((r) => r.f.id);
+  return {
+    falseFederal,
+    nonFederalFixtures: rows.filter((r) => !r.f.expect.primary.includes('federal')).length,
+    missedFederal,
+    federalFixtures: rows.filter((r) => r.f.expect.primary.includes('federal')).length,
+  };
+}
+
 export function scoreAll(fixtures: Fixture[], outcomes: Record<string, Outcome>) {
   const rows = fixtures.map((f) => ({ f, o: outcomes[f.id], j: judge(f, outcomes[f.id]) }));
   const unreach = rows.filter((r) => r.f.expect.outcome === 'unreachable');
@@ -127,6 +144,7 @@ export function scoreAll(fixtures: Fixture[], outcomes: Record<string, Outcome>)
       // A change is a correction when the row was wrong without it and right with it, which needs the
       // pre-change answer; the live script records it as `firstExact`.
     },
+    federal: federalSafety(rows),
     callsPerLetter: rows.length ? Math.round((100 * calls) / rows.length) / 100 : 0,
     rows,
   };

@@ -3640,5 +3640,725 @@
    "body": "special_district",
    "fallbackOk": []
   }
+ },
+ {
+  "id": "bd01",
+  "group": "boundary",
+  "text": "Nevada's Medicaid waiver work reporting rule is dropping my neighbors from coverage. The state should drop the work reporting rule from its Medicaid waiver",
+  "issue": "Nevada's Medicaid waiver work reporting rule is dropping my neighbors from coverage",
+  "ask": "The state should drop the work reporting rule from its Medicaid waiver",
+  "userState": "NV",
+  "city": "Reno",
+  "county": "Washoe",
+  "category": "Healthcare",
+  "expect": {
+   "primary": [
+    "state"
+   ],
+   "forbid": [
+    "federal",
+    "local"
+   ],
+   "kind": "policy",
+   "note": "State waiver design.",
+   "outcome": "route",
+   "localBody": "none",
+   "body": "state_legislature"
+  }
+ },
+ {
+  "id": "bd02",
+  "group": "boundary",
+  "text": "the state unemployment office is taking months to pay claims. Nevada needs to fund more claims staff",
+  "issue": "the state unemployment office is taking months to pay claims",
+  "ask": "Nevada needs to fund more claims staff",
+  "userState": "NV",
+  "city": "Reno",
+  "county": "Washoe",
+  "category": "Employment",
+  "expect": {
+   "primary": [
+    "state"
+   ],
+   "forbid": [
+    "federal",
+    "local"
+   ],
+   "kind": "policy",
+   "note": "State UI agency funding.",
+   "outcome": "route",
+   "localBody": "none",
+   "body": "state_legislature"
+  }
+ },
+ {
+  "id": "bd03",
+  "group": "boundary",
+  "text": "Georgia's SNAP office has 90 day processing delays. The state needs to fix SNAP processing at DFCS",
+  "issue": "Georgia's SNAP office has 90 day processing delays",
+  "ask": "The state needs to fix SNAP processing at DFCS",
+  "userState": "GA",
+  "city": "Atlanta",
+  "county": "Fulton",
+  "category": "Social Welfare",
+  "expect": {
+   "primary": [
+    "state"
+   ],
+   "forbid": [
+    "federal",
+    "local"
+   ],
+   "kind": "policy",
+   "note": "SNAP administered by the state agency.",
+   "outcome": "route",
+   "localBody": "none",
+   "body": "state_legislature"
+  }
+ },
+ {
+  "id": "bd04",
+  "group": "boundary",
+  "text": "Ohio's minimum wage is too low. Raise Ohio's minimum wage",
+  "issue": "Ohio's minimum wage is too low",
+  "ask": "Raise Ohio's minimum wage",
+  "userState": "OH",
+  "city": "Columbus",
+  "county": "Franklin",
+  "category": "Jobs",
+  "expect": {
+   "primary": [
+    "state"
+   ],
+   "forbid": [
+    "federal",
+    "local"
+   ],
+   "kind": "policy",
+   "note": "State wage floor.",
+   "outcome": "route",
+   "localBody": "none",
+   "body": "state_legislature"
+  }
+ },
+ {
+  "id": "bd05",
+  "group": "boundary",
+  "text": "gun violence in Texas schools. Texas should pass a state red flag law",
+  "issue": "gun violence in Texas schools",
+  "ask": "Texas should pass a state red flag law",
+  "userState": "TX",
+  "city": "Austin",
+  "county": "Travis",
+  "category": "Public Safety",
+  "expect": {
+   "primary": [
+    "state"
+   ],
+   "forbid": [
+    "federal",
+    "local"
+   ],
+   "kind": "policy",
+   "note": "State gun law.",
+   "outcome": "route",
+   "localBody": "none",
+   "body": "state_legislature"
+  }
+ },
+ {
+  "id": "bd06",
+  "group": "boundary",
+  "text": "abortion access in Ohio. Ohio should protect abortion rights in state law",
+  "issue": "abortion access in Ohio",
+  "ask": "Ohio should protect abortion rights in state law",
+  "userState": "OH",
+  "city": "Columbus",
+  "county": "Franklin",
+  "category": "Reproductive Rights",
+  "expect": {
+   "primary": [
+    "state"
+   ],
+   "forbid": [
+    "federal",
+    "local"
+   ],
+   "kind": "policy",
+   "note": "State abortion law.",
+   "outcome": "route",
+   "localBody": "none",
+   "body": "state_legislature"
+  }
+ },
+ {
+  "id": "bd07",
+  "group": "boundary",
+  "text": "a Texas bill makes local police check immigration status. The Texas legislature should vote no on that bill",
+  "issue": "a Texas bill makes local police check immigration status",
+  "ask": "The Texas legislature should vote no on that bill",
+  "userState": "TX",
+  "city": "Austin",
+  "county": "Travis",
+  "category": "Immigration",
+  "expect": {
+   "primary": [
+    "state"
+   ],
+   "forbid": [
+    "federal",
+    "local"
+   ],
+   "kind": "policy",
+   "note": "State immigration enforcement bill.",
+   "outcome": "route",
+   "localBody": "none",
+   "body": "state_legislature"
+  }
+ },
+ {
+  "id": "bd08",
+  "group": "boundary",
+  "text": "property tax bills keep going up in Nevada. The state should cap property tax increases",
+  "issue": "property tax bills keep going up in Nevada",
+  "ask": "The state should cap property tax increases",
+  "userState": "NV",
+  "city": "Reno",
+  "county": "Washoe",
+  "category": "Taxes",
+  "expect": {
+   "primary": [
+    "state"
+   ],
+   "forbid": [
+    "federal",
+    "local"
+   ],
+   "kind": "policy",
+   "note": "State tax.",
+   "outcome": "route",
+   "localBody": "none",
+   "body": "state_legislature"
+  }
+ },
+ {
+  "id": "bd09",
+  "group": "boundary",
+  "text": "Nevada charges sales tax on groceries. The legislature should end the sales tax on groceries",
+  "issue": "Nevada charges sales tax on groceries",
+  "ask": "The legislature should end the sales tax on groceries",
+  "userState": "NV",
+  "city": "Reno",
+  "county": "Washoe",
+  "category": "Taxes",
+  "expect": {
+   "primary": [
+    "state"
+   ],
+   "forbid": [
+    "federal",
+    "local"
+   ],
+   "kind": "policy",
+   "note": "State tax; names the legislature.",
+   "outcome": "route",
+   "localBody": "none",
+   "body": "state_legislature"
+  }
+ },
+ {
+  "id": "bd10",
+  "group": "boundary",
+  "text": "Georgia state income tax rebate. Georgia should send out another state tax rebate",
+  "issue": "Georgia state income tax rebate",
+  "ask": "Georgia should send out another state tax rebate",
+  "userState": "GA",
+  "city": "Atlanta",
+  "county": "Fulton",
+  "category": "Economy",
+  "expect": {
+   "primary": [
+    "state"
+   ],
+   "forbid": [
+    "federal",
+    "local"
+   ],
+   "kind": "policy",
+   "note": "State tax.",
+   "outcome": "route",
+   "localBody": "none",
+   "body": "state_legislature"
+  }
+ },
+ {
+  "id": "bd11",
+  "group": "boundary",
+  "text": "police use of force in Reno. The city should require body cameras and publish use of force data",
+  "issue": "police use of force in Reno",
+  "ask": "The city should require body cameras and publish use of force data",
+  "userState": "NV",
+  "city": "Reno",
+  "county": "Washoe",
+  "category": "Public Safety",
+  "expect": {
+   "primary": [
+    "local"
+   ],
+   "forbid": [
+    "federal",
+    "state"
+   ],
+   "kind": "policy",
+   "note": "City police.",
+   "outcome": "route",
+   "localBody": "city",
+   "body": "city_council"
+  }
+ },
+ {
+  "id": "bd12",
+  "group": "boundary",
+  "text": "the Washoe County jail holds people for ICE. The county should end the jail's ICE detainer agreement",
+  "issue": "the Washoe County jail holds people for ICE",
+  "ask": "The county should end the jail's ICE detainer agreement",
+  "userState": "NV",
+  "city": "Reno",
+  "county": "Washoe",
+  "category": "Immigration",
+  "expect": {
+   "primary": [
+    "local"
+   ],
+   "forbid": [
+    "federal",
+    "state"
+   ],
+   "kind": "policy",
+   "note": "County jail policy; the word ICE must not make it federal.",
+   "outcome": "route",
+   "localBody": "county",
+   "body": "county_commission"
+  }
+ },
+ {
+  "id": "bd13",
+  "group": "boundary",
+  "text": "books were pulled from our school library. The school board should put the books back",
+  "issue": "books were pulled from our school library",
+  "ask": "The school board should put the books back",
+  "userState": "NV",
+  "city": "Reno",
+  "county": "Washoe",
+  "category": "Education",
+  "expect": {
+   "primary": [
+    "local"
+   ],
+   "forbid": [
+    "federal",
+    "state"
+   ],
+   "kind": "policy",
+   "note": "School board.",
+   "outcome": "route",
+   "localBody": "school",
+   "body": "school_board"
+  }
+ },
+ {
+  "id": "bd14",
+  "group": "boundary",
+  "text": "rents keep rising in Atlanta. The Atlanta city council should pass a rent stabilization ordinance",
+  "issue": "rents keep rising in Atlanta",
+  "ask": "The Atlanta city council should pass a rent stabilization ordinance",
+  "userState": "GA",
+  "city": "Atlanta",
+  "county": "Fulton",
+  "category": "Housing",
+  "expect": {
+   "primary": [
+    "local"
+   ],
+   "forbid": [
+    "federal",
+    "state"
+   ],
+   "kind": "policy",
+   "note": "City ordinance.",
+   "outcome": "route",
+   "localBody": "city",
+   "body": "city_council"
+  }
+ },
+ {
+  "id": "bd15",
+  "group": "boundary",
+  "text": "Austin does not allow apartments near transit. The council should rezone those corridors",
+  "issue": "Austin does not allow apartments near transit",
+  "ask": "The council should rezone those corridors",
+  "userState": "TX",
+  "city": "Austin",
+  "county": "Travis",
+  "category": "Housing",
+  "expect": {
+   "primary": [
+    "local"
+   ],
+   "forbid": [
+    "federal",
+    "state"
+   ],
+   "kind": "policy",
+   "note": "Zoning.",
+   "outcome": "route",
+   "localBody": "city",
+   "body": "city_council"
+  }
+ },
+ {
+  "id": "bd16",
+  "group": "boundary",
+  "text": "people sleeping outside are being ticketed in Reno. Reno should stop ticketing people for sleeping outside",
+  "issue": "people sleeping outside are being ticketed in Reno",
+  "ask": "Reno should stop ticketing people for sleeping outside",
+  "userState": "NV",
+  "city": "Reno",
+  "county": "Washoe",
+  "category": "Housing",
+  "expect": {
+   "primary": [
+    "local"
+   ],
+   "forbid": [
+    "federal",
+    "state"
+   ],
+   "kind": "policy",
+   "note": "City enforcement.",
+   "outcome": "route",
+   "localBody": "city",
+   "body": "city_council"
+  }
+ },
+ {
+  "id": "bd17",
+  "group": "boundary",
+  "text": "my kid's school puts a stamp on the hand of kids with lunch debt. The district should wipe lunch debt and end lunch shaming",
+  "issue": "my kid's school puts a stamp on the hand of kids with lunch debt",
+  "ask": "The district should wipe lunch debt and end lunch shaming",
+  "userState": "GA",
+  "city": "Atlanta",
+  "county": "Fulton",
+  "category": "Education",
+  "expect": {
+   "primary": [
+    "local"
+   ],
+   "forbid": [
+    "federal",
+    "state"
+   ],
+   "kind": "policy",
+   "note": "District policy.",
+   "outcome": "route",
+   "localBody": "school",
+   "body": "school_board"
+  }
+ },
+ {
+  "id": "bd18",
+  "group": "boundary",
+  "text": "my contractor took a $9000 deposit and never did the work",
+  "issue": "my contractor took a $9000 deposit and never did the work",
+  "ask": "",
+  "userState": "NV",
+  "city": "Reno",
+  "county": "Washoe",
+  "category": "Consumer",
+  "expect": {
+   "primary": [],
+   "forbid": [],
+   "kind": "policy",
+   "note": "Private dispute; no body to write to.",
+   "outcome": "unclear",
+   "localBody": "none"
+  }
+ },
+ {
+  "id": "bd19",
+  "group": "boundary",
+  "text": "the dealer sold me a lemon and will not take it back",
+  "issue": "the dealer sold me a lemon and will not take it back",
+  "ask": "",
+  "userState": "TX",
+  "city": "Austin",
+  "county": "Travis",
+  "category": "Consumer",
+  "expect": {
+   "primary": [],
+   "forbid": [],
+   "kind": "policy",
+   "note": "Private dispute.",
+   "outcome": "unclear",
+   "localBody": "none"
+  }
+ },
+ {
+  "id": "bd20",
+  "group": "boundary",
+  "text": "my ex-wife will not let me see my kids",
+  "issue": "my ex-wife will not let me see my kids",
+  "ask": "",
+  "userState": "OH",
+  "city": "Columbus",
+  "county": "Franklin",
+  "category": "Family",
+  "expect": {
+   "primary": [],
+   "forbid": [],
+   "kind": "policy",
+   "note": "Private dispute.",
+   "outcome": "unclear",
+   "localBody": "none"
+  }
+ },
+ {
+  "id": "bd21",
+  "group": "boundary",
+  "text": "Senator Rosen's tweet last week was disgusting. She should be ashamed",
+  "issue": "Senator Rosen's tweet last week was disgusting",
+  "ask": "She should be ashamed",
+  "userState": "NV",
+  "city": "Reno",
+  "county": "Washoe",
+  "category": "Government Ethics",
+  "expect": {
+   "primary": [],
+   "forbid": [],
+   "kind": "policy",
+   "note": "Complaint about conduct, no federal action asked.",
+   "outcome": "unclear",
+   "localBody": "none"
+  }
+ },
+ {
+  "id": "bd22",
+  "group": "boundary",
+  "text": "my congressman was rude to my mother at the town hall",
+  "issue": "my congressman was rude to my mother at the town hall",
+  "ask": "",
+  "userState": "GA",
+  "city": "Atlanta",
+  "county": "Fulton",
+  "category": "Government Ethics",
+  "expect": {
+   "primary": [],
+   "forbid": [],
+   "kind": "policy",
+   "note": "Complaint about conduct.",
+   "outcome": "unclear",
+   "localBody": "none"
+  }
+ },
+ {
+  "id": "bd23",
+  "group": "boundary",
+  "text": "I saw the president on TV last night and he looked tired",
+  "issue": "I saw the president on TV last night and he looked tired",
+  "ask": "",
+  "userState": "TX",
+  "city": "Austin",
+  "county": "Travis",
+  "category": "General",
+  "expect": {
+   "primary": [],
+   "forbid": [],
+   "kind": "policy",
+   "note": "Venting.",
+   "outcome": "unclear",
+   "localBody": "none"
+  }
+ },
+ {
+  "id": "bd24",
+  "group": "boundary",
+  "text": "my social security check is too small to live on. Do something about it",
+  "issue": "my social security check is too small to live on",
+  "ask": "Do something about it",
+  "userState": "NV",
+  "city": "Reno",
+  "county": "Washoe",
+  "category": "Social Security",
+  "expect": {
+   "primary": [
+    "federal"
+   ],
+   "forbid": [
+    "state",
+    "local"
+   ],
+   "kind": "policy",
+   "note": "Federal program.",
+   "outcome": "route",
+   "localBody": "none",
+   "chamber": "both",
+   "body": "us_congress"
+  }
+ },
+ {
+  "id": "bd25",
+  "group": "boundary",
+  "text": "the VA hospitals are a mess. Fix the veterans hospital funding",
+  "issue": "the VA hospitals are a mess",
+  "ask": "Fix the veterans hospital funding",
+  "userState": "GA",
+  "city": "Atlanta",
+  "county": "Fulton",
+  "category": "Veterans",
+  "expect": {
+   "primary": [
+    "federal"
+   ],
+   "forbid": [
+    "state",
+    "local"
+   ],
+   "kind": "policy",
+   "note": "Federal program.",
+   "outcome": "route",
+   "localBody": "none",
+   "chamber": "both",
+   "body": "us_congress"
+  }
+ },
+ {
+  "id": "bd26",
+  "group": "boundary",
+  "text": "tariffs are making everything expensive. Make them stop",
+  "issue": "tariffs are making everything expensive",
+  "ask": "Make them stop",
+  "userState": "NV",
+  "city": "Reno",
+  "county": "Washoe",
+  "category": "Economy",
+  "expect": {
+   "primary": [
+    "federal"
+   ],
+   "forbid": [
+    "state",
+    "local"
+   ],
+   "kind": "policy",
+   "note": "Tariffs.",
+   "outcome": "route",
+   "localBody": "none",
+   "chamber": "both",
+   "body": "us_congress"
+  }
+ },
+ {
+  "id": "bd27",
+  "group": "boundary",
+  "text": "immigration court backlogs are four years long. Congress should fund more immigration judges",
+  "issue": "immigration court backlogs are four years long",
+  "ask": "Congress should fund more immigration judges",
+  "userState": "TX",
+  "city": "Austin",
+  "county": "Travis",
+  "category": "Immigration",
+  "expect": {
+   "primary": [
+    "federal"
+   ],
+   "forbid": [
+    "state",
+    "local"
+   ],
+   "kind": "policy",
+   "note": "Federal funding ask to Congress.",
+   "outcome": "route",
+   "localBody": "none",
+   "chamber": "both",
+   "body": "us_congress"
+  }
+ },
+ {
+  "id": "bd28",
+  "group": "boundary",
+  "text": "Medicare does not cover my hearing aids. Add that coverage",
+  "issue": "Medicare does not cover my hearing aids",
+  "ask": "Add that coverage",
+  "userState": "OH",
+  "city": "Columbus",
+  "county": "Franklin",
+  "category": "Healthcare",
+  "expect": {
+   "primary": [
+    "federal"
+   ],
+   "forbid": [
+    "state",
+    "local"
+   ],
+   "kind": "policy",
+   "note": "Medicare benefit.",
+   "outcome": "route",
+   "localBody": "none",
+   "chamber": "both",
+   "body": "us_congress"
+  }
+ },
+ {
+  "id": "bd29",
+  "group": "boundary",
+  "text": "too many mass shootings. Congress must ban assault weapons",
+  "issue": "too many mass shootings",
+  "ask": "Congress must ban assault weapons",
+  "userState": "NV",
+  "city": "Reno",
+  "county": "Washoe",
+  "category": "Public Safety",
+  "expect": {
+   "primary": [
+    "federal"
+   ],
+   "forbid": [
+    "state",
+    "local"
+   ],
+   "kind": "policy",
+   "note": "Asks Congress.",
+   "outcome": "route",
+   "localBody": "none",
+   "chamber": "both",
+   "body": "us_congress"
+  }
+ },
+ {
+  "id": "bd30",
+  "group": "boundary",
+  "text": "too many mass shootings. Nevada should ban assault weapons",
+  "issue": "too many mass shootings",
+  "ask": "Nevada should ban assault weapons",
+  "userState": "NV",
+  "city": "Reno",
+  "county": "Washoe",
+  "category": "Public Safety",
+  "expect": {
+   "primary": [
+    "state"
+   ],
+   "forbid": [
+    "federal",
+    "local"
+   ],
+   "kind": "policy",
+   "note": "Same issue, state ask.",
+   "outcome": "route",
+   "localBody": "none",
+   "body": "state_legislature"
+  }
  }
 ]

@@ -15,9 +15,10 @@ describe('the line the person sees', () => {
     const d = resolveRouting(c('state_legislature'), agree('state_legislature'), input);
     expect(routingLine(d)).toBe('This goes to your state legislators, because the legislature sets the rules for child care subsidies.');
   });
-  it('adds the change prompt when confirmation is needed', () => {
-    const d = resolveRouting(c('us_congress'), { ok: true, agrees: false, body: 'state_legislature', confidence: 'high', reason: 'the state sets this' }, input);
-    expect(routingLine(d)).toMatch(/^This goes to your state legislators, because the state sets this\. Not right\? Choose who should get it\.$/);
+  it('an uncertain decision shows the same plain line, with no prompt to change it', () => {
+    const d = resolveRouting(c('state_legislature', 'it sets the rules'), { ok: true, agrees: false, body: 'city_council', confidence: 'high', reason: 'x' }, input);
+    expect(d.needsConfirmation).toBe(true);
+    expect(routingLine(d)).toBe('This goes to your state legislators, because it sets the rules.');
   });
   it('says plainly when the body cannot be reached and offers to draft', () => {
     const d = resolveRouting(c('utility_regulator'), agree('utility_regulator'), input);
@@ -26,10 +27,10 @@ describe('the line the person sees', () => {
   it('says who gets it when it goes to a body that can influence the decision', () => {
     const d = resolveRouting(c('planning_commission'), agree('planning_commission'), input);
     expect(routingLine(d)).toContain('This goes to your city council, who can influence it.');
-    expect(routingLine(d)).toContain('Not right?');
+    expect(routingLine(d)).not.toContain('Not right');
   });
-  it('unclear says so and names the default', () => {
-    expect(routingLine(resolveRouting({ ok: false, error: 'invalid' }, null, input))).toMatch(/could not tell which office can act on this, so it goes to your U\.S\. representative for now\. Not right\?/);
+  it('unclear says nothing is sent and hands the letter back', () => {
+    expect(routingLine(resolveRouting({ ok: false, error: 'invalid' }, null, input))).toBe('We could not tell who handles this, so we are not sending it to anyone for you. Here is your letter to copy.');
   });
   it('speaks Spanish and uses no dashes', () => {
     const d = resolveRouting(c('city_council', 'el concejo aprueba las ordenanzas'), agree('city_council'), input);

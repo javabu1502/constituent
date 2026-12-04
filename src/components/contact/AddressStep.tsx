@@ -2,10 +2,10 @@
 
 import { useState, useCallback } from 'react';
 import type { ContactState, ContactAction } from './ContactFlow';
-import { chooseRecipientLevels, type GovLevel } from '@/lib/issue-jurisdiction';
-import { chooseLocalOfficials, localBodyKind } from '@/lib/local-routing';
+import { localBodyKind } from '@/lib/local-routing';
 import { requestRouting } from '@/lib/routing/client';
 import { officialsForTargets } from '@/lib/routing/apply';
+import { withoutRecipients } from '@/lib/routing/resolve';
 import type { LocalBody } from '@/lib/routing/types';
 import type { Official } from '@/lib/types';
 import { Button } from '@/components/ui/Button';
@@ -144,53 +144,33 @@ export function AddressStep({ state, dispatch }: AddressStepProps) {
       dispatch({ type: 'SET_DISTRICT_RESOLVED', payload: resolved });
       setHouseGap(typeof data.houseWarning === 'string' ? data.houseWarning : null);
 
-      // No recipient picker: map the story to the RIGHT officials. Only the
-      // PRIMARY (weight-2) levels receive the message. "Shares authority"
-      // is context, not a mailing list; the old any-weight policy put an
-      // open-borders message in a state senator's inbox. The personal story
-      // is included so bill refs and casework phrasing inside it count.
-      // The platform decides which level can act, not the person and not the
-      // interview (Jared, 2026-12-02: "we should be making the determination
-      // not them"). The interview used to ask and its answer overrode these
-      // rules, which meant a second copy of the jurisdiction logic lived in
-      // prose inside the system prompt — and it disagreed. That prose filed
-      // federal student aid under the states.
+      // The platform decides who gets the letter, from the ask and the issue
+      // only (the story never routes): the body that holds the power, double
+      // checked. See src/lib/routing.
       const all = data.officials as Official[];
-      // One decision, made from the ask and the issue only (the story never
-      // routes): the body that holds the power, double checked. See
-      // src/lib/routing. With no issue or ask to read, the old rules apply.
-      const askText = [state.issue, state.ask].filter(Boolean).join(' ').trim();
-      let relevant: Official[];
-      if (askText.length >= 3) {
-        const kinds = { school_district: 'school', city: 'city', county: 'county' } as const;
-        const localBodies = [...new Set(all.filter((o) => o.level === 'local').map((o) => kinds[localBodyKind(o) as keyof typeof kinds]).filter(Boolean))] as LocalBody[];
-        const decision = await requestRouting({
-          issue: state.issue || state.ask,
-          ask: state.issue ? state.ask || undefined : undefined,
-          category: state.issueCategory || undefined,
-          state: address.state,
-          city: address.city,
-          localBodies,
-          lang,
-          draftReason: state.coreFrame?.jurisdictionReason || undefined,
-        });
-        dispatch({ type: 'SET_ROUTING', payload: decision });
-        relevant = officialsForTargets(all, decision.targets);
-        // A body the product cannot reach has no recipients: the letter step
-        // drafts it for the person to send themselves.
-        const noRecipients = decision.status === 'unreachable' && decision.targets.levels.length === 0;
-        const nonLocal = all.filter((o) => o.level !== 'local');
-        dispatch({ type: 'SELECT_REPS', payload: noRecipients ? [] : relevant.length > 0 ? relevant : nonLocal.length > 0 ? nonLocal : all });
-      } else {
-        dispatch({ type: 'SET_ROUTING', payload: null });
-        const levels = new Set(
-          chooseRecipientLevels({ issue: state.issue, issueCategory: state.issueCategory, ask: state.ask, personalWhy: state.personalWhy }),
-        );
-        const issueText = `${state.issue || ''} ${state.issueCategory || ''} ${state.ask || ''} ${state.personalWhy || ''}`;
-        relevant = chooseLocalOfficials(all.filter((o) => levels.has((o.level as GovLevel) ?? 'federal')), issueText);
-        const nonLocal = all.filter((o) => o.level !== 'local');
-        dispatch({ type: 'SELECT_REPS', payload: relevant.length > 0 ? relevant : nonLocal.length > 0 ? nonLocal : all });
+      // Congress only ever receives a letter on positive evidence that the matter
+      // is federal (src/lib/cwc/COMPLIANCE.md). There is no "everyone" fallback:
+      // when no officials match, nothing is delivered and the letter is handed
+      // back to the person to send themselves.
+      const kinds = { school_district: 'school', city: 'city', county: 'county' } as const;
+      const localBodies = [...new Set(all.filter((o) => o.level === 'local').map((o) => kinds[localBodyKind(o) as keyof typeof kinds]).filter(Boolean))] as LocalBody[];
+      let decision = await requestRouting({
+        issue: state.issue || state.ask || '',
+        ask: state.issue ? state.ask || undefined : undefined,
+        category: state.issueCategory || undefined,
+        state: address.state,
+        city: address.city,
+        localBodies,
+        lang,
+        draftReason: state.coreFrame?.jurisdictionReason || undefined,
+      });
+      let relevant = officialsForTargets(all, decision.targets);
+      if (relevant.length === 0 && decision.targets.levels.length > 0) {
+        decision = withoutRecipients(decision);
+        relevant = [];
       }
+      dispatch({ type: 'SET_ROUTING', payload: decision });
+      dispatch({ type: 'SELECT_REPS', payload: relevant });
 
       // Save address + officials to profile for logged-in users (fire-and-forget)
       fetch('/api/profile', {

@@ -5,7 +5,16 @@ import type { ModelFn, RouteInput, RoutingDecision } from './types';
 export * from './types';
 export { classifyByRules } from './rules';
 export { classifyAsk, doubleCheck } from './classify';
-export { resolveRouting } from './resolve';
+export { resolveRouting, withoutRecipients } from './resolve';
+
+/**
+ * The only question the delivery layer should ask: may this letter go to a
+ * Senate or House office? True only when the matter is federal on positive
+ * evidence (see resolve.ts). The basis to record is `decision.basis`.
+ */
+export function isFederalMatter(decision: Pick<RoutingDecision, 'federalOk' | 'targets'>): boolean {
+  return decision.federalOk === true && decision.targets.levels.includes('federal');
+}
 
 /**
  * The whole decision. The double check runs when no deterministic rule fired

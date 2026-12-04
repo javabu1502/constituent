@@ -39,7 +39,22 @@ describe('casework decides agency level', () => {
     expect(r('my unemployment claim has been stuck for nine weeks', 'please help me')).toMatchObject({ rule: 'casework_state', bodies: ['state_legislature'] });
   });
   it('a policy opinion about an agency is not casework', () => {
-    expect(r('Social Security should be protected', 'dont raise the retirement age')).toBeNull();
+    expect(r('Social Security should be protected', 'dont raise the retirement age')).toMatchObject({ rule: 'federal_topic' });
+  });
+});
+
+describe('federal program named outright (positive evidence)', () => {
+  it('fires for a federal program with no state or local words', () => {
+    expect(r('tariffs are making everything expensive', 'Make them stop')).toMatchObject({ rule: 'federal_topic', bodies: ['us_congress'], confidence: 'high' });
+    expect(r('Medicare does not cover hearing aids')).toMatchObject({ rule: 'federal_topic' });
+  });
+  it('does not fire when the words also point at a state or local body', () => {
+    expect(r('the county jail holds people for ICE')).toBeNull();
+    expect(r('Georgia SNAP office has delays', 'the state needs to fix it')).toBeNull();
+    expect(r('Social Security checks', 'my city council should do something')).toMatchObject({ bodies: ['city_council'] });
+  });
+  it('immigration alone is not enough: it goes to the model', () => {
+    expect(r('a Texas bill makes local police check immigration status')).toBeNull();
   });
 });
 

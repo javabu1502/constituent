@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { classifyAsk, CLASSIFY_MAX_TOKENS, doubleCheck, parseCheck, parseClassification } from '@/lib/routing/classify';
-import { decideRouting, resolveRouting } from '@/lib/routing';
+import { decideRouting, isFederalMatter, resolveRouting, withoutRecipients } from '@/lib/routing';
 import type { Classification, CheckResult, ModelFn, RouteInput } from '@/lib/routing/types';
 
 const input: RouteInput = { issue: 'the economy', state: 'NV', localBodies: ['city', 'county', 'school'] };
@@ -88,20 +88,16 @@ describe('resolveRouting', () => {
   it('a rule at high confidence with no check is routed and not flagged', () => {
     expect(resolveRouting(first('us_house', 'high', 'rule'), null, input)).toMatchObject({ status: 'routed', needsConfirmation: false, targets: { levels: ['federal'], chamber: 'house' } });
   });
-  it('disagreement takes the more confident answer and asks for confirmation', () => {
-    const d = resolveRouting(first('us_congress', 'medium'), chk(false, 'state_legislature', 'high'), input);
-    expect(d).toMatchObject({ bodies: ['state_legislature'], needsConfirmation: true, check: { agreed: false, changed: true } });
+  it('disagreement never changes a non-federal body; it asks for confirmation', () => {
+    const d = resolveRouting(first('state_legislature', 'medium'), chk(false, 'city_council', 'high'), input);
+    expect(d).toMatchObject({ bodies: ['state_legislature'], needsConfirmation: true, check: { ran: true, agreed: false, changed: false } });
   });
-  it('disagreement at equal confidence takes the narrower level', () => {
-    const d = resolveRouting(first('us_congress'), chk(false, 'city_council'), input);
-    expect(d).toMatchObject({ bodies: ['city_council'], targets: { levels: ['local'], localBodies: ['city'] }, needsConfirmation: true });
-    const e = resolveRouting(first('city_council'), chk(false, 'us_congress'), input);
-    expect(e.bodies).toEqual(['city_council']);
-    expect(e.check.changed).toBe(false);
+  it('an unsure check on an agreed body asks for confirmation', () => {
+    expect(resolveRouting(first('state_legislature'), chk(true, 'state_legislature', 'low'), input).needsConfirmation).toBe(true);
   });
   it('never adds a second level to be safe', () => {
     const d = resolveRouting(first('state_legislature'), chk(false, 'us_congress', 'low'), input);
-    expect(d.targets.levels).toHaveLength(1);
+    expect(d.targets.levels).toEqual(['state']);
   });
   it('a check that says unclear does not override a named body', () => {
     expect(resolveRouting(first('state_legislature', 'medium'), chk(false, 'unclear', 'high'), input).bodies).toEqual(['state_legislature']);
@@ -109,14 +105,14 @@ describe('resolveRouting', () => {
   it('a failed check keeps the first answer and asks for confirmation', () => {
     expect(resolveRouting(first('state_legislature'), { ok: false, error: 'api' }, input)).toMatchObject({ bodies: ['state_legislature'], needsConfirmation: true, check: { ran: true, agreed: null } });
   });
-  it('a failed first step is unclear and narrow, never everyone', () => {
+  it('a failed first step delivers to nobody, never Congress', () => {
     for (const error of ['truncated', 'invalid', 'api'] as const) {
       const d = resolveRouting({ ok: false, error }, null, input);
-      expect(d).toMatchObject({ status: 'unclear', needsConfirmation: true, source: 'failed', targets: { levels: ['federal'], chamber: 'house' } });
+      expect(d).toMatchObject({ status: 'unclear', needsConfirmation: true, source: 'failed', federalOk: false, basis: 'none', targets: { levels: [], localBodies: [] } });
     }
   });
-  it('unclear defaults to one body and asks', () => {
-    expect(resolveRouting(first('unclear'), chk(true, 'unclear'), input)).toMatchObject({ status: 'unclear', needsConfirmation: true, targets: { levels: ['federal'], chamber: 'house' } });
+  it('unclear delivers to nobody', () => {
+    expect(resolveRouting(first('unclear'), chk(true, 'unclear'), input)).toMatchObject({ status: 'unclear', targets: { levels: [] } });
   });
   it('an unreachable body with no honest fallback writes nowhere', () => {
     const d = resolveRouting(first('utility_regulator'), chk(true, 'utility_regulator'), input);
@@ -141,6 +137,65 @@ describe('resolveRouting', () => {
   it('named bodies from the rules stay as named', () => {
     const f: Classification = { ...first('state_legislature', 'high', 'rule'), bodies: ['state_legislature', 'us_congress'] };
     expect(resolveRouting(f, null, input).targets.levels).toEqual(['state', 'federal']);
+  });
+});
+
+describe('COMPLIANCE: Congress only on positive evidence (src/lib/cwc/COMPLIANCE.md)', () => {
+  const fed = (d: ReturnType<typeof resolveRouting>) => isFederalMatter(d);
+  it('a federal rule at high confidence is federal and records its rule', () => {
+    const d = resolveRouting(first('us_house', 'high', 'rule'), null, input);
+    expect(fed(d)).toBe(true);
+    expect(d.basis).toBe('rule:x');
+  });
+  it('model federal at high confidence with the check agreeing is federal', () => {
+    const d = resolveRouting(first('us_congress'), chk(true, 'us_congress'), input);
+    expect(fed(d)).toBe(true);
+    expect(d.basis).toBe('model+double_check');
+  });
+  it('model federal at medium confidence is NOT federal', () => {
+    expect(fed(resolveRouting(first('us_congress', 'medium'), chk(true, 'us_congress'), input))).toBe(false);
+  });
+  it('model federal with the check disagreeing is NOT federal, and nobody is written to', () => {
+    const d = resolveRouting(first('us_congress'), chk(false, 'unclear'), input);
+    expect(fed(d)).toBe(false);
+    expect(d.targets.levels).toEqual([]);
+  });
+  it('model federal with a check that names a state body falls to that body, not Congress', () => {
+    const d = resolveRouting(first('us_congress'), chk(false, 'state_legislature'), input);
+    expect(d).toMatchObject({ bodies: ['state_legislature'], basis: 'demoted:not_federal', needsConfirmation: true });
+    expect(fed(d)).toBe(false);
+  });
+  it('a failed check on a model federal answer is NOT federal', () => {
+    expect(fed(resolveRouting(first('us_senate'), { ok: false, error: 'api' }, input))).toBe(false);
+  });
+  it('a medium rule ("my senator") needs a confident agreeing check', () => {
+    expect(fed(resolveRouting(first('us_senate', 'medium', 'rule'), chk(true, 'us_senate', 'high'), input))).toBe(true);
+    expect(fed(resolveRouting(first('us_senate', 'medium', 'rule'), chk(true, 'us_senate', 'medium'), input))).toBe(false);
+    expect(fed(resolveRouting(first('us_senate', 'medium', 'rule'), null, input))).toBe(false);
+  });
+  it('a federal agency falls back to Congress only when federal is supported', () => {
+    expect(resolveRouting(first('federal_agency'), chk(true, 'federal_agency'), input).viaBody).toBe('us_congress');
+    const d = resolveRouting(first('federal_agency', 'medium'), chk(true, 'federal_agency'), input);
+    expect(fed(d)).toBe(false);
+    expect(d.viaBody).toBeUndefined();
+  });
+  it('no unreachable body falls back to Congress', () => {
+    for (const b of ['utility_regulator', 'court', 'governor', 'special_district', 'transit_board', 'school_board'] as const) {
+      const d = resolveRouting(first(b), chk(true, b), { ...input, localBodies: ['city'] });
+      expect(d.targets.levels).not.toContain('federal');
+    }
+  });
+  it('federal casework (both Representative and Senators) is federal by rule', () => {
+    const d = resolveRouting(first('us_congress', 'high', 'rule'), null, input);
+    expect(fed(d)).toBe(true);
+    expect(d.targets.chamber).toBeNull();
+  });
+  it('isFederalMatter is false when nothing federal is selected, whatever the flag', () => {
+    expect(isFederalMatter({ federalOk: true, targets: { levels: ['state'], localBodies: [], chamber: null } })).toBe(false);
+  });
+  it('withoutRecipients clears everything including federal', () => {
+    const d = withoutRecipients(resolveRouting(first('us_house', 'high', 'rule'), null, input));
+    expect(d).toMatchObject({ status: 'unclear', federalOk: false, targets: { levels: [] } });
   });
 });
 

@@ -56,6 +56,8 @@ export interface RouteInput {
   draftReason?: string;
 }
 
+export const isFederalBody = (b: BodyId): boolean => b === 'us_congress' || b === 'us_senate' || b === 'us_house' || b === 'federal_agency';
+
 export const isReachable = (b: BodyId): b is ReachableBody => (REACHABLE_BODIES as readonly string[]).includes(b);
 
 export function levelOf(b: BodyId): Level | null {
@@ -142,6 +144,19 @@ export interface RoutingDecision {
   confidence: Confidence;
   /** 'rule:<name>' | 'model' | 'failed' */
   source: string;
+  /**
+   * What supports the decision, for the delivery layer to record:
+   * 'rule:<name>', 'rule+double_check', 'model+double_check', 'model',
+   * 'demoted:not_federal' or 'none'.
+   */
+  basis: string;
+  /**
+   * True only when the matter is federal on positive evidence: a federal bill,
+   * an explicit federal body or program, federal casework, or the model answering
+   * federal with high confidence and the double check agreeing. Read it with
+   * isFederalMatter(), not directly.
+   */
+  federalOk: boolean;
   reason: string;
   check: { ran: boolean; agreed: boolean | null; changed: boolean };
 }

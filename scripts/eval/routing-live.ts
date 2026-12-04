@@ -110,6 +110,7 @@ async function main() {
   console.log(`router=${router} n=${list.length} callsUsedTotal=${used()}`);
   console.table([s.overall]);
   console.table(s.byGroup);
+  console.log('FEDERAL SAFETY', JSON.stringify(s.federal));
   console.log({ cannotReachHandled: s.cannotReachHandled, unclearHandled: s.unclearHandled, chamberRight: s.chamberRight, doubleCheck: s.doubleCheck, callsPerLetter: s.callsPerLetter });
   if (out) fs.writeFileSync(out, JSON.stringify({ router, summary: { ...s, rows: undefined }, outcomes, detail, fails: s.rows.filter((r) => !r.j.exact).map((r) => ({ id: r.f.id, text: r.f.text, want: r.f.expect, got: r.o, body: detail[r.f.id] })) }, null, 1));
 }
