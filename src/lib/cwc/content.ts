@@ -35,7 +35,13 @@ function isSignatureishLine(line: string): boolean {
   if (!l) return true;
   if (l.length > 64) return false;
   if (l.split(/\s+/).length > 8) return false; // names/addresses are short; prose isn't
-  if (/[.!?]\s/.test(l)) return false; // sentence boundary mid-line
+  // Sentence boundary mid-line. A period inside an address is not one: "123 S. Main St. Apt. 4", "Jane Q. Doe".
+  // A bill number ("H.R. 3514", "S. 1972") or "Dr. Oz" still is, so such a line is never taken for a signature line.
+  const withoutAddressDots = l
+    .replace(/\b[NSEW]\.\s+(?=\d+(?:st|nd|rd|th)\b)/g, '')
+    .replace(/\b[A-Z]\.\s+(?=[A-Z])/g, '')
+    .replace(/\b(?:St|Ave|Blvd|Rd|Ln|Ct|Pl|Ste|Apt|Hwy|Pkwy)\.\s+(?=[A-Z0-9])/g, '');
+  if (/[.!?]\s/.test(withoutAddressDots)) return false;
   if (/[!?]$/.test(l)) return false;
   return true;
 }
