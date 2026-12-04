@@ -9,6 +9,8 @@ import { resolveOfficeCode } from '@/lib/cwc/offices';
 import { verifyConstituentForOffice } from '@/lib/cwc/verify';
 import { WEBFORM_MESSAGE_STATUS, setMessageDeliveryStatus } from '@/lib/cwc/message-status';
 import { notifyConstituent } from '@/lib/cwc/notify';
+import { isValidFederalBasis, logFederalBlock, type FederalBasis } from '@/lib/cwc/federal-gate';
+import { reviewRejectedKeys } from '@/lib/cwc/review-rejected';
 import { hasWorkingRecipe } from '@/lib/webform/recipe-eligibility';
 import { dispatchWebformDrain } from '@/lib/webform/dispatch';
 import type { CwcDelivery } from '@/lib/cwc/types';
@@ -141,6 +143,8 @@ export interface WebformQueueItem {
   formUrl: string;
   constituent: { prefix: string; firstName: string; lastName: string; email: string; phone?: string; street: string; city: string; state: string; zip: string };
   message: { subject: string; body: string; topic: string };
+  /** Why this letter may go to Congress. Without it the item is never queued. */
+  federalBasis?: FederalBasis;
 }
 
 export type WebformBuild = { ok: true; item: WebformQueueItem } | { ok: false; skip: string };
@@ -149,7 +153,7 @@ export type WebformBuild = { ok: true; item: WebformQueueItem } | { ok: false; s
 export async function buildWebformQueueItem(body: {
   legislator_id: string; legislator_name: string; legislator_level: string; legislator_chamber?: string;
   advocate_name: string; advocate_city: string; advocate_state: string; message_body: string; issue_area: string;
-}, cwc: { prefix: string; street: string; zip: string; email: string; subject: string }, campaignRef: string, activeCodes?: ReadonlySet<string>, messageId?: string): Promise<WebformBuild> {
+}, cwc: { prefix: string; street: string; zip: string; email: string; subject: string }, campaignRef: string, activeCodes?: ReadonlySet<string>, messageId?: string, federalBasis?: FederalBasis): Promise<WebformBuild> {
   if (!webformDeliveryEnabled()) return { ok: false, skip: 'WEBFORM_DELIVERY_ENABLED is not true' };
   if (body.legislator_level !== 'federal' || body.legislator_chamber !== 'senate') return { ok: false, skip: 'webform delivery is Senate-only' };
   const state = body.advocate_state.trim().toUpperCase().slice(0, 2);
@@ -189,6 +193,7 @@ export async function buildWebformQueueItem(body: {
     item: {
       messageKey: stableMessageKey({ email: cwc.email, campaignRef, body: body.message_body }),
       messageId,
+      federalBasis,
       officialId: senator.id,
       officialName: senator.name,
       formUrl,
@@ -198,7 +203,23 @@ export async function buildWebformQueueItem(body: {
   };
 }
 
-export interface WebformEnqueueResult { status: 'queued' | 'held' | 'blocked' }
+/** The webform_send_queue row for an item. Shared with the canary's round trip. */
+export function webformQueueRow(item: WebformQueueItem, status: 'queued' | 'held') {
+  const message = { ...item.message, ...(item.messageId ? { messageId: item.messageId } : {}), ...(item.federalBasis ? { federalBasis: item.federalBasis } : {}) };
+  return {
+    message_key: item.messageKey, official_id: item.officialId, official_name: item.officialName,
+    form_url: item.formUrl, constituent: item.constituent, message, status,
+  };
+}
+
+export interface WebformEnqueueResult {
+  /**
+   * queued / held: a row was created, or an earlier refused or failed one got
+   * a new attempt. already_delivered / already_in_progress: a row already
+   * existed and nothing new was queued, which used to be reported as queued.
+   */
+  status: 'queued' | 'held' | 'blocked' | 'not_federal' | 'already_delivered' | 'already_in_progress';
+}
 
 /**
  * Screen the message (same gate as CWC) and enqueue. The messages row is
@@ -208,6 +229,12 @@ export interface WebformEnqueueResult { status: 'queued' | 'held' | 'blocked' }
  */
 export async function enqueueWebformDelivery(item: WebformQueueItem, opts: { ipHash?: string | null } = {}): Promise<WebformEnqueueResult> {
   const db = clientFactory();
+  // Federal-matter gate first. Fail closed.
+  if (!isValidFederalBasis(item.federalBasis)) {
+    logFederalBlock('no_basis', { channel: 'webform', campaign: false, office: item.officialId });
+    await setMessageDeliveryStatus(db, item.messageId, WEBFORM_MESSAGE_STATUS.blocked);
+    return { status: 'not_federal' };
+  }
   const delivery: CwcDelivery = {
     chamber: 'senate',
     officeCode: 'SXX00',
@@ -217,18 +244,53 @@ export async function enqueueWebformDelivery(item: WebformQueueItem, opts: { ipH
     constituent: { prefix: item.constituent.prefix as CwcDelivery['constituent']['prefix'], firstName: item.constituent.firstName, lastName: item.constituent.lastName, address1: item.constituent.street, city: item.constituent.city, state: item.constituent.state, zip: item.constituent.zip, email: item.constituent.email },
     message: { subject: item.message.subject, topics: ['Government Operations and Politics'], constituentMessage: item.message.body },
   };
+  // A row that already exists is classified, never silently ignored.
+  const { data: found, error: findErr } = await db
+    .from('webform_send_queue')
+    .select('id, status')
+    .eq('message_key', item.messageKey)
+    .eq('official_id', item.officialId)
+    .maybeSingle();
+  if (findErr) throw new Error(`webform_send_queue lookup failed: ${findErr.message}`);
+  const prior = found as { id: number; status: string } | null;
+  // Nothing to screen or queue when the letter is already delivered or on its way.
+  if (prior?.status === 'sent') return { status: 'already_delivered' };
+  if (prior && prior.status !== 'failed' && prior.status !== 'refused') return { status: 'already_in_progress' };
   const { decision } = await gate({ messageKey: item.messageKey, delivery, db, ipHash: opts.ipHash });
   if (decision === 'block') {
     await setMessageDeliveryStatus(db, item.messageId, WEBFORM_MESSAGE_STATUS.blocked);
     return { status: 'blocked' };
   }
   const status = decision === 'pass' ? 'queued' : 'held';
-  const message = item.messageId ? { ...item.message, messageId: item.messageId } : item.message;
-  const { error } = await db.from('webform_send_queue').upsert(
-    { message_key: item.messageKey, official_id: item.officialId, official_name: item.officialName, form_url: item.formUrl, constituent: item.constituent, message, status },
-    { onConflict: 'message_key,official_id', ignoreDuplicates: true },
-  );
-  if (error) throw new Error(`webform_send_queue enqueue failed: ${error.message}`);
+  const message = webformQueueRow(item, status).message;
+
+  if (prior) {
+    if ((await reviewRejectedKeys(db, [item.messageKey])).has(item.messageKey)) {
+      await setMessageDeliveryStatus(db, item.messageId, WEBFORM_MESSAGE_STATUS.blocked);
+      return { status: 'blocked' };
+    }
+    // A new attempt, with the details as they are now (the address may have
+    // been corrected).
+    const { data: re, error: reErr } = await db
+      .from('webform_send_queue')
+      .update({
+        form_url: item.formUrl, constituent: item.constituent, message, status,
+        attempts: 0, run_after: new Date().toISOString(), last_error: null,
+        leased_by: null, lease_expires_at: null, updated_at: new Date().toISOString(),
+      })
+      .eq('id', prior.id)
+      .in('status', ['failed', 'refused'])
+      .select('id');
+    if (reErr) throw new Error(`webform_send_queue requeue failed: ${reErr.message}`);
+    if ((re ?? []).length === 0) return { status: 'already_in_progress' };
+    await setMessageDeliveryStatus(db, item.messageId, status === 'held' ? WEBFORM_MESSAGE_STATUS.held : WEBFORM_MESSAGE_STATUS.submitted);
+  } else {
+    const { error } = await db.from('webform_send_queue').upsert(
+      webformQueueRow(item, status),
+      { onConflict: 'message_key,official_id', ignoreDuplicates: true },
+    );
+    if (error) throw new Error(`webform_send_queue enqueue failed: ${error.message}`);
+  }
   if (status === 'held') {
     await setMessageDeliveryStatus(db, item.messageId, WEBFORM_MESSAGE_STATUS.held);
     await notifyConstituent(

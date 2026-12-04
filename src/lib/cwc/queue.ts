@@ -4,7 +4,11 @@ import { RatePermitBackpressureError } from './rate-permit';
 import { sendCwcDelivery, type SendCwcOptions, type SendCwcOutcome } from './send';
 import { screenMessageForCwc, screeningKeyFor, type GateOutcome, type ScreenSibling } from './compliance-gate';
 import { CwcValidationError } from './xml';
-import { CWC_MESSAGE_STATUS, setMessageDeliveryStatus } from './message-status';
+import { CWC_MESSAGE_STATUS, WEBFORM_MESSAGE_STATUS, setMessageDeliveryStatus } from './message-status';
+import { isValidFederalBasis, logFederalBlock, type FederalBasis } from './federal-gate';
+import { reviewRejectedKeys, REVIEW_REJECTED } from './review-rejected';
+import { dispatchWebformDrain } from '@/lib/webform/dispatch';
+import { rerouteToWebform } from '@/lib/webform/reroute';
 import { notifyAdminOutcome, notifyConstituent, type DeliveryRef } from './notify';
 import { offJurisdictionLevel } from '@/lib/issue-jurisdiction';
 import type { CwcEnvironment } from './delivery-log';
@@ -54,6 +58,8 @@ export interface QueueItem {
   messageKey: string;
   /** Fail-closed: only explicitly sendable levels can enqueue. */
   billLevel: 'federal' | 'none';
+  /** Positive evidence the matter is federal. Without it the item is never queued. */
+  federalBasis?: FederalBasis;
 }
 
 export interface SendQueueJob {
@@ -70,6 +76,20 @@ export interface SendQueueJob {
   max_attempts: number;
 }
 
+/** The cwc_send_queue row for an item. Shared with the canary's round trip so both write the same shape. */
+export function cwcQueueRow(item: QueueItem, environment: CwcEnvironment, status: 'queued' | 'held') {
+  return {
+    message_key: item.messageKey,
+    office_code: item.delivery.officeCode,
+    environment,
+    chamber: item.delivery.chamber,
+    campaign_id: item.delivery.campaignId,
+    delivery: item.delivery,
+    bill_level: item.billLevel,
+    status,
+  };
+}
+
 export interface EnqueueResult {
   /** Rows enqueued as 'queued' — claimable by the drainer. */
   enqueued: number;
@@ -77,7 +97,31 @@ export interface EnqueueResult {
   held: number;
   /** Message keys the content gate refused outright — nothing enqueued. */
   blockedKeys: string[];
+  /** Message keys refused because nothing marked them a federal matter. Nothing enqueued. */
+  notFederalKeys: string[];
+  /**
+   * What happened to each row that already existed. An empty list means every
+   * row was new. A resend used to be an upsert that ignored the duplicate, so
+   * a letter refused or failed once could never be sent again and the caller
+   * was still told it was queued.
+   */
+  existing: ExistingRowOutcome[];
 }
+
+/**
+ * - requeued: the earlier attempt was refused or failed and a new one is now queued.
+ * - already_delivered: the office already has this letter; nothing was queued.
+ * - already_in_progress: it is queued, leased, held or rerouted; nothing new was queued.
+ * - blocked: a reviewer rejected this letter; it is never requeued.
+ */
+export type ExistingRowOutcome = {
+  messageKey: string;
+  officeCode: string;
+  outcome: 'requeued' | 'already_delivered' | 'already_in_progress' | 'blocked';
+};
+
+/** Queue states from which a fresh attempt is allowed. */
+const RETRYABLE = ['refused', 'failed'];
 
 /**
  * Enqueue deliveries for background sending. Runs BOTH gates NOW so an
@@ -100,10 +144,11 @@ export interface EnqueueResult {
  * message emails the constituent once per logical message.
  */
 export async function enqueueCwcDeliveries(
-  items: QueueItem[],
+  allItems: QueueItem[],
   environment: CwcEnvironment,
   opts: { ipHash?: string | null } = {},
 ): Promise<EnqueueResult> {
+  let items = allItems;
   for (const item of items) {
     assertCwcSendable({
       message: item.delivery.message,
@@ -113,9 +158,48 @@ export async function enqueueCwcDeliveries(
   }
   const db = clientFactory();
 
+  // The federal-matter gate, before anything is read, screened or queued.
+  // Fail closed: no valid basis, no delivery to Congress.
+  const notFederalKeys: string[] = [];
+  const federalItems: QueueItem[] = [];
+  for (const item of items) {
+    if (isValidFederalBasis(item.federalBasis)) { federalItems.push(item); continue; }
+    notFederalKeys.push(item.messageKey);
+    logFederalBlock('no_basis', { channel: 'cwc', campaign: false, office: item.delivery.officeCode });
+    await setMessageDeliveryStatus(db, item.delivery.messageId, CWC_MESSAGE_STATUS.blocked);
+  }
+  items = federalItems;
+
+  // Rows that already exist are not silently dropped, and are not screened
+  // again: a letter that is delivered or on its way needs no second model call
+  // and must never have its delivered status overwritten by a fresh verdict.
+  // Each is classified so the caller can say what is true: a refused or failed
+  // row gets a new attempt, a delivered or in-flight row is reported as such.
+  const existing: ExistingRowOutcome[] = [];
+  const have = new Map<string, { id: number; status: string }>();
+  if (items.length > 0) {
+    const { data: found, error: findErr } = await db
+      .from('cwc_send_queue')
+      .select('id, message_key, office_code, status')
+      .in('message_key', [...new Set(items.map((i) => i.messageKey))])
+      .eq('environment', environment);
+    if (findErr) throw new Error(`cwc_send_queue lookup failed: ${findErr.message}`);
+    for (const r of (found ?? []) as Array<{ id: number; message_key: string; office_code: string; status: string }>) {
+      have.set(`${r.message_key}|${r.office_code}`, { id: r.id, status: r.status });
+    }
+  }
+  const rowFor = (i: QueueItem) => have.get(`${i.messageKey}|${i.delivery.officeCode}`);
+  const toScreen: QueueItem[] = [];
+  for (const item of items) {
+    const row = rowFor(item);
+    const ref = { messageKey: item.messageKey, officeCode: item.delivery.officeCode };
+    if (!row || RETRYABLE.includes(row.status)) toScreen.push(item);
+    else existing.push({ ...ref, outcome: row.status === 'sent' ? 'already_delivered' : 'already_in_progress' });
+  }
+
   // One content screen per logical message, not per office.
   const byScreen = new Map<string, QueueItem[]>();
-  for (const item of items) {
+  for (const item of toScreen) {
     const key = screeningKeyFor(item.delivery);
     if (!byScreen.has(key)) byScreen.set(key, []);
     byScreen.get(key)!.push(item);
@@ -147,17 +231,53 @@ export async function enqueueCwcDeliveries(
     }
   }
 
-  const sendable = items.filter((item) => statusByKey.has(item.messageKey));
-  const rows = sendable.map((item) => ({
-    message_key: item.messageKey,
-    office_code: item.delivery.officeCode,
-    environment,
-    chamber: item.delivery.chamber,
-    campaign_id: item.delivery.campaignId,
-    delivery: item.delivery,
-    bill_level: item.billLevel,
-    status: statusByKey.get(item.messageKey)!,
-  }));
+  const sendable = toScreen.filter((item) => statusByKey.has(item.messageKey));
+  let fresh = sendable;
+  if (sendable.length > 0) {
+    fresh = [];
+    const rejected = await reviewRejectedKeys(db, [...new Set(sendable.map((i) => i.messageKey))]);
+    for (const item of sendable) {
+      const row = rowFor(item);
+      if (!row) { fresh.push(item); continue; }
+      const ref = { messageKey: item.messageKey, officeCode: item.delivery.officeCode };
+      if (rejected.has(item.messageKey)) {
+        existing.push({ ...ref, outcome: 'blocked' });
+        continue;
+      }
+      // A new attempt. The payload is replaced because the person may have
+      // corrected the address that was refused. The delivery log keeps the
+      // same DeliveryId and refuses to re-POST anything it logged delivered,
+      // so this cannot double-deliver.
+      const { data: re, error: reErr } = await db
+        .from('cwc_send_queue')
+        .update({
+          delivery: item.delivery,
+          status: statusByKey.get(item.messageKey)!,
+          attempts: 0,
+          run_after: new Date().toISOString(),
+          last_error: null,
+          leased_by: null,
+          lease_expires_at: null,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', row.id)
+        .in('status', RETRYABLE)
+        .select('id');
+      if (reErr) throw new Error(`cwc_send_queue requeue failed: ${reErr.message}`);
+      if ((re ?? []).length > 0) {
+        existing.push({ ...ref, outcome: 'requeued' });
+        await setMessageDeliveryStatus(
+          db,
+          item.delivery.messageId,
+          statusByKey.get(item.messageKey) === 'held' ? CWC_MESSAGE_STATUS.held : CWC_MESSAGE_STATUS.submitted,
+        );
+      } else {
+        existing.push({ ...ref, outcome: 'already_in_progress' });
+      }
+    }
+  }
+  const requeued = existing.filter((e) => e.outcome === 'requeued');
+  const rows = fresh.map((item) => cwcQueueRow(item, environment, statusByKey.get(item.messageKey)!));
   let enqueued = 0;
   let held = 0;
   if (rows.length > 0) {
@@ -171,6 +291,8 @@ export async function enqueueCwcDeliveries(
     held = rows.filter((r) => r.status === 'held').length;
     enqueued = rows.length - held;
   }
+  enqueued += requeued.filter((e) => statusByKey.get(e.messageKey) !== 'held').length;
+  held += requeued.filter((e) => statusByKey.get(e.messageKey) === 'held').length;
 
   // Delivery truth for the messages table, plus the constituent's notice.
   for (const group of heldGroups) {
@@ -195,26 +317,69 @@ export async function enqueueCwcDeliveries(
   for (const item of blockedItems) {
     await setMessageDeliveryStatus(db, item.delivery.messageId, CWC_MESSAGE_STATUS.blocked);
   }
-  return { enqueued, held, blockedKeys };
+  for (const e of existing) if (e.outcome === 'blocked' && !blockedKeys.includes(e.messageKey)) blockedKeys.push(e.messageKey);
+  return { enqueued, held, blockedKeys, notFederalKeys, existing };
+}
+
+export interface HeldResolution {
+  /** Rows moved, across both queues. */
+  updated: number;
+  cwc: number;
+  webform: number;
 }
 
 /**
- * Release or refuse the HELD queue rows for one reviewed message. Called by
- * the admin compliance review (approve → 'queued', reject → 'refused').
+ * Release or refuse the HELD queue rows for one reviewed message, in BOTH
+ * queues. A held web-form letter lives in webform_send_queue, and this used to
+ * touch only cwc_send_queue, so approving one found no row and the admin
+ * route answered 409 forever.
+ *
+ * approve -> 'queued', and the message goes back to its submitted state (it
+ *            is no longer waiting on a reviewer). A released web-form row
+ *            wakes the worker straight away.
+ * reject  -> 'refused', and the message becomes blocked ("Not sent"). It used
+ *            to become cwc_refused, which tells the writer their address was
+ *            wrong when a person decided not to send it.
  */
 export async function resolveHeldMessage(
   messageKey: string,
   resolution: 'approve' | 'reject',
-): Promise<{ updated: number }> {
+): Promise<HeldResolution> {
   const db = clientFactory();
+  const patch = { status: resolution === 'approve' ? 'queued' : 'refused', updated_at: new Date().toISOString() };
   const { data, error } = await db
     .from('cwc_send_queue')
-    .update({ status: resolution === 'approve' ? 'queued' : 'refused', updated_at: new Date().toISOString() })
+    .update(resolution === 'approve' ? patch : { ...patch, last_error: REVIEW_REJECTED })
     .eq('message_key', messageKey)
     .eq('status', 'held')
-    .select('id');
+    .select('id, delivery');
   if (error) throw new Error(`cwc_send_queue held-resolution failed: ${error.message}`);
-  return { updated: (data ?? []).length };
+  const { data: wdata, error: werr } = await db
+    .from('webform_send_queue')
+    .update(resolution === 'approve' ? patch : { ...patch, last_error: REVIEW_REJECTED })
+    .eq('message_key', messageKey)
+    .eq('status', 'held')
+    .select('id, message');
+  if (werr) throw new Error(`webform_send_queue held-resolution failed: ${werr.message}`);
+
+  for (const r of (data ?? []) as Array<{ delivery: CwcDelivery | null }>) {
+    await setMessageDeliveryStatus(
+      db,
+      r.delivery?.messageId,
+      resolution === 'approve' ? CWC_MESSAGE_STATUS.submitted : CWC_MESSAGE_STATUS.blocked,
+    );
+  }
+  for (const r of (wdata ?? []) as Array<{ message: { messageId?: string } | null }>) {
+    await setMessageDeliveryStatus(
+      db,
+      r.message?.messageId,
+      resolution === 'approve' ? WEBFORM_MESSAGE_STATUS.submitted : WEBFORM_MESSAGE_STATUS.blocked,
+    );
+  }
+  const webform = (wdata ?? []).length;
+  // The worker cannot run on Vercel, so wake it. Never throws.
+  if (resolution === 'approve' && webform > 0) await dispatchWebformDrain();
+  return { updated: (data ?? []).length + webform, cwc: (data ?? []).length, webform };
 }
 
 export interface ProcessQueueOptions {
@@ -229,6 +394,8 @@ export interface ProcessQueueOptions {
   /** Test seam — defaults to sendCwcDelivery. */
   send?: (delivery: CwcDelivery, opts: SendCwcOptions) => Promise<SendCwcOutcome>;
   now?: () => number;
+  /** Test seam: moves a letter whose office left CWC to the web-form queue. */
+  reroute?: typeof rerouteToWebform;
   /** SUPERVISED DRAIN: claim ONLY these queue row ids (still only rows that
    *  are 'queued' — held/leased/terminal rows are never touched). Bypasses
    *  the FIFO claim function; used by the admin queue page for the first
@@ -380,8 +547,21 @@ export async function processCwcSendQueue(opts: ProcessQueueOptions): Promise<Pr
         await finish({ status: 'failed', last_error: outcome.reason });
         await settle('failed', outcome.reason);
       } else if (outcome.fallback === 'router') {
-        summary.routed++;
-        await finish({ status: 'routed', last_error: outcome.reason });
+        // The office is not on the CWC list. Move the letter to the web-form
+        // queue when that is possible; otherwise it FAILS, visibly. It used
+        // to be parked as 'routed' with no message status, no notice to the
+        // writer and no alert.
+        const reroute = await (opts.reroute ?? rerouteToWebform)(db, job);
+        if (reroute.ok) {
+          summary.routed++;
+          await finish({ status: 'routed', last_error: `rerouted to web form: ${outcome.reason}` });
+          await dispatchWebformDrain();
+        } else {
+          summary.failed++;
+          const why = `${outcome.reason}; no other route: ${reroute.reason}`;
+          await finish({ status: 'failed', last_error: why });
+          await settle('failed', why);
+        }
       } else {
         summary.refused++;
         await finish({ status: 'refused', last_error: outcome.reason });

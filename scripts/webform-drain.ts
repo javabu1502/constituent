@@ -22,6 +22,7 @@ dotenv.config({ path: process.env.CWC_ENV_FILE ?? '.env.local' });
 import { createClient } from '@supabase/supabase-js';
 import { WEBFORM_MESSAGE_STATUS, setMessageDeliveryStatus } from '../src/lib/cwc/message-status';
 import { notifyAdminWebformFailed, notifyConstituent, type DeliveryRef } from '../src/lib/cwc/notify';
+import { missingNotificationEnv, workerEnvAnnotations } from '../src/lib/webform/worker-env';
 
 const LIMIT = Number(process.env.WEBFORM_DRAIN_LIMIT ?? 5);
 /** Comfortably longer than a healthy run (about half a minute) and well
@@ -60,9 +61,14 @@ interface WebformJob {
 
 (async () => {
   if (process.env.WEBFORM_DELIVERY_ENABLED !== 'true') {
-    console.log('WEBFORM_DELIVERY_ENABLED is not true; nothing to do.');
+    // A run that does nothing still ends green. Say so where the run summary shows it.
+    console.log('::warning title=Webform worker is switched off::WEBFORM_DELIVERY_ENABLED is not "true", so no queued letter will be filed.');
     return;
   }
+  // Fail loudly, in the log, when the worker cannot tell anyone what happened.
+  // Delivery itself does not need these, so the run still proceeds.
+  const envProblems = missingNotificationEnv();
+  for (const line of workerEnvAnnotations(envProblems)) console.error(line);
   const sb = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SECRET_KEY!);
   const workerId = `webform:${process.env.GITHUB_RUN_ID ?? 'local'}:${Date.now()}`;
   const { data, error } = await sb.rpc('claim_webform_send_jobs', { p_worker: workerId, p_limit: LIMIT, p_lease_seconds: 300 });
@@ -95,7 +101,8 @@ interface WebformJob {
     const settleFailed = async (reason: string) => {
       await setMessageDeliveryStatus(sb, job.message.messageId, WEBFORM_MESSAGE_STATUS.failed);
       await notifyAdminWebformFailed({ ...ref, reason, attempts: job.attempts });
-      await notifyConstituent(ref, 'failed');
+      const told = await notifyConstituent(ref, 'failed');
+      if (told !== 'sent') console.error(`::error title=Writer not told::#${job.id} failed and the writer was NOT emailed (${envProblems.map((p) => p.name).join(', ') || 'sender refused'}). Their letter did not reach ${job.official_name}.`);
     };
     try {
       const c = job.constituent;

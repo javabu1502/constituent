@@ -80,6 +80,8 @@ export interface CwcDelivery {
   constituent: CwcConstituent;
   message: CwcMessageContent;
   organization?: OrganizationInfo;
+  /** Why this letter may go to Congress at all. Not part of the CWC payload; see federal-gate.ts. */
+  federalBasis?: import('./federal-gate').FederalBasis;
   /** Override the auto-generated 32-char delivery id (e.g. for idempotency). */
   deliveryId?: string;
   /** Override the delivery date (YYYYMMDD). Defaults to today (UTC). */

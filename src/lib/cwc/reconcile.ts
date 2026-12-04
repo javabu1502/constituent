@@ -44,8 +44,10 @@ const CWC_OUTCOME: Record<string, string> = {
   sent: CWC_MESSAGE_STATUS.delivered,
   refused: CWC_MESSAGE_STATUS.refused,
   failed: CWC_MESSAGE_STATUS.failed,
-  // 'routed' means the office left the active list mid-flight and the row was
-  // parked. Nothing delivers it, so it is not delivered.
+  // 'routed' means the office left the active list mid-flight. When the drain
+  // could reroute it to the web-form queue the row says so (handled in the
+  // pass below); any other 'routed' row, including every one written before
+  // the reroute existed, was parked with nothing to deliver it.
   routed: CWC_MESSAGE_STATUS.failed,
 };
 
@@ -157,12 +159,19 @@ export async function reconcileDeliveryStatuses(
   try {
     const { data: rows, error } = await db
       .from('cwc_send_queue')
-      .select('id, status, office_code, delivery')
+      .select('id, status, office_code, delivery, last_error')
       .in('status', Object.keys(CWC_OUTCOME))
       .limit(limit);
     if (error) throw new Error(error.message);
     for (const r of rows ?? []) {
-      const target = CWC_OUTCOME[r.status as string];
+      const lastError = (r.last_error as string | null) ?? '';
+      // A letter rerouted to the web-form queue is governed by that queue's
+      // row, so the parked CWC row must not call it failed.
+      if (r.status === 'routed' && lastError.startsWith('rerouted to web form')) continue;
+      // A reviewer's rejection is "Not sent", not "Address not found".
+      const target = r.status === 'refused' && lastError === 'rejected in review'
+        ? CWC_MESSAGE_STATUS.blocked
+        : CWC_OUTCOME[r.status as string];
       const direct = messageIdOf(r.delivery);
       let match = direct ? byId.get(direct) : undefined;
       if (!match) {
@@ -190,12 +199,14 @@ export async function reconcileDeliveryStatuses(
   try {
     const { data: rows, error } = await db
       .from('webform_send_queue')
-      .select('id, status, official_id, constituent, message')
+      .select('id, status, official_id, constituent, message, last_error')
       .in('status', Object.keys(WEBFORM_OUTCOME))
       .limit(limit);
     if (error) throw new Error(error.message);
     for (const r of rows ?? []) {
-      const target = WEBFORM_OUTCOME[r.status as string];
+      const target = r.status === 'refused' && (r.last_error as string | null) === 'rejected in review'
+        ? WEBFORM_MESSAGE_STATUS.blocked
+        : WEBFORM_OUTCOME[r.status as string];
       const direct = messageIdOf(r.message);
       let match = direct ? byId.get(direct) : undefined;
       if (!match) {

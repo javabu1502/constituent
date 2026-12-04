@@ -73,10 +73,10 @@ describe('enqueueWebformDelivery (same content screen as CWC)', () => {
   let upserts: unknown[] = [];
   beforeEach(() => {
     upserts = [];
-    setWebformQueueClientFactory(() => ({ from: () => ({ upsert: async (row: unknown) => { upserts.push(row); return { error: null }; } }) }) as never);
+    setWebformQueueClientFactory(() => ({ from: () => ({ upsert: async (row: unknown) => { upserts.push(row); return { error: null }; }, select: () => ({ eq: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null, error: null }) }) }) }) }) }) as never);
   });
   afterEach(() => { setWebformQueueClientFactory(); setWebformGate(); });
-  const item = { messageKey: 'cwc:abc', officialId: 'W000779', officialName: 'Ron Wyden', formUrl: 'https://www.wyden.senate.gov/contact/', constituent: { prefix: 'Mr.', firstName: 'J', lastName: 'B', email: 'j@x.org', street: '1 Main', city: 'Portland', state: 'OR', zip: '97201' }, message: { subject: 'Hi', body: 'Please act on housing costs.', topic: 'Housing' } };
+  const item = { federalBasis: { source: 'campaign' as const, evidence: 'campaign:federal' }, messageKey: 'cwc:abc', officialId: 'W000779', officialName: 'Ron Wyden', formUrl: 'https://www.wyden.senate.gov/contact/', constituent: { prefix: 'Mr.', firstName: 'J', lastName: 'B', email: 'j@x.org', street: '1 Main', city: 'Portland', state: 'OR', zip: '97201' }, message: { subject: 'Hi', body: 'Please act on housing costs.', topic: 'Housing' } };
   const verdict = (decision: 'pass' | 'review' | 'block') => async () => ({ decision, verdict: { decision, reasons: [], categories: { fakeIdentity: false, threat: false, spam: false, gibberish: false, splitAbuse: false, jurisdiction: false, other: false }, model: 'm', promptVersion: 'v' } });
   it('pass → queued, review → held, block → nothing enqueued', async () => {
     setWebformGate(verdict('pass'));
