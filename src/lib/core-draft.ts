@@ -7,7 +7,7 @@ import { callClaude, deDash, extractJSON } from '@/lib/claude';
 import { sanitizeAiJurisdiction, getJurisdiction, jurisdictionSource } from '@/lib/issue-jurisdiction';
 import { validateCampaignAsk } from '@/lib/envelope';
 import { detectLanguage, translateToEnglish, translateToSpanish, type SupportedLanguage } from '@/lib/language';
-import { cleanBillTitle, answerTurns, letterProblems, pointBlockRun, stripLetterProblems, stripCadence, missingSupporterFigures, writerStandings, standingOpening, openingHasStanding, statedDoubt, subjectUnsupported, cutBackKeepsPoint, CAUSAL_WHY, ADDRESSED_WHY, type LetterContext } from '@/lib/letter-fidelity';
+import { cleanBillTitle, answerTurns, letterProblems, pointBlockRun, stripLetterProblems, stripCadence, missingSupporterFigures, writerStandings, standingOpening, openingHasStanding, statedDoubt, subjectUnsupported, cutBackKeepsPoint, dedupeStanding, CAUSAL_WHY, ADDRESSED_WHY, type LetterContext } from '@/lib/letter-fidelity';
 import { weavePlan, weavePlanText, reorderBlock } from '@/lib/letter-weave';
 import { detectStance } from '@/lib/guide-engine';
 import { hasFixedPosition, resolveCampaignStance } from '@/lib/campaign-stance';
@@ -328,7 +328,7 @@ leadership are "house". Nearly everything else is "both", so use "both"
 unless one chamber plainly cannot act. Never contradict what you wrote in
 jurisdiction_reason: if the reason names senators, this is "senate".
 
-${officialStance ? '\nAlso write "side": the answer you argued for, exactly "YES" or "NO".\n' : ''}${weaveText ? `\n${weaveText}\n` : ''}${original ? '\nThe constituent wrote in Spanish. Also write "body_es": a faithful Spanish rendering of "body", sentence for sentence, so they can read what is being sent in their name. Same facts, same order, nothing added. No dashes.\n' : ''}
+${officialStance ? '\nAlso write "side": the answer you argued for, exactly "YES" or "NO".\n' : ''}${weaveText ? `\n${weaveText}\n` : ''}${original ? '\nThe constituent wrote in Spanish, but the letter goes to an English-speaking office: "body", "subject", "opening" and "ask" are all in ENGLISH. Also write "body_es": a faithful Spanish rendering of "body", sentence for sentence, so they can read what is being sent in their name. Same facts, same order, nothing added. No dashes.\n' : ''}
 Return ONLY JSON. Never explain, refuse, or add notes: {"body": "...", "subject": "...", "opening": "...", "ask": "..."${officialStance ? ', "side": "YES"|"NO"' : ''}${original ? ', "body_es": "..."' : ''}, "jurisdiction_reason": "...", "federal_chamber": "senate"|"house"|"both", "jurisdiction": {"federal": 0|1|2, "state": 0|1|2, "local": 0|1|2}}`;
 
   // The precise action the ask sentence must carry (validated after).
@@ -389,9 +389,11 @@ Draft the core message.`;
       points,
       billTitle: billTitleClean,
       noGoal: !campaign && !inputGoal,
+      foreignMaterial: detectLanguage([campaign?.description, campaign?.message_template].filter(Boolean).join(' ')) !== 'en',
     };
     let lettersRetried = false;
     let figuresRetried = false;
+    let pasteRetried = false;
     let blockRetried = false;
 
     const suppliedBills = new Set(billNumbers(`${statSource} ${inOwn} ${inIssue} ${inGoal}`));
@@ -490,7 +492,10 @@ Draft the core message.`;
       }
       // Pasted talking points = identical paragraphs across every
       // participant, the form-letter fingerprint offices dedupe on.
-      if (campaign?.message_template && sharesVerbatimRun(campaign.message_template, body)) {
+      // Pasted points are the form-letter fingerprint. One retry, and only when two or more points are pasted whole (or the campaign has just the one).
+      const pastedWhole = points.filter((pt) => sharesVerbatimRun(pt, body)).length;
+      if (!pasteRetried && campaign?.message_template && sharesVerbatimRun(campaign.message_template, body) && (pastedWhole >= 2 || points.length <= 1)) {
+        pasteRetried = true;
         correction =
           "YOUR PREVIOUS DRAFT COPIED the campaign talking points word for word. Do not paste them. Work in EVERY talking point, each in fresh wording and in the constituent's voice, as its own plain sentence. Do not paste any of them.";
         rejects.push(`attempt ${attempt}: ${correction.slice(0, 120)}`);
@@ -613,7 +618,8 @@ Draft the core message.`;
         continue;
       }
       const openingText = String(out?.opening ?? '').trim();
-      if (attempt === 0 && openingText && openingRepeatsBody(openingText, body, campaign?.headline ?? '')) {
+      // An opening that carries the writer's standing and a body that says it again is fixed in code below, not with another draft.
+      if (attempt === 0 && openingText && !(standing && openingHasStanding(openingText, standing)) && openingRepeatsBody(openingText, body, campaign?.headline ?? '')) {
         correction = 'YOUR PREVIOUS DRAFT repeated the opening sentence inside the body. The opening and the body are read together: state the constituent\'s background ONCE. Rewrite the body so it starts with the case, not with the same introduction.';
         rejects.push(`attempt ${attempt}: ${correction.slice(0, 120)}`);
         body = '';
@@ -690,27 +696,37 @@ Draft the core message.`;
     }
     // Frame fields are best-effort: null (deterministic seeded pools
     // client-side) beats a generic or wrong one slipping through.
+    // The letter is in English: a Spanish frame field from the model is rebuilt below.
+    const english = (t: string) => !original || detectLanguage(t) === 'en';
     const rawSubject = deDash(String(out?.subject ?? '')).replace(/^["'\s]+|["'\s]+$/g, '');
     // The subject goes through the same supported-claim check as the body: the bill reference, the topic and facts they stated.
     const subjectClaims = subjectUnsupported(rawSubject, { supporter: letterCtx.supporter, allowed: [campaign?.bill_ref, campaign?.headline, campaign?.description, inputIssue, inputGoal].filter(Boolean).join(' ') });
     if (subjectClaims.length > 0) console.info('[generate-core] subject states what they did not give; rebuilt:', rawSubject, subjectClaims);
     const subject =
-      rawSubject.length >= 8 && subjectClaims.length === 0 && !/constituent message/i.test(rawSubject) && detectUnsourcedStats(rawSubject, statSource).length === 0
+      rawSubject.length >= 8 && english(rawSubject) && subjectClaims.length === 0 && !/constituent message/i.test(rawSubject) && detectUnsourcedStats(rawSubject, statSource).length === 0
         ? rawSubject.slice(0, 90)
         : null;
-    const rawOpening = deDash(String(out?.opening ?? '').trim());
+    let rawOpening = deDash(String(out?.opening ?? '').trim());
+    if (!english(rawOpening)) rawOpening = '';
+    // The opening says who the writer is; a body that says it again keeps what follows (whole clauses of theirs, never reworded).
+    if (standing && rawOpening && openingHasStanding(rawOpening, standing)) {
+      const dd = dedupeStanding(body, standing);
+      if (dd.changed.length) { console.info('[generate-core] code changes: standing already in the opening, removed from the body:', JSON.stringify(dd.changed)); body = dd.body; }
+    }
     const opening =
       rawOpening.length >= 20 && rawOpening.length <= 400 && !/^dear\b/i.test(rawOpening) && detectUnsupportedIdentityClaims(rawOpening, userOwnWords).length === 0 && !/i am writing to you as your constituent because your vote/i.test(rawOpening) && detectUnsourcedStats(rawOpening, statSource).length === 0 && !openingRepeatsBody(rawOpening, body, campaign?.headline ?? '')
         ? rawOpening
         : null;
-    // Who the writer is must be in the letter. A null opening is built from their own sentence when they gave one; a dropped standing is put back.
     let openingFinal = opening;
     // Who the writer is goes in the opening, from their own words. A model opening that does not carry it is built in code.
     if (standing && !(openingFinal && openingHasStanding(openingFinal, standing))) {
       const topic = /\babout\s+([^.]{2,60}?)\.?$/i.exec(rawOpening)?.[1] ?? null;
       const built = deDash(standingOpening(standing, { city, topic: topic ?? campaign?.bill_ref ?? null }));
-      if (built.length <= 400 && !openingRepeatsBody(built, body, campaign?.headline ?? '')) openingFinal = built;
-      else if (!openingFinal && standing.sentence.length >= 20 && standing.sentence.length <= 400 && !openingRepeatsBody(standing.sentence, body, campaign?.headline ?? '')) openingFinal = deDash(standing.sentence);
+      const dd = dedupeStanding(body, standing);
+      if (built.length <= 400 && !openingRepeatsBody(built, dd.body, campaign?.headline ?? '')) {
+        openingFinal = built;
+        if (dd.changed.length) { console.info('[generate-core] code changes: standing already in the opening, removed from the body:', JSON.stringify(dd.changed)); body = dd.body; }
+      }
     }
     const repaired: string[] = [];
     // Never lose the opening: their own stated standing, else the neutral constituent opening.
@@ -719,12 +735,13 @@ Draft the core message.`;
       repaired.push('opening');
     }
     const rawAsk = deDash(String(out?.ask ?? '').trim());
+    const askInEnglish = english(rawAsk);
     // Campaign asks must name the bill and match the direction exactly —
     // anything off falls back to the deterministic closers.
     const ask =
       !campaign && !inputGoal
         ? null
-        : rawAsk.length >= 10 && rawAsk.length <= 400 && !/^dear\b/i.test(rawAsk) && detectUnsourcedStats(rawAsk, statSource).length === 0 && askAddressesOfficial(rawAsk)
+        : rawAsk.length >= 10 && askInEnglish && rawAsk.length <= 400 && !/^dear\b/i.test(rawAsk) && detectUnsourcedStats(rawAsk, statSource).length === 0 && askAddressesOfficial(rawAsk)
         ? campaign?.bill_ref
           ? validateCampaignAsk(rawAsk, campaign.bill_ref, stanceVerb, campaign.stage_goal) ? rawAsk : null
           : campaign && !campaign.is_official && askContradictsStance(rawAsk, stanceVerb)

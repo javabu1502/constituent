@@ -174,3 +174,31 @@ describe('k and l', () => {
     expect(systems[0]).toContain('answered YES');
   });
 });
+
+import { dedupeStanding, letterSentenceProblem } from '@/lib/letter-fidelity';
+
+describe('found in the replay: standing said twice, a date spoken, Spanish frame fields', () => {
+  it('"retired in 2019" is not an invented date when they said "twenty nineteen", and "retired" is a standing', () => {
+    const ctx: LetterContext = { supporter: 'social security dont keep up im on it. retired in twenty nineteen. rent went up one forty monthly.', material: 'Ask Congress to pass H.R. 4583.', points: [] };
+    expect(letterSentenceProblem('I have been on Social Security since I retired in 2019.', ctx)).toBeNull();
+    expect(writerStandings(['im on it. retired in twenty nineteen.'])[0]?.phrase).toBe('I retired in twenty nineteen');
+  });
+  it('the body does not say the standing again when the opening has it', () => {
+    const vet = writerStandings(['My dad served two tours in Iraq and got sick a few years after he came home.'])[0];
+    expect(dedupeStanding('I support S. 1972. My dad served two tours in Iraq and got sick a few years after he came home, and I now handle his VA paperwork.', vet).body).toBe('I support S. 1972. He got sick a few years after he came home, and I now handle his VA paperwork.');
+    const care = writerStandings(['I run a childcare center and I cannot keep teachers.'])[0];
+    expect(dedupeStanding('I support AB 399. I run a childcare center and I cannot keep teachers at what I am able to pay.', care).body).toBe('I support AB 399. I cannot keep teachers at what I am able to pay.');
+    const ret = writerStandings(['im on it. retired in twenty nineteen.'])[0];
+    expect(dedupeStanding('I retired in twenty nineteen and have been on Social Security since then, and the adjustments have not kept up.', ret).body).toBe('I have been on Social Security since then, and the adjustments have not kept up.');
+    const emt = writerStandings(['I have been a volunteer EMT out here going on 9 years.'])[0];
+    expect(dedupeStanding('I have been a volunteer EMT for going on 9 years, and rural crews are almost all volunteers like me.', emt).body).toBe('Rural crews are almost all volunteers like me.');
+  });
+  it('a Spanish opening and subject from the model are rebuilt in English', async () => {
+    const es = { ...base, headline: 'Agua, sombra y descanso', description: 'Pida a sus legisladores que apoyen el AB 318.', bill_ref: 'AB 318', ask: 'Voten sí al AB 318.', message_template: null, language: 'es' };
+    queue.push(out({ body: 'I support AB 318. I work ten hours a day in the row and it is over one hundred degrees. We need water closer to the row and paid breaks.', subject: 'Apoye el AB 318: descansos pagados y agua', opening: 'Soy su constituyente y le escribo sobre el calor en el campo.', ask: 'Por favor, voten sí al AB 318.', body_es: 'Apoyo el AB 318. Trabajo diez horas al día en el surco y hace más de cien grados. Necesitamos agua más cerca y descansos pagados.' }));
+    const r = await run(es, ['Trabajo diez horas al día en el surco y hace más de cien grados. Necesitamos agua más cerca y descansos pagados.']);
+    expect(r.json.opening).toBe('I am writing as your constituent about AB 318.');
+    expect(r.json.subject).not.toMatch(/Apoye/);
+    expect(r.json.ask).toMatch(/^Please/);
+  });
+});

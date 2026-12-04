@@ -71,6 +71,8 @@ export interface LetterContext {
   billTitle?: string | null;
   /** No campaign and no stated goal: the letter may not invent a remedy. */
   noGoal?: boolean;
+  /** The organization's material is in another language than the letter: claims about the bill cannot be compared by words, so they stand. */
+  foreignMaterial?: boolean;
   /** The organization's talking points, one per entry (round 2: carried points are checked sentence by sentence). */
   points?: string[];
 }
@@ -231,7 +233,8 @@ export function letterSentenceProblem(sentence: string, ctx: LetterContext): str
   if (q && !said.toLowerCase().includes(q[1].toLowerCase().replace(/[.,]$/, ''))) return 'invented quote';
   if (detectUnsourcedStats(s, said).length > 0) return 'invented figure';
   const dates = s.match(DATE) ?? [];
-  if (dates.some((d) => !said.includes(d))) return 'invented date';
+  const saidNumbers = licensedNumbers(said);
+  if (dates.some((d) => !said.includes(d) && !saidNumbers.has(parseInt(d.match(/(?:19|20)\d{2}/)![0], 10)))) return 'invented date';
   // First-person facts: a relative, a job or an event the supporter never named.
   if (/\b(my|I|we|our)\b/i.test(s)) {
     const sup = ctx.supporter.toLowerCase();
@@ -241,7 +244,7 @@ export function letterSentenceProblem(sentence: string, ctx: LetterContext): str
   // What the bill does: the sentence's own words must come from the material.
   const ref = (ctx.billRef || '').replace(/\s+/g, '\\s?');
   const subject = new RegExp(`\\b(?:${ref ? `${ref}|` : ''}the bill|this bill|the legislation|this legislation)\\s+(?:\\w+\\s+){0,2}(?:would|will|addresses|revises|requires|funds?|creates|raises|bans|makes|provides|ensures|establishes|prohibits|allows)\\b`, 'i');
-  if (subject.test(s)) {
+  if (!ctx.foreignMaterial && subject.test(s)) {
     const refStems = contentStems(ctx.billRef || '');
     if (supportOf(s, said, ['bill', 'legis', ...refStems]) < 0.5) return 'claim about the bill beyond the material';
   }
@@ -377,6 +380,8 @@ const BE_ROLE = /\b(?:i(?:'m|\s+am|\s+was)|i(?:\s+have|'ve)\s+been)\s+(?:a|an|th
 const DO_ROLE = /\bi\s+(?:teach|coach|manage|direct|operate|own\s+(?:a|an|my|the)|run\s+(?:a|an|my|the|our)|drive\s+(?:a|an|the|my)\s+(?:\w+\s+)?(?:truck|bus|taxi|cab|van|rig|route|ambulance|forklift)|work\s+(?:as|at|for)|volunteer\s+(?:as|with|at|for))\b[^.,;!?]{2,70}/i;
 // "my dad is a veteran", "my dad served two tours in Iraq": who they are in relation to the people the issue touches.
 const RELATION_ROLE = new RegExp(`\\bmy\\s+(?:${RELATIVE_WORDS})\\s+(?:(?:is|was|has been)\\s+(?:a|an)\\s+[^.,;!?]{2,50}|served\\b[^.,;!?]{0,60})`, 'i');
+// "retired in twenty nineteen", with or without the "I".
+const RETIRED = /\b(?:i\s+)?retired\s+(?:in|from|after)\b[^.,;!?]{2,40}/i;
 const CLAUSE_END = /\s+(?:and|but|so|because|which|who|where|since|though|while)\s+/i;
 
 export interface WriterStanding {
@@ -411,10 +416,12 @@ export function writerStandings(turns: string[]): WriterStanding[] {
     for (const raw of turn.split(/(?<=[.!?])\s+|\n+/).map((x) => x.trim()).filter(Boolean)) {
       const sentence = /[.!?]$/.test(raw) ? raw : `${raw}.`;
       let found: { phrase: string; kind: 'role' | 'relation' } | null = null;
+      const ret = RETIRED.exec(raw);
       const rel = RELATION_ROLE.exec(raw);
       const be = BE_ROLE.exec(raw);
       const doing = DO_ROLE.exec(raw);
       if (be && (ROLE_NOUN.test(be[0]) || new RegExp(DURATION, 'i').test(be[0]))) found = { phrase: clausePhrase(be[0]), kind: 'role' };
+      else if (ret) found = { phrase: clausePhrase(/^i\s/i.test(ret[0]) ? ret[0] : `I ${ret[0]}`), kind: 'role' };
       else if (doing) found = { phrase: clausePhrase(doing[0]), kind: 'role' };
       else if (rel && (ROLE_NOUN.test(rel[0]) || /\bserved\b/i.test(rel[0]))) found = { phrase: clausePhrase(rel[0]), kind: 'relation' };
       if (found && found.phrase.split(' ').length >= 3) out.push({ ...found, anchor: anchorOf(found.phrase), sentence });
@@ -487,4 +494,36 @@ export function subjectUnsupported(subject: string, ctx: { supporter: string; al
   const missing = stems4(subject).filter((x) => !have.has(x) && !neutral.has(x));
   const family = new RegExp(`\\b(?:my|our)\\s+(?:${RELATIVE_WORDS})`, 'i').test(subject);
   return missing.length >= 4 || (family && missing.length >= 2) ? missing : [];
+}
+
+const PRONOUN: Record<string, string> = { dad: 'He', father: 'He', husband: 'He', brother: 'He', son: 'He', uncle: 'He', grandfather: 'He', grandpa: 'He', mom: 'She', mother: 'She', wife: 'She', sister: 'She', daughter: 'She', aunt: 'She', grandmother: 'She', grandma: 'She' };
+
+/**
+ * The opening already says who the writer is. A body sentence that begins by saying it again ("I run a childcare center and I cannot
+ * keep teachers") keeps what follows; "My dad served two tours in Iraq and got sick" becomes "He got sick". Whole clauses of their own
+ * words only, nothing reworded. A sentence that is only the standing goes.
+ */
+export function dedupeStanding(body: string, standing: WriterStanding): { body: string; changed: string[] } {
+  const want = new Set(contentStems(standing.phrase));
+  const changed: string[] = [];
+  const rel = new RegExp(`^my\\s+(${RELATIVE_WORDS})\\b`, 'i').exec(standing.phrase)?.[1]?.toLowerCase();
+  const paras = body.split(/\n\s*\n/).map((para) => {
+    const out: string[] = [];
+    for (const sentence of splitSentences(para)) {
+      const m = /^(.+?)(?:,\s*and\s+|\s+and\s+|,\s+)(.+)$/.exec(sentence);
+      const head = m ? m[1] : sentence.replace(/[.!?]+$/, '');
+      const stems = contentStems(head);
+      const matches = stems.length >= 2 && stems.every((x) => want.has(x));
+      if (!matches) { out.push(sentence); continue; }
+      const rest = m ? m[2] : '';
+      if (rest.split(/\s+/).filter(Boolean).length < 4) { if (!m) { changed.push(sentence); continue; } out.push(sentence); continue; }
+      // What follows may start with a verb ("have been on Social Security since then"): it needs its subject back, "I" or the relation's pronoun.
+      const verbFirst = /^(?:got|get|had|have|has|was|were|is|are|am|came|became|fell|lost|still|never|also|did|does|do|can|cannot|could|will|would|know|see|work|worked|live|lived|need|want|served|ran|run|teach|taught)\b/i.test(rest);
+      const lead = verbFirst ? `${rel ? PRONOUN[rel] ?? 'They' : 'I'} ${rest}` : `${rest.charAt(0).toUpperCase()}${rest.slice(1)}`;
+      changed.push(sentence);
+      out.push(lead);
+    }
+    return out.join(' ');
+  }).filter(Boolean);
+  return { body: paras.join('\n\n'), changed };
 }
