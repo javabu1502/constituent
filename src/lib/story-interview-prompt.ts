@@ -11,6 +11,7 @@
  *
  * The compose and revise prompts (the story itself) are below, unchanged.
  */
+import { anchorsIn } from './story-anchors';
 import { cleanPhrase, type QuestionPlan, type State } from './guide-engine';
 import { systemText, type SystemBlock } from './system-blocks';
 
@@ -35,9 +36,10 @@ const PIECE_TEXT: Record<string, (plan: QuestionPlan, state: State, subject: str
   detail: (plan, state) => {
     // The angle rotates with the follow-ups already asked: what happened next, who was touched, what it took.
     const k = state.asked.filter((a) => !a.synthetic && a.piece === 'detail').length;
+    const first = anchorsIn(state.answers[0] ?? '', state.language)[0] ?? null;
     const angles = [
       'what they did, or what happened next. Shapes: "What did you do after <their words for the event>?" or "What happened next with <their noun>?"',
-      'who was involved or touched by it. Shapes: "What happened to the families when <their words for the event>?" (families, parents and children may be named here) or "Who else was involved with <their noun>?"',
+      `who else the first thing they described touched${first ? ` ("${first}")` : ''}. Shapes: "What happened to the people who used <that thing>?" or "What happened to the families when <their words for the event>?" (families, parents and children may be named here) or "Who else was involved with <their noun>?"`,
       state.hardship ? 'what changed afterwards. Shape: "What changed after <their words for the event>?"' : 'what it took in time or money. Shapes: "How much time did <their noun> take?" or "How much did <their noun> cost?"',
     ];
     const anchor = plan.target && plan.target !== 'next' && plan.target !== 'else' ? plan.target : null;

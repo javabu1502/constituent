@@ -37,7 +37,7 @@ const COMPOUND = new Set('infant baby toddler day child care home health backgro
 
 const isNounish = (w: string, es: boolean): boolean => {
   const t = w.toLowerCase();
-  if (t.length < 3 || /^\d/.test(t) || NUMBER_WORDS.has(t) || /^(twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)-/.test(t)) return false;
+  if (/['’]/.test(t) || t.length < 3 || /^\d/.test(t) || NUMBER_WORDS.has(t) || /^(twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)-/.test(t)) return false;
   // A name or a place ("Reno", "Sparks") is not a thing to follow.
   if (/^[A-ZÁÉÍÓÚÑ]/.test(w)) return false;
   if (STOP.has(t) || ES_STOP.has(t) || FILLER.has(t) || FIRST.test(t)) return false;
