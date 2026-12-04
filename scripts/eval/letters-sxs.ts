@@ -299,7 +299,7 @@ async function runConv(conv: Conv, outDir: string) {
   const verb = resolved.stance;
   const envelopes = status === 200 && letter.body ? officials.map((o) => ({ to: `${o.title} (${o.level}${o.chamber ? ', ' + o.chamber : ''})`, ...buildEnvelope(String(letter.body), o, {
     intent: 'persuade', committeeName: null, verb, billRef: c.bill_ref ?? null, stageGoal: conv.stageGoal ?? null, headline: c.headline, senderName: 'Pat Sample', city: 'Reno', stateCode: 'NV', zip: '89501',
-    coreSubject: (letter.subject as string) ?? null, coreOpening: (letter.opening as string) ?? null, coreAsk: (letter.ask as string) ?? null,
+    coreSubject: (letter.subject as string) ?? null, personalSubject: (letter.subject_personal as string) ?? null, coreSubjectDrafted: letter.subject_drafted === true, senderKey: 'pat.sample@example.com', coreOpening: (letter.opening as string) ?? null, coreAsk: (letter.ask as string) ?? null,
     campaignText: [c.description, conv.ask, c.message_template].filter(Boolean).join(' '), originalWords: (letter.original as never) ?? null, signature: o.level !== 'federal',
   }) })) : [];
 
@@ -360,7 +360,7 @@ async function runConv(conv: Conv, outDir: string) {
     ...(status !== 200 ? [`Response body: \`${JSON.stringify(letter)}\``, ''] : []),
     `Status ${status}. Letter-stage calls: ${letterCalls} (${mainDrafts.length} draft(s) on the main model, ${draftCalls.length - mainDrafts.length} on the cheap model for translation or point checks). Words (opening + body + ask): ${wc(full)}; body ${wc(body)}.`,
     '',
-    `Subject: ${letter.subject ?? ''}`,
+    `Subject (model, as handed on): ${letter.subject ?? ''}. Kept as theirs for state and local: ${letter.subject_personal ?? 'no'} (${letter.subject_reason ?? ''}).`,
     '',
     `Opening: ${letter.opening ?? '(none returned)'}`,
     '',

@@ -1,0 +1,382 @@
+// Frozen copy of buildEnvelope as it is on main (before the subject change). Test-only: proves federal letters are byte-identical.
+/**
+ * Message-first envelope: wraps the constituent's APPROVED core (never
+ * altered) with a greeting, an official-specific relevance line, the
+ * intent-correct ask, and a signature. Shared by campaign participation and
+ * the general contact flow.
+ *
+ * Variance model: at volume, identical frames read as a bot — a legislator
+ * who gets a hundred of these will spot one fixed opener instantly. So the
+ * opener and the ask are AI-written per SENDER (same call that drafts the
+ * core, validated server-side), making every sender's email unique end to
+ * end. Deterministic seeded pools remain for (a) fallback when the AI fields
+ * are missing and (b) lines that carry facts the AI must not invent
+ * (committee membership, floor votes). Pool choice is seeded by the sender so
+ * one person's letters are consistent while the population varies.
+ */
+import { writerStandings, standingOpening } from '../../letter-fidelity';
+import { inOtherChamber, companionFor } from '../../bill-chamber';
+import type { Official } from '../../types';
+import { lowerChamberName } from '../../chambers';
+import { salutationTitle } from '../../utils';
+import { formatOriginalWordsBlock, type SupportedLanguage } from '../../language';
+
+export interface OfficialMessage {
+  subject: string;
+  body: string;
+}
+
+/** Em/en dashes are the loudest AI tell; the core is scrubbed server-side,
+ *  but AI-drafted openers/asks and future pool edits flow through here too.
+ *  Local copy of claude.ts deDash — this module must stay client-safe. */
+function stripDashes(text: string): string {
+  return text
+    .replace(/\s*[—–]\s*/g, ', ')
+    .replace(/,\s*,/g, ',')
+    .replace(/\s+([.,;:!?])/g, '$1')
+    .replace(/,(\s*[.;:!?])/g, '$1')
+    .replace(/[ \t]{2,}/g, ' ');
+}
+
+/** Deterministic per-sender index — djb2 over the sender identity. */
+function seededIndex(seed: string, poolSize: number): number {
+  let h = 5381;
+  for (let i = 0; i < seed.length; i++) h = ((h * 33) ^ seed.charCodeAt(i)) >>> 0;
+  return h % poolSize;
+}
+
+const OPENERS_DEFAULT = [
+  (t: string) => `I am writing to you as your constituent because your vote speaks for me on ${t}.`,
+  (t: string) => `As one of your constituents, I want you to know where I stand on ${t}.`,
+  (t: string) => `You represent me, and I wanted to reach you directly about ${t}.`,
+  (t: string) => `I live in your district, and ${t} is the issue that moved me to write today.`,
+  (t: string) => `I don't write to elected officials often, but ${t} matters enough to me that I am writing now.`,
+  (t: string) => `As a constituent, I'm asking you to hear me out on ${t}.`,
+  (t: string) => `Your vote is the one that speaks for my household on ${t}, so I wanted you to hear from me directly.`,
+  (t: string) => `I'm reaching out as someone you represent, because ${t} affects my family directly.`,
+];
+
+// A planning commission or a council is not a legislature. The writer is a
+// resident of a place, their standing comes from where they live rather than
+// from a district, and the thing in front of the body is an application or an
+// ordinance rather than an issue they are lobbying on.
+const OPENERS_LOCAL = [
+  (t: string, place: string) => `I am a resident of ${place}, and I am writing about ${t}.`,
+  (t: string, place: string) => `I live in ${place}, and I want to be on the record about ${t}.`,
+  (t: string, place: string) => `As someone who lives in ${place}, I am writing to you about ${t}.`,
+  (t: string, place: string) => `I am writing about ${t}. My home is in ${place}.`,
+  (t: string, place: string) => `My household is in ${place}, and ${t} affects us directly.`,
+];
+
+// With no bill to name, "I am writing about this issue" says nothing: the next
+// paragraph already says what they want. The opening then only states where
+// they live, which is their standing with a local body.
+const OPENERS_LOCAL_PLAIN = [
+  (place: string) => `I am a resident of ${place}.`,
+  (place: string) => `I live in ${place}.`,
+  (place: string) => `My home is in ${place}.`,
+  (place: string) => `I am writing as a resident of ${place}.`,
+];
+
+const OPENERS_COMMITTEE = [
+  (c: string, t: string) => `As a member of the ${c}, you are one of the few people deciding what happens to ${t}.`,
+  (c: string, t: string) => `You sit on the ${c}, which means ${t} is in your hands before it reaches anyone else.`,
+  (c: string, t: string) => `Because you serve on the ${c}, your voice carries more weight than most on ${t}.`,
+  (c: string, t: string) => `${t} is coming before the ${c}, and as a member, you will help decide its fate.`,
+  (c: string, t: string) => `Few people have a real say over ${t} right now. As a member of the ${c}, you do.`,
+];
+
+const OPENERS_FLOOR = [
+  (t: string) => `${t} is coming to your chamber for a vote, and your vote is the one that speaks for me.`,
+  (t: string) => `With ${t} headed to the floor, I wanted you to hear from a constituent before you vote.`,
+  (t: string) => `You will soon vote on ${t}, and I hope what I share below is part of what you weigh.`,
+  (t: string) => `Before ${t} reaches a floor vote, I want my voice counted among your constituents.`,
+  (t: string) => `The floor vote on ${t} is your chance to speak for people like me, and I'm asking you to take it.`,
+];
+
+const CLOSERS_COSPONSOR = [
+  (b: string) => `I respectfully ask you to cosponsor ${b}.`,
+  (b: string) => `Please add your name as a cosponsor of ${b}.`,
+  (b: string) => `I'm asking you to put your name on ${b} as a cosponsor.`,
+  (b: string) => `Cosponsoring ${b} would tell constituents like me that you're listening.`,
+  (b: string) => `Please consider becoming a cosponsor of ${b}. It would mean a great deal to me.`,
+];
+
+const CLOSERS_COMMITTEE = [
+  (v: string) => `I respectfully ask you to vote ${v} when it comes before your committee.`,
+  (v: string) => `When your committee takes this up, please vote ${v}.`,
+  (v: string) => `Please vote ${v} in committee. That vote matters more than most people realize.`,
+  (v: string) => `As this moves through your committee, I'm asking for your ${v} vote.`,
+  (v: string) => `Your committee vote is the one I'm counting on. Please vote ${v}.`,
+];
+
+const CLOSERS_BILL_VOTE = [
+  (v: string, b: string) => `I respectfully ask you to vote ${v} on ${b}.`,
+  (v: string, b: string) => `When ${b} comes to a vote, please vote ${v}.`,
+  (v: string, b: string) => `Please cast a ${v} vote on ${b}.`,
+  (v: string, b: string) => `I'm asking you, as my representative, to vote ${v} on ${b}.`,
+  (v: string, b: string) => `A ${v} vote on ${b} is what I'm asking of you.`,
+];
+
+const CLOSERS_DEFAULT_SUPPORT = [
+  `I respectfully ask for your support on this.`,
+  `Please stand with constituents like me on this.`,
+  `I'm asking for your support, and I'll be watching for it.`,
+  `Your support on this would matter to my family and to many of your constituents.`,
+  `Please give this your support.`,
+  `I hope I can count on your support here.`,
+];
+
+const CLOSERS_DEFAULT_OPPOSE = [
+  `I respectfully ask for your opposition to this.`,
+  `Please stand against this on behalf of constituents like me.`,
+  `I'm asking you to oppose this, and I'll be watching for it.`,
+  `Your opposition to this would matter to my family and to many of your constituents.`,
+  `Please push back on this.`,
+  `I hope I can count on you to oppose this.`,
+];
+
+const THANKS_OPENERS = [
+  (t: string) => `Thank you for your support on ${t}. As your constituent, I wanted you to hear directly that it matters.`,
+  (t: string) => `I saw where you stood on ${t}, and I wanted to say thank you. Constituents notice.`,
+  (t: string) => `As someone you represent, thank you for standing up on ${t}.`,
+  (t: string) => `Your support on ${t} did not go unnoticed in my household. Thank you.`,
+];
+
+const THANKS_CLOSERS = [
+  `Thank you again for your leadership, and please keep championing this.`,
+  `Please keep pushing. You have constituents behind you.`,
+  `Thank you again. Please see this through to the finish.`,
+  `Gratitude is rare in your inbox, I imagine. Please know this stand earned it.`,
+];
+
+// Openers for officials who do not VOTE on legislation — mayors, county
+// executives, commissioners, governors. "Your vote speaks for me" to a mayor
+// reads as a form letter that doesn't know who it's talking to.
+const OPENERS_EXECUTIVE = [
+  (t: string) => `As one of your constituents, I want you to know where I stand on ${t}.`,
+  (t: string) => `You represent me, and I wanted to reach you directly about ${t}.`,
+  (t: string) => `I'm reaching out as someone you serve, because ${t} affects my family directly.`,
+  (t: string) => `I don't write to elected officials often, but ${t} matters enough to me that I am writing now.`,
+  (t: string) => `As a resident you represent, I'm asking you to hear me out on ${t}.`,
+];
+
+// Direction-neutral closers: used when we don't know support vs oppose —
+// defaulting an opposer to "I ask for your support" inverts their position.
+const CLOSERS_NEUTRAL = [
+  `I ask you to act on this, and to weigh what I've shared here when you do.`,
+  `Please take this seriously and act on it. I will be following what you do.`,
+  `I'm asking you to give this your attention and to act with constituents like me in mind.`,
+  `Please treat this with the urgency it deserves.`,
+  `I hope what I've shared here informs what you do next on this.`,
+];
+
+const EXECUTIVE_TITLE = /mayor|executive|commissioner|supervisor|governor|council|clerk|assessor|treasurer|attorney|sheriff|auditor|controller/i;
+// Non-voting House delegations: delegates and the resident commissioner can
+// cosponsor and speak, but cannot cast floor votes.
+const NON_VOTING = new Set(['DC', 'PR', 'GU', 'VI', 'AS', 'MP']);
+
+/**
+ * Validate an AI-written ask against a campaign's precise ask: it must name
+ * the bill and match the direction. Anything off falls back to the pools.
+ */
+export function validateCampaignAsk(
+  ask: string,
+  billRef: string | null,
+  verb: 'support' | 'oppose' | null,
+  stageGoal: string | null | undefined
+): boolean {
+  const a = (ask || '').trim();
+  if (a.length < 10 || a.length > 300) return false;
+  if (billRef) {
+    const norm = (s: string) => s.toLowerCase().replace(/[.\s]+/g, '');
+    if (!norm(a).includes(norm(billRef))) return false;
+  }
+  if (stageGoal === 'cosponsor') return /cosponsor/i.test(a);
+  if (verb === 'oppose') return /(oppose|vote no|against|reject)/i.test(a) && !/(support|vote yes)\b/i.test(a);
+  // A cosponsor ask is a support ask: an organization's own "Cosponsor H.R. 2718." is never thrown away for lacking the word "support".
+  if (verb === 'support') return /(support|vote yes|back|pass|approve|co-?sponsor|sign on)/i.test(a) && !/(oppose|vote no|against)\b/i.test(a);
+  return true;
+}
+
+/**
+ * "I'm a constituent", stated outright, for state legislators.
+ *
+ * Federal mail goes through CWC, which carries the sender's name and address
+ * in its own fields and verifies the address against the seat before it
+ * delivers. State mail has none of that: it arrives as ordinary email, and
+ * offices trade on constituency, so a letter that does not say it is read as
+ * though it might be from anywhere.
+ *
+ * Deterministic on purpose. The core prompt bans "I am writing to you as
+ * your constituent" as a stock phrase, because at volume one fixed opener is
+ * the bot fingerprint a legislator spots instantly. Asking the model for the
+ * claim would fight that rule and still leave it to chance. This line is
+ * ours, it is always present, and it carries the district number, which is
+ * the part an office can actually check.
+ *
+ * The official was matched to this sender by their own address, so the
+ * official's district is the sender's district.
+ */
+export function constituentLine(
+  official: Official,
+  city: string,
+  stateCode: string,
+): string | null {
+  // Local openers name the place in the first sentence, so a separate
+  // standing line would say it twice.
+  if (official.level === 'local') return null;
+  if (official.level !== 'state') return null;
+  const district = (official.district || '').trim();
+  if (district) {
+    const chamber =
+      official.chamber === 'upper'
+        ? 'Senate'
+        : lowerChamberName(official.state || stateCode);
+    const label = /^\d+$/.test(district) ? `District ${district}` : district;
+    return `I am a constituent in ${chamber} ${label}.`;
+  }
+  return city ? `I am a constituent in ${city}, ${stateCode}.` : 'I am a constituent in your district.';
+}
+
+export function buildEnvelope(
+  core: string,
+  official: Official,
+  opts: {
+    intent?: 'persuade' | 'thank';
+    committeeName: string | null;
+    verb: 'support' | 'oppose' | null;
+    billRef: string | null;
+    stageGoal: string | null | undefined;
+    headline: string;
+    senderName: string;
+    city: string;
+    stateCode: string;
+    zip: string;
+    /** AI-drafted subject from the core pass — used only when no bill ref
+     * gives us a precise ask to put in the subject line. */
+    coreSubject?: string | null;
+    /** AI-drafted opening in the sender's voice (no official facts). Used
+     * outside committee/floor contexts, where facts require the pools. */
+    coreOpening?: string | null;
+    /** AI-drafted closing ask in the sender's voice. Campaign asks are only
+     * used when validateCampaignAsk passed upstream. */
+    coreAsk?: string | null;
+    /** false for messages delivered through CWC: the chambers carry the
+     *  sender's name and address in separate fields and ask that neither
+     *  appear in the text, so the draft ends with the ask. Default true. */
+    signature?: boolean;
+    /** The sender's own words in the language they wrote (Spanish today),
+     *  appended after the ask so the official gets both the English letter
+     *  and the original. Plain lines only: no closing, no name. */
+    originalWords?: { language: SupportedLanguage; text: string } | null;
+    /** Text that may name a companion bill (the campaign's description, ask and points). */
+    campaignText?: string;
+  }
+): OfficialMessage {
+  const lastName = official.lastName || official.name.split(' ').pop() || official.name;
+  const sal = salutationTitle(official.title);
+  const target = opts.billRef ?? 'this issue';
+  const voteWord = opts.verb === 'oppose' ? 'no' : 'yes';
+  const seed = `${opts.senderName}|${opts.zip}|${opts.headline}`;
+  const pick = <T,>(pool: T[]): T => pool[seededIndex(seed, pool.length)];
+  // Local legislators (council members, commissioners, trustees) get the
+  // legislative phrasing; mayors/supervisors/executives get the executive one.
+  const isExecutive = /mayor|supervisor|executive|governor/i.test(official.title || '') || (official.level !== 'local' && EXECUTIVE_TITLE.test(official.title || ''));
+  const isNonVotingDelegate = official.level === 'federal' && NON_VOTING.has((official.state || '').toUpperCase());
+
+  // A cosponsor ask goes only to members of the chamber the bill is in. To the other chamber the ask is to support the bill,
+  // or its companion in that chamber when the campaign names one. The same core letter goes to everyone; only the ask is tailored.
+  const cosponsorAsk = opts.stageGoal === 'cosponsor' || /co-?sponsor/i.test(opts.coreAsk ?? '');
+  const otherChamber = !!opts.billRef && cosponsorAsk && opts.intent !== 'thank' && inOtherChamber(opts.billRef, official);
+  const companion = otherChamber ? companionFor(opts.campaignText ?? '', opts.billRef, official) : null;
+  const supportAsk = otherChamber ? `Please support ${opts.billRef}${companion ? `, or its companion ${companion}` : ''}.` : null;
+
+  let subject: string;
+  let opener: string;
+  let closer: string;
+  if (opts.intent === 'thank') {
+    subject = opts.billRef ? `Thank you for standing with us on ${opts.billRef}` : 'Thank you for your leadership';
+    opener = pick(THANKS_OPENERS)(target);
+    closer = pick(THANKS_CLOSERS);
+  } else {
+    subject = opts.billRef
+      ? otherChamber
+        ? `Please support ${opts.billRef}`
+        : opts.stageGoal === 'cosponsor'
+        ? `Please cosponsor ${opts.billRef}`
+        : `Please ${opts.verb === 'oppose' ? 'oppose' : 'support'} ${opts.billRef}`
+      : opts.coreSubject?.trim() ||
+        (opts.city
+          ? `From your constituent in ${opts.city}: ${opts.headline.slice(0, 60)}`
+          : `From your constituent: ${opts.headline.slice(0, 60)}`);
+
+    // Openers: committee/floor lines carry real facts, so they come from the
+    // seeded pools; everywhere else the sender's own AI-written opening wins.
+    if (opts.committeeName) {
+      opener = pick(OPENERS_COMMITTEE)(opts.committeeName, target);
+    } else if ((opts.stageGoal === 'floor_house' || opts.stageGoal === 'floor_senate') && !isNonVotingDelegate) {
+      opener = pick(OPENERS_FLOOR)(target);
+    } else {
+      if (official.level === 'local') {
+        // Where they live is the whole of their standing here, so it goes in
+        // the first sentence rather than in a signature block.
+        // City and state read as a place. A ZIP+4 in a sentence reads as a form.
+        const place =
+          [opts.city, opts.stateCode].filter(Boolean).join(', ') ||
+          (opts.zip ? `ZIP code ${opts.zip.slice(0, 5)}` : '') ||
+          'this city';
+        // Where they live and who they are, when both exist: the core opening already holds their standing, so the place joins it.
+        const core = opts.coreOpening?.trim() ?? '';
+        const standing = core ? writerStandings([core])[0] : null;
+        opener = standing
+          ? opts.city && core.toLowerCase().includes(opts.city.toLowerCase())
+            ? core
+            : standingOpening(standing, { city: place, topic: opts.billRef ?? null }).replace(/ and I am writing to you as your constituent\.$/, '.')
+          : opts.billRef ? pick(OPENERS_LOCAL)(target, place) : pick(OPENERS_LOCAL_PLAIN)(place);
+      } else {
+        opener = opts.coreOpening?.trim() || pick(isExecutive || isNonVotingDelegate ? OPENERS_EXECUTIVE : OPENERS_DEFAULT)(target);
+      }
+    }
+
+    // Closers: committee asks stay pooled (they reference the committee);
+    // otherwise the sender's validated AI ask wins, pools as fallback.
+    if (opts.committeeName) {
+      closer = pick(CLOSERS_COMMITTEE)(voteWord);
+    } else if (supportAsk) {
+      closer = supportAsk;
+    } else if (opts.coreAsk?.trim()) {
+      closer = opts.coreAsk.trim();
+    } else if (opts.stageGoal === 'cosponsor' && opts.billRef) {
+      closer = pick(CLOSERS_COSPONSOR)(opts.billRef);
+    } else if (isNonVotingDelegate && opts.billRef) {
+      // Delegates cannot cast floor votes — but they can cosponsor and speak.
+      closer = pick(CLOSERS_COSPONSOR)(opts.billRef);
+    } else if (opts.billRef && opts.verb) {
+      closer = pick(CLOSERS_BILL_VOTE)(voteWord, opts.billRef);
+    } else if (!opts.verb) {
+      closer = pick(CLOSERS_NEUTRAL);
+    } else {
+      closer = pick(opts.verb === 'oppose' ? CLOSERS_DEFAULT_OPPOSE : CLOSERS_DEFAULT_SUPPORT);
+    }
+  }
+
+  // The core is the constituent's approved text and is NEVER altered; the
+  // frame (subject, opener, closer) is ours to scrub.
+  const originalBlock = opts.originalWords?.text?.trim() ? `\n\n${formatOriginalWordsBlock(opts.originalWords)}` : '';
+  // Sits between the greeting and the opener so it is the first thing read,
+  // which is how an office triages. Absent for every non-state official, and
+  // absent on CWC-bound drafts (signature === false): those chambers carry
+  // the address in their own fields, ask that it not appear in the text, and
+  // verify constituency against the seat before delivering, so the claim is
+  // both redundant and against the rules there.
+  const claim = opts.signature === false ? null : constituentLine(official, opts.city, opts.stateCode);
+  const intro = claim ? `${claim}\n\n` : '';
+  return {
+    subject: stripDashes(subject),
+    body:
+      opts.signature === false
+        ? `Dear ${sal} ${lastName},\n\n${intro}${stripDashes(opener)}\n\n${core}\n\n${stripDashes(closer)}${originalBlock}`
+        : `Dear ${sal} ${lastName},\n\n${intro}${stripDashes(opener)}\n\n${core}\n\n${stripDashes(closer)}${originalBlock}\n\nSincerely,\n${opts.senderName}\n${opts.city}, ${opts.stateCode} ${opts.zip}`,
+  };
+}
