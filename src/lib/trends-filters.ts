@@ -11,7 +11,7 @@ type Db = ReturnType<typeof createAdminClient>;
 
 /** Us testing the form, and the canary that runs against production. */
 export const OPERATOR_EMAILS = ['jvbusker@gmail.com', 'jared@mydemocracy.app', 'advocacy@mydemocracy.app'];
-export const TEST_NAMES = ['Test Verification', 'Jane doe', 'Canary'];
+export const TEST_NAMES = ['Test Verification', 'Jane doe', 'Canary', 'Canary Check', 'Jane Canary'];
 
 /**
  * Rows that never reached anyone: a draft, a click that started a send, and
