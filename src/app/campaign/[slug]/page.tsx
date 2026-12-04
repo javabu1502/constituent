@@ -154,7 +154,7 @@ export default async function CampaignPage({ params }: PageProps) {
   // actions: as the page itself for a campaign made of actions, and under its
   // own participation card for any other. An action never lists actions.
   const listsActions = !campaign.is_official && !campaign.parent_campaign_id && !isCampaignClosed(campaign.status);
-  const openActions = listsActions ? await fetchOpenActions(admin, campaign.id) : [];
+  const openActions = listsActions ? await fetchOpenActions(admin, campaign.id, campaign.description) : [];
 
   // Two different numbers, both true. `action_count` is officials engaged:
   // one person writing to three of them moves it by three. This is people,
