@@ -36,6 +36,12 @@ export interface ContactNeeds {
   ask: boolean;
   /** Their own reason or experience, with something concrete. */
   personal: boolean;
+  /**
+   * They said what this has cost, changed or put at risk for them or their people (money, time,
+   * health, safety, a missed event, a daily hardship). A description of the problem or of what they
+   * did about it is not a stake. Missing means the older check: it falls back to `personal`.
+   */
+  stake?: boolean;
   /** The reason names a specific: an amount, a length of time, a date, a place or an event. */
   specific: boolean;
   /** The distinct issues they named, in their words. */
@@ -52,12 +58,13 @@ const CONTACT_SYSTEM = `You check what a person has already said, in their own w
 - ask: did they say, as a wish, what they want their officials to do, however generally, with a direction (support, oppose, pass, stop, fund, fix, protect, cap, lower)? A complaint or a need does NOT count, however clear the implied wish: "I am worried about Medicaid", "the schools need more money", "rent is too high", "my landlord keeps raising the rent" are all ask: false. "I want them to cap rent increases" and "a letter supporting the insulin bill" are ask: true.
 - personal: did they speak about THEIR OWN life (I, my, we, our): their rent, their family, their job, something that happened to them? A general complaint ("rent is too high"), a statement about other people, or a wish for a law is not personal.
 
-- specific: does the reason name a specific, such as an amount, a length of time, a date, a place or an event? "my rent went up 20% this year" does. "it is hard" does not.
+- stake: did they say what this has COST, CHANGED or PUT AT RISK for them or the people they care about: money lost, time lost, health, safety, a missed event, a daily hardship, a worry about what comes next? Describing the problem ("the DMV has no appointments"), what they did about it ("I called 9 times", "I mailed it in August") or a fact about them ("I'm 71", "my son is type 1") is NOT a stake unless they also say what it costs or changes for them. A fee they paid, forms they filed and calls they made are effort, not a stake. Where they live ("behind our houses"), anger, opposing something, or a belief about an official is NOT a stake either. "I am 71 and my license expires in January" is a stake; "I called the agency 9 times" is not.
+- specific: does the reason hold a number they could be asked to repeat: an amount, a count, a length of time or a date? "my rent went up 20% this year" does. "it is hard", "in Las Vegas" and "a hotel" do not.
 - issues: the distinct issues they named, each a short noun phrase of 2 to 5 words in THEIR OWN words and language (Spanish stays Spanish), such as "the high rents", "mold in rentals", "los alquileres altos". "rent is too high" is one issue. "school funding and the price of gas" is two.
 - stated: the concrete facts they already gave, as short phrases ("stuck for 14 months", "rent up 20%"). An empty list if none.
 - same_officials: when there are two or more issues, could the same elected officials act on all of them? Rent and eviction rules: yes. School funding and gas prices: no. Use true when there is only one issue.
 
-Reply with JSON only: {"issue": true|false, "ask": true|false, "personal": true|false, "specific": true|false, "issues": [string], "same_officials": true|false, "stated": [string]}`;
+Reply with JSON only: {"issue": true|false, "ask": true|false, "personal": true|false, "stake": true|false, "specific": true|false, "issues": [string], "same_officials": true|false, "stated": [string]}`;
 
 /** The three flags for /contact, or null when the check fails. */
 export async function assessContactNeeds(ownTurns: string[], call: NeedsCaller = callerFor('contact-needs')): Promise<ContactNeeds | null> {
@@ -69,6 +76,7 @@ export async function assessContactNeeds(ownTurns: string[], call: NeedsCaller =
       issue: out.issue,
       ask: out.ask,
       personal: out.personal,
+      stake: typeof (out as { stake?: unknown }).stake === 'boolean' ? (out as { stake: boolean }).stake : out.personal,
       specific: out.specific === true,
       issues: Array.isArray(out.issues) ? out.issues.filter((i): i is string => typeof i === 'string').slice(0, 4) : [],
       sameOfficials: out.same_officials !== false,

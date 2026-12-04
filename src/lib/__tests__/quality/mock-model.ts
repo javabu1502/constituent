@@ -68,6 +68,7 @@ const linesFrom = (user: string): string[] =>
 
 const answersOnly = (lines: string[]) => lines.filter((l) => classifyAnswer(l) === 'answer');
 
+const STAKE_WORDS = /\b(cost|costs|lost|lose|losing|afford|missed|miss|worr\w+|can'?t|cannot|couldn'?t|hurt\w*|struggl\w+|pay|paid|skip\w*|late|stuck|turned away|expires?|no puedo|perd\w+|me duele)\b/i;
 const FACT = /\d|\b(months?|years?|weeks?|days?|meses|años?)\b/i;
 
 /** What a competent needs model answers for the contact guide. */
@@ -85,6 +86,7 @@ export function standInContactNeeds(model: ScriptedModel): NeedsCaller {
       issue: words.length >= 2,
       ask: hasRequest(own),
       personal: hasFirstPersonSituation(own),
+      stake: hasFirstPersonSituation(own) && (FACT.test(own) || STAKE_WORDS.test(own)),
       specific: FACT.test(own),
       issues,
       same_officials: !twoIssues,

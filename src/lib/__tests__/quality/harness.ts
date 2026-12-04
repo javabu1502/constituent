@@ -60,7 +60,7 @@ export interface GuideCase {
   stance?: 'support' | 'oppose' | 'undecided';
   rules: string[];
   note?: string;
-  turns: { user: string; mock_model: string[]; /** Campaign only: the sufficiency judge's raw response for this turn. Absent means no judge (the code rule decides). */ judge?: string; expect: Expect }[];
+  turns: { user: string; mock_model: string[]; /** Campaign only: the sufficiency judge's raw response for this turn. Absent means no judge (the code rule decides). */ judge?: string; /** Contact only: fields the mocked model writes in the hand-off block (the label, and any ask or personalWhy it wrongly leaves in or out). */ mock_handoff?: { issue?: string; ask?: string; personalWhy?: string; issueCategory?: string }; expect: Expect }[];
 }
 
 export type AnyCase = GuideCase | DraftCase;
@@ -164,7 +164,7 @@ export async function runGuideCase(c: GuideCase): Promise<CaseResult> {
     let out: TurnOutput;
     if (c.guide === 'story') out = await storyTurn(camp!, messages, t.mock_model);
     else if (c.guide === 'campaign') out = await campaignTurn(camp!, c.stance ?? null, messages, t.mock_model, t.judge);
-    else if (c.guide === 'contact') out = await contactTurn(messages, t.mock_model);
+    else if (c.guide === 'contact') out = await contactTurn(messages, t.mock_model, t.mock_handoff);
     else out = followUpQuestions(t.mock_model);
     modelCalls += out.calls.length;
     replies.push(out.reply);

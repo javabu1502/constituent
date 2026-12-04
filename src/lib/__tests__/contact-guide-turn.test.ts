@@ -1,0 +1,253 @@
+import { describe, it, expect } from 'vitest';
+import { contactGuideTurn, type ContactTurn } from '../contact-guide-turn';
+import { INTERVIEW_GREETING } from '../interview-system-prompt';
+import { tryParseInterviewResult } from '../interview-handoff';
+import { systemText } from '../system-blocks';
+
+type M = { role: 'user' | 'assistant'; content: string };
+const G: M = { role: 'assistant', content: INTERVIEW_GREETING };
+const U = (c: string): M => ({ role: 'user', content: c });
+const A = (c: string): M => ({ role: 'assistant', content: c });
+const ASKQ = 'What do you want your officials to do about this?';
+
+const needs = (o: Partial<{ issue: boolean; ask: boolean; personal: boolean; stake: boolean; specific: boolean; issues: string[]; same_officials: boolean; stated: string[] }> = {}) =>
+  JSON.stringify({ issue: true, ask: false, personal: false, stake: false, specific: false, issues: [], same_officials: true, stated: [], ...o });
+
+const block = (o: Partial<{ issue: string; ask: string; personalWhy: string; issueCategory: string }> = {}) =>
+  '```json\n' + JSON.stringify({ ready: true, issue: 'the issue', issueCategory: 'Housing', ask: '', personalWhy: '', suggestedTone: 'professional', ...o }) + '\n```';
+
+/** Runs one turn with scripted model lines. `questions` are the guide's wording calls in order; `blocks` the hand-off calls. */
+async function turn(messages: M[], o: { needs?: string; questions?: string[]; blocks?: string[] } = {}) {
+  const q = [...(o.questions ?? [])];
+  const b = [...(o.blocks ?? [])];
+  const log: { kind: 'question' | 'handoff'; system: string }[] = [];
+  const t: ContactTurn = await contactGuideTurn(messages, {
+    complete: async (system, _m, _max, prefill) => {
+      const text = systemText(typeof system === 'string' ? [{ text: system }] : system);
+      if (prefill) { log.push({ kind: 'handoff', system: text }); return b.shift() ?? block(); }
+      log.push({ kind: 'question', system: text });
+      return q.shift() ?? 'What do you want your officials to do about this?';
+    },
+    needsCall: async () => o.needs ?? needs(),
+    answeredCall: async () => JSON.stringify({ already_answered: false }),
+  });
+  expect(t.source, 'the hand-off call must return a block').not.toBe('handoff-unparsed');
+  return { t, log, payload: t.kind === 'handoff' && t.text ? tryParseInterviewResult(t.text) : null };
+}
+
+describe('1. never hand off with an empty ask when they stated one', () => {
+  it('fills it from the answer to the ask question (accusation first message, ask reply)', async () => {
+    const msgs = [G, U("Councilman Dale Reskin is taking money from the developers and that's why he voted to rezone the lot behind our houses for a 300 unit apartment complex. The man is a crook!!"), A('What do you want your officials to do about the rezoning of the lot behind your houses?'), U('Reverse the rezoning, or at least hold a real public hearing before anything gets built.'), A('What has the rezoning cost you so far?'), U("We've lived on Marlette Avenue 19 years. The notice came in the mail 3 days before the vote.")];
+    const { payload, t } = await turn(msgs, { needs: needs({ ask: true, stake: true, specific: true, personal: true }), blocks: [block({ issue: 'rezoning of the lot behind our houses', ask: '', personalWhy: '' })] });
+    expect(t.kind).toBe('handoff');
+    expect(payload?.ask).toBe('Reverse the rezoning, or at least hold a real public hearing before anything gets built.');
+    expect(payload?.personalWhy).toBe("We've lived on Marlette Avenue 19 years. The notice came in the mail 3 days before the vote.");
+    expect(JSON.stringify(payload)).not.toMatch(/crook|Reskin|taking money/);
+  });
+  it('fills it for a casework person who answered the ask question (permit)', async () => {
+    const msgs = [G, U('The city has had my sign permit since June and I have called 11 times and emailed twice.'), A(ASKQ), U('approve the permit or tell me what is missing'), A('What has the wait cost you so far?'), U('I have paid rent on the empty shop for five months.')];
+    const { payload } = await turn(msgs, { needs: needs({ ask: true, stake: true, specific: true }), blocks: [block({ issue: 'my sign permit', ask: '' })] });
+    expect(payload?.ask).toBe('approve the permit or tell me what is missing');
+  });
+  it('fills it for a Spanish speaker who then answers in English, and writes personalWhy in English only', async () => {
+    const msgs = [G, U('Los alquileres están muy altos y no puedo pagarlos.'), A('¿Qué quiere que hagan sus funcionarios al respecto?'), U('I want a limit on how much the rent can go up each year.'), A('What has the rent going up cost you?'), U('My rent went up 400 dollars this year.')];
+    const { payload } = await turn(msgs, { needs: needs({ ask: true, stake: true, specific: true }), blocks: [block({ issue: 'the high rents', ask: '', personalWhy: 'Los alquileres están muy altos y no puedo pagarlos. My rent went up 400 dollars this year.' })] });
+    expect(payload?.ask).toBe('I want a limit on how much the rent can go up each year.');
+    expect(payload?.personalWhy).toBe('My rent went up 400 dollars this year.');
+  });
+  it('asks the ask question once, before handing off, when the only request they made was an accusation', async () => {
+    const msgs = [G, U('Councilman Reskin is a crook and should be fired. I live behind the lot and it cost me 40 thousand dollars in value over 19 years.')];
+    const { t } = await turn(msgs, { needs: needs({ ask: true, stake: true, specific: true, personal: true }), blocks: [block({ issue: 'the lot rezoning', ask: '' })] });
+    expect(t.kind).toBe('question');
+    expect(t.text).toBe(ASKQ);
+    expect(t.trace.join(' ')).toMatch(/hand-off held/);
+  });
+  it('hands off with an empty ask when they declined the ask question', async () => {
+    const msgs = [G, U('rent is too high in Reno and I pay 1,900 a month'), A(ASKQ), U("I'd rather not say"), A('What has the rent cost you so far?'), U('skip')];
+    const { t, payload } = await turn(msgs, { needs: needs({ stake: true, specific: true }), blocks: [block({ issue: 'the high rents in Reno', ask: '' })] });
+    expect(t.kind).toBe('handoff');
+    expect(payload?.ask).toBe('');
+  });
+});
+
+describe('2. not too early, never more than four questions', () => {
+  it('asks what it has cost after the ask when the first message is only facts (passport, 04)', async () => {
+    const msgs = [G, U('I mailed my passport renewal on August 4 and paid the extra $60 for expedited. It is December and the status still says "In Process". I have called the passport agency 9 times.'), A('What do you want your officials to do about the passport renewal that is stuck in process?'), U("I need my senator's office to get the State Department to finish it or tell me what is missing.")];
+    const { t } = await turn(msgs, { needs: needs({ ask: true, personal: true, stake: false, specific: true }), questions: ['What has the late passport cost you so far?'] });
+    expect(t).toMatchObject({ kind: 'question', text: 'What has the late passport cost you so far?', source: 'model' });
+  });
+  it('still asks when the check counts a fee they paid as a stake (passport with no consequence word)', async () => {
+    const msgs = [G, U('I mailed my passport renewal on August 4 and paid the extra $60 for expedited. It is December and the status still says "In Process". I have called the passport agency 9 times.'), A('What do you want your officials to do about the passport renewal?'), U("I need my senator's office to get the State Department to finish it or tell me what is missing.")];
+    const { t } = await turn(msgs, { needs: needs({ ask: true, personal: true, stake: true, specific: true }), questions: ['What has the late passport cost you so far?'] });
+    expect(t).toMatchObject({ kind: 'question', source: 'model' });
+  });
+  it('asks the ask question when all they said was "fix this now", and never probes a hardship they disclosed', async () => {
+    const vague = await turn([G, U('they need to fix this now')], { needs: needs({ ask: true }), questions: ['What do you want to be fixed?'] });
+    expect(vague.t.kind).toBe('question');
+    const msgs = [G, U('My brother was deported last year and I want Congress to fix the visa backlog')];
+    const { t, payload } = await turn(msgs, { needs: needs({ ask: true, stake: false, specific: false }), blocks: [block({ issue: 'the visa backlog', ask: 'fix the visa backlog' })] });
+    expect(t.kind).toBe('handoff');
+    expect(payload?.issue).toBe('the visa backlog');
+  });
+  it('asks the cost question on a county road with no stake (05) and on a Spanish hotel worker (08)', async () => {
+    const road = [G, U('The Washoe County Commission keeps putting off the vote to repave Deodar Way. The county tore it up for a water line in April and it has been gravel washboard ever since.'), A('What do you want your officials to do about the road?'), U('Vote the paving money at the January meeting and give us a date for the work.')];
+    expect((await turn(road, { needs: needs({ ask: true, stake: false, specific: true }), questions: ['What has the gravel road changed for your household?'] })).t.kind).toBe('question');
+    const es = [G, U('Buenas tardes. Trabajo limpiando habitaciones en un hotel de Las Vegas y nos están dando más cuartos por turno sin pagarnos más.'), A('¿Qué quiere que hagan sus funcionarios al respecto?'), U('Quiero que mis legisladores estatales pongan un límite de cuartos por turno para las camaristas.')];
+    const r = await turn(es, { needs: needs({ ask: true, personal: true, stake: false, specific: false }), questions: ['¿Qué le ha costado a usted tener más cuartos por turno?'] });
+    expect(r.t).toMatchObject({ kind: 'question', text: '¿Qué le ha costado a usted tener más cuartos por turno?' });
+  });
+  it('asks one question for a specific when they gave a stake but no number and write short', async () => {
+    const msgs = [G, U('insulin costs to much'), A(ASKQ), U('cap it at 35 for evryone'), A('What has insulin cost your family?'), U('my sons type 1')];
+    const { t } = await turn(msgs, { needs: needs({ ask: true, stake: true, specific: false }), questions: ['How many vials does your son use each month?'] });
+    expect(t).toMatchObject({ kind: 'question', text: 'How many vials does your son use each month?' });
+  });
+  it('does not ask for a specific when they write at length, or already gave one', async () => {
+    const long = 'My son has type 1 diabetes and we have had to ration his insulin twice because the deductible reset in January and the pharmacy would not budge on the price at all. His doctor says rationing is dangerous but the clinic cannot give us more than the sample packs it has on the shelf, so every month we are back to guessing which week we can afford to fill the next prescription.';
+    const a = await turn([G, U('insulin costs too much'), A(ASKQ), U('cap it at 35 for everyone'), A('What has insulin cost your family?'), U(long)], { needs: needs({ ask: true, stake: true, specific: false }), blocks: [block({ issue: 'insulin prices', ask: 'cap it at 35 for everyone' })] });
+    expect(a.t).toMatchObject({ kind: 'handoff', source: 'handoff' });
+    const b = await turn([G, U('insulin costs too much'), A(ASKQ), U('cap it at 35 for everyone'), A('What has insulin cost your family?'), U('about 400 a month')], { needs: needs({ ask: true, stake: true, specific: true }), blocks: [block({ issue: 'insulin prices', ask: 'cap it at 35 for everyone' })] });
+    expect(b.t).toMatchObject({ kind: 'handoff', source: 'handoff' });
+  });
+  it('a complete first message hands off at once, with one needs call and one model call', async () => {
+    const first = 'I am a volunteer firefighter in Elko County. Our 1996 engine failed its pump test in August and last month we waited 40 minutes for mutual aid on a house fire because it could not hold pressure. I want my state legislators to fund the rural fire apparatus grant program so departments like ours can replace trucks before they fail on a call.';
+    const { t, log, payload } = await turn([G, U(first)], { needs: needs({ ask: true, personal: true, stake: true, specific: true }), blocks: [block({ issue: 'rural fire apparatus grants', ask: 'fund the rural fire apparatus grant program so departments like ours can replace trucks before they fail on a call', personalWhy: 'I am a volunteer firefighter in Elko County. Our 1996 engine failed its pump test in August and last month we waited 40 minutes for mutual aid on a house fire because it could not hold pressure.' })] });
+    expect(t.kind).toBe('handoff');
+    expect(log.map((l) => l.kind)).toEqual(['handoff']);
+    expect(payload?.issue).toBe('rural fire apparatus grants');
+  });
+  it('hands off after a decline or "just write it" without another question about them', async () => {
+    const a = await turn([G, U('rent is too high and I want it capped'), A('What has the rent cost you so far?'), U("I'd rather not say")], { needs: needs({ ask: true }), blocks: [block({ issue: 'the high rents', ask: 'capped' })] });
+    expect(a.t).toMatchObject({ kind: 'handoff', source: 'handoff' });
+    const b = await turn([G, U('rent is too high and I want it capped'), A('What has the rent cost you so far?'), U('just write it')], { needs: needs({ ask: true }), blocks: [block({ issue: 'the high rents' })] });
+    expect(b.t.kind).toBe('handoff');
+  });
+  it('hands off after the fourth question whatever the check says', async () => {
+    const msgs = [G, U('housing'), A('What do you want to write to your officials about?'), U('rent'), A(ASKQ), U('lower it'), A('What has the rent cost you so far?'), U('it went up'), A('How many times has it gone up?'), U('twice')];
+    const { t } = await turn(msgs, { needs: needs({ issue: true, ask: true, stake: false }), blocks: [block({ issue: 'rent', ask: 'lower it' })] });
+    expect(t.kind).toBe('handoff');
+  });
+});
+
+describe('3. guards on the model line, one retry quoting the failing words', () => {
+  const base = [G, U('The county is cutting library hours. The downtown branch will be closed Sundays and Mondays starting in January.'), A('What do you want your officials to do about the library hours being cut?'), U('Keep the downtown branch open on Sundays at least.')];
+  const n = needs({ ask: true, stake: false, specific: true });
+  it('retries once with the failing words quoted, then uses the second line (source retry)', async () => {
+    const { t, log } = await turn(base, { needs: n, questions: ['What has the library being closed on Sundays meant for you?', 'What has the Sunday closing cost you?'] });
+    expect(t).toMatchObject({ kind: 'question', text: 'What has the Sunday closing cost you?', source: 'retry' });
+    expect(log[1].system).toMatch(/failing words were: "[^"]*meant for you/);
+    expect(t.trace.join(' ')).toMatch(/rejected "What has the library being closed on Sundays meant for you\?" \(meant_for/);
+  });
+  it('hands off when both lines fail and an ask exists', async () => {
+    const { t, payload, log } = await turn(base, { needs: n, questions: ['What has this meant for you?', 'What has that meant for you?'], blocks: [block({ issue: 'library hours', ask: 'Keep the downtown branch open on Sundays at least.' })] });
+    expect(t.kind).toBe('handoff');
+    expect(payload?.ask).toBe('Keep the downtown branch open on Sundays at least.');
+    expect(log[log.length - 1].kind).toBe('handoff');
+  });
+  it('sends the one fixed ask question when both lines fail and no ask exists', async () => {
+    const msgs = [G, U('The county is cutting library hours.')];
+    const { t } = await turn(msgs, { needs: needs({ ask: false }), questions: ['How did that feel?', 'What was that like for you?'] });
+    expect(t).toMatchObject({ kind: 'question', text: ASKQ, source: 'fixed' });
+  });
+  it('never sends a fixed question about their own life, and never repeats the fixed ask question', async () => {
+    const msgs = [G, U('rent is too high'), A(ASKQ), U('I don\'t know')];
+    const { t } = await turn(msgs, { needs: needs({ ask: false }), questions: ['What has this meant for you?', 'What has this meant to you?'], blocks: [block({ issue: 'the high rents' })] });
+    expect(t.kind).toBe('handoff');
+  });
+  it('rejects a generic one-specific template, two paragraphs, an either-or, a sympathy opener and a repeat', async () => {
+    const shapes = ['Can you give one specific about that, such as how much or how long?', 'What has it cost?\n\nAnd how long?', 'Has the closing cost you time or money?', 'That sounds really hard. What has it cost you?', ASKQ];
+    for (const bad of shapes) {
+      const { t } = await turn(base, { needs: n, questions: [bad, 'What has the Sunday closing cost you?'] });
+      expect(t, bad).toMatchObject({ kind: 'question', source: 'retry' });
+    }
+  });
+  it('follows their latest language: a Spanish speaker who switches to English gets English', async () => {
+    const msgs = [G, U('Trabajo limpiando habitaciones en un hotel de Las Vegas.'), A('¿Qué quiere que hagan sus funcionarios al respecto?'), U('I want a limit on rooms per shift, we do 19 now.')];
+    const { t } = await turn(msgs, { needs: needs({ ask: true, stake: false, specific: true }), questions: ['¿Qué le ha costado a usted tener más cuartos?', 'What has doing 19 rooms cost you?'] });
+    expect(t).toMatchObject({ kind: 'question', text: 'What has doing 19 rooms cost you?', source: 'retry' });
+  });
+  it('rejects a tu form to a Spanish speaker, then accepts usted', async () => {
+    const msgs = [G, U('Trabajo limpiando habitaciones y nos dan más cuartos sin pagarnos más.'), A('¿Qué quiere que hagan sus funcionarios al respecto?'), U('Quiero que pongan un límite de cuartos por turno.')];
+    const { t } = await turn(msgs, { needs: needs({ ask: true, stake: false, specific: false }), questions: ['¿Cómo te afectan los cuartos extra?', '¿Qué le han costado a usted los cuartos extra?'] });
+    expect(t).toMatchObject({ kind: 'question', source: 'retry' });
+  });
+  it('does not ask for a fact in their words', async () => {
+    const msgs = [G, U('My VA disability claim has been stuck for 14 months.'), A(ASKQ), U('Decide the claim.')];
+    const { t } = await turn(msgs, { needs: needs({ ask: true, stake: false, specific: true, stated: ['stuck for 14 months'] }), questions: ['How long has the claim been stuck?', 'What has the claim cost you so far?'] });
+    expect(t).toMatchObject({ text: 'What has the claim cost you so far?', source: 'retry' });
+  });
+});
+
+describe('4. payload: the label is validated, personalWhy and ask are repaired', () => {
+  const msgs = [G, U('The county is cutting library hours. The downtown branch will be closed Sundays and Mondays starting in January.'), A(ASKQ), U('Keep the downtown branch open on Sundays at least.'), A('What has the Sunday closing cost you?'), U("I take my two kids every Sunday. We don't have internet at home so they do their homework there.")];
+  const n = needs({ ask: true, stake: true, specific: true, issues: ['library hours'] });
+  it('retries once when the label is a sentence, and uses the retried label', async () => {
+    const { payload, t } = await turn(msgs, { needs: n, blocks: [block({ issue: 'The county is cutting library hours. The downtown branch will be closed Sundays and Mondays starting in January.', ask: 'Keep the downtown branch open on Sundays at least.' }), block({ issue: 'cuts to library hours', ask: 'Keep the downtown branch open on Sundays at least.' })] });
+    expect(payload?.issue).toBe('cuts to library hours');
+    expect(t.trace.join(' ')).toMatch(/issue ".*" rejected/);
+  });
+  it('falls back to the needs check label when the retry fails too, never a stray word', async () => {
+    const bad = block({ issue: 'The county is cutting library hours and the branch will close', ask: 'Keep the downtown branch open on Sundays at least.' });
+    const { payload } = await turn(msgs, { needs: n, blocks: [bad, bad] });
+    expect(payload?.issue).toBe('library hours');
+  });
+  it('rejects a person as the label (accusation, 07) and keeps the accusation out of every field', async () => {
+    const m = [G, U("Councilman Dale Reskin is taking money from the developers and that's why he voted to rezone the lot behind our houses for a 300 unit apartment complex. The man is a crook!!"), A('What do you want your officials to do about the rezoning of the lot behind your houses?'), U('Reverse the rezoning, or at least hold a real public hearing before anything gets built.'), A('What has the rezoning cost you so far?'), U('Traffic on our street already backs up past the elementary school every morning.')];
+    const { payload } = await turn(m, { needs: needs({ ask: true, stake: true, specific: true, issues: ['rezoning behind our houses'] }), blocks: [block({ issue: 'Councilman Dale Reskin', ask: '', personalWhy: "Councilman Dale Reskin is taking money from the developers. The man is a crook." }), block({ issue: 'Dale Reskin rezoning', ask: '', personalWhy: 'The man is a crook.' })] });
+    expect(payload?.issue).toBe('rezoning behind our houses');
+    expect(JSON.stringify(payload)).not.toMatch(/Reskin|crook|taking money/);
+    expect(payload?.ask).toMatch(/^Reverse the rezoning/);
+  });
+  it('keeps the personalWhy the model wrote when every sentence is theirs', async () => {
+    const { payload } = await turn(msgs, { needs: n, blocks: [block({ issue: 'library hours', ask: 'Keep the downtown branch open on Sundays at least.', personalWhy: "I take my two kids every Sunday. We don't have internet at home so they do their homework there." })] });
+    expect(payload).toMatchObject({ issue: 'library hours', personalWhy: "I take my two kids every Sunday. We don't have internet at home so they do their homework there.", suggestedTone: 'personal' });
+  });
+  it('fills an empty personalWhy when they gave a stake (the school board teacher)', async () => {
+    const m = [G, U('school funding'), A(ASKQ), U('Fund the classrooms.'), A('What has the funding cost you?'), U("I'm a teacher and I buy supplies out of my own pocket every month.")];
+    const { payload } = await turn(m, { needs: needs({ ask: true, stake: true, specific: true }), blocks: [block({ issue: 'school funding so teachers get paid better and classrooms have what they need', ask: 'Fund the classrooms.', personalWhy: '' }), block({ issue: 'school funding', ask: 'Fund the classrooms.', personalWhy: '' })] });
+    expect(payload?.issue).toBe('school funding');
+    expect(payload?.personalWhy).toBe("I'm a teacher and I buy supplies out of my own pocket every month.");
+  });
+  it('writes a payload the page parses, with no dashes', async () => {
+    const { t, payload } = await turn(msgs, { needs: n, blocks: [block({ issue: 'library hours', ask: 'Keep the downtown branch open on Sundays at least.' })] });
+    expect(t.text).toMatch(/^```json/);
+    expect(payload?.issue).toBe('library hours');
+  });
+});
+
+describe('5. regressions from the live transcripts', () => {
+  it('answers "who will this go to?" in one sentence and continues the interview', async () => {
+    const msgs = [G, U('The county is cutting library hours. The downtown branch will be closed Sundays and Mondays starting in January.'), A('What do you want your officials to do about the library hours being cut?'), U('who will this go to?')];
+    const { t, log } = await turn(msgs, { needs: needs({ ask: false, stake: false }), questions: ['The website picks your officials from where you live. What do you want them to do about the library hours?'] });
+    expect(t).toMatchObject({ kind: 'question', source: 'model' });
+    expect(t.text).toMatch(/^The website picks your officials from where you live\. What do you want/);
+    expect(log[0].system).toMatch(/They just asked you a question/);
+  });
+  it('when the model\'s answer fails twice, code answers in one fixed sentence and asks the ask question', async () => {
+    const msgs = [G, U('The county is cutting library hours.'), A('What do you want your officials to do about the library hours being cut?'), U('who will this go to?')];
+    const { t } = await turn(msgs, { needs: needs({ ask: false }), questions: ['The website figures out which officials. Right now I just need to know what you want them to do.', 'The website figures out which officials. I just need your answer.'] });
+    expect(t.text).toBe(`The website picks your officials from where you live. ${ASKQ}`);
+  });
+  it('names a second unrelated issue as its own letter, once, then asks about the first', async () => {
+    const msgs = [G, U("Two things. They closed the post office window in Gerlach so now it's a 70 mile round trip to pick up a package. And the state wants to raise the price of hunting tags again.")];
+    const { t, log } = await turn(msgs, { needs: needs({ ask: false, issues: ['the post office window closure in Gerlach', 'hunting tag prices'], same_officials: false }), questions: ['The hunting tag price increase can be its own letter afterwards. What do you want your officials to do about the post office window closure in Gerlach?'] });
+    expect(t).toMatchObject({ kind: 'question', source: 'model' });
+    expect(t.text).toMatch(/its own letter afterwards\. What do you want/);
+    expect(log[0].system).toMatch(/can be its own letter afterwards/);
+  });
+  it('sends the fixed topic question to a vague opener, and keeps it when the model line fails', async () => {
+    const first = await turn([G, U('hi')], { needs: needs({ issue: false }), questions: ['What issue do you want to write about?'] });
+    expect(first.t).toMatchObject({ kind: 'question', text: 'What issue do you want to write about?', source: 'model' });
+    const vague = [G, U('hi, is this where I complain?')];
+    const r = await turn(vague, { needs: needs({ issue: false }), questions: ['This is where you write to your elected officials about something you want changed. What issue do you want to write about?'] });
+    expect(r.t.kind).toBe('question');
+    expect(r.t.text).toMatch(/What issue do you want to write about\?$/);
+    const failing = await turn(vague, { needs: needs({ issue: false }), questions: ['What about complaining concerns you most?? Really?', 'How did that feel?'] });
+    expect(failing.t).toMatchObject({ kind: 'question', source: 'fixed' });
+    expect(failing.t.text).toMatch(/What do you want to write to your officials about\?$/);
+  });
+  it('does not echo an accusation in the question, and the retry names it', async () => {
+    const msgs = [G, U("Councilman Dale Reskin is taking money from the developers and that's why he voted to rezone the lot. The man is a crook!!")];
+    const { t } = await turn(msgs, { needs: needs({ ask: false, issues: ['the rezoning of the lot'] }), questions: ['What do you want your officials to do about the rezoning of the lot behind your houses?'] });
+    expect(t.text).not.toMatch(/crook|Reskin|taking money/);
+  });
+});

@@ -1,0 +1,276 @@
+import { describe, it, expect } from 'vitest';
+import {
+  askFromTheirWords,
+  cleanQuestionText,
+  isAccusation,
+  isQuestionToGuide,
+  issueFault,
+  latestLanguage,
+  namedPeople,
+  questionFault,
+  repairAsk,
+  repairHandoff,
+  repairPersonalWhy,
+  type QuestionCtx,
+} from '../contact-guide-guards';
+import type { InterviewResult } from '../interview-handoff';
+import { hasConcreteRequest, isConcreteRequest, stakeEvident } from '../guide-questions';
+
+const ctx = (o: Partial<QuestionCtx> = {}): QuestionCtx => ({ earlier: [], expect: null, ownTurns: [], lang: 'en', ...o });
+const G = { role: 'assistant', content: 'greeting' };
+const U = (c: string) => ({ role: 'user', content: c });
+const A = (c: string) => ({ role: 'assistant', content: c });
+const code = (text: string, o: Partial<QuestionCtx> = {}) => questionFault(cleanQuestionText(text).text, ctx(o))?.code ?? null;
+
+describe('questionFault: banned shapes (quoted from the live transcripts)', () => {
+  const banned: Array<[string, string]> = [
+    ['What has high rent meant for you?', 'meant_for'],
+    ['What has insulin costing so much meant for you?', 'meant_for'],
+    ['What has this meant for you?', 'meant_for'],
+    ['What does the closure mean to you?', 'mean_to_you'],
+    ['What was that like for your family?', 'what_was_that_like'],
+    ['How did that feel when the notice came?', 'how_do_you_feel'],
+    ['Can you give one specific about that, such as how much or how long?', 'generic'],
+    ['How much did your rent go up, for example?', 'generic'],
+    ['Tell me more about the road?', 'tell_me_more'],
+  ];
+  for (const [q, c] of banned) it(`${c}: ${q}`, () => expect(code(q)).toBe(c));
+  it('bans the Spanish meant-for shape', () => {
+    expect(questionFault('¿Qué ha significado para usted el aumento?', ctx({ lang: 'es' }))?.code).toBe('meant_for');
+  });
+  it('lets the replacement shapes through', () => {
+    for (const q of ['What has the late passport cost you so far?', 'What has the gravel road changed for your household?', 'How many months has the road been gravel?', 'What do you want your officials to do about the road?'])
+      expect(code(q), q).toBeNull();
+  });
+});
+
+describe('questionFault: shape', () => {
+  it('needs exactly one question', () => {
+    expect(code('What do you want done? And how long has it been?')).toBe('one_question');
+    expect(code('Tell me about the road.')).toBe('one_question');
+  });
+  it('allows one or two sentences, never a paragraph break or a third sentence', () => {
+    expect(code('The hunting tag price can be its own letter afterwards. What do you want your officials to do about the post office window?', { ackSentence: true })).toBeNull();
+    expect(code('The hunting tag price can be its own letter afterwards. What do you want your officials to do about the post office window?')).toBe('sentences');
+    expect(code('This is the first thing.\n\nWhat do you want your officials to do about it?')).toBe('paragraphs');
+    expect(code('One thing. Another thing. What do you want officials to do about the road?', { questionBack: true })).toBe('sentences');
+  });
+  it('lets one answer sentence come before the question when they asked the guide something', () => {
+    expect(code('The website picks your officials from where you live. What do you want them to do about the library hours?', { questionBack: true })).toBeNull();
+  });
+  it('refuses a question that is not last', () => {
+    expect(code('What do you want done? I need to know.', { questionBack: true })).toBe('last_sentence');
+  });
+  it('refuses an either-or but allows a noun pair in a what question', () => {
+    expect(code('Is the wait the problem, or is it the cost?')).toBe('either_or');
+    expect(code('Would you like them to repeal it or amend it?')).toBe('either_or');
+    expect(code('Do you want them to act either now or later?')).toBe('either_or');
+    expect(code('What do you want your officials to do about rent or evictions?')).toBeNull();
+  });
+  it('turns dashes into commas and strips a skip suffix before checking', () => {
+    expect(cleanQuestionText('What has the wait cost you - so far? You can skip this.').text).toBe('What has the wait cost you, so far?');
+  });
+  it('refuses a sympathy or praise opener that cannot be stripped', () => {
+    expect(cleanQuestionText('I understand. What has the wait cost you?').text).toBe('What has the wait cost you?');
+    for (const t of ['That sounds really hard. What has the wait cost you?', 'Wow. What has the wait cost you?', "I'm so sorry. What has the wait cost you?", 'Good question. What do you want done?']) {
+      const f = questionFault(t, ctx({ ackSentence: true }));
+      expect(f?.code, t).toBe('sympathy');
+    }
+  });
+  it('refuses the hand-off block where a question is due', () => {
+    expect(code('```json\n{"ready": true}\n```')).toBe('json');
+  });
+});
+
+describe('questionFault: language', () => {
+  it('follows their latest message', () => {
+    expect(latestLanguage(['Buenas tardes, trabajo en un hotel', 'I clean 19 rooms a shift'])).toBe('en');
+    expect(latestLanguage(['I clean rooms at a hotel', 'Quiero que pongan un límite de cuartos'])).toBe('es');
+    expect(latestLanguage(['Quiero un límite de cuartos', 'ok'])).toBe('es');
+    expect(latestLanguage(['hello there my rent is high', 'ok'])).toBe('en');
+  });
+  it('requires English for an English speaker and usted for a Spanish one', () => {
+    expect(code('¿Qué quiere que hagan sus funcionarios al respecto?', { lang: 'en' })).toBe('wrong_language');
+    expect(code('What do you want your officials to do about this?', { lang: 'es' })).toBe('wrong_language');
+    expect(code('¿Qué quieres que hagan tus funcionarios al respecto?', { lang: 'es' })).toBe('informal');
+    expect(code('¿Qué quiere que hagan sus funcionarios al respecto?', { lang: 'es' })).toBeNull();
+  });
+});
+
+describe('questionFault: repeats and stated facts', () => {
+  it('refuses a repeated intent', () => {
+    expect(code('What do you want your officials to do about the rent?', { earlier: ['What do you want your officials to do about this?'] })).toBe('repeat');
+  });
+  it('refuses the wrong piece', () => {
+    expect(code('What do you want your officials to do about the road?', { expect: 'personal' })).toBe('wrong_piece');
+  });
+  it('refuses a question for a fact in their words when subject and slot both match', () => {
+    expect(code('How long has the claim been stuck?', { ownTurns: ['My VA claim has been stuck for 14 months.'] })).toBe('stated_fact');
+    expect(code('How many kids do you have?', { ownTurns: ['I have three kids and my rent went up.'] })).toBe('stated_fact');
+    expect(code('How long have you waited for the passport?', { ownTurns: ['I have waited 4 months for my passport.'] })).toBe('stated_fact');
+  });
+  it('allows it when the subject differs or when unsure', () => {
+    expect(code('How long have you volunteered with the department?', { ownTurns: ['We waited 40 minutes for mutual aid on a house fire.'] })).toBeNull();
+    expect(code('How many months has the road been gravel?', { ownTurns: ['The county tore it up in April and it has been gravel since.'] })).toBeNull();
+    expect(code('What has the late passport cost you so far?', { ownTurns: ['I mailed my passport renewal August 4 and paid the extra $60.'] })).toBeNull();
+  });
+});
+
+describe('isQuestionToGuide', () => {
+  it('tells a question put to the guide from an answer', () => {
+    expect(isQuestionToGuide('who will this go to?')).toBe(true);
+    expect(isQuestionToGuide('is this free?')).toBe(true);
+    expect(isQuestionToGuide('hi, is this where I complain?')).toBe(true);
+    expect(isQuestionToGuide('Keep the downtown branch open on Sundays.')).toBe(false);
+  });
+});
+
+describe('accusations and names', () => {
+  it('finds an accusation and a named official', () => {
+    expect(isAccusation("Councilman Dale Reskin is taking money from the developers and that's why he voted to rezone")).toBe(true);
+    expect(isAccusation('The man is a crook!!')).toBe(true);
+    expect(isAccusation('El alcalde es un corrupto')).toBe(true);
+    expect(isAccusation('I disagree with how the senator voted on the budget')).toBe(false);
+    expect(namedPeople('Councilman Dale Reskin voted yes. Senator Rosen did not.')).toEqual(expect.arrayContaining(['Dale Reskin', 'Reskin', 'Rosen']));
+  });
+});
+
+describe('issueFault: a label is a short noun phrase from their words', () => {
+  const their = "Councilman Dale Reskin is taking money from the developers and that's why he voted to rezone the lot behind our houses for a 300 unit apartment complex";
+  const ok = (issue: string, their2 = their) => issueFault(issue, { their: their2, lang: 'en', mixed: false });
+  it('accepts true labels', () => {
+    expect(ok('rezoning of the lot behind our houses')).toBeNull();
+    expect(ok('insulin prices', 'insulin costs to much. cap it at 35 for evryone')).toBeNull();
+    expect(ok('911 hold times', 'they need to fix this now. the 911 hold times. I called when my neighbor collapsed')).toBeNull();
+    expect(ok('SB 217 solar charge', 'I want my senator to vote no on SB 217, the one that lets the power company add a solar charge')).toBeNull();
+    expect(ok('paid sick leave for part time workers', 'I think Nevada should require paid sick leave for part time workers too')).toBeNull();
+    expect(issueFault('los alquileres altos', { their: 'Los alquileres están muy altos y no puedo pagarlos', lang: 'es', mixed: false })).toBeNull();
+  });
+  it('refuses a person, a sentence, a clause, a stray word and a long label', () => {
+    expect(ok('Councilman Dale Reskin')).toMatch(/names a person/);
+    expect(ok('Reskin')).toMatch(/names a person/);
+    expect(ok('Reskin takes developer money')).not.toBeNull();
+    expect(ok('rezoning of the lot behind your houses')).toMatch(/your/);
+    expect(ok('The county is cutting library hours. The downtown branch will be closed Sundays and Mondays starting in January.', 'The county is cutting library hours. The downtown branch will be closed Sundays and Mondays starting in January.')).toMatch(/sentence|words/);
+    expect(ok('insulin costs too much', 'insulin costs too much')).toMatch(/clause/);
+    expect(ok('passport renewal stuck since August', 'my passport renewal is stuck since August')).toBeNull();
+    expect(ok("can't get a DMV appointment", "you cant get a DMV appointment near Sparks for months")).toMatch(/clause/);
+    expect(ok('Nevada should require paid sick leave for part time workers', 'Nevada should require paid sick leave for part time workers')).toMatch(/clause|words/);
+    expect(ok('Nevada should require sick leave', 'Nevada should require paid sick leave')).toMatch(/clause/);
+    expect(issueFault('nos están dando más cuartos por turno sin pagarnos más', { their: 'nos están dando más cuartos por turno sin pagarnos más', lang: 'es', mixed: false })).toMatch(/clause|words/);
+    expect(issueFault('nos dan más cuartos sin pagar más', { their: 'nos están dando más cuartos por turno sin pagarnos más', lang: 'es', mixed: false })).toMatch(/clause/);
+    expect(ok('everyone', 'cap it at 35 for everyone')).toMatch(/stray/);
+    expect(ok('Right now', 'right now most places only give it to full time')).toMatch(/stray|content/);
+    expect(ok('Buenas tardes', 'Buenas tardes. Trabajo limpiando habitaciones')).toMatch(/stray/);
+    expect(ok('school funding so teachers get paid better and classrooms have what they need', 'school funding is a mess and teachers buy supplies')).toMatch(/words|clause/);
+  });
+  it('refuses words they did not use, and an accusation', () => {
+    expect(ok('healthcare reform', 'rent is too high in Reno')).toMatch(/not mostly the words/);
+    expect(ok('the councilman is a crook')).not.toBeNull();
+  });
+});
+
+describe('repairPersonalWhy: only what they wrote about their own life', () => {
+  const run = (model: string, turns: string[], lang: 'en' | 'es' = 'en', messages = [G, ...turns.map(U)]) => repairPersonalWhy(model, { messages, ownTurns: turns }, lang, false).text;
+  it('drops an accusation about a named person (07)', () => {
+    const t = ["Councilman Dale Reskin is taking money from the developers and that's why he voted to rezone the lot behind our houses for a 300 unit apartment complex. The man is a crook!!"];
+    expect(run('Councilman Dale Reskin is taking money from the developers and that is why he voted to rezone the lot behind our houses.', t)).toBe('');
+    expect(run('', t)).toBe('');
+  });
+  it('keeps their own sentences, and rebuilds an empty one when they gave a stake', () => {
+    const t = ["We've lived on Marlette Avenue 19 years. The notice came in the mail 3 days before the vote."];
+    expect(run('', t)).toBe("We've lived on Marlette Avenue 19 years.");
+    expect(run("We've lived on Marlette Avenue 19 years.", t)).toBe("We've lived on Marlette Avenue 19 years.");
+  });
+  it('keeps a tidied sentence of theirs and never carries a request or a number they did not give', () => {
+    expect(run('my son is type 1', ['insulin costs to much', 'cap it at 35 for evryone', 'my sons type 1'])).toBe('my son is type 1');
+    expect(run('My son is type 1 and we pay 400 dollars a month.', ['insulin costs to much', 'my sons type 1'])).toBe('my sons type 1');
+    expect(run('', ['I want my state legislators to fund the grant program. Our 1996 engine failed its pump test in August.'])).toBe('Our 1996 engine failed its pump test in August.');
+  });
+  it('uses only sentences in their latest language', () => {
+    const t = ['Llevo doce años en este trabajo.', 'We clean 19 rooms a shift now.'];
+    expect(run('', t, 'en')).toBe('We clean 19 rooms a shift now.');
+    expect(run('', t, 'es')).toBe('Llevo doce años en este trabajo.');
+  });
+  it('leaves it empty when they declined or gave nothing about themselves', () => {
+    expect(run('', ['I think Nevada should require paid sick leave for part time workers too.', "I'd rather not say."])).toBe('');
+    expect(run('', ['The county tore it up for a water line in April and it has been gravel washboard ever since.'])).toBe('');
+  });
+  it('keeps an answer to the cost question even without an I', () => {
+    const msgs = [G, U('The county is cutting library hours.'), A('What has the cut cost you?'), U('Two kids doing homework there every Sunday.')];
+    expect(repairPersonalWhy('', { messages: msgs, ownTurns: msgs.filter((m) => m.role === 'user').map((m) => m.content) }, 'en', false).text).toBe('Two kids doing homework there every Sunday.');
+  });
+});
+
+describe('askFromTheirWords and repairAsk: the answer to the ask question is the ask', () => {
+  const fill = (msgs: Array<{ role: string; content: string }>, model = '') => repairAsk(model, { messages: msgs, ownTurns: msgs.filter((m) => m.role === 'user').map((m) => m.content) }).text;
+  it('takes the reply to the ask question', () => {
+    expect(fill([G, U('rezoning behind our houses'), A('What do you want your officials to do about the rezoning?'), U('Reverse the rezoning, or at least hold a real public hearing before anything gets built.')])).toBe('Reverse the rezoning, or at least hold a real public hearing before anything gets built.');
+    expect(fill([G, U('my sign permit is stuck at the city'), A('What do you want your officials to do about this?'), U('approve the permit or tell me what is missing')])).toBe('approve the permit or tell me what is missing');
+    expect(fill([G, U('Los alquileres están muy altos'), A('¿Qué quiere que hagan sus funcionarios al respecto?'), U('Que pongan un límite al aumento de la renta')])).toBe('Que pongan un límite al aumento de la renta');
+    expect(fill([G, U('the VA claim is stuck'), A('What do you want your officials to do about the claim?'), U('help')])).toBe('help');
+  });
+  it('is empty for a decline, a hedge or a question back', () => {
+    const q = 'What do you want your officials to do about this?';
+    expect(fill([G, U('rent is high'), A(q), U("I'd rather not say")])).toBe('');
+    expect(fill([G, U('rent is high'), A(q), U("I don't know")])).toBe('');
+    expect(fill([G, U('rent is high'), A(q), U('who will this go to?')])).toBe('');
+  });
+  it('falls back to a request they wrote anywhere, never an accusation', () => {
+    expect(askFromTheirWords([G, U('I am a volunteer firefighter. I want my state legislators to fund the rural fire apparatus grant program.')])).toBe('I want my state legislators to fund the rural fire apparatus grant program.');
+    expect(askFromTheirWords([G, U("He is a crook. I want him to resign.")])).toBe('I want him to resign.');
+    expect(askFromTheirWords([G, U('The rent is too high.')])).toBe('');
+  });
+  it('replaces an ask whose "we" the model turned into "you"', () => {
+    const msgs = [G, U('DMV has no appointments'), A('What do you want your officials to do about this?'), U('open up more appointments or let seniors walk in like we used to')];
+    expect(fill(msgs, 'open up more appointments or let seniors walk in like you used to')).toBe('open up more appointments or let seniors walk in like we used to');
+  });
+  it('cuts a model ask that is a complaint or chat, and keeps a good one', () => {
+    const msgs = [G, U('Two things. The post office window closed. Get the Postal Service to reopen the window.')];
+    expect(fill(msgs, 'Two things. Get the Postal Service to reopen the window, even two days a week.')).toBe('Get the Postal Service to reopen the window, even two days a week.');
+    expect(fill(msgs, 'poner un límite de cuartos por turno')).toBe('poner un límite de cuartos por turno');
+    expect(fill([G, U('rent is high'), A('What do you want your officials to do about this?'), U('cap the increases')], 'The rent is too high.')).toBe('cap the increases');
+  });
+});
+
+describe('repairHandoff', () => {
+  const base: InterviewResult = { ready: true, issue: 'the high rents', issueCategory: 'Housing', ask: '', personalWhy: '', suggestedTone: 'professional' };
+  it('falls back to the needs check label when the model label failed twice', () => {
+    const msgs = [G, U('my landlord keeps raising the rent')];
+    const r = repairHandoff({ ...base, issue: 'my landlord keeps raising the rent' }, { messages: msgs, ownTurns: ['my landlord keeps raising the rent'], needsIssues: ['the rising rent'] });
+    expect(r.block.issue).toBe('the rising rent');
+    expect(r.changes.join(' ')).toMatch(/needs check/);
+  });
+  it('sets the tone from personalWhy', () => {
+    const turns = ['Our 1996 engine failed its pump test in August.'];
+    const r = repairHandoff({ ...base, issue: 'fire engine replacement' }, { messages: [G, U(turns[0])], ownTurns: turns });
+    expect(r.block.personalWhy).toBe(turns[0]);
+    expect(r.block.suggestedTone).toBe('personal');
+    expect(repairHandoff(base, { messages: [G, U('rent is high')], ownTurns: ['rent is high'] }).block.suggestedTone).toBe('professional');
+  });
+});
+
+describe('a request with nothing in it is not an ask; a stake needs a consequence', () => {
+  it('treats "fix this now" as no ask and "vote no on SB 217" as one', () => {
+    expect(isConcreteRequest('they need to fix this now')).toBe(false);
+    expect(isConcreteRequest('Please do something about it.')).toBe(false);
+    expect(isConcreteRequest('I want my senator to vote no on SB 217')).toBe(true);
+    expect(isConcreteRequest('they need to fix the 911 hold times')).toBe(true);
+    expect(hasConcreteRequest('The rent is high. We should cap increases.')).toBe(true);
+    expect(askFromTheirWords([{ role: 'assistant', content: 'g' }, { role: 'user', content: 'they need to fix this now' }])).toBe('');
+  });
+  it('counts a stake only with a consequence word, or a long message with numbers', () => {
+    expect(stakeEvident('I mailed my passport renewal on August 4 and paid the extra $60. I have called 9 times.', true, true)).toBe(false);
+    expect(stakeEvident('Our engine failed and we could not hold pressure on a house fire', true, true)).toBe(true);
+    expect(stakeEvident('We have lived on Marlette Avenue 19 years', true, true)).toBe(false);
+    expect(stakeEvident('I cannot afford my rent now', false, false)).toBe(false);
+    expect(stakeEvident('Mi renta subió y ya no alcanzo a pagarla', true, false)).toBe(true);
+    expect(stakeEvident(Array(50).fill('word').join(' '), true, true, 50)).toBe(true);
+    expect(stakeEvident(Array(50).fill('word').join(' '), true, true, 30)).toBe(false);
+  });
+  it('refuses a sensitive probe', () => {
+    expect(code("What is your brother's immigration status now?")).toBe('sensitive');
+    expect(code('What is your diagnosis?')).toBe('sensitive');
+    expect(code('What is your income each month?')).toBe('sensitive');
+  });
+});

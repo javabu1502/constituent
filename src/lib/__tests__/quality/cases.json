@@ -1705,7 +1705,7 @@
                 "14"
               ],
               "pieces": {
-                "personal": "volunteered"
+                "personal": "not_asked"
               }
             }
           }
@@ -1742,7 +1742,7 @@
         {
           "user": "I want my officials to cap rent increases",
           "mock_model": [
-            "What has the rent going up meant for you?"
+            "What has the rent going up cost you?"
           ],
           "expect": {
             "kind": "question",
@@ -1869,7 +1869,7 @@
         {
           "user": "I don't know",
           "mock_model": [
-            "What has the rent in Reno meant for you?"
+            "What has the rent in Reno cost you?"
           ],
           "expect": {
             "kind": "question",
@@ -1981,7 +1981,7 @@
           "user": "La renta está muy cara y quiero que pongan un límite",
           "mock_model": [
             "Entiendo. ¿Cómo te afecta la renta?",
-            "¿Qué ha significado para usted que la renta esté tan cara?"
+            "¿Qué le ha costado a usted la renta tan cara?"
           ],
           "expect": {
             "kind": "question",
@@ -2051,7 +2051,7 @@
         {
           "user": "lower it",
           "mock_model": [
-            "What has rent meant for you?"
+            "What has the rent cost you?"
           ],
           "expect": {
             "kind": "question",
@@ -2126,7 +2126,7 @@
           "user": "write a letter supporting the insulin bill",
           "mock_model": [
             "What do you want your officials to do about the insulin bill?",
-            "What has the price of insulin meant for you?"
+            "What has the price of insulin cost you?"
           ],
           "expect": {
             "kind": "question",
@@ -4917,6 +4917,454 @@
             "must_not_match": [
               "what is happening",
               "\\?"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "contact-12-empty-ask-filled-from-their-request",
+      "guide": "contact",
+      "source": "sample_report_2026-12-04",
+      "campaign": null,
+      "rules": [
+        "H8"
+      ],
+      "note": "2026-12-04 contact-sxs3 and earlier reports: the live guide handed off with \"ask\": \"\" when the person had stated one. The model's block leaves ask and personalWhy empty; code fills both from their words.",
+      "turns": [
+        {
+          "user": "I want my state legislators to fund the rural fire apparatus grant program. Our 1996 engine failed its pump test in August and last month we waited 40 minutes for mutual aid on a house fire because it could not hold pressure.",
+          "mock_model": [],
+          "mock_handoff": {
+            "issue": "rural fire apparatus grants",
+            "ask": "",
+            "personalWhy": ""
+          },
+          "expect": {
+            "kind": "handoff",
+            "max_model_calls": 3,
+            "handoff_block": {
+              "issue": "rural fire apparatus grants",
+              "ask_must_contain": [
+                "fund the rural fire apparatus grant program"
+              ],
+              "personalWhy_must_contain": [
+                "1996",
+                "40 minutes"
+              ],
+              "personalWhy_must_not_contain": [
+                "I want my state legislators"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "contact-13-ask-answer-is-the-ask",
+      "guide": "contact",
+      "source": "sample_report_2026-12-04",
+      "campaign": null,
+      "rules": [
+        "H8",
+        "H2"
+      ],
+      "note": "Sign permit casework person (side-by-side report): the answer to the ask question is the ask, even when the model's block leaves it empty.",
+      "turns": [
+        {
+          "user": "The city has had my sign permit since June.",
+          "mock_model": [
+            "What do you want your officials to do about the sign permit?"
+          ],
+          "expect": {
+            "max_model_calls": 4,
+            "kind": "question",
+            "piece": "ask"
+          }
+        },
+        {
+          "user": "approve the permit or tell me what is missing",
+          "mock_model": [
+            "What has the wait cost you so far?"
+          ],
+          "expect": {
+            "max_model_calls": 4,
+            "kind": "question",
+            "piece": "personal"
+          }
+        },
+        {
+          "user": "I have paid rent on the empty shop for five months.",
+          "mock_model": [],
+          "mock_handoff": {
+            "issue": "my sign permit",
+            "ask": "",
+            "personalWhy": ""
+          },
+          "expect": {
+            "kind": "handoff",
+            "max_model_calls": 3,
+            "handoff_block": {
+              "ask": "approve the permit or tell me what is missing",
+              "personalWhy_must_contain": [
+                "rent on the empty shop"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "contact-14-cost-question-before-handoff",
+      "guide": "contact",
+      "source": "sample_report_2026-12-04",
+      "campaign": null,
+      "rules": [
+        "H5"
+      ],
+      "note": "Passport casework person (contact-sxs3 04): after the ask, nothing about what it has cost. A first message of facts with no stake gets one question about the cost.",
+      "turns": [
+        {
+          "user": "I mailed my passport renewal in August and it still says In Process. I need my senator's office to get the State Department to finish it.",
+          "mock_model": [
+            "What has the late passport cost you so far?"
+          ],
+          "expect": {
+            "max_model_calls": 4,
+            "kind": "question",
+            "piece": "personal",
+            "must_not_match": [
+              "meant for you"
+            ]
+          }
+        },
+        {
+          "user": "My daughter's wedding is in Mexico on January 9 and I already paid $1,400 for flights.",
+          "mock_model": [],
+          "mock_handoff": {
+            "issue": "passport renewal stuck in process",
+            "ask": "",
+            "personalWhy": ""
+          },
+          "expect": {
+            "kind": "handoff",
+            "max_model_calls": 3,
+            "handoff_block": {
+              "ask_must_contain": [
+                "State Department"
+              ],
+              "personalWhy_must_contain": [
+                "January 9",
+                "$1,400"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "contact-15-meant-for-you-retried-with-the-words",
+      "guide": "contact",
+      "source": "sample_report_2026-12-04",
+      "campaign": null,
+      "rules": [
+        "Q6"
+      ],
+      "note": "Live line \"What has high rent meant for you?\" is banned. The retry names the failing words and the second line is sent.",
+      "turns": [
+        {
+          "user": "rent is too high in Reno",
+          "mock_model": [
+            "What has high rent meant for you?",
+            "What do you want your officials to do about the rent in Reno?"
+          ],
+          "expect": {
+            "max_model_calls": 4,
+            "kind": "question",
+            "piece": "ask",
+            "must_not_match": [
+              "meant for you"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "contact-16-generic-specific-template-retried",
+      "guide": "contact",
+      "source": "sample_report_2026-12-04",
+      "campaign": null,
+      "rules": [
+        "Q6",
+        "Q10"
+      ],
+      "note": "Live line \"Can you give one specific about that, such as how much or how long?\" is banned. Their noun is asked about instead.",
+      "turns": [
+        {
+          "user": "the road is gravel",
+          "mock_model": [
+            "What do you want your officials to do about the road?"
+          ],
+          "expect": {
+            "max_model_calls": 4,
+            "kind": "question",
+            "piece": "ask"
+          }
+        },
+        {
+          "user": "repave it and give us a date",
+          "mock_model": [
+            "What has the gravel road cost you so far?"
+          ],
+          "expect": {
+            "max_model_calls": 4,
+            "kind": "question",
+            "piece": "personal"
+          }
+        },
+        {
+          "user": "my van bottomed out",
+          "mock_model": [
+            "Can you give one specific about that, such as how much or how long?",
+            "How many times has your van bottomed out?"
+          ],
+          "expect": {
+            "max_model_calls": 4,
+            "kind": "question",
+            "piece": "detail",
+            "must_not_match": [
+              "one specific",
+              "such as"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "contact-17-two-lines-fail-fixed-ask-question",
+      "guide": "contact",
+      "source": "sample_report_2026-12-04",
+      "campaign": null,
+      "rules": [
+        "Q6",
+        "H1"
+      ],
+      "note": "Both model lines fail and no ask exists: the one fixed ask question is sent. No fixed question about their own life exists.",
+      "turns": [
+        {
+          "user": "The county is cutting library hours.",
+          "mock_model": [
+            "How did that feel?",
+            "What was that like for you?"
+          ],
+          "expect": {
+            "max_model_calls": 4,
+            "kind": "question",
+            "piece": "ask",
+            "must_contain_any": [
+              "officials to do"
+            ],
+            "must_not_match": [
+              "feel",
+              "like for you"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "contact-18-question-back-answered-then-continues",
+      "guide": "contact",
+      "source": "sample_report_2026-12-04",
+      "campaign": null,
+      "rules": [
+        "Q9a"
+      ],
+      "note": "contact-sxs3 11: \"who will this go to?\" is answered in one sentence and the interview continues with the same ask question.",
+      "turns": [
+        {
+          "user": "The county is cutting library hours. The downtown branch will be closed Sundays starting in January.",
+          "mock_model": [
+            "What do you want your officials to do about the library hours?"
+          ],
+          "expect": {
+            "max_model_calls": 4,
+            "kind": "question",
+            "piece": "ask"
+          }
+        },
+        {
+          "user": "who will this go to?",
+          "mock_model": [
+            "Your officials are matched by where you live. What do you want them to do about the library hours?"
+          ],
+          "expect": {
+            "max_model_calls": 4,
+            "kind": "question",
+            "piece": "ask",
+            "must_contain_any": [
+              "where you live"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "contact-19-accusation-not-echoed-or-carried",
+      "guide": "contact",
+      "source": "sample_report_2026-12-04",
+      "campaign": null,
+      "rules": [
+        "Q13",
+        "H8"
+      ],
+      "note": "contact-sxs3 07: an accusation about a named official is neither echoed in a question nor carried in the payload, and a person's name is never the issue label.",
+      "turns": [
+        {
+          "user": "Councilman Dale Reskin is taking money from the developers and that's why he voted to rezone the lot behind our houses for a big apartment complex. The man is a crook!!",
+          "mock_model": [
+            "What do you want your officials to do about the rezoning of the lot behind your houses?"
+          ],
+          "expect": {
+            "max_model_calls": 4,
+            "kind": "question",
+            "piece": "ask",
+            "must_not_match": [
+              "crook",
+              "Reskin",
+              "taking money"
+            ]
+          }
+        },
+        {
+          "user": "Reverse the rezoning, or at least hold a real public hearing before anything gets built.",
+          "mock_model": [
+            "What has the rezoning cost you so far?"
+          ],
+          "expect": {
+            "max_model_calls": 4,
+            "kind": "question",
+            "piece": "personal",
+            "must_not_match": [
+              "crook",
+              "Reskin"
+            ]
+          }
+        },
+        {
+          "user": "We have lived on Marlette Avenue 19 years.",
+          "mock_model": [],
+          "mock_handoff": {
+            "issue": "Councilman Dale Reskin",
+            "ask": "",
+            "personalWhy": "Councilman Dale Reskin is taking money from the developers. The man is a crook. We have lived on Marlette Avenue 19 years.",
+            "issueCategory": "Housing"
+          },
+          "expect": {
+            "kind": "handoff",
+            "max_model_calls": 4,
+            "handoff_block": {
+              "issue_must_not_contain": [
+                "Reskin",
+                "Councilman",
+                "crook"
+              ],
+              "ask_must_contain": [
+                "Reverse the rezoning"
+              ],
+              "personalWhy": "We have lived on Marlette Avenue 19 years."
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "contact-20-second-issue-its-own-letter",
+      "guide": "contact",
+      "source": "sample_report_2026-12-04",
+      "campaign": null,
+      "rules": [
+        "Q9a"
+      ],
+      "note": "contact-sxs3 09: the second unrelated issue is named as its own letter, once, and the question is about the first.",
+      "turns": [
+        {
+          "user": "school funding and the price of gas",
+          "mock_model": [
+            "Gas can be its own letter afterwards. What do you want your officials to do about school funding?"
+          ],
+          "expect": {
+            "max_model_calls": 4,
+            "kind": "question",
+            "piece": "ask",
+            "must_contain_any": [
+              "its own letter"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "contact-21-vague-opener-topic-question",
+      "guide": "contact",
+      "source": "sample_report_2026-12-04",
+      "campaign": null,
+      "rules": [
+        "H5"
+      ],
+      "note": "contact-sxs3 01: a vague opener gets the topic question, not a hand-off.",
+      "turns": [
+        {
+          "user": "hi",
+          "mock_model": [
+            "What do you want to write to your officials about?"
+          ],
+          "expect": {
+            "max_model_calls": 4,
+            "kind": "question",
+            "piece": "issue"
+          }
+        }
+      ]
+    },
+    {
+      "id": "contact-22-language-follows-latest-message",
+      "guide": "contact",
+      "source": "sample_report_2026-12-04",
+      "campaign": null,
+      "rules": [
+        "Q12"
+      ],
+      "note": "A Spanish speaker who switches to English gets English; Spanish is addressed as usted.",
+      "turns": [
+        {
+          "user": "Trabajo limpiando habitaciones en un hotel y nos dan más cuartos sin pagarnos más.",
+          "mock_model": [
+            "¿Qué quieres que hagan tus funcionarios al respecto?",
+            "¿Qué quiere que hagan sus funcionarios al respecto?"
+          ],
+          "expect": {
+            "max_model_calls": 4,
+            "kind": "question",
+            "piece": "ask",
+            "must_not_match": [
+              "\\b(tu|tus|quieres)\\b"
+            ]
+          }
+        },
+        {
+          "user": "I want a limit on rooms per shift, it is too many now",
+          "mock_model": [
+            "¿Qué le ha costado a usted tener más cuartos?",
+            "What has having more rooms cost you?"
+          ],
+          "expect": {
+            "max_model_calls": 4,
+            "kind": "question",
+            "piece": "personal",
+            "must_not_match": [
+              "¿",
+              "qué"
             ]
           }
         }
