@@ -23,6 +23,7 @@ const LIGHT_WORDS = new Set(
     'there here very just also too if up all any each some more most such only own same other another both few much many one ever never now still again even ' +
     'get gets got gotten getting come comes came coming go goes went gone going make makes made making take takes took taken taking give gives gave given giving keep keeps kept keeping let lets letting put puts putting say says said saying see sees saw seen seeing need needs needed needing want wants wanted wanting ' +
     'please thank thanks vote support oppose cosponsor ' +
+    'cost costs costing spend spends spending spent pay pays paying paid ' +
     'el la los las un una unos unas y o pero ni que de del al a en con sin por para sobre entre hasta desde como cuando donde mientras si no ' +
     'yo mi mis me nos nuestro nuestra nuestros nuestras tu tus su sus se le les lo es son era eran fue fueron ser estar esta estan estoy esto eso este ese ' +
     'ha han he hemos hay haber tiene tienen tengo tener hace hacer hago va van voy ir quiero quiere necesito necesita favor apoye apoyo vote ' +
@@ -39,9 +40,20 @@ const HARDSHIP = /\b(?:die[sd]?|dying|death|deaths|dead|deceased|funeral|passed 
 const ACCUSATION = /\b(?:lied|lie|lies|lying|liar|liars|corrupt\w*|betray\w*|shame|shameful|failed|failing|failure|ignor\w*|refus\w*|criminal\w*|crimin\w*|greed\w*|steal\w*|stole|fraud\w*|bribe\w*|coward\w*|hypocrit\w*|disgrace\w*|disgust\w*|you (?:have|are|did|do|don't|never|won't|will)|your (?:failure|lies|greed|silence))\b/i;
 const TITLED_NAME = /\b(?:Sen(?:ator)?|Rep(?:resentative)?|Mr|Mrs|Ms|Dr|Gov(?:ernor)?|Mayor|President|Speaker|Chair(?:man|woman)?|Commissioner|Councilm\w+|Judge)\.?\s+[A-Z][a-z]+/;
 
+// Irregular past forms, so "fell" and "fall" are one word. Applied on both sides.
+const IRREGULAR: Record<string, string> = {
+  fell: 'fall', fallen: 'fall', lost: 'lose', paid: 'pay', spent: 'spend', bought: 'buy', sold: 'sell', brought: 'bring',
+  left: 'leave', built: 'build', broke: 'break', broken: 'break', drove: 'drive', driven: 'drive', began: 'begin', begun: 'begin',
+  grew: 'grow', grown: 'grow', wrote: 'write', written: 'write', rode: 'ride', ridden: 'ride', ran: 'run', ate: 'eat', eaten: 'eat',
+  stole: 'steal', stolen: 'steal', froze: 'freeze', frozen: 'freeze', found: 'find', thought: 'think', told: 'tell',
+  taught: 'teach', caught: 'catch', fought: 'fight', sent: 'send', met: 'meet', kept: 'keep', felt: 'feel', held: 'hold', stood: 'stand',
+  nearly: 'almost',
+};
+
 /** One stemmer, used on both sides. */
 export function stem(w: string): string {
   let s = w.toLowerCase().replace(/[\u2019']s$/, '').replace(/[^a-z0-9]/g, '');
+  if (IRREGULAR[s]) s = IRREGULAR[s];
   if (/^\d+$/.test(s)) return s;
   if (s.length > 4 && s.endsWith('ies')) s = s.slice(0, -3) + 'y';
   else if (s.length > 4 && /(?:ches|shes|sses|xes|zes)$/.test(s)) s = s.slice(0, -2);
@@ -70,13 +82,35 @@ export function sameWord(a: string, b: string): boolean {
 function normalizeCapability(text: string): string {
   return text
     .replace(/[\u2019]/g, "'")
+    // "88-year-old" and "88 years old" are the number 88: the age words carry no claim of their own.
+    .replace(/\b(\d+)[-\s]*years?[-\s]*old\b/gi, '$1')
+    // "tested positive for arsenic" says the person has arsenic, the same claim as "the water had arsenic".
+    .replace(/\btest(?:s|ed|ing)?\s+positive\s+for\b/gi, ' has ')
     .replace(/\b(?:am |is |are |was |were )?(?:unable to|not able to|cannot|can't|can not|couldn't|could not|won't be able to)\s+(\w+)/gi, (_m, v: string) => ` cant${v.toLowerCase()} `)
     .replace(/\b(?:unable|cannot|can't|can not)\b/gi, ' cant ');
 }
 
+/** "seven hundred eighty five", "twenty-five", "one thousand two hundred" as one digit string, so a spelled amount equals the same amount in digits. */
+function spelledNumbersToDigits(text: string): string {
+  const SCALE: Record<string, number> = { hundred: 100, thousand: 1000, million: 1000000 };
+  return text.replace(/\b(?:(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|and)(?:[\s-]+|\b)){2,}/gi, (run) => {
+    const words = run.toLowerCase().split(/[\s-]+/).filter(Boolean);
+    while (words[0] === 'and') words.shift();
+    while (words[words.length - 1] === 'and') words.pop();
+    if (words.length < 2 || !words.some((w) => w in NUMBER_WORDS)) return run;
+    let total = 0, current = 0;
+    for (const w of words) {
+      if (w === 'and') continue;
+      if (w in SCALE) { current = (current || 1) * SCALE[w]; if (SCALE[w] >= 1000) { total += current; current = 0; } }
+      else current += NUMBER_WORDS[w];
+    }
+    return ` ${total + current} `;
+  });
+}
+
 /** The claim words of a text: numbers by value (digits or words); light words dropped; everything else lowercase. */
 export function claimWords(text: string): string[] {
-  const t = normalizeCapability(text).replace(/\bAve\b\.?/g, 'Avenue').replace(/\bSt\b\.?/g, 'Street').replace(/\bRd\b\.?/g, 'Road').replace(/\bBlvd\b\.?/g, 'Boulevard').replace(/(\d),(?=\d{3}\b)/g, '$1').replace(/(\d)\s*k\b/gi, (_m, d) => `${d}000`);
+  const t = spelledNumbersToDigits(normalizeCapability(text)).replace(/\bAve\b\.?/g, 'Avenue').replace(/\bSt\b\.?/g, 'Street').replace(/\bRd\b\.?/g, 'Road').replace(/\bBlvd\b\.?/g, 'Boulevard').replace(/(\d),(?=\d{3}\b)/g, '$1').replace(/(\d)\s*k\b/gi, (_m, d) => `${d}000`);
   const out: string[] = [];
   for (const raw of t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').match(/\d+(?:\.\d+)?|[A-Za-z]+(?:'[a-z]+)?/g) ?? []) {
     const lower = raw.toLowerCase();
@@ -339,37 +373,104 @@ export interface PooledSubjectOptions {
   canVote?: boolean;
 }
 
-/** All variants that apply, in pool order. */
-export function subjectPool(o: Omit<PooledSubjectOptions, 'senderKey'>): string[] {
+const SPANISH_ONLY = new Set(['el', 'la', 'los', 'las', 'de', 'del', 'que', 'y', 'en', 'un', 'una', 'es', 'por', 'para', 'con', 'mi', 'mis', 'su', 'sus', 'se', 'lo', 'al', 'pero', 'como', 'muy', 'sin', 'hay', 'nos', 'sobre', 'desde', 'hasta', 'donde', 'cada', 'agua', 'familias', 'segura', 'pozo', 'escuelas', 'maestros', 'casa', 'renta']);
+const ENGLISH_ONLY = new Set(['the', 'and', 'of', 'to', 'in', 'is', 'that', 'for', 'with', 'my', 'our', 'are', 'was', 'this', 'have', 'has', 'not', 'but', 'they', 'we', 'you', 'it', 'on', 'be', 'from', 'at', 'as', 'their', 'because', 'when', 'would', 'about', 'should', 'stop', 'keep', 'new', 'more', 'no', 'free', 'fund', 'ban', 'end', 'make']);
+
+/** Which language a short headline is in; null when it cannot tell (one or two neutral words). */
+function headlineLanguage(text: string): SubjectLang | null {
+  const words = text.toLowerCase().normalize('NFC').replace(/[^\p{L}\s']/gu, ' ').split(/\s+/).filter(Boolean);
+  const accents = (text.match(/[\u00e1\u00e9\u00ed\u00f3\u00fa\u00f1\u00bf\u00a1]/gi) ?? []).length;
+  let es = Math.min(accents, 3), en = 0;
+  for (const w of words) { if (SPANISH_ONLY.has(w)) es++; else if (ENGLISH_ONLY.has(w)) en++; }
+  if (es >= 2 && es > en) return 'es';
+  if (en >= 2 && en > es) return 'en';
+  if (en >= 1 && es === 0 && words.length >= 3) return 'en';
+  if (es === 1 && en === 0 && words.length >= 2 && accents > 0) return 'es';
+  return null;
+}
+
+const QUESTION_START = /^(?:why|how|what|when|who|where|which|do|does|did|is|are|was|were|will|would|can|could|should|have|has|shall|may|might|que|qué|como|cómo|cuando|cuándo|donde|dónde|por qué|quien|quién|cual|cuál|debe|deber\u00eda)\b/i;
+
+/**
+ * The campaign headline as a subject can carry it: whole, never clipped, never a question, in the subject's language.
+ * Null when it cannot, and every variant that would use it is skipped for that sender.
+ */
+export function usableHeadline(headline: string, language: SubjectLang | undefined, maxLen: number): string | null {
+  const t = (headline ?? '').replace(/[\u2014\u2013]/g, ',').replace(/\s+/g, ' ').trim().replace(/[.!:;,]+$/, '');
+  if (t.length < 4 || t.length > maxLen) return null;
+  if (/[?:!]/.test(t) || QUESTION_START.test(t)) return null;
+  const lang = headlineLanguage(t);
+  if (lang && lang !== (language === 'es' ? 'es' : 'en')) return null;
+  return t;
+}
+
+interface PoolSlot { text: string | null; usesTopic: boolean }
+const TOPIC_MARK = '\u0001TOPIC\u0001';
+
+function poolSlots(o: Omit<PooledSubjectOptions, 'senderKey'>): { slots: PoolSlot[]; alts: string[] } {
   const es = o.language === 'es';
   const city = clipWords(o.city ?? '', 30);
-  const out: string[] = [];
-  const push = (v: Variant, x: { ref: string; topic: string; city: string }) => {
-    const s = v(x);
-    if (s && s.length <= MAX_LEN && !/[—–!?]/.test(s)) out.push(s);
+  const okText = (s: string | null) => (s && s.length <= MAX_LEN && !/[\u2014\u2013!?]/.test(s) ? s : null);
+  const slots: PoolSlot[] = [];
+  const extra: string[] = [];
+  const add = (v: Variant, ref: string, topic: string | null) => {
+    const probe = v({ ref, topic: TOPIC_MARK, city });
+    if (probe === null && topic === null) return;
+    const usesTopic = !!probe && probe.includes(TOPIC_MARK);
+    if (!usesTopic) { const t = okText(probe); if (t) slots.push({ text: t, usesTopic: false }); return; }
+    if (probe === null) return;
+    slots.push({ text: topic ? okText(v({ ref, topic, city })) : null, usesTopic: true });
   };
   if (o.billRef) {
     const dir = o.verb === 'oppose' ? 'oppose' : o.verb === 'cosponsor' ? 'cosponsor' : 'support';
     const pool = (es ? ES_BILL : EN_BILL)[dir];
-    const topic = clipWords(o.topic, 40);
-    const x = { ref: o.billRef, topic: topic.length >= 4 ? topic : '', city };
-    for (const v of pool.plain) push(v, x);
-    if (o.canVote !== false) for (const v of pool.vote) push(v, x);
+    const topic = usableHeadline(o.topic, o.language, 60);
+    for (const v of pool.plain) add(v, o.billRef, topic);
+    if (o.canVote !== false) for (const v of pool.vote) add(v, o.billRef, topic);
   } else {
     const dir = o.verb === 'oppose' ? 'oppose' : o.verb === 'support' || o.verb === 'cosponsor' ? 'support' : 'open';
-    const room = MAX_LEN - 40;
-    const topic = clipWords(o.topic, Math.max(20, Math.min(60, room + 20)));
-    if (topic.length < 4) return [es ? 'Carta de un constituyente' : 'A letter from a constituent'];
-    for (const v of (es ? ES_TOPIC : EN_TOPIC)[dir]) push(v, { ref: '', topic, city });
+    const topic = usableHeadline(o.topic, o.language, Math.max(20, MAX_LEN - 40));
+    for (const v of (es ? ES_TOPIC : EN_TOPIC)[dir]) add(v, '', topic);
+    // Plain lines that need no headline: what a sender gets when the headline cannot be used whole.
+    const plain = (es ? ES_PLAIN : EN_PLAIN)[dir];
+    for (const v of plain) { const t = okText(v({ ref: '', topic: '', city })); if (t) extra.push(t); }
   }
+  return { slots, alts: [...slots.filter((x) => x.text && !x.usesTopic).map((x) => x.text as string), ...extra] };
+}
+
+const EN_PLAIN: Record<'support' | 'oppose' | 'open', Variant[]> = {
+  support: [() => 'A constituent in support', ({ city }) => (city ? `A ${city} constituent in support` : null), () => 'Constituent letter in support'],
+  oppose: [() => 'A constituent in opposition', ({ city }) => (city ? `A ${city} constituent in opposition` : null), () => 'Constituent letter in opposition'],
+  open: [() => 'A letter from a constituent', ({ city }) => (city ? `A letter from a ${city} constituent` : null), () => 'Constituent letter'],
+};
+const ES_PLAIN: typeof EN_PLAIN = {
+  support: [() => 'Un constituyente a favor', ({ city }) => (city ? `Un constituyente de ${city} a favor` : null), () => 'Carta de un constituyente a favor'],
+  oppose: [() => 'Un constituyente en contra', ({ city }) => (city ? `Un constituyente de ${city} en contra` : null), () => 'Carta de un constituyente en contra'],
+  open: [() => 'Carta de un constituyente', ({ city }) => (city ? `Carta de un constituyente de ${city}` : null), () => 'Un constituyente escribe'],
+};
+
+/** Every variant that can be sent, in pool order. A variant that would use a headline that cannot be used whole is not in the list. */
+export function subjectPool(o: Omit<PooledSubjectOptions, 'senderKey'>): string[] {
+  const es = o.language === 'es';
+  const out = poolSlots(o).slots.filter((x) => x.text).map((x) => x.text as string);
+  if (out.length === 0) return [es ? 'Carta de un constituyente' : 'A letter from a constituent'];
   return out;
 }
 
-/** The pool variant for this sender: the same person always gets the same one. */
+/**
+ * The pool variant for this sender: the same person always gets the same one. The pick is made over the whole pool, headline
+ * variants included, so the spread across senders does not change; a sender whose pick would use a headline that cannot be used
+ * whole is moved, by a second hash of the same key, to one of the variants that do not use it.
+ */
 export function pooledSubject(o: PooledSubjectOptions): string {
-  const pool = subjectPool(o);
-  if (pool.length === 0) return o.language === 'es' ? 'Carta de un constituyente' : 'A letter from a constituent';
-  return pool[subjectHash(`${o.senderKey.trim().toLowerCase()}|${o.billRef ?? ''}`) % pool.length];
+  const fallback = o.language === 'es' ? 'Carta de un constituyente' : 'A letter from a constituent';
+  const { slots, alts } = poolSlots(o);
+  if (slots.length === 0) return fallback;
+  const key = `${o.senderKey.trim().toLowerCase()}|${o.billRef ?? ''}`;
+  const pick = slots[subjectHash(key) % slots.length];
+  if (pick.text) return pick.text;
+  if (alts.length === 0) return fallback;
+  return alts[subjectHash(`${key}|alt`) % alts.length];
 }
 
 // ---- Subjects that go to Congress -------------------------------------------------------------------------------------------------

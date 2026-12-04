@@ -915,3 +915,22 @@ export function addedHedge(draft: string, own: string): string[] {
   }
   return out;
 }
+
+/**
+ * L14: two full statements joined by a comma ("...trash pickup, S. 1904 would remove that protection", "...found him, it was
+ * February"). The pattern a dash turned into a comma leaves behind. Lexical: a comma, then a pronoun or a bill reference, then a
+ * finite verb, with no conjunction in the way.
+ */
+export function commaSplices(text: string): string[] {
+  const out: string[] = [];
+  for (const s of text.split(/\n+/)) {
+    const m = s.match(/[a-z)\d]{2,}, ((?:it|he|she|they|there|that|this) (?:was|is|were|are|would|will|has|had|did)|[A-Z][A-Za-z.]{0,5} ?\d[\w-]* (?:would|will|is|was|does|requires?|removes?|allows?))\b/);
+    if (m) out.push(m[0]);
+  }
+  return out;
+}
+
+/** L15: how many lines of the letter say the writer is a constituent as a statement on its own ("I am a constituent in ..."). */
+export function constituentLines(text: string): string[] {
+  return sentences(text).filter((s) => /^I (?:am|'m) (?:a|your|one of your) constituent\b/i.test(s) || /^I am writing as your constituent\b/i.test(s));
+}

@@ -35,6 +35,12 @@ export function stripDashes(text: string): string {
   return text.replace(/\s*[—–]\s*/g, ', ').replace(/\s+-\s+/g, ', ');
 }
 
+/** The simpler third call for a question still answerable with yes or no (or a choice) after the retry. */
+export const SIMPLE_QUESTION_INSTRUCTION =
+  'Two earlier replies were rejected because they could be answered with yes or no, or offered a choice. Write one easy, open question that begins with "how" or "what", built on the situation they described. One short sentence. The only "or" allowed is in "you or people you know". Nothing that can be answered yes or no, nothing that takes for granted something they did not say. Keep the same output format as before.';
+
+const SHAPE_CODES = new Set(['yes_no', 'either_or']);
+
 export interface GuardTrace {
   stage: 'first' | 'retry';
   text: string;
@@ -92,7 +98,10 @@ export async function guardedContactQuestion(opts: {
   const first = check(await call(), 'first');
   if (!first.fault) return settle(first);
   // A style retry asks for the same question reworded; a hard fault asks for a different question.
-  const retryNote = first.fault.severity === 'style' && first.text.includes('?') && !NOT_A_REWORD.has(first.fault.code)
+  const shape = SHAPE_CODES.has(first.fault.code);
+  const retryNote = shape && first.text.includes('?')
+    ? `Your last reply was: "${first.text}". It can be answered with yes or no, or it offers a choice. Write the same question again in open form: begin with "how" or "what", keep the same subject, keep "you or people you know" if it was there, and make it no longer than before.`
+    : first.fault.severity === 'style' && first.text.includes('?') && !NOT_A_REWORD.has(first.fault.code)
     ? `Your last reply was: "${first.text}". It had this fault: ${first.fix} Write the same question again, reworded to fix that: same subject, no longer than before.`
     : first.fix ?? undefined;
   const second = check(await call(retryNote), 'retry');
@@ -101,8 +110,17 @@ export async function guardedContactQuestion(opts: {
     const worse = !second.fault || second.fault.severity === 'style' ? rewordWorse(first.text, second.text) : 'hard fault';
     if (worse) {
       trace?.push({ stage: 'retry', text: `retry not used (${worse}): "${second.text}"`, fault: null });
+      if (shape) {
+        const third = check(await call(SIMPLE_QUESTION_INSTRUCTION), 'retry');
+        if (!third.fault) return settle(third);
+      }
       return styleFallsBack ? null : settle(first);
     }
+  }
+  // Still a yes/no or a choice after the retry: the simpler third call, sent if it is clean.
+  if (shape && second.fault && SHAPE_CODES.has(second.fault.code)) {
+    const third = check(await call(SIMPLE_QUESTION_INSTRUCTION), 'retry');
+    if (!third.fault) return settle(third);
   }
   if (!second.fault) return settle(second);
   // A style fault never causes a hand-off: send the better wording. Only two hard faults give up.

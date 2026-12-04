@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { stripTags, extractJSON, cleanText } from '../claude';
+import { stripTags, extractJSON, cleanText, deDash, deDashBody, hasDash } from '../claude';
 
 describe('stripTags', () => {
   it('removes self-closing tags', () => {
@@ -106,5 +106,32 @@ describe('cleanText', () => {
 
   it('handles combined issues', () => {
     expect(cleanText('  a\\n\\n\\n\\nb  ')).toBe('a\n\nb');
+  });
+});
+
+describe('deDashBody (a dash that survived the retry)', () => {
+  const trail = 'Under current law, the Forest Service can only charge fees at sites that provide services like restrooms and trash pickup — S. 1904 would remove that protection and allow fees at trailheads with nothing at all.';
+  it('two full statements become two sentences, not a comma splice', () => {
+    const out = deDashBody(trail);
+    expect(out).toContain('trash pickup. S. 1904 would remove that protection');
+    expect(out).not.toContain('pickup, S. 1904');
+  });
+  it('found him — it was February or March', () => {
+    const out = deDashBody('Last winter he fell, and the meal driver was the one who found him — it was February or March. That driver showed up.');
+    expect(out).toContain('found him. It was February or March.');
+  });
+  it('an aside or a fragment still gets a comma', () => {
+    expect(deDashBody('My dad — a retired welder — fell last winter and the driver came by.')).toBe('My dad, a retired welder, fell last winter and the driver came by.');
+    expect(deDashBody('I support AB 402, which pays relatives — the same rate as foster parents.')).toBe('I support AB 402, which pays relatives, the same rate as foster parents.');
+    expect(deDashBody('We carpool in about eight cars — three mornings a week.')).toBe('We carpool in about eight cars, three mornings a week.');
+  });
+  it('a clause that cannot stand alone before the dash keeps the comma', () => {
+    expect(deDashBody('When the driver found him — he was on the floor.')).toBe('When the driver found him, he was on the floor.');
+  });
+  it('leaves text with no dash alone and the short-string helper unchanged', () => {
+    expect(deDashBody('Nothing to change here.')).toBe('Nothing to change here.');
+    expect(deDash('Rent — up again')).toBe('Rent, up again');
+    expect(hasDash('a – b')).toBe(true);
+    expect(hasDash('a-b')).toBe(false);
   });
 });

@@ -1,6 +1,6 @@
 import { logUsage, mergeStreamUsage, type RawUsage } from '@/lib/usage-log';
 import { NextRequest, NextResponse } from 'next/server';
-import { stripTags, extractJSON, cleanText, deDash } from '@/lib/claude';
+import { stripTags, extractJSON, cleanText, deDash, deDashBody } from '@/lib/claude';
 import { getCommitteesForMember, getFederalLegislatorBio } from '@/lib/legislators';
 import { getTopicContext, type TopicInfo } from '@/data/topic-content';
 import { fetchHouseVotes, fetchSenateVotes } from '@/lib/votes';
@@ -696,7 +696,7 @@ Respond with ONLY this JSON:
     }
 
     const cleanedScript = stripUnsourcedStats(
-      scrubUnsupportedIdentityClaims(deDash(cleanText(script)), userOwnWords),
+      scrubUnsupportedIdentityClaims(deDashBody(cleanText(script)), userOwnWords),
       allowedStatSource,
     );
 
@@ -728,7 +728,7 @@ Respond with ONLY this JSON:
   // drop any statistic whose number isn't in the data we supplied.
   body = stripUnsourcedStats(scrubUnsupportedIdentityClaims(body, userOwnWords), allowedStatSource);
 
-  const cleanedBody = deDash(cleanText(body));
+  const cleanedBody = deDashBody(cleanText(body));
   const cleanedSubject = deDash(cleanText(subj).replace(/\n/g, ' '));
 
   // Build proper salutation
@@ -896,7 +896,7 @@ ${contactMethod === 'phone' ? '{"script": "the revised phone script"}' : '{"subj
       const encoder = new TextEncoder();
       const revStream = new ReadableStream({
         start(controller) {
-          const msg = { officialName: official.name, subject: deDash(cleanText(resultSubject)), body: deDash(cleanText(resultBody)) };
+          const msg = { officialName: official.name, subject: deDash(cleanText(resultSubject)), body: deDashBody(cleanText(resultBody)) };
           controller.enqueue(encoder.encode(`data: ${JSON.stringify(msg)}\n\n`));
           controller.enqueue(encoder.encode(`data: [DONE]\n\n`));
           controller.close();

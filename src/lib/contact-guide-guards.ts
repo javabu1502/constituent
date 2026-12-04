@@ -138,6 +138,9 @@ const EXTRA_BANNED: { name: string; re: RegExp }[] = [
   { name: 'how_did_that_feel', re: /\bhow (did|does|has|have) (that|it|this|all of this|that situation) (felt|feel|made you feel|been for you)\b|\bhow (has|have) (that|it|this) (felt|been)\b|\bc[oó]mo se (siente|sinti[oó]|ha sentido)\b/i },
   { name: 'mean_to_you', re: /\b(meant|mean|means)\s+(for|to)\s+(you|your|usted)\b|\bsignificado para usted\b|\bsignifica para usted\b/i },
 ];
+/** "you or people you know", "you or your family", "usted o su familia": a pair that names one group. Replaced by its first word to test for a real choice. */
+export const INCLUSIVE_PAIR = /\b(you|he|she|they|we|i|usted|ustedes)\s+(?:or|o)\s+(?:a\s+)?(?:(?:your|my|our|their|his|her|su|sus|mi|mis|nuestr[oa]s?)\s+\w+(?:\s+(?:and|y)\s+\w+)?|(?:someone|anyone|somebody|others|other people|people|alguien|personas|otras personas|otros)(?:\s+(?:you|they|he|she|we|i|who|that|que|a quien)\s+\w+(?:\s+\w+)?)?)(?=[\s,.?!]|$)/gi;
+
 const YES_NO_OPENER = /^[¿\s]*(is|are|was|were|do|does|did|would|should|could|can|will|have|has|had|am|es|son|fue|ha|han|le|les|puede|prefiere|desea|quiere|ser[ií]a)\b/i;
 
 /** The words around the first match, for the retry correction. */
@@ -236,11 +239,13 @@ export function questionFault(text: string, ctx: QuestionCtx): QuestionFault | n
   if (/\bwhich (one|issue|topic|of (these|them))\b[^?]*\b(first|start|begin|focus|prefer)\b|\bcu[aá]l\b[^?]*\b(primero|empezar)\b/i.test(t)) return fault('which_first', around(t, /\bwhich (one|issue|topic|of (these|them))\b/i), 'Your last reply asked which issue to start with. Take the first one yourself and ask about it.');
 
   // Either-or.
-  const q = parts[parts.length - 1] ?? t;
+  const qFull = parts[parts.length - 1] ?? t;
+  // "you or people you know", "you or your family": one inclusive group, not a choice.
+  const q = qFull.replace(INCLUSIVE_PAIR, '$1');
   const orHit = /\b(either|or both|or not|or something|or just)\b/i.test(q) || /\b(cost|save|help|hurt|take|give|bring|earn|lose|spend)\w*\s+you\s+or\s+(cost|save|help|hurt|take|give|bring|earn|lose|spend)\w*\s+you\b|\bor (anything|something|any other)\b|\bin [a-z]+ or [a-z]+\b/i.test(q) || (YES_NO_OPENER.test(q) && /\s(or|o)\s/i.test(q));
   if (orHit) return fault('either_or', around(q, /\b(either|or both|or not|or something|or just)\b|\s(or|o)\s/i), 'Your last reply offered a choice. Ask one plain question with no "or".');
 
-  if (YES_NO_OPENER.test(q) && ctx.lang === 'en' && !/^(what|how|who|when|where|which|why)\b/i.test(q)) return fault('yes_no', q.slice(0, 50), 'Your last reply can be answered with yes or no. Ask a what or how question that needs a few words.');
+  if (YES_NO_OPENER.test(qFull) && ctx.lang === 'en' && !/^(what|how|who|when|where|which|why)\b/i.test(qFull)) return fault('yes_no', qFull.slice(0, 50), 'Your last reply can be answered with yes or no. Ask a what or how question that needs a few words.');
 
   // Not a repeat (a different but reasonable question about their situation is allowed).
   const kind = questionIntent(t);
@@ -319,7 +324,7 @@ export function repairQuestion(text: string, ctx: QuestionCtx): string {
   }
   t = parts.join(' ');
   // An either-or: keep the first half when it stands alone as a question.
-  const q = parts[parts.length - 1] ?? '';
+  const q = (parts[parts.length - 1] ?? '').replace(INCLUSIVE_PAIR, '$1');
   if (/\s(or|o)\s/i.test(q) && (YES_NO_OPENER.test(q) || /\beither\b/i.test(q))) {
     const first = q.split(/,?\s+(?:or|o)\s+/i)[0].replace(/[?\s]+$/, '');
     if (WORDS(first).length >= 3) t = [...parts.slice(0, -1), first + '?'].join(' ');
@@ -390,6 +395,7 @@ export function askFromTheirWords(messages: ReadonlyArray<{ role: string; conten
 // ------------------------------------------------------------------ the issue label
 
 const FINITE_EN = /\b(is|are|was|were|am|been|has|have|had|does|did|can't|cannot|won't|don't|doesn't|isn't|aren't|wasn't|couldn't|wouldn't|shouldn't|should|must|would|will|could|might|keeps|kept|needs?|wants?|got|gets|took|takes)\b|\btoo (much|high|expensive|low|many|few|long|little)\b|\b(which|that|who|whom|because|when|while|although)\b|^(i|we|they|he|she|it|you)\s/i;
+const PAST_CLAUSE_END = /(\w+)\s+(?:closed|cancel+ed|removed|delayed|stopped|ended|eliminated|denied|banned|approved|rejected|suspended|reduced|discontinued|changed|moved)$/i;
 const FINITE_ES = /^(nos|me|se|les|le|no)\s|\b(est[aá]n?|es|son|fue|fueron|hay|tiene[n]?|tengo|tenemos|quiero|queremos|puede[n]?|deber[ií]a[n]?|necesito|necesitan|dando|que|porque|cuando)\b/i;
 
 export interface IssueCtx {
@@ -427,6 +433,8 @@ export function issueFault(issue: string, ctx: IssueCtx): string | null {
   const hit = people.find((p) => new RegExp(`\\b${p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(t)) ?? t.match(new RegExp(`^(?:${TITLE})\\b`, 'u'))?.[0];
   if (hit) return `it names a person ("${hit}"); the issue is the topic, never a person`;
   if ((ctx.lang === 'es' ? FINITE_ES : FINITE_EN).test(t)) return 'it is a clause with a verb; it must be a noun phrase ("the high rents", "insulin prices")';
+  // A noun then a past-tense verb ("SSA office in Elko closed", "VA shuttle cancelled") is a clause; "the unemployed" and "the injured" are not.
+  { const m = ctx.lang === 'en' ? t.match(PAST_CLAUSE_END) : null; if (m && WORDS(t).length >= 3 && !/^(?:the|a|an|of|by|and|or|being|been)$/i.test(m[1])) return 'it is a clause with a verb; it must be a noun phrase ("the office closing", "the shuttle cancellation")'; }
   const stems = contentStems(t);
   if (!stems.length) return 'it has no content word';
   if (WORDS(t).every((w) => STRAY.has(w.toLowerCase().replace(/[^\p{L}']/gu, '')))) return 'it is a stray word, not a topic';
@@ -559,6 +567,8 @@ export function repairAsk(model: string, ctx: HandoffCtx): { text: string; chang
     }
   }
   const filled = askFromTheirWords(ctx.messages);
+  // Their words are a bare pronoun ("reopen it"): the model's ask names the thing, so it stays unless it is an accusation or says "you" they never did.
+  if (m && !drift && filled && WORDS(filled).length <= 4 && /\b(it|them|that|this|those|these|lo|la|los|las|eso|esto)\W*$/i.test(filled) && !isAccusation(m)) return { text: m, changed: null };
   return { text: drift && !filled ? m : filled, changed: filled ? (m ? 'ask replaced from their words' : 'ask filled from their words') : null };
 }
 

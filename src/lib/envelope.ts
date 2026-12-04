@@ -399,7 +399,9 @@ export function buildEnvelope(
   // the address in their own fields, ask that it not appear in the text, and
   // verify constituency against the seat before delivering, so the claim is
   // both redundant and against the rules there.
-  const claim = opts.signature === false ? null : constituentLine(official, opts.city, opts.stateCode);
+  // One constituent line only: when the opening already says the writer is a constituent, this line would say it a second time.
+  const openerSaysConstituent = opts.intent !== 'thank' && /\b(?:I am|I'm)\s+(?:a|your|one of your)\s+constituent|\bas\s+(?:a|your|one of your)\s+constituents?\b|\bfrom a constituent\b/i.test(opener);
+  const claim = opts.signature === false || openerSaysConstituent ? null : constituentLine(official, opts.city, opts.stateCode);
   const intro = claim ? `${claim}\n\n` : '';
   return {
     subject: stripDashes(subject),

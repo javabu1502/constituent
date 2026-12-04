@@ -302,7 +302,18 @@ export function letterSentenceProblem(sentence: string, ctx: LetterContext): str
   // First-person facts: a relative, a job or an event the supporter never named.
   if (/\b(my|I|we|our)\b/i.test(s)) {
     const sup = ctx.supporter.toLowerCase();
-    const anchors = [...(s.match(RELATIVES) ?? []), ...(s.match(LIFE_VERBS) ?? [])];
+    // A relative word names someone in the writer's life only when it is theirs ("my son", "our kids"). The word as the campaign's own
+    // subject ("the sales tax on children's diapers", "children raised by relatives") says nothing about the writer.
+    const material = ctx.material.toLowerCase();
+    const relatives = [...s.matchAll(RELATIVES)]
+      .filter((m) => {
+        const before = s.slice(Math.max(0, m.index! - 14), m.index!).toLowerCase();
+        const mine = /\b(?:my|our|his|her)\s+(?:\w+\s+)?$/.test(before) || /\bi\s+(?:have|had|raised|lost)\s+(?:\w+\s+)?$/.test(before);
+        const genitive = /^['\u2019]s?\b/.test(s.slice(m.index! + m[0].length, m.index! + m[0].length + 2));
+        return mine || !(genitive || material.includes(m[0].toLowerCase()));
+      })
+      .map((m) => m[0]);
+    const anchors = [...relatives, ...(s.match(LIFE_VERBS) ?? [])];
     if (anchors.some((a) => !sup.includes(stemOf(a)))) return 'personal detail the supporter did not give';
   }
   // What the bill does: the sentence's own words must come from the material.
