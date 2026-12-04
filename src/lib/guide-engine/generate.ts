@@ -103,7 +103,7 @@ function fill(t: Template, ctx: GuideCtx, state: State, plan: QuestionPlan, noun
 /** The first template for the plan that passes every validator, or null. */
 export function generateQuestion(def: GuideDef, ctx: GuideCtx, plan: QuestionPlan, state: State, echoOk = false): string | null {
   const piece = def.pieces.find((p) => p.id === plan.piece);
-  if (!piece) return null;
+  if (!piece || piece.noGenerator) return null;
   let noun: string | null = cleanPhrase(plan.about);
   for (let i = state.answers.length - 1; i >= 0 && !noun; i--) noun = nounIn(state.answers[i], ctx.lang);
   // Templates built on the judge's phrase come first (they name something of THEIRS); the plain forms follow. Which phrase form is used rotates with the number of questions asked, so two questions in a row do not read alike.

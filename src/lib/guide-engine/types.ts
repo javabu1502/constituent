@@ -61,6 +61,10 @@ export interface PieceDef {
   needsAnchor?: boolean;
   /** A worded question may not insert a clause of theirs as its subject (their whole message, or a run of their words with a verb in it: "What has everything costs more cost you"). */
   slotSubject?: boolean;
+  /** The question is code's fixed line, never the model's, whenever this is true (the contact guide's topic question when no issue phrase of theirs can be named). */
+  fixedWhen?: (ctx: GuideCtx, state: State) => boolean;
+  /** No template or slot generator may word this piece: when the model's wording fails a hard rule the piece is skipped. */
+  noGenerator?: boolean;
   /** Recognises a question for this piece (English and Spanish). */
   match: RegExp[];
   /** The target of a recognised question (default: ''). */
@@ -110,6 +114,11 @@ export interface GuideDef {
   ack?: boolean;
   /** Content words a question may use without the person having said them (stems are applied). */
   lexicon: string;
+  /**
+   * Hard and soft validation. When set, only these failure codes reject a wording (retry once, then the generator or the next piece);
+   * every other failure is soft: it is logged on the turn (`soft: true`) and the model's wording is sent. When omitted every failure is hard.
+   */
+  hardCodes?: string[];
 }
 
 export interface GuideCtx {
@@ -237,6 +246,8 @@ export interface Failure {
   wording?: string;
   /** The exact words or phrases that broke the rule, as they appear in the wording. */
   quoted?: string[];
+  /** A soft failure: logged, and the wording was sent anyway. */
+  soft?: boolean;
 }
 
 export type Source = 'code' | 'model' | 'retry' | 'generator';

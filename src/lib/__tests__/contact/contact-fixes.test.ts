@@ -9,7 +9,7 @@ import { classifyQuestion, clauseSubject, deriveState, generateQuestion, validat
 import { contactCaseworkDef, contactGuideCtx, contactGuideDef, contactMode, issuePhrase } from '@/lib/contact-guide-state';
 import { contactGuideTurn, type ContactComplete } from '@/lib/contact-guide-turn';
 import { buildContactHandoff } from '@/lib/contact-handoff-block';
-import { INTERVIEW_GREETING } from '@/lib/interview-system-prompt';
+import { INTERVIEW_GREETING, buildContactPrompt } from '@/lib/interview-system-prompt';
 
 type T = { role: 'user' | 'assistant'; content: string };
 const G: T = { role: 'assistant', content: INTERVIEW_GREETING };
@@ -24,7 +24,7 @@ const stateFor = (users: string[]) => {
   const mode = contactMode(users, () => 'x');
   const ctx = contactGuideCtx({ lang: 'en', mode });
   const messages: T[] = [G];
-  users.forEach((u, i) => { if (i > 0) messages.push({ role: 'assistant', content: 'What else?' }); messages.push({ role: 'user', content: u }); });
+  users.forEach((u, i) => { if (i > 0) messages.push({ role: 'assistant', content: 'Noted.' }); messages.push({ role: 'user', content: u }); });
   return { mode, ctx, state: deriveState(mode.def, ctx, messages) };
 };
 
@@ -55,9 +55,10 @@ describe('C1: a clause is never the subject of a question', () => {
     const t = await contactGuideTurn({ messages: convo('the economy is bad', 'What about the economy concerns you most?', 'everything costs more'), complete: async () => 'What do you want your officials to do about everything costs more?' });
     expect(t.reply).toBe('What do you want your officials to do about costs?');
   });
-  it('a noun they gave anchors the personal question as before', () => {
+  it('a noun they gave anchors the personal question: the model words it, no template does', () => {
     const { mode, ctx, state } = stateFor(['rent is too high', 'cap how much it can go up each year']);
-    expect(generateQuestion(mode.def, ctx, planOf('personal'), state)).toBe('What has rent cost you each month?');
+    expect(generateQuestion(mode.def, ctx, planOf('personal'), state)).toBeNull();
+    expect(validateQuestion('How much do you spend on rent each month?', { def: mode.def, ctx, plan: planOf('personal'), state })).toBeNull();
   });
 });
 
@@ -87,15 +88,20 @@ describe('C3: no "How long have you been dealing with X?"', () => {
     const { mode, ctx, state } = stateFor(['rent is too high', 'cap how much it can go up each year']);
     expect(validateQuestion('How long have you been dealing with rent?', { def: mode.def, ctx, plan: planOf('personal'), state })?.code).toBe('banned_shape');
   });
-  it('the personal question asks what it cost or changed, on their noun', () => {
+  it('the personal question is the model\'s own wording on their noun, in a shape that needs no agreement, and it reads back as the personal piece', () => {
     const rent = stateFor(['rent is too high', 'cap how much it can go up each year']);
-    expect(generateQuestion(rent.mode.def, rent.ctx, planOf('personal'), rent.state)).toBe('What has rent cost you each month?');
-    const school = stateFor(['school funding', 'I want them to fund schools']);
-    const q = generateQuestion(school.mode.def, school.ctx, planOf('personal'), school.state);
-    expect(q).toBe('What has school funding changed for you?');
-    expect(classifyQuestion(school.mode.def, q!)).toEqual({ piece: 'personal', target: '' });
-    const es = contactGuideCtx({ lang: 'es', mode: contactMode(['Las escuelas necesitan fondos'], () => 'x') });
-    expect(generateQuestion(contactGuideDef, es, planOf('personal'), deriveState(contactGuideDef, es, [G, { role: 'user', content: 'Las escuelas necesitan fondos' }]))).toMatch(/^¿Qué le han? cambiado /);
+    for (const q of ['How much do you spend on rent each month?', 'What has changed about your rent?', 'How has your rent changed?']) {
+      expect(validateQuestion(q, { def: rent.mode.def, ctx: rent.ctx, plan: planOf('personal'), state: rent.state }), q).toBeNull();
+      expect(classifyQuestion(rent.mode.def, q)).toEqual({ piece: 'personal', target: '' });
+    }
+    const groceries = stateFor(['the economy is bad', 'everything costs more', 'groceries mostly. and gas']);
+    expect(validateQuestion('How much do you spend on groceries each month?', { def: groceries.mode.def, ctx: groceries.ctx, plan: planOf('personal'), state: groceries.state })).toBeNull();
+  });
+  it('CB2: no template or prompt dictates a shape that needs subject-verb agreement ("What has groceries cost you each month?")', () => {
+    for (const d of [contactGuideDef, contactCaseworkDef]) for (const p of d.pieces) for (const t of p.templates) expect(t.text.en, p.id).not.toMatch(/\{has\}|What (has|have) |changed for you/);
+    const prompt = buildContactPrompt({ plan: planOf('personal'), state: stateFor(['rent is too high']).state, subject: 'rent' });
+    expect(prompt).not.toMatch(/What has <their noun>|has <their noun> changed|cost you each month\?"/);
+    expect(prompt).toMatch(/How much do you spend on groceries each month\?/);
   });
   it('the casework definition has no template of that shape either', () => {
     for (const def of [contactGuideDef, contactCaseworkDef]) for (const p of def.pieces) for (const t of p.templates) expect(t.text.en).not.toMatch(/dealing with|dealt with/);

@@ -108,6 +108,9 @@ export async function runTurn(opts: { def: GuideDef; ctx: GuideCtx; messages: Re
       skip.push(plan.piece);
       continue;
     }
+    // The piece's question is code's whenever the guide says so (the contact guide's topic question when no issue phrase of theirs can be named): no model call.
+    const pieceDef = def.pieces.find((p) => p.id === plan.piece);
+    if (!plan.fixed && pieceDef?.fixedWhen?.(ctx, state)) plan.fixed = true;
     // "One more question." is added by code in front of the one question, only when the plan says no question can follow.
     const lastLine = plan.last ? def.lines.lastQuestion?.[ctx.lang] : undefined;
     // A definition's fixed first-question sentence (two issues: the other can be its own letter): one sentence, then the one question, only before the first question and never beside "One more question.".
@@ -133,8 +136,11 @@ export async function runTurn(opts: { def: GuideDef; ctx: GuideCtx; messages: Re
         const cleaned = cleanQuestion(raw);
         // The optional acknowledgement: kept only when allowed and valid; otherwise the reply is just the question (cleanQuestion cuts to it).
         const split = ackAllowed(def, state, messages) ? splitClause(cleanQuestion(raw, true) ?? '') : null;
-        const fail = cleaned === null ? ({ code: 'filler', detail: 'opens with filler' } as Failure) : validateQuestion(cleaned, { def, ctx, plan, state });
+        const softLog: Failure[] = [];
+        const fail = cleaned === null ? ({ code: 'filler', detail: 'opens with filler' } as Failure) : validateQuestion(cleaned, { def, ctx, plan, state, softLog });
         if (cleaned !== null && !fail) {
+          // Soft failures are logged and the model's wording is sent.
+          failures.push(...softLog);
           const ack = split && split.question === cleaned && validAck(split.clause, state.lastAnswer ?? '') ? `${split.clause.replace(/[.,]+$/, '')}. ` : '';
           return done(`${ack}${cleaned}`, attempt === 0 ? 'model' : 'retry');
         }

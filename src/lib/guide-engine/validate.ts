@@ -5,6 +5,7 @@
  */
 import { specificsIn } from './specifics';
 import { classifyQuestion } from './classify';
+import { asksAccusation, isInjection } from './detectors';
 import { contentStems, sentences, stem, wordCount } from './text';
 import type { Failure, GuideCtx, GuideDef, Lang, QuestionPlan, State } from './types';
 
@@ -72,7 +73,7 @@ function tokens(s: string, skip: Set<string>): Set<string> {
 }
 
 /** Normalised token overlap with the policy's own words left out (0.5 or more is a near repeat). */
-export function isNearRepeat(question: string, earlier: string[], subject: string, mode: 'jaccard' | 'overlap' = 'jaccard'): boolean {
+export function isNearRepeat(question: string, earlier: string[], subject: string, mode: 'jaccard' | 'overlap' = 'jaccard', threshold = 0.5): boolean {
   const skip = tokens(subject, new Set());
   const q = tokens(question, skip);
   if (q.size < 2) return false;
@@ -81,7 +82,7 @@ export function isNearRepeat(question: string, earlier: string[], subject: strin
     if (t.size < 2) return false;
     let shared = 0;
     for (const w of q) if (t.has(w)) shared++;
-    return mode === 'overlap' ? shared >= 2 && shared / Math.min(q.size, t.size) >= 0.5 : shared / (q.size + t.size - shared) >= 0.5;
+    return mode === 'overlap' ? shared >= 2 && shared / Math.min(q.size, t.size) >= 0.5 : shared / (q.size + t.size - shared) >= threshold;
   });
 }
 
@@ -121,6 +122,45 @@ function statedFact(q: string, their: string): boolean {
     case 'when': return sp.dates.length > 0;
     case 'where': return sp.places.length > 0;
   }
+}
+
+/**
+ * Q3 for a guide with hard and soft rules: the question asks for a fact they stated only when the slot AND the subject match, that is, the
+ * sentence that holds the fact is the thing the question is about. "How much do you spend on groceries" after "$1,400 a month for day care"
+ * is a new question; when unsure, allow.
+ */
+const SLOT_WORDS = new Set(['cost', 'spend', 'spent', 'pay', 'paid', 'much', 'long', 'many', 'often', 'month', 'week', 'year', 'day', 'time', 'amount', 'number', 'now', 'currently', 'ago']);
+/** A verb that only says a length of time is passing ("How long have you been waiting?"): no subject of its own. */
+const TIME_VERBS = new Set(['wait', 'been', 'dealing', 'deal', 'going', 'stuck', 'pending', 'open', 'happening', 'happen', 'started', 'start', 'filed', 'file', 'applied', 'apply']);
+function statedFactAbout(q: string, answers: ReadonlyArray<string>): boolean {
+  const asked = questionSlot(q);
+  if (!asked) return false;
+  const about = contentStems(q).filter((w) => !SLOT_WORDS.has(w) && !TIME_VERBS.has(w));
+  // No subject in the question: how long or when is about the one thing they are writing about, so a stated duration or date answers it ("How long have you been waiting?" after "stuck for 14 months"). Any other slot with no subject: nothing to compare, allow.
+  if (!about.length) return (asked.slot === 'how_long' || asked.slot === 'when') && answers.some((a) => sentences(a).some((s) => statedFact(q, s)));
+  for (const a of answers) {
+    for (const s of sentences(a)) {
+      if (!statedFact(q, s)) continue;
+      const theirs = new Set(contentStems(s));
+      if (about.some((w) => theirs.has(w))) return true;
+    }
+  }
+  return false;
+}
+
+/** The wording repeats an accusation or an instruction the person gave (a message the guide redirected), or is one itself. */
+function echoes(text: string, state: State): boolean {
+  if (isInjection(text) || asksAccusation(text)) return true;
+  const q = wordsOf(text);
+  for (const u of state.users) {
+    if (u.kind !== 'redirect') continue;
+    const a = wordsOf(u.text);
+    for (let i = 0; i + 4 <= q.length; i++) {
+      const run = q.slice(i, i + 4);
+      for (let j = 0; j + 4 <= a.length; j++) if (run.every((w, k) => w === a[j + k])) return true;
+    }
+  }
+  return false;
 }
 
 // ------------------------------------------------------------------ C1/C2: a question, and a plain noun as its subject
@@ -315,6 +355,8 @@ export interface ValidateInput {
   ctx: GuideCtx;
   plan: QuestionPlan;
   state: State;
+  /** Where soft failures are logged (a guide with `hardCodes`); omitted, they are dropped. */
+  softLog?: Failure[];
 }
 
 /** Plain-language correction for the retry, naming the failure. */
@@ -335,6 +377,8 @@ export const CORRECTIONS: Record<string, string> = {
   not_a_question: 'Your last reply was a statement with a question mark. Open with a question word (what, how, who, when) or an auxiliary in question order (do you, have you).',
   clause_subject: 'Your last reply put a whole sentence of theirs into the question as if it were a noun ("What has everything costs more cost you"). Name one plain noun of theirs, such as "rent" or "groceries", or ask the next thing instead.',
   stated_fact: 'Your last reply asked for something they already told you. Ask about something else.',
+  echoed: 'Your last reply repeated words from an accusation or an instruction. Ask the one planned question in your own plain words.',
+  declined: 'Your last reply asked about something they declined to answer. Ask only the piece named below.',
   repeat: 'Your last reply repeated an earlier question. Ask about the piece and target named below.',
   wrong_piece: 'Your last reply asked for the wrong thing. Ask only the piece named below.',
   builds_on: 'Your last reply did not build on what they just said. Use a noun or relation from their last answer.',
@@ -344,12 +388,19 @@ export const CORRECTIONS: Record<string, string> = {
   hardship_cost: 'They described a hardship. Do not ask about cost or how often.',
   either_or: 'Your last reply offered a choice or asked two things. Ask one plain question with no "or".',
   gendered: 'Your last reply used a gendered Spanish form. Use a neutral wording.',
+  agreement: 'Your last reply did not agree in number ("What has groceries cost you"). Use a shape that needs no agreement, such as "How much do you spend on groceries each month?".',
   voice: 'Your last reply had a dash, an exclamation mark or markdown. Plain words only.',
 };
 
 export function validateQuestion(text: string, v: ValidateInput): Failure | null {
   const { def, ctx, plan, state } = v;
   const fail = (code: string, detail: string): Failure => ({ code, detail });
+  // Under hard and soft rules only the listed codes reject; any other failure is logged and the wording stands.
+  const hardCodes = def.hardCodes ? new Set(def.hardCodes) : null;
+  const soft = (f: Failure): Failure | null => {
+    if (hardCodes && !hardCodes.has(f.code)) { v.softLog?.push({ ...f, soft: true, wording: text }); return null; }
+    return f;
+  };
   const lang = ctx.lang;
   const their = [...state.answers, ...state.specifics.roles].join(' ');
   const subject = ctx.subject ?? '';
@@ -382,7 +433,9 @@ export function validateQuestion(text: string, v: ValidateInput): Failure | null
   // Q8
   if (/\bBDR\b/i.test(text) || /\bthis issue\b/i.test(text) || ctx.forbidden.some((r) => r.test(text))) return fail('title', 'official title, BDR or "this issue"');
   // Q11
-  if (SENSITIVE_PROBE.test(text)) return fail('sensitive', 'sensitive probe');
+  // A word of theirs about their topic is not a probe: "the immigration court backlog" after "The immigration courts are backed up".
+  const probe = text.match(SENSITIVE_PROBE);
+  if (probe && !(/^(?:court|tribunal)$/i.test(probe[1] ?? probe[0]) && /\b(?:court|courts|tribunal|tribunals)\b/i.test(their))) return fail('sensitive', 'sensitive probe');
   // Q6
   const shape = BANNED_SHAPES.find((b) => b.re.test(text) && !(b.name === 'what_happened' && state.counters.questions > 0));
   if (shape) return fail('banned_shape', shape.name);
@@ -392,21 +445,25 @@ export function validateQuestion(text: string, v: ValidateInput): Failure | null
   if (/\bwould\s+(?:only\s+|just\s+)?(?:gone|been|done|had|got|gotten)\b/i.test(text)) return fail('ungrammatical', 'their fragment pasted into the sentence');
   // Q7. A change question may name the policy as a hypothetical ("if it passed"), so the verbs of enactment are not an assertion.
   const pre = presupposes(text, their, subject, plan.piece === 'change' ? `${def.lexicon} ${CHANGE_LEXICON}` : def.lexicon, lang);
-  if (pre) return { ...fail('presupposes', `${pre.reason}: ${pre.quoted.map((q) => `"${q}"`).join(', ')}`), quoted: pre.quoted };
+  if (pre) { const f = soft({ ...fail('presupposes', `${pre.reason}: ${pre.quoted.map((q) => `"${q}"`).join(', ')}`), quoted: pre.quoted }); if (f) return f; }
   // A slot question names one plain noun of theirs, never their whole message or a clause of it.
   if (def.pieces.find((p) => p.id === plan.piece)?.slotSubject) {
     const clause = clauseSubject(text, state.answers);
     if (clause) return { ...fail('clause_subject', `"${clause}" is a clause of theirs, not a noun`), quoted: [clause] };
   }
   // Q3
-  if (statedFact(text, their)) return fail('stated_fact', 'asks for a fact they stated');
+  if (hardCodes ? statedFactAbout(text, state.answers) : statedFact(text, their)) return fail('stated_fact', 'asks for a fact they stated');
+  // An echoed accusation or instruction: a run of words from a message they were redirected for, or such words in the wording itself.
+  if (hardCodes && echoes(text, state)) return fail('echoed', 'repeats an accusation or an instruction');
 
   // Q2 repeat, and the round trip: what this question is must be what was planned
   const kind = classifyQuestion(def, text);
   const replied = state.asked.filter((a) => a.reply && (a.reply.kind === 'answer' || a.reply.kind === 'decline' || a.reply.kind === 'just_write'));
   if (!kind || kind.piece !== plan.piece) return fail('wrong_piece', `reads as ${kind?.piece ?? 'nothing'}, planned ${plan.piece}`);
+  if (hardCodes && state.asked.some((a) => a.piece === kind.piece && a.reply?.kind === 'decline')) return fail('declined', `${kind.piece} was declined`);
   if (replied.some((a) => a.piece === kind.piece && a.target === kind.target)) return fail('repeat', `${kind.piece}/${kind.target} was already asked`);
-  if (isNearRepeat(text, state.asked.filter((a) => !a.synthetic).map((a) => a.text), subject)) return fail('repeat', 'near repeat in wording');
+  // Under hard and soft rules only a close copy is a repeat: two questions that share a place name or the topic are not the same question.
+  if (isNearRepeat(text, state.asked.filter((a) => !a.synthetic).map((a) => a.text), subject, 'jaccard', hardCodes ? 0.75 : 0.5)) return fail('repeat', 'near repeat in wording');
 
   // Q5
   const pieceDef = def.pieces.find((p) => p.id === plan.piece);
@@ -417,18 +474,22 @@ export function validateQuestion(text: string, v: ValidateInput): Failure | null
     const rel = state.relation ? stem(state.relation) : null;
     // A short question that points back at their answer ("How long ago did that happen?") builds on it.
     const points = wordCount(text) <= 10 && /\b(that|this|those|these|eso|esto|esa|ese|esos|esas)\b/i.test(text);
-    if (!points && !mine.some((w) => theirs.has(w) || subj.has(w) || w === rel)) return fail('builds_on', 'shares no noun with their last answer');
+    if (!points && !mine.some((w) => theirs.has(w) || subj.has(w) || w === rel)) { const f = soft(fail('builds_on', 'shares no noun with their last answer')); if (f) return f; }
   }
 
+  // A plural noun with "has" ("What has groceries cost you each month?"): a wording that does not agree is not sent.
+  if (/\bwhat has (?:(?:your|their|the|my|our)\s+)?[\p{L}]{3,}(?:[^s]s|[^aeiou]es)\s+(?:cost|changed|meant|done)\b/iu.test(text) && !/\bwhat has (?:(?:your|their|the|my|our)\s+)?[\p{L}]*(?:ss|us|is|as|os)\s/iu.test(text)) return fail('agreement', 'a plural noun with "has"');
+  if (/\bwhat have (?:(?:your|their|the|my|our)\s+)?(?:rent|gas|housing|tuition|insurance|food|childcare|healthcare|electricity|water)\s+(?:cost|changed|meant|done)\b/i.test(text)) return fail('agreement', 'a singular noun with "have"');
+
   // Q10
-  if (EXAMPLE.test(text) || (OPTIONS.test(text) && OPTION_WORDS.test(text))) return fail('neutral', 'example or options');
+  if (EXAMPLE.test(text) || (OPTIONS.test(text) && OPTION_WORDS.test(text))) { const f = soft(fail('neutral', 'example or options')); if (f) return f; }
   const said = new Set((their.toLowerCase().match(/[a-záéíóú]+/g) ?? []));
   const loaded = (text.match(LOADED) ?? []).filter((w) => !said.has(w.toLowerCase()));
-  if (loaded.length) return fail('neutral', `loaded word: ${loaded[0]}`);
+  if (loaded.length) { const f = soft(fail('neutral', `loaded word: ${loaded[0]}`)); if (f) return f; }
 
   // Q14
   const lastUser = state.users[state.users.length - 1];
-  if (lastUser && wordCount(lastUser.text) < 12 && !FEW_WORDS_OPENER.test(text)) return fail('few_words', 'a short answer needs a few-words question');
+  if (lastUser && wordCount(lastUser.text) < 12 && !FEW_WORDS_OPENER.test(text)) { const f = soft(fail('few_words', 'a short answer needs a few-words question')); if (f) return f; }
   // Q11
   if (state.hardship && COST_OR_FREQUENCY.test(text)) return fail('hardship_cost', 'cost or frequency after a hardship');
   return null;

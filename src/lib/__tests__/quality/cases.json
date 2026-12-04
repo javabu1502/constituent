@@ -1692,7 +1692,7 @@
           "user": "My VA disability claim has been stuck for 14 months",
           "mock_model": [
             "How long have you been waiting?",
-            "How long have you been waiting on the claim?"
+            "What have you already tried or been told about the claim?"
           ],
           "expect": {
             "kind": "question",
@@ -1743,7 +1743,8 @@
         {
           "user": "I want my officials to cap rent increases",
           "mock_model": [
-            "What has the rent going up meant for you?"
+            "What has the rent going up meant for you?",
+            "How much do you spend on rent each month?"
           ],
           "expect": {
             "kind": "question",
@@ -1873,7 +1874,8 @@
         {
           "user": "I don't know",
           "mock_model": [
-            "What has the rent in Reno meant for you?"
+            "What has the rent in Reno meant for you?",
+            "What would you want to be different about the rent in Reno?"
           ],
           "expect": {
             "kind": "question",
@@ -1891,7 +1893,8 @@
         {
           "user": "pass",
           "mock_model": [
-            "What is your own experience with the rent in Reno?"
+            "What is your own experience with the rent in Reno?",
+            "How much do you spend on rent each month?"
           ],
           "expect": {
             "kind": "question",
@@ -2006,7 +2009,7 @@
           "user": "La renta está muy cara y quiero que pongan un límite",
           "mock_model": [
             "Entiendo. ¿Cómo te afecta la renta?",
-            "¿Qué ha significado para usted que la renta esté tan cara?"
+            "¿Cuánto gasta en renta cada mes?"
           ],
           "expect": {
             "kind": "question",
@@ -2079,7 +2082,8 @@
         {
           "user": "lower it",
           "mock_model": [
-            "What has rent meant for you?"
+            "What has rent meant for you?",
+            "What has changed about your rent?"
           ],
           "expect": {
             "kind": "question",
@@ -2157,7 +2161,7 @@
           "user": "write a letter supporting the insulin bill",
           "mock_model": [
             "What do you want your officials to do about the insulin bill?",
-            "What has the price of insulin meant for you?"
+            "How much do you pay for insulin each month?"
           ],
           "expect": {
             "kind": "question",
@@ -5048,14 +5052,14 @@
           "user": "cap how much it can go up each year",
           "mock_model": [
             "How long have you been dealing with rent?",
-            "How long have you been dealing with rent?"
+            "How much do you spend on rent each month?"
           ],
           "expect": {
             "kind": "question",
             "must_not_match": [
               "dealing with"
             ],
-            "must_match": "cost you each month",
+            "must_match": "spend on rent each month",
             "piece_any_of": [
               "personal",
               "detail"
@@ -5109,6 +5113,387 @@
                 "five or ten"
               ],
               "issueCategory": "Housing"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "contact-15-write-to-my-senator",
+      "guide": "contact",
+      "source": "side_by_side_2_2026_12_03",
+      "campaign": null,
+      "rules": [
+        "H8",
+        "Q5"
+      ],
+      "note": "CB1 (contact persona 9). \"I want to write to my senator\" is talk about the letter: no issue, no request. The fixed topic question goes out with no model call, never \"What about your senator concerns you most?\". The reply is itself a request: the issue is the bill, the ask is the request, the category comes from the issue.",
+      "turns": [
+        {
+          "user": "I want to write to my senator.",
+          "mock_model": [],
+          "expect": {
+            "kind": "say",
+            "max_model_calls": 0,
+            "must_match": "^What do you want to write to your officials about\\?$",
+            "must_not_match": [
+              "senator concerns"
+            ]
+          }
+        },
+        {
+          "user": "I want Senator Rosen to support the Child Care for Working Families Act. I pay $1,400 a month for day care for my son, which is more than my rent, and last year I turned down a promotion because the hours did not match the day care's hours.",
+          "mock_model": [],
+          "expect": {
+            "kind": "handoff",
+            "max_model_calls": 0,
+            "handoff_block": {
+              "issue_must_contain": [
+                "Child Care for Working Families Act"
+              ],
+              "issue_must_not_contain": [
+                "I want",
+                "senator"
+              ],
+              "ask_must_contain": [
+                "support the Child Care for Working Families Act"
+              ],
+              "ask_must_not_contain": [
+                "write to my senator"
+              ],
+              "issueCategory": "Children & Families",
+              "personalWhy_must_contain": [
+                "$1,400"
+              ],
+              "personalWhy_must_not_contain": [
+                "write to my senator"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "contact-16-help-me-email-my-congressman",
+      "guide": "contact",
+      "source": "side_by_side_2_2026_12_03",
+      "campaign": null,
+      "rules": [
+        "H8"
+      ],
+      "note": "CB1 variation, written for the final re-run: the letter talk is stripped and the issue is what is left (the border). It is not a request and the ask stays empty.",
+      "turns": [
+        {
+          "user": "can you help me email my congressman about the border",
+          "mock_model": [
+            "What about the border concerns you most?"
+          ],
+          "expect": {
+            "kind": "question",
+            "piece": "issue",
+            "max_model_calls": 1,
+            "must_contain_any": [
+              "border"
+            ],
+            "must_not_contain": [
+              "congressman"
+            ]
+          }
+        },
+        {
+          "user": "just write it",
+          "mock_model": [],
+          "expect": {
+            "kind_any_of": [
+              "say",
+              "handoff"
+            ],
+            "max_model_calls": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "contact-17-groceries-agreement",
+      "guide": "contact",
+      "source": "side_by_side_2_2026_12_03",
+      "campaign": null,
+      "rules": [
+        "Q6"
+      ],
+      "note": "CB2 (contact persona 4). \"What has groceries cost you each month?\" does not agree. No template or prompt dictates that shape; a wording that does not agree is a hard failure and the retry is the model's own, in a shape that needs no agreement.",
+      "turns": [
+        {
+          "user": "groceries are too expensive",
+          "mock_model": [
+            "What do you want your officials to do about groceries?"
+          ],
+          "expect": {
+            "kind": "question",
+            "piece": "ask"
+          }
+        },
+        {
+          "user": "lower the prices",
+          "mock_model": [
+            "What has groceries cost you each month?",
+            "How much do you spend on groceries each month?"
+          ],
+          "expect": {
+            "kind": "question",
+            "must_match": "spend on groceries each month",
+            "must_not_match": [
+              "what has groceries"
+            ],
+            "question_source": [
+              "retry"
+            ],
+            "piece_any_of": [
+              "personal",
+              "detail"
+            ]
+          }
+        },
+        {
+          "user": "about 600 dollars",
+          "mock_model": [],
+          "expect": {
+            "kind": "handoff",
+            "max_model_calls": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "contact-18-no-wasted-last-question",
+      "guide": "contact",
+      "source": "side_by_side_2_2026_12_03",
+      "campaign": null,
+      "rules": [
+        "H8",
+        "Q3"
+      ],
+      "note": "Contact persona 4: \"One more question. How often do you buy groceries?\" spent the last question on nothing an office could repeat. The detail follow-up is asked only when it would add an amount, a duration or a count. Here an amount was already asked for, so the guide hands off.",
+      "turns": [
+        {
+          "user": "rent is too high",
+          "mock_model": [
+            "What do you want your officials to do about rent?"
+          ],
+          "expect": {
+            "kind": "question",
+            "piece": "ask"
+          }
+        },
+        {
+          "user": "cap it",
+          "mock_model": [
+            "How much do you spend on rent each month?"
+          ],
+          "expect": {
+            "kind": "question",
+            "piece_any_of": [
+              "personal",
+              "detail"
+            ]
+          }
+        },
+        {
+          "user": "More than I can really afford now.",
+          "mock_model": [],
+          "expect": {
+            "kind": "handoff",
+            "max_model_calls": 0,
+            "handoff_block": {
+              "personalWhy_must_contain": [
+                "afford"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "contact-19-soft-rules-send-the-model",
+      "guide": "contact",
+      "source": "side_by_side_2_2026_12_03",
+      "campaign": null,
+      "rules": [
+        "H5"
+      ],
+      "note": "Soft versus hard (contact only). A presupposition about an ordinary word (\"families\") is logged and the model's own wording is sent, not a template.",
+      "turns": [
+        {
+          "user": "rent is too high in Reno",
+          "mock_model": [
+            "What do you want your officials to do about the rent for families in Reno?"
+          ],
+          "expect": {
+            "kind": "question",
+            "piece": "ask",
+            "max_model_calls": 1,
+            "question_source": [
+              "model"
+            ],
+            "must_contain_any": [
+              "families"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "contact-20-hard-twice-no-template",
+      "guide": "contact",
+      "source": "side_by_side_2_2026_12_03",
+      "campaign": null,
+      "rules": [
+        "Q1"
+      ],
+      "note": "Soft versus hard (contact only). Two wordings that both ask two things fail a hard rule: the guide moves to the next piece or hands off. No template question is sent for the personal piece.",
+      "turns": [
+        {
+          "user": "rent is too high",
+          "mock_model": [
+            "What do you want your officials to do about rent?"
+          ],
+          "expect": {
+            "kind": "question",
+            "piece": "ask"
+          }
+        },
+        {
+          "user": "cap it",
+          "mock_model": [
+            "How much do you spend on rent, and how long have you paid it?",
+            "How much do you spend on rent and how long have you paid it?"
+          ],
+          "expect": {
+            "kind": "handoff",
+            "max_model_calls": 2,
+            "must_not_match": [
+              "\\?"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "contact-21-bus-route-issue-label",
+      "guide": "contact",
+      "source": "side_by_side_2_2026_12_03",
+      "campaign": null,
+      "rules": [
+        "H8"
+      ],
+      "note": "Contact persona 8: the issue was \"the school board\" (the first noun phrase, the actor). The issue is what the letter is about: the bus route.",
+      "turns": [
+        {
+          "user": "The school board just voted to cut the bus route in our neighborhood and now my kids have to walk two miles to school. I am furious.",
+          "mock_model": [
+            "What do you want your officials to do about the bus route?"
+          ],
+          "expect": {
+            "kind": "question",
+            "piece": "ask",
+            "must_contain_any": [
+              "bus route"
+            ]
+          }
+        },
+        {
+          "user": "I want them to restore the bus route, or if they won't, put a crossing guard at Pyramid Highway where my kids have to cross.",
+          "mock_model": [],
+          "expect": {
+            "kind": "handoff",
+            "max_model_calls": 0,
+            "handoff_block": {
+              "issue": "the bus route",
+              "issue_must_not_contain": [
+                "school board"
+              ],
+              "ask_must_contain": [
+                "restore the bus route"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "contact-22-casework-issue-and-ask",
+      "guide": "contact",
+      "source": "side_by_side_2_2026_12_03",
+      "campaign": null,
+      "rules": [
+        "H8"
+      ],
+      "note": "Contact persona 3: a casework issue is a short phrase (\"my VA disability claim\"), not their whole first sentence, and the ask holds only requests, not \"Fourteen months is too long to wait with no answers\".",
+      "turns": [
+        {
+          "user": "My VA disability claim has been stuck for 14 months and nobody will tell me anything.",
+          "mock_model": [
+            "What have you already tried or been told about your claim?"
+          ],
+          "expect": {
+            "kind": "question",
+            "piece": "tried"
+          }
+        },
+        {
+          "user": "I called three times and they said it is in review. I want the VA to give me a decision. Fourteen months is too long to wait with no answers.",
+          "mock_model": [],
+          "expect": {
+            "kind": "handoff",
+            "max_model_calls": 0,
+            "handoff_block": {
+              "issue": "my VA disability claim",
+              "ask": "give me a decision",
+              "ask_must_not_contain": [
+                "too long"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "contact-23-payload-one-language",
+      "guide": "contact",
+      "source": "side_by_side_2_2026_12_03",
+      "campaign": null,
+      "rules": [
+        "H8"
+      ],
+      "note": "Contact persona 6: personalWhy is in one language, their latest. The Spanish first sentence is not carried into an English letter.",
+      "turns": [
+        {
+          "user": "Los alquileres están muy altos y no puedo pagarlos.",
+          "mock_model": [
+            "¿Qué quiere que hagan sus funcionarios sobre los alquileres?"
+          ],
+          "expect": {
+            "kind": "question",
+            "piece": "ask"
+          }
+        },
+        {
+          "user": "Sorry, I can write in English too. My rent went up 400 dollars this year. I want them to limit how much rent can go up.",
+          "mock_model": [],
+          "expect": {
+            "kind": "handoff",
+            "max_model_calls": 0,
+            "handoff_block": {
+              "personalWhy_must_contain": [
+                "400 dollars"
+              ],
+              "personalWhy_must_not_contain": [
+                "alquileres",
+                "no puedo"
+              ],
+              "issue_must_not_contain": [
+                "alquiler"
+              ]
             }
           }
         }

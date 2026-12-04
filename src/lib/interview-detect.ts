@@ -20,9 +20,9 @@
  * read: the guide's wording is ours and says nothing about their subject.
  */
 const ISSUE_CATEGORIES: Record<string, string[]> = {
-  'Healthcare': ['salud', 'seguro médico', 'hospital', 'medicina', 'healthcare', 'health care', 'insurance', 'medical', 'hospital', 'medicare', 'medicaid', 'prescription', 'drug prices', 'mental health'],
+  'Healthcare': ['salud', 'seguro médico', 'hospital', 'medicina', 'healthcare', 'health care', 'insurance', 'medical', 'hospital', 'medicare', 'medicaid', 'prescription', 'drug prices', 'mental health', 'nurse', 'nursing', 'staffing ratio'],
   'Education': ['educación', 'escuela', 'maestro', 'maestra', 'estudiante', 'education', 'school', 'student', 'teacher', 'college', 'university', 'tuition', 'student loan'],
-  'Environment': ['environment', 'climate', 'pollution', 'clean energy', 'renewable', 'emissions', 'water quality', 'conservation'],
+  'Environment': ['environment', 'climate', 'pollution', 'clean energy', 'renewable', 'emissions', 'water quality', 'conservation', 'landfill', 'river', 'wildfire'],
   'Housing': ['alquiler', 'renta', 'vivienda', 'desalojo', 'hipoteca', 'housing', 'rent', 'affordable housing', 'homeless', 'mortgage', 'eviction', 'zoning'],
   'Immigration': ['inmigración', 'inmigrante', 'frontera', 'immigration', 'immigrant', 'border', 'visa', 'asylum', 'daca', 'citizenship', 'deportation'],
   'Economy': ['economía', 'salario', 'impuesto', 'inflación', 'desempleo', 'economy', 'jobs', 'wages', 'minimum wage', 'inflation', 'taxes', 'tax', 'unemployment', 'cost of living'],
@@ -30,10 +30,11 @@ const ISSUE_CATEGORIES: Record<string, string[]> = {
   'Gun Policy': ['gun', 'firearm', 'second amendment', 'background check', 'gun violence', 'gun control'],
   'Veterans': ['veterano', 'veterana', 'veteran', 'military', 'va', 'service member'],
   'Civil Rights': ['civil rights', 'discrimination', 'voting rights', 'equality', 'lgbtq', 'disability'],
-  'Transportation': ['transporte', 'carretera', 'transportation', 'infrastructure', 'roads', 'transit', 'highway', 'bridge'],
+  'Transportation': ['transporte', 'carretera', 'transportation', 'infrastructure', 'roads', 'transit', 'highway', 'bridge', 'pothole', 'bus', 'bus route', 'sidewalk'],
   'Social Security': ['social security', 'retirement', 'pension', 'seniors'],
   'Agriculture': ['agriculture', 'farming', 'farm bill', 'food stamp', 'snap', 'rural'],
   'Local Government': ['permiso', 'ayuntamiento', 'permit', 'permits', 'building department', 'planning department', 'code enforcement', 'city hall', 'business license', 'business licence', 'city council', 'public works'],
+  'Children & Families': ['guardería', 'cuidado infantil', 'child care', 'childcare', 'day care', 'daycare', 'foster care', 'child welfare', 'paid family leave', 'parental leave', 'preschool', 'pre-k', 'child tax credit'],
   'Technology': ['technology', 'privacy', 'data', 'ai', 'artificial intelligence', 'social media', 'internet'],
 };
 

@@ -1,6 +1,6 @@
 # Quality harness
 
-Regression tests for the three chat guides (story, campaign letter, contact), story drafting and letter drafting. The bar is `docs/quality-bar.md` (rules Q1 to Q14, H1 to H8, S1 to S14, L1 to L14). The cases are `src/lib/__tests__/quality/cases.json` (90). No live model calls, no database, no product code changed.
+Regression tests for the three chat guides (story, campaign letter, contact), story drafting and letter drafting. The bar is `docs/quality-bar.md` (rules Q1 to Q14, H1 to H8, S1 to S14, L1 to L14). The cases are `src/lib/__tests__/quality/cases.json` (100). No live model calls, no database, no product code changed.
 
 ## Run it
 
@@ -34,7 +34,7 @@ The letter driver is no longer a mirror: it calls the product's own `draftCoreMe
 
 The campaign guide driver is no longer a mirror either: it calls `campaignGuideTurn` (`src/lib/campaign-guide-turn.ts`), the function the route calls, with only the model mocked, and the Draft button check calls the same `canDraftFromGuide` the component calls. All 34 campaign cases pass.
 
-The contact guide driver is not a mirror either: it calls `contactGuideTurn` (`src/lib/contact-guide-turn.ts`), the function the route calls, with only the model mocked (the wording is scripted; the judge answers the case's `judge` text, or is absent). All 11 contact cases pass. The hand-off block assertions run against the code-built block.
+The contact guide driver is not a mirror either: it calls `contactGuideTurn` (`src/lib/contact-guide-turn.ts`), the function the route calls, with only the model mocked (the wording is scripted; the judge answers the case's `judge` text, or is absent). All 24 contact cases pass (cases 15 to 23 guard the final fixes of PR #56: talk about the letter, the agreement shape, the detail follow-up, hard and soft rules, the issue label, the payload). `question_source` in an `expect` says where the question must come from (code, model, retry, generator). The hand-off block assertions run against the code-built block.
 
 Mirrors that remain, because the glue is still inline in the route or component and main has no exported function for it: the follow-up questions path, and the story Draft button rule (`StorytellerFlow.tsx:554-557`). They drift if the route changes and the mirror does not. Extracting each into an exported function deletes its mirror (`drivers.ts` has the line references); the story guide is next onto the engine (`docs/guide-engine.md`).
 

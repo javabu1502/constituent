@@ -50,6 +50,8 @@ export interface Expect {
   max_questions?: number;
   state?: { pieces?: Record<string, string>; declines?: number; answer_words?: number; specifics_include?: string[]; language?: string };
   handoff_block?: Record<string, unknown>;
+  /** Where the question came from: code, model, retry or generator (contact guide). */
+  question_source?: string[];
 }
 
 export interface GuideCase {
@@ -315,6 +317,8 @@ export async function runGuideCase(c: GuideCase): Promise<CaseResult> {
         } else skip('state.pieces: no pure piece-state function exists for the story guide (story-guide-questions.ts askAnswered covers only the ask)');
       }
     }
+
+    if (e.question_source && !e.question_source.includes(String(out.source ?? ''))) fail(c.rules[0] ?? 'H5', 'question_source', `${where}: source is ${String(out.source)}, expected one of ${JSON.stringify(e.question_source)}`);
 
     // ---- contact hand-off block (built in code, H8)
     if (e.handoff_block) {

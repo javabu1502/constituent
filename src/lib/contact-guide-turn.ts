@@ -11,7 +11,7 @@
  */
 import { ackAllowed, contentStems, deriveState, guideLanguage, isCrisis, runTurn, type Plan, type Source, type State, type Failure } from './guide-engine';
 import { buildContactHandoff, handoffBlock } from './contact-handoff-block';
-import { CONTACT_HANDOFF_PATTERN, SAY_LINES, contactGuideCtx, contactGuideDef, contactMode, nextSayLine } from './contact-guide-state';
+import { CONTACT_HANDOFF_PATTERN, SAY_LINES, contactGuideCtx, contactGuideDef, contactMode, detailWorthAsking, nextSayLine } from './contact-guide-state';
 import { getJurisdiction, selectLevels } from './issue-jurisdiction';
 import type { InterviewResult } from './interview-handoff';
 import { buildContactBlocks } from './interview-system-prompt';
@@ -61,7 +61,7 @@ export async function contactGuideTurn(opts: { messages: ReadonlyArray<Transcrip
     return say ? { ...base, kind: 'say', reply: SAY_LINES[lang][say], plan: null, state: first } : { ...base, kind: 'none', reply: null, plan: null, state: first };
   }
 
-  const ctx = contactGuideCtx({ lang, mode });
+  const ctx = contactGuideCtx({ lang, mode, detailWorth: detailWorthAsking(first.answers, first.asked.filter((a) => !a.synthetic).map((a) => a.text)) });
   const turnMessages = messages as Transcript[];
   const handoff = (state: State, plan: Plan | null): ContactTurn => {
     const payload = buildContactHandoff(state, { focus: mode.focus, other: mode.other, casework: mode.casework });

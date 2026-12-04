@@ -16,7 +16,7 @@ function run(r: Row) {
   const users = [r.first!, ...r.turns];
   // The guide's earlier questions are not needed: the state reads answers and the asked log, and the asked log is empty.
   const messages: Msg[] = [G];
-  users.forEach((u, i) => { if (i > 0) messages.push({ role: 'assistant', content: 'What else?' }); messages.push({ role: 'user', content: u }); });
+  users.forEach((u, i) => { if (i > 0) messages.push({ role: 'assistant', content: 'Noted.' }); messages.push({ role: 'user', content: u }); });
   const plan: QuestionPlan = { kind: 'question', piece: r.plan[0], target: r.plan[1], fixed: false };
   const mode = contactMode(users, () => 'x');
   const ctx = contactGuideCtx({ lang: r.lang, mode });

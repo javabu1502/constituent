@@ -111,7 +111,7 @@ describe('the hand-off is built in code (H8)', () => {
     expect(p.ask).toBe('');
     expect(p.personalWhy).toBe('');
     expect(p.suggestedTone).toBe('professional');
-    expect(p.issue).toBe('rent is too high in Reno');
+    expect(p.issue).toBe('rent');
   });
   it('keeps their facts in their own words and first person', async () => {
     const p = await block('I want my state legislators to cap rent increases. My rent went up from $1,450 to $1,890 in January and I work two jobs.');
@@ -144,7 +144,7 @@ describe('questions and fixed lines', () => {
     const t = await run(first, ['What would you want to be different about the rent?']);
     expect(t.plan).toMatchObject({ piece: 'ask', target: 'different' });
     const again = [...first, { role: 'assistant', content: t.reply! } as T, { role: 'user', content: 'not sure' } as T];
-    const next = await run(again, ['What is your own experience with the rent?']);
+    const next = await run(again, ['How much do you spend on rent each month?']);
     expect(next.plan).toMatchObject({ kind: 'question', piece: 'personal' });
   });
   it('sends the one fixed question to a person who says "just write it" with no topic, then the existing lines, then nothing', async () => {
@@ -192,12 +192,11 @@ describe('casework', () => {
     const next = await run([...va, { role: 'assistant', content: t.reply! }, { role: 'user', content: 'They said it is in review' }], ['What do you want to happen with your claim?']);
     expect(next.plan).toMatchObject({ piece: 'ask' });
   });
-  it('asks the agency first when none is stated and how long ago second', () => {
+  it('has no template question for the agency, when or tried: the model words it or the guide moves on', () => {
     const ctx = contactGuideCtx({ lang: 'en', mode: { def: contactCaseworkDef, casework: true, level: null, subject: 'your application', focus: null, other: null } });
     const plan = (piece: string): QuestionPlan => ({ kind: 'question', piece, target: '', fixed: false });
     const s = deriveState(contactCaseworkDef, ctx, [G, { role: 'user', content: 'My application is stuck' }]);
-    expect(generateQuestion(contactCaseworkDef, ctx, plan('agency'), s)).toBe('What agency or office is handling your application?');
-    expect(generateQuestion(contactCaseworkDef, ctx, plan('when'), s)).toBe('How long ago did your application start?');
+    for (const piece of ['agency', 'when', 'tried']) expect(generateQuestion(contactCaseworkDef, ctx, plan(piece), s)).toBeNull();
   });
   it('builds a hand-off from a casework conversation: their words, no invented remedy', async () => {
     const msgs = convo('I have been waiting five months for the city of Reno to approve a sign permit for my bakery and nobody at the building department will call me back.', 'What have you already tried or been told about your permit?', 'I called eleven times and emailed the planner.', 'What do you want to happen with your permit?', 'I want it approved');
@@ -246,12 +245,8 @@ describe('the generator reads back as the piece it was written for', () => {
   }
   it('every generated question passes the validators in both languages', () => {
     const cases: [string, 'en' | 'es', string][] = [
-      ['I want my officials to cap rent increases', 'en', 'personal'],
-      ['La renta está muy cara y quiero que pongan un límite', 'es', 'personal'],
       ['rent is too high in Reno', 'en', 'ask'],
       ['Los alquileres están muy altos y no puedo pagarlos.', 'es', 'ask'],
-      ['I want my officials to cap rent increases', 'en', 'personal'],
-      ['Los alquileres están muy altos', 'es', 'personal'],
     ];
     for (const [said, lang2, piece] of cases) {
       const mode = contactMode([said], noOfficials);
@@ -262,6 +257,15 @@ describe('the generator reads back as the piece it was written for', () => {
       expect(q, `${piece} ${lang2}`).toBeTruthy();
       expect(validateQuestion(q!, { def: mode.def, ctx, plan, state })).toBeNull();
       expect(q).not.toMatch(/meant for you|something about how/i);
+    }
+  });
+  it('the personal piece has no template at all (the model words it); nothing is built for it', () => {
+    for (const lang2 of ['en', 'es'] as const) {
+      const said = lang2 === 'en' ? 'I want my officials to cap rent increases' : 'La renta está muy cara y quiero que pongan un límite';
+      const mode = contactMode([said], noOfficials);
+      const ctx = contactGuideCtx({ lang: lang2, mode });
+      const state = deriveState(mode.def, ctx, [G, { role: 'user', content: said }]);
+      expect(generateQuestion(mode.def, ctx, { kind: 'question', piece: 'personal', target: '', fixed: false }, state)).toBeNull();
     }
   });
   it('has no stock "what has this meant for you" line anywhere', () => {

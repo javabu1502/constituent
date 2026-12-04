@@ -10,6 +10,7 @@ import { detectCasework } from '@/lib/casework';
 import { auditMessageQuality } from '@/lib/message-quality';
 import { salutationTitle } from '@/lib/utils';
 import { transcriptLanguage } from '@/lib/contact-identity';
+import { contactSubject } from '@/lib/contact-handoff-block';
 import { participateCopy } from '@/lib/copy/participate';
 import { contactSendCopy, type ContactSendCopy } from '@/lib/copy/contact-send';
 import { extraCopy } from '@/lib/copy/participate-extra';
@@ -114,7 +115,7 @@ function buildFallbackMessage(
     'Thank you for your time and service.',
     `Sincerely,\n${signature}`,
   ].join('\n\n');
-  return { subject: `From your constituent: ${opts.issue.trim().slice(0, 100)}`, body };
+  return { subject: contactSubject(opts.issue), body };
 }
 
 export function MessageStep({ state, dispatch, onBack }: MessageStepProps) {
