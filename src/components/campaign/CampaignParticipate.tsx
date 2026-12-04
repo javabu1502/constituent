@@ -881,6 +881,7 @@ export function CampaignParticipate({
             senderKey: email.trim() || name.trim(),
             senderStreet: street.trim(),
             subjectLanguage: 'en',
+            topicPhrase: topic,
             coreOpening,
             coreAsk,
             campaignText: [campaign.description, campaign.ask, campaign.message_template].filter(Boolean).join(' '),

@@ -266,6 +266,8 @@ export function buildEnvelope(
     senderStreet?: string;
     /** Language of the subject pool for state and local letters. Default English. */
     subjectLanguage?: SubjectLang;
+    /** The campaign's short topic phrase, used in a pool subject when the headline cannot be. */
+    topicPhrase?: string | null;
     /** AI-drafted opening in the sender's voice (no official facts). Used
      * outside committee/floor contexts, where facts require the pools. */
     coreOpening?: string | null;
@@ -334,6 +336,7 @@ export function buildEnvelope(
           billRef: opts.billRef,
           verb: opts.billRef ? (otherChamber ? 'support' : opts.stageGoal === 'cosponsor' ? 'cosponsor' : opts.verb) : opts.verb,
           topic: opts.headline,
+          topicPhrase: opts.topicPhrase,
           city: opts.city,
           language: opts.subjectLanguage,
           canVote: !isExecutive,

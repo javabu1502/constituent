@@ -295,3 +295,21 @@ describe('round five: pool subjects built on the headline', () => {
     expect(all({ billRef: null, verb: 'support', topic: 'Keep senior meals five days a week' }).some((s) => s.includes('Keep senior meals five days a week'))).toBe(true);
   });
 });
+
+describe('the topic phrase stands in when the headline cannot be used whole', () => {
+  const senders = Array.from({ length: 40 }, (_, i) => `p${i}@example.com`);
+  const all = (o: Omit<Parameters<typeof pooledSubject>[0], 'senderKey'>) => senders.map((k) => pooledSubject({ ...o, senderKey: k }));
+  const longHeadline = 'Should Sparks put benches and shelters at every bus stop that serves a school?';
+  it('benches and shelters', () => {
+    const subs = all({ billRef: null, verb: 'support', city: 'Reno', topic: longHeadline, topicPhrase: 'benches at bus stops' });
+    expect(subs.every((s) => s.includes('benches at bus stops'))).toBe(true);
+    expect(subs.some((s) => s === 'A constituent in support: benches at bus stops')).toBe(true);
+  });
+  it('no phrase keeps the plain wording', () => {
+    expect(all({ billRef: null, verb: 'support', topic: longHeadline, topicPhrase: null }).every((s) => /constituent/i.test(s) && !/bench/i.test(s))).toBe(true);
+  });
+  it('a Spanish phrase on an English subject falls through, and fits a Spanish one', () => {
+    expect(all({ billRef: null, verb: 'support', topic: longHeadline, topicPhrase: 'bancas para las paradas de autobus' }).some((s) => /bancas/.test(s))).toBe(false);
+    expect(all({ billRef: null, verb: 'support', language: 'es', topic: longHeadline, topicPhrase: 'bancas para las paradas de autobus' }).some((s) => /bancas/.test(s))).toBe(true);
+  });
+});

@@ -367,6 +367,8 @@ export interface PooledSubjectOptions {
   verb: SubjectVerb;
   /** The campaign's short topic (headline). */
   topic: string;
+  /** The campaign's short topic phrase (the one the greeting uses), taken in the headline's place when the headline cannot be used whole. */
+  topicPhrase?: string | null;
   city?: string;
   language?: SubjectLang;
   /** False for mayors, executives and others who do not vote on bills: "vote yes" variants are left out. */
@@ -424,12 +426,13 @@ function poolSlots(o: Omit<PooledSubjectOptions, 'senderKey'>): { slots: PoolSlo
   if (o.billRef) {
     const dir = o.verb === 'oppose' ? 'oppose' : o.verb === 'cosponsor' ? 'cosponsor' : 'support';
     const pool = (es ? ES_BILL : EN_BILL)[dir];
-    const topic = usableHeadline(o.topic, o.language, 60);
+    const topic = usableHeadline(o.topic, o.language, 60) ?? usableHeadline(o.topicPhrase ?? '', o.language, 60);
     for (const v of pool.plain) add(v, o.billRef, topic);
     if (o.canVote !== false) for (const v of pool.vote) add(v, o.billRef, topic);
   } else {
     const dir = o.verb === 'oppose' ? 'oppose' : o.verb === 'support' || o.verb === 'cosponsor' ? 'support' : 'open';
-    const topic = usableHeadline(o.topic, o.language, Math.max(20, MAX_LEN - 40));
+    const room = Math.max(20, MAX_LEN - 40);
+    const topic = usableHeadline(o.topic, o.language, room) ?? usableHeadline(o.topicPhrase ?? '', o.language, room);
     for (const v of (es ? ES_TOPIC : EN_TOPIC)[dir]) add(v, '', topic);
     // Plain lines that need no headline: what a sender gets when the headline cannot be used whole.
     const plain = (es ? ES_PLAIN : EN_PLAIN)[dir];

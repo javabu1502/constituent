@@ -77,7 +77,7 @@ function getPartyColors(party: string): { bg: string; text: string } {
 /** Starter draft for when AI generation is unavailable (CAPTCHA failure,
  * outage, daily quota). Built entirely from the user's own words — their
  * issue, ask, and story — so it still reads as their message. */
-function buildFallbackMessage(
+export function buildFallbackMessage(
   rep: ContactState['selectedReps'][number],
   opts: {
     contactMethod: ContactState['contactMethod'];
@@ -93,7 +93,6 @@ function buildFallbackMessage(
   const storyOrPrompt =
     opts.personalWhy.trim() || '[Add a sentence or two about why this matters to you personally.]';
   const from = opts.address ? ` from ${opts.address.city}, ${opts.address.state}` : '';
-  const spanishIssue = /[\u00e1\u00e9\u00ed\u00f3\u00fa\u00f1\u00bf\u00a1]/i.test(opts.issue) || (opts.issue.match(/\b(?:de|del|la|el|los|las|para|falta|con|sin)\b/gi) ?? []).length >= 2;
 
   if (opts.contactMethod === 'phone') {
     const body = [
@@ -110,13 +109,12 @@ function buildFallbackMessage(
     : opts.userName;
   const body = [
     `Dear ${salutation} ${lastName},`,
-    `I am your constituent${from}. I am writing about ${spanishIssue ? 'this issue' : opts.issue.trim()}. ${opts.ask.trim()}`,
+    `I am your constituent${from}. I am writing about ${opts.issue.trim()}. ${opts.ask.trim()}`,
     storyOrPrompt,
     'Thank you for your time and service.',
     `Sincerely,\n${signature}`,
   ].join('\n\n');
-  // An English subject with a Spanish label in it is a mixed-language line: the label stays out of it.
-  return { subject: spanishIssue ? 'A letter from your constituent' : `From your constituent: ${opts.issue.trim().slice(0, 100)}`, body };
+  return { subject: `From your constituent: ${opts.issue.trim().slice(0, 100)}`, body };
 }
 
 export function MessageStep({ state, dispatch, onBack }: MessageStepProps) {
