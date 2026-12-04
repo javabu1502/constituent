@@ -1,7 +1,4 @@
 import { describe, it, expect } from 'vitest';
-import { storyGuideReply } from '../story-guide-turn';
-import { bannedQuestionShape, nextConcreteQuestion, isRepeatQuestion, earlierGuideQuestions } from '../story-guide-questions';
-import { askedMoreThanOne } from '../story-interview-prompt';
 import {
   addedStatusPhrases,
   cadencePhrases,
@@ -11,102 +8,7 @@ import {
   repairDraft,
 } from '../story-draft-check';
 
-const campaign = {
-  headline: 'Share your child care story',
-  description: 'Stories about child care.',
-  story_prompt: 'Tell us about a time finding or paying for child care affected your family or your work.',
-  usage_statement: null,
-  language: 'en' as const,
-};
-const t = (content: string) => ({ role: 'user', content });
-const g = (content: string) => ({ role: 'assistant', content });
 const FIRST = "I've been working and am struggling to make ends meet. child care is just too much";
-const afterFirst = [g('Hi. To start: tell us about a time.'), t(FIRST)];
-
-describe('item 1: the first follow-up is one concrete thing, never an event', () => {
-  it('bans the exact phrasings from the live runs in the first follow-up', () => {
-    for (const q of [
-      'What happened at a particular time that showed you this was a problem?',
-      'What happened that made you think about child care and work together?',
-      'What happened that made you see child care costs as the main problem?',
-    ]) {
-      expect(bannedQuestionShape(q, afterFirst)).toBe(true);
-    }
-    expect(bannedQuestionShape('About how much does child care cost you each month?', afterFirst)).toBe(false);
-    expect(bannedQuestionShape('How many days a week are your kids in care?', afterFirst)).toBe(false);
-  });
-
-  it('the new phrasings are only banned for the first follow-up', () => {
-    const later = [...afterFirst, g('About how much does that cost you each month?'), t('About 800')];
-    expect(bannedQuestionShape('What happened with the price?', later)).toBe(false);
-  });
-
-  it('retries once, then falls back to the next concrete detail question the code builds', async () => {
-    let calls = 0;
-    const complete = async (_s: string, _m: unknown, max: number) => {
-      if (max === 5) return 'NO';
-      calls++;
-      return calls === 1 ? 'What happened at a particular time that showed you this was a problem?' : 'What happened that made you see child care costs as the main problem?';
-    };
-    const turn = await storyGuideReply(campaign, afterFirst, complete);
-    expect(calls).toBe(2);
-    expect(turn.reply).toBe('About how much does that cost you each month?');
-    expect(turn.reply.match(/\?/g)).toHaveLength(1);
-  });
-
-  it('keeps the model question when the retry is concrete', async () => {
-    let calls = 0;
-    const complete = async (_s: string, _m: unknown, max: number) => {
-      if (max === 5) return 'NO';
-      calls++;
-      return calls === 1 ? 'What happened that made you think about child care and work together?' : 'About how much does child care cost you each month?';
-    };
-    const turn = await storyGuideReply(campaign, afterFirst, complete);
-    expect(turn.reply).toBe('About how much does child care cost you each month?');
-  });
-
-  it('the fallback list is keyed by what is missing and names nothing they did not say', () => {
-    expect(nextConcreteQuestion(afterFirst, false)).toBe('About how much does that cost you each month?');
-    // Cost said: next is how often.
-    const costSaid = [...afterFirst, g('About how much does that cost you each month?'), t('About 800')];
-    expect(nextConcreteQuestion(costSaid, false)).toBe('How often does that come up?');
-    // Never a question already asked.
-    const asked = [...afterFirst, g('About how much does that cost you each month?'), t('a lot')];
-    expect(nextConcreteQuestion(asked, false)).not.toBe('About how much does that cost you each month?');
-    // Work question only when they mentioned work.
-    expect(nextConcreteQuestion([g('hi'), t('it is hard')], false)).not.toContain('work');
-    expect(nextConcreteQuestion([g('hi'), t('it costs $900, every week, for two years, for my kids. I work nights')], false)).toBe('What has changed at work because of this?');
-    expect(nextConcreteQuestion([g('hi'), t('child care is too much')], true)).toMatch(/^¿/);
-  });
-});
-
-describe('the guide never sends two questions and never repeats one', () => {
-  it('two questions twice: only the first question is sent', async () => {
-    const complete = async (_s: string, _m: unknown, max: number) => (max === 5 ? 'NO' : 'How much does it cost? And how many days a week are the kids in care?');
-    const turn = await storyGuideReply(campaign, afterFirst, complete);
-    expect(askedMoreThanOne(turn.reply)).toBe(false);
-    expect(turn.reply.match(/[?]/g)).toHaveLength(1);
-  });
-
-  it('two questions then one: asks again and uses the single question', async () => {
-    let calls = 0;
-    const complete = async (_s: string, _m: unknown, max: number) => {
-      if (max === 5) return 'NO';
-      calls++;
-      return calls === 1 ? 'How much is it, and how often do you pay?' : 'How often do you pay?';
-    };
-    const turn = await storyGuideReply(campaign, afterFirst, complete);
-    expect(turn.reply).toBe('How often do you pay?');
-  });
-
-  it('a repeat of an earlier question is never sent', async () => {
-    const msgs = [...afterFirst, g('About how much does that cost you each month?'), t('a lot'), ];
-    const complete = async (_s: string, _m: unknown, max: number) => (max === 5 ? 'NO' : 'About how much does that cost you each month?');
-    const turn = await storyGuideReply(campaign, msgs, complete);
-    expect(isRepeatQuestion(turn.reply, msgs)).toBe(false);
-    expect(earlierGuideQuestions(msgs)).toHaveLength(1);
-  });
-});
 
 describe('item 2: no invented status in the title or the body', () => {
   const teller = [FIRST, "Just that when I go to work almost all of my salary goes to child care. I'm almost thinking of leaving my job and staying home. At least then I'll be with my kids. And just have my husband work", "We're paying about 10k a year"];

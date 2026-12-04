@@ -1,5 +1,7 @@
 import { callClaudeStreamFast, fixedTextStream, readWhole } from '@/lib/claude-stream';
-import { storyGuideReply } from '@/lib/story-guide-turn';
+import { callClaude } from '@/lib/claude';
+import { getCampaignTopic } from '@/lib/campaign-topic';
+import { storyGuideTurn, JUDGE_MAX_TOKENS } from '@/lib/story-guide-turn';
 import { storyChatSchema, parseBody } from '@/lib/schemas';
 import { chatLimiter, getClientIp } from '@/lib/rate-limit';
 import { verifyTurnstile } from '@/lib/turnstile';
@@ -69,7 +71,7 @@ export async function POST(request: Request) {
   const admin = createAdminClient();
   const { data: campaign } = await admin
     .from('campaigns')
-    .select('headline, description, story_prompt, usage_statement, campaign_type, approval_status, language')
+    .select('id, headline, description, story_prompt, usage_statement, campaign_type, approval_status, language')
     .in('slug', campaignSlugCandidates(campaignSlug))
     .eq('approval_status', 'approved')
     .eq('campaign_type', 'storytelling')
@@ -83,10 +85,20 @@ export async function POST(request: Request) {
     'Content-Type': 'text/plain; charset=utf-8',
     'Cache-Control': 'no-cache',
   };
-  // The budget, the earned closing and the ask are decided in code
-  // (storyGuideReply); the model only words the question.
+  // The model leads the interview and words each question. Code decides the
+  // fixed lines, the ask, when to stop, and rejects wordings that break a hard
+  // guard (storyGuideTurn).
   try {
-    const turn = await storyGuideReply(campaign, messages, (system, msgs, max, feature, blocks) => readWhole(callClaudeStreamFast(blocks ?? system, msgs, max, undefined, feature)));
+    // The subject the ask names, in the campaign's own topic phrase (cached per campaign).
+    const topic = await getCampaignTopic({ id: campaign.id, headline: campaign.headline, description: campaign.description, language: campaign.language });
+    const turn = await storyGuideTurn({
+      campaign,
+      topic,
+      messages,
+      // Sufficiency is one judgement for the app's default generation model; any failure means "continue".
+      judge: (system, user) => callClaude(system, user, JUDGE_MAX_TOKENS, { temperature: 0, signal: AbortSignal.timeout(12000), feature: 'story-guide-judge' }),
+      complete: (system, msgs, max, feature) => readWhole(callClaudeStreamFast(system, msgs, max, undefined, feature)),
+    });
     return new Response(fixedTextStream(turn.reply), { headers });
   } catch (err) {
     console.error('Story interview chat API error:', err);
