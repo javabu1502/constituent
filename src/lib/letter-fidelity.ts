@@ -107,12 +107,28 @@ function selfTailProblem(s: string, ctx: LetterContext): { cutAt: number } | nul
 }
 
 /** "..., so that concern is addressed": a verdict on their worry that they never gave. */
-const ADDRESSED = /\b(?:(?:that|this|the|your|my|their)\s+)?(?:concerns?|worr(?:y|ies)|doubts?|fears?)\s+(?:is|are|would be|will be|gets?)\s+(?:already\s+|fully\s+|now\s+)?(?:addressed|answered|resolved|met|handled|covered|taken care of)\b/i;
-function addressedProblem(s: string, ctx: LetterContext): { cutAt: number } | null {
+const ADDRESSED = /\b(?:(?:that|this|the|your|my|their)\s+)?(?:concerns?|objections?|worr(?:y|ies)|doubts?|fears?)\s+(?:(?:is|are|would be|will be|gets?)\s+(?:already\s+|fully\s+|now\s+)?(?:addressed|answered|resolved|met|handled|covered|taken care of|unfounded)|(?:does|do)\s+not\s+hold(?:\s+up)?)\b|\b(?:addresses|answers)\s+(?:that\s+too|that\s+as\s+well|(?:that|this|those|these|the)\s+(?:[a-z-]+\s+){0,2}?(?:concerns?|objections?|worr(?:y|ies)))\b/i;
+/** The cut point of a verdict clause; `resume` is where the rest of the sentence starts again when the clause was followed by a colon and the point. */
+type AddressedCut = { cutAt: number; resume?: number };
+function addressedProblem(s: string, ctx: LetterContext): AddressedCut | null {
   const m = ADDRESSED.exec(s);
   if (!m || ADDRESSED.test(ctx.supporter)) return null;
   const comma = s.lastIndexOf(',', m.index);
-  return { cutAt: comma >= 0 ? comma : m.index };
+  const cutAt = comma >= 0 ? comma : m.index;
+  // "...answers the concern that the change puts patients at risk": when the clause is the only place a point is stated, it is not a verdict to trim.
+  const keepsAllPoints = (resume: number | undefined) => {
+    if (!ctx.points?.length) return true;
+    const kept = s.slice(0, cutAt) + (resume === undefined ? '' : s.slice(resume));
+    const removed = s.slice(cutAt, resume ?? s.length);
+    return talkingPointCoverage(removed, ctx.points).covered.every((pt) => talkingPointCoverage(kept, [pt]).covered.length > 0);
+  };
+  // "..., and the ordinance answers that too: feed must be sealed": the clause goes and what follows the colon stays as its own sentence.
+  const after = /^(?:\s+directly)?\s*:\s*(?=\S)/.exec(s.slice(m.index + m[0].length));
+  if (after) {
+    const resume = m.index + m[0].length + after[0].length;
+    if (s.slice(resume).split(/\s+/).length >= 3) return keepsAllPoints(resume) ? { cutAt, resume } : null;
+  }
+  return keepsAllPoints(undefined) ? { cutAt } : null;
 }
 /** A clause that only states what the writer wants or asks is not a claim about the world. */
 const ASK_CLAUSE = /^\W*(?:(?:i|we)\s+(?:am|are|\'m|\'re)?\s*(?:ask\w*|want\w*|urge|hope|support|write|writ\w+|believe|am writing)\b|please\b)/i;
@@ -274,9 +290,11 @@ export function classifySentences(body: string, ctx: LetterContext): { sent: str
 }
 
 /** The sentence cut back to the part that stands (before the unsupported clause), or null when too little is left. */
-function cutBack(s: string, cutAt: number): string | null {
+function cutBack(s: string, cutAt: number, resume?: number): string | null {
   const head = s.slice(0, cutAt).replace(/[,;\s]+$/, '');
-  return head.split(/\s+/).length >= 5 ? `${head}.` : null;
+  if (head.split(/\s+/).length < 5) return null;
+  const tail = resume === undefined ? '' : s.slice(resume).trim();
+  return tail ? `${head}. ${tail.charAt(0).toUpperCase()}${tail.slice(1)}` : `${head}.`;
 }
 
 /** Why a sentence may not stand, or null. */
@@ -338,7 +356,7 @@ export function cutBackKeepsPoint(sentence: string, why: string, ctx: LetterCont
   if (!ctx.points?.length || talkingPointCoverage(sentence, ctx.points).covered.length === 0) return false;
   const s = sentence.trim();
   const cut = addressedProblem(s, ctx) ?? selfTailProblem(s, ctx) ?? causalProblem(s, ctx) ?? trailingProblem(s, ctx);
-  const kept = cut ? cutBack(s, cut.cutAt) : null;
+  const kept = cut ? cutBack(s, cut.cutAt, (cut as AddressedCut).resume) : null;
   return !!kept && !letterSentenceProblem(kept, ctx);
 }
 
@@ -428,7 +446,7 @@ export function stripLetterProblemsDetailed(body: string, ctx: LetterContext, op
         const soft = !!addressed || !!self;
         if (soft && opts.hardOnly) { out.push(sentence); continue; }
         const cut = addressed ?? self ?? causalProblem(s, ctx) ?? trailingProblem(s, ctx);
-        const kept = cut ? cutBack(s, cut.cutAt) : null;
+        const kept = cut ? cutBack(s, cut.cutAt, (cut as AddressedCut).resume) : null;
         if (kept && !letterSentenceProblem(kept, ctx)) { out.push(kept); cuts.push({ sentence: s, why, kept, kind: soft ? 'soft' : 'hard' }); continue; }
         if (carriesPointOrPerson(s, ctx)) { out.push(sentence); cuts.push({ sentence: s, why, kept: s, kind: soft ? 'soft' : 'hard', left: true }); continue; }
         cuts.push({ sentence: s, why, kept: null, kind: soft ? 'soft' : 'hard' });
@@ -542,7 +560,7 @@ export function repairForRestore(sentence: string, ctx: LetterContext, userText:
     }
     if (why === CAUSAL_WHY || why === ADDRESSED_WHY) {
       const cut = addressedProblem(s, ctx) ?? selfTailProblem(s, ctx) ?? causalProblem(s, ctx) ?? trailingProblem(s, ctx);
-      const kept = cut ? cutBack(s, cut.cutAt) : null;
+      const kept = cut ? cutBack(s, cut.cutAt, (cut as AddressedCut).resume) : null;
       if (!kept) return null;
       s = kept;
       continue;

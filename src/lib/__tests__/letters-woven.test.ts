@@ -163,6 +163,41 @@ describe('j: stance wording follows how firmly the person spoke', () => {
   });
 });
 
+describe('verdict clauses on an opposing argument', () => {
+  const pts = ['Opponents say chickens attract rats.', 'The ordinance requires feed to be kept in sealed containers and coops to be cleaned weekly.', 'A hen is quieter than a barking dog, and the ordinance bans roosters.'];
+  const ctx: LetterContext = { supporter: 'I want four hens in my yard. Code enforcement told me in March I would be fined $250.', material: 'Let residents keep a few backyard hens.', points: pts };
+  it('trims "which addresses that concern" and keeps the point', () => {
+    const s = 'The ordinance requires feed to be kept in sealed containers and coops to be cleaned weekly, which addresses that concern.';
+    expect(stripLetterProblems(s, ctx)).toBe('The ordinance requires feed to be kept in sealed containers and coops to be cleaned weekly.');
+  });
+  it('trims "the rooster ban addresses the loudest concern directly"', () => {
+    const s = 'A hen is quieter than a barking dog, and the rooster ban addresses the loudest concern directly.';
+    expect(stripLetterProblems(s, ctx)).toBe('A hen is quieter than a barking dog.');
+  });
+  it('trims "the ordinance answers that too:" and keeps the point after the colon', () => {
+    const s = 'Others say hens attract rats, and the ordinance answers that too: feed must be kept in sealed containers and coops cleaned weekly.';
+    expect(stripLetterProblems(s, ctx)).toBe('Others say hens attract rats. Feed must be kept in sealed containers and coops cleaned weekly.');
+  });
+  it('trims "does not hold" and "is unfounded"', () => {
+    expect(stripLetterProblems('The ordinance requires feed to be kept in sealed containers every week, so the objection does not hold.', ctx)).toBe('The ordinance requires feed to be kept in sealed containers every week.');
+    expect(stripLetterProblems('The ordinance requires feed to be kept in sealed containers every week, so that worry is unfounded.', ctx)).toBe('The ordinance requires feed to be kept in sealed containers every week.');
+  });
+  it('leaves the verdict alone when the person said it', () => {
+    const s = 'The ordinance requires feed to be kept in sealed containers every week, and I think that answers the cost worry.';
+    expect(stripLetterProblems(s, { ...ctx, supporter: `${ctx.supporter} I think that answers the cost worry.` })).toBe(s);
+  });
+  it('leaves a clause that is the only place an opposing point is stated', () => {
+    const c2: LetterContext = { ...ctx, points: ['Opponents say the change puts patients at risk.', 'Twenty-seven states already let experienced nurse practitioners practice without a supervising contract.'] };
+    const s = 'Twenty-seven states already let experienced nurse practitioners practice without a supervising contract, and the evidence from those states answers the concern that the change puts patients at risk.';
+    expect(stripLetterProblems(s, c2)).toBe(s);
+  });
+  it('never drops a sentence that carries a point when it cannot be trimmed', () => {
+    const s = 'The ordinance requires sealed feed containers, which addresses that concern.';
+    const r = stripLetterProblems(s, ctx);
+    expect(r).toContain('sealed feed containers');
+  });
+});
+
 describe('k and l', () => {
   it('k: no minimum beyond a stub; ceilings stay', () => {
     expect(checkWordRange(87, 'letter_plain')).toEqual([]);
