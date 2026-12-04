@@ -180,3 +180,47 @@ describe('federal recipients: byte-identical to main', () => {
     expect(out.subject).toBe('From your constituent in Reno: School bus funding');
   });
 });
+
+import eight from './fixtures/subject-eight.json';
+import { sameWord, stem } from '../subject-line';
+
+describe('the eight live drafts', () => {
+  const expected: Record<string, string | null> = {
+    '01-adult-dental': null, '03-sidewalk-repair': null, '09-smoke-outdoor-workers': null, '12-utility-shutoff-hedge': null,
+    '05-postal-standards': 'business', '13-wage-theft-es': 'waiting', '17-medicare-hearing-aids': 'left', '18-public-records-fees-oppose': 'stopped',
+  };
+  for (const [id, why] of Object.entries(expected)) {
+    it(`${id}: ${why ? 'not kept, ' + why : 'kept'}`, () => {
+      const e = (eight as Record<string, { said: string; subject: string; billRef: string | null; topic: string }>)[id];
+      const r = personalSubject(e.subject, { supporter: e.said, billRef: e.billRef, topic: e.topic, city: 'Reno' });
+      if (why) { expect(r.subject).toBeNull(); expect(r.reason).toContain(why); } else expect(r.subject).toBe(e.subject);
+    });
+  }
+  it('the false one still fails', () => {
+    const r = personalSubject("Medicare left me with a $5,200 hearing aid bill I can't pay", { supporter: 'I welded for 37 years and I cannot hear my own grandkids. The hearing aids they quoted me, I think it was around $5,200.', topic: 'Medicare should cover hearing aids' });
+    expect(r.subject).toBeNull();
+    for (const w of ['left', 'bill', 'cantpay']) expect(r.reason).toContain(w);
+  });
+  it('unable to hear is the same claim as cannot hear', () => {
+    expect(subjectProblems('Unable to hear my grandkids', ctxOf('I welded and I cannot hear my own grandkids'))).toEqual([]);
+    expect(subjectProblems("I can't hear my grandkids", ctxOf('I am unable to hear my grandkids'))).toEqual([]);
+    expect(subjectProblems('Unable to hear my grandkids', ctxOf('I love my grandkids')).join()).toContain('canthear');
+  });
+});
+
+describe('matching words', () => {
+  const same: Array<[string, string]> = [
+    ['wage', 'wages'], ['stop', 'stopped'], ['cost', 'costing'], ['business', 'businesses'], ['weld', 'welding'], ['weld', 'welded'], ['teacher', 'teachers'],
+    ['lose', 'losing'], ['school', 'schools'], ['counselor', 'counselors'], ['student', 'students'], ['rent', 'rented'], ['bus', 'buses'], ['family', 'families'],
+    ['pay', 'paying'], ['clinic', 'clinics'], ['tooth', 'tooth'], ['sidewalk', 'sidewalks'], ['repair', 'repairs'], ['repair', 'repaired'], ['complaint', 'complaints'],
+    ['wait', 'waiting'], ['borrow', 'borrowed'], ['month', 'months'], ['roof', 'roofing'], ['smoke', 'smoking'], ['notice', 'notices'], ['Medicaid', 'medicaid'],
+    ['filling', 'fillings'], ['route', 'routes'], ['Avenue', 'avenue'], ['hear', 'hearing'], ['find', 'finding'], ['grandkid', 'grandkids'],
+  ];
+  for (const [a, b] of same) it(`${a} = ${b}`, () => { expect(sameWord(a, b)).toBe(true); expect(sameWord(b, a)).toBe(true); });
+  const diff: Array<[string, string]> = [['bill', 'pay'], ['left', 'lift'], ['cost', 'coast'], ['wage', 'wig'], ['car', 'cart'], ['stop', 'step'], ['high', 'higher'.slice(0, 2)], ['rent', 'rental'.slice(0, 3)], ['die', 'dye'], ['plan', 'plant'], ['sick', 'six']];
+  for (const [a, b] of diff) it(`${a} != ${b}`, () => expect(sameWord(a, b)).toBe(false));
+  it('stems the same way on both sides', () => { expect(stem('Wages')).toBe(stem('wage')); expect(stem("Student's")).toBe(stem('students')); });
+  it('numbers compare by value, not by stem', () => { expect(subjectProblems('2 counselors here', ctxOf('two counselors here'))).toEqual([]); expect(subjectProblems('20 counselors here', ctxOf('two counselors here')).join()).toContain('20'); });
+  it('light words are not claims', () => { expect(subjectProblems('Rent came with a notice while we waited', ctxOf('rent notice waited')).join()).not.toContain('came'); });
+  it('a colon in a kept line becomes a comma behind the bill reference', () => expect(withBillRef('Hygienist for 16 years: adults lose teeth', 'SB 233')).toBe('SB 233: Hygienist for 16 years, adults lose teeth'));
+});

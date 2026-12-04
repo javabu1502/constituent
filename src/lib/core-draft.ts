@@ -763,7 +763,7 @@ Draft the core message.`;
     const truth = personalSubject(rawSubject, {
       supporter: letterCtx.supporter,
       billRef: campaign?.bill_ref ?? null,
-      topic: [campaign?.headline, campaign?.bill_title, inputIssue, inputGoal].filter(Boolean).join(' '),
+      topic: [campaign?.headline, campaign?.bill_title, campaign?.description, campaign?.target_level === 'federal' ? 'federal national' : campaign?.target_level, inputIssue, inputGoal].filter(Boolean).join(' '),
       city,
     });
     const subjectDrafted = !!subject;

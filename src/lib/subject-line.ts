@@ -14,12 +14,19 @@ export type SubjectVerb = 'support' | 'oppose' | 'cosponsor' | null;
 
 const MAX_LEN = 90;
 
-const FUNCTION_WORDS = new Set(
-  ('a an the and or but nor so yet of to in on at by for from with without into onto over under about as than then that this these those it its ' +
-    'is are was were be been being am do does did done has have had having will would can could should shall may might must not no t s d ll re ve m ' +
-    'i me my mine we us our ours you your he him his she her hers they them their theirs who whom whose which what when where why how ' +
-    'there here very just also too if up out off all any each some more most such only own same other another both few much many ' +
-    'please thank thanks vote yes support oppose cosponsor').split(' ')
+// Connecting and light words are never claims: articles, prepositions, conjunctions, pronouns, auxiliaries, and light verbs
+// (be, have, do, get, come, go, make, take, give, keep, let, put, say, see, need, want) with their forms. English, then Spanish.
+const LIGHT_WORDS = new Set(
+  ('a an the and or but nor so yet of to in on at by for from with without within into onto over under about above across after against along among around as before behind below beside between beyond during except inside near off out outside past since through throughout till until up upon via while than then that this these those it its itself ' +
+    'is are was were be been being am isn aren wasn weren do does did done doing don didn doesn has have had having hasn haven hadn will would shall should can could may might must ought not no yes t s d ll re ve m ' +
+    'i me my mine myself we us our ours ourselves you your yours he him his she her hers they them their theirs who whom whose which what when where why how whether ' +
+    'there here very just also too if up all any each some more most such only own same other another both few much many one ever never now still again even ' +
+    'get gets got gotten getting come comes came coming go goes went gone going make makes made making take takes took taken taking give gives gave given giving keep keeps kept keeping let lets letting put puts putting say says said saying see sees saw seen seeing need needs needed needing want wants wanted wanting ' +
+    'please thank thanks vote support oppose cosponsor ' +
+    'el la los las un una unos unas y o pero ni que de del al a en con sin por para sobre entre hasta desde como cuando donde mientras si no ' +
+    'yo mi mis me nos nuestro nuestra nuestros nuestras tu tus su sus se le les lo es son era eran fue fueron ser estar esta estan estoy esto eso este ese ' +
+    'ha han he hemos hay haber tiene tienen tengo tener hace hacer hago va van voy ir quiero quiere necesito necesita favor apoye apoyo vote ' +
+    'muy mas tambien ya aun solo todo toda todos todas').split(' ')
 );
 
 const NUMBER_WORDS: Record<string, number> = {
@@ -32,8 +39,9 @@ const HARDSHIP = /\b(?:die[sd]?|dying|death|deaths|dead|deceased|funeral|passed 
 const ACCUSATION = /\b(?:lied|lie|lies|lying|liar|liars|corrupt\w*|betray\w*|shame|shameful|failed|failing|failure|ignor\w*|refus\w*|criminal\w*|crimin\w*|greed\w*|steal\w*|stole|fraud\w*|bribe\w*|coward\w*|hypocrit\w*|disgrace\w*|disgust\w*|you (?:have|are|did|do|don't|never|won't|will)|your (?:failure|lies|greed|silence))\b/i;
 const TITLED_NAME = /\b(?:Sen(?:ator)?|Rep(?:resentative)?|Mr|Mrs|Ms|Dr|Gov(?:ernor)?|Mayor|President|Speaker|Chair(?:man|woman)?|Commissioner|Councilm\w+|Judge)\.?\s+[A-Z][a-z]+/;
 
-function stem(w: string): string {
-  let s = w.toLowerCase().replace(/'s$/, '').replace(/[^a-z0-9]/g, '');
+/** One stemmer, used on both sides. */
+export function stem(w: string): string {
+  let s = w.toLowerCase().replace(/[\u2019']s$/, '').replace(/[^a-z0-9]/g, '');
   if (/^\d+$/.test(s)) return s;
   if (s.length > 4 && s.endsWith('ies')) s = s.slice(0, -3) + 'y';
   else if (s.length > 4 && /(?:ches|shes|sses|xes|zes)$/.test(s)) s = s.slice(0, -2);
@@ -41,23 +49,42 @@ function stem(w: string): string {
   if (s.length > 5 && s.endsWith('ing')) s = s.slice(0, -3);
   else if (s.length > 4 && s.endsWith('ed')) s = s.slice(0, -2);
   else if (s.length > 5 && s.endsWith('ly')) s = s.slice(0, -2);
-  if (s.length > 3 && s.endsWith('e')) s = s.slice(0, -1);
-  if (/(.)\1$/.test(s) && s.length > 3) s = s.slice(0, -1);
+  if (s.length > 4 && /(.)\1$/.test(s) && !/(?:ss|ll|ff|zz)$/.test(s)) s = s.slice(0, -1);
+  if (s.length > 3 && s.endsWith("e")) s = s.slice(0, -1);
   return s;
 }
 
-/** Content stems of a text: numbers by value (digits or words), everything else lightly stemmed. Function words are dropped. */
-function contentStems(text: string): string[] {
-  const t = text.replace(/(\d),(?=\d{3}\b)/g, '$1').replace(/(\d)\s*(?:k)\b/gi, (_m, d) => `${d}000`);
+const INFLECTION = /^(?:s|es|d|ed|ing|ly|er|ers|est|ment|ments|al|ion|ions|ive|ful|less|ness|ity|y|ies|[a-z](?:ed|ing|er|ers))$/;
+
+/** Two words are the same word when they share a stem, or one is the other plus an ordinary ending (at least four shared letters). */
+export function sameWord(a: string, b: string): boolean {
+  const x = a.toLowerCase(), y = b.toLowerCase();
+  if (x === y) return true;
+  if (/^\d/.test(x) || /^\d/.test(y)) return false;
+  if (stem(x) === stem(y)) return true;
+  const [short, long] = x.length <= y.length ? [x, y] : [y, x];
+  return short.length >= 4 && long.startsWith(short) && INFLECTION.test(long.slice(short.length));
+}
+
+/** "unable to hear", "cannot hear" and "can't hear" are one claim. */
+function normalizeCapability(text: string): string {
+  return text
+    .replace(/[\u2019]/g, "'")
+    .replace(/\b(?:am |is |are |was |were )?(?:unable to|not able to|cannot|can't|can not|couldn't|could not|won't be able to)\s+(\w+)/gi, (_m, v: string) => ` cant${v.toLowerCase()} `)
+    .replace(/\b(?:unable|cannot|can't|can not)\b/gi, ' cant ');
+}
+
+/** The claim words of a text: numbers by value (digits or words); light words dropped; everything else lowercase. */
+export function claimWords(text: string): string[] {
+  const t = normalizeCapability(text).replace(/\bAve\b\.?/g, 'Avenue').replace(/\bSt\b\.?/g, 'Street').replace(/\bRd\b\.?/g, 'Road').replace(/\bBlvd\b\.?/g, 'Boulevard').replace(/(\d),(?=\d{3}\b)/g, '$1').replace(/(\d)\s*k\b/gi, (_m, d) => `${d}000`);
   const out: string[] = [];
-  for (const raw of t.match(/[A-Za-z0-9]+(?:'[a-z]+)?|\d+(?:\.\d+)?/g) ?? []) {
+  for (const raw of t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').match(/\d+(?:\.\d+)?|[A-Za-z]+(?:'[a-z]+)?/g) ?? []) {
     const lower = raw.toLowerCase();
     if (/^\d/.test(lower)) { out.push(String(Number(lower))); continue; }
     if (lower in NUMBER_WORDS) { out.push(String(NUMBER_WORDS[lower])); continue; }
     const base = lower.replace(/'s$/, '');
-    if (FUNCTION_WORDS.has(base) || FUNCTION_WORDS.has(lower)) continue;
-    const st = stem(base);
-    if (st.length > 0) out.push(st);
+    if (LIGHT_WORDS.has(base) || LIGHT_WORDS.has(lower)) continue;
+    out.push(base);
   }
   return out;
 }
@@ -97,8 +124,9 @@ export function subjectProblems(subject: string, ctx: SubjectTruthContext): stri
     const place = /^(?:street|st|avenue|ave|road|rd|drive|boulevard|blvd|lane|way|park|lake|valley|county|city|hospital|school|center|river|creek|bridge|heights|springs)$/i.test(m[2]) && ctx.supporter.toLowerCase().includes(pair);
     if (!place && !allowedText.includes(pair) && !sponsorText.includes(m[2].toLowerCase())) { problems.push('names a person'); break; }
   }
-  const have = new Set(contentStems(`${ctx.supporter} ${ctx.topic ?? ''} ${ctx.city ?? ''} ${ctx.billRef ?? ''} ${(ctx.sponsors ?? []).join(' ')}`));
-  const missing = contentStems(s).filter((w) => !have.has(w));
+  const have = claimWords(`${ctx.supporter} ${ctx.topic ?? ''} ${ctx.city ?? ''} ${ctx.billRef ?? ''} ${(ctx.sponsors ?? []).join(' ')}`);
+  const haveNums = new Set(have.filter((w) => /^\d/.test(w)));
+  const missing = claimWords(s).filter((w) => (/^\d/.test(w) ? !haveNums.has(w) : !have.some((h) => sameWord(w, h))));
   if (missing.length) problems.push(`not theirs: ${[...new Set(missing)].join(', ')}`);
   return problems;
 }
@@ -117,7 +145,7 @@ const normRef = (r: string) => r.toLowerCase().replace(/[^a-z0-9]/g, '');
 export function withBillRef(personal: string, billRef: string | null | undefined): string | null {
   if (!billRef) return personal;
   if (normRef(personal).includes(normRef(billRef))) return personal;
-  const out = `${billRef}: ${personal}`;
+  const out = `${billRef}: ${personal.replace(/\s*:\s*/g, ', ')}`;
   return out.length <= MAX_LEN ? out : null;
 }
 
