@@ -107,7 +107,7 @@ export interface PersonaResult {
   questions: number;
   tellerWords: number;
   closed: string;
-  lines: { n: number; reply: string; kind: string; source: string; closeReason: string | null; fallback: string | null; hits: { guard: string; wording: string; why: string; attempt: number }[]; calls: number; softFlags: string[] }[];
+  lines: { n: number; reply: string; kind: string; source: string; closeReason: string | null; fallback: string | null; hits: { guard: string; tier?: string; wording: string; why: string; attempt: number }[]; calls: number; softFlags: string[] }[];
   title: string | null;
   draft: string | null;
   notes: string[];
@@ -150,7 +150,7 @@ async function run(p: StoryPersona): Promise<{ md: string; result: PersonaResult
     const soft: string[] = [];
     if (res.source !== 'fixed' && res.kind === 'question') {
       const body = reply.replace(/^(One more question|Una pregunta más)\.\s*/, '');
-      for (const v of checkReply(body, { messages, lang: langOf(campaign.language, messages) })) soft.push(`HARD GUARD VIOLATION IN SENT LINE ${v.guard}: ${v.quote}`);
+      for (const v of checkReply(body, { messages, lang: langOf(campaign.language, messages) }).filter((x) => x.tier === 'safety')) soft.push(`HARD-TIER VIOLATION IN SENT LINE ${v.guard}: ${v.quote}`);
     }
     if (reply.split(/\s+/).length > 60 && res.kind === 'question') soft.push('over 60 words');
     messages.push({ role: 'assistant', content: reply });
@@ -159,7 +159,7 @@ async function run(p: StoryPersona): Promise<{ md: string; result: PersonaResult
     const closing = res.kind === 'close';
     const words = tellerWordCount(messages);
     lines.push({ n: turn, reply, kind: res.kind, source: res.source, closeReason: res.closeReason, fallback: res.fallback, hits: res.hits, calls: res.calls.wording + res.calls.judge, softFlags: soft });
-    for (const h of res.hits) md.push(`_guard ${h.guard} rejected (attempt ${h.attempt}): "${h.wording}" (${h.why})_`, '');
+    for (const h of res.hits) md.push(`_guard ${h.guard} (${h.tier}) failed (attempt ${h.attempt}): "${h.wording}" (${h.why})_`, '');
     if (res.judged) md.push(`_judge: ${res.judged.enough ? 'enough' : `not enough, next: ${res.judged.next ?? 'none'}`}_`, '');
     const src = res.source === 'fixed' ? 'fixed' : res.source;
     md.push(`**Guide (${src}, ${res.kind}):** ${reply}`, '', `_Teller words ${words}; button ${storyCanDraft(messages) ? 'enabled' : 'disabled'}; questions so far ${questions}; model calls ${res.calls.wording + res.calls.judge}${res.closeReason ? `; close reason: ${res.closeReason}` : ''}${soft.length ? `; FLAGS: ${soft.join('; ')}` : ''}_`, '');
@@ -209,7 +209,7 @@ function indexMd(results: PersonaResult[]): string {
     out.push(`## ${r.name}`, '', `${r.questions} questions, ${r.tellerWords} teller words. Close: ${r.closed}.`, '');
     for (const l of r.lines) {
       out.push(`${l.n}. [${l.source}${l.kind === 'question' || l.kind === 'ask' ? '' : ', ' + l.kind}] ${l.reply}${l.closeReason ? `  (close reason: ${l.closeReason})` : ''}${l.fallback ? `  (fallback: ${l.fallback})` : ''}`);
-      for (const h of l.hits) out.push(`   - guard ${h.guard} hit (attempt ${h.attempt}): rejected "${h.wording}" (${h.why})`);
+      for (const h of l.hits) out.push(`   - guard ${h.guard} ${h.tier} hit (attempt ${h.attempt}): "${h.wording}" (${h.why})`);
       for (const f of l.softFlags) out.push(`   - ${f}`);
     }
     out.push('', r.title ? `Title: ${r.title}` : 'No draft.', r.draft ? `Draft: ${r.draft}` : '', r.notes.length ? `Notes: ${r.notes.join(' | ')}` : '', '');

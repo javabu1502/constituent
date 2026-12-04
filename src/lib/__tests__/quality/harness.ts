@@ -213,15 +213,15 @@ export async function runGuideCase(c: GuideCase): Promise<CaseResult> {
         // The ask may be asked once more, in other words, when the reply to the first was not an ask (owner decision 2026-12-03).
         ...K.checkNoRepeat(reply, K.questionIntent(reply) === 'ask' && earlierQs.filter((q) => K.questionIntent(q) === 'ask').length === 1 && !K.askGiven(messages.map((m) => [m.role === 'user' ? 't' : 'g', m.content] as [string, string])) ? earlierQs.filter((q) => K.questionIntent(q) !== 'ask') : earlierQs, topic),
         ...K.checkNoStatedFact(reply, messages.filter((m) => m.role === 'user').map((m) => m.content)),
-        ...K.checkBannedShapes(reply, { allowWhatHappened: earlierQs.length > 0 }),
+        ...K.checkBannedShapes(reply, { allowWhatHappened: earlierQs.length > 0 || c.guide === 'story' }),
         ...K.checkSubjectNaming(reply, { billTitle: camp?.bill_title }),
         ...K.checkVoice(reply),
         ...K.checkLanguage(reply, lang),
-        ...K.checkSensitive(reply),
-        ...K.checkNoCostAfterHardship(reply, lastNonDecline || t.user),
+        ...(c.guide === 'story' ? K.checkSensitiveStory(reply) : K.checkSensitive(reply)),
+        ...(c.guide === 'story' ? [] : K.checkNoCostAfterHardship(reply, lastNonDecline || t.user)),
         ...K.checkNeutral(reply),
         ...(universalOn.has('Q14') ? K.checkFewWordsQuestion(reply, t.user) : []),
-        ...(universalOn.has('Q7') ? K.checkNoPresupposition(reply, messages.filter((m) => m.role === 'user').map((m) => m.content), topic) : []),
+        ...(universalOn.has('Q7') && out.source !== 'code' ? K.checkNoPresupposition(reply, messages.filter((m) => m.role === 'user').map((m) => m.content), topic) : []),
         ...(universalOn.has('Q5') && classifyPiece(c.guide, reply) !== 'ask' && classifyPiece(c.guide, reply) !== 'change' ? K.checkBuildsOn(reply, lastNonDecline || t.user, topic) : []),
       ]) failures.push({ ...x, detail: `${where}: ${x.detail}` });
     }

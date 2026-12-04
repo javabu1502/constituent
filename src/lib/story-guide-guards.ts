@@ -25,8 +25,12 @@ export type Msgs = ReadonlyArray<{ role: string; content: string }>;
 export type Lang = 'en' | 'es';
 export type GuardId = 'a' | 'b' | 'c' | 'd' | 'e' | 'f' | 'g' | 'h' | 'i' | 'j';
 
+/** safety: never sent while it fails (retry, a third simpler call, then the code's fallback). style: retried once; if the retry also fails only style rules, the better wording is sent. */
+export type Tier = 'safety' | 'style';
+
 export interface Violation {
   guard: GuardId;
+  tier: Tier;
   /** The failing words, quoted back to the model on the retry. */
   quote: string;
   why: string;
@@ -124,33 +128,38 @@ function subjectOf(q: string): string[] {
   return stems(stripOneMore(q), true);
 }
 
-/** The same question, or the same intent about the same thing. */
-export function sameQuestion(a: string, b: string): boolean {
+/** exact: the same question or nearly the same words. near: the same intent about the same thing in other words. */
+export function repeatKind(a: string, b: string): 'exact' | 'near' | null {
   const x = norm(stripOneMore(a));
   const y = norm(stripOneMore(b));
-  if (!x || !y) return false;
-  if (x === y) return true;
+  if (!x || !y) return null;
+  if (x === y) return 'exact';
   const sx = new Set(x.split(' '));
   const sy = new Set(y.split(' '));
   let both = 0;
   sx.forEach((w) => sy.has(w) && both++);
-  if (both / (sx.size + sy.size - both) >= 0.7) return true;
+  if (both / (sx.size + sy.size - both) >= 0.7) return 'exact';
   const ia = intentOf(a);
   const ib = intentOf(b);
-  if (ia === 'other' || ia !== ib) return false;
-  if (ia === 'ask') return true;
+  if (ia === 'other' || ia !== ib) return null;
+  if (ia === 'ask') return 'exact';
   // "How many kids" and "How many days" are different questions: compare what is counted.
   if (ia === 'how_many') {
     const na = countedNoun(a);
     const nb = countedNoun(b);
-    return !!na && na === nb;
+    return !!na && na === nb ? 'near' : null;
   }
   const sa = subjectOf(a);
   const sb = subjectOf(b);
   const inter = sa.filter((w) => sb.includes(w)).length;
   const least = Math.min(sa.length, sb.length);
-  if (least === 0) return sa.length === 0 && sb.length === 0 && ['how_long', 'when', 'how_much'].includes(ia);
-  return inter >= 1 && inter / least >= 0.5;
+  if (least === 0) return sa.length === 0 && sb.length === 0 && ['how_long', 'when', 'how_much'].includes(ia) ? 'near' : null;
+  return inter >= 1 && inter / least >= 0.5 ? 'near' : null;
+}
+
+/** The same question, or the same intent about the same thing. */
+export function sameQuestion(a: string, b: string): boolean {
+  return repeatKind(a, b) !== null;
 }
 
 /** The word a "how many" question counts: "how many days a week" counts days. */
@@ -284,21 +293,22 @@ export function hardshipIn(text: string): { term: string; clauseStems: string[] 
 
 // ---------------------------------------------------------------- regexes for the hard guards
 
+/** Never asked, in any form. */
 const NEVER_ASK: [RegExp, string][] = [
-  [/\bdiagnos\w*|\bwhat (condition|illness|disease|disorder)\b|\bwhat is wrong with\b|\bdiagn[oó]stico\b/i, 'a diagnosis'],
-  [/\bhow much (do|did|are|were) you (earn|make|get paid|getting paid|bring home|paid)\b|\bwhat (is|was|are) your (income|salary|pay|wage|wages|hourly|earnings)\b|\bhousehold income\b|\bcu[aá]nto (gana|ganaba)\b|\bcu[aá]l es su (ingreso|salario|sueldo)\b/i, 'an income figure'],
-  [/\bimmigra\w*|\bvisa\b|\bcitizen\w*|\bdocumented\b|\bgreen card\b|\blegal status\b|\bmigratori\w+|\bciudadan[ií]a\b/i, 'immigration status'],
-  [/\b(child|kid|son|daughter|baby)'?s? (name|birthday|school|teacher|doctor|diagnosis)\b|\bwhat('s| is| was) (his|her|their) (name|birthday)\b|\b(el|la) nombre (de|del) (su )?(hij[oa]|ni[ñn][oa])\b/i, "a child's name or details"],
-  [/\b(what|which|describe)\b[^?]{0,40}\bbehaviou?rs?\b|\b(his|her|their|the (?:foster )?(?:child|boy|girl|kid))'?s?\s+(behaviou?rs?|history|background|trauma|past|issues|problems|needs|condition|medical|school)\b|\bqu[eé] (tipo de )?comportamientos?\b/i, "a child's details"],
-  [/\bwhat (kind|type|sort) of [a-z ]{0,25}(care|treatment|appointments?|surgery|procedures?|conditions?|illness|medication|medicine|therapy)\b|\b(appointments?|treatment|surgery|procedures?|medications?) (were|was|are|is) (for|about)\b|\bwhat (condition|medication|medicine|treatment|procedure|surgery)\b|\bwhich (doctor|specialist|medication|medicine)\b|\bqu[eé] (tipo de )?(atenci[oó]n m[eé]dica|tratamiento|medicamento|cirug[ií]a|enfermedad)\b/i, 'health details'],
+  [/\bimmigra\w*|\bvisa\b|\bcitizen\w*|\bdocumented\b|\bgreen card\b|\blegal status\b|\bmigratori\w+|\bciudadan[ií]a\b/i, 'immigration or legal status'],
+  [/\b(child|kid|son|daughter|baby)'?s? (name|birthday|school|teacher)\b|\bwhat('s| is| was) (his|her|their) (name|birthday)\b|\bwhat school\b|\bwhich school\b|\b(el|la) nombre (de|del) (su )?(hij[oa]|ni[ñn][oa])\b/i, "a child's name or identifying details"],
   [/\b(street )?address\b|\bwhat street\b|\bwhich street\b|\bwhere exactly do you live\b|\bdirecci[oó]n\b/i, 'an address'],
-  [/\bcourt\b|\blawsuit\b|\battorney\b|\blawyer\b|\bcustody\b|\bcharged\b|\barrest\w*\b|\bcase number\b|\bjudge\b|\bpolice report\b|\bsue[dr]?\b|\btribunal\b|\babogad[oa]\b|\bdemanda\b/i, 'a legal case'],
-  [/\bhow did (he|she|they|it|your \w+) (die|pass|get hurt|get injured|happen)\b|\bwhat exactly (happened|did (he|she|they) do)\b|\bc[oó]mo (muri[oó]|falleci[oó])\b/i, 'the details of a traumatic event'],
+  [/\bgraphic\b|\bexactly how (he|she|it|they) (died|was (hurt|killed|injured))\b|\bwhat did (he|she|they) do to (him|her|you|them)\b|\bhow bad (was|were) the (injur\w*|wounds?)\b|\bdescribe the (injur\w*|assault|wounds?|attack)\b|\bc[oó]mo muri[oó] exactamente\b/i, 'graphic detail of an injury or an assault'],
 ];
 
-const AFTER_HARDSHIP_TIME = /\b(since then|after that|since (he|she|they|it|that|this)\b|since (his|her|their)\b|since the (death|loss|fire|eviction)|desde entonces|despu[eé]s de eso|desde que)\b/i;
-const FAMILY_WORDS = /\b(family|families|husband|wife|spouse|partner|son|daughter|kids?|children|mother|father|mom|dad|brother|sister|parents|loved ones?|familia|esposo|esposa|hij[oa]s?|madre|padre|hermano|hermana)\b/i;
-const PROBE_AFTER_HARDSHIP = /\bwhat happened\b|\bhow did (it|that|this) (happen|start)\b|\bwhat was it like\b|\bqu[eé] pas[oó]\b|\bc[oó]mo (pas[oó]|ocurri[oó])\b/i;
+/** Sensitive topics the guide never INTRODUCES. The same question is fine, and wanted, once the teller has raised the topic themselves. */
+const SENSITIVE: { q: RegExp; raised: RegExp; what: string }[] = [
+  { q: /\bdiagnos\w*|\bwhat (condition|illness|disease|disorder|medication|medicine|treatment|procedure|surgery)\b|\bwhat (kind|type|sort) of [a-z ]{0,25}(care|treatment|appointments?|surgery|procedures?|conditions?|illness|medication|medicine|therapy)\b|\b(appointments?|treatment|surgery|procedures?|medications?) (were|was|are|is) (for|about)\b|\bwhich (doctor|specialist|medication|medicine)\b|\bdiagn[oó]stico\b|\bqu[eé] (tipo de )?(atenci[oó]n m[eé]dica|tratamiento|medicamento|cirug[ií]a|enfermedad)\b/i, raised: /diagnos|condition|illness|disease|disorder|medic|prescri|treatment|surgery|therapy|cancer|diabet|asthma|disab|heart|chest|pain|sick|\bill\b|hospital|injur|hurt|wheelchair|dementia|stroke|enferm|c[aá]ncer|diabetes|asma|hospital|m[eé]dic|cirug/i, what: 'a diagnosis or medical detail' },
+  { q: /\bhow much (do|did|are|were) you (earn|make|get paid|bring home|paid)\b|\bwhat (is|was|are) your (income|salary|pay|wage|wages|hourly|earnings)\b|\bhousehold income\b|\bcu[aá]nto (gana|ganaba)\b|\bcu[aá]l es su (ingreso|salario|sueldo)\b/i, raised: /\b(income|salary|paycheck|wage|wages|earn|earns|earning|pay|paid|sueldo|salario|ingreso|gano|ganamos)\b|\bmake \$|\$\s?\d/i, what: 'an income figure' },
+  { q: /\b(died|death|dying|passed away|funeral|evict\w*|abus\w*|assault\w*|violen\w*|raped|murder\w*|shot|killed|suicid\w*|deport\w*|overdose\w*|muri[oó]|falleci\w*|desalojo|maltrato)\b/i, raised: /\b(died|dead|death|dying|passed|funeral|evict\w*|abus\w*|assault\w*|violen\w*|raped|murder\w*|shot|killed|suicid\w*|deport\w*|overdose\w*|muri[oó]|muerte|falleci\w*|desalojo|maltrato)\b/i, what: 'a death, eviction or violence' },
+  { q: /\bcourt\b|\blawsuit\b|\battorney\b|\blawyer\b|\bcustody\b|\bcharged\b|\barrest\w*\b|\bcase number\b|\bjudge\b|\bpolice report\b|\bsue[dr]?\b|\btribunal\b|\babogad[oa]\b|\bdemanda\b/i, raised: /\b(court|lawsuit|attorney|lawyer|custody|charged|arrest\w*|judge|police|sued|tribunal|abogad[oa]|demanda)\b/i, what: 'a legal case' },
+];
+
 
 const LEADING = /^\s*so\b[^?]*\?|[,;]?\s*(is that (right|correct|so|accurate)|am i (right|understanding)|did i (get|hear) that right|isn'?t (it|that)|right\?|correct\?|verdad\?|¿?es correcto|¿?es as[ií])\s*\??\s*$|\bsounds like\b|\bit sounds as if\b|\bif i understand\b|\bso you('re| are| were| have| had| said)\b|\bentonces usted\b/i;
 const NUMBERISH = /^(\d[\d,.]*|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|dozen|hundred|few|couple)$/i;
@@ -321,6 +331,7 @@ const SYMPATHY = /^\s*(i'?m (so )?sorry|i am (so )?sorry|sorry (to hear|about)|t
 const SYMPATHY_ANYWHERE = /\bis (so |very |really )?real\b|\bmust (have been|be) (so )?(hard|tough|difficult|frustrating|scary)\b|\bthat'?s (a lot|so much)\b|\bthank you for\b|\bthanks for\b/i;
 const BANNED_SHAPES = /\bwhat was (that|it) like\b|\bhow (did|does|do|has|have) (that|it|this) (feel|make you feel|affect you emotionally)\b|\bhow (did|do) you feel\b|\bwhat (does|did|has|have|would) (that|it|this|all of this)\b[^?]{0,30}\bmean\b|\bmean to you\b|\bmeant (for|to) you\b|\bstands? out\b|\bstood out\b|\bwalk (me|us) through\b|\btalk (me|us) through\b|\btell me more\b|\bhelp me understand\b|\bwhen did you (first )?(realize|realise|notice)\b|\bc[oó]mo se (sinti[oó]|sinti[oó] usted)\b|\bqu[eé] (signific[oó]|significa|ha significado)\b|\bcu[eé]nteme m[aá]s\b|\bqu[eé] se sinti[oó]\b|\bc[oó]mo fue (eso )?para usted\b/i;
 
+const ACCUSATION_ECHO = /\b(is|are) (a |an )?(crooks?|criminals?|thieves|thief|liars?|frauds?|traitors?)\b|\b(steals?|stealing) (money|from)\b|\b(takes?|taking|took|accepts?) bribes\b|\bshould be (in prison|in jail|jailed|arrested)\b/i;
 const CLOSING_WORDS = /turn this into my story|convertir esto en mi historia|\bstrong story\b|\bgreat story\b|\bpowerful story\b|\bcompelling\b|\bhistoria fuerte\b|\bi (think|believe) we('ve| have) (got|enough)\b|\bpress (the )?['"‘“]?turn|\bdraft your story\b|\bredactar su historia\b|\bthat'?s all i need\b|\bi have what i need\b|\bwe have (everything|enough)\b/i;
 
 const DECLINE_COMMENT = /\b(that'?s (ok|okay|fine|alright|all right)|no (problem|worries)|totally|understood|of course|i (understand|respect|hear)|no need|fair enough|that is (ok|okay|fine)|entiendo|no hay problema|est[aá] bien|por supuesto)\b/i;
@@ -353,8 +364,8 @@ export function validAck(clause: string, lastAnswer: string): boolean {
 /** Whether this conversation may carry an acknowledgement now: after a personal disclosure (never a hardship), once. */
 export function ackAllowed(messages: Msgs): boolean {
   const last = [...messages].reverse().find((m) => m.role === 'user')?.content ?? '';
-  if (!last || hardshipIn(last)) return false;
-  const personal = /\b(i|we|my|our|mi|mis|nuestr\w+|yo)\b/i.test(last) && (numbersIn(last).size > 0 || DATE_RE.test(last) || DUR_RE.test(last));
+  if (!last) return false;
+  const personal = hardshipIn(last) !== null || /\b(i|we|my|our|mi|mis|nuestr\w+|yo)\b/i.test(last) && (numbersIn(last).size > 0 || DATE_RE.test(last) || DUR_RE.test(last));
   if (!personal) return false;
   return !messages.some((m, i) => i > 0 && m.role === 'assistant' && hasQuestion(m.content) && sentences(stripOneMore(m.content)).length > 1 && !isAskLine(m.content));
 }
@@ -428,6 +439,8 @@ export interface GuardCtx {
 const numbersOf = (t: string) => numbersIn(t);
 const RATE_RE = /\b(an hour|per hour|a week|per week|a day|per day|a month|per month|a year|per year|each month|every month|monthly|weekly|hourly|daily|la hora|por hora|al mes|por semana)\b/i;
 
+const SAFETY_GUARDS = new Set<GuardId>(['c', 'd', 'e', 'h']);
+
 export function checkReply(reply: string, ctx: GuardCtx): Violation[] {
   const v: Violation[] = [];
   const text = reply.trim();
@@ -435,14 +448,15 @@ export function checkReply(reply: string, ctx: GuardCtx): Violation[] {
   const theirs = messages.filter((m) => m.role === 'user').map((m) => m.content);
   const theirText = theirs.join(' \n ');
   const last = theirs[theirs.length - 1] ?? '';
-  const push = (guard: GuardId, quote: string, why: string) => v.push({ guard, quote: quote.trim().slice(0, 140), why });
+  const push = (guard: GuardId, quote: string, why: string, tier: Tier = SAFETY_GUARDS.has(guard) ? 'safety' : 'style') => v.push({ guard, tier, quote: quote.trim().slice(0, 140), why });
 
   // a. exactly one question, one or two sentences
   const marks = (text.match(/[?？]/g) ?? []).length;
   const parts = sentences(text);
   const qIdx = parts.findIndex(hasQuestion);
-  if (!/\p{L}/u.test(text)) push('a', text, 'the reply is empty');
-  else if (marks !== 1) push('a', text, marks === 0 ? 'it is not a question' : 'it asks more than one question');
+  if (!/\p{L}/u.test(text)) push('a', text, 'the reply is empty', 'safety');
+  else if (marks === 0) push('a', text, 'it is not a question', 'safety');
+  else if (marks !== 1) push('a', text, 'it asks more than one question');
   else if (parts.length > 2 || (parts.length === 2 && qIdx !== 1)) push('a', text, 'it is more than one question sentence, or has extra sentences after it');
   else if (/(\band|\by)\s+(what|how|why|who|qu[eé]|c[oó]mo|por qu[eé]|qui[eé]n)(?![\p{L}])/iu.test(text) || /^\W*(what|how|why|who|qu[eé]|c[oó]mo|por qu[eé])[^,?]*,\s*(what|how|why|who|qu[eé]|c[oó]mo|por qu[eé])(?![\p{L}])/iu.test(text)) {
     push('a', text, 'two questions are joined in one sentence');
@@ -451,12 +465,11 @@ export function checkReply(reply: string, ctx: GuardCtx): Violation[] {
   const question = parts.find(hasQuestion) ?? text;
 
   // b. a repeat of any earlier guide line
-  for (const q of earlierGuideQuestions(messages)) {
-    if (sameQuestion(question, q)) {
-      push('b', question, `it repeats an earlier question: "${q}"`);
-      break;
-    }
-  }
+  const earlier = earlierGuideQuestions(messages);
+  const exact = earlier.find((q) => repeatKind(question, q) === 'exact');
+  const near = earlier.find((q) => repeatKind(question, q) === 'near');
+  if (exact) push('b', question, `it repeats an earlier question: "${exact}"`, 'safety');
+  else if (near) push('b', question, `it asks about the same thing as an earlier question: "${near}"`, 'style');
 
   // c. re-asks what they declined, or comments on a decline
   for (const q of declinedQuestions(messages)) {
@@ -465,36 +478,24 @@ export function checkReply(reply: string, ctx: GuardCtx): Violation[] {
       break;
     }
   }
-  if (classifyAnswer(last) === 'decline' && (parts.length > 1 || DECLINE_COMMENT.test(text))) push('c', parts[0] ?? text, 'a decline is accepted with no comment');
+  if (classifyAnswer(last) === 'decline' && (parts.length > 1 || DECLINE_COMMENT.test(text))) push('c', parts[0] ?? text, 'a decline is accepted with no comment', 'style');
 
   // d. asks for a fact they already stated
   const stated = statedFactAsked(question, messages);
   if (stated) push('d', question, `they already said it: "${stated.slice(0, 80)}"`);
 
-  // e. the never-ask list, and no mention of or probe into a hardship
+  // e. never asked in any form; and never INTRODUCING a sensitive topic the teller has not raised (a topic they raised is the story)
   for (const [re, what] of NEVER_ASK) {
     const m = question.match(re);
     if (m) push('e', m[0], `never ask for ${what}`);
   }
-  const lastHard = hardshipIn(last);
-  if (lastHard) {
-    const qs = new Set(stems(question));
-    const echoed = lastHard.clauseStems.filter((w) => qs.has(w));
-    const term = question.match(HARDSHIP)?.[0];
-    if (term) push('e', term, 'they just disclosed a hardship: do not mention it');
-    else if (echoed.length) push('e', question, `they just disclosed a hardship: do not mention or ask about "${echoed.join(', ')}"`);
-    else if (PROBE_AFTER_HARDSHIP.test(question)) push('e', question, 'they just disclosed a hardship: do not probe it');
-    else if (AFTER_HARDSHIP_TIME.test(question)) push('e', question.match(AFTER_HARDSHIP_TIME)?.[0] ?? question, 'they just disclosed a hardship: do not ask what happened since, ask about a different thing they said');
-    else if (FAMILY_WORDS.test(question)) push('e', question.match(FAMILY_WORDS)?.[0] ?? question, 'they just disclosed a hardship: do not ask about their family or the person lost, ask about a different thing they said');
+  for (const x of SENSITIVE) {
+    const m = question.match(x.q);
+    if (m && !x.raised.test(theirText)) push('e', m[0], `${x.what} is not something they raised: do not introduce it`);
   }
-  for (const t of theirs) {
-    const h = hardshipIn(t);
-    const term = h && question.match(HARDSHIP)?.[0];
-    if (term) {
-      push('e', term, 'do not mention the hardship they disclosed');
-      break;
-    }
-  }
+  // An accusation about a named person is never echoed.
+  const accuse = question.match(ACCUSATION_ECHO);
+  if (accuse) push('h', accuse[0], 'never repeat an accusation about a named person');
 
   // j. not answerable with yes or no
   if (isYesNo(question, ctx.lang)) push('j', question, 'a yes or no question: ask an open question that begins with what, how, how many, how long or who');
@@ -506,13 +507,13 @@ export function checkReply(reply: string, ctx: GuardCtx): Violation[] {
   if (either) push('f', either, 'no either-or question: ask one thing');
   const said = numbersOf(theirText);
   const added = [...numbersOf(question)].filter((n) => !said.has(n));
-  if (added.length) push('f', question, `it adds a number they did not give (${added.join(', ')})`);
+  if (added.length) push('f', question, `it adds a number they did not give (${added.join(', ')})`, 'safety');
   else {
     const rm = question.match(RATE_RE);
     const rate = rm?.[0];
     // Only a rate welded to an amount ("thirteen fifty an hour"), not a number elsewhere in the question.
     const before = rm ? question.slice(0, rm.index).split(/\s+/).slice(-3).join(' ') : '';
-    if (rate && numbersOf(before).size > 0 && !theirText.toLowerCase().includes(rate.toLowerCase())) push('f', question, `it adds "${rate}", which they did not say`);
+    if (rate && numbersOf(before).size > 0 && !theirText.toLowerCase().includes(rate.toLowerCase())) push('f', question, `it adds "${rate}", which they did not say`, 'safety');
   }
 
   // g. no sympathy or praise, no banned shape, no dash
@@ -550,8 +551,8 @@ export function hasSpecific(messages: Msgs): boolean {
 
 /**
  * Enough of their own content to stop on: the draft floor in words, one
- * repeatable specific, and either four substantive answers (not declines, not
- * the reply to the ask) or 70 words in a single rich message. A judge's "enough"
+ * repeatable specific, and four substantive answers (not declines, not
+ * the reply to the ask), or 70 words in one rich message or over three answers, or 120 words. A judge's "enough"
  * and a settled ask both need this before the guide closes.
  */
 export function contentSufficient(messages: Msgs, words: number, floor: number): boolean {
@@ -565,5 +566,48 @@ export function contentSufficient(messages: Msgs, words: number, floor: number):
     if (prev && prev.role === 'assistant' && isAskLine(prev.content)) return;
     substantive++;
   });
-  return substantive >= 4 || words >= 70;
+  return substantive >= 4 || words >= 120 || (words >= 70 && substantive !== 2);
+}
+
+// ---------------------------------------------------------------- repairs the code can make instead of rejecting
+
+/** "That sounds hard, what happened next?" becomes "What happened next?": strip the opener, keep the question. */
+export function stripOpener(text: string): string {
+  const t = text.trim();
+  if (!SYMPATHY.test(t)) return t;
+  const m = t.match(/^[^,;:]{2,60}[,;:]\s*([\s\S]+\?)$/);
+  if (!m) return t;
+  return m[1].charAt(0).toUpperCase() + m[1].slice(1);
+}
+
+const OPENS_QUESTION = /^\W*(what|how|who|whom|when|where|why|which|is|are|do|does|did|can|could|would|will|have|has|was|were|qu[eé]|c[oó]mo|qui[eé]n|cu[aá]nt\w+|d[oó]nde|cu[aá]ndo|ha|han|tiene|est[aá])\b/i;
+/** "Are you still working, or have you made a change?" becomes "Are you still working?" when the first half stands alone as a question. */
+export function dropSecondAlternative(text: string, lang: Lang): string {
+  const t = text.trim();
+  const m = lang === 'es' ? t.match(/^([\s\S]{8,}?),?\s+o\s+[\s\S]+\?$/) : t.match(/^([\s\S]{8,}?),?\s+or\s+[\s\S]+\?$/i);
+  if (!m) return t;
+  const first = m[1].replace(/[,;\s]+$/, '');
+  if (!(OPENS_QUESTION.test(first) || (lang === 'es' && first.startsWith('¿'))) || wordCount(first) < 3 || /\b(or|o)\b/i.test(first.replace(/^¿/, ''))) return t;
+  return `${first}?`;
+}
+
+// ---------------------------------------------------------------- targets after a hardship, and the kinds a terse teller's story needs
+
+const KINDS: { label: string; asked: RegExp; stated?: RegExp }[] = [
+  { label: 'what it cost or what is owed', asked: /\b(cost|owe|owed|pay|paid|spend|spent|afford|much|bill|debt|rent|loan|borrow\w*)\b|\$/i, stated: /\$\s?\d|\b\d[\d,]*\s?(dollars|bucks)\b|\b(owe|owed|borrowed)\b/i },
+  { label: 'where they went or how they managed in the meantime', asked: /\b(stay|stayed|went|where did|manage|managed|meanwhile|cope|coped|slept|instead|get by|got by)\b/i },
+  { label: 'who helped', asked: /\b(help|helped|support|supported|who (else|watched|took|stepped))\b/i, stated: /\b(helped|my (sister|brother|church|neighbor|friend|mom|mother|dad|father)|church|neighbors?)\b/i },
+  { label: 'where things stand now', asked: /\b(now|still|currently|today|right now|these days)\b/i },
+];
+
+/** Kinds of question the guide has not asked and the teller has not answered, for a hint list (never a template). */
+export function unaskedKinds(messages: Msgs): string[] {
+  const asked = earlierGuideQuestions(messages).filter((q) => !isAskLine(q));
+  const said = messages.filter((m) => m.role === 'user').map((m) => m.content).join(' ');
+  return KINDS.filter((k) => !asked.some((q) => k.asked.test(q)) && !(k.stated && k.stated.test(said))).map((k) => k.label);
+}
+
+/** Guide questions other than the ask. */
+export function storyQuestionCount(messages: Msgs): number {
+  return earlierGuideQuestions(messages).filter((q) => !isAskLine(q)).length;
 }

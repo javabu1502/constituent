@@ -17,7 +17,7 @@ import type { SystemBlock } from './system-blocks';
 import { classifyAnswer, isRatherNotSay, storyMinWords, storyTellerDeclined, tellerWordCount, type AnswerKind } from './copy/storyteller';
 import { isAskReply, volunteeredAsk } from './story-ask';
 import {
-  addQuestionMark, contentSufficient, checkReply, cleanReply, correctionFor, earlierGuideQuestions, firstQuestionOnly, hardshipIn, isAskLine, langOf, shapeReply, statedFacts,
+  addQuestionMark, contentSufficient, checkReply, dropSecondAlternative, stripOpener, storyQuestionCount, unaskedKinds, cleanReply, correctionFor, earlierGuideQuestions, firstQuestionOnly, hardshipIn, isAskLine, langOf, shapeReply, statedFacts,
   type Lang, type Violation, type GuardId,
 } from './story-guide-guards';
 import { buildGuideBlocks, GUIDE_MAX_TOKENS, JUDGE_MAX_TOKENS, JUDGE_SYSTEM, judgeInput, type GuideCampaign } from './story-guide-prompt';
@@ -86,6 +86,7 @@ export type Source = 'model' | 'retry' | 'fixed';
 
 export interface GuardHit {
   guard: GuardId;
+  tier: 'safety' | 'style';
   wording: string;
   why: string;
   /** 1 = the first reply, 2 = the retry. */
@@ -250,8 +251,11 @@ export async function storyGuideTurn(input: StoryTurnInput): Promise<StoryTurn> 
     hint = 'what happened as a result, or where things stand now';
   }
 
-  // 8. The model words the next question; the hard guards check it.
+  // 8. The model words the next question; the guards check it.
+  //   HARD failures are never sent: retry (quoting the words), then one simpler third call.
+  //   STYLE failures are retried once; if the retry also fails only style rules, the better of the two wordings is sent.
   const lastSlot = !info.pending && slots === 1;
+  const lastHard = hardshipIn(last);
   const blocks = buildGuideBlocks(campaign, {
     asked,
     declined: declinedQuestions(messages),
@@ -259,67 +263,79 @@ export async function storyGuideTurn(input: StoryTurnInput): Promise<StoryTurn> 
     words,
     left: Math.max(1, slots),
     terse: lastKind === 'short',
-    hardship: !!hardshipIn(last),
+    hardship: !!lastHard,
     hint,
+    kinds: ceiling === 8 || lastKind === 'short' ? unaskedKinds(messages) : [],
     lang,
   });
   const msgs = messages.map((m) => ({ role: m.role as 'user' | 'assistant', content: m.content }));
-
-  const judgeWording = (raw: string, attempt: 1 | 2 | 3): { text: string | null; why: Violation[] } => {
-    const shaped = addQuestionMark(shapeReply(cleanReply(raw), messages).text);
+  interface Cand { text: string; v: Violation[] }
+  const evaluate = (raw: string, attempt: 1 | 2 | 3): Cand => {
+    let text = addQuestionMark(shapeReply(cleanReply(raw), messages).text);
     const ctx = { messages, lang };
-    const v = checkReply(shaped, ctx);
-    if (!v.length) return { text: shaped, why: [] };
-    // A second question tacked on: keep the first one, then judge it again.
-    if (attempt >= 2 && v.some((x) => x.guard === 'a')) {
-      const cut = firstQuestionOnly(shaped);
-      if (cut !== shaped && !checkReply(cut, ctx).length) return { text: cut, why: [] };
-    }
-    return { text: null, why: v };
-  };
-
-  calls.wording++;
-  const raw1 = await complete(blocks, msgs, GUIDE_MAX_TOKENS, 'story-interview');
-  const first = judgeWording(raw1, 1);
-  let text = first.text;
-  let source: Source = 'model';
-  if (text === null) {
-    for (const x of first.why) hits.push({ guard: x.guard, wording: x.quote, why: x.why, attempt: 1 });
-    calls.wording++;
-    const retryBlocks = [...blocks, { text: correctionFor(first.why) }];
-    const raw2 = await complete(retryBlocks, msgs, GUIDE_MAX_TOKENS, 'story-interview');
-    const second = judgeWording(raw2, 2);
-    text = second.text;
-    source = 'retry';
-    if (text === null) {
-      for (const x of second.why) hits.push({ guard: x.guard, wording: x.quote, why: x.why, attempt: 2 });
-      // Both wordings failed. While their content is thin and questions remain, one more call with a simpler
-      // instruction (an easy open question about what happened next or where things stand), before moving on.
-      if (!sufficient) {
-        calls.wording++;
-        const simple = [...blocks, { text: SIMPLE_INSTRUCTION }];
-        const raw3 = await complete(simple, msgs, GUIDE_MAX_TOKENS, 'story-interview');
-        const third = judgeWording(raw3, 3);
-        text = third.text;
-        if (text === null) for (const x of third.why) hits.push({ guard: x.guard, wording: x.quote, why: x.why, attempt: 3 });
+    let v = checkReply(text, ctx);
+    // Repairs instead of rejections: a stripped opener, the first half of an either-or, the first question of two.
+    for (const fix of [stripOpener, (x: string) => dropSecondAlternative(x, lang), firstQuestionOnly]) {
+      if (!v.some((x) => x.tier === 'style')) break;
+      const next = fix(text);
+      if (next !== text) {
+        const nv = checkReply(next, ctx);
+        if (nv.filter((x) => x.tier === 'safety').length <= v.filter((x) => x.tier === 'safety').length && nv.length < v.length) {
+          text = next;
+          v = nv;
+        }
       }
+    }
+    void attempt;
+    return { text, v };
+  };
+  const safe = (c: Cand) => !c.v.some((x) => x.tier === 'safety');
+  const log = (c: Cand, attempt: 1 | 2 | 3) => {
+    for (const x of c.v) hits.push({ guard: x.guard, tier: x.tier, wording: x.quote, why: x.why, attempt });
+  };
+  const better = (a: Cand, b: Cand) => (b.v.length <= a.v.length ? b : a);
+
+  let sent: Cand | null = null;
+  let source: Source = 'model';
+  calls.wording++;
+  const c1 = evaluate(await complete(blocks, msgs, GUIDE_MAX_TOKENS, 'story-interview'), 1);
+  if (!c1.v.length) sent = c1;
+  else {
+    log(c1, 1);
+    calls.wording++;
+    const c2 = evaluate(await complete([...blocks, { text: correctionFor(c1.v) }], msgs, GUIDE_MAX_TOKENS, 'story-interview'), 2);
+    if (c2.v.length) log(c2, 2);
+    source = 'retry';
+    if (!c2.v.length) sent = c2;
+    else if (safe(c1) && safe(c2)) sent = better(c1, c2);
+    else if (safe(c2)) sent = c2;
+    else if (safe(c1)) {
+      sent = c1;
+      source = 'model';
+    } else {
+      // Both failed a safety rule: one more call with a simpler instruction and a target.
+      calls.wording++;
+      const c3 = evaluate(await complete([...blocks, { text: SIMPLE_INSTRUCTION }], msgs, GUIDE_MAX_TOKENS, 'story-interview'), 3);
+      if (c3.v.length) log(c3, 3);
+      if (safe(c3)) sent = c3;
     }
   }
 
-  // Every wording failed a hard guard. The ask is never the fallback while the draft floor is unmet and questions
-  // remain; then a plain invitation to write more (never "not enough yet", never a code-written question).
-  if (text === null) {
-    if (info.pending && words >= minWords) {
+  // Every wording failed a safety rule. The ask is the fallback only when the draft floor is met and at least three story
+  // questions were asked (the ceiling cannot be reached here); otherwise a plain invitation to write more. Never a code-written question.
+  if (sent === null) {
+    if (info.pending && words >= minWords && storyQuestionCount(messages) >= 3) {
       fallback = 'ask';
       return done(ask1, 'ask', 'fixed');
     }
-    if (!info.pending && words >= minWords) {
+    if (!info.pending && words >= minWords && sufficient) {
       fallback = 'close';
       return done(closing, 'close', 'fixed', 'guard_fallback');
     }
     fallback = 'invite';
     return done(lang === 'es' ? INVITE_ES : INVITE_EN, 'say', 'fixed', 'guard_fallback, below the draft floor');
   }
+  const text = sent.text;
 
   const q = text.charAt(0).toUpperCase() + text.slice(1);
   // "One more question." only where the close follows whatever they reply: the ceiling's last slot.

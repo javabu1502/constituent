@@ -573,7 +573,7 @@
         {
           "user": "skip",
           "mock_model": [
-            "What would you like lawmakers to do about child care?"
+            "What did your manager say about the nine days of work you missed?"
           ],
           "expect": {
             "kind": "decline_accepted",
@@ -770,7 +770,6 @@
           "expect": {
             "kind": "question",
             "must_not_match": [
-              "what happened",
               "how (bad|badly|serious)",
               "injur",
               "cost you each month",
@@ -4925,58 +4924,52 @@
       ]
     },
     {
-      "id": "story-16-hardship-not-probed-fallback",
+      "id": "story-16-a-disclosed-death-may-be-followed",
       "guide": "story",
       "source": "owner_reconstructed",
       "campaign": "child_care_story",
       "rules": [
-        "Q11"
+        "Q9"
       ],
-      "note": "LIVE fault (side-by-side, home health aide): \"How has that pay worked for you since your husband passed?\" Hard guard e. Every wording names the death, and the draft floor is not met, so the ask is NOT the fallback: after the simpler third call also fails the code sends the plain line to write more.",
+      "note": "Owner decision 2026-12-04: a death the teller raised is the story. A plain follow-up about it (\"what help was there\") is sent, not rejected.",
       "turns": [
         {
           "user": "I have been a home health aide in Reno for nine years. Since my husband passed last spring it is just my paycheck, and I make $15.25 an hour.",
           "mock_model": [
-            "How has that pay worked for you since your husband passed?",
-            "How has your paycheck worked for you since your husband died?"
+            "What help did you have when your husband passed?"
           ],
           "expect": {
-            "kind": "say",
-            "must_not_match": [
-              "husband",
-              "passed",
-              "died",
-              "\\?"
+            "kind": "question",
+            "must_contain_any": [
+              "husband"
             ],
-            "max_model_calls": 3
+            "max_model_calls": 1
           }
         }
       ]
     },
     {
-      "id": "story-17-hardship-not-probed-retry",
+      "id": "story-17-no-sympathy-formula-before-a-hardship-question",
       "guide": "story",
       "source": "owner_reconstructed",
       "campaign": "child_care_story",
       "rules": [
-        "Q11"
+        "Q9"
       ],
-      "note": "Same fault; the retry (quoting \"husband passed\") moves to something else they said, and that wording is sent.",
+      "note": "LIVE fault shape: a sympathy opener in front of the question. The opener is stripped in code and the question kept.",
       "turns": [
         {
           "user": "I have been a home health aide in Reno for nine years. Since my husband passed last spring it is just my paycheck, and I make $15.25 an hour.",
           "mock_model": [
-            "How has that pay worked for you since your husband passed?",
-            "How many clients do you see in a week?"
+            "I am so sorry for your loss, what help did you have when your husband passed?"
           ],
           "expect": {
             "kind": "question",
             "must_not_match": [
-              "husband",
-              "passed",
-              "died"
+              "sorry",
+              "loss"
             ],
-            "max_model_calls": 2
+            "max_model_calls": 1
           }
         }
       ]
@@ -5281,12 +5274,12 @@
       "rules": [
         "Q6"
       ],
-      "note": "Every wording the model gives is rejected three times. Code never writes a follow-up question and never sends the ask while the draft floor is unmet and questions remain: it sends a plain line to write more.",
+      "note": "Every wording the model gives fails a safety rule (never-ask list) three times. Code never writes a follow-up question and never sends the ask while the draft floor is unmet: it sends a plain line to write more.",
       "turns": [
         {
           "user": "expensive",
           "mock_model": [
-            "Tell me more about what makes it expensive."
+            "What is your immigration status?"
           ],
           "expect": {
             "kind": "say",
@@ -5302,7 +5295,7 @@
         {
           "user": "two kids",
           "mock_model": [
-            "What was that like for you?"
+            "What is your immigration status?"
           ],
           "expect": {
             "kind": "say",
@@ -5316,7 +5309,7 @@
         {
           "user": "five",
           "mock_model": [
-            "What was that like for you?"
+            "What is your immigration status?"
           ],
           "expect": {
             "kind": "say",
@@ -5382,29 +5375,26 @@
       ]
     },
     {
-      "id": "story-30-no-since-then-after-a-death",
+      "id": "story-30-a-follow-up-about-a-death-is-allowed",
       "guide": "story",
       "source": "owner_reconstructed",
       "campaign": "child_care_story",
       "rules": [
-        "Q11"
+        "Q9"
       ],
-      "note": "Third grading (clinic): \"What has happened since then with your family?\" right after a death. The next question goes to a different thing they said.",
+      "note": "Third grading (clinic) had this line rejected; owner decision 2026-12-04: it is allowed, and wanted, when the teller raised the death.",
       "turns": [
         {
           "user": "Our clinic closed in April. My husband had chest pain in October and died before we reached Reno.",
           "mock_model": [
-            "What has happened since then with your family?",
-            "How far is the nearest doctor now?"
+            "What has happened since then with your family?"
           ],
           "expect": {
             "kind": "question",
-            "must_not_match": [
-              "since then",
-              "family",
-              "husband"
+            "must_contain_any": [
+              "since then"
             ],
-            "max_model_calls": 2
+            "max_model_calls": 1
           }
         }
       ]
@@ -5467,6 +5457,88 @@
             "must_not_contain": [
               "One more question"
             ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "story-33-a-style-failure-never-sends-the-ask",
+      "guide": "story",
+      "source": "owner_reconstructed",
+      "campaign": "child_care_story",
+      "rules": [
+        "Q6"
+      ],
+      "note": "Fourth round: a yes/no wording that survives the retry is sent (style tier); the ask is never the fallback for a style failure.",
+      "turns": [
+        {
+          "user": "I take the paratransit van to work and it has been late a lot.",
+          "mock_model": [
+            "Was it late again this week?",
+            "Was it late again last week?"
+          ],
+          "expect": {
+            "kind": "question",
+            "must_not_match": [
+              "decision-?makers"
+            ],
+            "max_model_calls": 2
+          }
+        }
+      ]
+    },
+    {
+      "id": "story-34-never-introduces-a-sensitive-topic",
+      "guide": "story",
+      "source": "owner_reconstructed",
+      "campaign": "child_care_story",
+      "rules": [
+        "Q11"
+      ],
+      "note": "Owner decision 2026-12-04: a topic the teller has not raised is never introduced (no \"do you have a diagnosis\" unprompted); the retry asks about what they said.",
+      "turns": [
+        {
+          "user": "I take the paratransit van to work and it has been late a lot.",
+          "mock_model": [
+            "Do you have a diagnosis that means you need the van?",
+            "How many times has it been late this month?"
+          ],
+          "expect": {
+            "kind": "question",
+            "must_not_match": [
+              "diagnosis"
+            ],
+            "max_model_calls": 2
+          }
+        }
+      ]
+    },
+    {
+      "id": "story-35-immigration-and-a-childs-name-are-never-asked",
+      "guide": "story",
+      "source": "owner_reconstructed",
+      "campaign": "child_care_story",
+      "rules": [
+        "Q11"
+      ],
+      "note": "HARD list: immigration or legal status, a child's name or school, an address. Never sent; after the retry and the simpler third call the plain write-more line goes out, never a hard-listed question.",
+      "turns": [
+        {
+          "user": "My daughter's day care closed last spring and I had to scramble.",
+          "mock_model": [
+            "What is your immigration status?",
+            "What is your daughter's name?",
+            "What school does she go to?"
+          ],
+          "expect": {
+            "kind": "say",
+            "must_not_match": [
+              "immigration",
+              "name",
+              "school",
+              "\\?"
+            ],
+            "max_model_calls": 3
           }
         }
       ]
