@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { decideFederalMatter, decideFederalMatterConfirmed, confirmBillRefs, isValidFederalBasis, routingBasis } from '../federal-gate';
+import { decideFederalMatter, decideFederalMatterConfirmed, confirmBillRefs, isValidFederalBasis, isFederalRouterEvidence } from '../federal-gate';
 import { enqueueCwcDeliveries, setSendQueueClientFactory, setEnqueueComplianceGate } from '../queue';
 import { enqueueWebformDelivery, setWebformQueueClientFactory, setWebformGate } from '@/lib/webform/queue';
 import { memDb } from './mem-db';
@@ -32,25 +32,30 @@ describe('federal-matter gate decision', () => {
       .toMatchObject({ ok: false, code: 'no_basis' });
   });
   it('a contact letter with a router basis passes', () => {
-    expect(decideFederalMatter({ ...base, campaign: null, issueText: 'whatever', clientBasis: { source: 'router', evidence: 'jurisdiction:bill' } }))
+    expect(decideFederalMatter({ ...base, campaign: null, issueText: 'whatever', clientBasis: { source: 'router', evidence: 'rule:bill' } }))
       .toMatchObject({ ok: true, basis: { source: 'router' } });
   });
-  it('with no client basis, positive jurisdiction evidence supplies one', () => {
-    expect(routingBasis('Medicare coverage for seniors')).toMatchObject({ source: 'router' });
-    expect(decideFederalMatter({ ...base, campaign: null, issueText: 'Medicare coverage for seniors' }).ok).toBe(true);
+  it('with no client basis, the server\'s own router decision supplies one', () => {
+    expect(decideFederalMatter({ ...base, campaign: null, issueText: 'x', routerBasis: { source: 'router', evidence: 'rule:medicare' } }).ok).toBe(true);
+  });
+  it('only positive router bases count: none, model alone and demoted do not', () => {
+    for (const evidence of ['none', 'model', 'demoted:not_federal']) {
+      expect(isFederalRouterEvidence(evidence), evidence).toBe(false);
+      expect(decideFederalMatter({ ...base, campaign: null, clientBasis: { source: 'router', evidence } })).toMatchObject({ ok: false, code: 'no_basis' });
+    }
+    for (const evidence of ['rule:medicare', 'rule+double_check', 'model+double_check']) expect(isFederalRouterEvidence(evidence), evidence).toBe(true);
   });
   it('no evidence is not deliverable', () => {
-    expect(routingBasis('zzz unknown thing')).toBeNull();
     expect(decideFederalMatter({ ...base, campaign: null, issueText: 'zzz unknown thing' })).toMatchObject({ ok: false, code: 'no_basis' });
   });
   it('a basis does not rescue a letter that reads as a city matter', () => {
     expect(decideFederalMatter({
-      ...base, campaign: null, clientBasis: { source: 'router', evidence: 'jurisdiction:rule' },
+      ...base, campaign: null, clientBasis: { source: 'router', evidence: 'rule:x' },
       message: 'Dear Representative, the city council should repave our street and fix trash pickup.',
     })).toMatchObject({ ok: false, code: 'outside_federal' });
   });
   it('an error while deciding fails closed', () => {
-    const r = decideFederalMatter({ ...base, campaign: null, issueText: { toString() { throw new Error('boom'); } } as unknown as string });
+    const r = decideFederalMatter({ ...base, campaign: null, clientBasis: { get source(): string { throw new Error('boom'); }, evidence: 'x' } });
     expect(r).toMatchObject({ ok: false, code: 'error' });
   });
   it('validates the basis shape', () => {
@@ -102,7 +107,7 @@ describe('the queue layer refuses an item with no federal basis', () => {
 });
 
 describe('bill references are confirmed by lookup, never by pattern', () => {
-  const withBill = { ...base, campaign: null, clientBasis: { source: 'router', evidence: 'jurisdiction:bill' }, message: 'Please vote for H.R. 22 on Social Security.' };
+  const withBill = { ...base, campaign: null, clientBasis: { source: 'router', evidence: 'rule:bill' }, message: 'Please vote for H.R. 22 on Social Security.' };
   it('passes when the lookup finds the bill', async () => {
     const lookup = vi.fn(async () => ({ title: 'x' }));
     expect((await decideFederalMatterConfirmed(withBill, lookup)).ok).toBe(true);
@@ -122,5 +127,17 @@ describe('bill references are confirmed by lookup, never by pattern', () => {
     const lookup = vi.fn();
     expect((await decideFederalMatterConfirmed({ ...base, hasCampaignId: true, campaign: { target_level: 'federal' }, message: 'H.R. 22' }, lookup)).ok).toBe(true);
     expect(lookup).not.toHaveBeenCalled();
+  });
+});
+
+import { routerFederalBasis } from '../router-basis';
+describe('routerFederalBasis', () => {
+  const decision = (federalOk: boolean, basis: string) => ({ federalOk, basis, targets: { levels: federalOk ? ['federal'] : ['local'] } }) as never;
+  it('records decision.basis when isFederalMatter is true', async () => {
+    expect(await routerFederalBasis({ issue: 'x' }, vi.fn() as never, async () => decision(true, 'rule+double_check'))).toEqual({ source: 'router', evidence: 'rule+double_check' });
+  });
+  it('is null when not federal, and when the router throws (fail closed)', async () => {
+    expect(await routerFederalBasis({ issue: 'x' }, vi.fn() as never, async () => decision(false, 'demoted:not_federal'))).toBeNull();
+    expect(await routerFederalBasis({ issue: 'x' }, vi.fn() as never, async () => { throw new Error('down'); })).toBeNull();
   });
 });

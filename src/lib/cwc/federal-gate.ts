@@ -1,7 +1,6 @@
 import { detectBillReferences } from '@/lib/bills';
 import { fetchFederalBillDetails } from '@/lib/bill-detection';
 import { assessFederalJurisdiction } from '@/lib/compliance/jurisdiction';
-import { getJurisdiction, jurisdictionSource, selectLevels } from '@/lib/issue-jurisdiction';
 
 /**
  * The delivery-side federal-matter gate.
@@ -15,11 +14,9 @@ import { getJurisdiction, jurisdictionSource, selectLevels } from '@/lib/issue-j
  *  - campaign: an organization chose Congress for a federal bill or issue.
  *    The campaign row is read on the server; the client cannot assert this.
  *    A campaign that targets Congress with a STATE bill is blocked.
- *  - router: the /contact routing decision says federal on positive evidence.
- *    Carried on the request as `federal_basis`. Until the PR #61 router is
- *    wired, the server derives the same answer from the existing jurisdiction
- *    rules (`routingBasis`), which count only a bill reference, a casework
- *    match or a curated topic rule, never an AI guess.
+ *  - router: the /contact routing decision (src/lib/routing, `isFederalMatter`)
+ *    says federal on positive evidence. The request may carry its `federal_basis`
+ *    (`decision.basis`); otherwise the server asks the router itself.
  *
  * A missing, malformed or non-federal basis is NOT deliverable, and so is an
  * error while deciding. Nothing here ever throws.
@@ -43,12 +40,9 @@ export function isValidFederalBasis(b: unknown): b is FederalBasis {
     && typeof x.evidence === 'string' && x.evidence.trim().length > 0 && x.evidence.length <= 100;
 }
 
-/** Positive jurisdiction evidence for a /contact letter, from the existing rules. */
-export function routingBasis(issueText: string): FederalBasis | null {
-  const source = jurisdictionSource(issueText);
-  if (source === 'none') return null;
-  if (!selectLevels(getJurisdiction(issueText)).includes('federal')) return null;
-  return { source: 'router', evidence: `jurisdiction:${source}` };
+/** Router bases that count as positive evidence. `none`, `model` alone and `demoted:not_federal` do not. */
+export function isFederalRouterEvidence(evidence: string): boolean {
+  return /^rule:.+/.test(evidence) || evidence === 'rule+double_check' || evidence === 'model+double_check';
 }
 
 export interface FederalGateInput {
@@ -58,6 +52,8 @@ export interface FederalGateInput {
   hasCampaignId: boolean;
   /** federal_basis from the request (the router), if any. Untrusted shape. */
   clientBasis?: unknown;
+  /** The server's own router decision (router-basis.ts), computed by the caller when the client sent no usable basis. */
+  routerBasis?: FederalBasis | null;
   issueText: string;
   subject?: string;
   message: string;
@@ -74,9 +70,10 @@ export function decideFederalMatter(input: FederalGateInput): FederalGateResult 
       }
       return { ok: true, basis: { source: 'campaign', evidence: `campaign:${c.target_level}` } };
     }
-    const basis = isValidFederalBasis(input.clientBasis) && input.clientBasis.source === 'router'
+    const client = isValidFederalBasis(input.clientBasis) && input.clientBasis.source === 'router' && isFederalRouterEvidence(input.clientBasis.evidence)
       ? input.clientBasis
-      : routingBasis(input.issueText);
+      : null;
+    const basis = client ?? (input.routerBasis && isValidFederalBasis(input.routerBasis) && isFederalRouterEvidence(input.routerBasis.evidence) ? input.routerBasis : null);
     if (!basis) return { ok: false, code: 'no_basis', detail: 'no positive evidence the matter is federal' };
     // An independent second look at the letter itself.
     if (assessFederalJurisdiction({ message: input.message, subject: input.subject }).outsideFederal) {

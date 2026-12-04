@@ -38,6 +38,9 @@ vi.mock('@/lib/cwc', () => ({
   enqueueCwcDeliveries: (...args: unknown[]) => mockEnqueue(...args),
 }));
 
+const mockRouter = vi.fn(async (_i?: unknown) => null as null | { source: 'router'; evidence: string });
+vi.mock('@/lib/cwc/router-basis', () => ({ routerFederalBasis: (i: unknown) => mockRouter(i) }));
+
 vi.mock('@/lib/turnstile', () => ({
   verifyTurnstile: vi.fn(() => Promise.resolve(true)),
 }));
@@ -138,7 +141,7 @@ describe('POST /api/track-send', () => {
       ...validBody,
       delivery_method: 'cwc',
       delivery_status: 'cwc_submitted',
-      federal_basis: { source: 'router', evidence: 'jurisdiction:bill' },
+      federal_basis: { source: 'router', evidence: 'rule:bill' },
       cwc: { prefix: 'Mr.', street: '1 Main St', zip: '95814', email: 'john@example.com', subject: 'Please act on climate', senate_class: 1 },
     };
     const post = async (body: unknown, ip: string) => {
@@ -154,6 +157,8 @@ describe('POST /api/track-send', () => {
     beforeEach(() => {
       process.env.CWC_DELIVERY_ENABLED = 'true';
       mockEnqueue.mockReset();
+      mockRouter.mockReset();
+      mockRouter.mockResolvedValue(null);
     });
     afterEach(() => {
       delete process.env.CWC_DELIVERY_ENABLED;
@@ -208,9 +213,11 @@ describe('POST /api/track-send', () => {
       const { federal_basis: _d, ...noBasis } = cwcBody as typeof cwcBody & { federal_basis?: unknown };
       void _d;
       mockEnqueue.mockResolvedValueOnce({ enqueued: 1, held: 0, blockedKeys: [], notFederalKeys: [], existing: [] });
+      mockRouter.mockResolvedValueOnce({ source: 'router', evidence: 'rule:medicare' });
       const { data } = await post({ ...noBasis, issue_area: 'Social Security', issue_subtopic: 'Medicare coverage for seniors', message_body: 'Please protect Medicare coverage for seniors.' }, '10.8.0.40');
       expect(data.cwc).toEqual({ status: 'queued' });
-      expect(mockEnqueue.mock.calls[0][0][0].federalBasis).toMatchObject({ source: 'router' });
+      expect(mockEnqueue.mock.calls[0][0][0].federalBasis).toMatchObject({ source: 'router', evidence: 'rule:medicare' });
+      expect(mockRouter).toHaveBeenCalledTimes(1);
     });
 
     it('deep link / restored draft: no client basis and a local issue is not queued', async () => {

@@ -10,7 +10,8 @@ import { recordSendRefusal } from '@/lib/send-refusals';
 import { verifyTurnstile } from '@/lib/turnstile';
 import { captchaStrictFor } from '@/lib/campaign-captcha';
 import { enqueueCwcDeliveries } from '@/lib/cwc';
-import { decideFederalMatterConfirmed, logFederalBlock, type FederalBasis, type FederalGateResult } from '@/lib/cwc/federal-gate';
+import { routerFederalBasis } from '@/lib/cwc/router-basis';
+import { decideFederalMatterConfirmed, isValidFederalBasis, isFederalRouterEvidence, logFederalBlock, type FederalBasis, type FederalGateResult } from '@/lib/cwc/federal-gate';
 import { cwcQueueRow } from '@/lib/cwc/queue';
 import { buildCwcQueueItem, shouldEnqueueCwc, type CampaignBillContext } from '@/lib/cwc/enqueue-from-send';
 import { buildWebformQueueItem, enqueueWebformDelivery, webformQueueRow } from '@/lib/webform/queue';
@@ -464,8 +465,14 @@ export async function POST(request: NextRequest) {
           campRow = (c as typeof campRow) ?? null;
           preloadedCampaign = campRow;
         }
+        // /contact: no usable basis from the client (deep link, restored draft,
+        // direct caller) means the server asks the router itself.
+        const clientOk = isValidFederalBasis(body.federal_basis) && isFederalRouterEvidence(body.federal_basis.evidence);
+        const routerBasis = !body.campaign_id && !clientOk
+          ? await routerFederalBasis({ issue: body.issue_area, ask: body.issue_subtopic, state: body.advocate_state, city: body.advocate_city })
+          : null;
         gate = await decideFederalMatterConfirmed({
-          campaign: campRow, hasCampaignId: !!body.campaign_id, clientBasis: body.federal_basis,
+          campaign: campRow, hasCampaignId: !!body.campaign_id, clientBasis: body.federal_basis, routerBasis,
           issueText: `${body.issue_area} ${body.issue_subtopic}`, subject: body.cwc?.subject, message: body.message_body,
         });
       } catch (e) {
