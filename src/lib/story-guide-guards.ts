@@ -9,7 +9,7 @@
  *   b  not a repeat of an earlier guide line (same question, or same intent about the same thing)
  *   c  never re-asks what they declined, never comments on a decline
  *   d  never asks for a fact they already stated (subject and slot both match)
- *   e  the never-ask list; no mention of or probe into a hardship just disclosed
+ *   e  the never-ask list; no present-tense question about a person the teller said died
  *   f  no leading confirmation, no either-or, no number or fact they did not give
  *   g  no sympathy or praise opener, no banned shape, no dash
  *   h  no closing line, no grading of the story
@@ -22,6 +22,7 @@ import { looksSpanish } from './interview-handoff';
 import { numbersIn } from './story-numbers';
 import { classifyAnswer, declinedQuestions } from './copy/storyteller';
 import { splitSentences } from './sentences';
+import { contentStems } from './story-faithful';
 
 export type Msgs = ReadonlyArray<{ role: string; content: string }>;
 export type Lang = 'en' | 'es';
@@ -290,6 +291,71 @@ export function hardshipIn(text: string): { term: string; clauseStems: string[] 
   return null;
 }
 
+// ---------------------------------------------------------------- a death the teller stated
+
+const DEATH_TERMS = /(?<![\p{L}])(was killed|were killed|got killed|killed|died|dies|dead|death|passed away|passed on|has passed|passed|murdered|was murdered|lost (?:my|our)|murió|murio|murieron|fue asesinad[oa]|falleci\w*|perdí a)(?![\p{L}])/iu;
+const RELATIONS = 'daughter|son|husband|wife|mother|father|mom|dad|mama|papa|brother|sister|child|baby|grandmother|grandfather|grandma|grandpa|grandson|granddaughter|partner|fiance|fiancee|friend|uncle|aunt|cousin|nephew|niece|stepdad|stepmom|hija|hijo|esposo|esposa|madre|padre|mamá|papá|hermano|hermana|abuelo|abuela|nieto|nieta|pareja|amigo|amiga|tío|tía|primo|prima';
+const MY_RELATION = new RegExp(`(?<![\\p{L}])(my|our|mi|mis|nuestr[oa]s?)\\s+(?:late\\s+|beloved\\s+|only\\s+|youngest\\s+|oldest\\s+|eldest\\s+|little\\s+|baby\\s+)?(${RELATIONS})(?![\\p{L}])`, 'giu');
+
+/** Who the teller said died, as the guide would say it to them ("your daughter", "su hijo"). Empty when no death was stated
+ *  or the person is not named by a relation. Read from every teller message, so a later question can still avoid them. */
+export function deathsIn(messages: Msgs): string[] {
+  const out: string[] = [];
+  const es = (t: string) => /[áéíóúñ]|\b(mi|mis|hijo|hija|esposo|esposa|murió)\b/i.test(t);
+  for (const m of messages) {
+    if (m.role !== 'user') continue;
+    for (const s of sentences(m.content)) {
+      // Clause by clause: "My phone died and my daughter is in fifth grade" is not a death.
+      for (const clause of s.split(/[;,]| and | but | y | pero /i)) {
+        if (!DEATH_TERMS.test(clause)) continue;
+        for (const r of clause.matchAll(MY_RELATION)) {
+          const rel = r[2].toLowerCase();
+          const phrase = es(clause) && !/^(my|our)$/i.test(r[1]) ? `su ${rel}` : `your ${rel}`;
+          if (!out.includes(phrase)) out.push(phrase);
+        }
+      }
+    }
+  }
+  return out;
+}
+
+/** The judge's central fact is one the Guide already asked: its content words (three of them, or all when it has fewer) sit in one earlier question. The judge is told never to name an asked fact; this is the backstop, so nothing is asked twice. */
+export function centralAlreadyAsked(central: string, asked: string[]): boolean {
+  const cs = [...new Set(contentStems(central))];
+  if (!cs.length) return false;
+  const need = Math.min(3, cs.length);
+  return asked.some((q) => {
+    const qs = new Set(contentStems(q));
+    return cs.filter((x) => qs.has(x)).length >= need;
+  });
+}
+
+/** The sentence put into the model's instructions when a death was stated. */
+export function goneNote(gone: string[], lang: Lang = 'en'): string {
+  const who = gone.join(' and ');
+  return lang === 'es'
+    ? `La persona dijo que murió: ${who}. Una pregunta sobre "ahora", "hoy" o "cómo está" es sobre la persona que habla y sobre quienes siguen vivos en su historia, nunca sobre quien murió.`
+    : `They said someone died: ${who}. A question about "now", "these days" or "how things are" is about the teller and the people still living in the story, never about ${gone.length === 1 ? 'that person' : 'them'}. A person who died has no "situation now".`;
+}
+
+const NOW_CUE = /\b(now|currently|today|these days|right now|at this point|still|situation|doing|condition|health|status|how (?:is|are)|where is|lives?|living|ahora|hoy|actualmente|todav[ií]a|situaci[oó]n|c[oó]mo est[aá])\b/i;
+const PAST_CUE = /\b(was|were|had|did|died|killed|happened|fue|era|tuvo|muri[oó]|pas[oó])\b/i;
+
+/** A present-tense question about someone the teller said died: "What is your daughter's situation now?" Returns the
+ *  phrase it used, or null. Narrow on purpose: it needs the named relation and a "now" cue and no past tense. */
+export function presentTenseAboutDead(question: string, gone: string[]): string | null {
+  if (!gone.length || !NOW_CUE.test(question)) return null;
+  for (const g of gone) {
+    const rel = g.replace(/^(your|su)\s+/i, '');
+    const re = new RegExp(`(?<![\\p{L}])(your|su|tu)\\s+${rel}(?![\\p{L}])`, 'iu');
+    const m = question.match(re);
+    if (!m) continue;
+    if (PAST_CUE.test(question)) continue;
+    return m[0];
+  }
+  return null;
+}
+
 // ---------------------------------------------------------------- regexes for the hard guards
 
 /** Never asked, in any form. */
@@ -492,6 +558,9 @@ export function checkReply(reply: string, ctx: GuardCtx): Violation[] {
     const m = question.match(x.q);
     if (m && !x.raised.test(theirText) && !(ctx.topicText && x.raised.test(ctx.topicText))) push('e', m[0], `${x.what} is not something they raised: do not introduce it`);
   }
+  // A present-tense question about someone the teller said died is never asked.
+  const gonePhrase = presentTenseAboutDead(question, deathsIn(messages));
+  if (gonePhrase) push('e', gonePhrase, `they said ${gonePhrase.replace(/^(your|su|tu)\s+/i, 'their ')} died: a question about now is about them or the people still living, never about the person who died`);
   // An accusation about a named person is never echoed.
   const accuse = question.match(ACCUSATION_ECHO);
   if (accuse) push('h', accuse[0], 'never repeat an accusation about a named person');

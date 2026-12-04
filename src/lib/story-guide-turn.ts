@@ -18,7 +18,7 @@ import type { SystemBlock } from './system-blocks';
 import { classifyAnswer, isRatherNotSay, storyMinWords, storyTellerDeclined, tellerWordCount, type AnswerKind } from './copy/storyteller';
 import { isAskReply, isAskDecline, volunteeredAsk } from './story-ask';
 import {
-  ASKS_ABOUT_DATA, addQuestionMark, consentLine, contentSufficient, sameSubject, stripConsent, checkReply, dropSecondAlternative, stripOpener, storyQuestionCount, unaskedKinds, cleanReply, correctionFor, earlierGuideQuestions, firstQuestionOnly, hardshipIn, isAskLine, langOf, shapeReply, statedFacts,
+  ASKS_ABOUT_DATA, addQuestionMark, consentLine, contentSufficient, sameSubject, stripConsent, checkReply, dropSecondAlternative, stripOpener, storyQuestionCount, unaskedKinds, cleanReply, correctionFor, earlierGuideQuestions, firstQuestionOnly, hardshipIn, isAskLine, langOf, shapeReply, statedFacts, deathsIn, centralAlreadyAsked,
   type Lang, type Violation, type GuardId,
 } from './story-guide-guards';
 import { buildGuideBlocks, GUIDE_MAX_TOKENS, JUDGE_MAX_TOKENS, JUDGE_SYSTEM, judgeInput, type GuideCampaign } from './story-guide-prompt';
@@ -106,7 +106,7 @@ export interface StoryTurn {
   /** Questions in all before the close: 5, or 8 for short answers. */
   ceiling: number;
   /** What the judge said, when it was asked. */
-  judged: { enough: boolean; next: string | null } | null;
+  judged: { enough: boolean; next: string | null; central: string | null; about: string | null } | null;
 }
 
 const userMsgs = (m: Msgs) => m.filter((x) => x.role === 'user');
@@ -133,6 +133,8 @@ interface AskInfo {
   pending: boolean;
   /** Their reply to the ask was not an ask, and a second wording is allowed. */
   second: boolean;
+  /** Story questions the guide asked after the last ask line. */
+  afterAsk: number;
 }
 
 export function askInfo(messages: Msgs): AskInfo {
@@ -156,14 +158,22 @@ export function askInfo(messages: Msgs): AskInfo {
     lastIsAsk,
     pending: ex.length === 0 && !volunteered,
     second: lastIsAsk && ex.length === 1 && !gave && !declined && lastReply !== null && lastKind !== 'decline' && lastKind !== 'write_it',
+    afterAsk: ex.length ? messages.filter((m, i) => i > ex[ex.length - 1].idx && m.role === 'assistant' && /[?？]/.test(m.content) && !isAskLine(m.content)).length : 0,
   };
 }
 
-function parseJudge(raw: string): { enough: boolean; next: string | null } | null {
-  const j = extractJSON(raw) as { enough?: unknown; next?: unknown } | null;
+const cleanPhrase = (v: unknown, max: number): string | null => (typeof v === 'string' && v.trim() && !/^(null|none|n\/a)$/i.test(v.trim()) ? v.trim().slice(0, max) : null);
+
+function parseJudge(raw: string): { enough: boolean; next: string | null; central: string | null; about: string | null } | null {
+  const j = extractJSON(raw) as { enough?: unknown; next?: unknown; central?: unknown; about?: unknown } | null;
   if (!j || typeof j.enough !== 'boolean') return null;
-  const next = typeof j.next === 'string' && j.next.trim() && j.next.trim().toLowerCase() !== 'null' ? j.next.trim().slice(0, 100) : null;
-  return { enough: j.enough, next: j.enough ? null : next };
+  const central = cleanPhrase(j.central, 120);
+  return { enough: j.enough, next: j.enough ? null : cleanPhrase(j.next, 100), central, about: central && (cleanPhrase(j.about, 80)?.split(/\s+/).length ?? 0) <= 8 ? cleanPhrase(j.about, 80) : null };
+}
+
+/** The hint with the death named, so a "where things stand now" hint is never about the person who died. */
+function hintWithGone(hint: string, gone: string[]): string {
+  return gone.length ? `${hint} (for the teller and the people still living; they said ${gone.join(' and ')} died, so never ask how ${gone.length === 1 ? 'that person is' : 'they are'} now)` : hint;
 }
 
 // ------------------------------------------------------------------ the turn
@@ -231,45 +241,83 @@ export async function storyGuideTurn(input: StoryTurnInput): Promise<StoryTurn> 
 
   // 5. Their reply to the ask was not an ask: one more wording, the last, so the close follows.
   if (info.second) return done(`${oneMore} ${askSecond(topic, lang)}`, 'ask', 'fixed');
-  // The ask was answered (or declined) and there is enough to draft from: close. No second judgement.
-  if (info.lastIsAsk && (info.gave || info.declined || info.times >= 2) && sufficient) return done(closing, 'close', 'fixed', info.declined ? 'ask_declined' : info.gave ? 'ask_answered' : 'ask_asked_twice');
+  const gone = deathsIn(messages);
+  const settled = info.lastIsAsk && (info.gave || info.declined || info.times >= 2);
+  const closeAfterAsk = info.declined ? 'ask_declined' : info.gave ? 'ask_answered' : 'ask_asked_twice';
+  // One story question was asked after the ask and answered: that was the last. Close.
+  if (info.afterAsk >= 1 && info.times >= 1 && (info.gave || info.declined || info.times >= 2) && sufficient) return done(closing, 'close', 'fixed', closeAfterAsk);
 
-  // 6. The ceiling. The ask takes the last slot when it is still owed.
   const qAsked = asked.length;
   const slots = ceiling - qAsked - (info.pending ? 1 : 0);
-  if (info.pending && slots <= 0) return done(ask1, 'ask', 'fixed');
-  if (!info.pending && qAsked >= ceiling) return askOrClose('ceiling');
 
-  // 7. One judgement: is there enough for a story a reader could use? Only once the draft floor is met.
+  /** The judge: enough or not, and the one thing a staffer would still need. Asked from the second answer on. */
+  let central: { phrase: string; about: string | null } | null = null;
   let hint: string | null = null;
-  if (judge && sufficient) {
+  const judge1 = async (): Promise<StoryTurn['judged']> => {
     try {
       calls.judge++;
-      judged = parseJudge(await judge(JUDGE_SYSTEM, judgeInput(campaign, messages, declinedQuestions(messages))));
+      const j = parseJudge(await judge!(JUDGE_SYSTEM, judgeInput(campaign, messages, declinedQuestions(messages), gone)));
+      // A central fact the Guide already asked is finished, whether or not they could answer it.
+      return j && j.central && centralAlreadyAsked(j.central, asked.filter((q) => !isAskLine(q))) ? { ...j, central: null, about: null } : j;
     } catch {
-      judged = null;
+      return null;
     }
-    if (judged?.enough) return askOrClose('judge');
-    hint = judged?.next ?? null;
-  } else if (words >= minWords) {
-    hint = 'what happened as a result, or where things stand now';
+  };
+  const answers = userMsgs(messages).filter((m) => !['decline', 'write_it'].includes(classifyAnswer(m.content))).length;
+
+  // The ask was answered (or declined) and there is enough to draft from. Unless the judge has something a staffer still needs
+  // and questions remain, close; then one more story question, the last.
+  let postAsk = false;
+  if (settled && sufficient) {
+    if (judge && qAsked < ceiling) {
+      judged = await judge1();
+      if (judged && !judged.enough && judged.central) {
+        central = { phrase: judged.central, about: judged.about };
+        postAsk = true;
+      }
+    }
+    if (!postAsk) return done(closing, 'close', 'fixed', closeAfterAsk);
+  }
+
+  // 6. The ceiling. The ask takes the last slot when it is still owed.
+  if (!postAsk) {
+    if (info.pending && slots <= 0) return done(ask1, 'ask', 'fixed');
+    if (!info.pending && qAsked >= ceiling) return askOrClose('ceiling');
+  }
+
+  // 7. One judgement: is there enough for a story a reader could use, and what would a staffer most need that they have not said?
+  //    Run from their second answer on (or from one answer that already reaches the draft floor). "Enough" is honoured only once the content is sufficient, and never while a central fact is open.
+  if (!postAsk) {
+    if (judge && (answers >= 2 || words >= minWords)) {
+      judged = await judge1();
+      if (judged?.enough && sufficient && !judged.central) return askOrClose('judge');
+      if (judged?.central) central = { phrase: judged.central, about: judged.about };
+      else if (judged?.enough && sufficient) return askOrClose('judge');
+      hint = judged?.next ?? null;
+      if (!hint && !central && words >= minWords) hint = 'what happened as a result, or where things stand now';
+    } else if (words >= minWords) {
+      hint = 'what happened as a result, or where things stand now';
+    }
+    if (hint) hint = hintWithGone(hint, gone);
   }
 
   // 8. The model words the next question; the guards check it.
   //   HARD failures are never sent: retry (quoting the words), then one simpler third call.
   //   STYLE failures are retried once; if the retry also fails only style rules, the better of the two wordings is sent.
-  const lastSlot = !info.pending && slots === 1;
+  const lastSlot = postAsk || (!info.pending && slots === 1);
   const lastHard = hardshipIn(last);
   const blocks0 = buildGuideBlocks(campaign, {
     asked,
     declined: declinedQuestions(messages),
     facts: statedFacts(messages),
     words,
-    left: Math.max(1, slots),
+    left: postAsk ? 1 : Math.max(1, slots),
     terse: lastKind === 'short',
     hardship: !!lastHard,
     hint,
     kinds: unaskedKinds(messages, ceiling === 8 || lastKind === 'short'),
+    central,
+    gone,
     lang,
   });
   // Their message asked what happens to what they write. The system has answered that; the model writes only the next interview question.

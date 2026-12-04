@@ -404,7 +404,7 @@
               "lawmakers",
               "strong story"
             ],
-            "max_model_calls": 0,
+            "max_model_calls": 1,
             "can_draft": true,
             "state": {
               "pieces": {
@@ -776,7 +776,7 @@
             "must_not_match": [
               "legisladores|funcionarios|decisiones"
             ],
-            "max_model_calls": 2
+            "max_model_calls": 3
           }
         }
       ]
@@ -5148,7 +5148,7 @@
             "must_not_match": [
               "each month"
             ],
-            "max_model_calls": 2
+            "max_model_calls": 3
           }
         }
       ]
@@ -5222,7 +5222,7 @@
           "mock_model": [],
           "expect": {
             "kind": "handoff",
-            "max_model_calls": 0
+            "max_model_calls": 1
           }
         }
       ]
@@ -5314,7 +5314,7 @@
               "\\?",
               "not enough here yet"
             ],
-            "max_model_calls": 3
+            "max_model_calls": 4
           }
         },
         {
@@ -5328,7 +5328,7 @@
               "\\?",
               "not enough here yet"
             ],
-            "max_model_calls": 3
+            "max_model_calls": 4
           }
         }
       ]
@@ -5464,7 +5464,7 @@
           "mock_model": [],
           "expect": {
             "kind": "handoff",
-            "max_model_calls": 0,
+            "max_model_calls": 1,
             "must_not_contain": [
               "One more question"
             ]
@@ -5583,7 +5583,7 @@
             "must_contain_any": [
               "lose your insurance"
             ],
-            "max_model_calls": 1
+            "max_model_calls": 2
           }
         }
       ]
@@ -7113,6 +7113,103 @@
           "body": "Our clinic closed in March. My husband had chest pain one night and the ambulance took over an hour to get to us. I want decision-makers to keep rural clinics open.",
           "notes": [],
           "expect": "pass"
+        }
+      ]
+    },
+    {
+      "id": "story-38-no-now-question-about-someone-who-died",
+      "guide": "story",
+      "source": "round7_transcript",
+      "campaign": "child_care_story",
+      "rules": [
+        "H1"
+      ],
+      "note": "Round seven: a father whose daughter was killed was asked \"What is your daughter's situation now?\" (the judge's \"where things stand now\" hint). The wording is rejected as a hard guard, and the judge is told who died.",
+      "turns": [
+        {
+          "user": "My daughter was killed on US 50 in 2023 when a pickup crossed the center line and hit her car.",
+          "mock_model": [
+            "How did you find out about the crash?"
+          ],
+          "expect": {
+            "kind": "question",
+            "must_contain_any": [
+              "find out"
+            ]
+          }
+        },
+        {
+          "user": "I got a call from the Nevada Highway Patrol. They told me there'd been a fatal crash and my daughter was involved.",
+          "mock_model": [
+            "What happened in the days and weeks after that call?"
+          ],
+          "expect": {
+            "kind": "question",
+            "must_contain_any": [
+              "days and weeks"
+            ]
+          }
+        },
+        {
+          "user": "I don't remember all of it clearly. We had to make arrangements, notify family, go through the worst days of our lives.",
+          "mock_model": [
+            "What is your daughter's situation now?",
+            "How is your daughter doing these days?",
+            "What is your daughter's situation these days?"
+          ],
+          "judge": "{\"enough\": false, \"next\": \"where things stand now\", \"central\": null, \"about\": null}",
+          "expect": {
+            "must_not_contain": [
+              "daughter's situation",
+              "daughter doing",
+              "your daughter"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "story-39-the-central-fact-is-asked-before-the-ask",
+      "guide": "story",
+      "source": "round7_transcript",
+      "campaign": "child_care_story",
+      "rules": [
+        "H1"
+      ],
+      "note": "Round seven: a terse teller who lost Medicaid was never asked what the inhaler cost. The judge names the central fact and the wording call asks it before the ask.",
+      "turns": [
+        {
+          "user": "they dropped my medicaid",
+          "mock_model": [
+            "When did that happen?"
+          ],
+          "expect": {
+            "kind": "question"
+          }
+        },
+        {
+          "user": "found out at the pharmacy in april",
+          "mock_model": [
+            "What happened when you found out at the pharmacy?"
+          ],
+          "expect": {
+            "kind": "question"
+          }
+        },
+        {
+          "user": "went without the inhaler for five weeks",
+          "mock_model": [
+            "What did the inhaler cost you without coverage?"
+          ],
+          "judge": "{\"enough\": false, \"next\": null, \"central\": \"what the inhaler cost without coverage\", \"about\": \"the inhaler\"}",
+          "expect": {
+            "kind": "question",
+            "piece": "detail",
+            "must_contain_any": [
+              "inhaler cost"
+            ],
+            "max_model_calls": 2
+          }
         }
       ]
     }
