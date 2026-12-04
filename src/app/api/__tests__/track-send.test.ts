@@ -159,7 +159,7 @@ describe('POST /api/track-send', () => {
     });
 
     it('reports queued when the content gate passes and the row is enqueued', async () => {
-      mockEnqueue.mockResolvedValue({ enqueued: 1, held: 0, blockedKeys: [] });
+      mockEnqueue.mockResolvedValue({ enqueued: 1, held: 0, blockedKeys: [], existing: [] });
       const { status, data } = await post(cwcBody, '10.8.0.1');
       expect(status).toBe(200);
       expect(mockEnqueue).toHaveBeenCalledTimes(1);
@@ -167,10 +167,22 @@ describe('POST /api/track-send', () => {
     });
 
     it('reports held / blocked from the content gate', async () => {
-      mockEnqueue.mockResolvedValueOnce({ enqueued: 0, held: 1, blockedKeys: [] });
+      mockEnqueue.mockResolvedValueOnce({ enqueued: 0, held: 1, blockedKeys: [], existing: [] });
       expect((await post(cwcBody, '10.8.0.2')).data.cwc).toEqual({ status: 'held' });
-      mockEnqueue.mockResolvedValueOnce({ enqueued: 0, held: 0, blockedKeys: ['k'] });
+      mockEnqueue.mockResolvedValueOnce({ enqueued: 0, held: 0, blockedKeys: ['k'], existing: [] });
       expect((await post(cwcBody, '10.8.0.3')).data.cwc).toEqual({ status: 'blocked' });
+    });
+
+    it('says so when the letter was already in the queue, instead of reporting it queued', async () => {
+      mockEnqueue.mockResolvedValueOnce({ enqueued: 0, held: 0, blockedKeys: [], existing: [{ messageKey: 'k', officeCode: 'SCA01', outcome: 'already_delivered' }] });
+      expect((await post(cwcBody, '10.8.0.20')).data.cwc).toEqual({ status: 'already_delivered' });
+      mockEnqueue.mockResolvedValueOnce({ enqueued: 0, held: 0, blockedKeys: [], existing: [{ messageKey: 'k', officeCode: 'SCA01', outcome: 'already_in_progress' }] });
+      expect((await post(cwcBody, '10.8.0.21')).data.cwc).toEqual({ status: 'already_in_progress' });
+    });
+
+    it('a resend that was requeued reads as queued', async () => {
+      mockEnqueue.mockResolvedValueOnce({ enqueued: 1, held: 0, blockedKeys: [], existing: [{ messageKey: 'k', officeCode: 'SCA01', outcome: 'requeued' }] });
+      expect((await post(cwcBody, '10.8.0.22')).data.cwc).toEqual({ status: 'queued' });
     });
 
     it('reports skipped with the reason when the payload cannot be built (single-token name)', async () => {

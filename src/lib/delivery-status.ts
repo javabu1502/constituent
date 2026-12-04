@@ -77,6 +77,34 @@ export function deliveryStatusInfo(status: string | null | undefined): DeliveryS
   return STATUSES[key] ?? { label: key ? key.replace(/_/g, ' ') : 'Unknown', outcome: 'self_sent' };
 }
 
+/**
+ * What the writer can do about a status that needs something from them, or
+ * null when there is nothing to do. A label says what happened; without this a
+ * "Not delivered" row was a dead end.
+ */
+export function deliveryNextStep(status: string | null | undefined): string | null {
+  const key = (status ?? '').trim();
+  switch (key) {
+    case 'cwc_refused':
+      return 'The office could not confirm your street address. Check the house number, then write to them again.';
+    case 'cwc_failed':
+    case 'webform_failed':
+      return 'We could not deliver this letter. Write to them again and press Open in my email to send it yourself.';
+    case 'cwc_skipped':
+    case 'webform_skipped':
+      return 'We could not prepare this letter for delivery. Write to them again and use Open in my email.';
+    case 'cwc_blocked':
+    case 'webform_blocked':
+      return 'This letter was not delivered. You can send it yourself from your own email.';
+    case 'cwc_held':
+    case 'webform_held':
+    case 'pending_review':
+      return 'We are checking it first. You do not need to do anything.';
+    default:
+      return null;
+  }
+}
+
 export function deliveryStatusLabel(status: string | null | undefined): string {
   return deliveryStatusInfo(status).label;
 }
@@ -142,6 +170,11 @@ const STATUS_RANK: Record<string, number> = {
   form_opened: 1,
   email_opened: 2,
   called: 2,
+  // Pressing Send to Congress after opening the email app is a stronger claim
+  // than the open. At the default rank of 2 it tied with email_opened and the
+  // row stayed "Opened in their email app" while the queue delivered it.
+  cwc_submitted: 3,
+  webform_submitted: 3,
   cwc_held: 3,
   webform_held: 3,
   cwc_queued: 3,

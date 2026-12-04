@@ -2094,7 +2094,7 @@ function OfficialSendCard({
                 const outcome = await onSend(submitStatus);
                 const d = describeCwcOutcome(outcome ?? undefined, lang);
                 setCwcState(d.state);
-                setCwcNote(noteFor(d.state, d.note));
+                setCwcNote(d.already ? d.note : noteFor(d.state, d.note));
               }}
               className={`flex items-center justify-center gap-2 w-full py-2.5 rounded-lg text-sm font-medium transition-colors ${cwcState === 'sent' ? 'bg-green-600 text-white cursor-default' : cwcState === 'held' ? 'bg-gray-500 text-white cursor-default' : cwcState === 'blocked' || cwcState === 'cooldown' ? 'bg-gray-300 dark:bg-gray-700 text-gray-600 dark:text-gray-300 cursor-default' : cwcState === 'sending' ? 'bg-purple-400 text-white cursor-wait' : 'bg-purple-600 hover:bg-purple-700 text-white'}`}
             >

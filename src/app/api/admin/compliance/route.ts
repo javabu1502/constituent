@@ -73,7 +73,34 @@ export async function GET() {
       };
     });
 
-  return NextResponse.json([...rows, ...orphans]);
+  // Held web-form letters wait in their own table. They were not listed here
+  // at all, and approving one answered 409 because only the CWC table was
+  // touched.
+  const { data: heldWeb, error: heldWebErr } = await admin
+    .from('webform_send_queue')
+    .select('id, message_key, official_name, message, created_at')
+    .eq('status', 'held')
+    .order('created_at', { ascending: true })
+    .limit(100);
+  if (heldWebErr) console.error('[admin/compliance] held web-form fetch failed:', heldWebErr.message);
+  const webOrphans = (heldWeb ?? [])
+    .filter((h) => !known.has(h.message_key as string))
+    .map((h) => {
+      const m = (h.message ?? {}) as { subject?: string; body?: string };
+      const subject = m.subject ? `"${m.subject}" ` : '';
+      return {
+        id: `webform-${h.id}`,
+        message_key: h.message_key,
+        decision: 'review',
+        reasons: ['Held before delivery through the office web form, and the screener verdict was never recorded.'],
+        categories: [],
+        message_excerpt: `${subject}to ${(h.official_name as string) ?? 'an office'}. ${(m.body ?? '').slice(0, 400)}`.trim(),
+        model: 'none',
+        created_at: h.created_at,
+      };
+    });
+
+  return NextResponse.json([...rows, ...orphans, ...webOrphans]);
 }
 
 /**
@@ -104,12 +131,17 @@ export async function PATCH(request: NextRequest) {
   // these as `queue-<row id>` so they are visible; releasing one goes
   // straight to the queue, because there is no verdict row to mark reviewed
   // and waiting for one would leave the mail stuck forever.
-  if (complianceId.startsWith('queue-')) {
-    const queueId = Number(complianceId.slice('queue-'.length));
+  const queueRef = complianceId.startsWith('queue-')
+    ? { table: 'cwc_send_queue' as const, id: Number(complianceId.slice('queue-'.length)) }
+    : complianceId.startsWith('webform-')
+      ? { table: 'webform_send_queue' as const, id: Number(complianceId.slice('webform-'.length)) }
+      : null;
+  if (queueRef) {
+    const queueId = queueRef.id;
     if (!Number.isFinite(queueId)) return NextResponse.json({ error: 'Review item not found' }, { status: 404 });
 
     const { data: row } = await admin
-      .from('cwc_send_queue')
+      .from(queueRef.table)
       .select('id, message_key, status')
       .eq('id', queueId)
       .maybeSingle();

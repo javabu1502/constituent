@@ -54,6 +54,8 @@ describe('cwc send queue', () => {
         return { data: claimed, error: null };
       },
       from: () => ({
+        // Existing-row lookup (enqueue) and the reviewer-rejection lookup.
+        select: () => ({ in: () => ({ eq: async () => ({ data: [], error: null }) }) }),
         upsert: async (rows: unknown[], opts: unknown) => {
           upserts.push({ rows, opts });
           return { error: null, count: (rows as unknown[]).length };
@@ -230,16 +232,30 @@ describe('cwc send queue', () => {
       expect(new Date(updates[0].patch.run_after as string).getTime()).toBeGreaterThan(t0);
     });
 
-    it('router and not-constituent are terminal (webform path / refusal own them)', async () => {
+    it('router: a letter that can move to the web form does; not-constituent is terminal', async () => {
       claimed = [job({ id: 1 }), job({ id: 2, message_key: 'u2:c1' })];
       const outcomes: SendCwcOutcome[] = [
         { sent: false, fallback: 'router', reason: 'not participating' },
         { sent: false, fallback: 'not-constituent', reason: 'state mismatch' },
       ];
       const send = vi.fn(async () => outcomes.shift()!);
-      const summary = await processCwcSendQueue({ workerId: 'w', environment: 'test', send });
+      const reroute = vi.fn(async () => ({ ok: true as const, formUrl: 'recipe:X' }));
+      const summary = await processCwcSendQueue({ workerId: 'w', environment: 'test', send, reroute });
       expect(summary).toMatchObject({ routed: 1, refused: 1 });
       expect(updates.map((u) => u.patch.status)).toEqual(['routed', 'refused']);
+      expect(updates[0].patch.last_error).toMatch(/^rerouted to web form/);
+    });
+
+    it("router with no other route FAILS the delivery, so it is never dropped silently", async () => {
+      claimed = [job({ id: 1 })];
+      const send = vi.fn(async (): Promise<SendCwcOutcome> => ({ sent: false, fallback: 'router', reason: 'not participating' }));
+      const reroute = vi.fn(async () => ({ ok: false as const, reason: 'no contact form we can file for this office' }));
+      const summary = await processCwcSendQueue({ workerId: 'w', environment: 'test', send, reroute });
+      expect(summary).toMatchObject({ routed: 0, failed: 1 });
+      expect(updates[0].patch.status).toBe('failed');
+      expect(updates[0].patch.last_error).toMatch(/no other route/);
+      // The message row is told too (delivery truth), not left at "Sending".
+      expect(updates.some((u) => u.patch.delivery_status === 'cwc_failed')).toBe(false); // job has no messageId in this fixture
     });
 
     it('compliance errors are terminal failures — retrying a bad payload is noise', async () => {

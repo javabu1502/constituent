@@ -86,3 +86,19 @@ describe('delivery status vocabulary', () => {
     expect(statusesForOutcome('delivered')).not.toContain('sent');
   });
 });
+
+import { deliveryNextStep } from '../delivery-status';
+describe('what the writer can do next', () => {
+  it('gives every not-delivered status a next step, and in-flight statuses none that asks for action', () => {
+    for (const status of ['cwc_refused', 'cwc_failed', 'webform_failed', 'cwc_skipped', 'webform_skipped', 'cwc_blocked', 'webform_blocked']) {
+      expect(deliveryNextStep(status), status).toBeTruthy();
+    }
+    expect(deliveryNextStep('cwc_delivered')).toBeNull();
+    expect(deliveryNextStep('email_opened')).toBeNull();
+    expect(deliveryNextStep('cwc_held')).toMatch(/do not need to do anything/);
+    expect(deliveryNextStep(null)).toBeNull();
+  });
+  it('has no em dashes', () => {
+    for (const status of ['cwc_refused', 'cwc_failed', 'cwc_skipped', 'cwc_blocked', 'cwc_held']) expect(deliveryNextStep(status)).not.toMatch(/—|–/);
+  });
+});

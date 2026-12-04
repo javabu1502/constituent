@@ -9,6 +9,7 @@ import { resolveOfficeCode } from '@/lib/cwc/offices';
 import { verifyConstituentForOffice } from '@/lib/cwc/verify';
 import { WEBFORM_MESSAGE_STATUS, setMessageDeliveryStatus } from '@/lib/cwc/message-status';
 import { notifyConstituent } from '@/lib/cwc/notify';
+import { reviewRejectedKeys } from '@/lib/cwc/review-rejected';
 import { hasWorkingRecipe } from '@/lib/webform/recipe-eligibility';
 import { dispatchWebformDrain } from '@/lib/webform/dispatch';
 import type { CwcDelivery } from '@/lib/cwc/types';
@@ -198,7 +199,23 @@ export async function buildWebformQueueItem(body: {
   };
 }
 
-export interface WebformEnqueueResult { status: 'queued' | 'held' | 'blocked' }
+/** The webform_send_queue row for an item. Shared with the canary's round trip. */
+export function webformQueueRow(item: WebformQueueItem, status: 'queued' | 'held') {
+  const message = item.messageId ? { ...item.message, messageId: item.messageId } : item.message;
+  return {
+    message_key: item.messageKey, official_id: item.officialId, official_name: item.officialName,
+    form_url: item.formUrl, constituent: item.constituent, message, status,
+  };
+}
+
+export interface WebformEnqueueResult {
+  /**
+   * queued / held: a row was created, or an earlier refused or failed one got
+   * a new attempt. already_delivered / already_in_progress: a row already
+   * existed and nothing new was queued, which used to be reported as queued.
+   */
+  status: 'queued' | 'held' | 'blocked' | 'already_delivered' | 'already_in_progress';
+}
 
 /**
  * Screen the message (same gate as CWC) and enqueue. The messages row is
@@ -217,6 +234,18 @@ export async function enqueueWebformDelivery(item: WebformQueueItem, opts: { ipH
     constituent: { prefix: item.constituent.prefix as CwcDelivery['constituent']['prefix'], firstName: item.constituent.firstName, lastName: item.constituent.lastName, address1: item.constituent.street, city: item.constituent.city, state: item.constituent.state, zip: item.constituent.zip, email: item.constituent.email },
     message: { subject: item.message.subject, topics: ['Government Operations and Politics'], constituentMessage: item.message.body },
   };
+  // A row that already exists is classified, never silently ignored.
+  const { data: found, error: findErr } = await db
+    .from('webform_send_queue')
+    .select('id, status')
+    .eq('message_key', item.messageKey)
+    .eq('official_id', item.officialId)
+    .maybeSingle();
+  if (findErr) throw new Error(`webform_send_queue lookup failed: ${findErr.message}`);
+  const prior = found as { id: number; status: string } | null;
+  // Nothing to screen or queue when the letter is already delivered or on its way.
+  if (prior?.status === 'sent') return { status: 'already_delivered' };
+  if (prior && prior.status !== 'failed' && prior.status !== 'refused') return { status: 'already_in_progress' };
   const { decision } = await gate({ messageKey: item.messageKey, delivery, db, ipHash: opts.ipHash });
   if (decision === 'block') {
     await setMessageDeliveryStatus(db, item.messageId, WEBFORM_MESSAGE_STATUS.blocked);
@@ -224,11 +253,34 @@ export async function enqueueWebformDelivery(item: WebformQueueItem, opts: { ipH
   }
   const status = decision === 'pass' ? 'queued' : 'held';
   const message = item.messageId ? { ...item.message, messageId: item.messageId } : item.message;
-  const { error } = await db.from('webform_send_queue').upsert(
-    { message_key: item.messageKey, official_id: item.officialId, official_name: item.officialName, form_url: item.formUrl, constituent: item.constituent, message, status },
-    { onConflict: 'message_key,official_id', ignoreDuplicates: true },
-  );
-  if (error) throw new Error(`webform_send_queue enqueue failed: ${error.message}`);
+
+  if (prior) {
+    if ((await reviewRejectedKeys(db, [item.messageKey])).has(item.messageKey)) {
+      await setMessageDeliveryStatus(db, item.messageId, WEBFORM_MESSAGE_STATUS.blocked);
+      return { status: 'blocked' };
+    }
+    // A new attempt, with the details as they are now (the address may have
+    // been corrected).
+    const { data: re, error: reErr } = await db
+      .from('webform_send_queue')
+      .update({
+        form_url: item.formUrl, constituent: item.constituent, message, status,
+        attempts: 0, run_after: new Date().toISOString(), last_error: null,
+        leased_by: null, lease_expires_at: null, updated_at: new Date().toISOString(),
+      })
+      .eq('id', prior.id)
+      .in('status', ['failed', 'refused'])
+      .select('id');
+    if (reErr) throw new Error(`webform_send_queue requeue failed: ${reErr.message}`);
+    if ((re ?? []).length === 0) return { status: 'already_in_progress' };
+    await setMessageDeliveryStatus(db, item.messageId, status === 'held' ? WEBFORM_MESSAGE_STATUS.held : WEBFORM_MESSAGE_STATUS.submitted);
+  } else {
+    const { error } = await db.from('webform_send_queue').upsert(
+      webformQueueRow(item, status),
+      { onConflict: 'message_key,official_id', ignoreDuplicates: true },
+    );
+    if (error) throw new Error(`webform_send_queue enqueue failed: ${error.message}`);
+  }
   if (status === 'held') {
     await setMessageDeliveryStatus(db, item.messageId, WEBFORM_MESSAGE_STATUS.held);
     await notifyConstituent(

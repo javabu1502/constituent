@@ -10,8 +10,9 @@ import { recordSendRefusal } from '@/lib/send-refusals';
 import { verifyTurnstile } from '@/lib/turnstile';
 import { captchaStrictFor } from '@/lib/campaign-captcha';
 import { enqueueCwcDeliveries } from '@/lib/cwc';
+import { cwcQueueRow } from '@/lib/cwc/queue';
 import { buildCwcQueueItem, shouldEnqueueCwc, type CampaignBillContext } from '@/lib/cwc/enqueue-from-send';
-import { buildWebformQueueItem, enqueueWebformDelivery } from '@/lib/webform/queue';
+import { buildWebformQueueItem, enqueueWebformDelivery, webformQueueRow } from '@/lib/webform/queue';
 import { CWC_MESSAGE_STATUS, WEBFORM_MESSAGE_STATUS, setMessageDeliveryStatus } from '@/lib/cwc/message-status';
 import { isStrongerStatus } from '@/lib/delivery-status';
 import { locTopicsForIssueArea } from '@/lib/cwc/topics';
@@ -24,7 +25,11 @@ export const runtime = 'nodejs';
 export const maxDuration = 60;
 
 /** What the client is told about CWC delivery for this send. */
-export type CwcSendStatus = 'queued' | 'held' | 'blocked' | 'skipped' | 'error';
+export type CwcSendStatus =
+  | 'queued' | 'held' | 'blocked' | 'skipped' | 'error'
+  // The letter was already in the queue, so nothing new was queued and the
+  // writer is told which of the two is true rather than "queued".
+  | 'already_delivered' | 'already_in_progress';
 
 /**
  * POST /api/track-send
@@ -155,14 +160,53 @@ export async function POST(request: NextRequest) {
       if (cleanupError) console.error('[track-send] canary probe row NOT deleted:', probeRow.id, cleanupError.message);
     }
 
+    // The queue is the second place a federal send can be refused by the
+    // database, and nothing exercised it: a check constraint or a missing
+    // column there loses a congressional letter at enqueue. Build the real
+    // queue item from this payload, write it as a HELD row in the TEST
+    // environment (held rows are invisible to every drain, and the test
+    // environment is never drained by production), then delete it. Nothing is
+    // screened, claimed, sent or notified.
+    let queueProbe: { ok: boolean; error?: string } | undefined;
+    if (body.cwc && body.legislator_level === 'federal') {
+      queueProbe = { ok: true };
+      const probeKey = `canary:${probeRow?.id ?? 'no-row'}`;
+      try {
+        const built = buildCwcQueueItem({ body, cwc: body.cwc, campaign: null, messageId: probeRow?.id ?? 'canary' });
+        if (!built.ok) {
+          queueProbe = { ok: false, error: `could not build a queue item: ${built.skip}` };
+        } else {
+          const { error: qErr } = await probe.from('cwc_send_queue').insert(cwcQueueRow({ ...built.item, messageKey: probeKey }, 'test', 'held'));
+          if (qErr) queueProbe = { ok: false, error: `cwc_send_queue: ${qErr.code}: ${qErr.message}` };
+          const { error: qDel } = await probe.from('cwc_send_queue').delete().eq('message_key', probeKey).eq('environment', 'test');
+          if (qDel) console.error('[track-send] canary cwc queue probe row NOT deleted:', probeKey, qDel.message);
+        }
+        if (body.legislator_chamber === 'senate') {
+          const parts = body.advocate_name.trim().split(/\s+/);
+          const { error: wErr } = await probe.from('webform_send_queue').insert(webformQueueRow({
+            messageKey: probeKey, messageId: probeRow?.id, officialId: body.legislator_id, officialName: body.legislator_name,
+            formUrl: 'recipe:canary',
+            constituent: { prefix: body.cwc.prefix, firstName: parts[0], lastName: parts.slice(1).join(' ') || parts[0], email: body.cwc.email, street: body.cwc.street, city: body.advocate_city, state: body.advocate_state, zip: body.cwc.zip },
+            message: { subject: body.cwc.subject, body: 'canary', topic: body.issue_area },
+          }, 'held'));
+          if (wErr) queueProbe = { ok: false, error: `webform_send_queue: ${wErr.code}: ${wErr.message}` };
+          const { error: wDel } = await probe.from('webform_send_queue').delete().eq('message_key', probeKey);
+          if (wDel) console.error('[track-send] canary webform queue probe row NOT deleted:', probeKey, wDel.message);
+        }
+      } catch (e) {
+        queueProbe = { ok: false, error: (e as Error).message };
+      }
+    }
+
     return NextResponse.json({
-      ok: !probeError,
+      ok: !probeError && (queueProbe?.ok ?? true),
       dryRun: true,
       level: body.legislator_level,
       legislatorIdLength: body.legislator_id.length,
       hasChamber: typeof body.legislator_chamber === 'string',
       insertOk: !probeError,
       insertError: probeError ? `${probeError.code}: ${probeError.message}` : undefined,
+      ...(queueProbe ? { queueInsertOk: queueProbe.ok, queueInsertError: queueProbe.error } : {}),
     });
   }
 
@@ -391,6 +435,11 @@ export async function POST(request: NextRequest) {
     // corrects it here (skipped / failed); the queue writes held / blocked,
     // and the drain writes delivered / refused / failed.
     let cwc: { status: CwcSendStatus; reason?: string } | undefined;
+    // A repeat click on a letter the office already has must not turn it into
+    // "failed" because this request's own enqueue skipped or threw.
+    const alreadyDelivered = /_delivered$/.test(existing?.delivery_status ?? '');
+    const markFailure = (id: string | undefined, status: Parameters<typeof setMessageDeliveryStatus>[2]) =>
+      alreadyDelivered ? Promise.resolve(false) : setMessageDeliveryStatus(supabase, id, status);
     if (shouldEnqueueCwc(body) && body.cwc && data?.id) {
       const cwcPayload = body.cwc;
       const messageId = data.id as string;
@@ -408,19 +457,21 @@ export async function POST(request: NextRequest) {
         if (!built.ok) {
           console.log(`[track-send] cwc skip (${messageId}): ${built.skip}`);
           cwc = { status: 'skipped', reason: built.skip };
-          await setMessageDeliveryStatus(supabase, messageId, CWC_MESSAGE_STATUS.skipped);
+          await markFailure(messageId, CWC_MESSAGE_STATUS.skipped);
         } else {
           const result = await enqueueCwcDeliveries([built.item], 'production', { ipHash: identity.ipHash });
           console.log(`[track-send] cwc enqueue (${messageId}):`, JSON.stringify(result));
+          const prior = result.existing.find((e) => e.outcome === 'already_delivered' || e.outcome === 'already_in_progress');
           cwc =
             result.blockedKeys.length > 0 ? { status: 'blocked' }
+            : prior ? { status: prior.outcome as 'already_delivered' | 'already_in_progress' }
             : result.held > 0 ? { status: 'held' }
             : { status: 'queued' };
         }
       } catch (e) {
         console.error(`[track-send] cwc enqueue failed (${messageId}):`, (e as Error).message);
         cwc = { status: 'error' };
-        await setMessageDeliveryStatus(supabase, messageId, CWC_MESSAGE_STATUS.failed);
+        await markFailure(messageId, CWC_MESSAGE_STATUS.failed);
       }
     }
 
@@ -433,7 +484,7 @@ export async function POST(request: NextRequest) {
         if (!built.ok) {
           console.log(`[track-send] webform skip (${data.id}): ${built.skip}`);
           cwc = { status: 'skipped', reason: built.skip };
-          await setMessageDeliveryStatus(supabase, data.id as string, WEBFORM_MESSAGE_STATUS.skipped);
+          await markFailure(data.id as string, WEBFORM_MESSAGE_STATUS.skipped);
         } else {
           const r = await enqueueWebformDelivery(built.item, { ipHash: identity.ipHash });
           console.log(`[track-send] webform enqueue (${data.id}): ${r.status}`);
@@ -442,7 +493,7 @@ export async function POST(request: NextRequest) {
       } catch (e) {
         console.error(`[track-send] webform enqueue failed (${data?.id}):`, (e as Error).message);
         cwc = { status: 'error' };
-        await setMessageDeliveryStatus(supabase, data?.id as string | undefined, WEBFORM_MESSAGE_STATUS.failed);
+        await markFailure(data?.id as string | undefined, WEBFORM_MESSAGE_STATUS.failed);
       }
     }
 

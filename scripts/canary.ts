@@ -20,6 +20,12 @@
  * since the table was created and this check passed every day regardless.
  * Round-tripping a real insert is the only way it sees a constraint.
  *
+ * What it still does not prove, because proving it needs a real letter or a
+ * credential this job does not hold: that CWC accepts our key and IPs today,
+ * that the offices accept the payload, that the queue drain and the
+ * reconciler are running, that the web-form worker can file, and that a
+ * constituent is emailed. Those need a supervised real send.
+ *
  * Usage: npx tsx scripts/canary.ts
  * Needs CANARY_SECRET, and SITE_URL to point somewhere other than production.
  */
@@ -31,7 +37,14 @@ const PAGES = ['/', '/issues', '/contact', '/representatives', '/trends', '/for-
 
 /** The id shapes the app produces. A cap that fits only the first one is the
  *  bug this exists to catch. */
-const SEND_SHAPES = [
+// What the real send flow attaches for a federal office. With it, the server's
+// dry run also builds the queue item and round-trips it through the CWC and
+// web-form queue tables (as a held test row, deleted at once).
+const CWC_PAYLOAD = { prefix: 'Ms.', street: '100 Canary Way', zip: '89501', email: 'canary@example.com', subject: 'Daily canary check', senate_class: 1 };
+
+const SEND_SHAPES: Array<Record<string, unknown> & { label: string }> = [
+  { label: 'federal senate with queue round trip', legislator_id: 'C000127', legislator_level: 'federal', legislator_chamber: 'senate', cwc: CWC_PAYLOAD },
+  { label: 'federal house with queue round trip', legislator_id: 'A000369', legislator_level: 'federal', legislator_chamber: 'house', advocate_district: '2', cwc: { ...CWC_PAYLOAD, senate_class: undefined } },
   { label: 'federal', legislator_id: 'C000127', legislator_level: 'federal', legislator_chamber: 'senate' },
   { label: 'state', legislator_id: 'ocd-person/9eddb3cd-868e-42ba-831a-b415fd7ed445', legislator_level: 'state', legislator_chamber: 'upper' },
   { label: 'local, no chamber', legislator_id: 'local:3260600:a-council-member', legislator_level: 'local' },
@@ -79,8 +92,12 @@ async function checkSendShapes() {
         body: JSON.stringify(body),
         signal: AbortSignal.timeout(30_000),
       });
-      const json = (await res.json().catch(() => null)) as { ok?: boolean; error?: unknown } | null;
-      if (!res.ok || !json?.ok) {
+      const json = (await res.json().catch(() => null)) as { ok?: boolean; error?: unknown; queueInsertOk?: boolean; queueInsertError?: string } | null;
+      if (ids.cwc && json?.queueInsertOk !== true) {
+        // A server that predates the queue round trip leaves the field out. That is a failure too:
+        // the check silently proving less than it claims is the thing this file exists to prevent.
+        failures.push(`track-send did not confirm a queue insert for the ${label} shape: ${JSON.stringify(json)}`);
+      } else if (!res.ok || !json?.ok) {
         failures.push(`track-send rejected the ${label} shape: ${res.status} ${JSON.stringify(json)}`);
       } else {
         console.log(`  ok   accepted  ${label}`);
@@ -113,12 +130,54 @@ async function checkSenateCoverage() {
   if (total === 100) console.log(`  ok   100  senate seats filled`);
 }
 
+/**
+ * Build the CWC payload for one House and one Senate office through the same
+ * code the send path uses, and validate it. No network, no credentials, no
+ * delivery: it proves we can still produce a payload that passes our copy of
+ * the CWC schema rules (office code, field lengths, topics, bill reference,
+ * campaign id). It does NOT prove the offices accept it. Only a real send, or
+ * the vendors' validate endpoint with the production key, proves that.
+ */
+async function checkCwcPayloads() {
+  process.env.CWC_DELIVERY_AGENT ||= 'My Democracy';
+  process.env.CWC_HOUSE_DELIVERY_AGENT ||= 'My Democracy';
+  process.env.CWC_ACK_EMAIL ||= 'ack@example.com';
+  process.env.CWC_CONTACT_NAME ||= 'Canary';
+  process.env.CWC_CONTACT_EMAIL ||= 'canary@example.com';
+  process.env.CWC_CONTACT_PHONE ||= '555-555-0100';
+  const { buildCwcQueueItem } = await import('../src/lib/cwc/enqueue-from-send');
+  const { buildCwcXml, newDeliveryId } = await import('../src/lib/cwc/xml');
+  const base = {
+    advocate_name: 'Jane Canary', advocate_city: 'Reno', advocate_state: 'NV', legislator_level: 'federal',
+    issue_area: 'Housing', issue_subtopic: 'Land use and zoning',
+    message_body: 'Daily check that a House and a Senate payload still build and validate. Nothing is sent.',
+  };
+  const cwc = { prefix: 'Ms.' as const, street: '100 Canary Way', zip: '89501', email: 'canary@example.com', subject: 'Daily canary check', senate_class: 1 };
+  for (const [label, body, expected] of [
+    ['house', { ...base, legislator_chamber: 'house', advocate_district: '2' }, 'HNV02'],
+    ['senate', { ...base, legislator_chamber: 'senate' }, 'SNV01'],
+  ] as const) {
+    try {
+      const built = buildCwcQueueItem({ body, cwc, campaign: null, messageId: 'canary' });
+      if (!built.ok) { failures.push(`cwc ${label} payload could not be built: ${built.skip}`); continue; }
+      if (built.item.delivery.officeCode !== expected) { failures.push(`cwc ${label} payload addressed ${built.item.delivery.officeCode}, expected ${expected}`); continue; }
+      const xml = buildCwcXml({ ...built.item.delivery, deliveryId: newDeliveryId() });
+      if (!xml.includes(expected)) { failures.push(`cwc ${label} XML does not carry the office code`); continue; }
+      console.log(`  ok   valid ${label} payload  ${expected}`);
+    } catch (e) {
+      failures.push(`cwc ${label} payload failed validation: ${(e as Error).message}`);
+    }
+  }
+}
+
 async function main() {
   console.log(`canary against ${SITE}\n`);
   console.log('pages:');
   await checkPages();
   console.log('\nsend payload shapes:');
   await checkSendShapes();
+  console.log('\ncwc payloads (offline, nothing sent):');
+  await checkCwcPayloads();
   console.log('\nroster coverage:');
   await checkSenateCoverage();
 

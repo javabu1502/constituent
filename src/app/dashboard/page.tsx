@@ -1,4 +1,4 @@
-import { deliveryStatusInfo } from '@/lib/delivery-status';
+import { deliveryStatusInfo, deliveryNextStep } from '@/lib/delivery-status';
 import { resolveBillPositions } from '@/lib/card-bill-position';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -416,6 +416,9 @@ export default async function DashboardPage() {
                         {status.label}
                       </span>
                     </div>
+                    {deliveryNextStep(msg.delivery_status) && (
+                      <p className="text-sm text-gray-600 dark:text-gray-400 mb-2">{deliveryNextStep(msg.delivery_status)}</p>
+                    )}
                     <p className="text-sm text-gray-700 dark:text-gray-300 line-clamp-2">
                       {truncate(msg.message_body, 200)}
                     </p>

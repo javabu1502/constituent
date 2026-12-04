@@ -131,6 +131,7 @@ describe('participate copy, the parts the review, send and done screens show', (
   it('every English string has a Spanish one', () => {
     expect(compareTables(participateCopy('en') as unknown as Table, participateCopy('es') as unknown as Table, [
       'doneLabelled()', 'doneLabelled(1)', // just "name: label.", no words of its own
+      'doneNotDelivered()', 'doneNotDelivered(1)',
     ])).toEqual([]);
   });
   it('uses usted, never the informal second person', () => {
