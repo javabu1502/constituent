@@ -5,6 +5,7 @@ import { redirect, notFound } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase';
 import { openingQuestion } from '@/lib/opening-question';
+import { actionBill } from '@/lib/action-bill';
 import { CampaignForm, type CampaignEditInitial } from '@/components/campaign/CampaignForm';
 
 export const metadata: Metadata = {
@@ -43,7 +44,21 @@ export default async function EditCampaignPage({
     redirect('/dashboard');
   }
 
+  // An action is about its campaign's bill unless it has one of its own.
+  const { data: parentRow } = campaign.parent_campaign_id
+    ? await admin
+        .from('campaigns')
+        .select('bill_level, bill_state, bill_ref, bill_title, bill_url')
+        .eq('id', campaign.parent_campaign_id)
+        .maybeSingle()
+    : { data: null };
+  const bill = actionBill(campaign, parentRow);
+  const parentBill = parentRow?.bill_ref
+    ? parentRow.bill_title ? `${parentRow.bill_ref}, ${parentRow.bill_title}` : String(parentRow.bill_ref)
+    : null;
+
   const initial: CampaignEditInitial = {
+    ownBill: campaign.parent_campaign_id ? bill.own : undefined,
     campaignType:
       campaign.campaign_type === 'storytelling' ? 'storytelling'
       : campaign.campaign_type === 'signon' ? 'signon'
@@ -72,7 +87,8 @@ export default async function EditCampaignPage({
     openingQuestion: openingQuestion(campaign) ?? '',
     usageStatement: campaign.usage_statement ?? '',
     usageTags: campaign.usage_tags ?? [],
-    resolvedBill: campaign.bill_ref
+    // An action shows its bill in the picker only when the bill is its own.
+    resolvedBill: campaign.bill_ref && (!campaign.parent_campaign_id || bill.own)
       ? {
           level: campaign.bill_level === 'state' ? 'state' : 'federal',
           state: campaign.bill_state ?? undefined,
@@ -99,6 +115,7 @@ export default async function EditCampaignPage({
             slug,
             initial,
           }}
+          parentBill={parentBill}
         />
       </div>
     </div>

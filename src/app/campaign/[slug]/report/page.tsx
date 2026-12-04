@@ -62,7 +62,7 @@ export default async function CampaignReportPage({ params, searchParams }: PageP
   const admin = createAdminClient();
   const { data: storedCampaign } = await admin
     .from('campaigns')
-    .select('id, slug, headline, org_name, brand_color, is_official, direction, campaign_type, support_count, oppose_count, created_at, creator_id, org_user_id, outcome, outcome_note')
+    .select('id, slug, headline, org_name, brand_color, is_official, direction, campaign_type, support_count, oppose_count, created_at, creator_id, org_user_id, outcome, outcome_note, bill_ref, bill_title, bill_level, bill_state')
     .eq('slug', slug)
     .single();
   if (!storedCampaign) notFound();
@@ -145,8 +145,32 @@ export default async function CampaignReportPage({ params, searchParams }: PageP
           )}
         </div>
 
+        {/* A campaign about more than one bill: each bill once, with how it ended */}
+        {report.bills.length > 1 && (
+          <section data-section="bills-ended">
+            <h2 className="text-base font-semibold mb-1">How the bills ended</h2>
+            <p className="text-[11px] text-gray-500 dark:text-gray-400 mb-3">Outcomes show how each bill ended. Many things affect a bill, and this report does not measure them.</p>
+            <ul className="space-y-2">
+              {report.bills.map((b) => (
+                <li key={b.ref} className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-3 text-sm border-b border-gray-100 dark:border-gray-700 pb-2">
+                  <span className="min-w-0">
+                    <span className="font-medium">{b.ref}</span>
+                    {b.title ? <span className="text-gray-600 dark:text-gray-400">: {b.title}</span> : null}
+                  </span>
+                  <span className="text-xs sm:shrink-0 text-gray-600 dark:text-gray-300">
+                    {b.result
+                      ? `${OUTCOME_LABELS[b.result] ?? b.result}. ${b.goalMet ? 'This matches the position taken.' : 'This does not match the position taken.'}`
+                      : 'No outcome recorded'}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            {limited && <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-2">{WHOLE_CAMPAIGN}</p>}
+          </section>
+        )}
+
         {/* Outcome banner — judged against the campaign's goal */}
-        {report.outcome && (
+        {report.bills.length <= 1 && report.outcome && (
           <div className={`rounded-xl border-2 p-4 ${report.outcome.goalMet
             ? 'border-emerald-300 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-900/20'
             : 'border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700/30'}`}>
@@ -243,6 +267,7 @@ export default async function CampaignReportPage({ params, searchParams }: PageP
                 <tr className="text-left text-xs text-gray-500 dark:text-gray-400 border-b border-rule dark:border-gray-700">
                   <th className="py-1.5 pr-3 font-medium">Action</th>
                   <th className="py-1.5 pr-3 font-medium">Kind</th>
+                  {report.bills.length > 1 && <th className="py-1.5 pr-3 font-medium">Bill</th>}
                   <th className="py-1.5 pr-3 font-medium text-right">People</th>
                   {kinds.letters && <th className="py-1.5 pr-3 font-medium text-right">Letters</th>}
                   {kinds.stories && <th className="py-1.5 pr-3 font-medium text-right">Stories</th>}
@@ -259,6 +284,7 @@ export default async function CampaignReportPage({ params, searchParams }: PageP
                       )}
                     </td>
                     <td className="py-1.5 pr-3 text-gray-500 dark:text-gray-400">{ACTION_KIND_LABELS[a.kind]}</td>
+                    {report.bills.length > 1 && <td className="py-1.5 pr-3 text-gray-500 dark:text-gray-400">{a.bill ?? '–'}</td>}
                     <td className="py-1.5 pr-3 text-right">{a.people.toLocaleString()}</td>
                     {kinds.letters && <td className="py-1.5 pr-3 text-right">{a.kind === 'letter' || a.letters > 0 ? a.letters.toLocaleString() : '–'}</td>}
                     {kinds.stories && <td className="py-1.5 pr-3 text-right">{a.kind === 'story' || a.stories > 0 ? a.stories.toLocaleString() : '–'}</td>}

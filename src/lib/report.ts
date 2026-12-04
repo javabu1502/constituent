@@ -25,6 +25,7 @@ import { fetchAllRows, fetchAllRowsIn } from '@/lib/paged';
 import { STORY_EXTRA_COLUMNS } from '@/lib/optional-columns';
 import { ALL_TIME, filterByPeriod, periodWindow, type PeriodWindow, type ReportPeriod } from '@/lib/report-period';
 import { emptyWhipTally, type WhipPosition } from '@/lib/whip';
+import { outcomeMatchesPosition, ownBillOutcomes, type BillOutcome } from '@/lib/action-bill';
 
 export interface ReportOfficial {
   name: string;
@@ -41,10 +42,21 @@ export interface ReportAction {
   kind: ActionKind;
   /** A letter action's goal, when it has one. */
   goal: string | null;
+  /** The reference of the bill the action is about; null for a story collection or when there is none. */
+  bill?: string | null;
   people: number;
   letters: number;
   stories: number;
   signatures: number;
+}
+
+/** One bill of the campaign and how it ended. `goalMet` is null while it has no outcome. */
+export interface ReportBill {
+  ref: string;
+  title: string | null;
+  result: string | null;
+  note: string | null;
+  goalMet: boolean | null;
 }
 
 /** A story that may be quoted in this report, credited as its storyteller chose. */
@@ -142,6 +154,12 @@ export interface CampaignReport {
   } | null;
   /** How the legislation ended, judged against the campaign's goal. */
   outcome: { result: string; note: string | null; goalMet: boolean } | null;
+  /**
+   * Every distinct bill the campaign and its actions are about, each once,
+   * with how it ended. More than one entry means a campaign about several
+   * bills.
+   */
+  bills: ReportBill[];
   /** Coalition map: who else was in the fight. */
   coalition: {
     supporters: { name: string; statement: string | null }[];
@@ -164,6 +182,10 @@ type CampaignRow = {
   created_at: string;
   outcome?: string | null;
   outcome_note?: string | null;
+  bill_ref?: string | null;
+  bill_title?: string | null;
+  bill_level?: string | null;
+  bill_state?: string | null;
 };
 
 type StoryRow = {
@@ -196,6 +218,8 @@ export interface ReportSourceRows {
   insights: CampaignInsights | null;
   /** Pre-counted actions, the campaign's own first; null = it has one action. */
   actions: ReportAction[] | null;
+  /** The bills of the actions that hold one of their own, with their outcomes. */
+  actionBills?: BillOutcome[];
   /** Org-side effort (notes + whip), pre-counted by the fetch layer. */
   orgEffort: CampaignReport['orgEffort'];
   coalition: CampaignReport['coalition'];
@@ -454,6 +478,7 @@ export function assembleCampaignReport(
     orgEffort: rows.orgEffort,
     // Outcome is judged against the campaign's GOAL: an oppose campaign that
     // kills a bill has WON.
+    bills: reportBills(campaign, rows.actionBills ?? []),
     outcome: campaign.outcome
       ? {
           result: campaign.outcome,
@@ -465,6 +490,21 @@ export function assembleCampaignReport(
     insights: rows.insights,
     generatedAt: new Date(nowMs).toISOString(),
   };
+}
+
+/** The campaign's own bill first, then the bills its actions hold, each once, judged against the position taken. */
+function reportBills(campaign: CampaignRow, actionBills: BillOutcome[]): ReportBill[] {
+  const toBill = (b: { ref: string; title: string | null; result: string | null; note: string | null; direction: string | null }): ReportBill => ({
+    ref: b.ref,
+    title: b.title,
+    result: b.result,
+    note: b.note,
+    goalMet: b.result ? outcomeMatchesPosition(b.result, b.direction) : null,
+  });
+  const own = campaign.bill_ref
+    ? [toBill({ ref: campaign.bill_ref, title: campaign.bill_title ?? null, result: campaign.outcome ?? null, note: campaign.outcome_note ?? null, direction: campaign.direction })]
+    : [];
+  return [...own, ...actionBills.map(toBill)];
 }
 
 /**
@@ -484,7 +524,7 @@ export async function buildCampaignReport(
   // queries can include their ids.
   const { data: children } = await admin
     .from('campaigns')
-    .select('id, slug, headline, stage_goal, campaign_type, created_at')
+    .select('id, slug, headline, stage_goal, campaign_type, created_at, direction, outcome, outcome_note, bill_level, bill_state, bill_ref, bill_title')
     .eq('parent_campaign_id', campaign.id)
     .order('created_at', { ascending: true });
   const links: CampaignLink[] = [
@@ -549,9 +589,11 @@ export async function buildCampaignReport(
   // two actions is in both rows and once in the totals.
   let actions: ReportSourceRows['actions'] = null;
   if ((children ?? []).length > 0) {
-    const toRow = (id: string, slug: string, headline: string, type: string | null, goal: string | null): ReportAction => {
+    // The bill is named in a row only when the campaign is about more than one.
+    const multiBill = ((campaign.bill_ref ? 1 : 0) + ownBillOutcomes(campaign, (children ?? []) as never[]).length) > 1;
+    const toRow = (id: string, slug: string, headline: string, type: string | null, goal: string | null, bill: string | null): ReportAction => {
       const own = index.own(id);
-      return { slug, headline, kind: actionKind(type), goal, people: own.participants, letters: own.messages, stories: own.stories, signatures: own.signatures };
+      return { slug, headline, kind: actionKind(type), goal, ...(multiBill ? { bill } : {}), people: own.participants, letters: own.messages, stories: own.stories, signatures: own.signatures };
     };
     const kids = (children ?? [])
       .map((c) => ({ ...c, kind: actionKind(c.campaign_type as string | null) }))
@@ -563,8 +605,8 @@ export async function buildCampaignReport(
         return String(a.created_at).localeCompare(String(b.created_at));
       });
     actions = [
-      ...(ownAction(campaign) ? [toRow(campaign.id, campaign.slug, campaign.headline, campaign.campaign_type, null)] : []),
-      ...kids.map((c) => toRow(c.id as string, c.slug as string, c.headline as string, c.campaign_type as string | null, c.kind === 'letter' ? ((c.stage_goal as string) || 'custom') : null)),
+      ...(ownAction(campaign) ? [toRow(campaign.id, campaign.slug, campaign.headline, campaign.campaign_type, null, campaign.bill_ref ?? null)] : []),
+      ...kids.map((c) => toRow(c.id as string, c.slug as string, c.headline as string, c.campaign_type as string | null, c.kind === 'letter' ? ((c.stage_goal as string) || 'custom') : null, c.kind === 'story' ? null : ((c.bill_ref as string | null) ?? null))),
     ];
   }
 
@@ -606,6 +648,7 @@ export async function buildCampaignReport(
       socialPosts: (socialPosts ?? []) as SocialPostRow[],
       insights: insightsRes?.insights ?? null,
       actions,
+      actionBills: ownBillOutcomes(campaign, (children ?? []) as never[]),
       orgEffort,
       coalition,
     },

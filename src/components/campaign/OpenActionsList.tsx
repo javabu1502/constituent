@@ -19,6 +19,9 @@ export function OpenActionsList({ actions, copy }: { actions: OpenAction[]; copy
             {a.summary && (
               <span className="block text-sm text-gray-700 dark:text-gray-300 mt-1">{a.summary}</span>
             )}
+            {a.bill && (
+              <span className="block text-sm text-gray-700 dark:text-gray-300 mt-1">{copy.aboutBill(a.bill.ref, a.bill.title)}</span>
+            )}
             <span className="block text-sm text-gray-600 dark:text-gray-400 mt-1">{kindLabel(a.kind, copy)}</span>
           </Link>
         </li>

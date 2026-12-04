@@ -353,6 +353,8 @@ export const updateCampaignSchema = z
     bill_ref: z.string().max(60).nullish(),
     bill_title: z.string().max(500).nullish(),
     bill_url: z.string().max(1000).nullish(),
+    // An action only: go back to the campaign's bill (copy it again).
+    use_campaign_bill: z.boolean().optional(),
     story_prompt: z.string().max(2000).nullish(),
     opening_question: openingQuestionField,
     usage_statement: z.string().max(3000).nullish(),

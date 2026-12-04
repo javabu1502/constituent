@@ -6,6 +6,8 @@ import { getStateCommittee } from '@/lib/state-committees';
 import { getCountsIndex } from '@/lib/campaign-counts';
 import { fetchAllRowsIn } from '@/lib/paged';
 import { actionKind, actionCountLine, ownAction, ACTION_KIND_LABELS } from '@/lib/campaign-actions';
+import { actionBill } from '@/lib/action-bill';
+import { BillOutcomeControl } from '@/components/campaign/BillOutcomeControl';
 
 interface StageCampaign {
   id: string;
@@ -17,6 +19,10 @@ interface StageCampaign {
   status: string | null;
   created_at: string;
   parent_campaign_id?: string | null;
+  bill_level: string | null;
+  bill_state: string | null;
+  bill_ref: string | null;
+  outcome: string | null;
 }
 
 /**
@@ -42,6 +48,7 @@ export async function CampaignStages({
     target_level?: string | null;
     bill_level?: string | null;
     bill_state?: string | null;
+    bill_ref?: string | null;
     /** A campaign with no position asks each letter action for one. */
     direction?: string | null;
   };
@@ -69,7 +76,7 @@ export async function CampaignStages({
 
   const { data } = await admin
     .from('campaigns')
-    .select('id, slug, headline, stage_goal, campaign_type, target_filter, status, created_at, parent_campaign_id')
+    .select('id, slug, headline, stage_goal, campaign_type, target_filter, status, created_at, parent_campaign_id, bill_level, bill_state, bill_ref, outcome')
     .eq('parent_campaign_id', campaign.id)
     .order('created_at', { ascending: true });
   const stages = (data ?? []) as StageCampaign[];
@@ -113,7 +120,7 @@ export async function CampaignStages({
   };
 
   const ordered = stages
-    .map((s, i) => ({ ...s, ...counts[i] }))
+    .map((s, i) => ({ ...s, ...counts[i], ownBill: actionKind(s.campaign_type) !== 'story' && actionBill(s, campaign).own }))
     .sort((a, b) => stageOrder(a.stage_goal) - stageOrder(b.stage_goal) || a.created_at.localeCompare(b.created_at));
 
   // Official weigh-ins and demos never take actions. The API refuses a child
@@ -218,9 +225,15 @@ export async function CampaignStages({
                     {actionKind(s.campaign_type) === 'letter'
                       ? STAGE_GOAL_LABELS[(s.stage_goal ?? 'custom') as StageGoal] ?? 'Other action'
                       : ACTION_KIND_LABELS[actionKind(s.campaign_type)]}
+                    {s.ownBill ? ` · ${s.bill_ref}` : ''}
                     {committee ? ` · ${committee.name}` : ''}
                     {s.status === 'pending' ? ' · being reviewed by My Democracy' : ''}
                   </p>
+                  {s.ownBill && (
+                    <div className="mt-1">
+                      <BillOutcomeControl slug={s.slug} initialOutcome={s.outcome} isDemo={isDemo} label={`How ${s.bill_ref} ended:`} />
+                    </div>
+                  )}
                 </div>
                 <div className="sm:shrink-0 sm:text-right text-xs text-gray-500 dark:text-gray-400">
                   {s.people === null || s.count === null ? (

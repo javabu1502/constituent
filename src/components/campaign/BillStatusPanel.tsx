@@ -14,8 +14,11 @@ export async function BillStatusPanel({
   campaign,
   isDemo = false,
   finished = null,
+  suggestNext = true,
 }: {
   isDemo?: boolean;
+  /** False on an action's own page: the next move is the campaign's to suggest. */
+  suggestNext?: boolean;
   /** How the campaign ended ("Passed", "Defeated"), when it has. */
   finished?: string | null;
   campaign: {
@@ -44,7 +47,7 @@ export async function BillStatusPanel({
   // A finished bill gets its outcome, never a next move. The record can say
   // so before anyone has logged an outcome ("no further action allowed").
   const billFinished = !!finished || billActionIsFinal(status.actions[0]?.description);
-  const suggestion = billFinished ? null : status.suggestion;
+  const suggestion = billFinished || !suggestNext ? null : status.suggestion;
   if (suggestion?.goal === 'committee' && suggestion.committeeName) {
     const wanted = suggestion.committeeName.toLowerCase();
     const pool =

@@ -12,6 +12,7 @@ import { getCommitteeMembers } from '@/lib/committees';
 import { sendStageAdvanceEmails } from '@/lib/campaign-updates';
 import { revalidateCampaignViews } from '@/lib/revalidate-campaign';
 import { getStateCommitteeMembers } from '@/lib/state-committees';
+import { billColumns, targetLevelForBill } from '@/lib/action-bill';
 
 function escapeHtml(str: string | null | undefined): string {
   return (str ?? '')
@@ -143,6 +144,25 @@ export async function POST(request: NextRequest) {
     parent = parentRow;
   }
 
+  // An action may be about a bill of its own. It writes to the legislature
+  // that bill belongs to: a federal bill to Congress, a state bill to that
+  // state. With no bill in the request it takes its campaign's bill.
+  const ownBill = parent && !isStory && bill_ref && bill_level
+    ? billColumns({ bill_level, bill_state, bill_ref, bill_title, bill_url })
+    : null;
+  if (ownBill) {
+    if (ownBill.bill_level === 'state' && !ownBill.bill_state) {
+      return NextResponse.json({ error: 'A state bill needs its state' }, { status: 400 });
+    }
+    if (target_committee) {
+      const committeeState = target_committee_state?.toUpperCase() ?? null;
+      const fits = ownBill.bill_level === 'state' ? committeeState === ownBill.bill_state?.toUpperCase() : !committeeState;
+      if (!fits) {
+        return NextResponse.json({ error: 'The committee must belong to the legislature of the bill for this action' }, { status: 400 });
+      }
+    }
+  }
+
   // User-created campaigns are ALWAYS unlisted (link-only): never in the
   // public directory, never promoted. Official/public is a curated flag set
   // only by My Democracy, separate from approval. Branding is available to
@@ -206,9 +226,11 @@ export async function POST(request: NextRequest) {
         ? 'federal'
         : isTopic
           ? (bill_level === 'state' ? 'state' : 'federal')
-          : isSignon
-            ? (parent?.target_level || target_level || (bill_level === 'state' ? 'state' : 'federal'))
-            : target_level,
+          : ownBill
+            ? targetLevelForBill(ownBill)
+            : isSignon
+              ? (parent?.target_level || target_level || (bill_level === 'state' ? 'state' : 'federal'))
+              : target_level,
       // Stages inherit position and talking points from the parent unless
       // they bring their own (talking points usually DO change per stage).
       direction: isStory ? null : (direction || parent?.direction || null),
@@ -218,11 +240,19 @@ export async function POST(request: NextRequest) {
       talking_points_coverage: isStory ? 'all' : !message_template && parent?.message_template ? (parent.talking_points_coverage === 'fit' ? 'fit' : 'all') : (talking_points_coverage || 'all'),
       distribution_plan: isStory || isSignon ? null : distribution_plan,
       // Stages inherit the parent's bill unless they set their own.
-      bill_level: isStory ? null : (bill_level || parent?.bill_level || null),
-      bill_state: !isStory && (bill_level || parent?.bill_level) === 'state' ? (bill_state || parent?.bill_state || null) : null,
-      bill_ref: isStory ? null : (bill_ref || parent?.bill_ref || null),
-      bill_title: isStory ? null : (bill_title || parent?.bill_title || null),
-      bill_url: isStory ? null : (bill_url || parent?.bill_url || null),
+      // An action with a bill of its own keeps that one, whole. Otherwise it
+      // takes its campaign's bill, whole: never a mix of the two.
+      ...(isStory
+        ? { bill_level: null, bill_state: null, bill_ref: null, bill_title: null, bill_url: null }
+        : parent
+          ? billColumns(ownBill ?? parent)
+          : {
+              bill_level: bill_level || null,
+              bill_state: bill_level === 'state' ? (bill_state || null) : null,
+              bill_ref: bill_ref || null,
+              bill_title: bill_title || null,
+              bill_url: bill_url || null,
+            }),
       parent_campaign_id: parent_campaign_id || null,
       // Only a letter action has a place on the bill's journey.
       stage_goal: parent_campaign_id && isLetterAction ? (stage_goal || 'custom') : null,
@@ -293,7 +323,7 @@ export async function POST(request: NextRequest) {
         parentSlug: parent.slug,
         parentHeadline: parent.headline,
         orgName: parent.org_name,
-        billRef: parent.bill_ref,
+        billRef: ownBill?.bill_ref ?? parent.bill_ref,
         stageSlug: campaign.slug as string,
         stageHeadline: headline,
       });

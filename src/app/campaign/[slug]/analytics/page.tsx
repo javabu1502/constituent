@@ -10,6 +10,8 @@ import { createAdminClient } from '@/lib/supabase';
 import { CampaignAnalytics } from '@/components/campaign/CampaignAnalytics';
 import { CampaignStages } from '@/components/campaign/CampaignStages';
 import { BillStatusPanel } from '@/components/campaign/BillStatusPanel';
+import { BillOutcomeControl } from '@/components/campaign/BillOutcomeControl';
+import { actionBill } from '@/lib/action-bill';
 import { WhipBoard } from '@/components/campaign/WhipBoard';
 import { CoalitionPanel } from '@/components/campaign/CoalitionPanel';
 import { CampaignTalkingPoints } from '@/components/campaign/CampaignTalkingPoints';
@@ -345,7 +347,7 @@ export default async function CampaignAnalyticsPage({ params }: PageProps) {
   const { data: parentCampaign } = campaign.parent_campaign_id
     ? await admin
         .from('campaigns')
-        .select('slug, headline, bill_ref, outcome')
+        .select('slug, headline, bill_ref, bill_level, bill_state, bill_title, bill_url, outcome')
         .eq('id', campaign.parent_campaign_id)
         .maybeSingle()
     : { data: null };
@@ -357,9 +359,11 @@ export default async function CampaignAnalyticsPage({ params }: PageProps) {
   // How it ended, when it has: the outcome the organisation recorded, or a
   // closed campaign. Null while the campaign is open. A step with no outcome
   // of its own takes its parent's, since the bill is the same bill.
+  // An action about a bill of its own has its own outcome, never its campaign's.
+  const ownBillAction = !!campaign.parent_campaign_id && campaign.campaign_type !== 'storytelling' && actionBill(campaign, parentCampaign).own;
   const finished = decidedLabel({
     status: campaign.status,
-    outcome: campaign.outcome ?? parentCampaign?.outcome ?? null,
+    outcome: campaign.outcome ?? (ownBillAction ? null : parentCampaign?.outcome ?? null),
     direction: campaign.direction,
   });
   // A campaign made of actions has no letters of its own, so no vote count and
@@ -587,8 +591,9 @@ export default async function CampaignAnalyticsPage({ params }: PageProps) {
             label: hasBill ? 'Bill and actions' : 'Actions',
             panel: (
               <>
-      {!campaign.parent_campaign_id && !finished && (
+      {(!campaign.parent_campaign_id || ownBillAction) && !finished && (
                   <BillStatusPanel
+                    suggestNext={!campaign.parent_campaign_id}
                     isDemo={isDemo}
                     finished={finished}
                     campaign={{
@@ -619,12 +624,22 @@ export default async function CampaignAnalyticsPage({ params }: PageProps) {
                     direction: campaign.direction ?? null,
                     bill_level: campaign.bill_level ?? null,
                     bill_state: campaign.bill_state ?? null,
+                    bill_ref: campaign.bill_ref ?? null,
                     target_level: campaign.target_level ?? null,
                   }}
                 />
 
 
       {!campaign.parent_campaign_id && <CoalitionPanel slug={slug} initialOutcome={campaign.outcome ?? null} isDemo={isDemo} />}
+      {ownBillAction && (
+        <div className="mb-8 rounded-xl border border-rule dark:border-gray-700 bg-surface dark:bg-gray-800 p-5">
+          <h2 className="text-base font-semibold text-gray-900 dark:text-white mb-1">Bill outcome</h2>
+          <p className="text-xs text-gray-500 dark:text-gray-400 mb-3">
+            This action is about {campaign.bill_ref}, not the campaign&apos;s bill. How it ended is recorded here and shown on your reports.
+          </p>
+          <BillOutcomeControl slug={slug} initialOutcome={campaign.outcome ?? null} isDemo={isDemo} label={`How ${campaign.bill_ref} ended:`} />
+        </div>
+      )}
 
 
               </>

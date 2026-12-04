@@ -9,6 +9,7 @@ import { checkRedirectTarget } from '@/lib/redirect-target';
 import { planDelete } from '@/lib/delete-impact-load';
 import { CLOSED_STATUS } from '@/lib/campaign-close';
 import { revalidateCampaignViews } from '@/lib/revalidate-campaign';
+import { billColumns, propagateParentBill, targetLevelForBill } from '@/lib/action-bill';
 import { buildCountsIndex, fetchInitiativeSources, initiativeLinks, personKey } from '@/lib/campaign-counts';
 
 function publicCampaign(campaign: Record<string, unknown>) {
@@ -187,7 +188,7 @@ export async function PATCH(
   const admin = createAdminClient();
   const { data: campaign } = await admin
     .from('campaigns')
-    .select('id, creator_id, org_user_id, campaign_type, parent_campaign_id, headline, org_url, custom_domain, target_filter')
+    .select('id, creator_id, org_user_id, campaign_type, parent_campaign_id, headline, org_url, custom_domain, target_filter, bill_level, bill_state, bill_ref, bill_title, bill_url')
     .eq('slug', slug)
     .single();
 
@@ -197,9 +198,10 @@ export async function PATCH(
   if (!(await canActForCampaign(user.id, campaign))) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   }
-  if (campaign.parent_campaign_id && campaign.campaign_type !== 'storytelling' && campaign.campaign_type !== 'signon') {
-    return NextResponse.json({ error: 'Letter actions cannot be edited. Edit the main campaign instead.' }, { status: 400 });
-  }
+  // A letter action carries structure (parent, goal, committee) that is not
+  // editable. Its bill is the one thing that can be: it can be about a bill
+  // of its own, or go back to the campaign's bill.
+  const isLetterAction = !!campaign.parent_campaign_id && campaign.campaign_type !== 'storytelling' && campaign.campaign_type !== 'signon';
 
   let raw: unknown;
   try {
@@ -216,6 +218,12 @@ export async function PATCH(
   const updates: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(parsed.data)) {
     if (value !== undefined) updates[key] = value;
+  }
+  if (isLetterAction) {
+    const billOnly = new Set(['bill_level', 'bill_state', 'bill_ref', 'bill_title', 'bill_url', 'use_campaign_bill']);
+    if (!Object.keys(updates).every((k) => billOnly.has(k))) {
+      return NextResponse.json({ error: 'Letter actions cannot be edited. Edit the main campaign instead.' }, { status: 400 });
+    }
   }
 
   // Extra inboxes live inside target_filter next to the targeting mode.
@@ -265,10 +273,9 @@ export async function PATCH(
   if (!isSignon) delete updates.letter_body;
   if (isSignon) {
     for (const key of ['message_template', 'talking_points_coverage', 'distribution_plan', 'direction']) delete updates[key];
-    // An action under a campaign keeps the campaign's level and bill.
-    if (campaign.parent_campaign_id) {
-      for (const key of ['target_level', 'bill_level', 'bill_state', 'bill_ref', 'bill_title', 'bill_url']) delete updates[key];
-    }
+    // An action under a campaign follows its bill's level, and takes its bill
+    // from the block below.
+    if (campaign.parent_campaign_id) delete updates.target_level;
   }
   // A letter campaign's opening question lives in story_prompt; a story
   // campaign never takes one, so its prompt is untouched.
@@ -314,6 +321,43 @@ export async function PATCH(
     updates.bill_state = null;
   }
 
+  // An action's bill: its own, or its campaign's again. The action stores a
+  // whole copy either way (see action-bill.ts). Its recipients follow the
+  // bill's level.
+  if (campaign.parent_campaign_id && !isStory) {
+    // Only a whole bill, or the word to go back, changes an action's bill.
+    // Loose bill fields are dropped, as they always were.
+    const asksForBill = !!updates.use_campaign_bill || (!!updates.bill_ref && !!updates.bill_level);
+    if (!asksForBill) {
+      for (const key of ['bill_level', 'bill_state', 'bill_ref', 'bill_title', 'bill_url']) delete updates[key];
+    }
+    if (asksForBill) {
+      const { data: parentRow } = await admin
+        .from('campaigns')
+        .select('target_level, bill_level, bill_state, bill_ref, bill_title, bill_url')
+        .eq('id', campaign.parent_campaign_id)
+        .single();
+      if (!parentRow) return NextResponse.json({ error: 'Campaign not found' }, { status: 404 });
+      const wantsOwn = !updates.use_campaign_bill && !!updates.bill_ref && !!updates.bill_level;
+      const chosen = wantsOwn ? billColumns(updates) : billColumns(parentRow);
+      if (wantsOwn && chosen.bill_level === 'state' && !chosen.bill_state) {
+        return NextResponse.json({ error: 'A state bill needs its state' }, { status: 400 });
+      }
+      const level = targetLevelForBill(chosen);
+      const filter = campaign.target_filter as { type?: string; state?: string } | null;
+      if (level && filter?.type === 'committee') {
+        const fits = level === 'state' ? (filter.state ?? '').toUpperCase() === (chosen.bill_state ?? '').toUpperCase() : !filter.state;
+        if (!fits) {
+          return NextResponse.json({ error: 'The committee must belong to the legislature of the bill for this action' }, { status: 400 });
+        }
+      }
+      delete updates.use_campaign_bill;
+      Object.assign(updates, chosen);
+      updates.target_level = level ?? parentRow.target_level ?? 'federal';
+    }
+  }
+  delete updates.use_campaign_bill;
+
   const { data: updated, error } = await admin
     .from('campaigns')
     .update(updates)
@@ -327,6 +371,15 @@ export async function PATCH(
     }
     console.error('[campaigns] Update error:', error);
     return NextResponse.json({ error: 'Failed to update campaign' }, { status: 500 });
+  }
+
+  // The actions that held this campaign's old bill follow it to the new one.
+  if (!campaign.parent_campaign_id && ('bill_ref' in updates || 'bill_level' in updates)) {
+    try {
+      await propagateParentBill(admin, campaign.id, campaign, billColumns(updated));
+    } catch (err) {
+      console.error('[campaigns] Could not move actions to the new bill:', err);
+    }
   }
 
   // No admin email on edits: campaigns stay live and Jared asked for less
