@@ -6087,6 +6087,37 @@
           }
         }
       ]
+    },
+    {
+      "id": "contact-24-ask-with-abbreviation-kept-whole",
+      "guide": "contact",
+      "source": "sample_report_2026-12-04",
+      "campaign": null,
+      "rules": [
+        "H8"
+      ],
+      "note": "Round 4 independent check: \"vote yes on H.R. 3514, the bill ...\" was cut to \"vote yes on H.R.\". The model's ask is kept whole.",
+      "turns": [
+        {
+          "user": "I want my congressman to vote yes on H.R. 3514, the bill that restores the child tax credit. We lost it last year and could not afford daycare.",
+          "mock_model": [],
+          "mock_handoff": {
+            "issue": "child tax credit",
+            "ask": "vote yes on H.R. 3514, the bill that restores the child tax credit",
+            "personalWhy": ""
+          },
+          "expect": {
+            "kind": "handoff",
+            "max_model_calls": 3,
+            "handoff_block": {
+              "ask": "vote yes on H.R. 3514, the bill that restores the child tax credit",
+              "personalWhy_must_contain": [
+                "could not afford daycare"
+              ]
+            }
+          }
+        }
+      ]
     }
   ]
 }

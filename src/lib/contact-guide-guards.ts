@@ -14,7 +14,8 @@
  * Pure functions. Nothing here calls a model or the network.
  */
 import { classifyAnswer } from './answer-kind';
-import { contentStems, sentences } from './guide-engine/text';
+import { contentStems } from './guide-engine/text';
+import { splitSentences as sentences } from './contact-sentences';
 import { BANNED_SHAPES, ES_INFORMAL, SENSITIVE_PROBE, isNearRepeat, presupposes, questionSlot, statedFact, stripFiller } from './guide-engine/validate';
 import { looksSpanish, type InterviewResult } from './interview-handoff';
 import { hasRequest, isConcreteRequest, isQuestionToGuide, questionIntent, type QuestionIntent } from './guide-questions';
@@ -46,6 +47,22 @@ export function latestLanguage(ownTurns: ReadonlyArray<string>): Lang {
 /** The one fixed question the guide may send in place of a failed model line. */
 export function fixedAskQuestion(lang: Lang): string {
   return lang === 'es' ? '¿Qué quiere que hagan sus funcionarios al respecto?' : 'What do you want your officials to do about this?';
+}
+
+/** The open stake question sent when the model's wording assumed an act of theirs twice. */
+export function fixedOpenStakeQuestion(lang: Lang): string {
+  return lang === 'es' ? '¿Cómo le afecta esto a usted o a personas que conoce?' : 'How does this affect you or people you know?';
+}
+
+const HOW_IT_WORKS = /\bhow (this|it|that) works?\b|\bhow does (this|it) work\b|\bhow do (i|we) (use|start|do)\b|\bwhat (do|should) i do\b|\bc[oó]mo funciona\b|\bno s[eé] c[oó]mo\b/i;
+/** Their message says they do not know how this works. */
+export const asksHowItWorks = (text: string): boolean => HOW_IT_WORKS.test(text);
+
+/** The one plain sentence that tells them how this works, in the language they use. */
+export function howItWorksLine(lang: Lang): string {
+  return lang === 'es'
+    ? 'Usted me dice el tema, yo le hago unas preguntas cortas, y el sitio redacta una carta que usted puede editar y enviar.'
+    : 'You tell me the issue, I ask a few short questions, and the site drafts a letter for you to edit and send.';
 }
 
 /** One plain sentence answering "who will this go to?" when the model's own line fails. */
@@ -101,7 +118,7 @@ export interface QuestionCtx {
 }
 
 /** Faults that make a line unusable (never sent). Every other fault is style: repaired in code, retried once, and the better wording is sent. */
-export const HARD_FAULTS = new Set(['json', 'one_question_many', 'compound', 'wrong_language', 'informal', 'repeat', 'stated_fact', 'sensitive', 'accusation', 'invented']);
+export const HARD_FAULTS = new Set(['json', 'one_question_many', 'compound', 'wrong_language', 'informal', 'repeat', 'stated_fact', 'sensitive', 'accusation', 'invented', 'assumes']);
 
 export interface QuestionFault {
   code: string;
@@ -220,7 +237,7 @@ export function questionFault(text: string, ctx: QuestionCtx): QuestionFault | n
 
   // Either-or.
   const q = parts[parts.length - 1] ?? t;
-  const orHit = /\b(either|or both|or not|or something|or just)\b/i.test(q) || (YES_NO_OPENER.test(q) && /\s(or|o)\s/i.test(q));
+  const orHit = /\b(either|or both|or not|or something|or just)\b/i.test(q) || /\b(cost|save|help|hurt|take|give|bring|earn|lose|spend)\w*\s+you\s+or\s+(cost|save|help|hurt|take|give|bring|earn|lose|spend)\w*\s+you\b|\bor (anything|something|any other)\b|\bin [a-z]+ or [a-z]+\b/i.test(q) || (YES_NO_OPENER.test(q) && /\s(or|o)\s/i.test(q));
   if (orHit) return fault('either_or', around(q, /\b(either|or both|or not|or something|or just)\b|\s(or|o)\s/i), 'Your last reply offered a choice. Ask one plain question with no "or".');
 
   if (YES_NO_OPENER.test(q) && ctx.lang === 'en' && !/^(what|how|who|when|where|which|why)\b/i.test(q)) return fault('yes_no', q.slice(0, 50), 'Your last reply can be answered with yes or no. Ask a what or how question that needs a few words.');
@@ -295,7 +312,11 @@ export function repairQuestion(text: string, ctx: QuestionCtx): string {
   if (lastQ !== undefined) parts = parts.slice(0, lastQ + 1);
   if (parts.length > 1 && SYMPATHY_PRAISE.test(parts[0]) && !ctx.questionBack && !ctx.ackSentence) parts = parts.slice(1);
   const max = ctx.questionBack || ctx.ackSentence ? 2 : 1;
-  if (parts.length > max) parts = parts.slice(parts.length - max);
+  if (parts.length > max) {
+    // The note that the other issue can be its own letter is the one sentence kept before the question.
+    const ack = ctx.ackSentence ? parts.slice(0, -1).find((x) => /its own letter|otra carta|su propia carta/i.test(x)) : undefined;
+    parts = ack ? [ack, parts[parts.length - 1]] : parts.slice(parts.length - max);
+  }
   t = parts.join(' ');
   // An either-or: keep the first half when it stands alone as a question.
   const q = parts[parts.length - 1] ?? '';
@@ -394,7 +415,9 @@ const lev = (a: string, b: string): number => {
 export function issueFault(issue: string, ctx: IssueCtx): string | null {
   const t = issue.trim();
   if (!t) return 'it is empty';
-  const n = WORDS(t).length;
+  // In Spanish, articles and prepositions do not count toward the cap.
+  const FUNCTION_ES = new Set('el la los las un una unos unas de del al a en con por para sin sobre y e o'.split(' '));
+  const n = ctx.lang === 'es' ? WORDS(t).filter((w) => !FUNCTION_ES.has(w.toLowerCase())).length : WORDS(t).length;
   if (n > 8) return `it is ${n} words; it must be a noun phrase of at most 8 words`;
   if (/[.!?]\s+\S/.test(t) || /[.!?]$/.test(t)) return 'it is a sentence; it must be a short noun phrase';
   if ((t.match(/,/g) ?? []).length >= 2) return 'it is a list of clauses; it must be one short noun phrase';
@@ -482,26 +505,61 @@ export function repairPersonalWhy(model: string, ctx: HandoffCtx, lang: Lang, mi
     }
     return true;
   };
+  // The model's sentences are kept as written when they are the person's (numbers and words); only a sentence that
+  // is an accusation, a request, the ask, in another language, or not theirs is dropped.
   const modelSentences = sentences(model.trim());
-  if (modelSentences.length && modelSentences.every((s) => goodSentence(s, true))) return { text: modelSentences.join(' '), changed: null };
+  const keepable = (x: string) => {
+    if (isAccusation(x) || HEDGE.test(x)) return false;
+    if (askText && bestOverlap(askText, [x]) >= 0.7 && bestOverlap(x, [askText]) >= 0.7) return false;
+    if (hasRequest(x) && !/\b(i|we) need to (take|go|drive|get|pay|buy|work|keep)\b/i.test(x)) return false;
+    const l = sentLang(x);
+    if (l && l !== lang) return false;
+    return mixed || ownedBy(x, theirAll, 0.5);
+  };
+  const keptModel = modelSentences.filter(keepable);
+  if (keptModel.length) return { text: keptModel.join(' '), changed: keptModel.length === modelSentences.length ? null : 'personalWhy cut to the sentences that are theirs' };
   // Rebuilt from their own sentences, not the model's.
-  const rebuilt = theirs.filter((s) => goodSentence(s, false));
+  // Whole sentences only: never raw fragments joined together.
+  const rebuilt = theirs.filter((s) => WORDS(s).length >= 4 && goodSentence(s, false));
   const text = rebuilt.join(' ');
   const capped = WORDS(text).length > 90 ? WORDS(text).slice(0, 90).join(' ') : text;
   return { text: capped, changed: model.trim() ? (capped ? 'personalWhy rebuilt from their sentences' : 'personalWhy emptied') : capped ? 'personalWhy filled from their sentences' : null };
 }
 
 /** ask: only requests; filled from their words when empty. */
+/**
+ * Whether a sentence is made of the person's own numbers and words: every number (by value) is one
+ * they wrote, and most content words (by stem, near matches allowed) are theirs.
+ */
+export function ownedBy(sentence: string, their: string, share = 0.7): boolean {
+  const digits = (x: string) => (x.match(/\d[\d,]*(?:\.\d+)?/g) ?? []).map((n) => n.replace(/,/g, '').replace(/\.$/, ''));
+  const theirNums = new Set(digits(their));
+  if (digits(sentence).some((n) => !theirNums.has(n))) return false;
+  const mine = [...new Set(contentStems(sentence))];
+  if (!mine.length) return true;
+  const theirs = [...new Set(contentStems(their))];
+  const has = (w: string) => theirs.some((o) => o === w || (Math.min(o.length, w.length) >= 4 && (o.startsWith(w.slice(0, Math.max(3, w.length - 1))) || w.startsWith(o.slice(0, Math.max(3, o.length - 1))))) || (w.length >= 5 && lev(o, w) <= 2));
+  return mine.filter(has).length / mine.length >= share;
+}
+
+/**
+ * ask: the model's ask is kept as written. A sentence is cut only when it is neither a request nor
+ * theirs, or is an accusation, or says "you" where they never did; an empty ask is filled from their words.
+ */
 export function repairAsk(model: string, ctx: HandoffCtx): { text: string; changed: string | null } {
-  const kept = requestSentences(model.trim());
-  // The model turned their "we" into "you" (or the reverse): the words are no longer theirs.
-  const drift = /\b(you|your|yours)\b/i.test(model) && !/\b(you|your|yours|usted|ustedes)\b/i.test(ctx.ownTurns.join(' '));
-  if (kept.length && !drift) {
-    const text = kept.join(' ');
-    return { text, changed: text === model.trim() ? null : 'ask cut to its request sentences' };
+  const m = model.trim();
+  const their = ctx.ownTurns.join(' ');
+  const drift = /\b(you|your|yours)\b/i.test(m) && !/\b(you|your|yours|usted|ustedes)\b/i.test(their);
+  if (m && !drift) {
+    const keep = sentences(m).filter((s) => !isAccusation(s) && (looksLikeRequest(s) || ownedBy(s, their)));
+    // A model ask with no request in it at all (a complaint) gives way to the request they stated, if they stated one.
+    if (keep.length && (keep.some((x) => looksLikeRequest(x)) || !askFromTheirWords(ctx.messages))) {
+      const text = keep.join(' ');
+      return { text, changed: text === m ? null : 'ask cut to the sentences that are requests or theirs' };
+    }
   }
   const filled = askFromTheirWords(ctx.messages);
-  return { text: drift && !filled ? model.trim() : filled, changed: filled ? (model.trim() ? 'ask replaced from their words' : 'ask filled from their words') : null };
+  return { text: drift && !filled ? m : filled, changed: filled ? (m ? 'ask replaced from their words' : 'ask filled from their words') : null };
 }
 
 /** Whether the label must be tried again, and why. */

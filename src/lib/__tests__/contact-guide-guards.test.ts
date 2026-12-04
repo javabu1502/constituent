@@ -18,6 +18,8 @@ import {
 } from '../contact-guide-guards';
 import type { InterviewResult } from '../interview-handoff';
 import { hasConcreteRequest, isConcreteRequest } from '../guide-questions';
+import { splitSentences } from '../contact-sentences';
+import { asksHowItWorks, howItWorksLine, fixedOpenStakeQuestion } from '../contact-guide-guards';
 import { affectsFrom, assessContactNeeds, CONTACT_SYSTEM } from '../contact-guide-needs';
 import { guardedContactQuestion } from '../contact-guide-reply';
 
@@ -233,7 +235,9 @@ describe('askFromTheirWords and repairAsk: the answer to the ask question is the
   });
   it('cuts a model ask that is a complaint or chat, and keeps a good one', () => {
     const msgs = [G, U('Two things. The post office window closed. Get the Postal Service to reopen the window.')];
-    expect(fill(msgs, 'Two things. Get the Postal Service to reopen the window, even two days a week.')).toBe('Get the Postal Service to reopen the window, even two days a week.');
+    expect(fill(msgs, 'The mayor is useless and rude. Get the Postal Service to reopen the window, even two days a week.')).toBe('Get the Postal Service to reopen the window, even two days a week.');
+    // Their own words are kept even when a sentence is not a request.
+    expect(fill(msgs, 'Two things. Get the Postal Service to reopen the window, even two days a week.')).toBe('Two things. Get the Postal Service to reopen the window, even two days a week.');
     expect(fill(msgs, 'poner un límite de cuartos por turno')).toBe('poner un límite de cuartos por turno');
     expect(fill([G, U('rent is high'), A('What do you want your officials to do about this?'), U('cap the increases')], 'The rent is too high.')).toBe('cap the increases');
   });
@@ -360,8 +364,10 @@ describe('round 3: claims check is log-only, rewording keeps the first wording w
 describe('round 3: the stake judgement contract', () => {
   it('defines a stake as what it cost, changed or prevented, not a description or an opinion', () => {
     expect(CONTACT_SYSTEM).toMatch(/COST, CHANGED or PREVENTED/);
-    expect(CONTACT_SYSTEM).toMatch(/only DESCRIBES the problem/);
-    expect(CONTACT_SYSTEM).toMatch(/states an opinion is NOT a stake/);
+    expect(CONTACT_SYSTEM).toMatch(/what happened to THE THING/);
+    expect(CONTACT_SYSTEM).toMatch(/payment tripled/);
+    expect(CONTACT_SYSTEM).toMatch(/complaint has sat/);
+    expect(CONTACT_SYSTEM).toMatch(/is the problem, NOT the stake/);
     expect(CONTACT_SYSTEM).toMatch(/quote/i);
   });
   it('a quote that only describes the problem is the check\'s mistake only if it is not theirs; a described-problem answer of "no" asks the stake question', async () => {
@@ -373,5 +379,101 @@ describe('round 3: the stake judgement contract', () => {
     expect(n?.stake).toBe(false);
     const claimed = async () => JSON.stringify({ issue: true, ask: true, personal: true, affects: { yes: true, quote: 'my husband cannot drive to Reno' }, happened: 'no', specific: true, issues: [] });
     expect((await assessContactNeeds(lines, claimed))?.stake).toBe(false);
+  });
+});
+
+describe('round 4 item 1: abbreviations never end a sentence', () => {
+  const abbr: Array<[string, string[]]> = [
+    ['I want you to vote yes on H.R. 3514, the bill that restores the credit. It matters to us.', ['I want you to vote yes on H.R. 3514, the bill that restores the credit.', 'It matters to us.']],
+    ['Please vote no on S.B. 217. I pay $38 more.', ['Please vote no on S.B. 217.', 'I pay $38 more.']],
+    ['Cosponsor S. 1150 and vote for it. Thank you.', ['Cosponsor S. 1150 and vote for it.', 'Thank you.']],
+    ['Ask Dr. Oz to restore the rule. We need it.', ['Ask Dr. Oz to restore the rule.', 'We need it.']],
+    ['Support S.J.R. 12 and H.J.Res. 4. It is urgent.', ['Support S.J.R. 12 and H.J.Res. 4.', 'It is urgent.']],
+    ['We live on Elm St. Nobody plows it. Fix that.', ['We live on Elm St. Nobody plows it.', 'Fix that.']],
+    ['The U.S. Postal Service closed it. Reopen it.', ['The U.S. Postal Service closed it.', 'Reopen it.']],
+    ['Call me at 9 a.m. Tuesday. Thanks.', ['Call me at 9 a.m. Tuesday.', 'Thanks.']],
+    ['Mrs. Lopez is my neighbor. She is 80.', ['Mrs. Lopez is my neighbor.', 'She is 80.']],
+    ['See No. 5 on the list. It is old.', ['See No. 5 on the list.', 'It is old.']],
+  ];
+  for (const [text, want] of abbr) it(text, () => expect(splitSentences(text)).toEqual(want));
+  it('keeps the model ask whole when its numbers and words are theirs', () => {
+    const cases: Array<[string, string]> = [
+      ['I want my congressman to vote yes on H.R. 3514, the bill that restores the child tax credit.', 'vote yes on H.R. 3514, the bill that restores the child tax credit'],
+      ['Vote no on S.B. 217.', 'vote no on S.B. 217'],
+      ['Cosponsor S. 1150 and vote for it.', 'cosponsor S. 1150 and vote for it'],
+      ['Ask Dr. Oz to restore the rule.', 'ask Dr. Oz to restore the rule'],
+    ];
+    for (const [theirs, model] of cases) {
+      const r = repairAsk(model, { messages: [G, U(theirs)], ownTurns: [theirs] });
+      expect(r.text, model).toBe(model);
+      expect(r.changed).toBeNull();
+    }
+  });
+  it('askFromTheirWords and personalWhy do not cut at an abbreviation', () => {
+    const t = 'I want my congressman to vote yes on H.R. 3514, the bill that restores the credit.';
+    expect(askFromTheirWords([G, U(t)])).toBe(t);
+    const why = repairPersonalWhy('', { messages: [G, U('My son lives on Elm St. in Reno and we lost the credit last year.')], ownTurns: ['My son lives on Elm St. in Reno and we lost the credit last year.'] }, 'en', false);
+    expect(why.text).toBe('My son lives on Elm St. in Reno and we lost the credit last year.');
+  });
+  it('cuts only a sentence that is neither a request nor theirs', () => {
+    expect(repairAsk('The mayor is useless and rude. Vote yes on H.R. 3514.', { messages: [G, U('Vote yes on H.R. 3514 please.')], ownTurns: ['Vote yes on H.R. 3514 please.'] }).text).toBe('Vote yes on H.R. 3514.');
+  });
+});
+
+describe('round 4 item 3: "that should not be legal" is not a request', () => {
+  it('needs an ask question', () => {
+    expect(isConcreteRequest('That should not be legal.')).toBe(false);
+    expect(isConcreteRequest('This must stop.')).toBe(false);
+    expect(isConcreteRequest('It should be illegal and they know it')).toBe(false);
+    expect(isConcreteRequest('Lenders should be capped at 36 percent.')).toBe(true);
+    expect(isConcreteRequest('They need to fix the 911 hold times.')).toBe(true);
+    expect(askFromTheirWords([G, U('Payday lenders can charge over 600 percent. That should not be legal.')])).toBe('');
+  });
+});
+
+describe('round 4 item 4: personalWhy keeps the model sentence when it is theirs', () => {
+  it('keeps "My payment went from 180 to 540 a month" for a terse person', () => {
+    const turns = ['student loan payment tripled', 'bring back the save plan', 'since august', '180 a month then 540 now'];
+    const msgs = [G, U(turns[0]), A('What do you want your officials to do about this?'), U(turns[1]), A('How does this affect you?'), U(turns[2]), A('What was the payment before?'), U(turns[3])];
+    const r = repairPersonalWhy('My payment went from 180 to 540 a month.', { messages: msgs, ownTurns: turns }, 'en', false);
+    expect(r.text).toBe('My payment went from 180 to 540 a month.');
+    expect(r.changed).toBeNull();
+    // A number they never gave is not kept; and raw fragments are never joined.
+    expect(repairPersonalWhy('My payment went from 180 to 900 a month.', { messages: msgs, ownTurns: turns }, 'en', false).text).toBe('');
+    expect(repairPersonalWhy('', { messages: msgs, ownTurns: turns }, 'en', false).text).toBe('');
+  });
+});
+
+describe('round 4 item 6, 7, 8, 9', () => {
+  it('7: how-it-works detection and the fixed line in both languages', () => {
+    expect(asksHowItWorks('hey. not sure how this works')).toBe(true);
+    expect(asksHowItWorks('how does this work?')).toBe(true);
+    expect(asksHowItWorks('no sé cómo funciona esto')).toBe(true);
+    expect(asksHowItWorks('the road is gravel')).toBe(false);
+    expect(howItWorksLine('en')).toBe('You tell me the issue, I ask a few short questions, and the site drafts a letter for you to edit and send.');
+    expect(howItWorksLine('es')).toMatch(/^Usted me dice el tema/);
+    expect(fixedOpenStakeQuestion('en')).toBe('How does this affect you or people you know?');
+  });
+  it('8: suggested answers and either-or are style faults', () => {
+    for (const q of ['What has the new rule cost you or saved you each year?', 'What has the noise cost you in sleep or anything else?', 'What has the rate cost you or saved you this year?', 'What has the bill changed for you, or something else?'])
+      expect(code(q, { ownTurns: ['the new rule, the noise, the rate, the bill'] }), q).toBe('either_or');
+    expect(code('What has the new rule cost you each year?', { ownTurns: ['the new rule'] })).toBeNull();
+  });
+  it('9: Spanish labels do not count articles and prepositions', () => {
+    const their = 'Las luces del alumbrado público están apagadas en la calle stewart';
+    expect(issueFault('luces del alumbrado público apagadas en la calle Stewart', { their, lang: 'es', mixed: false })).toBeNull();
+    expect(issueFault('luces del alumbrado público apagadas en la calle Stewart de la ciudad de Reno en la noche', { their, lang: 'es', mixed: false })).toMatch(/words/);
+  });
+});
+
+describe('round 4 follow-ups from the live run', () => {
+  it('the open stake question "affect you or people you know" is not an either-or', () => {
+    for (const q of ['How does payday lending affect you or people you know?', 'How has the crossing being blocked affected you or people you know?', '¿Cómo le afecta esto a usted o a personas que conoce?'])
+      expect(code(q, { ownTurns: ['payday lending crossing esto'], lang: q.startsWith('¿') ? 'es' : 'en' }), q).toBeNull();
+    expect(code('What has the rate cost you or saved you this year?', { ownTurns: ['the rate'] })).toBe('either_or');
+  });
+  it('keeps the "its own letter" note when the model wrote three sentences', () => {
+    const t = "Changing the clocks twice a year can be its own letter afterwards. Let's focus on the illegal fireworks first. What do you want your officials to do about the fireworks?";
+    expect(repairQuestion(t, ctx({ ackSentence: true }))).toBe('Changing the clocks twice a year can be its own letter afterwards. What do you want your officials to do about the fireworks?');
   });
 });

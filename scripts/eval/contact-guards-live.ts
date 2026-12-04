@@ -10,6 +10,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { people, nextLine, personaModel, type Intent } from './sxs3-personas';
 import { mine } from './contact-guards-people';
+import { people as people4, nextLine as nextLine4 } from './sxs4-personas';
 import { callClaudeStreamFast, readWhole } from '../../src/lib/claude-stream';
 import { contactGuideTurn } from '../../src/lib/contact-guide-turn';
 import { INTERVIEW_GREETING } from '../../src/lib/interview-system-prompt';
@@ -21,7 +22,10 @@ const KEY = process.env.ANTHROPIC_API_KEY!;
 async function main() {
   const outDir = process.env.OUT_DIR!;
   fs.mkdirSync(outDir, { recursive: true });
-  const all = [...people, ...mine];
+  // LIST=sxs4 runs the independent check's twelve (sxs4-personas.ts); otherwise the earlier twelve and my four.
+  const sxs4 = process.env.LIST === 'sxs4';
+  const all = sxs4 ? (people4 as unknown as typeof people) : [...people, ...mine];
+  const nextLineFor = sxs4 ? (nextLine4 as unknown as typeof nextLine) : nextLine;
   const only = process.argv[2];
   const picked = only ? only.split(',').flatMap((k) => all.filter((x) => x.id.startsWith(k))) : all;
   for (const p of picked) {
@@ -33,7 +37,7 @@ async function main() {
     const start = callsMade();
     for (let turn = 1; turn <= (p.maxTurns ?? 6); turn++) {
       const b0 = callsMade();
-      const { text, how } = turn === 1 ? { text: p.first, how: 'first' } : await nextLine(p, turn, messages[messages.length - 1].content, used, () => personaModel(KEY, p.brief, messages));
+      const { text, how } = turn === 1 ? { text: p.first, how: 'first' } : await nextLineFor(p, turn, messages[messages.length - 1].content, used, () => personaModel(KEY, p.brief, messages));
       const personaCalls = callsMade() - b0;
       const before = callsMade();
       messages.push({ role: 'user', content: text });

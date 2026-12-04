@@ -8,6 +8,7 @@
  * off, else it sends the one fixed ask question. It never sends a fixed
  * question about the person's own life.
  */
+import { extractJSON } from './claude';
 import { appendToSystem, type SystemPrompt } from './system-blocks';
 import { assessContactNeeds, questionAlreadyAnswered, type NeedsCaller } from './contact-guide-needs';
 import { campaignGuideProgress } from './campaign-interview-prompt';
@@ -18,6 +19,9 @@ import { tryParseInterviewResult, type InterviewResult } from './interview-hando
 import { INTERVIEW_HANDOFF_PREFILL, INTERVIEW_MAX_FOLLOW_UPS, buildInterviewSystemBlocks, buildQuestionOnlySystem, contactNeedsCanMatter, interviewPieces, planInterviewReply, type InterviewPieces } from './interview-system-prompt';
 import {
   answerBackLine,
+  asksHowItWorks,
+  fixedOpenStakeQuestion,
+  howItWorksLine,
   askFromTheirWords,
   isQuestionToGuide,
   labelFault,
@@ -63,7 +67,9 @@ export async function contactGuideTurn(messages: ReadonlyArray<Msg>, deps: Conta
     .filter(({ m, i }) => i > 0 && m.role === 'assistant' && !isQuestionToGuide(messages.slice(i + 1).find((x) => x.role === 'user')?.content ?? ''))
     .map(({ m }) => m.content);
   const lang = latestLanguage(ownTurns);
-  const questionBack = isQuestionToGuide(ownTurns[ownTurns.length - 1] ?? '');
+  const howAsked = asksHowItWorks(ownTurns[ownTurns.length - 1] ?? '');
+  // "Not sure how this works" gets the one fixed sentence below, not a model answer.
+  const questionBack = isQuestionToGuide(ownTurns[ownTurns.length - 1] ?? '') && !howAsked;
   const trace: string[] = [];
   const guardTrace: GuardTrace[] = [];
   const flush = () => {
@@ -92,6 +98,7 @@ export async function contactGuideTurn(messages: ReadonlyArray<Msg>, deps: Conta
       ackSentence: Boolean(decision.sayOther),
       styleFallsBack: decision.missing !== 'personal' && decision.missing !== 'detail',
       trace: guardTrace,
+      parse: decision.missing === 'personal' ? parseStakeReply : undefined,
       // A stake or detail question is written with its own short prompt that never mentions the hand-off, so the model cannot answer with the block.
       call: (extra) => {
         const base: SystemPrompt = decision.missing === 'personal' || decision.missing === 'detail'
@@ -103,6 +110,7 @@ export async function contactGuideTurn(messages: ReadonlyArray<Msg>, deps: Conta
       isAnswered: async (q) => (questionIntent(q) === 'ask' && hasConcreteRequest(ownTurns.join('\n')) ? questionAlreadyAnswered(q, ownTurns, deps.answeredCall) : false),
     });
     const retried = guardTrace.some((g) => g.stage === 'retry');
+    const assumedTwice = guardTrace.filter((g) => g.fault?.code === 'assumes').length >= 2;
     flush();
     if (reply !== null && typeof reply === 'object') {
       const intent = questionIntent(reply.answered);
@@ -110,7 +118,12 @@ export async function contactGuideTurn(messages: ReadonlyArray<Msg>, deps: Conta
       if (intent && !discarded.includes(intent)) { discarded.push(intent); continue; }
       break; // cannot tell which piece it was: fall through
     }
-    if (typeof reply === 'string') return done({ kind: 'question', text: reply, source: retried ? 'retry' : 'model', trace });
+    if (typeof reply === 'string') return done({ kind: 'question', text: decision.missing === 'issue' && howAsked && !/draft|borrador|redact/i.test(reply) ? `${howItWorksLine(lang)} ${reply}` : reply, source: retried ? 'retry' : 'model', trace });
+    // The stake question assumed an act of theirs twice: the fixed open line, not a hand-off.
+    if (assumedTwice && decision.missing === 'personal') {
+      trace.push('stake question assumed something they never said twice: fixed open line sent');
+      return done({ kind: 'question', text: fixedOpenStakeQuestion(lang), source: 'fixed', trace });
+    }
     break; // failed twice
   }
 
@@ -125,7 +138,7 @@ export async function contactGuideTurn(messages: ReadonlyArray<Msg>, deps: Conta
     if (missing === 'ask' && askExists) return finishHandoff(last, discarded);
     const line = templatedQuestion(missing, lang);
     trace.push(`fixed ${missing} question sent`);
-    return done({ kind: 'question', text: questionBack ? `${answerBackLine(lang)} ${line}` : line, source: 'fixed', trace });
+    return done({ kind: 'question', text: questionBack ? `${answerBackLine(lang)} ${line}` : missing === 'issue' && howAsked ? `${howItWorksLine(lang)} ${line}` : line, source: 'fixed', trace });
   }
   return finishHandoff(last, discarded);
 
@@ -169,4 +182,14 @@ export async function contactGuideTurn(messages: ReadonlyArray<Msg>, deps: Conta
     }
     return done({ kind: 'handoff', text: renderHandoff(out), source: fault ? 'handoff-after-label-retry' : 'handoff', trace });
   }
+}
+
+/** The stake question's reply: {"question", "assumes"}; a reply that is not that object is taken as the question itself. */
+export function parseStakeReply(raw: string): { text: string; assumes: string | null } {
+  const o = extractJSON(raw) as { question?: unknown; assumes?: unknown } | null;
+  if (o && typeof o.question === 'string' && o.question.trim()) {
+    const a = typeof o.assumes === 'string' && o.assumes.trim() && !/^(null|none|n\/a)$/i.test(o.assumes.trim()) ? o.assumes.trim() : null;
+    return { text: o.question.trim(), assumes: a };
+  }
+  return { text: raw, assumes: null };
 }

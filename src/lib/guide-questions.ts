@@ -5,7 +5,8 @@
  */
 import { classifyAnswer } from './answer-kind';
 import { hasRequest } from './guide-engine/detectors';
-import { contentStems, sentences } from './guide-engine/text';
+import { contentStems } from './guide-engine/text';
+import { splitSentences as sentences } from './contact-sentences';
 
 export type QuestionIntent = 'topic' | 'ask' | 'detail' | 'personal';
 
@@ -68,6 +69,8 @@ const EMPTY_REQUEST = new Set(['need', 'fix', 'now', 'someth', 'anyth', 'everyth
 
 /** The sentence asks for something a letter can carry: a request with a noun of its own, not "fix this now". */
 export function isConcreteRequest(sentence: string): boolean {
+  // "That should not be legal": an opinion whose subject is only a pronoun asks for nothing a letter can carry.
+  if (/(^|[,;]\s*|\band\s+)(that|this|it|these|those)\s+(should|must|ought to|needs? to|has to|have to)\b/i.test(sentence.trim())) return false;
   return (hasRequest(sentence) || /\b(needs?|have|has) to\b/i.test(sentence)) && contentStems(sentence).some((w) => !EMPTY_REQUEST.has(w));
 }
 

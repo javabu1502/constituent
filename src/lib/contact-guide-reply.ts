@@ -60,16 +60,20 @@ export async function guardedContactQuestion(opts: {
   ackSentence?: boolean;
   /** True for the issue and ask questions, which have a fixed line: a style fault left after the retry gives that line instead of the model's. Stake and detail questions send the better wording. */
   styleFallsBack?: boolean;
+  /** Reads the model's reply as a question and the act of theirs it assumes (the stake question's {question, assumes} form). Absent means the reply is the question. */
+  parse?: (raw: string) => { text: string; assumes: string | null };
   /** Receives every line tried and what failed it. */
   trace?: GuardTrace[];
 }): Promise<string | null | { answered: string }> {
-  const { earlier, call, facts = [], isAnswered, expect = null, ownTurns = [], lang = 'en', questionBack, ackSentence, trace, styleFallsBack } = opts;
+  const { earlier, call, facts = [], isAnswered, expect = null, ownTurns = [], lang = 'en', questionBack, ackSentence, trace, styleFallsBack, parse } = opts;
   const qctx = { earlier: earlier.map(stripSkipSuffix), expect, ownTurns, lang, facts, questionBack, ackSentence, onNote: (n: string) => trace?.push({ stage: 'first', text: n, fault: null }) } as const;
   type Checked = { text: string; fault: QuestionFault | null; fix: string | null };
   const check = (raw: string, stage: 'first' | 'retry'): Checked => {
-    const cleaned = cleanQuestionText(raw);
-    let text = cleaned.text;
-    let fault: QuestionFault | null = cleaned.fix ? { code: 'filler', severity: 'style', quoted: raw.trim().slice(0, 60), fix: cleaned.fix } : questionFault(text, qctx);
+    const parsed = parse ? parse(raw) : { text: raw, assumes: null };
+    const cleaned = cleanQuestionText(parsed.text);
+    // An acknowledgement or answer sentence and the question are joined with a space, never dropped for being two paragraphs.
+    let text = ackSentence || questionBack ? cleaned.text.replace(/\s*\n+\s*/g, ' ') : cleaned.text;
+    let fault: QuestionFault | null = parsed.assumes ? { code: 'assumes', severity: 'hard', quoted: parsed.assumes, fix: `Your question takes for granted something they never said (${parsed.assumes}). Ask openly how this affects them or people they know, without asserting any act or experience of theirs.` } : cleaned.fix ? { code: 'filler', severity: 'style', quoted: raw.trim().slice(0, 60), fix: cleaned.fix } : questionFault(text, qctx);
     if (fault) trace?.push({ stage, text, fault: { code: fault.code, quoted: fault.quoted } });
     // A style fault is repaired in code when it can be.
     if (fault && fault.severity === 'style') {

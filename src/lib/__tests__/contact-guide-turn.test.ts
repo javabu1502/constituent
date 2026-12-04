@@ -315,3 +315,51 @@ describe('4. "they need to fix this now" is not an ask, live case 12', () => {
     expect(t).toMatchObject({ kind: 'question', text: 'What do you want your officials to do about the 911 hold times?' });
   });
 });
+
+describe('round 4: items 2, 3, 5, 6, 7 through the turn', () => {
+  const json = (question: string, assumes: string | null = null) => JSON.stringify({ question, assumes });
+  const payday = [G, U('Payday lenders in Nevada can charge over 600 percent. That should not be legal.')];
+  it('2: the stake prompt says nothing personal was given and asks for the assumed act', async () => {
+    const { log } = await turn(payday, { needs: needs({ ask: false, stake: false }), questions: [ASKQ] });
+    expect(log[0].system).toMatch(/JSON|ask your one/i);
+    const msgs = [...payday, A(ASKQ), U('Cap the rate at 36 percent.')];
+    const r = await turn(msgs, { needs: needs({ ask: true, stake: false }), questions: [json('How does payday lending affect you or people you know?')] });
+    expect(r.log[0].system).toMatch(/NOT said this has touched them personally/);
+    expect(r.log[0].system).toMatch(/\"assumes\"/);
+    expect(r.t.text).toBe('How does payday lending affect you or people you know?');
+  });
+  it('2: an assumed act is retried once, then the fixed open line goes out (never a hand-off)', async () => {
+    const msgs = [...payday, A(ASKQ), U('Cap the rate at 36 percent.')];
+    const bad = json('What has borrowing from a payday lender cost you?', 'that they borrowed from a payday lender');
+    const r = await turn(msgs, { needs: needs({ ask: true, stake: false }), questions: [bad, bad], blocks: [block({ issue: 'payday lending', ask: 'Cap the rate at 36 percent.' })] });
+    expect(r.log.filter((l) => l.kind === 'question')).toHaveLength(2);
+    expect(r.t).toMatchObject({ kind: 'question', text: 'How does this affect you or people you know?', source: 'fixed' });
+    expect(r.log[1].system).toMatch(/takes for granted something they never said \(that they borrowed/);
+    const ok = await turn(msgs, { needs: needs({ ask: true, stake: false }), questions: [bad, json('How does payday lending affect you or people you know?')] });
+    expect(ok.t).toMatchObject({ kind: 'question', source: 'retry', text: 'How does payday lending affect you or people you know?' });
+  });
+  it('3: "That should not be legal" is no ask: the ask question is asked', async () => {
+    const { t } = await turn(payday, { needs: needs({ ask: true, stake: false }), questions: ['What do you want your officials to do about payday lending?'] });
+    expect(t).toMatchObject({ kind: 'question', text: 'What do you want your officials to do about payday lending?' });
+  });
+  it('5: a payment that tripled is the problem, not the stake: the stake question comes before any detail question (03)', async () => {
+    const msgs = [G, U('student loan payment tripled'), A(ASKQ), U('bring back the save plan')];
+    const { t } = await turn(msgs, { needs: needs({ ask: true, stake: false, specific: false }), questions: [json('How does the higher payment affect you or your household?')] });
+    expect(t.kind).toBe('question');
+    expect(t.text).toMatch(/affect you/);
+  });
+  it('6: the "its own letter" note and the question are joined with a space and both kept (09)', async () => {
+    const msgs = [G, U("Two things. They closed the post office window in Gerlach so now it's a 70 mile round trip. And the state wants to raise hunting tag prices.")];
+    const { t } = await turn(msgs, { needs: needs({ ask: false, issues: ['the post office window closure', 'hunting tag prices'], same_officials: false }), questions: ['Hunting tag prices can be its own letter afterwards.\n\nWhat do you want your officials to do about the post office window closure?'] });
+    expect(t).toMatchObject({ kind: 'question', source: 'model' });
+    expect(t.text).toBe('Hunting tag prices can be its own letter afterwards. What do you want your officials to do about the post office window closure?');
+  });
+  it('7: "not sure how this works" gets one plain sentence, then the topic question, in both languages (01)', async () => {
+    const en = await turn([G, U('hey. not sure how this works')], { needs: needs({ issue: false }), questions: ['What issue do you want to write about?'] });
+    expect(en.t.text).toBe('You tell me the issue, I ask a few short questions, and the site drafts a letter for you to edit and send. What issue do you want to write about?');
+    const es = await turn([G, U('hola. no sé cómo funciona esto')], { needs: needs({ issue: false }), questions: ['¿Sobre qué tema quiere escribirles a sus funcionarios?'] });
+    expect(es.t.text).toMatch(/^Usted me dice el tema, yo le hago unas preguntas cortas, y el sitio redacta una carta que usted puede editar y enviar\. ¿Sobre qué tema/);
+    const failing = await turn([G, U('hey. not sure how this works')], { needs: needs({ issue: false }), questions: ['What is it? And who?', 'Which one? And why?'] });
+    expect(failing.t.text).toMatch(/^You tell me the issue, I ask a few short questions, and the site drafts a letter for you to edit and send\. What do you want to write to your officials about\?$/);
+  });
+});
