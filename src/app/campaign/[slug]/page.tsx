@@ -22,7 +22,7 @@ import { effectiveCoverage } from '@/lib/talking-points';
 import { US_STATES } from '@/lib/constants';
 import { countCampaignParticipants } from '@/lib/campaign-counts';
 import { isTopic } from '@/lib/campaign-actions';
-import { fetchOpenActions } from '@/lib/topic-open-actions';
+import { fetchOpenActions, listIntro } from '@/lib/topic-open-actions';
 import { OpenActionsList } from '@/components/campaign/OpenActionsList';
 import { proofFigures, publicCampaignCounts } from '@/lib/public-counts';
 import type { Campaign } from '@/lib/types';
@@ -699,7 +699,10 @@ export default async function CampaignPage({ params }: PageProps) {
       {/* The other ways to take part, under the campaign's own card. */}
       {!topicPage && openActions.length > 0 && (
         <section className="mt-8">
-          <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-3">{pg.otherWaysTitle}</h2>
+          <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-1">{pg.otherWaysTitle}</h2>
+          {listIntro(campaign.description) && (
+            <p className="text-sm text-gray-700 dark:text-gray-300 mb-3">{listIntro(campaign.description)}</p>
+          )}
           <OpenActionsList actions={openActions} copy={pg} />
         </section>
       )}
