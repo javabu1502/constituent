@@ -166,7 +166,7 @@ const BANNED_SHAPES: { name: string; re: RegExp }[] = [
   { name: 'meant_for', re: /\b(meant|mean|means)\s+(for|to)\b|\bwhat (has|have|had|does|do|did|would|will|could)\b[^?]{0,70}\bmeant?\b|\bwhat would (it|that|this) mean\b|\bqu[eé] (ha |han )?(significa|significad\w+|significar[ií]a\w*|ha supuesto|supone|supondr[ií]a\w*)\b|\blo que (significa|ha significado)\b/i },
   { name: 'own_experience', re: /\bwhat('?s| is| was) your (own )?experience (with|of)\b|\bqu[eé] experiencia (propia )?tiene (usted )?con\b/i },
   { name: 'dealing_with_clause', re: /\b(dealing|dealt) with\b[^?]*\b(is|are|was|were|costs|goes|went|gets|keeps|got)\b/i },
-  { name: 'dealing_with_noun', re: /\bhow long (have|has) (you|they|it|we)\b[^?]{0,15}\bbeen dealing with\b|\bhow long have you dealt with\b|\bcu[aá]nto tiempo lleva (usted )?lidiando\b/i },
+  { name: 'dealing_with_noun', re: /\bhow long (have|has) (you|they|it|we)\b[^?]{0,15}\bbeen dealing with\b|\bcu[aá]nto tiempo lleva (usted )?lidiando\b/i },
   { name: 'what_happened', re: /\bwhat happened\b|\bqu[eé] pas[oó]\b/i },
 ];
 
