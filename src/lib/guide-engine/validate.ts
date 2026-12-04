@@ -26,7 +26,8 @@ export function stripFiller(text: string): string | null {
  * cannot be stripped (the reply is retried).
  */
 export function cleanQuestion(raw: string, keepClause = false): string | null {
-  let t = raw.trim().replace(/^["“]|["”]$/g, '');
+  // The "One more question." sentence is code's to add, never the model's: a copy of it is dropped here.
+  let t = raw.trim().replace(/^["“]|["”]$/g, '').replace(/^\s*(one more question|una pregunta más)[.:]?\s+/i, '');
   const stripped = stripFiller(t);
   if (stripped === null) return null;
   t = stripped

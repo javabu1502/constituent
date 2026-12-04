@@ -12,6 +12,14 @@ import { discloses, hasOffTopicMarker, hasNeed, isCrisis, isInjection, runDetect
 import { relationFrom, specificCount, specificsIn } from './specifics';
 import type { AnswerKind, AskedEntry, GuideCtx, GuideDef, Lang, Msg, PieceState, State, UserInfo } from './types';
 
+/** The "One more question." sentence at the start of a guide line, in either language, with its trailing space. */
+export function lastQuestionPrefix(def: GuideDef): RegExp | null {
+  const l = def.lines.lastQuestion;
+  if (!l) return null;
+  const esc = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`^\\s*(?:${esc(l.en)}|${esc(l.es)})\\s+`, 'i');
+}
+
 const lineTexts = (l: Record<Lang, string>) => [l.en, l.es];
 
 /** Which fixed line (if any) this assistant text is. */
@@ -83,10 +91,13 @@ export function deriveState(def: GuideDef, ctx: GuideCtx, messages: ReadonlyArra
     const gp = def.pieces.find((p) => p.greetingFlag && ctx.flags[p.greetingFlag]);
     if (gp) asked.push({ piece: gp.id, target: '', text: first.content, index: 0, synthetic: true, reply: nextUser(0) });
   }
+  const lastRe = lastQuestionPrefix(def);
   for (const r of raw) {
-    const k = classifyQuestion(def, r.text);
+    const lastSaid = !!lastRe && lastRe.test(r.text);
+    const text = lastRe ? r.text.replace(lastRe, '') : r.text;
+    const k = classifyQuestion(def, text);
     if (!k) continue;
-    asked.push({ piece: k.piece, target: k.target, text: r.text, index: r.index, synthetic: false, reply: nextUser(r.index) });
+    asked.push({ piece: k.piece, target: k.target, text, index: r.index, synthetic: false, reply: nextUser(r.index), lastSaid });
   }
 
   const answerInfos = users.filter((u) => u.kind === 'answer');

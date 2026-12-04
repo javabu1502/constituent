@@ -9,11 +9,15 @@ import { ackAllowed, splitClause, validAck } from './ack';
 import { buildJudgeInput, buildJudgeSystem, parseVerdict } from './judge';
 import { needsJudge, planFromState } from './plan';
 import { deriveState } from './state';
+import { sentences } from './text';
 import { CORRECTIONS, cleanQuestion, validateQuestion } from './validate';
 import type { Failure, GuideCtx, GuideDef, JudgeRequest, JudgeVerdict, Msg, Plan, QuestionPlan, Source, State, TurnResult, WordingRequest } from './types';
 
 /** The most model calls one turn may make: the wording and one retry. */
 export const MAX_MODEL_CALLS = 2;
+
+/** The question alone: an acknowledgement clause is not kept in front of "One more question.". */
+const onlyQuestion = (reply: string): string => sentences(reply).find((x) => /[?¿]/.test(x)) ?? reply;
 
 export type Complete = (req: WordingRequest) => Promise<string>;
 
@@ -72,7 +76,9 @@ export async function runTurn(opts: { def: GuideDef; ctx: GuideCtx; messages: Re
     if (plan.kind !== 'question') {
       return { reply: fixedText(def, ctx, plan), kind: plan.kind === 'handoff' ? 'handoff' : 'say', source: 'code', plan, state, failures, modelCalls, judgeCalls, verdict, judgeNote };
     }
-    const done = (reply: string, source: Source): TurnResult => ({ reply, kind: 'question', source, plan, state, failures, modelCalls, judgeCalls, verdict, judgeNote });
+    // "One more question." is added by code in front of the one question, only when the plan says no question can follow.
+    const lastLine = plan.last ? def.lines.lastQuestion?.[ctx.lang] : undefined;
+    const done = (reply: string, source: Source): TurnResult => ({ reply: lastLine ? `${lastLine} ${onlyQuestion(reply)}` : reply, kind: 'question', source, plan, state, failures, modelCalls, judgeCalls, verdict, judgeNote });
 
     if (plan.fixed) {
       const q = generateQuestion(def, ctx, plan, state);

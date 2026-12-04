@@ -188,7 +188,7 @@ async function runConv(conv: Conv, outDir: string, letters: boolean) {
     for (const x of t.rejected) { const code = x.why.split(':')[0]; rejections[code] = (rejections[code] ?? 0) + 1; }
   }
   // An acknowledgement clause is a statement before the question in a guide line.
-  const acks = log.filter((t) => !t.handoff && /^[^?¿]+[.]\s+[¿]?[A-Z][^.]*[?]$/.test(t.line.trim()) && t.line.split(/(?<=[.])\s+/).length === 2).map((t) => t.line);
+  const acks = log.filter((t) => !t.handoff && !/^(One more question|Una pregunta más)\./.test(t.line) && /^[^?¿]+[.]\s+[¿]?[A-Z][^.]*[?]$/.test(t.line.trim()) && t.line.split(/(?<=[.])\s+/).length === 2).map((t) => t.line);
   const stance = detectStance(msgs);
   const result = { sources, rejections, acks, stance, conv: { n: conv.n, id: conv.id, title: conv.title, topic: conv.topic, level: conv.level, orgPosition: conv.orgPosition, person: conv.person, manner: conv.manner }, log, questions, reason, callsUsed: calls - start, letter };
   fs.writeFileSync(path.join(outDir, `${conv.id}.json`), JSON.stringify(result, null, 2));

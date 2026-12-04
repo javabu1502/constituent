@@ -78,6 +78,10 @@ export interface GuideDef {
     crisis: Record<Lang, string>;
     needMore: Record<Lang, string>;
     redirect: (ctx: GuideCtx) => string;
+    /** The short sentence that opens the last question ("One more question."). Omit it and the guide never says so. */
+    lastQuestion?: Record<Lang, string>;
+    /** One sentence in the greeting saying what a useful answer looks like (copy reads it; the engine does not). */
+    usefulAnswer?: Record<Lang, string>;
   };
   /** Recognises the hand-off sentence in a transcript. */
   handoffPattern: RegExp;
@@ -119,6 +123,8 @@ export interface AskedEntry {
   synthetic: boolean;
   /** The person's next message, if there is one. */
   reply: UserInfo | null;
+  /** The line opened with the guide's "One more question." sentence (stripped from `text`). */
+  lastSaid?: boolean;
 }
 
 export interface Specifics {
@@ -180,6 +186,8 @@ export interface QuestionPlan {
   fixed: boolean;
   /** The judge's noun phrase for the question, when it is in their own words. */
   about?: string | null;
+  /** Code knows no question can follow this one: the reply opens with the guide's "One more question." sentence. */
+  last?: boolean;
 }
 export type Plan = QuestionPlan | { kind: 'handoff'; reason: string } | { kind: 'say'; line: SayLine };
 

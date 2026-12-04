@@ -7,6 +7,7 @@
  * plus function words, no evaluation or sympathy word, and the reply still has
  * exactly one question.
  */
+import { lastQuestionPrefix } from './state';
 import { discloses, hasFirstPersonSituation, hasRelation, hasSpecifics } from './detectors';
 import { numbersIn } from './specifics';
 import { contentStems, sentences, wordCount } from './text';
@@ -25,7 +26,8 @@ export function ackAllowed(def: GuideDef, state: State, messages: ReadonlyArray<
   const disclosure = discloses(last) || (hasFirstPersonSituation(last) && (hasSpecifics(last) || hasRelation(last)));
   if (!disclosure) return false;
   // Once: no earlier guide line already had a statement before its question.
-  const used = messages.some((m, i) => m.role === 'assistant' && i > 0 && sentences(m.content).length > 1 && /[?¿]/.test(m.content) && !def.handoffPattern.test(m.content) && !def.redirectPattern.test(m.content));
+  const lastRe = lastQuestionPrefix(def);
+  const used = messages.some((m, i) => m.role === 'assistant' && i > 0 && sentences(lastRe ? m.content.replace(lastRe, '') : m.content).length > 1 && /[?¿]/.test(m.content) && !def.handoffPattern.test(m.content) && !def.redirectPattern.test(m.content));
   return !used;
 }
 

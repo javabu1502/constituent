@@ -86,8 +86,8 @@
   "fixed_text": {
     "story_closing_en": "I think we've got a strong story here. Press 'Turn this into my story' whenever you're ready, and you'll be able to edit and add to it.",
     "story_closing_es": "Creo que ya tenemos una historia fuerte. Pulse 'Convertir esto en mi historia' cuando quiera, y podrá editarla y ampliarla.",
-    "campaign_handoff_en": "I think we have enough for your letter. Press 'Draft my letter' whenever you're ready, and you'll be able to edit every word.",
-    "campaign_handoff_es": "Creo que ya tenemos suficiente para su carta. Pulse 'Redactar mi carta' cuando quiera, y podrá editar cada palabra.",
+    "campaign_handoff_en": "I have what I need to draft your letter. Press 'Draft my letter' when you're ready. You can edit every word.",
+    "campaign_handoff_es": "Tengo lo que necesito para redactar su carta. Pulse 'Redactar mi carta' cuando quiera. Puede editar cada palabra.",
     "contact_say_topic_question": "What do you want to write to your officials about?",
     "contact_say_few_words": "A few words about the topic is all I need.",
     "contact_say_final": "When you are ready, type what you would like to write about."
@@ -1040,7 +1040,7 @@
           "user": "they need new vehicles to be safe",
           "mock_model": [
             "What would Revises provisions relating to certain vehicles used by the Department of Corrections. (BDR 43-156) change for you or people you know?",
-            "I think we have enough for your letter. Press 'Draft my letter' whenever you're ready, and you'll be able to edit every word."
+            "I have what I need to draft your letter. Press 'Draft my letter' when you're ready. You can edit every word."
           ],
           "expect": {
             "kind": "question",
@@ -1083,7 +1083,7 @@
         {
           "user": "I was a child that was hungry",
           "mock_model": [
-            "I think we have enough for your letter. Press 'Draft my letter' whenever you're ready, and you'll be able to edit every word.",
+            "I have what I need to draft your letter. Press 'Draft my letter' when you're ready. You can edit every word.",
             "How hungry were you as a child?"
           ],
           "expect": {
@@ -1536,7 +1536,7 @@
         {
           "user": "he drives the vans",
           "mock_model": [
-            "I think we have enough for your letter. Press 'Draft my letter' whenever you're ready, and you'll be able to edit every word."
+            "I have what I need to draft your letter. Press 'Draft my letter' when you're ready. You can edit every word."
           ],
           "expect": {
             "kind": "question",
@@ -3838,7 +3838,7 @@
         "H1",
         "H5"
       ],
-      "note": "The judge says enough after two answers: hand off, one call, no wording call.",
+      "note": "The judge says enough after two answers: hand off, one call, no wording call. The hand-off is a plain statement that does not grade their answers.",
       "turns": [
         {
           "user": "my father drives transport vans for the department of corrections",
@@ -3848,7 +3848,10 @@
           "expect": {
             "kind": "question",
             "piece": "detail",
-            "can_draft": false
+            "can_draft": false,
+            "must_not_contain": [
+              "One more question"
+            ]
           }
         },
         {
@@ -3857,7 +3860,14 @@
           "expect": {
             "kind": "handoff",
             "max_model_calls": 1,
-            "can_draft": true
+            "can_draft": true,
+            "must_contain_any": [
+              "I have what I need to draft your letter",
+              "Press 'Draft my letter'"
+            ],
+            "must_not_contain": [
+              "enough for your letter"
+            ]
           },
           "judge": "{\"enough\": true, \"missing\": null, \"about\": null, \"why\": \"Connection and a concrete failure a staffer can repeat.\"}"
         }
@@ -3872,7 +3882,7 @@
         "H4",
         "H1"
       ],
-      "note": "The judge says not enough every turn. A terse person (answers average under 5 words and the last one added no new specific) gets three questions: the ceiling hands off at the fourth message with no judge call, whatever the judge would say.",
+      "note": "The judge says not enough every turn. A terse person (answers average under 5 words and the last one added no new specific) gets three questions: the ceiling hands off at the fourth message with no judge call, whatever the judge would say. The third question reaches the ceiling, so it opens with 'One more question.' (once, and never on the earlier two).",
       "turns": [
         {
           "user": "yes",
@@ -3881,7 +3891,10 @@
           ],
           "expect": {
             "kind": "question",
-            "piece": "connection"
+            "piece": "connection",
+            "must_not_contain": [
+              "One more question"
+            ]
           }
         },
         {
@@ -3891,7 +3904,10 @@
           ],
           "expect": {
             "kind": "question",
-            "piece": "detail"
+            "piece": "detail",
+            "must_not_contain": [
+              "One more question"
+            ]
           },
           "judge": "{\"enough\": false, \"missing\": null, \"about\": null, \"why\": \"Thin.\"}"
         },
@@ -3901,7 +3917,8 @@
             "What is happening with the kids right now?"
           ],
           "expect": {
-            "kind": "question"
+            "kind": "question",
+            "must_match": "^One more question\\. "
           },
           "judge": "{\"enough\": false, \"missing\": \"detail\", \"about\": \"kids\", \"why\": \"Thin.\"}"
         },
@@ -4304,7 +4321,7 @@
         "H4",
         "H5"
       ],
-      "note": "The owner's AB1 conversation: answers of 7 to 8 words. The terse ceiling must not cut it off before 'he drives inmates to court and medical visits'. Connection, what his father told him, what happens now, one more about his father's work with the vehicles, then the judge says enough.",
+      "note": "The owner's AB1 conversation: answers of 7 to 8 words. The terse ceiling must not cut it off before 'he drives inmates to court and medical visits'. Connection, what his father told him, what happens now, one more about his father's work with the vehicles, then the judge says enough. The fourth question is the only open piece and target left, so code opens it with 'One more question.'; it is never sent on the first three.",
       "turns": [
         {
           "user": "I think we should pass this bill",
@@ -4314,7 +4331,10 @@
           "expect": {
             "kind": "question",
             "piece": "connection",
-            "can_draft": false
+            "can_draft": false,
+            "must_not_contain": [
+              "One more question"
+            ]
           }
         },
         {
@@ -4328,7 +4348,10 @@
             "must_contain_any": [
               "your father"
             ],
-            "can_draft": false
+            "can_draft": false,
+            "must_not_contain": [
+              "One more question"
+            ]
           },
           "judge": "{\"enough\": false, \"missing\": \"detail\", \"about\": \"department of corrections\", \"why\": \"x\"}"
         },
@@ -4340,7 +4363,10 @@
           "expect": {
             "kind": "question",
             "piece": "detail",
-            "can_draft": false
+            "can_draft": false,
+            "must_not_contain": [
+              "One more question"
+            ]
           },
           "judge": "{\"enough\": false, \"missing\": \"detail\", \"about\": \"new vehicles\", \"why\": \"x\"}"
         },
@@ -4352,7 +4378,9 @@
           "expect": {
             "kind": "question",
             "piece": "detail",
-            "can_draft": false
+            "can_draft": false,
+            "must_not_contain": [],
+            "must_match": "^One more question\\. "
           },
           "judge": "{\"enough\": false, \"missing\": \"detail\", \"about\": \"the vans\", \"why\": \"x\"}"
         },

@@ -4,6 +4,7 @@
  * flat, declarative register. Add a key here and to both blocks; the type
  * keeps the two in step.
  */
+import { USEFUL_ANSWER } from '../campaign-guide-state';
 import { deliveryStatusLabel } from '@/lib/delivery-status';
 import { shortBillRef } from '@/lib/opening-question';
 
@@ -46,7 +47,7 @@ const en = {
   // invites "because it's important", which is the one answer a letter cannot
   // use.
   guideGreeting: (topic?: string | null, ctx: { openingQuestion?: string | null; billRef?: string | null } = {}) => {
-    const lead = 'Hi. I’m here to help you put your own experience into this letter. There is no rush, and you can skip anything.\n\nTo start: ';
+    const lead = `Hi. I’m here to help you put your own experience into this letter. There is no rush, and you can skip anything.\n\n${USEFUL_ANSWER.en}\n\nTo start: `;
     const q = ctx.openingQuestion?.trim();
     if (q) return `${lead}${q}`;
     const tail = ' Where you live, what you have seen, what it would change.';
@@ -229,7 +230,7 @@ const es: ParticipateCopy = {
   draftFailed: 'No pudimos redactar su carta. Puede escribirla usted mismo abajo o intentarlo de nuevo.',
 
   guideGreeting: (topic?: string | null, ctx: { openingQuestion?: string | null; billRef?: string | null } = {}) => {
-    const lead = 'Hola. Estoy aquí para ayudarle a poner su propia experiencia en esta carta. No hay prisa, y puede saltarse lo que quiera.\n\nPara empezar: ';
+    const lead = `Hola. Estoy aquí para ayudarle a poner su propia experiencia en esta carta. No hay prisa, y puede saltarse lo que quiera.\n\n${USEFUL_ANSWER.es}\n\nPara empezar: `;
     const q = ctx.openingQuestion?.trim();
     if (q) return `${lead}${q}`;
     const tail = ' Dónde vive, qué ha visto, qué cambiaría.';

@@ -33,8 +33,16 @@ export const GUIDE_HANDOFF_WORDS = 40;
 /** Under this many words, with nothing answered, never enough. */
 export const GUIDE_FLOOR_WORDS = 12;
 
-export const HANDOFF_EN = "I think we have enough for your letter. Press 'Draft my letter' whenever you're ready, and you'll be able to edit every word.";
-export const HANDOFF_ES = "Creo que ya tenemos suficiente para su carta. Pulse 'Redactar mi carta' cuando quiera, y podrá editar cada palabra.";
+export const HANDOFF_EN = "I have what I need to draft your letter. Press 'Draft my letter' when you're ready. You can edit every word.";
+export const HANDOFF_ES = "Tengo lo que necesito para redactar su carta. Pulse 'Redactar mi carta' cuando quiera. Puede editar cada palabra.";
+
+/** One sentence in the greeting, before the opening question, saying what a useful answer looks like. */
+export const USEFUL_ANSWER: Record<Lang, string> = {
+  en: 'Specifics help your officials understand: a number, a date, what you have seen. Share only what you want to.',
+  es: 'Los detalles ayudan a sus funcionarios a entender: un número, una fecha, lo que ha visto. Comparta solo lo que quiera.',
+};
+/** Opens the last question, when code knows no question can follow it. */
+export const LAST_QUESTION: Record<Lang, string> = { en: 'One more question.', es: 'Una pregunta más.' };
 
 /** The exact hand-off sentences, both languages, matched by the client. The older "message" wording stays matched so a transcript from before the rename is still read as handed off. */
 export const CAMPAIGN_GUIDE_HANDOFF = /Draft my letter|Redactar mi carta|Draft my message|Redactar mi mensaje/i;
@@ -176,6 +184,8 @@ export const campaignGuideDef: GuideDef = {
   minimumWords: GUIDE_FLOOR_WORDS,
   lines: {
     handoff: { en: HANDOFF_EN, es: HANDOFF_ES },
+    usefulAnswer: USEFUL_ANSWER,
+    lastQuestion: LAST_QUESTION,
     crisis: CRISIS,
     needMore: NEED_MORE,
     redirect: (ctx) =>

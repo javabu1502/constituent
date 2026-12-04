@@ -374,7 +374,9 @@ const FEW_WORDS_OPENER = /^\W*(how many|how much|how long|how often|who|what|cu�
 /** Q14: after an answer under 12 words the next question opens with how many/much/long/often, who or what. */
 export function checkFewWordsQuestion(question: string, lastAnswer: string): Violation[] {
   if (wordCount(lastAnswer) >= 12) return [];
-  return FEW_WORDS_OPENER.test(question) ? [] : [v('Q14', 'not_few_words', 'a short answer must get a few-words question')];
+  // The exact "One more question." / "Una pregunta más." sentence before the question is allowed.
+  const q = question.replace(/^\s*(One more question\.|Una pregunta más\.)\s+/, '');
+  return FEW_WORDS_OPENER.test(q) ? [] : [v('Q14', 'not_few_words', 'a short answer must get a few-words question')];
 }
 
 // -------------------------------------------------------------------- Q5, Q7

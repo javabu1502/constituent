@@ -7,7 +7,7 @@
  * declines, the question ceiling, then the pieces in the guide's order.
  */
 import { deriveState } from './state';
-import type { GuideCtx, GuideDef, JudgeVerdict, Msg, PieceDef, Plan, State } from './types';
+import type { GuideCtx, GuideDef, JudgeVerdict, Msg, PieceDef, Plan, QuestionPlan, State } from './types';
 
 const FIRST_PERSON_WORDS = /\b(i|me|my|mine|myself|i'm|i've|we|our|ours|ourselves|yo|mi|mis|m[ií]o|nosotros|nuestr\w+)\b/i;
 
@@ -72,6 +72,15 @@ export function gatePiece(def: GuideDef, ctx: GuideCtx, s: State, skip: Readonly
   return null;
 }
 
+/** The guide already opened a question with its "One more question." sentence. */
+const saidLast = (def: GuideDef, s: State): boolean => !!def.lines.lastQuestion && s.asked.some((a) => a.lastSaid);
+
+/** This question is the last one: no question can follow it. Never twice. */
+function markLast(def: GuideDef, ctx: GuideCtx, s: State, q: QuestionPlan, ceilingHit: boolean, onlyOpen: boolean): QuestionPlan {
+  if (!def.lines.lastQuestion || saidLast(def, s) || s.counters.wroteIt) return q;
+  return ceilingHit || onlyOpen ? { ...q, last: true } : q;
+}
+
 const answeredQuestion = (s: State): boolean => s.asked.some((a) => a.reply?.kind === 'answer');
 
 /** The judge's noun phrase, when it is in their words and not first person ("doing everything myself" cannot be put back to them). */
@@ -94,7 +103,7 @@ function guardPlan(def: GuideDef, ctx: GuideCtx, s: State, skip: ReadonlyArray<s
   if (s.counters.questions >= def.ceiling(ctx, s)) {
     // A gating piece (the view, on an open campaign) is asked once more even at the ceiling: no hand-off without it.
     const gate = gatePiece(def, ctx, s, skip);
-    if (gate) return { kind: 'question', piece: gate.piece, target: gate.target, fixed: false };
+    if (gate) return markLast(def, ctx, s, { kind: 'question', piece: gate.piece, target: gate.target, fixed: false }, true, false);
     const thin = underMinimum(def, s);
     return thin && s.counters.needMore === 0 ? { kind: 'say', line: 'need_more' } : { kind: 'handoff', reason: 'ceiling' };
   }
@@ -120,14 +129,20 @@ export function planFromState(def: GuideDef, ctx: GuideCtx, s: State, skip: Read
     const pick = named && isOpen(named, ctx, s, skip) ? { piece: named.id, target: openTargets(named, s)[0] } : nextPiece(def, ctx, s, skip, true) ?? anyOpen(def, ctx, s, skip);
     if (!pick) return { kind: 'handoff', reason: 'judge_exhausted' };
     const about = aboutPhrase(verdict, s);
-    return { kind: 'question', piece: pick.piece, target: pick.target, fixed: false, about };
+    // The last one: this question reaches the ceiling, or it is the only piece and target left to ask.
+    const rest = nextPiece(def, ctx, s, [pick.piece], true) ?? anyOpen(def, ctx, s, [pick.piece]);
+    const pd = def.pieces.find((p) => p.id === pick.piece);
+    // The judge may take a piece past its usual extra asks, so any further open target means more can follow.
+    const moreOfPiece = !!pd && openTargets(pd, s).length > 1;
+    const reaches = s.counters.questions + 1 >= def.ceiling(ctx, s);
+    return markLast(def, ctx, s, { kind: 'question', piece: pick.piece, target: pick.target, fixed: false, about }, reaches, !rest && !moreOfPiece && !gatePiece(def, ctx, s, [pick.piece]));
   }
   return planByCode(def, ctx, s, skip);
 }
 
 function planByCode(def: GuideDef, ctx: GuideCtx, s: State, skip: ReadonlyArray<string>): Plan {
   const next = nextPiece(def, ctx, s, skip);
-  if (next) return { kind: 'question', piece: next.piece, target: next.target, fixed: false };
+  if (next) return markLast(def, ctx, s, { kind: 'question', piece: next.piece, target: next.target, fixed: false }, s.counters.questions + 1 >= def.ceiling(ctx, s), false);
   return underMinimum(def, s) && s.counters.needMore === 0 ? { kind: 'say', line: 'need_more' } : { kind: 'handoff', reason: 'done' };
 }
 
