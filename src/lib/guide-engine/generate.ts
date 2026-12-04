@@ -22,6 +22,9 @@ export const cleanPhrase = (about: string | null | undefined): string | null => 
 /** "I am a mom" is who they are, not a vantage point to ask from. */
 const FAMILY_ROLE = /^(mom|mother|dad|father|parent|mum|son|daughter|husband|wife|brother|sister|grand\w+|mam[aá]|pap[aá]|madre|padre)\b/i;
 
+const CHILD_RELATION = /^(son|daughter|kid|child|baby|hij[oa]|ni[nñ][oa]|beb[eé])$/i;
+const INFANT = /\b(born|newborn|baby|infant|toddler|\d+\s+(?:weeks?|months?)\s+old|reci[eé]n nacid[oa]|beb[eé]|nació|naci[oó])\b/i;
+
 const ADJECTIVES = new Set('new old current same other only first last whole big small local many few good bad great main extra'.split(' '));
 const REL_WORDS = new Set(RELATIONS.split('|').flatMap((r) => (r.includes('[') || r.includes('?') ? [] : [r])));
 const PRESENT_VERBS = new Set('works needs drives means wants makes takes gets goes says lives keeps helps seems pays costs loses uses runs comes looks asks tells gives puts sees leaves believes thinks knows feels visits breaks stays starts stops tries turns wears does has is was'.split(' '));
@@ -61,6 +64,8 @@ function fill(t: Template, ctx: GuideCtx, state: State, plan: QuestionPlan, noun
   const needs = t.needs ?? [];
   const role = state.specifics.roles.find((r) => r.length >= 3 && !VERB_NOT_ROLE.has(r) && !FAMILY_ROLE.test(r)) ?? null;
   if (needs.includes('relation') && !state.relation) return null;
+  // A change question aimed at a baby ("What would paid leave change for your daughter?" when she is three months old) asks the impossible.
+  if (needs.includes('relation') && CHILD_RELATION.test(state.relation ?? '') && INFANT.test(state.answers.join(' '))) return null;
   if (needs.includes('role') && !role) return null;
   const phrase = cleanPhrase(plan.about);
   if (needs.includes('phrase') && !phrase) return null;
@@ -89,6 +94,12 @@ export function generateQuestion(def: GuideDef, ctx: GuideCtx, plan: QuestionPla
   const order = [...piece.templates].sort((a, b) => Number(!!b.needs?.includes('phrase')) - Number(!!a.needs?.includes('phrase')));
   const phrased = order.filter((t) => t.needs?.includes('phrase') && (t.target === undefined || t.target === plan.target));
   if (phrased.length > 1) order.unshift(...order.splice(order.indexOf(phrased[state.counters.questions % phrased.length]), 1));
+  // A detail question is built only from a noun and a verb of THEIRS ("the vans ... break down"): "How often do the vans break down?".
+  if (piece.id === 'detail' && ctx.lang === 'en') {
+    const q = slotQuestion(state.lastAnswer ?? '');
+    if (q && !validateQuestion(q, { def, ctx, plan, state })) return withEcho(q, def, ctx, plan, state, echoOk);
+    return null;
+  }
   for (const t of order) {
     if (t.target === '@relation' ? !state.relation || plan.target !== state.relation : t.target !== undefined && t.target !== plan.target) continue;
     const text = fill(t, ctx, state, plan, noun);
@@ -111,3 +122,29 @@ function withEcho(q: string, def: GuideDef, ctx: GuideCtx, plan: QuestionPlan, s
   return validAck(clause, state.answers.join(' ')) ? `${clause.replace(/[.,]+$/, '')}. ${q}` : q;
 }
 const FIRST_PERSON_PHRASE = /\b(i|me|my|mine|we|our|yo|mi|mis)\b/i;
+
+
+/** Verbs that, with a noun in front of them in the same clause, make a frequency question that is safe by construction (base form, third person). */
+const SLOT_VERBS: [string, string][] = [
+  ['break down', 'breaks down'], ['fail', 'fails'], ['run late', 'runs late'], ['go up', 'goes up'], ['shut down', 'shuts down'],
+  ['leave', 'leaves'], ['quit', 'quits'], ['miss', 'misses'], ['close early', 'closes early'], ['get cancelled', 'gets cancelled'],
+  ['get canceled', 'gets canceled'], ['stop working', 'stops working'], ['run out', 'runs out'], ['sell out', 'sells out'],
+];
+const VERB_ALT = SLOT_VERBS.flatMap(([b, t]) => [t, b]).join('|');
+const SLOT_RE = new RegExp(`\\b(the|their|his|her|our|my)\\s+((?:[a-z]+\\s+)?[a-z]{3,})(?:\\s+(?:they|he|she|we|that|which)\\s+[a-z]+)?(?:\\s+(?:and|but)\\s+(?:they|it))?\\s+(${VERB_ALT})\\b`, 'i');
+
+/**
+ * "the vans they use break down a lot" becomes "How often do the vans break down?". It needs a noun phrase and a
+ * verb the person used together in one clause; with none it returns null and the engine moves on. A bare noun
+ * dropped into a fixed frame ("What is happening with the kids right now?") is never produced.
+ */
+export function slotQuestion(lastAnswer: string): string | null {
+  const m = SLOT_RE.exec(lastAnswer);
+  if (!m) return null;
+  const words = m[2].toLowerCase().split(' ');
+  if (words.some((w) => STOP.has(w) || PRESENT_VERBS.has(w))) return null;
+  const used = m[3].toLowerCase();
+  const pair = SLOT_VERBS.find(([b, t]) => b === used || t === used)!;
+  const plural = /s$/.test(words[words.length - 1]) && !/(ss|us|is)$/.test(words[words.length - 1]);
+  return `How often ${plural ? 'do' : 'does'} ${m[1].toLowerCase()} ${words.join(' ')} ${pair[0]}?`;
+}

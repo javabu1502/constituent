@@ -222,10 +222,10 @@ export default async function CampaignEmbedPage({ params }: PageProps) {
                     </div>
                   </div>
                 )}
-                <SignOnChoice campaign={campaign} parentCampaign={parentCampaign} topic={topic} />
+                <SignOnChoice campaign={campaign} parentCampaign={parentCampaign} topic={topic} surface="embed" />
               </>
             ) : (
-              <CampaignParticipate campaign={campaign} parentCampaign={parentCampaign} topic={topic} />
+              <CampaignParticipate campaign={campaign} parentCampaign={parentCampaign} topic={topic} surface="embed" />
             )}
           </div>
         )}

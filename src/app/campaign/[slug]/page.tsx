@@ -26,6 +26,8 @@ import { fetchOpenActions, listIntro } from '@/lib/topic-open-actions';
 import { OpenActionsList } from '@/components/campaign/OpenActionsList';
 import { proofFigures, publicCampaignCounts } from '@/lib/public-counts';
 import type { Campaign } from '@/lib/types';
+import { headers } from 'next/headers';
+import { isPlatformHost } from '@/lib/platform-host';
 import { JsonLd } from '@/components/seo/JsonLd';
 import {
   billFacts,
@@ -131,6 +133,10 @@ export async function generateMetadata({ params, searchParams }: PageProps): Pro
 
 export default async function CampaignPage({ params }: PageProps) {
   const { slug } = await params;
+  // Served on an organization's own domain (the middleware rewrites its root to this page): the host decides, on the server.
+  let host = 'www.mydemocracy.app';
+  try { host = (await headers()).get('host') || host; } catch { /* no request scope (a test render) */ }
+  const surface = isPlatformHost(host) ? ('page' as const) : ('custom' as const);
   const admin = createAdminClient();
 
   const { data, error } = await admin
@@ -689,9 +695,9 @@ export default async function CampaignPage({ params }: PageProps) {
         {isStory ? (
           <StorytellerFlow campaign={campaign} />
         ) : isSignOn ? (
-          <SignOnChoice campaign={campaign} parentCampaign={parentCampaign} topic={topic} />
+          <SignOnChoice campaign={campaign} parentCampaign={parentCampaign} topic={topic} surface={surface} />
         ) : (
-          <CampaignParticipate campaign={campaign} parentCampaign={parentCampaign} topic={topic} />
+          <CampaignParticipate campaign={campaign} parentCampaign={parentCampaign} topic={topic} surface={surface} />
         )}
       </div>
       )}

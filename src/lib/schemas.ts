@@ -413,6 +413,7 @@ export const storyChatSchema = z.object({
 // Guided chat on an advocacy campaign's participation flow; same shape as
 // the story chat plus the participant's stance.
 export const campaignChatSchema = z.object({
+  surface: z.enum(['page', 'embed', 'custom']).optional(),
   stance: z.enum(['support', 'oppose', 'undecided']).optional(),
   campaignSlug: z.string().min(1).max(120),
   messages: z

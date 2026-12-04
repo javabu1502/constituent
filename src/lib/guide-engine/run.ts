@@ -4,7 +4,7 @@
  * retry with a correction naming it, and a second failure falls to the
  * generator. Hand-offs and fixed lines cost no model call.
  */
-import { generateQuestion } from './generate';
+import { cleanPhrase, generateQuestion } from './generate';
 import { ackAllowed, splitClause, validAck } from './ack';
 import { buildJudgeInput, buildJudgeSystem, parseVerdict } from './judge';
 import { needsJudge, planFromState } from './plan';
@@ -26,24 +26,51 @@ export function fixedText(def: GuideDef, ctx: GuideCtx, plan: Exclude<Plan, Ques
   if (plan.kind === 'handoff') return def.lines.handoff[ctx.lang];
   if (plan.line === 'crisis') return def.lines.crisis[ctx.lang];
   if (plan.line === 'redirect') return def.lines.redirect(ctx);
+  if (plan.line === 'contrary' && def.lines.contrary) return def.lines.contrary(ctx);
   return def.lines.needMore[ctx.lang];
 }
 
-/** The correction sent with the retry: quotes the exact failed words, says what to do instead, and names what is already known. */
-export function correctionFor(f: Failure, plan: QuestionPlan, state: State): string {
+/** The judge's phrase, only when it is a plain noun phrase of theirs; a clause pasted into a question reads as garbage. */
+const cleanAbout = (about: string | null | undefined): string | null => cleanPhrase(about);
+
+/** What the piece's question must be, restated in the correction so the retry cannot drift to another piece. */
+function pieceGoal(plan: QuestionPlan, ctx: GuideCtx): string {
+  const subject = ctx.subject ?? 'the policy';
+  if (plan.piece === 'change') return `It must ask what ${subject} would change for them or for a person or thing THEY named, for example "What would ${subject} change for ..." with a noun or relation from their last answer. It is not a question about what they have already lived or seen.`;
+  if (plan.piece === 'detail') return 'It must ask for one concrete thing they have seen, been told or lived about the thing they just named. It is not a question about what the policy would change.';
+  if (plan.piece === 'connection') return 'It must ask who they are in this, or who they know. It is not about what they have seen or what would change.';
+  if (plan.piece === 'view') return 'It must ask where they stand, in one open question.';
+  return '';
+}
+
+/**
+ * The correction sent with the retry. It quotes the failed wording and the
+ * exact words that broke the rule, says what to do instead, restates the
+ * planned piece and target and the person's last answer, and asks for a
+ * different sentence, not a patched copy of the failed one.
+ */
+export function correctionFor(f: Failure, plan: QuestionPlan, state: State, ctx?: GuideCtx): string {
   const log = state.asked.filter((a) => !a.synthetic).map((a) => `${a.piece}${a.target ? `/${a.target}` : ''}`);
   const stated = [...state.specifics.durations, ...state.specifics.money, ...state.specifics.counts, ...state.specifics.dates].slice(0, 6);
   const quoted = f.quoted?.length ? f.quoted.map((q) => `"${q}"`).join(' and ') : '';
-  const theirs = state.lastAnswer ? `"${state.lastAnswer.replace(/\s+/g, ' ').slice(0, 140)}"` : '';
+  const theirs = state.lastAnswer ? `"${state.lastAnswer.replace(/\s+/g, ' ').slice(0, 160)}"` : '';
+  const subject = ctx?.subject;
   const instead =
     f.code === 'presupposes'
-      ? `The person never said that, so it states something about their life or the policy's effect as if it were true. Ask again without it: name only the thing they named, in their own words${theirs ? ` (their last answer: ${theirs})` : ''}, and ask how often, how many, how long or what they have seen. Do not describe a condition, a cause or an outcome, and put no "if" clause about what the policy would do: name the policy only by its phrase.`
+      ? `The person never said that, so it states something about their life or the policy's effect as if it were true. Ask again without it: name only the thing they named, in their own words, and no condition, cause or outcome.${plan.piece === 'change' && subject ? ` A change question may name the policy only by its phrase "${subject}" and the people or thing they named: "What would ${subject} change for ..." is the shape.` : ' Ask how often, how many, how long or what they have seen.'}`
+      : f.code === 'wrong_piece'
+      ? `That sentence reads as a different question from the one planned. ${CORRECTIONS.wrong_piece}`
       : CORRECTIONS[f.code] ?? 'Your last reply broke a rule.';
+  const goal = ctx ? pieceGoal(plan, ctx) : '';
+  const about = cleanAbout(plan.about);
   return [
-    f.wording ? `Your last wording was: "${f.wording}".` : '',
+    f.wording ? `Your last wording was: "${f.wording}". Do not send it again.` : '',
     quoted ? `These exact words broke the rule: ${quoted}.` : `Rule broken: ${f.detail}.`,
     instead,
-    `The piece for this reply is ${plan.piece}${plan.target ? `, about ${plan.target}` : ''}${plan.about ? `, and the phrase to build on is "${plan.about}"` : ''}.`,
+    `The piece for this reply is ${plan.piece}${plan.target ? `, about ${plan.target}` : ''}${about ? `, and the phrase to build on is "${about}"` : ''}.`,
+    goal,
+    theirs ? `Their last answer was: ${theirs}. Use a noun or relation from it.` : '',
+    'Write a different sentence, with a different structure from the failed one.',
     log.length ? `Already asked: ${log.join(', ')}.` : '',
     stated.length ? `They already stated: ${stated.join('; ')}.` : '',
   ].filter(Boolean).join(' ');
@@ -106,7 +133,7 @@ export async function runTurn(opts: { def: GuideDef; ctx: GuideCtx; messages: Re
         }
         const failed: Failure = { ...fail!, wording: cleaned ?? raw };
         failures.push(failed);
-        correction = correctionFor(failed, plan, state);
+        correction = correctionFor(failed, plan, state, ctx);
       }
       const q = generateQuestion(def, ctx, plan, state, ackAllowed(def, state, messages));
       if (q) return done(q, 'generator');

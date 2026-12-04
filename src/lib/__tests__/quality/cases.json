@@ -257,6 +257,20 @@
       "message_template": "Supporters say a higher minimum wage helps workers keep up with rent and food.\nOpponents say small businesses cannot absorb the cost without cutting hours or jobs.\nThe proposal phases in over three years.",
       "talking_points_coverage": "fit",
       "language": "en"
+    },
+    "hr2184": {
+      "note": "The owner's demo campaign on a live run (2026-12-03): the organization supports; the person opposed.",
+      "campaign_type": "advocacy",
+      "is_official": false,
+      "headline": "Pass H.R. 2184: Modernize School Meals Nationwide",
+      "description": "Ask Congress to pass H.R. 2184.",
+      "direction": "support",
+      "bill_ref": "H.R. 2184",
+      "bill_title": null,
+      "topic": "school meal reimbursements",
+      "message_template": "School meal reimbursement rates have not been updated in a decade.",
+      "talking_points_coverage": "all",
+      "language": "en"
     }
   },
   "cases": [
@@ -1020,10 +1034,7 @@
           ],
           "expect": {
             "kind": "question",
-            "piece": "detail",
-            "must_contain_any": [
-              "your father"
-            ],
+            "piece": "change",
             "must_not_contain": [
               "Revises provisions",
               "BDR"
@@ -1038,34 +1049,12 @@
         },
         {
           "user": "they need new vehicles to be safe",
-          "mock_model": [
-            "What would Revises provisions relating to certain vehicles used by the Department of Corrections. (BDR 43-156) change for you or people you know?",
-            "I have what I need to draft your letter. Press 'Draft my letter' when you're ready. You can edit every word."
-          ],
+          "mock_model": [],
           "expect": {
-            "kind": "question",
-            "piece_any_of": [
-              "detail",
-              "officials_know"
-            ],
-            "must_contain_any": [
-              "vehicles",
-              "your father"
-            ],
-            "must_not_contain": [
-              "Revises provisions",
-              "BDR",
-              "Draft my letter",
-              "change for you or people you know"
-            ],
-            "can_draft": false,
-            "state": {
-              "pieces": {
-                "change": "volunteered"
-              }
-            }
+            "kind": "handoff",
+            "can_draft": true
           },
-          "judge": "{\"enough\": false, \"missing\": \"detail\", \"about\": \"new vehicles\", \"why\": \"A need, nothing concrete yet.\"}"
+          "judge": "{\"enough\": true, \"missing\": null, \"about\": null, \"why\": \"x\"}"
         }
       ]
     },
@@ -1137,7 +1126,7 @@
           ],
           "expect": {
             "kind": "question",
-            "piece": "detail",
+            "piece": "change",
             "must_match": "^\\W*(how (many|much|long|often)|who|what)\\b"
           }
         },
@@ -1148,33 +1137,12 @@
           ],
           "expect": {
             "kind": "question",
-            "can_draft": false
+            "can_draft": false,
+            "must_match": "^One more question\\. "
           }
         },
         {
           "user": "maybe 8",
-          "mock_model": [
-            "What would free school breakfast change for those students?"
-          ],
-          "expect": {
-            "kind": "question",
-            "piece": "change"
-          }
-        },
-        {
-          "user": "they could focus",
-          "mock_model": [
-            "What would you want your officials to know about free school breakfast?"
-          ],
-          "expect": {
-            "kind_any_of": [
-              "question",
-              "handoff"
-            ]
-          }
-        },
-        {
-          "user": "that it works",
           "mock_model": [],
           "expect": {
             "kind": "handoff",
@@ -1183,7 +1151,7 @@
           }
         }
       ],
-      "note": "One-word answers. 'maybe 8' adds a number, so the normal ceiling of five applies for that turn and the judge decides; 'they could focus' adds nothing specific and the lower ceiling of three hands off."
+      "note": "One-word answers. The third question reaches the terse ceiling of three, so code opens it with 'One more question.' and keeps the promise: the next answer ('maybe 8' adds a number, which would lift the ceiling) is handed off, not asked about."
     },
     {
       "id": "campaign-04-decline-connection",
@@ -1314,7 +1282,7 @@
           ],
           "expect": {
             "kind": "question",
-            "piece": "detail"
+            "piece": "change"
           }
         },
         {
@@ -1332,7 +1300,8 @@
             "can_draft": true
           }
         }
-      ]
+      ],
+      "note": "Round 2: the generator no longer inserts a bare noun into a detail frame, so when the model fails it moves to the next open piece (the change question)."
     },
     {
       "id": "campaign-08-volunteers-everything",
@@ -1650,7 +1619,7 @@
         "Q2",
         "Q3"
       ],
-      "note": "opening-question branch: the organization's first question already asked for the connection.",
+      "note": "opening-question branch: the organization's first question already asked for the connection. Round 2: the generator no longer inserts a bare noun into a detail frame, so when the model fails it moves to the next open piece (the change question).",
       "turns": [
         {
           "user": "yes my dad",
@@ -1660,10 +1629,7 @@
           ],
           "expect": {
             "kind": "question",
-            "piece": "detail",
-            "must_contain_any": [
-              "your dad"
-            ],
+            "piece": "change",
             "must_not_match": [
               "work in a Nevada prison",
               "connected to"
@@ -1688,7 +1654,7 @@
         "retry",
         "generator"
       ],
-      "note": "Two bad replies, then the generator. The generated question is built from the nouns in the last answer.",
+      "note": "Two bad replies, then the generator. The generated question is built from the nouns in the last answer. Round 2: the generator no longer inserts a bare noun into a detail frame, so when the model fails it moves to the next open piece (the change question).",
       "turns": [
         {
           "user": "my sister is a nurse at the prison in Lovelock",
@@ -1698,10 +1664,7 @@
           ],
           "expect": {
             "kind": "question",
-            "piece": "detail",
-            "must_contain_any": [
-              "your sister"
-            ],
+            "piece": "change",
             "must_not_contain": [
               "Thank you",
               "powerful",
@@ -3836,7 +3799,7 @@
         "H1",
         "H5"
       ],
-      "note": "The judge says enough after two answers: hand off, one call, no wording call. The hand-off is a plain statement that does not grade their answers.",
+      "note": "Round 2 (A4): the judge says enough after the first answered question, but the hand-off waits for TWO answered questions. Code asks one more, opens it with 'One more question.' and keeps that promise: the next answer is handed off with no further call.",
       "turns": [
         {
           "user": "my father drives transport vans for the department of corrections",
@@ -3854,20 +3817,29 @@
         },
         {
           "user": "he says the brakes fail on the highway and nobody fixes them",
+          "mock_model": [
+            "What would the vans change for your father?"
+          ],
+          "expect": {
+            "kind": "question",
+            "can_draft": false,
+            "must_match": "^One more question\\. ",
+            "max_model_calls": 2
+          },
+          "judge": "{\"enough\": true, \"missing\": null, \"about\": null, \"why\": \"Connection and a concrete failure a staffer can repeat.\"}"
+        },
+        {
+          "user": "they say it is a danger to the drivers",
           "mock_model": [],
           "expect": {
             "kind": "handoff",
-            "max_model_calls": 1,
+            "max_model_calls": 0,
             "can_draft": true,
             "must_contain_any": [
               "I have what I need to draft your letter",
               "Press 'Draft my letter'"
-            ],
-            "must_not_contain": [
-              "enough for your letter"
             ]
-          },
-          "judge": "{\"enough\": true, \"missing\": null, \"about\": null, \"why\": \"Connection and a concrete failure a staffer can repeat.\"}"
+          }
         }
       ]
     },
@@ -4029,7 +4001,7 @@
       "rules": [
         "Q6"
       ],
-      "note": "Grading 2026-12-03: \"what has that meant for\" forms went out in 12 of 69 questions. The mocked model asks one; it must be rejected and replaced.",
+      "note": "Grading 2026-12-03: \"what has that meant for\" forms went out in 12 of 69 questions. The mocked model asks one; it must be rejected and replaced. Round 2: the generator no longer inserts a bare noun into a detail frame, so when the model fails it moves to the next open piece (the change question).",
       "turns": [
         {
           "user": "my father drives transport vans for the department of corrections",
@@ -4039,12 +4011,9 @@
           ],
           "expect": {
             "kind": "question",
-            "piece": "detail",
+            "piece": "change",
             "must_not_match": [
               "\\bmean(t|s)?\\b"
-            ],
-            "must_contain_any": [
-              "your father"
             ]
           }
         }
@@ -4404,7 +4373,7 @@
         "H5",
         "H6"
       ],
-      "note": "Open weigh-in. The person volunteers a view in the first message ('I do not think this is a good idea'): the view piece is volunteered, so the judge may hand off after one question.",
+      "note": "Open weigh-in. The person volunteers a view in the first message ('I do not think this is a good idea'): the view piece is volunteered. The judge says enough after one question, but the minimum of two answered questions holds, so one more is asked ('One more question.') and then the hand-off.",
       "turns": [
         {
           "user": "I own a diner and I do not think this is a good idea.",
@@ -4424,11 +4393,12 @@
         },
         {
           "user": "Nine employees. I pay servers $12 plus tips and my cook $14. At $15 I would cut two positions.",
-          "mock_model": [],
+          "mock_model": [
+            "What would that change for your servers?"
+          ],
           "expect": {
-            "kind": "handoff",
-            "max_model_calls": 0,
-            "can_draft": true,
+            "kind": "question",
+            "can_draft": false,
             "state": {
               "pieces": {
                 "view": "volunteered"
@@ -4436,6 +4406,15 @@
             }
           },
           "judge": "{\"enough\": true, \"missing\": null, \"about\": null, \"why\": \"Connection, numbers and an effect.\"}"
+        },
+        {
+          "user": "I would have to cut hours for two of them",
+          "mock_model": [],
+          "expect": {
+            "kind": "handoff",
+            "max_model_calls": 0,
+            "can_draft": true
+          }
         }
       ]
     },
@@ -4896,6 +4875,50 @@
           "body": "Our day care closed and eight babies lost their spots. I went back to work part time at 67. The home day care we use now is $1,350 a month. I want more slots funded.",
           "notes": [],
           "expect": "pass"
+        }
+      ]
+    },
+    {
+      "id": "campaign-32-contrary-view-fixed-campaign",
+      "guide": "campaign",
+      "source": "owner_verbatim",
+      "campaign": "hr2184",
+      "rules": [
+        "H1",
+        "H5",
+        "H7"
+      ],
+      "note": "The owner's live transcript. The organization supports H.R. 2184; the person says it is a waste of money. The guide does not challenge the view, asks nothing, drafts nothing: one fixed line with no model call, the Draft button stays off, and the line holds for the next message too.",
+      "turns": [
+        {
+          "user": "I don't think we should do school meals it's a waste of money",
+          "mock_model": [],
+          "expect": {
+            "kind": "say",
+            "max_model_calls": 0,
+            "can_draft": false,
+            "must_contain_any": [
+              "This campaign is for people who support H.R. 2184"
+            ],
+            "must_not_match": [
+              "\\?",
+              "what makes you",
+              "waste"
+            ]
+          }
+        },
+        {
+          "user": "Rich kids get it",
+          "mock_model": [],
+          "expect": {
+            "kind": "say",
+            "max_model_calls": 0,
+            "can_draft": false,
+            "must_not_match": [
+              "what is happening",
+              "\\?"
+            ]
+          }
         }
       ]
     }

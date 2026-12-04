@@ -62,3 +62,28 @@ describe('short points', () => {
     expect(parseTalkingPoints('Cars rock\nVans roll')).toEqual(['Cars rock', 'Vans roll']);
   });
 });
+
+describe('parseTalkingPoints does not split on abbreviations (round 2, B4)', () => {
+  const REPORT_POINT =
+    'Rural hospitals are cutting services because Medicare and Medicaid payments do not cover what care costs in a small town. When a labor and delivery unit or an emergency room closes, patients drive hours for care that used to be minutes away. Nurses and doctors leave, and the hospital that remains moves closer to closing for good. H.R. 3390 gives critical access hospitals five years of operating support so they can keep those units open.';
+  it('the report paragraph is four points and none reads "H.R."', () => {
+    const pts = parseTalkingPoints(REPORT_POINT);
+    expect(pts).toHaveLength(4);
+    expect(pts[3]).toMatch(/^H\.R\. 3390 gives critical access hospitals/);
+    expect(pts.some((p) => p === 'H.R.')).toBe(false);
+  });
+  it.each([
+    ['S. 1318 funds clinics. It starts in 2027.', ['S. 1318 funds clinics.', 'It starts in 2027.']],
+    ['Ask Sen. Rosen to back the bill. She sits on Finance.', ['Ask Sen. Rosen to back the bill.', 'She sits on Finance.']],
+    ['Dr. Lee runs the clinic. It serves 4.5 million people.', ['Dr. Lee runs the clinic.', 'It serves 4.5 million people.']],
+    ['Rep. Amodei voted in the U.S. House. The vote was close.', ['Rep. Amodei voted in the U.S. House.', 'The vote was close.']],
+    ['This is bill No. 5 in the series. It is new.', ['This is bill No. 5 in the series.', 'It is new.']],
+    ['H.R. 2184 caps interest at 2.5 percent. Borrowers save money.', ['H.R. 2184 caps interest at 2.5 percent.', 'Borrowers save money.']],
+  ])('keeps %s together', (text, expected) => {
+    expect(parseTalkingPoints(text)).toEqual(expected);
+  });
+  it('a point under 3 content characters is never a point, in a list or a paragraph', () => {
+    expect(parseTalkingPoints('H.R.\nAB\nPay drivers fairly\nKids need a safe ride')).toEqual(['Pay drivers fairly', 'Kids need a safe ride']);
+    expect(parseTalkingPoints('Fund rural hospitals now. H.R. Then keep them open.').every((p) => p.length > 4)).toBe(true);
+  });
+});

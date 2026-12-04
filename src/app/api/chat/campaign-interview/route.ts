@@ -45,7 +45,7 @@ export async function POST(request: Request) {
     return new Response(parsed.error, { status: 400 });
   }
 
-  const { campaignSlug, messages, stance, turnstileToken } = parsed.data;
+  const { campaignSlug, messages, stance, turnstileToken, surface } = parsed.data;
 
   const identity = await resolveUsageIdentity(ip);
 
@@ -123,6 +123,7 @@ export async function POST(request: Request) {
       stance,
       topic,
       messages: messages as Transcript[],
+      surface,
       // Sufficiency is a judgment for the app's default generation model; any failure falls back to the code rule.
       judge: (system, user) => callClaude(system, user, JUDGE_MAX_TOKENS, { temperature: 0, signal: AbortSignal.timeout(12000), feature: 'campaign-guide-judge' }),
       complete: (system, turns) => readAll(callClaudeStreamFast(system, turns, CAMPAIGN_GUIDE_MAX_TOKENS, undefined, 'campaign-interview')),

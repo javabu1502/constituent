@@ -8,7 +8,7 @@
  * a normal question, 2 when the first wording fails a validator, and never
  * more (a second failure falls to the code-built generator).
  */
-import { campaignGuideCtx, campaignGuideDef } from './campaign-guide-state';
+import { campaignGuideCtx, campaignGuideDef, isContraryToCampaign, type GuideSurface } from './campaign-guide-state';
 import {
   buildCampaignInterviewBlocks,
   campaignLeavesPositionOpen,
@@ -39,13 +39,14 @@ export interface Transcript {
 export type CampaignComplete = (system: SystemBlock[], messages: Transcript[]) => Promise<string>;
 
 /** The engine context for a campaign and a transcript: language, subject, and the two facts the plan depends on. */
-export function campaignGuideContext(campaign: CampaignGuideCampaign, stance: Stance, topic: string | null | undefined, messages: ReadonlyArray<Transcript>) {
+export function campaignGuideContext(campaign: CampaignGuideCampaign, stance: Stance, topic: string | null | undefined, messages: ReadonlyArray<Transcript>, surface: GuideSurface = 'page') {
   const own = messages.filter((m) => m.role === 'user').map((m) => m.content);
   return campaignGuideCtx({
     lang: guideLanguage(own, campaign.language === 'es' ? 'es' : 'en'),
     // The topic phrase, else the short bill reference, else "this". Never the long bill title.
     subject: guideSubject({ topic, billRef: campaign.bill_ref }),
-    flags: { positionOpen: campaignLeavesPositionOpen(campaign, stance), openingQuestion: !!openingQuestion(campaign) },
+    flags: { positionOpen: campaignLeavesPositionOpen(campaign, stance), openingQuestion: !!openingQuestion(campaign), contrary: isContraryToCampaign(messages, campaign), campaignOpposes: campaign.direction === 'oppose', surfaceEmbed: surface === 'embed', surfaceCustom: surface === 'custom' },
+    ref: campaign.bill_ref?.trim() || null,
     forbidden: titleGuards(campaign.bill_title),
   });
 }
@@ -58,9 +59,11 @@ export async function campaignGuideTurn(opts: {
   complete: CampaignComplete;
   /** Omit to decide by the code rule alone. */
   judge?: CampaignJudge;
+  /** Where the guide runs; decided by the server component, passed through the client. */
+  surface?: GuideSurface;
 }): Promise<TurnResult> {
   const { campaign, stance, topic, messages, complete, judge } = opts;
-  const ctx = campaignGuideContext(campaign, stance, topic, messages);
+  const ctx = campaignGuideContext(campaign, stance, topic, messages, opts.surface ?? 'page');
   const withOpening = { ...campaign, topic, opening_question: openingQuestion(campaign) };
   const ask = campaign.is_official
     ? 'An official weigh-in: the organization asks a yes or no question and takes no side.'
