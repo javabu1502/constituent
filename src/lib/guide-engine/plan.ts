@@ -81,21 +81,6 @@ function markLast(def: GuideDef, ctx: GuideCtx, s: State, q: QuestionPlan, ceili
   return ceilingHit || onlyOpen ? { ...q, last: true } : q;
 }
 
-/** The hand-off is too early: fewer than the guide's minimum of questions asked and answered, and nothing excuses it. */
-export function belowMinimum(def: GuideDef, s: State): boolean {
-  const min = def.minAnsweredQuestions ?? 0;
-  return min > 0 && s.answeredQuestions < min && s.counters.declines === 0 && !s.counters.wroteIt && !s.openingComplete;
-}
-
-/** The next question when the minimum is not met: a required piece nobody has asked comes before a second question about a piece already answered. */
-function minimumPick(def: GuideDef, ctx: GuideCtx, s: State, skip: ReadonlyArray<string>): { piece: string; target: string } | null {
-  for (const p of def.pieces) {
-    if (!isOpen(p, ctx, s, skip) || s.pieces[p.id] !== 'not_asked' || !isRequired(p, ctx)) continue;
-    return { piece: p.id, target: openTargets(p, s)[0] };
-  }
-  return nextPiece(def, ctx, s, skip, true) ?? anyOpen(def, ctx, s, skip);
-}
-
 const answeredQuestion = (s: State): boolean => s.asked.some((a) => a.reply?.kind === 'answer');
 
 /** The judge's noun phrase, when it is in their words and not first person ("doing everything myself" cannot be put back to them). */
@@ -143,11 +128,7 @@ export function planFromState(def: GuideDef, ctx: GuideCtx, s: State, skip: Read
       // Enough, but the code gate is still open: ask that piece first, whatever the judge says.
       const gate = gatePiece(def, ctx, s, skip);
       if (gate) return { kind: 'question', piece: gate.piece, target: gate.target, fixed: false };
-      // Too early: the guide's minimum of answered questions is not met. Ask the next open piece, whatever the judge says.
-      const more = belowMinimum(def, s) ? minimumPick(def, ctx, s, skip) : null;
-      if (!more) return { kind: 'handoff', reason: 'judge' };
-      // The judge already said enough: this question only brings the conversation to the minimum, so code promises it is the last ("One more question.") and keeps the promise (guardPlan hands off after it).
-      return markLast(def, ctx, s, { kind: 'question', piece: more.piece, target: more.target, fixed: false, about: null }, true, false);
+      return { kind: 'handoff', reason: 'judge' };
     }
     const named = verdict.missing ? def.pieces.find((p) => p.id === verdict.missing) : undefined;
     const pick = named && isOpen(named, ctx, s, skip) ? { piece: named.id, target: openTargets(named, s)[0] } : nextPiece(def, ctx, s, skip, true) ?? anyOpen(def, ctx, s, skip);
@@ -167,9 +148,6 @@ export function planFromState(def: GuideDef, ctx: GuideCtx, s: State, skip: Read
 function planByCode(def: GuideDef, ctx: GuideCtx, s: State, skip: ReadonlyArray<string>): Plan {
   const next = nextPiece(def, ctx, s, skip);
   if (next) return markLast(def, ctx, s, { kind: 'question', piece: next.piece, target: next.target, fixed: false }, s.counters.questions + 1 >= def.ceiling(ctx, s), false);
-  // Nothing left by the code rule, but the minimum is not met: one more question, and it is the last.
-  const forced = belowMinimum(def, s) ? minimumPick(def, ctx, s, skip) : null;
-  if (forced) return markLast(def, ctx, s, { kind: 'question', piece: forced.piece, target: forced.target, fixed: false }, true, false);
   return underMinimum(def, s) && s.counters.needMore === 0 ? { kind: 'say', line: 'need_more' } : { kind: 'handoff', reason: 'done' };
 }
 

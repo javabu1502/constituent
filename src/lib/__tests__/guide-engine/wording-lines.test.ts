@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { campaignGuideCtx, campaignGuideDef, canDraftFromGuide, HANDOFF_EN, HANDOFF_ES, LAST_QUESTION, USEFUL_ANSWER } from '@/lib/campaign-guide-state';
 import { participateCopy } from '@/lib/copy/participate';
-import { ackAllowed, cleanQuestion, deriveState, planTurn, runTurn, type Msg } from '@/lib/guide-engine';
+import { ackAllowed, cleanQuestion, deriveState, planTurn, runTurn, type GuideDef, type Msg } from '@/lib/guide-engine';
 
+const engineDef: GuideDef = { ...campaignGuideDef, ceiling: () => 3 };
 describe('owner-approved wording', () => {
   it('has the exact final strings in both languages', () => {
     expect(HANDOFF_EN).toBe("I have what I need to draft your letter. Press 'Draft my letter' when you're ready. You can edit every word.");
@@ -25,7 +26,7 @@ describe('owner-approved wording', () => {
 
   it('the hand-off sentence is read as handed off by the client and the engine', () => {
     for (const h of [HANDOFF_EN, HANDOFF_ES]) {
-      expect(campaignGuideDef.handoffPattern.test(h)).toBe(true);
+      expect(engineDef.handoffPattern.test(h)).toBe(true);
       expect(canDraftFromGuide([{ role: 'assistant', content: 'hi' }, { role: 'user', content: 'x y z' }, { role: 'assistant', content: h }])).toBe(true);
     }
   });
@@ -42,20 +43,20 @@ describe('"One more question."', () => {
     ] as const) {
       const ctx = ctxFor(lang);
       const m1: Msg[] = [G, { role: 'user', content: a1 }, { role: 'assistant', content: q1 }, { role: 'user', content: a2 }, { role: 'assistant', content: q2 }, { role: 'user', content: a3 }];
-      const r = await runTurn({ def: campaignGuideDef, ctx, messages: m1, complete: async () => q3 });
+      const r = await runTurn({ def: engineDef, ctx, messages: m1, complete: async () => q3 });
       expect(r.plan.kind === 'question' && r.plan.last).toBe(true);
       expect(r.reply.startsWith(want)).toBe(true);
       expect((r.reply.match(/\?/g) ?? []).length).toBe(1);
       // never twice: the state reads the prefix back, and the next plan is the hand-off at the ceiling
       const m2: Msg[] = [...m1, { role: 'assistant', content: r.reply }, { role: 'user', content: lang === 'en' ? 'not sure' : 'no sé' }];
-      expect(planTurn(campaignGuideDef, ctx, m2).kind).toBe('handoff');
-      expect(deriveState(campaignGuideDef, ctx, m2).asked.filter((x) => x.lastSaid)).toHaveLength(1);
+      expect(planTurn(engineDef, ctx, m2).kind).toBe('handoff');
+      expect(deriveState(engineDef, ctx, m2).asked.filter((x) => x.lastSaid)).toHaveLength(1);
     }
   });
 
   it('is never sent when more questions can follow, and the model cannot add it itself', async () => {
     const ctx = ctxFor('en');
-    const r = await runTurn({ def: campaignGuideDef, ctx, messages: [G, { role: 'user', content: 'My son is in the second grade at Smith Elementary' }], complete: async () => 'One more question. What has he told you about breakfast at school?' });
+    const r = await runTurn({ def: engineDef, ctx, messages: [G, { role: 'user', content: 'My son is in the second grade at Smith Elementary' }], complete: async () => 'One more question. What has he told you about breakfast at school?' });
     expect(r.reply).not.toMatch(/^One more question/);
     expect(cleanQuestion('One more question. What has he said?')).toBe('What has he said?');
   });
@@ -63,6 +64,6 @@ describe('"One more question."', () => {
   it('does not use up the acknowledgement', () => {
     const ctx = ctxFor('en');
     const msgs: Msg[] = [G, { role: 'user', content: 'I have been a teacher for 9 years' }, { role: 'assistant', content: 'One more question. What have you seen in your classroom?' }, { role: 'user', content: 'I have 22 students' }];
-    expect(ackAllowed(campaignGuideDef, deriveState(campaignGuideDef, ctx, msgs), msgs)).toBe(true);
+    expect(ackAllowed(engineDef, deriveState(engineDef, ctx, msgs), msgs)).toBe(true);
   });
 });

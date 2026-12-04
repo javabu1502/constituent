@@ -48,6 +48,14 @@ export interface Expect {
   max_model_calls?: number;
   can_draft?: boolean;
   max_questions?: number;
+  /** Campaign: why the questions ended on this turn (the turn's closeReason), or null for a question. */
+  close_reason?: string | null;
+  /** Campaign: guard hits that must be on this turn, as tier:guard (for example hard:k). */
+  hits_include?: string[];
+  /** Campaign: where the line came from (model, retry, simple, fixed). */
+  source_any_of?: string[];
+  /** Campaign: what code did when no wording could be sent. */
+  fallback?: string | null;
   state?: { pieces?: Record<string, string>; declines?: number; answer_words?: number; specifics_include?: string[]; language?: string };
   handoff_block?: Record<string, unknown>;
 }
@@ -262,9 +270,19 @@ export async function runGuideCase(c: GuideCase): Promise<CaseResult> {
       if (e.declined_piece === 'ask' || (e.declined_piece == null && /decision|officials|lawmakers/i.test(prevGuide) && /decision-?makers|lawmakers|officials|legisladores|funcionarios/i.test(reply))) fail('Q4', 'declined_reasked', `${where}: asks for what was declined`);
     }
 
+    // ---- the campaign turn's own trace: why it stopped, which guards fired, where the line came from
+    if (c.guide === 'campaign' && out.campaignTrace) {
+      const tr = out.campaignTrace;
+      if (e.close_reason !== undefined && tr.closeReason !== e.close_reason) fail(firstH(c.rules, 'H5'), 'close_reason', `${where}: closed for ${tr.closeReason}, expected ${e.close_reason}`);
+      for (const h of e.hits_include ?? []) if (!tr.hits.some((x) => x.startsWith(h))) fail(c.rules[0], 'hits_include', `${where}: no ${h} guard hit (hits: ${tr.hits.join(' | ') || 'none'})`);
+      if (e.source_any_of && !e.source_any_of.includes(out.source ?? '')) fail(c.rules[0], 'source', `${where}: source ${out.source}, expected ${e.source_any_of.join('|')}`);
+      if (e.fallback !== undefined && tr.fallback !== e.fallback) fail(firstH(c.rules, 'H5'), 'fallback', `${where}: fallback ${tr.fallback}, expected ${e.fallback}`);
+    }
+
     // ---- model calls (spec design section d: at most 2, zero when the code decides)
     // The story guide may spend a judge call, one wording and one retry in a turn (3). Every other guide: the case's own ceiling.
-    const ceiling = c.guide === 'story' ? (e.max_model_calls ?? 3) : (e.max_model_calls ?? (t.mock_model.length === 0 ? 0 : 2)) + (t.judge !== undefined ? 1 : 0);
+    // The campaign guide: the judge, one wording and at most two retries (4); the case may say less.
+    const ceiling = c.guide === 'story' ? (e.max_model_calls ?? 3) : c.guide === 'campaign' ? (e.max_model_calls ?? 4) : e.max_model_calls ?? (t.mock_model.length === 0 ? 0 : 2);
     if (out.calls.length > ceiling) fail('H1', 'model_calls', `${where}: ${out.calls.length} model calls, ceiling ${ceiling} (${out.calls.map((x) => x.feature).join(', ')})`);
 
     // ---- can_draft
@@ -304,12 +322,8 @@ export async function runGuideCase(c: GuideCase): Promise<CaseResult> {
             if (got === null) skip(`state.pieces.${k}: the contact guide keeps no state for it (interviewPieces has ask and personal only)`);
             else if (got !== want) fail('H6', 'state.pieces', `${where}: piece ${k} is ${got}, expected ${want}`);
           }
-        } else if (c.guide === 'campaign' && out.campaignState) {
-          for (const [k, want] of Object.entries(s.pieces)) {
-            const got = out.campaignState.pieces[k === 'ask' ? 'officials_know' : k] ?? null;
-            if (got === null) skip(`state.pieces.${k}: the campaign guide keeps no state for it`);
-            else if (got !== want) fail('H6', 'state.pieces', `${where}: piece ${k} is ${got}, expected ${want}`);
-          }
+        } else if (c.guide === 'campaign') {
+          skip('state.pieces: the campaign guide no longer plans pieces; the model leads');
         } else skip('state.pieces: no pure piece-state function exists for the story guide (story-guide-questions.ts askAnswered covers only the ask)');
       }
     }

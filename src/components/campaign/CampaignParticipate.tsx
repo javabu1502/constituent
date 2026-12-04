@@ -17,7 +17,7 @@ import { participateCopy, type ParticipateCopy } from '@/lib/copy/participate';
 import { extraCopy, type ExtraStrings } from '@/lib/copy/participate-extra';
 import { campaignPageCopy } from '@/lib/copy/campaign-page';
 import { MicButton } from '@/components/chat/MicButton';
-import { canDraftFromGuide, isContraryToCampaign, contraryLinks, CONTRARY_HINT, CONTRARY_PAGE, type GuideSurface } from '@/lib/campaign-guide-state';
+import { canDraftFromGuide, isContraryToCampaign, contraryLinks, CONTRARY_HINT, CONTRARY_PAGE, ownWordsOf, withoutInstructions, type GuideSurface } from '@/lib/campaign-guide-state';
 import { openingQuestion } from '@/lib/opening-question';
 import { cleanChatText } from '@/lib/interview-handoff';
 import { detectBillReferences, CURRENT_CONGRESS } from '@/lib/bills';
@@ -392,8 +392,9 @@ export function CampaignParticipate({
     }
   };
 
-  // The participant's own chat turns become their "why".
-  const chatAnswers = chatMessages.filter((m) => m.role === 'user').map((m) => m.content.trim()).filter(Boolean);
+  // The participant's own chat turns become their "why": minus instructions to the guide, accusations about a named
+  // person, "just write it" and other chat about the letter, which are never their words for the letter.
+  const chatAnswers = ownWordsOf(chatMessages);
   // The same engine function the server plans its hand-off with, given the
   // same two facts about the campaign, so the button is never enabled before
   // the rule and never disabled after a hand-off.
@@ -409,7 +410,7 @@ export function CampaignParticipate({
     const why = chatAnswers.join('\n\n').slice(0, 4000);
     setPersonalWhy(why);
     fireFunnel('participate_guide_completed');
-    void draftCore(why, chatMessages.filter((m) => m.content.trim()));
+    void draftCore(why, withoutInstructions(chatMessages.filter((m) => m.content.trim())));
   };
 
   // Between the why-input and drafting: fetch 1-4 short follow-up questions.
@@ -1378,7 +1379,7 @@ export function CampaignParticipate({
               </Button>
               <button
                 type="button"
-                onClick={() => void draftCore(undefined, composeMode === 'chat' ? chatMessages.filter((m) => m.content.trim()) : undefined)}
+                onClick={() => void draftCore(undefined, composeMode === 'chat' ? withoutInstructions(chatMessages.filter((m) => m.content.trim())) : undefined)}
                 disabled={coreStatus === 'drafting'}
                 className="px-4 py-2 border border-gray-300 dark:border-gray-600 text-sm text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700"
               >

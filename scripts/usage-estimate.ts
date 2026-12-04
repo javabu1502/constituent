@@ -19,9 +19,7 @@
  * the "after" figures drop further.
  */
 import { buildGuideBlocks } from '../src/lib/story-guide-prompt';
-import { buildCampaignInterviewBlocks } from '../src/lib/campaign-interview-prompt';
-import { campaignGuideCtx, campaignGuideDef } from '../src/lib/campaign-guide-state';
-import { deriveState } from '../src/lib/guide-engine';
+import { buildCampaignGuideBlocks } from '../src/lib/campaign-interview-prompt';
 import { buildInterviewSystemBlocks } from '../src/lib/interview-system-prompt';
 import { estimateTokens, minCacheableTokens, toApiSystem, type SystemBlock } from '../src/lib/system-blocks';
 import { CACHE_WRITE_MULTIPLE, priceFor } from '../src/lib/usage-log';
@@ -74,9 +72,6 @@ function conversation(turns: number, build: (turn: number) => SystemBlock[], hel
   return calls;
 }
 
-const msgs = (n: number) =>
-  Array.from({ length: n }, (_, i) => ({ role: i % 2 === 0 ? 'user' : 'assistant', content: 'a short answer about the cost of care for my family' }));
-
 const scenarios: Scenario[] = [
   {
     // 5 questions then the fixed closing. The judge (default model) runs once the draft floor is met, from the third turn.
@@ -85,14 +80,10 @@ const scenarios: Scenario[] = [
     calls: conversation(5, (t) => buildGuideBlocks(storyCampaign, { asked: [], declined: [], facts: [], words: 15 * t, left: Math.max(1, 6 - t), terse: false, hardship: false, hint: null, lang: 'en' }), undefined),
   },
   {
-    // 3 follow-ups; the engine decides every turn in code, so there is no needs check.
+    // 3 follow-ups; the model writes each question (Haiku). The sufficiency judge (the default model) is a separate call each turn and is not counted here.
     name: 'Campaign letter guide (3 turns, wording call only)',
     model: 'claude-haiku-4-5-20251001',
-    calls: conversation(3, (t) => {
-      const messages = [{ role: 'assistant', content: 'Hi.' }, ...msgs(2 * t - 1)] as never;
-      const state = deriveState(campaignGuideDef, campaignGuideCtx({ lang: 'en', subject: 'school breakfast', flags: { positionOpen: false, openingQuestion: false } }), messages);
-      return buildCampaignInterviewBlocks(campCampaign, null, { plan: { kind: 'question', piece: 'detail', target: 'self', fixed: false }, state });
-    }),
+    calls: conversation(3, (t) => buildCampaignGuideBlocks(campCampaign, null, { asked: [], declined: [], facts: [], left: Math.max(1, 4 - t), terse: false, hardship: false, hint: null, askView: false, lang: 'en' }), undefined),
   },
   {
     name: 'Contact guide (3 turns + needs check each turn)',

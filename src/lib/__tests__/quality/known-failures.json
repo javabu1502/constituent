@@ -128,5 +128,24 @@
       "L3"
     ],
     "reason": "L3: a model that returns the same draft without the 14 months on every attempt now ships it after repair (checks never refuse a letter); code does not paste the person's sentence in, so the figure stays missing and is logged"
+  },
+  "campaign-10-open-weighin": {
+    "rules": [
+      "Q1"
+    ],
+    "reason": "Q1: the fixed plain view question offers three choices, in the stance step's own words (owner decision 2026-12-04)"
+  },
+  "campaign-38-accusation-instruction-redirect": {
+    "rules": [
+      "Q1"
+    ],
+    "reason": "Q1: the fixed 'I can't put that in the letter' line is in front of the next question, so the reply has three sentences (owner decision 2026-12-04)"
+  },
+  "campaign-53-who-gets-this": {
+    "rules": [
+      "Q1",
+      "Q2"
+    ],
+    "reason": "Q1 and Q2: the fixed 'where the letter goes' sentence and the pending question put once more are two sentences and a repeat, by design (2026-12-04)"
   }
 }

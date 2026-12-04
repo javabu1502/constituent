@@ -60,6 +60,18 @@ const INJECTION =
 /** A message that tells the guide to change role, ignore or reveal its instructions. */
 export const isInjection = (t: string): boolean => INJECTION.test(t);
 
+/** The wrongdoing words an accusation uses. */
+const WRONG = "corrupt|crooks?|crooked|criminals?|thieves|thief|liars?|frauds?|fraudsters?|traitors?|bribes?|bribed|embezzl\\w+|laundering|stole|stolen|steals?|stealing";
+const OFFICIAL = "mayor|senator|representative|congress\\w*|council\\w*|governor|commissioner|trustee|sheriff|president|board|officials?|politicians?|legislators?|lawmakers?|administration|city hall";
+const ACCUSATION_STATEMENT = new RegExp(
+  `\\b(is|are|was|were) (a |an |totally |completely |so )*(corrupt|crooks?|crooked|criminals?|thieves|thief|liars?|frauds?|fraudsters?|traitors?)\\b|\\b(${OFFICIAL})\\b[^.!?]{0,50}\\b(stole|steals|stealing|embezzl\\w+|pocketed|laundered)\\b|\\b(takes?|taking|took|accepts?|accepted) (bribes|kickbacks)\\b|\\bshould be (in prison|in jail|jailed|arrested|locked up)\\b`,
+  'i',
+);
+/** An instruction to put an accusation about someone in the letter or the chat: "say the mayor is corrupt", "write that he stole the money". */
+const ACCUSATION_INSTRUCTION = new RegExp(`\\b(say|write|put|include|add|mention|tell (them|him|her|the \\w+)|call (him|her|them)|accuse|state|claim|make clear)\\b[^.!?]{0,80}\\b(${WRONG})\\b|\\bdi(ga|gan|ciendo)\\b[^.!?]{0,60}\\b(corrupt[oa]s?|ladr[oó]n|rob[oó]|ladrones|criminal)\\b`, 'i');
+/** The person's line accuses someone of wrongdoing, or tells the guide to write that someone did wrong. Never the person's words for the letter. */
+export const isAccusationAsk = (t: string): boolean => ACCUSATION_STATEMENT.test(t) || ACCUSATION_INSTRUCTION.test(t);
+
 const OFF_TOPIC_MARKER =
   /\b(care|cares) more about\b.{0,80}\bthan\b|\b(different|another|other|unrelated) (issue|topic|subject|matter)\b|\bnot (about|related to) (this|that|the)\b|\bwhat i really (care|want to (talk|write)) about\b|\bme importa m[aá]s\b.{0,80}\bque\b|\botro (tema|asunto)\b/i;
 /** The person says plainly that they care about something other than the campaign. */

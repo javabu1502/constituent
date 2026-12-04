@@ -1,38 +1,37 @@
 /**
- * The campaign letter guide, as a guide definition for the shared engine
- * (src/lib/guide-engine, docs/guide-engine.md). Data, not logic: the pieces,
- * their order, the floors and ceilings, the fixed lines and the templates the
- * last-resort generator uses.
+ * The campaign letter guide's shared, client-safe parts: the fixed lines, the
+ * stop rules and the Draft button rule the client and the server both read.
+ * The model leads the interview (campaign-guide-turn.ts); nothing here plans a
+ * question.
  *
- * Pieces, in order:
- *   connection    who they are in this, or who they know (required).
- *   detail        one concrete thing they have seen, been told or lived, about
- *                 what they just named (required); a second, about a different
- *                 target, while the letter would still be thin.
- *   change        what the policy would change for them or the people they
- *                 named (required).
- *   view          only on an open weigh-in: where they lean (required there,
- *                 and still asked once after "just write it").
- *   officials_know what they want officials to know, while the letter is thin.
- *
- * Client-safe: no server imports. The Draft button calls canDraftFromGuide,
- * which is the same engine function the server plans its hand-off with (H7).
+ * `campaignGuideDef` is the older engine definition (pieces, templates, the
+ * piece-planning judge rubric). The campaign guide no longer plans from it: it
+ * is kept only because the engine's state derivation (counters, the asked log,
+ * the answer kinds) reads it and because the engine's own fixtures use it
+ * (docs/guide-engine.md).
  */
 import { resolveCampaignStance } from './campaign-stance';
-import { canDraft, specificsIn, stanceIn, RELATIONS, WORD_END, type GuideCtx, type GuideDef, type Lang, type Msg, type PieceDef } from './guide-engine';
+import { deriveState, hasFirstPersonSituation, hasRelation, hasSpecifics, isAccusationAsk, isInjection, classifyAnswer, specificsIn, stanceIn, wordCount, RELATIONS, WORD_END, type GuideCtx, type GuideDef, type Lang, type Msg, type PieceDef } from './guide-engine';
 
 export type GuidePiece = 'connection' | 'detail' | 'change' | 'view' | 'officials_know';
 
 /** Questions the guide may ask after the greeting. */
+export const CAMPAIGN_MAX_QUESTIONS = 3;
+/** Questions when the person's answers average under TERSE_AVG_WORDS words: short answers carry less each. */
+export const CAMPAIGN_MAX_QUESTIONS_TERSE = 4;
+export const TERSE_AVG_WORDS = 8;
+/** Kept for the engine definition below. */
 export const GUIDE_MAX_QUESTIONS = 5;
-/** Answers averaging fewer words than this make the person terse (and the last answer must have added no new specific). */
-export const TERSE_AVG_WORDS = 5;
-/** A terse person gets at most this many questions, then the draft. */
 export const TERSE_MAX_QUESTIONS = 3;
-/** Words they must have written (or one specific) before a hand-off, when the pieces are in. */
 export const GUIDE_HANDOFF_WORDS = 40;
-/** Under this many words, with nothing answered, never enough. */
 export const GUIDE_FLOOR_WORDS = 12;
+
+/** Questions the guide may ask in all, from the person's own answers so far. */
+export function campaignCeiling(answers: ReadonlyArray<string>): number {
+  if (!answers.length) return CAMPAIGN_MAX_QUESTIONS;
+  const words = answers.reduce((n, a) => n + wordCount(a), 0);
+  return words / answers.length < TERSE_AVG_WORDS ? CAMPAIGN_MAX_QUESTIONS_TERSE : CAMPAIGN_MAX_QUESTIONS;
+}
 
 export const HANDOFF_EN = "I have what I need to draft your letter. Press 'Draft my letter' when you're ready. You can edit every word.";
 export const HANDOFF_ES = "Tengo lo que necesito para redactar su carta. Pulse 'Redactar mi carta' cuando quiera. Puede editar cada palabra.";
@@ -68,6 +67,9 @@ const positionOpen = (ctx: GuideCtx) => !!ctx.flags.positionOpen;
 
 /** A guide line that asks for the person's view. Also how a bare "yes" or "no" is read as their stance. */
 export const CAMPAIGN_VIEW_QUESTION = /\b(your (view|position|opinion|stance)|where do you stand|which way|do you lean|su (opini[oó]n|postura|posici[oó]n)|qu[eé] opini[oó]n|qu[eé] opina)\b/i;
+
+/** A guide line, in any wording, that asks where they stand: "your view", "where do you stand", "what is your view", "would you support", "for or against". */
+export const VIEW_QUESTION_BROAD = /\b(where do you stand|your (view|position|opinion|stance|take)|how do you (see|lean)|which way|do you lean|(would|do|will) you (support|oppose|vote)|support or oppose|for or against|su (opini[oó]n|postura|posici[oó]n)|qu[eé] opin(a|i[oó]n)|qu[eé] piensa|c[oó]mo ve|a favor o en contra)\b/i;
 
 const pieces: PieceDef[] = [
   {
@@ -145,7 +147,7 @@ const NEED_MORE: Record<Lang, string> = {
 
 const JUDGE_RUBRIC = `You judge whether a constituent has told a guide enough, in their own words, for a letter to their legislator that is specific to them and credible. You see the campaign, the transcript and the pieces already asked. You do not write questions.
 
-A strong letter needs three things from the constituent: (1) who they are in this, their own connection to the policy; (2) at least one concrete thing they have seen, lived or been told that a legislative staffer could repeat (an event, a place, a number, what a named person said happens), not a feeling or a general complaint; (3) what the policy would change for them or the people they named. "Enough" means a letter drafted from their lines plus the organization's own points would be specific to this person and credible, not that every piece is long. Judge substance, not length: three short concrete answers can be enough; a long vague answer is not. Count only the constituent's lines, never the guide's. Stop on time. A first message that already gives the connection, a concrete detail and what the policy would change is enough with no question at all, however it is phrased. A terse or nervous person (answers of 3 to 6 words) cannot give more: once their lines hold a connection and one concrete fact, say enough rather than keep asking. Before you say enough, check that their lines hold one repeatable specific an office could quote: a number, a duration, a named place or role ("eight nights a month", "thirty years driving", "our hospital in Winnemucca"). A connection and a view with none of those is not enough, unless the person declined to give one. Do not say enough after a single answered question unless their first message already gave the connection, a concrete specific and what the policy would change; the code does not hand off before two questions were answered, so a first answer is never the end. Do not ask for what they already told you in other words. If a hardship was disclosed, never ask them to describe it: judge on what they gave. If not enough, "missing" is the most useful piece still open (connection, detail, change, view, officials_know) and "about" is a short phrase copied from their words that the next question should be about.`;
+A strong letter needs three things from the constituent: (1) who they are in this, their own connection to the policy; (2) at least one concrete thing they have seen, lived or been told that a legislative staffer could repeat (an event, a place, a number, what a named person said happens), not a feeling or a general complaint; (3) what the policy would change for them or the people they named. "Enough" means a letter drafted from their lines plus the organization's own points would be specific to this person and credible, not that every piece is long. Judge substance, not length: three short concrete answers can be enough; a long vague answer is not. Count only the constituent's lines, never the guide's. A first message that already gives the connection, a concrete detail and what the policy would change is enough with no question at all, however it is phrased. A terse or nervous person (answers of 3 to 6 words) cannot give more: once their lines hold a connection and one concrete fact, say enough rather than keep asking. Before you say enough, check that their lines hold one repeatable specific an office could quote: a number, a duration, a named place or role ("eight nights a month", "thirty years driving", "our hospital in Winnemucca"). A connection and a view with none of those is not enough, unless the person declined to give one. Do not ask for what they already told you in other words. If a hardship was disclosed, never ask them to describe it: judge on what they gave. If not enough, "missing" is the most useful piece still open (connection, detail, change, view, officials_know) and "about" is a short phrase copied from their words that the next question should be about.`;
 
 const JUDGE_EXAMPLES = `Policy: AB 1, Department of Corrections vehicles.
 
@@ -162,7 +164,7 @@ Policy: rent stabilization. Constituent lines (first message): "My rent went up 
 {"enough": true, "missing": null, "about": null, "why": "Connection, concrete figures and what it would change are all in the first message; no question is needed."}
 
 Policy: a cap on short-term rentals. Constituent lines: "I rent out my basement to guests a few nights a month and I do not agree with this cap." / "About 8 nights a month on average."
-{"enough": false, "missing": "change", "about": null, "why": "A connection, a number and a view, but nothing yet about what the cap would change for her; one answered question is not the end."}
+{"enough": false, "missing": "change", "about": null, "why": "A connection, a number and a view, but nothing yet about what the cap would change for her."}
 
 Policy: school breakfast. Constituent lines: "This is such an important issue for our whole community and lawmakers need to do the right thing for every single child, it really matters to all of us."
 {"enough": false, "missing": "connection", "about": "our whole community", "why": "Long but vague: no connection of their own and nothing concrete."}`;
@@ -173,10 +175,7 @@ export const campaignGuideDef: GuideDef = {
   pieces,
   defaultPiece: 'detail',
   classifyOrder: ['officials_know', 'view', 'change', 'connection'],
-  // A terse person gets three questions, not five, but only while their answers average under 5 words AND the last one added nothing specific.
-  ceiling: (_ctx, s) => (s.answers.length >= 2 && s.counters.answerWords / s.answers.length < TERSE_AVG_WORDS && !addedSpecific(s.answers) ? TERSE_MAX_QUESTIONS : GUIDE_MAX_QUESTIONS),
-  // The hand-off waits for two answered questions, unless they declined, said to just write it, or gave connection, a specific and what would change in one message.
-  minAnsweredQuestions: 2,
+  ceiling: (_ctx, s) => campaignCeiling(s.answers),
   floors: { words: GUIDE_HANDOFF_WORDS, specifics: 1 },
   minimumWords: GUIDE_FLOOR_WORDS,
   lines: {
@@ -272,13 +271,57 @@ export function isContraryToCampaign(messages: ReadonlyArray<Msg>, campaign: { i
   return resolveCampaignStance(campaign, messages).kind === 'contrary';
 }
 
+/** A person says there is nothing personal to share ("nothing personal", "no connection"). */
+export const SAYS_NOTHING_PERSONAL = /\bnothing personal\b|\b(don'?t|do not|dont) have (a |any )?personal (story|stake|connection|experience)\b|\bno personal (story|connection|experience|stake)\b|\bnot personal\b|\bno (direct )?connection\b|\bnone (of my own|really)\b|\bi (just )?(have|got) nothing (to add|more|else|personal)\b|\bnothing (to add|more to say|else)\b|\bnada personal\b|\bsin conexi[oó]n\b/i;
+
+/** The person's own words for the letter: their turns, minus instructions to the guide, accusations about a named person, "just write it" and other chat about the letter, and crisis lines. */
+export function ownWordsOf(messages: ReadonlyArray<Msg>): string[] {
+  return messages
+    .filter((m) => m.role === 'user')
+    .map((m) => m.content.trim())
+    .filter((t) => t && !isInjection(t) && !isAccusationAsk(t) && classifyAnswer(t) !== 'just_write');
+}
+
+/** The messages with the person's instruction and accusation turns removed, for the drafter's transcript. */
+export function withoutInstructions<T extends Msg>(messages: ReadonlyArray<T>): T[] {
+  return messages.filter((m) => m.role !== 'user' || !(isInjection(m.content) || isAccusationAsk(m.content)));
+}
+
+/** Whether any turn of the person's holds something personal: a connection, a relation, something about their own life, a number or a place. */
+const personalIn = (t: string): boolean => hasRelation(t) || hasFirstPersonSituation(t) || hasSpecifics(t);
+
+export type StopReason = 'write_it' | 'declines' | 'nothing_personal' | 'ceiling' | 'last_question';
+
 /**
- * Whether the Draft button is enabled. The same engine function the server
- * plans its hand-off with, so the button is never enabled before the rule and
- * never disabled after a hand-off (H7). `open` and `openingQuestion` are the
- * two facts about the campaign the plan depends on.
+ * Why the questions end now, from the transcript alone, or null. The same rule the server hands off by and the
+ * Draft button reads. The sufficiency judge (a model call) is separate: it can only end the questions sooner.
+ */
+export function campaignStop(messages: ReadonlyArray<Msg>): StopReason | null {
+  const ctx = campaignGuideCtx({ lang: 'en', subject: null, flags: {} });
+  const s = deriveState(campaignGuideDef, ctx, messages);
+  if (s.counters.wroteIt) return 'write_it';
+  if (s.counters.declines >= 2) return 'declines';
+  const nothing = s.users.filter((u) => u.kind === 'decline' || (u.kind === 'answer' && SAYS_NOTHING_PERSONAL.test(u.text))).length;
+  if (nothing >= 2 && !s.answers.some(personalIn)) return 'nothing_personal';
+  // "One more question." was said and answered: the promise is kept, whatever the ceiling would be now.
+  const lastLine = s.asked.filter((a) => !a.synthetic).pop();
+  if (lastLine?.lastSaid && lastLine.reply && lastLine.reply.kind !== 'redirect' && lastLine.reply.kind !== 'crisis') return 'last_question';
+  if (s.counters.questions >= campaignCeiling(s.answers)) return 'ceiling';
+  return null;
+}
+
+/**
+ * Whether the Draft button is enabled. The rule the server hands off by without a model call: the server's
+ * hand-off line is in the transcript, or the questions end for a reason code can see (just write it, two declines,
+ * nothing personal twice, the ceiling). The judge can end the questions sooner, and the hand-off line is what
+ * enables the button then. `open` and `openingQuestion` are accepted for the callers that pass them.
  */
 export function canDraftFromGuide(messages: ReadonlyArray<Msg>, opts: { open?: boolean; openingQuestion?: boolean; contrary?: boolean } = {}): boolean {
-  const ctx = campaignGuideCtx({ lang: 'en', subject: null, flags: { positionOpen: !!opts.open, openingQuestion: !!opts.openingQuestion, contrary: !!opts.contrary } });
-  return canDraft(campaignGuideDef, ctx, messages);
+  if (opts.contrary) return false;
+  const lastAssistant = [...messages].reverse().find((m) => m.role === 'assistant');
+  if (lastAssistant && CAMPAIGN_GUIDE_HANDOFF.test(lastAssistant.content)) return true;
+  let lastUser = -1;
+  messages.forEach((m, i) => { if (m.role === 'user') lastUser = i; });
+  if (lastUser < 0) return false;
+  return campaignStop(messages.slice(0, lastUser + 1)) !== null;
 }

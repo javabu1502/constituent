@@ -6,6 +6,8 @@ import {
 import { campaignGuideCtx, campaignGuideDef, HANDOFF_EN } from '../../campaign-guide-state';
 import { titleGuards } from '../../opening-question';
 
+/** The engine's own behaviour is tested on the older campaign definition with its five-question ceiling; the live campaign guide no longer plans from it. */
+const engineDef: GuideDef = { ...campaignGuideDef, ceiling: () => 5 };
 const ctx = (over: Partial<GuideCtx> = {}, flags: { positionOpen?: boolean; openingQuestion?: boolean } = {}): GuideCtx => ({
   ...campaignGuideCtx({ lang: 'en', subject: 'Department of Corrections vehicles', flags: { positionOpen: !!flags.positionOpen, openingQuestion: !!flags.openingQuestion } }),
   ...over,
@@ -24,7 +26,7 @@ const LONG = 'My father drives inmates to court and to the hospital in old vans 
 
 describe('deriveState', () => {
   it('recovers the asked log from the text and pairs it with replies', () => {
-    const s = deriveState(campaignGuideDef, ctx(), [G, u('I support it'), a(Q.connection), u('my father works there'), a(Q.detail), u('rather not say')]);
+    const s = deriveState(engineDef, ctx(), [G, u('I support it'), a(Q.connection), u('my father works there'), a(Q.detail), u('rather not say')]);
     expect(s.asked.map((e) => `${e.piece}/${e.target}`)).toEqual(['connection/', 'detail/father']);
     expect(s.pieces.connection).toBe('asked_answered');
     expect(s.pieces.detail).toBe('declined');
@@ -32,30 +34,30 @@ describe('deriveState', () => {
   });
   it('counts the greeting as the connection question only when the organization wrote it', () => {
     const m = [G, u('yes my dad')];
-    expect(deriveState(campaignGuideDef, ctx({}, { openingQuestion: true }), m).pieces.connection).toBe('asked_answered');
-    expect(deriveState(campaignGuideDef, ctx(), m).pieces.connection).toBe('volunteered');
-    expect(deriveState(campaignGuideDef, ctx({}, { openingQuestion: true }), m).counters.questions).toBe(0);
+    expect(deriveState(engineDef, ctx({}, { openingQuestion: true }), m).pieces.connection).toBe('asked_answered');
+    expect(deriveState(engineDef, ctx(), m).pieces.connection).toBe('volunteered');
+    expect(deriveState(engineDef, ctx({}, { openingQuestion: true }), m).counters.questions).toBe(0);
   });
   it('marks pieces volunteered only by detectors, and never reopens a closed one', () => {
-    const s = deriveState(campaignGuideDef, ctx(), [G, u('My father has driven vans for 19 years and they need to be replaced to be safe')]);
+    const s = deriveState(engineDef, ctx(), [G, u('My father has driven vans for 19 years and they need to be replaced to be safe')]);
     expect(s.pieces).toMatchObject({ connection: 'volunteered', detail: 'volunteered', change: 'volunteered' });
-    const asked = deriveState(campaignGuideDef, ctx(), [G, u('x y'), a(Q.connection), u('my father works there')]);
+    const asked = deriveState(engineDef, ctx(), [G, u('x y'), a(Q.connection), u('my father works there')]);
     expect(asked.pieces.connection).toBe('asked_answered');
   });
   it('closes the detail piece on a hardship', () => {
-    const s = deriveState(campaignGuideDef, ctx(), [G, u('I was a child that was hungry')]);
+    const s = deriveState(engineDef, ctx(), [G, u('I was a child that was hungry')]);
     expect(s.pieces.detail).toBe('no_probe');
     expect(s.hardship).toBe(true);
   });
   it('does not count a decline, "just write it" or an off-topic message as their words', () => {
-    const s = deriveState(campaignGuideDef, ctx(), [G, u('just write it'), a(HANDOFF_EN), u("I'd rather not say"), a('x?'), u('Honestly I care more about potholes than this')]);
+    const s = deriveState(engineDef, ctx(), [G, u('just write it'), a(HANDOFF_EN), u("I'd rather not say"), a('x?'), u('Honestly I care more about potholes than this')]);
     expect(s.counters.answerWords).toBe(0);
     expect(s.counters.wroteIt).toBe(true);
   });
 });
 
 describe('planTurn', () => {
-  const plan = (msgs: Msg[], c = ctx()) => planTurn(campaignGuideDef, c, msgs);
+  const plan = (msgs: Msg[], c = ctx()) => planTurn(engineDef, c, msgs);
   const q = (p: ReturnType<typeof plan>) => (p.kind === 'question' ? `${p.piece}/${p.target}` : p.kind === 'say' ? `say:${p.line}` : p.kind);
 
   it('asks connection after a bare position, then detail about the person they named', () => {
@@ -74,14 +76,14 @@ describe('planTurn', () => {
     const m = [G, u('x'), a(Q.connection), u('my father works there'), a(Q.detail), u(LONG), a(Q.change), u('new vans would mean he comes home safe')];
     expect(plan(m).kind).toBe('handoff');
     // the client never runs the judge: it learns of the hand-off from the server's line
-    expect(canDraft(campaignGuideDef, ctx(), m)).toBe(false);
-    expect(canDraft(campaignGuideDef, ctx(), [...m, a(HANDOFF_EN)])).toBe(true);
+    expect(canDraft(engineDef, ctx(), m)).toBe(false);
+    expect(canDraft(engineDef, ctx(), [...m, a(HANDOFF_EN)])).toBe(true);
   });
   it('asks what officials should know last, only while thin; with the floors met it hands off', () => {
     const base = [G, u('x'), a(Q.connection), u('my father works there at the prison in the north of the state'), a(Q.detail), u('he drives all day on the highways between the prisons'), a(Q.detail2), u('it is tiring work and the days are long for everyone'), a(Q.change), u('it would be safer for him and for the people he carries')];
     expect(plan(base).kind).toBe('handoff');
-    const s = deriveState(campaignGuideDef, ctx(), base);
-    expect(planFromState(campaignGuideDef, ctx(), s, [], { enough: false, missing: 'officials_know', about: null, why: 'x' })).toMatchObject({ kind: 'question', piece: 'officials_know' });
+    const s = deriveState(engineDef, ctx(), base);
+    expect(planFromState(engineDef, ctx(), s, [], { enough: false, missing: 'officials_know', about: null, why: 'x' })).toMatchObject({ kind: 'question', piece: 'officials_know' });
   });
   it('is never done before the ceiling of five questions', () => {
     const five = [G, u('a b'), a(Q.connection), u('c d'), a(Q.detail), u('e f'), a(Q.detail2), u('g h'), a(Q.change), u('i j'), a(Q.know), u('k l')];
@@ -89,7 +91,7 @@ describe('planTurn', () => {
   });
   it('hands off on "just write it", zero answers or not, with no model', () => {
     expect(plan([G, u('just write it')])).toEqual({ kind: 'handoff', reason: 'write_it' });
-    expect(canDraft(campaignGuideDef, ctx(), [G, u('just write it')])).toBe(true);
+    expect(canDraft(engineDef, ctx(), [G, u('just write it')])).toBe(true);
   });
   it('on an open weigh-in asks the view once after "just write it", then hands off whatever the reply', () => {
     const open = ctx({}, { positionOpen: true });
@@ -115,29 +117,29 @@ describe('planTurn', () => {
   });
   it('the button never disagrees with the server: enabled after any hand-off line', () => {
     const m = [G, u('hello there')];
-    expect(canDraft(campaignGuideDef, ctx(), m)).toBe(false);
-    expect(canDraft(campaignGuideDef, ctx(), [...m, a(HANDOFF_EN)])).toBe(true);
+    expect(canDraft(engineDef, ctx(), m)).toBe(false);
+    expect(canDraft(engineDef, ctx(), [...m, a(HANDOFF_EN)])).toBe(true);
   });
 });
 
 describe('classifyQuestion', () => {
   it('reads each piece and target, and round-trips every generator template', () => {
-    expect(classifyQuestion(campaignGuideDef, 'How are you, or someone you know, connected to AB 1?')).toEqual({ piece: 'connection', target: '' });
-    expect(classifyQuestion(campaignGuideDef, 'What would AB 1 change for you?')).toEqual({ piece: 'change', target: '' });
-    expect(classifyQuestion(campaignGuideDef, 'What would you want your officials to know?')).toEqual({ piece: 'officials_know', target: '' });
-    expect(classifyQuestion(campaignGuideDef, 'What is your view on it?')).toEqual({ piece: 'view', target: '' });
-    expect(classifyQuestion(campaignGuideDef, 'What happens with the vehicles they have now?')).toEqual({ piece: 'detail', target: 'current' });
-    expect(classifyQuestion(campaignGuideDef, 'No question here.')).toBeNull();
+    expect(classifyQuestion(engineDef, 'How are you, or someone you know, connected to AB 1?')).toEqual({ piece: 'connection', target: '' });
+    expect(classifyQuestion(engineDef, 'What would AB 1 change for you?')).toEqual({ piece: 'change', target: '' });
+    expect(classifyQuestion(engineDef, 'What would you want your officials to know?')).toEqual({ piece: 'officials_know', target: '' });
+    expect(classifyQuestion(engineDef, 'What is your view on it?')).toEqual({ piece: 'view', target: '' });
+    expect(classifyQuestion(engineDef, 'What happens with the vehicles they have now?')).toEqual({ piece: 'detail', target: 'current' });
+    expect(classifyQuestion(engineDef, 'No question here.')).toBeNull();
   });
   it('every template, in both languages, reads back as the piece and target it was written for', () => {
     for (const lang of ['en', 'es'] as const) {
       const c = ctx({ lang, subject: lang === 'es' ? 'los aumentos de renta' : 'rent increases' });
       const targetFor = (id: string, t: { target?: string }): string[] => (t.target === '@relation' ? ['father'] : t.target !== undefined ? [t.target] : ['']);
-      for (const p of campaignGuideDef.pieces) {
+      for (const p of engineDef.pieces) {
         for (const t of p.templates) {
           for (const target of targetFor(p.id, t)) {
             const text = t.text[lang].replace('{relation}', lang === 'es' ? 'mamá' : target || 'father').replace('{noun}', c.subject!).replace('{subject}', c.subject!).replace('{about}', 'a ' + c.subject!);
-            const k = classifyQuestion(campaignGuideDef, text);
+            const k = classifyQuestion(engineDef, text);
             expect(k?.piece, text).toBe(p.id);
             if (p.id === 'detail') expect(k?.target, text).toBe(target === 'father' && lang === 'es' ? 'mamá' : target);
           }
@@ -148,10 +150,10 @@ describe('classifyQuestion', () => {
 });
 
 describe('cleanQuestion and validateQuestion', () => {
-  const state = (msgs: Msg[], c = ctx()) => deriveState(campaignGuideDef, c, msgs);
+  const state = (msgs: Msg[], c = ctx()) => deriveState(engineDef, c, msgs);
   const check = (text: string, piece: string, target: string, msgs: Msg[], c = ctx()) => {
     const plan: QuestionPlan = { kind: 'question', piece, target, fixed: false };
-    return validateQuestion(text, { def: campaignGuideDef, ctx: c, plan, state: state(msgs, c) });
+    return validateQuestion(text, { def: engineDef, ctx: c, plan, state: state(msgs, c) });
   };
   const base = [G, u('my father works at the department of corrections.')];
 
@@ -228,8 +230,8 @@ describe('cleanQuestion and validateQuestion', () => {
 });
 
 describe('generateQuestion', () => {
-  const st = (msgs: Msg[], c = ctx()): State => deriveState(campaignGuideDef, c, msgs);
-  const gen = (piece: string, target: string, msgs: Msg[], c = ctx()) => generateQuestion(campaignGuideDef, c, { kind: 'question', piece, target, fixed: false }, st(msgs, c));
+  const st = (msgs: Msg[], c = ctx()): State => deriveState(engineDef, c, msgs);
+  const gen = (piece: string, target: string, msgs: Msg[], c = ctx()) => generateQuestion(engineDef, c, { kind: 'question', piece, target, fixed: false }, st(msgs, c));
   it('builds from the relation and the nouns in what they said', () => {
     const m = [G, u('my father works at the department of corrections.')];
     // no bare noun in a fixed frame: a detail question needs a noun and a verb of theirs
@@ -271,7 +273,7 @@ describe('runTurn', () => {
     let calls = 0;
     const requests: { correction: string | null; attempt: number }[] = [];
     return runTurn({
-      def: campaignGuideDef, ctx: c, messages: msgs,
+      def: engineDef, ctx: c, messages: msgs,
       complete: async (req) => { requests.push({ correction: req.correction, attempt: req.attempt }); return lines[Math.min(calls++, lines.length - 1)]; },
     }).then((r) => ({ ...r, requests }));
   };
@@ -296,7 +298,7 @@ describe('runTurn', () => {
     expect(r.reply).toBe('What would change for your father when it comes to Department of Corrections vehicles?');
   });
   it('falls to the generator when the model call throws', async () => {
-    const r = await runTurn({ def: campaignGuideDef, ctx: ctx(), messages: base, complete: async () => { throw new Error('boom'); } });
+    const r = await runTurn({ def: engineDef, ctx: ctx(), messages: base, complete: async () => { throw new Error('boom'); } });
     expect(r.source).toBe('generator');
     expect(r.failures[0].code).toBe('model_error');
   });
@@ -312,13 +314,13 @@ describe('runTurn', () => {
     expect(model.reply).not.toMatch(/Draft my letter/);
   });
   it('moves to the next piece, then hands off, when no wording passes', async () => {
-    const empty: GuideDef = { ...campaignGuideDef, pieces: campaignGuideDef.pieces.map((p) => ({ ...p, templates: [] })) };
+    const empty: GuideDef = { ...engineDef, pieces: engineDef.pieces.map((p) => ({ ...p, templates: [] })) };
     const r = await runTurn({ def: empty, ctx: ctx(), messages: base, complete: async () => 'Tell me more?' });
     expect(r.kind).toBe('handoff');
     expect(r.modelCalls).toBeLessThanOrEqual(8);
   });
   it('correctionFor names the asked log and what they stated', () => {
-    const s = deriveState(campaignGuideDef, ctx(), [G, u('x'), a(Q.connection), u('my father drove 300,000 miles in 19 years')]);
+    const s = deriveState(engineDef, ctx(), [G, u('x'), a(Q.connection), u('my father drove 300,000 miles in 19 years')]);
     const c = correctionFor({ code: 'repeat', detail: 'again' }, { kind: 'question', piece: 'detail', target: 'father', fixed: false }, s);
     expect(c).toMatch(/Already asked: connection/);
     expect(c).toMatch(/19 years/);
@@ -358,31 +360,30 @@ describe('the sufficiency judge inside the code guards', () => {
   const c = ctx();
   const V = (o: Partial<JudgeVerdict>): JudgeVerdict => ({ enough: false, missing: null, about: null, why: 'x', ...o });
   const answered = [G, u('I support it'), a(Q.connection), u('my father works at the department of corrections.')];
-  const plan = (msgs: Msg[], v: JudgeVerdict | null) => planFromState(campaignGuideDef, c, deriveState(campaignGuideDef, c, msgs), [], v);
+  const plan = (msgs: Msg[], v: JudgeVerdict | null) => planFromState(engineDef, c, deriveState(engineDef, c, msgs), [], v);
 
   it('parses a strict verdict and treats a truncated, empty or off-schema response as a failure, never as "missing everything"', () => {
-    expect(parseVerdict('{"enough": false, "missing": "detail", "about": "the vans", "why": "x"}', campaignGuideDef)).toEqual({ enough: false, missing: 'detail', about: 'the vans', why: 'x' });
-    expect(parseVerdict('```json\n{"enough": true, "missing": null, "about": null, "why": "ok"}\n```', campaignGuideDef)?.enough).toBe(true);
+    expect(parseVerdict('{"enough": false, "missing": "detail", "about": "the vans", "why": "x"}', engineDef)).toEqual({ enough: false, missing: 'detail', about: 'the vans', why: 'x' });
+    expect(parseVerdict('```json\n{"enough": true, "missing": null, "about": null, "why": "ok"}\n```', engineDef)?.enough).toBe(true);
     for (const bad of ['', '{"enough": false, "missing": "conn', '{"enough": false, "missing": "detail"', 'not json', '{"enough": "no", "missing": null, "why": "x"}', '{"enough": false, "missing": "bogus", "about": null, "why": "x"}', '{"enough": false, "missing": null, "about": null}']) {
-      expect(parseVerdict(bad, campaignGuideDef), bad).toBeNull();
+      expect(parseVerdict(bad, engineDef), bad).toBeNull();
     }
-    expect(parseVerdict(null, campaignGuideDef)).toBeNull();
+    expect(parseVerdict(null, engineDef)).toBeNull();
   });
   it('enough hands off once two questions were asked and answered, even before the code rule would', () => {
     const two = [...answered, a(Q.detail), u('the vans break down a lot')];
     expect(plan(two, V({ enough: true }))).toEqual({ kind: 'handoff', reason: 'judge' });
   });
-  it('enough after ONE answered question is not a hand-off: one more question, promised as the last', () => {
-    const p = plan(answered, V({ enough: true }));
-    expect(p).toMatchObject({ kind: 'question', last: true });
+  it('enough after one answered question is a hand-off: the engine has no minimum number of questions any more', () => {
+    expect(plan(answered, V({ enough: true }))).toEqual({ kind: 'handoff', reason: 'judge' });
   });
-  it('the minimum is waived for a decline, "just write it" and a first message that holds every required piece', () => {
+  it('a decline waives nothing now, and a decline, "just write it" and a first message that holds every required piece', () => {
     expect(plan([...answered, a(Q.detail), u("that's private")], V({ enough: true })).kind).toBe('handoff');
     expect(plan([G, u('just write it')], V({ enough: true })).kind).toBe('handoff');
     const all = [G, u('My father works at the department of corrections for eleven years and they need new vehicles to be safe.')];
-    const s = deriveState(campaignGuideDef, c, all);
+    const s = deriveState(engineDef, c, all);
     expect(s.openingComplete).toBe(true);
-    expect(planFromState(campaignGuideDef, c, s, [], V({ enough: true }))).toEqual({ kind: 'handoff', reason: 'judge' });
+    expect(planFromState(engineDef, c, s, [], V({ enough: true }))).toEqual({ kind: 'handoff', reason: 'judge' });
   });
   it('a question opened with "One more question." is the last: the next answer is handed off whatever the judge says', () => {
     const lastQ = 'One more question. What would the vans change for your father?';
@@ -415,7 +416,7 @@ describe('the sufficiency judge inside the code guards', () => {
   const run = (msgs: Msg[], judgeText: string | Error, lines = [Q.detail]) => {
     let calls = 0;
     return runTurn({
-      def: campaignGuideDef, ctx: c, messages: msgs,
+      def: engineDef, ctx: c, messages: msgs,
       complete: async () => lines[Math.min(calls++, lines.length - 1)],
       judge: async () => { if (judgeText instanceof Error) throw judgeText; return judgeText; },
     });

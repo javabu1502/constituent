@@ -86,7 +86,7 @@ describe('one helper decides whose position the letter carries', () => {
 describe("the owner's live transcript", () => {
   it('sends one fixed line, no model call, and offers no draft', async () => {
     const t = await turn(camp(), msgs(FIRST));
-    expect(t).toMatchObject({ kind: 'say', calls: 0, source: 'code' });
+    expect(t).toMatchObject({ kind: 'say', calls: 0, fixed: 'contrary' });
     expect(t.reply).toBe('This campaign is for people who support H.R. 2184. To share a different view, write to your officials from the Write to Your Officials page.');
     expect(t.reply).not.toMatch(/\?|waste|why|what makes you/i);
     expect(canDraftFromGuide(msgs(FIRST), { contrary: true })).toBe(false);
