@@ -3,6 +3,7 @@
 import { useEffect, useState, useTransition } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { afterDeleteAction, deleteDialogView, SLOW_DELETE_MS } from '@/lib/delete-campaign-flow';
+import { DELETE_IMPACT_FALLBACK, deleteImpactSentences, type DeleteImpact } from '@/lib/delete-impact';
 import { CLOSED_STATUS, setCampaignOpenState } from '@/lib/campaign-close';
 
 /**
@@ -33,6 +34,22 @@ export function DeleteCampaignButton({
   // "Deleting..." state until the dashboard has rendered without the campaign.
   const [navigating, startNavigation] = useTransition();
   const [deleted, setDeleted] = useState(false);
+  // What the delete will remove, loaded when the dialog opens.
+  const [impact, setImpact] = useState<DeleteImpact | null>(null);
+  const [impactFailed, setImpactFailed] = useState(false);
+
+  useEffect(() => {
+    if (!showConfirm) return;
+    let cancelled = false;
+    setImpact(null);
+    setImpactFailed(false);
+    fetch(`/api/campaigns/${slug}/delete-impact`)
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error('impact'))))
+      .then((d: DeleteImpact) => { if (!cancelled) setImpact(d); })
+      .catch(() => { if (!cancelled) setImpactFailed(true); });
+    return () => { cancelled = true; };
+  }, [showConfirm, slug]);
+  const sentences = impact ? deleteImpactSentences(impact) : impactFailed ? DELETE_IMPACT_FALLBACK : null;
 
   // A delete that runs past a few seconds says so, instead of looking frozen.
   useEffect(() => {
@@ -125,15 +142,30 @@ export function DeleteCampaignButton({
             <p className="text-sm text-gray-600 dark:text-gray-400 text-center mb-3">
               Delete &ldquo;{headline}&rdquo;?
             </p>
-            <p className="text-sm text-gray-600 dark:text-gray-400 text-center mb-6">
-              Deleting removes this campaign&apos;s stories and the permissions people gave for
-              them. It also removes your vote count, meeting notes and partner list. This
-              cannot be undone. Download the letters list and the stories list from the
-              campaign page first.
-              {stepCount > 0
-                ? ` Its ${stepCount === 1 ? '1 action stays' : `${stepCount} actions stay`} as ${stepCount === 1 ? 'its own campaign' : 'their own campaigns'}. Any story collection under it keeps its stories.`
-                : ''}
-            </p>
+            <div className="text-sm text-gray-600 dark:text-gray-400 text-center mb-6 space-y-2" aria-live="polite">
+              {sentences?.blocked ? (
+                <p className="p-2 rounded-lg bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-700 text-red-700 dark:text-red-300 font-medium">
+                  {sentences.blocked}
+                </p>
+              ) : sentences ? (
+                <>
+                  <p>{sentences.gone}</p>
+                  {sentences.kept && <p>{sentences.kept}</p>}
+                  {sentences.destroyed && (
+                    <p className="p-2 rounded-lg bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-700 text-red-700 dark:text-red-300 font-medium">
+                      {sentences.destroyed}
+                    </p>
+                  )}
+                  {sentences.storiesKept && <p>{sentences.storiesKept}</p>}
+                  <p>
+                    Your vote count, meeting notes and partner list go too. This cannot be undone.
+                    Download the letters list from the campaign page first.
+                  </p>
+                </>
+              ) : (
+                <p>Checking what this will delete...</p>
+              )}
+            </div>
             {!closed && (
               <div className="mb-6 p-3 rounded-lg bg-gray-50 dark:bg-gray-900/40 border border-rule dark:border-gray-700">
                 <p className="text-sm text-gray-600 dark:text-gray-400 mb-3">
@@ -169,13 +201,15 @@ export function DeleteCampaignButton({
               >
                 Cancel
               </button>
+              {!sentences?.blocked && (
               <button
                 onClick={handleDelete}
-                disabled={view.deleteDisabled}
+                disabled={view.deleteDisabled || !sentences}
                 className="flex-1 py-2.5 bg-red-600 hover:bg-red-700 disabled:bg-red-400 text-white rounded-lg text-sm font-medium transition-colors"
               >
                 {view.deleteLabel}
               </button>
+              )}
             </div>
           </div>
         </div>

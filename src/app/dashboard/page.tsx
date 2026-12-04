@@ -61,15 +61,16 @@ export default async function DashboardPage() {
   // ownership becomes an explicit user_id instead of live email matching
   // (audit: the OR-match ran on every load and never converged), and claimed
   // messages become eligible for the owner-scoped follow-up flow.
-  await claimLettersForEmail(admin, user.id, user.email);
-
   // Which organization is this person acting for? Their own account when they
   // are not on a team, which is every constituent and every org that has not
-  // added anyone yet.
-  const orgCtx = await resolveOrgContext(user.id);
+  // added anyone yet. Independent of the claim, so the two run together.
+  const [, orgCtx] = await Promise.all([
+    claimLettersForEmail(admin, user.id, user.email),
+    resolveOrgContext(user.id),
+  ]);
 
   // Fetch profile, messages, campaigns, and the user's own stories in parallel
-  const [profileResult, messagesResult, campaignsResult, storiesResult] = await Promise.all([
+  const [profileResult, messagesResult, campaignsResult, storiesResult, teamOrgProfileResult] = await Promise.all([
     admin.from('profiles').select('*').eq('user_id', user.id).single(),
     admin.from('messages')
       .select('id,delivery_method,issue_area,issue_subtopic,legislator_name,legislator_party,delivery_status,created_at,message_body')
@@ -83,6 +84,11 @@ export default async function DashboardPage() {
       .eq('status', 'active')
       .order('created_at', { ascending: false })
       .limit(50),
+    // A teammate's organization profile does not depend on their own, so it is
+    // read with the rest.
+    orgCtx.orgUserId === user.id
+      ? Promise.resolve(null)
+      : admin.from('profiles').select('*').eq('user_id', orgCtx.orgUserId).maybeSingle(),
   ]);
 
   let profile = profileResult.data;
@@ -114,7 +120,7 @@ export default async function DashboardPage() {
   const orgProfile =
     orgCtx.orgUserId === user.id
       ? profile
-      : (await admin.from('profiles').select('*').eq('user_id', orgCtx.orgUserId).maybeSingle()).data ?? profile;
+      : teamOrgProfileResult?.data ?? profile;
 
   const messages = messagesResult.data;
 
@@ -148,10 +154,21 @@ export default async function DashboardPage() {
   }
   const topLevelCampaigns = allCampaigns.filter((c) => !c.parent_campaign_id);
 
+  // An organization's counts are the slowest read on this page and need only
+  // the campaign list, so they start now and run beside the bill lookups and
+  // story uses below instead of after them.
+  const countsPromise =
+    ((orgProfile as Record<string, unknown> | null)?.account_type as string) === 'organization'
+      ? loadDashboardCounts(
+          admin,
+          allCampaigns.map((c) => ({ id: c.id as string, slug: (c.slug as string | null) ?? null, parent_campaign_id: (c.parent_campaign_id as string | null) ?? null })),
+        ).catch(() => null)
+      : null;
+
   // Where each bill has got to, for the cards' progress tracks. Cached an
   // hour inside fetchBillStatus; a lookup that fails just leaves that card
   // without a track rather than failing the page.
-  const billPositions = await resolveBillPositions(
+  const billPositionsPromise = resolveBillPositions(
     topLevelCampaigns.map((c) => ({
       id: String(c.id),
       bill_level: (c.bill_level as string | null) ?? null,
@@ -169,9 +186,10 @@ export default async function DashboardPage() {
   );
 
   const myStoryIds = (storiesResult.data ?? []).map((s: Record<string, unknown>) => s.id as string);
-  const { data: myUseRows } = myStoryIds.length
-    ? await admin.from('story_uses').select('id, story_id, use_type, note, status, created_at').in('story_id', myStoryIds).order('created_at', { ascending: false }).limit(200)
-    : { data: [] as Array<Record<string, unknown>> };
+  const myUseRowsPromise = myStoryIds.length
+    ? Promise.resolve(admin.from('story_uses').select('id, story_id, use_type, note, status, created_at').in('story_id', myStoryIds).order('created_at', { ascending: false }).limit(200))
+    : Promise.resolve({ data: [] as Array<Record<string, unknown>> });
+  const [billPositions, { data: myUseRows }] = await Promise.all([billPositionsPromise, myUseRowsPromise]);
   const myStories = (storiesResult.data ?? []).map((s: Record<string, unknown>) => {
     const body = (s.body as string | null) ?? '';
     type CampRel = { headline?: string };
@@ -235,10 +253,7 @@ export default async function DashboardPage() {
     // Exact counts across every campaign the org runs, steps included. The
     // tile used to sum `campaigns.action_count`, which counts officials
     // engaged rather than people, and label the result as supporters.
-    const loaded = await loadDashboardCounts(
-      admin,
-      allCampaigns.map((c) => ({ id: c.id as string, slug: (c.slug as string | null) ?? null, parent_campaign_id: (c.parent_campaign_id as string | null) ?? null })),
-    );
+    const loaded = countsPromise ? await countsPromise : null;
     const portfolio = loaded?.portfolio ?? null;
     const counts = loaded?.byInitiative;
     return (
