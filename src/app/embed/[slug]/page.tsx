@@ -58,7 +58,7 @@ export default async function CampaignEmbedPage({ params }: PageProps) {
   const isSignOn = campaign.campaign_type === 'signon';
   // A campaign made of actions shows the list of them; each opens in a new tab.
   const topicEmbed = isTopic(campaign.campaign_type) && !campaign.is_official;
-  const openActions = topicEmbed ? await fetchOpenActions(admin, campaign.id) : [];
+  const openActions = topicEmbed ? await fetchOpenActions(admin, campaign.id, campaign.description) : [];
 
   let parentCampaign: { slug: string; headline: string } | null = null;
   let parentTopicInput: ParentTopicInput | null = null;
