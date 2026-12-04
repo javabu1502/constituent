@@ -21,7 +21,7 @@ export interface BillRefs {
 
 const FEDERAL_PATTERNS = [
   // Digit-lookbehind kills durations ("2 hr 45 min"); lookahead kills "hr 7 days".
-  /(?<!\d[\s-])\bh\.?\s?r\.?\s?(\d{1,5})\b(?!\s?(?:min|mins?|hrs?|hours?|days?)\b)/gi, // H.R. 22, HR 40
+  /(?<!\d[\s-])\bh\.?\s?r\.?\s?(\d{1,5})\b(?!\s?(?:min|mins?|hrs?|hours?|days?|times?)\b)/gi, // H.R. 22, HR 40
   /\b[sS]\.\s?(\d{1,5})\b(?!\s?[NSEW]\b)/g, // S. 1332; grid addresses ('400 S. 500 W') excluded
   /\b[hs]\.?\s?j\.?\s?res\.?\s?(\d{1,4})\b/gi,
   /\b[hs]\.?\s?con\.?\s?res\.?\s?(\d{1,4})\b/gi,
