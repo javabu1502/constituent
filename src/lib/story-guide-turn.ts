@@ -274,10 +274,9 @@ async function storyTurnBody(input: StoryTurnInput): Promise<StoryTurn> {
   if (info.pending && slots <= 0) return done(ask1, 'ask', 'fixed');
   if (!info.pending && qAsked >= ceiling) return askOrClose('ceiling');
 
-  // 7. One judgement per turn from the teller's second message on. Its "told" list and "next" go to the writer every time;
-  //    its "enough" counts only once the draft floor is met (sufficient), exactly as before.
+  // 7. One judgement: is there enough for a story a reader could use? Only once the draft floor is met.
   let hint: string | null = null;
-  if (judge && (sufficient || userMsgs(messages).length >= 2)) {
+  if (judge && sufficient) {
     try {
       calls.judge++;
       judged = parseJudge(await judge(JUDGE_SYSTEM, judgeInput(campaign, messages, declinedQuestions(messages), deathsIn(messages))));
@@ -286,8 +285,8 @@ async function storyTurnBody(input: StoryTurnInput): Promise<StoryTurn> {
     }
     // They wrote that the item is unanswered or pending: how it stands is known, so an outcome "next" about it is not missing.
     if (judged && !judged.enough && judged.next && pendingStated(messages) && OUTCOME_NEXT.test(judged.next)) judged = { enough: true, next: null, told: judged.told };
-    if (sufficient && judged?.enough) return askOrClose('judge');
-    hint = judged?.next ?? (words >= minWords ? 'what happened as a result, or where things stand now' : null);
+    if (judged?.enough) return askOrClose('judge');
+    hint = judged?.next ?? null;
   } else if (words >= minWords) {
     hint = 'what happened as a result, or where things stand now';
   }

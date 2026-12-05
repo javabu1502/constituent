@@ -102,9 +102,12 @@ export function buildGuideBlocks(campaign: GuideCampaign, ctx: TurnContext): Sys
   const notes: string[] = [];
   if (ctx.terse) notes.push('Their last answer was short. Make your question easy to answer in a few words.');
   if (ctx.hardship) notes.push('They just told you about a hardship. It is the story: follow it plainly and concretely (what happened in practical terms, what help was or was not there, what would have made a difference), with no sympathy words.');
-  if (ctx.gone?.length) notes.push(goneNote(ctx.gone, ctx.lang));
+  if (ctx.gone?.length) {
+    notes.push(goneNote(ctx.gone, ctx.lang));
+    notes.push('They told you someone died. Do not ask what happened at the scene or after the fall. Ask what it has changed for the people still living.');
+  }
   if (ctx.kinds?.length) notes.push(`Things a reader would want that have not come up yet (choose one that fits what they just said, as a plain question; never recite): ${ctx.kinds.join('; ')}.`);
-  if (ctx.told?.length) notes.push(`They have already told you: ${ctx.told.join('; ')}. Do not ask for any of these again.${ctx.hint ? ` Ask about: ${ctx.hint}.` : ''}`);
+  if (ctx.told?.length) notes.push(`They have already told you: ${ctx.told.join('; ')}. Do not ask for any of these again.${ctx.hint ? ` Ask about: ${ctx.hint}, as an open question that cannot be answered yes or no.` : ''}`);
   else if (ctx.hint) notes.push(`A reader would still want to know: ${ctx.hint}. Ask about it only if it fits what they just said and has not been answered.`);
   if (ctx.today) notes.push(`Today is ${ctx.today}. A date after today has not happened yet: ask about it as something coming, never as something that already happened.`);
   return [
@@ -139,7 +142,7 @@ export const JUDGE_SYSTEM = `You read an interview in which a person tells an ad
 5. If the story turns on a case, a claim, a filing, an eviction record, a lawsuit, a charge or an application: how it ended (the decision, whether it was dismissed, granted, denied or settled, or that it is still open). An eviction or other record the teller says they carry is such a filing: until they have said what became of the case, this is missing and "enough" is false, however much else is known. EXCEPTION, which settles item 5: when the teller has written that they have not heard back, are still waiting, got no answer, or that it is pending, how it stands is KNOWN (still open). Item 5 is then met, "next" never asks what they have heard about it or what became of it, and "enough" depends on items 1 to 4 only.
 Never ask where things stand for a person who died or is gone: a death the teller stated is complete as it is. Until how a case, claim, filing or application ended has been said, the answer is not enough and "next" names it, as what became of the case.
 Do not count what they want decision-makers to do: the system asks that separately. Never count as missing an income figure, a private person's name, a street address or a diagnosis: those are off limits.
-Be strict about a concrete specific and about where things stand. If something obvious is missing, name the single most useful one in a short phrase ("what happened to the families", "where the room stands now") in "next". Do not suggest anything the person declined.
+Be strict about a concrete specific and about where things stand. If something obvious is missing, name the single most useful one in a short phrase ("what happened to the families", "where the room stands now") in "next". Never put "who the teller is" in "next" when they have already said what happened to them. Do not suggest anything the person declined.
 Also list in "told" what the teller has already said, as short phrases in their own words: what happened, when, amounts, who, what it changed, what they want. Write "told" in the teller's language. Never use he or she for the teller. List only what they wrote, not something worked out from it. Listing what was told never changes whether it is enough: decide "enough" by the five items above alone, and keep item 4 (where things stand now) as strict as it is.
 Reply with only this JSON: {"enough": true or false, "told": ["short phrase", "short phrase"], "next": "a short phrase, or null when enough"}`;
 

@@ -35,7 +35,7 @@ describe('the judge says what they have told, and the question writer is given i
   it('puts the already-told list and the single missing thing in the question prompt', async () => {
     const { r, prompts } = await run(BUS, NOT);
     expect(r.judged).toEqual({ enough: false, next: 'what the family wants changed at the stop', told: ['bus cut in September', 'daughter walks two miles', 'lost hours and pays for gas', 'still no bus in December'] });
-    expect(prompts[0]).toMatch(/They have already told you: bus cut in September; daughter walks two miles; lost hours and pays for gas; still no bus in December\. Do not ask for any of these again\. Ask about: what the family wants changed at the stop\./);
+    expect(prompts[0]).toMatch(/They have already told you: bus cut in September; daughter walks two miles; lost hours and pays for gas; still no bus in December\. Do not ask for any of these again\. Ask about: what the family wants changed at the stop, as an open question that cannot be answered yes or no\./);
   });
   it('keeps the pattern-built facts beside the judge list', async () => {
     const { prompts } = await run(BUS, NOT);
@@ -91,23 +91,24 @@ describe('nothing missing closes, and the list never extends an interview', () =
   });
 });
 
-describe('the judge runs from the second teller message', () => {
+describe('the judge runs only once the draft floor is met', () => {
   const EARLY = [GREETING, t('The bus stop at Mile 14 was cut.'), g('What changed for your family?'), t('My daughter walks two miles now.')];
-  const TOLD = JSON.stringify({ enough: true, told: ['bus stop cut', 'daughter walks two miles'], next: null });
-  it('calls the judge on turn 2 and gives told to the writer', async () => {
-    const { r, prompts, judgeCalls } = await run(EARLY, TOLD);
-    expect(judgeCalls).toBe(1);
-    expect(prompts[0]).toMatch(/They have already told you: bus stop cut; daughter walks two miles\./);
+  it('does not call the judge below the floor', async () => {
+    const { judgeCalls, r } = await run(EARLY, JSON.stringify({ enough: true, told: ['x'], next: null }));
+    expect(judgeCalls).toBe(0);
     expect(r.kind).toBe('question');
   });
-  it('ignores enough below the draft floor, so the interview is not closed earlier', async () => {
-    const { r, prompts } = await run(EARLY, TOLD);
-    expect(r.closeReason).toBeNull();
-    expect(prompts).toHaveLength(1);
+  it('the hint asks for an open question', async () => {
+    const { prompts } = await run(BUS, JSON.stringify({ enough: false, told: ['x'], next: 'the cost' }));
+    expect(prompts[0]).toMatch(/Ask about: the cost, as an open question that cannot be answered yes or no\./);
   });
-  it('does not call the judge on the first teller message', async () => {
-    const { judgeCalls } = await run([GREETING, t('The bus stop at Mile 14 was cut.')], TOLD);
-    expect(judgeCalls).toBe(0);
+  it('a stated death adds the one-line note to the writer input', async () => {
+    const msgs = [GREETING, t('My mother died in April at the nursing home after a fall in March.')];
+    const { prompts } = await run(msgs, '{"enough": false, "next": null}');
+    expect(prompts[0]).toMatch(/They told you someone died\. Do not ask what happened at the scene or after the fall\. Ask what it has changed for the people still living\./);
+  });
+  it('the judge prompt keeps "who the teller is" out of next once they said what happened', () => {
+    expect(JUDGE_SYSTEM).toMatch(/Never put "who the teller is" in "next"/);
   });
 });
 
