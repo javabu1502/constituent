@@ -37,9 +37,15 @@ describe('the judge says what they have told, and the question writer is given i
     expect(r.judged).toEqual({ enough: false, next: 'what the family wants changed at the stop', told: ['bus cut in September', 'daughter walks two miles', 'lost hours and pays for gas', 'still no bus in December'] });
     expect(prompts[0]).toMatch(/They have already told you: bus cut in September; daughter walks two miles; lost hours and pays for gas; still no bus in December\. Do not ask for any of these again\. Ask about: what the family wants changed at the stop\./);
   });
-  it('the judge list replaces the pattern-built facts list', async () => {
+  it('keeps the pattern-built facts beside the judge list', async () => {
     const { prompts } = await run(BUS, NOT);
-    expect(prompts[0]).not.toMatch(/Facts they have already stated/);
+    expect(prompts[0]).toMatch(/Facts they have already stated/);
+    expect(prompts[0]).toMatch(/They have already told you/);
+  });
+  it('keeps up to 14 told items', async () => {
+    const many = Array.from({ length: 20 }, (_, i) => `item ${i}`);
+    const { r } = await run(BUS, JSON.stringify({ enough: false, told: many, next: 'x' }));
+    expect(r.judged?.told).toHaveLength(14);
   });
   it('without a judge list the pattern-built facts and the old hint still apply', async () => {
     const { prompts } = await run(BUS, JSON.stringify({ enough: false, next: 'where things stand now' }));
@@ -53,7 +59,7 @@ describe('the judge says what they have told, and the question writer is given i
   });
   it('the judge asks for the list without changing what counts as enough', () => {
     expect(JUDGE_SYSTEM).toMatch(/"told"/);
-    expect(JUDGE_SYSTEM).toMatch(/does not change whether it is enough/);
+    expect(JUDGE_SYSTEM).toMatch(/never changes whether it is enough/);
   });
 });
 
@@ -85,6 +91,26 @@ describe('nothing missing closes, and the list never extends an interview', () =
   });
 });
 
+describe('the judge runs from the second teller message', () => {
+  const EARLY = [GREETING, t('The bus stop at Mile 14 was cut.'), g('What changed for your family?'), t('My daughter walks two miles now.')];
+  const TOLD = JSON.stringify({ enough: true, told: ['bus stop cut', 'daughter walks two miles'], next: null });
+  it('calls the judge on turn 2 and gives told to the writer', async () => {
+    const { r, prompts, judgeCalls } = await run(EARLY, TOLD);
+    expect(judgeCalls).toBe(1);
+    expect(prompts[0]).toMatch(/They have already told you: bus stop cut; daughter walks two miles\./);
+    expect(r.kind).toBe('question');
+  });
+  it('ignores enough below the draft floor, so the interview is not closed earlier', async () => {
+    const { r, prompts } = await run(EARLY, TOLD);
+    expect(r.closeReason).toBeNull();
+    expect(prompts).toHaveLength(1);
+  });
+  it('does not call the judge on the first teller message', async () => {
+    const { judgeCalls } = await run([GREETING, t('The bus stop at Mile 14 was cut.')], TOLD);
+    expect(judgeCalls).toBe(0);
+  });
+});
+
 describe('prompt rules', () => {
   const rules = buildGuideBlocks(campaign, { asked: [], declined: [], facts: [], words: 20, left: 3, terse: false, hardship: false, hint: null, lang: 'en' })[0].text;
   it('opens every question with an open word and gives two wrong/right pairs', () => {
@@ -94,7 +120,10 @@ describe('prompt rules', () => {
     expect(rules).toMatch(/Cuándo, Dónde, Quién, Cuánto/);
   });
   it('after a death does not ask what happened at the scene', () => {
+    expect(rules).toMatch(/first question after any message that states a death or a loss/);
     expect(rules).toMatch(/never ask what happened next at the scene or when help arrived/);
+    expect(rules).toMatch(/Right: "Where does the traffic study stand now\?"/);
+    expect(rules).toMatch(/Never ask what someone said, told them or gave as a reason unless the teller said that person spoke to them\./);
   });
   it('the writer no longer self-reports "answered"', () => {
     expect(rules).not.toMatch(/"answered"/);

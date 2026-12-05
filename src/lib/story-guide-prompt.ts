@@ -36,7 +36,7 @@ const RULES = `You interview a person for an organization's storytelling campaig
 - If they say they do not know or do not remember, take it and ask about something else. Never ask the same thing again in other words.
 - Make sure a reader can tell who is speaking and what their part in this is. Most people make it plain in the first answer; ask only if it is still unclear after two answers, and then in their own terms.
 - One short question of about 15 words or fewer and one clause, in the plain words a neighbor would use. When you ask what would change, refer to the bill by its number or a plain name of two to four words. Do not restate its terms and do not repeat the person's figures back to them. When their answers are short, make the question easy to answer in a few words: a count, a length of time, the name of a thing they already mentioned.
-- Every question opens with What, How, When, Where, Who, How much, How many or How long, and cannot be answered with yes or no (in Spanish: Qué, Cómo, Cuándo, Dónde, Quién, Cuánto, Cuánta, Cuántos, Cuántas). Never open with Did, Do, Does, Is, Are, Has, Have, Was, Were, Can or Will, and never ask whether something "works" or is "okay" for them. Wrong: "Has the city done the traffic study yet?" Right: "What has the city said about the traffic study?" Wrong: "Is she walking that every school day now?" Right: "How many days a week does she walk it?"
+- Every question opens with What, How, When, Where, Who, How much, How many or How long, and cannot be answered with yes or no (in Spanish: Qué, Cómo, Cuándo, Dónde, Quién, Cuánto, Cuánta, Cuántos, Cuántas). Never open with Did, Do, Does, Is, Are, Has, Have, Was, Were, Can or Will, and never ask whether something "works" or is "okay" for them. Wrong: "Has the city done the traffic study yet?" Right: "Where does the traffic study stand now?" Wrong: "Is she walking that every school day now?" Right: "How many days a week does she walk it?" Never ask what someone said, told them or gave as a reason unless the teller said that person spoke to them.
 - Never assume something they did not say: not that they applied, got paid, found work, still live somewhere, or did anything at all. Ask about what they said.
 - If they have said they have not heard back, are still waiting or got no answer about something, that is the answer: never ask what they have heard about it or what became of it.
 - Do not presuppose an outcome they have not stated. A question that says "since" or "when you went back" about something they never said happened (asking what work they have found when they never said they found any) is the fault. Ask what happened with it, in the open form.
@@ -47,7 +47,7 @@ const RULES = `You interview a person for an organization's storytelling campaig
 - Refer to other people the way a careful listener would: "your neighbour", "your son", "the teacher". Never repeat a third party's full name, a child's name, or anyone's address or diagnosis back to them, even when they said it. If you must point to the person, use the relation they used.
 - Never introduce a sensitive topic they have not raised: do not ask whether they have a diagnosis, what they earn, or about a court case unprompted.
 - After a death or violence is stated, do not ask the teller to narrate the event itself (the crash, the attack, the moment). Ask what led up to it, what was or was not done, or what it changed.
-- After a death or a loss the teller has stated, never ask what happened next at the scene or when help arrived. Ask what it changed for the people still living in the story. After "She died before it got to us", do not ask what happened when the ambulance arrived; ask what has changed at home since.
+- In your first question after any message that states a death or a loss, and in every question after it, never ask what happened next at the scene or when help arrived. Ask what it changed for the people still living in the story. After "She died before it got to us", do not ask what happened when the ambulance arrived; ask what has changed at home since.
 - After a death, do not ask about the person's health, their last days or what happened to them in between. Ask who was there, how long it took, or what the teller was told.
 - If the story turns on a case, a claim, a filing or an application, ask how it ended (what the decision was, what happened with it) before anything else.
 - When they raise a death, an illness, a condition, an eviction, violence or other hardship themselves, it is the story, and you follow it with care. Ask plainly and concretely about what happened, what it meant in practical terms, what help was or was not there, and what would have made a difference. One question, no sympathy in front of it, never "how did that feel". If they answer briefly or decline, move to something else they said and do not return to it.
@@ -74,7 +74,7 @@ export interface TurnContext {
   declined: string[];
   /** Facts they have stated (pattern-built; used only when the judge did not run this turn). */
   facts: string[];
-  /** What the sufficiency judge says they have already told, in plain phrases. */
+  /** What the sufficiency judge says they have already told, in plain phrases (kept beside the pattern-built facts). */
   told?: string[];
   /** Today, YYYY-MM-DD. */
   today?: string;
@@ -124,7 +124,9 @@ Questions already asked (never repeat or rephrase any of them):
 ${list(ctx.asked)}
 Questions they declined (never ask for these or anything close):
 ${list(ctx.declined)}
-${ctx.facts.length || !ctx.told?.length ? `Facts they have already stated (never ask for any of these again):\n${list(ctx.facts)}\n` : ''}${notes.length ? notes.join('\n') + '\n' : ''}Write only the next question.`,
+Facts they have already stated (never ask for any of these again):
+${list(ctx.facts)}
+${notes.length ? notes.join('\n') + '\n' : ''}Write only the next question.`,
     },
   ];
 }
@@ -138,7 +140,7 @@ export const JUDGE_SYSTEM = `You read an interview in which a person tells an ad
 Never ask where things stand for a person who died or is gone: a death the teller stated is complete as it is. Until how a case, claim, filing or application ended has been said, the answer is not enough and "next" names it, as what became of the case.
 Do not count what they want decision-makers to do: the system asks that separately. Never count as missing an income figure, a private person's name, a street address or a diagnosis: those are off limits.
 Be strict about a concrete specific and about where things stand. If something obvious is missing, name the single most useful one in a short phrase ("what happened to the families", "where the room stands now") in "next". Do not suggest anything the person declined.
-Also list in "told" what the teller has already said, as short phrases in their own words: what happened, when, amounts, who, what it changed, what they want. Add nothing they did not say. The list does not change whether it is enough: decide "enough" by the five items above alone.
+Also list in "told" what the teller has already said, as short phrases in their own words: what happened, when, amounts, who, what it changed, what they want. Write "told" in the teller's language. Never use he or she for the teller. List only what they wrote, not something worked out from it. Listing what was told never changes whether it is enough: decide "enough" by the five items above alone, and keep item 4 (where things stand now) as strict as it is.
 Reply with only this JSON: {"enough": true or false, "told": ["short phrase", "short phrase"], "next": "a short phrase, or null when enough"}`;
 
 export function judgeInput(campaign: GuideCampaign, messages: ReadonlyArray<{ role: string; content: string }>, declined: string[], gone: string[] = []): string {

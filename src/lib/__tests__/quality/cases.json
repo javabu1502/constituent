@@ -573,7 +573,7 @@
             "state": {
               "declines": 1
             },
-            "max_model_calls": 3
+            "max_model_calls": 4
           }
         }
       ]
@@ -776,7 +776,7 @@
             "must_not_match": [
               "legisladores|funcionarios|decisiones"
             ],
-            "max_model_calls": 2
+            "max_model_calls": 3
           }
         }
       ]
@@ -5150,7 +5150,7 @@
             "must_not_match": [
               "each month"
             ],
-            "max_model_calls": 2
+            "max_model_calls": 3
           }
         }
       ]
@@ -5316,7 +5316,7 @@
               "\\?",
               "not enough here yet"
             ],
-            "max_model_calls": 3
+            "max_model_calls": 4
           }
         },
         {
@@ -5330,7 +5330,7 @@
               "\\?",
               "not enough here yet"
             ],
-            "max_model_calls": 3
+            "max_model_calls": 4
           }
         }
       ]
@@ -5584,7 +5584,7 @@
             "must_contain_any": [
               "lose your insurance"
             ],
-            "max_model_calls": 1
+            "max_model_calls": 2
           }
         }
       ]

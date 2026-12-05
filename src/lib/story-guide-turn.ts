@@ -163,7 +163,7 @@ function parseJudge(raw: string): { enough: boolean; next: string | null; told: 
   const next = typeof j.next === 'string' && j.next.trim() && j.next.trim().toLowerCase() !== 'null' ? j.next.trim().slice(0, 100) : null;
   // What the teller has already said, as the judge read it: a short list of plain phrases (a single string is split on semicolons).
   const list = Array.isArray(j.told) ? j.told : typeof j.told === 'string' ? j.told.split(/;\s*/) : [];
-  const told = list.filter((x): x is string => typeof x === 'string').map((x) => x.trim().slice(0, 140)).filter(Boolean).slice(0, 8);
+  const told = list.filter((x): x is string => typeof x === 'string').map((x) => x.trim().slice(0, 140)).filter(Boolean).slice(0, 14);
   return { enough: j.enough, next: j.enough ? null : next, told };
 }
 
@@ -274,9 +274,10 @@ async function storyTurnBody(input: StoryTurnInput): Promise<StoryTurn> {
   if (info.pending && slots <= 0) return done(ask1, 'ask', 'fixed');
   if (!info.pending && qAsked >= ceiling) return askOrClose('ceiling');
 
-  // 7. One judgement: is there enough for a story a reader could use? Only once the draft floor is met.
+  // 7. One judgement per turn from the teller's second message on. Its "told" list and "next" go to the writer every time;
+  //    its "enough" counts only once the draft floor is met (sufficient), exactly as before.
   let hint: string | null = null;
-  if (judge && sufficient) {
+  if (judge && (sufficient || userMsgs(messages).length >= 2)) {
     try {
       calls.judge++;
       judged = parseJudge(await judge(JUDGE_SYSTEM, judgeInput(campaign, messages, declinedQuestions(messages), deathsIn(messages))));
@@ -285,8 +286,8 @@ async function storyTurnBody(input: StoryTurnInput): Promise<StoryTurn> {
     }
     // They wrote that the item is unanswered or pending: how it stands is known, so an outcome "next" about it is not missing.
     if (judged && !judged.enough && judged.next && pendingStated(messages) && OUTCOME_NEXT.test(judged.next)) judged = { enough: true, next: null, told: judged.told };
-    if (judged?.enough) return askOrClose('judge');
-    hint = judged?.next ?? null;
+    if (sufficient && judged?.enough) return askOrClose('judge');
+    hint = judged?.next ?? (words >= minWords ? 'what happened as a result, or where things stand now' : null);
   } else if (words >= minWords) {
     hint = 'what happened as a result, or where things stand now';
   }
@@ -302,8 +303,7 @@ async function storyTurnBody(input: StoryTurnInput): Promise<StoryTurn> {
   const blocks0 = buildGuideBlocks(campaign, {
     asked,
     declined: [...declinedQuestions(messages), ...dontKnowQuestions(messages)],
-    // The judge's list of what they have said replaces the pattern-built list whenever the judge ran this turn.
-    facts: judged?.told.length ? [] : statedFacts(messages),
+    facts: statedFacts(messages),
     told: judged?.told ?? [],
     today: input.today ?? new Date().toISOString().slice(0, 10),
     words,
