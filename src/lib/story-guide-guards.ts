@@ -220,8 +220,12 @@ export function statedFacts(messages: Msgs): string[] {
 /** The sentence gives a number right next to this noun ("eight babies", "two of the kids"); no noun asked means we cannot tell. */
 function countsNoun(sentence: string, noun: string | null): boolean {
   if (!noun) return false;
+  const raw = sentence.split(/\s+/).filter(Boolean);
   const toks = norm(sentence).split(' ');
-  return toks.some((t, i) => numbersIn(t).size > 0 && toks.slice(i + 1, i + 3).some((w) => stem(w) === noun));
+  // Only a count of the thing: "$22 a night" is a price per night and "about 5 nights" is the count, so an amount of money, or a
+  // number followed by a rate word ("22 a night"), does not answer "how many nights".
+  const RATE = /^(a|an|per|each|every|al|por|cada)$/;
+  return toks.some((t, i) => numbersIn(t).size > 0 && !/^[$€]/.test(raw[i] ?? '') && !RATE.test(toks[i + 1] ?? '') && toks.slice(i + 1, i + 3).some((w) => stem(w) === noun));
 }
 
 type Slot = 'long' | 'ago' | 'much' | 'many' | 'who';
