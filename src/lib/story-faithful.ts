@@ -183,7 +183,8 @@ const UNIT_NOUNS = new Set('day days week weeks month months year years hour hou
  *  as the draft has it and the noun they used. */
 export function changedCountedNouns(draft: string, tellerText: string): { draft: string; theirs: string }[] {
   const theirPairs = new Map<string, Map<string, string>>();
-  for (const m of tellerText.matchAll(COUNT_NOUN)) {
+  // Line by line (one line per message): a noun is only taken from the same message as its number, never from the next message's first word.
+  for (const line of tellerText.split('\n')) for (const m of line.matchAll(COUNT_NOUN)) {
     const n = [...numbersIn(m[1])][0] ?? m[1];
     const noun = stem(m[2]);
     if (!theirPairs.has(n)) theirPairs.set(n, new Map());
@@ -307,7 +308,8 @@ export function titleProblems(title: string, tellerMsgs: string[], topic: Readon
         if (near.some((x) => around.has(x))) hit = true;
       });
     });
-    if (!hit) out.push(`"${twm.slice(Math.max(0, i - 2), i + 2).join(' ')}" puts "${bare}" with words they did not put it with`);
+    // With events:false (the title judgement path) the month is the judge's call too: the word-window rule struck "won in small claims in March".
+    if (!hit && opts.events !== false) out.push(`"${twm.slice(Math.max(0, i - 2), i + 2).join(' ')}" puts "${bare}" with words they did not put it with`);
   });
   // Numbers are not read here: whether a number in the title keeps the noun the teller gave it is the title judge's call
   // (story-compose settleTitle). Code reading the words around a number struck "95 miles each way" and "11 weeks" falsely in round 9.
