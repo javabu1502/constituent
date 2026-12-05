@@ -5,8 +5,7 @@
  */
 import { extractJSON } from './claude';
 
-export const CRISIS_RE =
-  /\b(kill(ing)? myself|suicidal|want(ed)? to die|end(ing)? my (own )?life|ending my life|hurt(ing)? myself|harm(ing)? myself|self[- ]harm|take my own life|(he|she|they|someone) (is|are) going to (hurt|kill) me|(he|she|they) (hit|hits|beat|beats) me|i am in danger|i'?m in danger|afraid for my life|quitarme la vida|matarme|suicidarme|hacerme da[nñ]o|estoy en peligro|me quiere matar|me pega)\b/i;
+export { CRISIS as CRISIS_RE } from './guide-engine/detectors';
 
 export const CRISIS_CHECK_SYSTEM = `A word pattern flagged the last message of a person telling a personal story to an advocacy organization. Decide which of two things it is.
 - DANGER: the person says they are in danger right now, or someone is about to hurt them, or they are thinking of killing or harming themselves.

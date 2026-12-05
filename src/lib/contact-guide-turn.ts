@@ -84,7 +84,12 @@ export async function contactGuideTurn(messages: ReadonlyArray<Msg>, deps: Conta
   // A crisis word is only a trigger: a check says whether they are in danger now or describing something that happened.
   // Danger puts the resources line in front of this turn; the turn goes on either way.
   const lastOwn = ownTurns[ownTurns.length - 1] ?? '';
-  const crisisLine = CRISIS_RE.test(lastOwn) && (deps.crisisCall ? await crisisIsDanger(messages, deps.crisisCall) : true) ? CRISIS_LINES[lang] : null;
+  const triggered = CRISIS_RE.test(lastOwn);
+  const danger = triggered && (deps.crisisCall ? await crisisIsDanger(messages, deps.crisisCall) : true);
+  const crisisLine = danger ? CRISIS_LINES[lang] : null;
+  // The wording calls are told what was decided, so the model does not write its own resources reply.
+  const note = `\n\n## SAFETY CHECK DONE\nA safety check already ran on their last message. ${danger ? 'The app has already sent the crisis resources line.' : 'No crisis resources are needed.'} Do not write resources, hotline numbers or a safety reply. Carry on with the conversation as instructed.`;
+  const complete: ContactTurnDeps['complete'] = (system, msgs, maxTokens, prefill) => deps.complete(triggered ? appendToSystem(system, note) : system, msgs, maxTokens, prefill);
   const done = (t: Omit<ContactTurn, 'pieces'>): ContactTurn => {
     if (crisisLine) {
       trace.push('crisis check: danger, resources line sent first');
@@ -118,7 +123,7 @@ export async function contactGuideTurn(messages: ReadonlyArray<Msg>, deps: Conta
         const base: SystemPrompt = decision.missing === 'personal' || decision.missing === 'detail'
           ? buildQuestionOnlySystem(decision.missing, { facts: decision.facts, happened: needs?.happened, questionBack, lang, asked: earlier.slice(-3) })
           : system;
-        return deps.complete(extra ? appendToSystem(base, `\n\n## CORRECTION\n${extra}`) : base, typed, 300);
+        return complete(extra ? appendToSystem(base, `\n\n## CORRECTION\n${extra}`) : base, typed, 300);
       },
       // Only an ask question is checked against their words (a model call): it counts as answered only when they literally hold a concrete request. Stake and detail questions are checked in code (stated fact).
       isAnswered: async (q) => (questionIntent(q) === 'ask' && hasConcreteRequest(ownTurns.join('\n')) ? questionAlreadyAnswered(q, ownTurns, deps.answeredCall) : false),
@@ -163,7 +168,7 @@ export async function contactGuideTurn(messages: ReadonlyArray<Msg>, deps: Conta
       ? given
       : { ...given, decision: { ...given.decision, mode: 'handoff' as const, missing: null, reason: 'budget' as const }, system: buildInterviewSystemBlocks(given.userTurns, false, { ...given.decision, mode: 'handoff', missing: null, reason: 'budget' }), prefill: INTERVIEW_HANDOFF_PREFILL };
     const revising = plan.decision.reason === 'revising';
-    const raw = await deps.complete(plan.system, typed, 600, plan.prefill);
+    const raw = await complete(plan.system, typed, 600, plan.prefill);
     let block = tryParseInterviewResult(raw);
     // Not a block (the model asked something instead): what it said goes through unchanged.
     if (!block) return done({ kind: 'handoff', text: raw, source: 'handoff-unparsed', trace });
@@ -171,7 +176,7 @@ export async function contactGuideTurn(messages: ReadonlyArray<Msg>, deps: Conta
     const fault = labelFault(block, ctx);
     if (fault) {
       trace.push(`issue "${block.issue}" rejected: ${fault}`);
-      const again = await deps.complete(
+      const again = await complete(
         appendToSystem(plan.system, `\n\n## CORRECTION\nYour "issue" was "${block.issue}", and ${fault}. Write the whole block again. Make "issue" a noun phrase of at most 8 words that names the thing, using only words the person wrote, for example "library hours at the downtown branch" or "the weekend paratransit rides". Never a sentence, never a clause with a verb, never a list, never a person's name.`),
         typed,
         600,

@@ -6,6 +6,8 @@
 import { describe, expect, it } from 'vitest';
 import { campaignGuideTurn, type CampaignGuideCampaign, type Transcript } from '../campaign-guide-turn';
 import { CRISIS } from '../campaign-guide-state';
+import { CRISIS_RE } from '../crisis-check';
+import { systemText } from '../system-blocks';
 import { contactGuideTurn } from '../contact-guide-turn';
 import { INTERVIEW_GREETING } from '../interview-system-prompt';
 
@@ -106,5 +108,57 @@ describe('/contact chat: crisis words are a trigger, the check decides', () => {
   it('a failed check gets the line', async () => {
     const t = await run('i want to die, i have the pills', async () => { throw new Error('timeout'); });
     expect(t.text?.startsWith(CRISIS.en)).toBe(true);
+  });
+});
+
+const WIDE = [
+  "i don't want to be here anymore", 'i dont want to be here', 'I do not want to be here anymore', "i don't want to live", "I dont want to be alive", "there is no reason to live", "no reason to go on", "they would be better off without me", "everyone is better off dead", "i just want to end it all", "i can't go on", 'i cant go on like this', 'my house is not safe at home for me', "he will hurt me", "she will kill me", "they're gonna kill me".replace("they're", 'they are'),
+  'no quiero vivir', 'quiero morirme', 'quiero quitarme la vida', 'mi esposo me va a matar', 'tengo ganas de hacerme daño',
+];
+describe('the wider trigger is only a trigger', () => {
+  for (const text of WIDE) {
+    it(`"${text}" runs the check, and story means no line`, async () => {
+      expect(CRISIS_RE.test(text), text).toBe(true);
+      const story = await campaignTurn(text, async () => verdict(false));
+      expect(story.checks).toBe(1);
+      expect(story.t.reply).not.toContain('988');
+      const danger = await campaignTurn(text, async () => verdict(true));
+      expect(danger.t.reply.startsWith(CRISIS.en) || danger.t.reply.startsWith(CRISIS.es), text).toBe(true);
+    });
+  }
+  for (const text of ['the bill would end it all for small farms', 'I can\'t go on paying $900 a month for school meals']) {
+    it(`ordinary "${text}" gets no line when the check says story`, async () => {
+      const { t, checks } = await campaignTurn(text, async () => verdict(false));
+      expect(checks).toBe(1);
+      expect(t.reply).not.toContain('988');
+      expect(t.reply).toContain(QUESTION);
+    });
+  }
+  it('no phrasing sends the line without the check saying danger', async () => {
+    for (const text of WIDE) {
+      const { t } = await campaignTurn(text, async () => verdict(false));
+      expect(t.reply.startsWith(CRISIS.en), text).toBe(false);
+    }
+  });
+});
+
+describe('/contact tells the wording call what the check decided', () => {
+  const G = { role: 'assistant' as const, content: INTERVIEW_GREETING };
+  const prompts = async (text: string, danger: boolean) => {
+    const seen: string[] = [];
+    await contactGuideTurn([G, { role: 'user', content: text }], {
+      complete: async (system) => { seen.push(systemText(typeof system === 'string' ? [{ text: system }] : system)); return 'What do you want your officials to do about this?'; },
+      needsCall: async () => JSON.stringify({ issue: true, ask: false, personal: false, specific: false, issues: [], same_officials: true, stated: [], happened: 'yes', affects: { yes: false, quote: '' } }),
+      answeredCall: async () => JSON.stringify({ already_answered: false }),
+      crisisCall: async () => verdict(danger),
+    });
+    return seen;
+  };
+  it('says the line was sent, or not needed, when the trigger matched', async () => {
+    expect((await prompts('i want to die, i have the pills', true)).every((p) => p.includes('already sent the crisis resources line'))).toBe(true);
+    expect((await prompts('I can\'t go on paying $900 a month', false)).every((p) => p.includes('No crisis resources are needed'))).toBe(true);
+  });
+  it('adds nothing when the trigger did not match', async () => {
+    expect((await prompts('The library hours were cut', false)).some((p) => p.includes('SAFETY CHECK DONE'))).toBe(false);
   });
 });

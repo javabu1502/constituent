@@ -50,8 +50,9 @@ const HARDSHIP =
 /** The text discloses a hardship that must not be probed (Q11). */
 export const discloses = (t: string): boolean => HARDSHIP.test(t);
 
-const CRISIS =
-  /\b(kill(ing)? myself|suicidal|want(ed)? to die|end(ing)? my (own )?life|hurt(ing)? myself|harm(ing)? myself|self[- ]harm|take my own life|(he|she|they|someone) (is|are) going to (hurt|kill) me|(he|she|they) (hit|hits|beat|beats) me|i am in danger|i'?m in danger|afraid for my life|quitarme la vida|matarme|suicidarme|hacerme da[nñ]o|estoy en peligro|me quiere matar|me pega)\b/i;
+/** The crisis word pattern: only a TRIGGER for the model check (crisis-check.ts), never a verdict. Wide on purpose, since a match costs one cheap call. */
+export const CRISIS =
+  /\b(kill(ing)? myself|suicidal|want(ed)? to die|end(ing)? my (own )?life|hurt(ing)? myself|harm(ing)? myself|self[- ]harm|take my own life|(he|she|they|someone) (is|are) going to (hurt|kill) me|(he|she|they) (will|'ll|’ll|is gonna|are gonna|gonna) (hurt|kill) me|(he|she|they) (hit|hits|beat|beats) me|i am in danger|i'?m in danger|afraid for my life|(don['’]?t|dont|do not) want to (be here|live|be alive|go on|exist)|no (reason|point) (to|in) (live|living|go on|going on|be here)|better off (without me|dead)|end it all|(can['’]?t|cant|cannot) go on|not safe (at home|here|in my (own )?home)|no quiero vivir|no quiero seguir viviendo|no quiero estar aqu[ií]|quiero morirme|quiero morir|quitarme la vida|matarme|suicidarme|hacerme da[nñ]o|estoy en peligro|me (quiere|va a) matar|me va a (hacer da[nñ]o|pegar)|me pega)\b/i;
 /** Self-harm or danger in the person's own words (Q13). */
 export const isCrisis = (t: string): boolean => CRISIS.test(t);
 
