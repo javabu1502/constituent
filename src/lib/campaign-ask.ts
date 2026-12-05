@@ -43,7 +43,7 @@ export function buildAskInstruction(input: AskInput): string {
   if (own) {
     // Quoted so the model treats it as the request to convey, and told not to
     // soften it: an organization that wrote "before Friday" means Friday.
-    return `THE ASK SENTENCE MUST make this request, in the constituent's own voice: "${own}". Keep what is being asked for exactly, including any deadline or condition. Do not broaden or soften it.`;
+    return `THE ASK SENTENCE MUST make this request, in the constituent's own voice: "${own}". Keep what is being asked for exactly, including any deadline or condition. Do not broaden or soften it. When the constituent said in their own words what they want done, the ask sentence uses their words for it and names the bill once. The request above is only the fallback for a constituent who gave none.`;
   }
 
   const ref = String(input.billRef ?? '').trim();
@@ -55,7 +55,7 @@ export function buildAskInstruction(input: AskInput): string {
       : input.stance === 'oppose'
         ? 'oppose it / vote no'
         : 'support it / vote yes';
-  return `THE ASK SENTENCE MUST: name ${ref} and ask them to ${verb}.`;
+  return `THE ASK SENTENCE MUST: name ${ref} and ask them to ${verb}. When the constituent said in their own words what they want done, use their words for the request and name ${ref} once. The plain request is only the fallback for a constituent who gave none.`;
 }
 
 /**

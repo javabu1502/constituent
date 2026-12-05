@@ -874,9 +874,9 @@ const sameSentence = (a: string, b: string) => a.toLowerCase().replace(/[^a-z0-9
 /**
  * A sentence the letter already says elsewhere (the opening, or the sentence the ask opens with) is said once: a body sentence that is
  * exactly one of them, word for word, is dropped from the body. Nothing is reworded, a near match is left alone, and at least two
- * sentences always remain.
+ * sentences always remain (`keepAtLeast`).
  */
-export function dropRepeatedSentences(body: string, repeated: string[]): { body: string; removed: string[] } {
+export function dropRepeatedSentences(body: string, repeated: string[], keepAtLeast = 2): { body: string; removed: string[] } {
   const want = repeated.map((x) => x.trim()).filter((x) => x.length >= 8);
   if (!want.length) return { body, removed: [] };
   const removed: string[] = [];
@@ -884,7 +884,7 @@ export function dropRepeatedSentences(body: string, repeated: string[]): { body:
   const paras = body.split(/\n\s*\n/).map((para) => {
     const ss = splitSentencesRaw(para, { loose: true });
     const kept = ss.filter((x) => {
-      if (remaining > 2 && want.some((w) => sameSentence(x, w))) { removed.push(x); remaining--; return false; }
+      if (remaining > keepAtLeast && want.some((w) => sameSentence(x, w))) { removed.push(x); remaining--; return false; }
       return true;
     });
     return kept.join(' ');

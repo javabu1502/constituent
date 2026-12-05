@@ -297,3 +297,48 @@ describe('decision table in the draft function', () => {
     expect(CLAIM_JUDGE_SYSTEM).toContain('"ask_is_vote"');
   });
 });
+
+describe('telling a missing same-side phrase from a contradiction', () => {
+  beforeEach(() => { prompts.length = 0; coreCalls = 0; judgeOut = { unsupported: [], stance_ok: true }; });
+  const c77 = (dir = 'support') => ({ headline: 'Pass AB 77', description: 'AB 77 raises the minimum wage.', direction: dir, message_template: 'AB 77 raises the wage.', ask: null, is_official: false, bill_ref: 'AB 77', bill_title: null, stage_goal: null, bill_level: 'state', target_level: 'state', talking_points_coverage: 'all' } as never);
+  const go = async (said: string, dir = 'support') => draftCoreMessage({ campaignSlug: 'x', personalWhy: said, interview: [{ role: 'assistant', content: GREETING }, { role: 'user', content: said }] } as never, c77(dir));
+  const OWN = 'Please look into whether part-time workers are covered under AB 77 before you vote.';
+  it('campaignAskProblem names the failing test', async () => {
+    const { campaignAskProblem, validateCampaignAsk } = await import('@/lib/envelope');
+    const rows: [string, string][] = [
+      ['Please vote yes on AB 77.', 'ok'],
+      ['Please vote no on AB 77.', 'wrong_side'],
+      [OWN, 'no_same_side'],
+      ['Please vote yes.', 'no_bill'],
+      ['AB 77', 'bad_length'],
+    ];
+    for (const [ask, want] of rows) {
+      expect(campaignAskProblem(ask, 'AB 77', 'support', null)).toBe(want);
+      expect(validateCampaignAsk(ask, 'AB 77', 'support', null)).toBe(want === 'ok');
+    }
+  });
+  it('unsure person, their own specific ask without a vote request: kept, not replaced by the generic line', async () => {
+    judgeOut = { unsupported: [], stance_ok: true, person_stance: 'mixed_or_unsure', ask_is_vote: false };
+    nextAsk = OWN;
+    expect((await (await go('I have mixed feelings about the bill. I run a shop in Reno.')).json()).ask).toBe(OWN);
+  });
+  it('unsure person, a vote request: redrafted, then the generic line', async () => {
+    judgeOut = { unsupported: [], stance_ok: true, person_stance: 'mixed_or_unsure', ask_is_vote: true };
+    nextAsk = 'Please vote yes on AB 77.';
+    expect((await (await go('I have mixed feelings about the bill. I run a shop in Reno.')).json()).ask).toBe('Please weigh the concern I raised before you vote on AB 77.');
+  });
+  it('supporter or story-only person with an ask lacking a same-side phrase: the stock ask, as on main', async () => {
+    nextAsk = OWN;
+    for (const st of ['support', 'none']) {
+      judgeOut = { unsupported: [], stance_ok: true, person_stance: st, ask_is_vote: false };
+      expect((await (await go('My pay has not moved in four years. I run a shop in Reno.')).json()).ask).toBe('Please vote yes on AB 77.');
+    }
+  });
+  it('a contradiction is a 409 whatever the stance, including unsure', async () => {
+    nextAsk = 'Please vote no on AB 77.';
+    for (const st of ['support', 'none', 'mixed_or_unsure']) {
+      judgeOut = { unsupported: [], stance_ok: true, person_stance: st, ask_is_vote: true };
+      expect((await go('I run a shop in Reno.')).status).toBe(409);
+    }
+  });
+});
