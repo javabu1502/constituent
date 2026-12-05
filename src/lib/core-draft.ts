@@ -513,6 +513,11 @@ Draft the core message.`;
       if (stanceSettled || !stanceTask) return null;
       stanceSettled = true;
       personStance = await stanceTask;
+      // Never refuse a supporter on the label alone: when the marker reads their own words as agreeing with the campaign, the label is overruled.
+      if (personStance === 'against_campaign' && campaign && hasFixedPosition(campaign) && detectViewOfCampaign(figureTurns.map((t) => ({ role: 'user', content: t })), campaign.direction as 'support' | 'oppose') === 'agree') {
+        console.warn('[generate-core] stance call said against_campaign but the marker reads agreement: treated as with_campaign');
+        personStance = 'with_campaign';
+      }
       console.info('[generate-core] person stance call:', personStance ?? 'failed: falling back to the marker and the wrong-side-ask check');
       return personStance === 'against_campaign' ? contraryResponse() : null;
     };

@@ -15,7 +15,7 @@ let nextAsk = 'Please weigh the tax concern I raised before you vote on AB 77.';
 // The stance call is its own mocked call. `person_stance` in judgeOut keeps the old toward-the-bill labels; they are turned into with/against the campaign here.
 const stanceFor = (label: string | undefined, input: string): string => {
   if (!label) return '{}';
-  const dir = /to REJECT/.test(input) ? 'oppose' : 'support';
+  const dir = /^This campaign is AGAINST/.test(input) ? 'oppose' : 'support';
   const st = label === 'mixed_or_unsure' || label === 'none' ? label : label === dir ? 'with_campaign' : 'against_campaign';
   return JSON.stringify({ stance: st });
 };
@@ -467,14 +467,35 @@ describe('the stance is read from their words before the letter exists', () => {
     const res = await go("I'll pass on this one, the fifty dollars is fine by me.", 'oppose');
     expect(res.status).toBe(409);
   });
-  it('the stance call is told what the campaign asks in plain words and sees no letter', async () => {
+  it('the stance call is told the direction in plain words for each campaign, with both sides\' phrases, and sees no letter', async () => {
     const { personStanceInput, PERSON_STANCE_SYSTEM } = await import('@/lib/person-stance');
-    expect(personStanceInput({ direction: 'oppose', bill_ref: 'SB 92', headline: 'Stop the $50 fee' }, ['Not for me.'])).toBe("This campaign asks officials to REJECT SB 92 (Stop the $50 fee).\n\nTHE PERSON'S OWN WORDS:\n- Not for me.");
-    expect(PERSON_STANCE_SYSTEM).toContain('"count me out", "not for me", "no thanks", "leave me out of this", "conmigo no cuenten"');
-    expect(PERSON_STANCE_SYSTEM).toContain('"the fifty dollars is fine by me" are against_campaign');
-    expect(PERSON_STANCE_SYSTEM).toContain('"I am against this fee"');
-    expect(PERSON_STANCE_SYSTEM).toContain('When in doubt between against_campaign and anything else, do not answer against_campaign.');
-    expect(PERSON_STANCE_SYSTEM).toContain('{"stance":"with_campaign" or "against_campaign" or "mixed_or_unsure" or "none"}');
+    expect(personStanceInput({ direction: 'oppose', bill_ref: 'SB 92', headline: 'Stop the $50 fee' }, ['Not for me.'])).toBe(
+      `This campaign is AGAINST SB 92. It asks officials to vote NO on SB 92. The campaign is titled "Stop the $50 fee". A person who says "vote no", "I oppose SB 92", "stop this bill", "kill it", or that the thing the bill does is wrong, is WITH the campaign. A person who says "vote yes", "pass it", or that the thing the bill does is fine or good, is AGAINST the campaign.\n\nTHE PERSON'S OWN WORDS:\n- Not for me.`);
+    expect(personStanceInput({ direction: 'support', bill_ref: 'AB 77', headline: 'Pass AB 77' }, ['Not for me.'])).toBe(
+      `This campaign is FOR AB 77. It asks officials to vote YES on AB 77. The campaign is titled "Pass AB 77". A person who says "vote yes", "pass it", "I need this", "I support AB 77", or that the thing the bill does is right, is WITH the campaign. A person who says "vote no", "do not pass it", "it would hurt me", "count me out", or that the thing the bill does is wrong, is AGAINST the campaign.\n\nTHE PERSON'S OWN WORDS:\n- Not for me.`);
+    expect(personStanceInput({ direction: 'oppose', bill_ref: 'SB 92' }, ['x'])).not.toMatch(/REJECT|PASS/);
+    for (const t of ['"count me out", "not for me", "no thanks", "leave me out of this", "conmigo no cuenten"', '"the fifty dollars is fine by me" are against_campaign', '"Great idea, charge people who can\'t come up with $6 fifty dollars instead" is with_campaign', '"It doesn\'t go far enough" from someone who wants what the campaign asks is with_campaign', '"I\'m not a fan of new taxes", "I don\'t trust the state", "No me gustan los impuestos nuevos") is none', 'The latest explicit request wins: on a campaign against a bill, "$50 is fair... Pass SB 92." is against_campaign.', 'When in doubt between against_campaign and anything else, do not answer against_campaign.', 'Reply with only this JSON and nothing after it:']) expect(PERSON_STANCE_SYSTEM).toContain(t);
+  });
+  it('the stance label alone never refuses a supporter: the marker reads agreement, so the letter is written', async () => {
+    nextAsk = 'Please vote no on SB 92.';
+    judgeOut = { unsupported: [], stance_ok: true, ask_is_vote: true, person_stance: 'support' };
+    // on the campaign against SB 92 this person is with the campaign, but the (mocked) stance call wrongly says against
+    (judgeOut as { person_stance: string }).person_stance = 'support';
+    const res = await go('I oppose SB 92. I live on a fixed income and I run a small shop in Reno.', 'oppose');
+    expect(res.status).toBe(200);
+  });
+  it('marker silent + stance against: the 409', async () => {
+    judgeOut = { unsupported: [], stance_ok: true, ask_is_vote: true, person_stance: 'oppose' };
+    expect((await go('Not for me. I run a shop in Reno.')).status).toBe(409);
+  });
+  it('a stance reply with anything after the JSON is a failed call, not a refusal', async () => {
+    const { callClaude } = await import('@/lib/claude');
+    const { readStance } = await import('@/lib/person-stance');
+    const mocked = callClaude as unknown as { mockImplementationOnce: (f: unknown) => void };
+    mocked.mockImplementationOnce(async () => '{"stance":"against_campaign"} because they said no.');
+    expect(await readStance({ direction: 'support', bill_ref: 'AB 77' }, ['Not for me.'])).toBeNull();
+    mocked.mockImplementationOnce(async () => '```json\n{"stance":"against_campaign"}\n```');
+    expect(await readStance({ direction: 'support', bill_ref: 'AB 77' }, ['Not for me.'])).toBe('against_campaign');
   });
   it('the stance call runs once per letter, beside the first draft', async () => {
     await go('My pay has not moved in four years. I run a shop in Reno.');
