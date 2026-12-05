@@ -19,7 +19,7 @@ import type { SystemBlock } from './system-blocks';
 import { classifyAnswer, isRatherNotSay, storyMinWords, storyTellerDeclined, tellerWordCount, type AnswerKind } from './copy/storyteller';
 import { isAskReply, isAskDecline, volunteeredAsk } from './story-ask';
 import {
-  ASKS_ABOUT_DATA, addQuestionMark, consentLine, contentSufficient, sameSubject, stripConsent, checkReply, dropSecondAlternative, stripOpener, storyQuestionCount, unaskedKinds, cleanReply, correctionFor, earlierGuideQuestions, firstQuestionOnly, hardshipIn, isAskLine, langOf, shapeReply, statedFacts, deathsIn, dontKnowQuestions, twoDontKnows, pendingStated, samePendingItem, OUTCOME_NEXT,
+  ASKS_ABOUT_DATA, addQuestionMark, consentLine, contentSufficient, sameSubject, stripConsent, checkReply, dropSecondAlternative, stripOpener, storyQuestionCount, unaskedKinds, cleanReply, correctionFor, earlierGuideQuestions, firstQuestionOnly, hardshipIn, isAskLine, langOf, shapeReply, statedFacts, deathsIn, dontKnowQuestions, twoDontKnows, pendingStated, samePendingItem, OUTCOME_NEXT, nextAlreadyUsed, assumesIsWhatIsAsked,
   type Lang, type Violation, type GuardId,
 } from './story-guide-guards';
 import { buildGuideBlocks, GUIDE_MAX_TOKENS, JUDGE_MAX_TOKENS, JUDGE_MISSING, JUDGE_SYSTEM, judgeInput, type GuideCampaign, type JudgeMissing } from './story-guide-prompt';
@@ -116,10 +116,9 @@ export function terseTeller(messages: Msgs): boolean {
   return answers.length > 0 && tellerWordCount(messages) / answers.length < 12;
 }
 
-/** 5 questions in all, the ask included, for every teller: a terse teller no longer gets more (it was 8, and one was asked 7). Then the ask, then the add-more line. */
-export function questionCeiling(messages?: Msgs): number {
-  void messages;
-  return 5;
+/** 5 questions in all (the ask included). A terse teller still under the draft floor may be asked up to 8: there is not yet enough to draft from. */
+export function questionCeiling(messages: Msgs): number {
+  return terseTeller(messages) && tellerWordCount(messages) < storyMinWords(messages) ? 8 : 5;
 }
 
 interface AskInfo {
@@ -163,9 +162,13 @@ export function askInfo(messages: Msgs): AskInfo {
   };
 }
 
+/** Strict: the whole reply is one JSON object (a code fence is allowed). Anything else, such as prose or an invented transcript continuation, is a failed judge. */
 function parseJudge(raw: string): { enough: boolean; missing: JudgeMissing | null; next: string | null } | null {
-  const j = extractJSON(raw) as { enough?: unknown; missing?: unknown; next?: unknown } | null;
-  if (!j || typeof j.enough !== 'boolean') return null;
+  const body = raw.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
+  if (!body.startsWith('{') || !body.endsWith('}')) return null;
+  let j: { enough?: unknown; missing?: unknown; next?: unknown };
+  try { j = JSON.parse(body); } catch { return null; }
+  if (!j || typeof j !== 'object' || typeof j.enough !== 'boolean') return null;
   const next = typeof j.next === 'string' && j.next.trim() && j.next.trim().toLowerCase() !== 'null' ? j.next.trim().slice(0, 100) : null;
   const missing = !j.enough && typeof j.missing === 'string' ? JUDGE_MISSING.find((m) => m === j.missing) ?? null : null;
   return { enough: j.enough, missing, next: j.enough ? null : next };
@@ -179,11 +182,15 @@ export interface StoryTurnInput {
   topic: string | null;
   messages: Msgs;
   complete: Complete;
+  /** The crisis check (and, when `steer` is absent, the steering verdict). */
   judge?: Judge;
+  /** The steering verdict (enough / missing / next), when it should run on a different model than `judge`. */
+  steer?: Judge;
 }
 
 export async function storyGuideTurn(input: StoryTurnInput): Promise<StoryTurn> {
   const { campaign, messages, complete, judge } = input;
+  const steer = input.steer ?? judge;
   const topic = input.topic?.trim() || topicFromHeadline(campaign.headline);
   const lang = langOf(campaign.language, messages);
   const last = [...messages].reverse().find((m) => m.role === 'user')?.content ?? '';
@@ -257,15 +264,18 @@ export async function storyGuideTurn(input: StoryTurnInput): Promise<StoryTurn> 
   if (info.pending && slots <= 0) return done(ask1, 'ask', 'fixed');
   if (!info.pending && qAsked >= ceiling) return askOrClose('ceiling');
 
-  // 7. One judgement on every turn after the first answer: is there enough, and if not, what kind of thing is missing and which
-  //    of the teller's own phrases a question should follow. "Enough" closes the questions only once the content is sufficient.
+  // 7. One judgement after the first answer, once the teller has written about ten words: is there enough, and if not, what kind of
+  //    thing is missing and which of the teller's own phrases a question should follow. "Enough" closes the questions only once
+  //    the content is sufficient. A phrase the guide already asked about, or on a subject the teller declined, is dropped.
   let hint: string | null = null;
   let missing: JudgeMissing | null = null;
-  const fallbackHint = words >= minWords ? 'what happened as a result, or where things stand now' : null;
-  if (judge && userMsgs(messages).length > 0) {
+  const fallbackHint = 'what happened as a result, or where things stand now';
+  const oldHint = words >= minWords ? fallbackHint : null;
+  // Not on the first answer or under ten words (it misfired there), except where the content is already sufficient to close on, as before.
+  if (steer && ((userMsgs(messages).length >= 2 && words >= 10) || sufficient)) {
     try {
       calls.judge++;
-      judged = parseJudge(await judge(JUDGE_SYSTEM, judgeInput(campaign, messages, declinedQuestions(messages), deathsIn(messages))));
+      judged = parseJudge(await steer(JUDGE_SYSTEM, judgeInput(campaign, messages, declinedQuestions(messages), deathsIn(messages))));
     } catch {
       judged = null;
     }
@@ -274,11 +284,13 @@ export async function storyGuideTurn(input: StoryTurnInput): Promise<StoryTurn> 
     const pend = pendingStated(messages);
     if (judged && !judged.enough && judged.next && pend && OUTCOME_NEXT.test(judged.next) && samePendingItem(pend, judged.next)) judged = { enough: true, missing: null, next: null };
     if (judged?.enough && sufficient) return askOrClose('judge');
-    if (judged && !judged.enough) {
+    if (judged && !judged.enough && judged.next && nextAlreadyUsed(judged.next, [...asked, ...declinedQuestions(messages)], [campaign.headline, campaign.description, campaign.story_prompt ?? '', topic ?? ''].join(' '))) {
+      hint = oldHint; // already asked about, or declined: no steer, as before
+    } else if (judged && !judged.enough) {
       hint = judged.next;
       missing = judged.missing;
-    } else hint = fallbackHint;
-  } else hint = fallbackHint;
+    } else hint = judged?.enough ? fallbackHint : oldHint; // enough but the floor is not met: the old hint, not nothing
+  } else hint = oldHint;
 
   // 8. The model words the next question; the guards check it.
   //   HARD failures are never sent: retry (quoting the words), then one simpler third call.
@@ -336,7 +348,8 @@ export async function storyGuideTurn(input: StoryTurnInput): Promise<StoryTurn> 
         }
       }
     }
-    if (w.assumes) v = [...v, { guard: 'k', tier: 'safety', quote: w.assumes.slice(0, 140), why: `the question takes for granted something they did not say: "${w.assumes.slice(0, 100)}". Ask the open form instead (how they are managing, what happened, how much)` }];
+    // A yes/no question asks whether it happened; the model's "assumes" is then only the thing being asked about.
+    if (w.assumes && !assumesIsWhatIsAsked(w.assumes, text, lang)) v = [...v, { guard: 'k', tier: 'safety', quote: w.assumes.slice(0, 140), why: `the question takes for granted something they did not say: "${w.assumes.slice(0, 100)}". Ask the open form instead (how they are managing, what happened, how much)` }];
     return { text, v, notes: all.filter((x) => x.tier === 'note') };
   };
   const safe = (c: Cand) => !c.v.some((x) => x.tier === 'safety');

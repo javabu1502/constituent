@@ -283,6 +283,19 @@ export const STORY_MIN_TELLER_WORDS = 40;
  *  draft from. */
 export const STORY_MIN_TELLER_WORDS_DECLINED = 15;
 
+/** The floor once the guide's last question (what they want decision-makers to do) has been asked and answered: the questions are
+ *  used up, so what a terse teller has given is drafted from, instead of a "not enough" line with no way forward. */
+export const STORY_MIN_TELLER_WORDS_AFTER_ASK = 25;
+
+/** The guide's line asking what they want decision-makers to understand or do. Shared with the guards. */
+export const ASK_LINE_RE =
+  /\b(want|like|hope|wish)\b[^?.]{0,60}\b(decision-?makers?|lawmakers?|legislators?|officials?|policy ?makers?|elected)\b[^?.]{0,40}\b(understand|do|know|change|hear|see)\b|\bwhat would you (tell|say to|want|like)\b[^?.]{0,50}\b(decision-?makers?|lawmakers?|legislators?|officials?)\b|qu[eé] (quiere|le gustar[ií]a|querr[ií]a)\b[^?.]{0,70}\b(entiendan|hagan|haga|hiciera|tomadores|toman decisiones|legisladores?|funcionarios)\b/i;
+
+/** The ask has been put to them and they have replied to it. */
+export function storyAskAnswered(messages: ReadonlyArray<{ role: string; content: string }>): boolean {
+  return messages.some((m, i) => i > 0 && m.role === 'assistant' && /[?？]/.test(m.content) && ASK_LINE_RE.test(m.content) && messages.slice(i + 1).some((x) => x.role === 'user'));
+}
+
 /** The guide only closes by choice once the storyteller has written this much
  *  (and all four pieces of a story are present). */
 export const STORY_CLOSE_TELLER_WORDS = 70;
@@ -391,7 +404,8 @@ export function storyQuestionBudget(messages: Msgs): number {
 /** Words needed before the compose button is enabled and the compose route
  *  accepts the transcript. One rule, used by both. */
 export function storyMinWords(messages: ReadonlyArray<{ role: string; content: string }>): number {
-  return storyTellerDeclined(messages) ? STORY_MIN_TELLER_WORDS_DECLINED : STORY_MIN_TELLER_WORDS;
+  if (storyTellerDeclined(messages)) return STORY_MIN_TELLER_WORDS_DECLINED;
+  return storyAskAnswered(messages) ? STORY_MIN_TELLER_WORDS_AFTER_ASK : STORY_MIN_TELLER_WORDS;
 }
 
 /** Words the storyteller actually wrote: every user turn except the

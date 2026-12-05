@@ -97,6 +97,8 @@ export async function POST(request: Request) {
       messages,
       // Sufficiency is one judgement for the app's default generation model; any failure means "continue".
       judge: (system, user) => callClaude(system, user, JUDGE_MAX_TOKENS, { temperature: 0, signal: AbortSignal.timeout(12000), feature: 'story-guide-judge' }),
+      // The per-question steering verdict (enough / missing / next) runs on Haiku 4.5; STORY_STEER_MODEL=sonnet puts it back on the default model.
+      steer: (system, user) => callClaude(system, user, JUDGE_MAX_TOKENS, { temperature: 0, signal: AbortSignal.timeout(12000), feature: 'story-guide-steer', ...(process.env.STORY_STEER_MODEL === 'sonnet' ? {} : { model: 'claude-haiku-4-5-20251001' }) }),
       complete: (system, msgs, max, feature) => readWhole(callClaudeStreamFast(system, msgs, max, undefined, feature)),
     });
     return new Response(fixedTextStream(turn.reply), { headers });

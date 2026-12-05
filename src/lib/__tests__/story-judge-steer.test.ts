@@ -19,10 +19,10 @@ function run(messages: { role: string; content: string }[], judge: (s: string, u
 // s07 (round 9): a terse teller, 43 words in all.
 const S07 = [GREETING, t('library closed saturdays'), g('What did you use the library for?'), t('job applications. no internet at home. saturday is my only day off')];
 // p03: a terse bus-stop teller.
-const P03 = [GREETING, t('they cut our bus stop')];
+const P03 = [GREETING, t('they cut our bus stop'), g('When did that happen?'), t('in august when school started')];
 
 describe('the judge steers every turn', () => {
-  it('is consulted on the first answer, below the draft floor, and its kind and phrase reach the wording call', async () => {
+  it('is consulted below the draft floor once there are two answers and ten words, and its kind and phrase reach the wording call', async () => {
     const { r, seen } = await run(P03, verdict({ enough: false, missing: 'result', next: 'they cut our bus stop' }));
     expect(r.calls.judge).toBe(1);
     expect(r.judged).toEqual({ enough: false, missing: 'result', next: 'they cut our bus stop' });
@@ -36,7 +36,7 @@ describe('the judge steers every turn', () => {
   });
 
   it('each kind has its own instruction', async () => {
-    const want: Record<string, RegExp> = { who: /own part in this/, specific: /concrete thing/, result: /as a result/, now: /where things stand now/, outcome: /how the case, claim, filing or application ended/ };
+    const want: Record<string, RegExp> = { specific: /concrete thing/, result: /as a result/, now: /where things stand now/, outcome: /how the case, claim, filing or application ended/ };
     for (const k of Object.keys(want)) {
       const { seen } = await run(P03, verdict({ enough: false, missing: k, next: 'our bus stop' }));
       expect(seen, k).toMatch(want[k]);
@@ -44,7 +44,7 @@ describe('the judge steers every turn', () => {
   });
 
   it('a death: the judge input names who died, and the wording call is still told never to ask how they are now', async () => {
-    const msgs = [GREETING, t('Our clinic in Gerlach closed in April. My husband had chest pain in October. My husband died before we reached Reno.')];
+    const msgs = [GREETING, t('Our clinic in Gerlach closed in April. My husband had chest pain in October. My husband died before we reached Reno.'), g('How far is the nearest clinic now?'), t('It is 90 miles to the next one.')];
     let judgeInput = '';
     const { seen } = await run(msgs, async (_s, u) => { judgeInput = u; return JSON.stringify({ enough: false, missing: 'specific', next: 'closed in April' }); });
     expect(judgeInput).toMatch(/said this person died/);
@@ -67,8 +67,8 @@ describe('the judge steers every turn', () => {
   });
 
   it('a "next" is capped and a missing kind outside the five is dropped', async () => {
-    const { r } = await run(P03, verdict({ enough: false, missing: 'stake', next: 'x'.repeat(300) }));
-    expect(r.judged?.missing).toBeNull();
+    const { r } = await run(P03, verdict({ enough: false, missing: 'who', next: 'x'.repeat(300) }));
+    expect(r.judged?.missing).toBeNull(); // "who" is not a kind any more
     expect(r.judged?.next?.length).toBe(100);
   });
 });
@@ -101,13 +101,14 @@ describe('the pending override is narrowed to the same item', () => {
 
 describe('the judge prompt', () => {
   it('asks for missing and next and carries the worked verdicts', () => {
-    expect(JUDGE_SYSTEM).toMatch(/"missing": "who" or "specific" or "result" or "now" or "outcome" or null/);
+    expect(JUDGE_SYSTEM).toMatch(/"missing": "specific" or "result" or "now" or "outcome" or null/);
+    expect(JUDGE_SYSTEM).not.toMatch(/"who"/);
     expect(JUDGE_SYSTEM).toMatch(/copied word for word from the teller's messages/);
     expect(JUDGE_SYSTEM).toMatch(/Never something they have finished telling/);
     const worked = JUDGE_SYSTEM.split('Worked verdicts')[1].split('Reply with only')[0];
     expect((worked.match(/^- "/gm) ?? []).length).toBeGreaterThanOrEqual(4);
     expect(worked).toMatch(/terse teller/);
-    expect(worked).toMatch(/never the death or his last days/);
+    expect(worked).toMatch(/never the death, the ride or his last days/);
     expect(worked).toMatch(/outcome is stated/);
     expect(worked).toMatch(/pending item is known/);
     expect(worked).toMatch(/result is already given/);

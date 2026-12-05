@@ -202,26 +202,19 @@ describe('what the code decides', () => {
     }
   });
 
-  it('the judge steers from the first answer, below the draft floor too, but "enough" never closes before the content is sufficient', async () => {
-    const { r } = await turn([GREETING, t('Our day care closed last spring.')], ['What did you do for care after it closed?'], ENOUGH);
+  it('the judge steers below the draft floor too (from the second answer), but "enough" never closes before the content is sufficient', async () => {
+    const { r } = await turn([GREETING, t('Our day care closed last spring.'), g('How many kids?'), t('We have two kids in it')], ['What did you do for care after it closed?'], ENOUGH);
     expect(r.calls.judge).toBe(1);
     expect(r.kind).toBe('question');
   });
 
-  it('the ceiling is 5 for everyone, terse tellers included (it was 8); the ask takes the last slot', async () => {
+  it('the ceiling: 5; a terse teller still under the draft floor gets up to 8; the ask takes the last slot', () => {
     const long = [GREETING, t(words(30))];
     const short = [GREETING, t('expensive'), g('Q?'), t('two kids')];
     expect(questionCeiling(long)).toBe(5);
-    expect(questionCeiling(short)).toBe(5);
-    // s07-like terse teller: four questions asked, the fifth slot is the ask, then the add-more line.
-    const four = [GREETING, t('costly'), g('Q1?'), t('a lot'), g('Q2?'), t('one'), g('Q3?'), t('four'), g('Q4?'), t('a year')];
-    const a = await turn(four, ['What else?']);
-    expect(a.r.kind).toBe('ask');
-    expect(a.calls).toBe(0);
-    const b = await turn([...four, g(a.r.reply), t('lower it')], ['What else?']);
-    expect(b.r.kind).toBe('say');
-    expect(b.r.reply).not.toMatch(/\?/);
-    expect(b.calls).toBe(0);
+    expect(questionCeiling(short)).toBe(8);
+    const terseOver = [GREETING, t('costly'), g('Q?'), t(words(42).split(' ').slice(0, 42).join(' '))];
+    expect(questionCeiling(terseOver)).toBe(5);
   });
 
   it('"One more question." goes only before the ceiling\'s last slot or the ask\'s last wording', async () => {
