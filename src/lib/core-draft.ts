@@ -853,6 +853,11 @@ Draft the core message.`;
       // Not a stock frame: where they live, plainly, when it was given; nothing at all otherwise (the envelope's own opener carries the rest).
       if (city) { openingFinal = `I live in ${city}.`; repaired.push('opening'); }
     }
+    // The office needs to know the writer is a constituent: when a city was given and the letter says it nowhere, the opening says it plainly.
+    if (city && campaign && !new RegExp(`\\b${city.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(`${openingFinal ?? ''} ${body}`)) {
+      openingFinal = openingFinal ? `${openingFinal} I live in ${city}.` : `I live in ${city}.`;
+      if (!repaired.includes('opening')) repaired.push('opening');
+    }
     const rawAsk = deDash(String(out?.ask ?? '').trim());
     const askInEnglish = english(rawAsk);
     // Campaign asks must name the bill and match the direction exactly —

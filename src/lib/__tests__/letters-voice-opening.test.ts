@@ -149,7 +149,7 @@ describe('a sentence is said once', () => {
     queue.push(out({ body: b, opening: 'The drugstore closed in March.' }), JSON.stringify({ unsupported: [], stance_sentence: '', stance_ok: true }));
     const res = await draftCoreMessage({ campaignSlug: 'x', personalWhy: said, city: 'Lovelock' }, camp);
     const j = (await res.json()) as { body: string; opening: string };
-    expect(j.opening).toBe('The drugstore closed in March.');
+    expect(j.opening).toBe('The drugstore closed in March. I live in Lovelock.');
     expect(j.body).toBe('It is 58 miles to a pharmacy now. I do not drive at night anymore and my wife needs her pills every month. I support AB 266.');
     expect(systems.filter((x) => x.startsWith('You draft the CORE')).length).toBe(1);
   });
@@ -160,5 +160,20 @@ describe('a sentence is said once', () => {
     const j = (await res.json()) as { body: string; ask: string };
     expect(j.ask).toBe('A town this size needs a drugstore. Please vote yes on AB 266.');
     expect(j.body).toBe('The drugstore closed in March. It is 58 miles to a pharmacy now. I do not drive at night anymore and my wife needs her pills every month. I support AB 266.');
+  });
+});
+
+describe('where they live is said once', () => {
+  const said = 'The drugstore closed in March. It is 58 miles to a pharmacy now. I do not drive at night anymore and my wife needs her pills every month. A town this size needs a drugstore.';
+  const b = 'The drugstore closed in March. It is 58 miles to a pharmacy now. I do not drive at night anymore and my wife needs her pills every month. I support AB 266.';
+  it('is added to the opening when the letter says it nowhere', async () => {
+    queue.push(out({ body: b, opening: 'The drugstore closed in March.' }), JSON.stringify({ unsupported: [], stance_sentence: '', stance_ok: true }));
+    const j = (await (await draftCoreMessage({ campaignSlug: 'x', personalWhy: said, city: 'Lovelock' }, camp)).json()) as { opening: string };
+    expect(j.opening).toBe('The drugstore closed in March. I live in Lovelock.');
+  });
+  it('is left alone when the opening or the body already says it', async () => {
+    queue.push(out({ body: b, opening: 'The drugstore in Lovelock closed in March.' }), JSON.stringify({ unsupported: [], stance_sentence: '', stance_ok: true }));
+    const j = (await (await draftCoreMessage({ campaignSlug: 'x', personalWhy: said, city: 'Lovelock' }, camp)).json()) as { opening: string };
+    expect(j.opening).toBe('The drugstore in Lovelock closed in March.');
   });
 });
