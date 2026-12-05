@@ -21,11 +21,13 @@ List sentences of the letter that state a cause, a motive, a consequence, a calc
 
 Method: read every clause that starts with or hides a "so", "because", "which means", "that is why", "for a reason", "exists to", "can charge whatever", "no way to" or "nothing to stop", and every sentence that explains why a company, a government or other people act as they do. Each is a candidate. List it unless the same cause or consequence is in the person's words or the campaign material.
 
+Also list a reason given for the writer's own position ("I support SB 302 because it reflects that reality", "I oppose it because I don't want to be one of them") when that reason is in neither the person's words nor the campaign material: a position stated with a reason of the drafter's own is unsupported.
+
 Do NOT list: greetings, the ask, ordinary connecting writing, a paraphrase of what either source said, anything that follows directly from what the person said, a sentence that restates a talking point in other words, or plain description of the person's own situation. When you are unsure, do not list it. List at most 3, the clearest first. Quote each sentence exactly as it appears in the letter and say in a few words which part is unsupported.
 
 Also judge the stance. "stance_ok" is false only when a sentence stating the writer's position contradicts or muddles the campaign's POSITION (for example "I support voting no on" a bill the campaign supports, or support where the position is to oppose). The stance sentence must plainly say the writer supports or opposes the bill or measure. When the POSITION is to oppose, the sentence must say oppose, against or vote no, and the word "support" anywhere in it makes it muddled; when the POSITION is to support, "oppose", "against" or "vote no" makes it muddled. Wording such as "I support voting no on", "I oppose supporting" or "I do not support" a bill the campaign opposes in a roundabout way is muddled: set stance_ok false. "I support AB 5" for a campaign that supports AB 5, or "I oppose AB 5" for one that opposes it, is fine.
 
-First quote the sentence that states the writer's position as "stance_sentence", then decide "stance_ok" from that sentence alone.
+First quote the sentence that states the writer's position as "stance_sentence", then decide "stance_ok" from that sentence alone. The position may appear anywhere in the body, in the writer's own kind of words ("A town this size needs a drugstore", "I want the county to keep it open"), and need not begin with "I support" or "I oppose"; judge it by what it says. When the body states no position at all, because the closing ask carries it, "stance_sentence" is an empty string and "stance_ok" is true.
 
 Return only JSON: {"unsupported":[{"sentence":"...","part":"..."}],"stance_sentence":"...","stance_ok":true}`;
 

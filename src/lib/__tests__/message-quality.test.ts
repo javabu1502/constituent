@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { auditMessageQuality, hasBlockingIssue, detectAiCadence } from '../message-quality';
+import { auditMessageQuality, hasBlockingIssue, detectAiCadence, looksLikeMetaCommentary } from '../message-quality';
 
 const GOOD =
   'Dear Senator Smith,\n\nAs your constituent in Reno, I want you to know how the cost of child care has hit my family. We pay more for day care than for our mortgage, and my wife turned down a promotion because the new hours had no care options. This is not a budgeting problem we can solve alone.\n\nI respectfully ask you to support expanding the child care subsidy program this session.\n\nSincerely,\nPat Doe';
@@ -279,5 +279,12 @@ describe('elaboration boundary (letters may connect and explain, not invent spec
     expect(detectUnsourcedStats('Last year 40 officers were injured.', said)).toHaveLength(1);
     expect(detectUnsourcedStats('My father has worked there for 20 years.', said)).toHaveLength(1);
     expect(detectUnsourcedStats('My father has worked there for 20 years.', `${said} he has worked there twenty years`)).toEqual([]);
+  });
+});
+
+describe('the model describing the letter instead of writing it', () => {
+  it('is meta commentary', () => {
+    expect(looksLikeMetaCommentary('All four of the points that follow connect to nothing I said myself, but they belong in this letter.')).toBe(true);
+    expect(looksLikeMetaCommentary('Nevada has lost 31 independent pharmacies since 2019.')).toBe(false);
   });
 });

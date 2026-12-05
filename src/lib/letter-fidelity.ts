@@ -10,7 +10,7 @@
  * fails is dropped; the retry loop in core-draft.ts names it first.
  */
 import { classifyAnswer } from './answer-kind';
-import { carriesPersonFact, detectAiCadence, detectUnsourcedStats, licensedNumbers, sharesVerbatimRun } from './message-quality';
+import { carriesPersonFact, detectAiCadence, detectGlue, detectUnsourcedStats, licensedNumbers, sharesVerbatimRun } from './message-quality';
 import { splitSentences, talkingPointCoverage } from './talking-points';
 import { splitSentencesRaw, mapSentences } from './sentences';
 
@@ -534,7 +534,7 @@ export function cadenceSentences(body: string): string[] {
   for (const para of body.split(/\n\s*\n/)) {
     const ss = splitSentencesRaw(para, { loose: true });
     ss.forEach((x, i) => {
-      if (detectAiCadence(x).length > 0) out.push(x.trim());
+      if (detectAiCadence(x).length > 0 || detectGlue(x).length > 0) out.push(x.trim());
       else if (i > 0 && detectAiCadence(`${ss[i - 1]} ${x}`).length > 0) out.push(`${ss[i - 1].trim()} ${x.trim()}`);
     });
   }
@@ -732,12 +732,12 @@ export function supporterStanding(turns: string[]): { sentence: string; anchor: 
 
 /** The opening sentence built from their own standing: "I teach high school English in Reno and I am writing about school counselors." */
 export function standingOpening(standing: WriterStanding, opts: { city?: string | null; topic?: string | null }): string {
-  const topic = (opts.topic || '').trim().replace(/[.\s]+$/, '');
-  const about = topic ? ` and I am writing about ${topic}` : ' and I am writing to you as your constituent';
+  // Who they are, in their words, and where they live when that was given. No "I am writing" frame: the topic is the body's job.
   const city = (opts.city || '').trim();
-  if (standing.kind === 'relation') return city ? `I live in ${city}, and ${standing.phrase.charAt(0).toLowerCase()}${standing.phrase.slice(1)}${about}.` : `${standing.phrase}${about}.`;
+  const lower = `${standing.phrase.charAt(0).toLowerCase()}${standing.phrase.slice(1)}`;
+  if (standing.kind === 'relation') return city ? `I live in ${city}, and ${lower}.` : `${standing.phrase}.`;
   const place = city && !/\bin\s+[A-Z]/.test(standing.phrase) ? ` in ${city}` : '';
-  return `${standing.phrase}${place}${about}.`;
+  return `${standing.phrase}${place}.`;
 }
 
 /** The standing, as the opening carries it: true when the opening says who they are (by its anchor word, or by tenure compared by value). */
@@ -859,4 +859,90 @@ export function cosponsorToSupport(body: string): string {
     (s) => s.replace(/\b(?:I|we)\s+(?:want|ask|urge|hope)\s+(?:Congress|the Senate|the House|lawmakers|the Legislature|you|them)\s+to\s+co-?sponsor\s+([\s\S]+?)\.$/i, (_m, what: string) => `I support ${what.trim()}.`),
     { loose: true },
   );
+}
+
+// A request line is anything that asks the official to act; only plain statements ahead of it are the person's own sentences.
+const ASK_REQUEST = /\b(?:please|urge|vote|votes|voting|cosponsor|co-sponsor|sponsor|support|oppose|reject|approve|ask|asking|request|hope|need you|want you|count on|call on|press)\b|\b(?:H\.?\s?R\.?|S\.|[AHS]\.?B\.?|[AS]JR)\s?\d/i;
+
+/** The sentences at the front of an ask that are not the request line: the person's own sentence, when the ask carries one. */
+export function askLeadSentences(ask: string): string[] {
+  return splitSentencesRaw(ask, { loose: true }).map((x) => x.trim()).filter((x) => x && !ASK_REQUEST.test(x));
+}
+
+const sameSentence = (a: string, b: string) => a.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim() === b.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+
+/**
+ * A sentence the letter already says elsewhere (the opening, or the sentence the ask opens with) is said once: a body sentence that is
+ * exactly one of them, word for word, is dropped from the body. Nothing is reworded, a near match is left alone, and at least two
+ * sentences always remain.
+ */
+export function dropRepeatedSentences(body: string, repeated: string[]): { body: string; removed: string[] } {
+  const want = repeated.map((x) => x.trim()).filter((x) => x.length >= 8);
+  if (!want.length) return { body, removed: [] };
+  const removed: string[] = [];
+  let remaining = splitSentencesRaw(body, { loose: true }).length;
+  const paras = body.split(/\n\s*\n/).map((para) => {
+    const ss = splitSentencesRaw(para, { loose: true });
+    const kept = ss.filter((x) => {
+      if (remaining > 2 && want.some((w) => sameSentence(x, w))) { removed.push(x); remaining--; return false; }
+      return true;
+    });
+    return kept.join(' ');
+  }).filter(Boolean);
+  return { body: removed.length ? paras.join('\n\n') : body, removed };
+}
+
+/**
+ * The opening is the person's first fact and stays the opening. A body sentence that says nothing the opening does not (every content
+ * word of it is already in the opening) is dropped from the body; a sentence with anything more in it is kept whole. At least two
+ * sentences always remain.
+ */
+export function dropCoveredByOpening(body: string, opening: string): { body: string; removed: string[] } {
+  const have = new Set(contentStems(opening));
+  const removed: string[] = [];
+  let remaining = splitSentencesRaw(body, { loose: true }).length;
+  const paras = body.split(/\n\s*\n/).map((para) => splitSentencesRaw(para, { loose: true }).filter((x) => {
+    const st = contentStems(x);
+    if (remaining > 2 && st.length >= 3 && st.every((w) => have.has(w))) { removed.push(x); remaining--; return false; }
+    return true;
+  }).join(' ')).filter(Boolean);
+  return { body: removed.length ? paras.join('\n\n') : body, removed };
+}
+
+/**
+ * The ask's own sentence already sits inside a longer body sentence ("... so a state fund is the only way we can offer it." and an ask
+ * "A state fund is the only way we can offer it."): the same thing would be said twice. A body sentence that is exactly the lead is
+ * handled by dropRepeatedSentences instead. True means the ask should fall back to the plain request line.
+ */
+export function askLeadRepeatsBody(ask: string, body: string): boolean {
+  const flat = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/['\u2019\u2018`]/g, '');
+  const bodySentences = splitSentencesRaw(body, { loose: true }).map((x) => x.trim()).filter(Boolean);
+  for (const lead of askLeadSentences(ask)) {
+    const stems = contentStems(flat(lead));
+    if (stems.length < 3) continue;
+    if (bodySentences.some((b) => sameSentence(b, lead))) continue;
+    if (bodySentences.some((b) => { const have = new Set(contentStems(flat(b))); return stems.every((x) => have.has(x)); })) return true;
+  }
+  return false;
+}
+
+/**
+ * The closing ask may begin with the person's own sentence ("A town this size needs a drugstore.") followed by the request line
+ * ("Please vote yes on AB 266."). Every sentence before the request line has to be made of the person's own words (or the
+ * organization's own ask), so the model cannot put a sentence in their mouth. Returns the sentences that are not theirs; empty
+ * when the ask is only a request line or its leading sentences are theirs. Never edits the ask.
+ */
+export function askBorrowedSentences(ask: string, theirWords: string, orgAsk = ''): string[] {
+  // Compared without case, accents, punctuation or apostrophes on both sides: "I don't want" and a typed "i dont want" are one sentence.
+  const flat = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/['\u2019\u2018`]/g, '');
+  const have = new Set(contentStems(flat(`${theirWords} ${orgAsk}`)));
+  const request = ASK_REQUEST;
+  const bad: string[] = [];
+  const sentences = splitSentencesRaw(ask, { loose: true }).map((x) => x.trim()).filter(Boolean);
+  for (const s of sentences) {
+    if (request.test(s)) continue;
+    const stems = contentStems(flat(s));
+    if (stems.some((x) => !have.has(x))) bad.push(s);
+  }
+  return bad;
 }

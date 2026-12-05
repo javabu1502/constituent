@@ -91,6 +91,41 @@ const AI_CADENCE = new RegExp(
   'i',
 );
 
+/**
+ * Glue shapes. Unlike AI_CADENCE these only ever start the one existing redraft: nothing here deletes a sentence, and a draft that
+ * still has one after the redraft ships as it is.
+ */
+const AI_GLUE = new RegExp(
+  [
+    // A campaign point joined to the person's story by a bridge that says nothing.
+    /\b(?:which|that|this|that's) is exactly\b|\bthat's exactly\b|\bexactly what (?:happened|is happening|happens)\b/,
+    /\bis part of why\b/,
+    // A last line that restates the letter in the abstract.
+    /\bpart of a (?:larger|broader|bigger|wider) (?:pattern|problem|picture|issue|story)\b/,
+    /\b(?:no|every) (?:family|school district|community|town|household|worker|patient|person)s? should have to\b/,
+    // A clause that draws a conclusion for the reader.
+    /\band (?:families|people|workers|parents|patients|kids|children|seniors|small businesses) like (?:mine|ours|us|me) are (?:already )?(?:feeling|facing|paying|living)\b/,
+  ]
+    .map((r) => r.source)
+    .join('|'),
+  'i',
+);
+
+// ", so" followed by a clause that concludes. Ignored when the same words are in a source the letter may quote (the person's, the campaign's).
+const SO_CONCLUDES = /,\s+so\s+(?!that\b)([\w'-]+(?:\s+[\w'-]+){1,5})/gi;
+const flatten = (t: string) => t.toLowerCase().replace(/[\u2019']/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+
+/** The glue shapes in `text` (empty when clean). Used only to trigger the one redraft, never to edit. `said` is text the letter may quote. */
+export function detectGlue(text: string, said = ''): string[] {
+  const out = (text || '').match(new RegExp(AI_GLUE.source, 'gi'))?.map((m) => m.trim()) ?? [];
+  const hay = flatten(said);
+  for (const m of (text || '').matchAll(SO_CONCLUDES)) {
+    const clause = flatten(m[1]).split(' ').slice(0, 3).join(' ');
+    if (!hay.includes(`so ${clause}`)) out.push(m[0].trim());
+  }
+  return out;
+}
+
 /** Returns the AI-cadence tells in `text` (empty when clean). */
 export function detectAiCadence(text: string): string[] {
   const out: string[] = [];
@@ -111,6 +146,8 @@ export function detectAiCadence(text: string): string[] {
  * editing talk is a hard reject.
  */
 export function looksLikeMetaCommentary(text: string): boolean {
+  // The model describing how the letter is built ("the points that follow connect to nothing I said") instead of writing it.
+  if (/\b(?:the|these|those|all|four|three|two|five)(?: \w+){0,3} points (?:that follow|below|above)\b|\bconnect(?:s)? to nothing (?:i|they|he|she)\b|\bbelong in this letter\b/i.test(text)) return true;
   return /\b(let me (?:rewrite|redo|try again|fix|revise|start over)|i need to (?:catch|fix|rewrite|remove)|here is (?:the|a) (?:rewritten|revised|corrected)|rewriting (?:without|to remove)|i(?:'ll| will) (?:rewrite|revise|remove the dash))\b/i.test(text);
 }
 

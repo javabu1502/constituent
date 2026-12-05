@@ -47,23 +47,23 @@ describe('h: the opening names who the writer is, from their own words', () => {
   it('does not read "I drive my mom to the VA" or "I ride the bus" as a job', () => {
     expect(writerStandings(['I drive my mom to the VA every week.', 'I ride the 11 bus to my job.'])).toEqual([]);
   });
-  it('builds "I teach high school English in Reno and I am writing about ..."', () => {
+  it('builds "I teach high school English in Reno." with no stock frame', () => {
     const st = writerStandings(['I teach high school English and our counselors are stretched too thin.'])[0];
-    expect(standingOpening(st, { city: 'Reno', topic: 'school counselors' })).toBe('I teach high school English in Reno and I am writing about school counselors.');
+    expect(standingOpening(st, { city: 'Reno', topic: 'school counselors' })).toBe('I teach high school English in Reno.');
     const rel = writerStandings(['My dad served two tours in Iraq.'])[0];
-    expect(standingOpening(rel, { city: 'Elko', topic: 'S. 1972' })).toBe('I live in Elko, and my dad served two tours in Iraq and I am writing about S. 1972.');
+    expect(standingOpening(rel, { city: 'Elko', topic: 'S. 1972' })).toBe('I live in Elko, and my dad served two tours in Iraq.');
   });
   const camp = { ...base, headline: 'More counselors in Nevada schools', description: 'Ask your state legislators to support SB 121, which funds more school counselors.', bill_ref: 'SB 121', ask: 'Vote yes on SB 121.', message_template: 'SB 121 pays for 300 more school counselors over two years.' };
   const body = 'I support SB 121. Our counselors are stretched too thin and students end up talking to me after class. SB 121 pays for 300 more school counselors over two years.';
   it('replaces the generic opening a model wrote with one built from the standing', async () => {
     queue.push(out({ body, subject: 'SB 121 and our counselors', opening: 'I am writing as your constituent about school counselors.', standing: 'I teach high school English', ask: 'Please vote yes on SB 121.' }));
     const r = await run(camp, ['I teach high school English and our counselors are stretched too thin. Students end up talking to me after class.'], { city: 'Reno' });
-    expect(r.json.opening).toBe('I teach high school English in Reno and I am writing about school counselors.');
+    expect(r.json.opening).toBe('I teach high school English in Reno.');
   });
   it('keeps a model opening that already carries it', async () => {
-    queue.push(out({ body, subject: 'SB 121 and our counselors', opening: 'I teach high school English in Reno and I am writing about school counselors.', standing: 'I teach high school English', ask: 'Please vote yes on SB 121.' }));
+    queue.push(out({ body, subject: 'SB 121 and our counselors', opening: 'I teach high school English in Reno.', standing: 'I teach high school English', ask: 'Please vote yes on SB 121.' }));
     const r = await run(camp, ['I teach high school English and our counselors are stretched too thin.']);
-    expect(r.json.opening).toBe('I teach high school English in Reno and I am writing about school counselors.');
+    expect(r.json.opening).toBe('I teach high school English in Reno.');
     expect(systems[0]).toContain('"standing"');
   });
   it('a local official gets where they live and who they are in one opening', () => {
@@ -200,7 +200,7 @@ describe('found in the replay: standing said twice, a date spoken, Spanish frame
     const es = { ...base, headline: 'Agua, sombra y descanso', description: 'Pida a sus legisladores que apoyen el AB 318.', bill_ref: 'AB 318', ask: 'Voten sí al AB 318.', message_template: null, language: 'es' };
     queue.push(out({ body: 'I support AB 318. I work ten hours a day in the row and it is over one hundred degrees. We need water closer to the row and paid breaks.', subject: 'Apoye el AB 318: descansos pagados y agua', opening: 'Soy su constituyente y le escribo sobre el calor en el campo.', ask: 'Por favor, voten sí al AB 318.', body_es: 'Apoyo el AB 318. Trabajo diez horas al día en el surco y hace más de cien grados. Necesitamos agua más cerca y descansos pagados.' }));
     const r = await run(es, ['Trabajo diez horas al día en el surco y hace más de cien grados. Necesitamos agua más cerca y descansos pagados.']);
-    expect(r.json.opening).toBe('I am writing as your constituent about AB 318.');
+    expect(r.json.opening).toBeNull();
     expect(r.json.subject).not.toMatch(/Apoye/);
     expect(r.json.ask).toMatch(/^Please/);
   });
