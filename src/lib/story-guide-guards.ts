@@ -630,6 +630,11 @@ export function checkReply(reply: string, ctx: GuardCtx): Violation[] {
 /** The correction appended to the prompt for the one retry: it quotes the failing words. */
 export function correctionFor(violations: Violation[], rejected = ''): string {
   const lines = violations.map((x) => `- "${x.quote}": ${x.why}`);
+  // A yes/no question rejected for its form ("Have you had the hearing yet?") was the better question: the open rewrite must not
+  // assume the event has or has not happened ("When is your hearing scheduled?"). Ask what happened with it.
+  if (violations.some((x) => x.guard === 'j')) {
+    lines.push('- Keep the same subject, but do not assume the event has or has not happened yet. Ask what happened with it, as an open question that begins with "what" or "how".');
+  }
   // The either-or retry: both retries in round 9 still carried the "or". Quote the clause back and show the first half alone.
   const either = violations.find((x) => x.guard === 'f' && /either-or/.test(x.why));
   if (either) {

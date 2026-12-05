@@ -1,9 +1,9 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect } from 'vitest';
 
 // Round 9 story faults. The model is always mocked: nothing here reaches the network.
-import { isAskDecline, isAskReply, askCandidate } from '../story-ask';
-import { composeStory, shortAnswerContext } from '../story-compose';
-import { draftProblemDetails, tellerNotes, newProperNouns, titleCodeFaults } from '../story-draft-check';
+import { isAskDecline, isAskReply, askCandidate, draftHasAsk, foldText } from '../story-ask';
+import { composeStory, shortAnswerContext, fixCaps } from '../story-compose';
+import { draftProblemDetails, tellerNotes, newProperNouns, titleCodeFaults, familyWordMismatches } from '../story-draft-check';
 import { unsupportedSentences, contentStems } from '../story-faithful';
 import { statedFactAsked, correctionFor, checkReply } from '../story-guide-guards';
 import { deriveStoryExtras } from '../story-extras';
@@ -295,5 +295,89 @@ describe('fix 7: the guide prompt lines', () => {
     expect(STORY_COMPOSE_PROMPT).toMatch(/A short answer takes its meaning from the question before it/);
     expect(STORY_COMPOSE_PROMPT).toMatch(/Their own arithmetic/);
     expect(STORY_COMPOSE_PROMPT).toMatch(/A number in the title keeps the noun they gave it/);
+  });
+});
+
+describe('PR 88 check: item 2, a review still pending is open, not missing', () => {
+  it('the judge line says so', () => {
+    expect(JUDGE_SYSTEM).toMatch(/heard nothing back on, or that is still pending, is "still open"/);
+    expect(JUDGE_SYSTEM).toMatch(/never asks what they have heard about it/);
+  });
+});
+
+describe('PR 88 check: item 3, the title judge and capitals', () => {
+  it('the judge prompt accepts a faithful paraphrase and a repeat, and checks comparisons', async () => {
+    let sys = '';
+    await composeStory({
+      messages: [g('Hi'), t('My brother died 16 days into waiting for his insurance approval. Child care is $1,360 a month, and our rent is $1,300.')], language: 'en', topic: ['x'],
+      complete: async () => JSON.stringify({ title: 'My brother died 16 days into waiting for his insurance approval', body: 'My brother died 16 days into waiting for his insurance approval. Child care is $1,360 a month, and our rent is $1,300.', notes: [] }),
+      judge: async (s) => ((sys = s), JSON.stringify({ true: true, fault: null, plain: 'x' })),
+    });
+    expect(sys).toMatch(/A faithful paraphrase is true \("sin reparar" for "no ha arreglado nada"\)/);
+    expect(sys).toMatch(/died 16 days into waiting/);
+    expect(sys).toMatch(/\$1,360 is not "the same as" a \$1,300 rent/);
+  });
+  it('a title the judge marks untrue (the $1,360 / $1,300 comparison) is retried', async () => {
+    const replies = [JSON.stringify({ true: false, fault: 'the same as our rent', plain: 'Child care costs $1,360 a month' }), JSON.stringify({ title: 'Child care costs $1,360 a month and our rent is $1,300' }), JSON.stringify({ true: true, fault: null, plain: 'x' })];
+    let n = 0;
+    const body = 'Child care is $1,360 a month, and our rent is $1,300.';
+    const r = await composeStory({
+      messages: [g('Hi'), t('Child care is $1,360 a month, and our rent is $1,300.')], language: 'en', topic: ['x'],
+      complete: async () => JSON.stringify({ title: 'Child care costs $1,360 a month, the same as our rent', body, notes: [] }),
+      judge: async () => replies[n++],
+    });
+    expect(r.ok && r.title).toBe('Child care costs $1,360 a month and our rent is $1,300');
+  });
+  it('a place name keeps its capital in a retried or plain title (p09 "sparks")', () => {
+    expect(fixCaps('Vivimos en un apartamento con moho en sparks', 'Vivimos en un apartamento con moho en Sparks. Mi hijo tiene asma.')).toBe('Vivimos en un apartamento con moho en Sparks');
+    expect(fixCaps('the bus stop is gone', 'The bus stop is gone.')).toBe('the bus stop is gone');
+  });
+});
+
+describe('PR 88 check: item 4, the ask is never printed twice', () => {
+  const body = 'A bus stop was removed. I am late to work. I want decision-makers to put the stop back.';
+  it('sees an ask already in the draft, whatever the case, punctuation or apostrophes', () => {
+    expect(draftHasAsk(body, 'Put the stop back.')).toBe(true);
+    expect(draftHasAsk('I want decision-makers to put the stop back!', 'put the STOP back')).toBe(true);
+    expect(draftHasAsk('No dejen que la gente escoja entre la medicina y la comida.', 'no dejen que la gente escoja entre la medicina y la comida')).toBe(true);
+    expect(foldText("Don’t  Let a TOWN, lose it")).toBe("don't let a town lose it");
+    expect(draftHasAsk('Sentence one.', 'Put the stop back.')).toBe(false);
+  });
+  it('compose does not append what is there', async () => {
+    const msgs = [g('Hi'), t('They removed the bus stop and I am late to work every day now.'), g('What do you want decision-makers to understand or do about this?'), t('Put the stop back.')];
+    const r = await composeStory({ messages: msgs, language: 'en', topic: ['bus'], complete: async () => JSON.stringify({ title: 'T', body, ask: 'Put the stop back.', notes: [] }) });
+    expect(r.ok && (r.body.match(/put the stop back/gi) ?? []).length).toBe(1);
+  });
+});
+
+describe('PR 88 check: item 5, a rejected yes/no question does not turn into an assumption', () => {
+  it('the retry line says not to assume the event has or has not happened', () => {
+    const q = 'Have you had the hearing yet?';
+    const v = checkReply(q, { messages: [g('Hi'), t('I appealed. It got denied again. Then I asked for a hearing.')], lang: 'en' });
+    expect(v.some((x) => x.guard === 'j')).toBe(true);
+    expect(correctionFor(v, q)).toMatch(/do not assume the event has or has not happened yet\. Ask what happened with it/);
+  });
+});
+
+describe('PR 88 check: item 6, a Spanish "do not let" is an ask', () => {
+  it('reads as an ask', () => {
+    for (const r of ['No dejen que la gente tenga que escoger entre la medicina y la comida.', 'No permitan que cierren la clínica.', 'Que no suban más el precio de la insulina.']) {
+      expect(isAskReply(r), r).toBe(true);
+      expect(isAskDecline(r), r).toBe(false);
+    }
+    expect(isAskDecline('No sé')).toBe(true);
+    expect(isAskDecline('no')).toBe(true);
+  });
+});
+
+describe('PR 88 check: item 7, accents folded in the family-word note, note in the story language', () => {
+  it('"ninos" typed without accents matches "niños"', () => {
+    expect(familyWordMismatches('El cuarto de los niños tiene moho.', 'el cuarto de los ninos tiene moho')).toEqual([]);
+  });
+  it('a real Spanish mismatch gives a note with no English in it', () => {
+    const p = draftProblemDetails('Mi hijo duerme ahí.', 'mi familia duerme ahi', 300, {});
+    const note = tellerNotes(p, 'es').join(' ');
+    expect(note).toMatch(/Revise estas palabras de familia/);
+    expect(note).not.toMatch(/storyteller|never used/);
   });
 });
