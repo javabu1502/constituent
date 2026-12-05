@@ -2,11 +2,13 @@ import { describe, it, expect } from 'vitest';
 
 // Round 9 story faults. The model is always mocked: nothing here reaches the network.
 import { isAskDecline, isAskReply, askCandidate, draftHasAsk, foldText } from '../story-ask';
-import { composeStory, shortAnswerContext, fixCaps } from '../story-compose';
-import { draftProblemDetails, tellerNotes, newProperNouns, titleCodeFaults, familyWordMismatches } from '../story-draft-check';
+import { composeStory, shortAnswerContext, fixCaps, fixMoney } from '../story-compose';
+import { storyGuideTurn } from '../story-guide-turn';
+import { changedCountedNouns, } from '../story-faithful';
+import { draftProblemDetails, tellerNotes, newProperNouns, titleCodeFaults, familyWordMismatches, repairDraft } from '../story-draft-check';
 import { unsupportedSentences, contentStems } from '../story-faithful';
-import { statedFactAsked, correctionFor, checkReply } from '../story-guide-guards';
-import { deriveStoryExtras } from '../story-extras';
+import { statedFactAsked, correctionFor, checkReply, pendingStated } from '../story-guide-guards';
+import { deriveStoryExtras, isFirstPerson } from '../story-extras';
 import { buildGuideBlocks, JUDGE_SYSTEM } from '../story-guide-prompt';
 import { STORY_COMPOSE_PROMPT } from '../story-interview-prompt';
 
@@ -383,5 +385,107 @@ describe('PR 88 check: item 7, accents folded in the family-word note, note in t
     const note = tellerNotes(p, 'es').join(' ');
     expect(note).toMatch(/Revise estas palabras de familia/);
     expect(note).not.toMatch(/storyteller|never used/);
+  });
+});
+
+describe('pass 2, item 1: a pending item is known, not missing', () => {
+  const camp = { headline: 'Share your home care story', description: 'd', story_prompt: 'Tell us about home care.', usage_statement: null, language: 'en' as const };
+  const base = [
+    g('Hi'),
+    t('My mom has Parkinsons and lives with me in Carson City. She had an aide through Medicaid 30 hours a week. In September they cut it to 18.'),
+    g('What changed for your mom?'),
+    t('The aide only comes mornings now. Mom is 81 and she cannot get out of the tub or cook alone, so somebody has to be there afternoons.'),
+    g('Who is there with your mom now?'),
+    t('Me. I cover 12 hours a week myself. I went from full time to 3 days a week at the dental office to do it.'),
+    g('What is your situation now with your mom and your work?'),
+    t('I am still at 3 days a week, which costs me about $900 a month in pay. I asked for a review of her hours in October and have not heard back.'),
+  ];
+  it('pendingStated finds English and Spanish statements', () => {
+    expect(pendingStated(base)).toMatch(/have not heard back/);
+    for (const x of ['I still have not heard back about the renewal.', 'No me han contestado.', 'Sigue en trámite.', 'Sigo esperando.', 'Still waiting on the county.', 'No answer so far.', "I haven't heard anything"]) expect(pendingStated([t(x)]), x).not.toBeNull();
+    expect(pendingStated([t('They cut the aide hours in September.')])).toBeNull();
+  });
+  it('a judge "next" about that item\'s outcome is treated as enough', async () => {
+    const turn = await storyGuideTurn({
+      campaign: camp, topic: 'home care hours', messages: base,
+      judge: async () => JSON.stringify({ enough: false, next: 'what became of the October review request' }),
+      complete: async () => JSON.stringify({ question: 'What would you tell someone about this?', assumes: null }),
+    });
+    expect(turn.judged?.enough).toBe(true);
+    expect(turn.kind).toBe('ask');
+  });
+  it('a judge "next" about something else still stands', async () => {
+    const turn = await storyGuideTurn({
+      campaign: camp, topic: 'home care hours', messages: base,
+      judge: async () => JSON.stringify({ enough: false, next: 'how many hours the mother sleeps' }),
+      complete: async () => JSON.stringify({ question: 'How many hours does she sleep?', assumes: null }),
+    });
+    expect(turn.judged?.enough).toBe(false);
+  });
+  it('a question asking what they heard, or whether it is back on, is a style fault with the exact correction', () => {
+    for (const q of ['What did they tell you when you followed up on that October review request?', "Is your son's coverage back on now?", 'What have you heard about that October review since you asked for it?']) {
+      const v = checkReply(q, { messages: base, lang: 'en' }).filter((x) => x.guard === 'l');
+      expect(v.length, q).toBe(1);
+      expect(v[0].tier).toBe('style');
+      expect(correctionFor(v, q)).toContain('They said they have not heard back. Do not ask what they heard or whether it is resolved.');
+    }
+    expect(checkReply('How many hours a week do you cover yourself?', { messages: base, lang: 'en' }).some((x) => x.guard === 'l')).toBe(false);
+    expect(checkReply("Is your son's coverage back on now?", { messages: [g('Hi'), t('His coverage stopped.')], lang: 'en' }).some((x) => x.guard === 'l')).toBe(false);
+  });
+});
+
+describe('pass 2, item 2: title capitals and money as the teller wrote it', () => {
+  it('a standalone i becomes I in an English retried title', async () => {
+    const replies = [JSON.stringify({ true: false, fault: 'x', plain: 'p' }), JSON.stringify({ title: 'Landlord kept my $1400 deposit after i won in court' }), JSON.stringify({ true: true, fault: null, plain: 'p' })];
+    let n = 0;
+    const r = await composeStory({
+      messages: [g('Hi'), t('My landlord kept my $1,400 deposit. I won in court.')], language: 'en', topic: ['x'],
+      complete: async () => JSON.stringify({ title: 'T', body: 'My landlord kept my $1,400 deposit. I won in court.', notes: [] }),
+      judge: async () => replies[n++],
+    });
+    expect(r.ok && r.title).toBe('Landlord kept my $1,400 deposit after I won in court');
+  });
+  it('fixMoney keeps the teller\'s form and never invents a symbol', () => {
+    expect(fixMoney('Rent is $2300 a month', 'rent is 2300 de renta')).toBe('Rent is 2300 a month');
+    expect(fixMoney('Rent is 2300 a month', 'I pay $2,300')).toBe('Rent is $2,300 a month');
+    expect(fixMoney('They took $1400', 'They took $1,400')).toBe('They took $1,400');
+    expect(fixMoney('A $12 fee', 'a $12 fee')).toBe('A $12 fee');
+  });
+  it('a Spanish title keeps its words', () => expect(fixCaps('Vivo en Sparks', 'Vivo en Sparks.')).toBe('Vivo en Sparks'));
+  it('the title judge: the same fact from the teller\'s side is true', async () => {
+    let sys = '';
+    await composeStory({
+      messages: [g('Hi'), t('I won in small claims in March and he still hasnt paid.')], language: 'en', topic: ['x'],
+      complete: async () => JSON.stringify({ title: 'I won in small claims in March and still have not been paid', body: 'I won in small claims in March and he still has not paid.', notes: [] }),
+      judge: async (s) => ((sys = s), JSON.stringify({ true: true, fault: null, plain: 'x' })),
+    });
+    expect(sys).toMatch(/The same fact in other words, or told from the teller's side, is true/);
+    expect(sys).toMatch(/he still hasnt paid/);
+  });
+});
+
+describe('pass 2, item 3: isFirstPerson matches pronouns only', () => {
+  it('third person with a mine, a highway, a war, a quote and a name is not first person', () => {
+    for (const x of [
+      'A man says he and his wife work at a mine in Winnemucca and cannot afford rent.',
+      'A woman drives I-80 to dialysis three times a week.',
+      'A veteran of World War I era rules says nothing changed.',
+      'A parent said the school told her "we cannot help you" and she left.',
+      'Una familia vive cerca de Mi Casa en Reno y no tiene seguro.',
+    ]) expect(isFirstPerson(x), x).toBe(false);
+  });
+  it('first person is still first person', () => {
+    for (const x of ['I pay $1,360 a month for child care.', 'We lost our insurance.', 'A bus stop was removed, requiring my child to walk 2 miles.', 'Mi esposo tiene diabetes y perdimos el seguro.', 'Yo trabajo en el campo.', "I'm tired of waiting."]) expect(isFirstPerson(x), x).toBe(true);
+  });
+});
+
+describe('pass 2, item 4: the count repair takes the noun from the same message', () => {
+  it('"$1,400 deposit" is not rewritten with the next message\'s first word ("none")', () => {
+    const teller = 'My landlord kept my $1,400\nnone. place was clean';
+    expect(changedCountedNouns('My landlord kept my $1,400 deposit.', teller)).toEqual([]);
+    expect(repairDraft('My landlord kept my $1,400 deposit. The place was clean.', [ 'My landlord kept my $1,400', 'none. place was clean' ]).body).toBe('My landlord kept my $1,400 deposit. The place was clean.');
+  });
+  it('a noun in the same message still repairs a changed count', () => {
+    expect(changedCountedNouns('Eight families lost their spot.', 'Eight babies lost their spot.')).toHaveLength(1);
   });
 });
