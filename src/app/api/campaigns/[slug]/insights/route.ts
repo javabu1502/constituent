@@ -72,7 +72,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const insights = await generateCampaignInsights(res.campaign.id, kind);
   if (!insights) {
     return NextResponse.json(
-      { insights: null, kind, reason: `Need at least ${MIN_SOURCES} ${kind === 'stories' ? 'stories' : 'messages'} to generate insights.` },
+      { insights: null, kind, reason: kind === 'stories' ? `Need at least ${MIN_SOURCES} stories to generate insights.` : `Need at least ${MIN_SOURCES} shared letters to generate insights.` },
       { status: 200 },
     );
   }

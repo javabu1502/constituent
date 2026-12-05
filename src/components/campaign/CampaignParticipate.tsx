@@ -192,6 +192,9 @@ export function CampaignParticipate({
   // Org campaigns collect email (with notice) so the campaign can re-engage
   // participants when the bill advances. Official weigh-ins stay email-free.
   const collectEmail = !campaign.is_official && campaign.campaign_type !== 'storytelling';
+  // Organization campaigns show one checkbox, ticked by default, that lets the
+  // organization read the letter. Unticking it opts out.
+  const [shareLetter, setShareLetter] = useState(true);
   const [email, setEmail] = useState('');
   const [street, setStreet] = useState('');
   const [city, setCity] = useState('');
@@ -1022,6 +1025,7 @@ export function CampaignParticipate({
         delivery_status: deliveryStatus,
         message_intent: intentByOfficial[official.id],
         campaign_id: campaign.id,
+        share_with_org: collectEmail ? shareLetter : undefined,
         user_id: userId || undefined,
         turnstileToken: turnstileToken || undefined,
         // CWC delivery payload: ONLY on the "Send to Congress" click (never on
@@ -1525,6 +1529,18 @@ export function CampaignParticipate({
               )}
             </p>
           </div>
+        )}
+
+        {collectEmail && (
+          <label className="flex items-start gap-2 text-sm text-gray-700 dark:text-gray-300">
+            <input
+              type="checkbox"
+              checked={shareLetter}
+              onChange={(e) => setShareLetter(e.target.checked)}
+              className="mt-0.5 h-4 w-4 rounded border-gray-300 text-purple-600 focus:ring-purple-600"
+            />
+            <span>{x.shareLetter(campaign.org_name || t.organizerFallback)}</span>
+          </label>
         )}
 
         {/* The signup form has had address autocomplete all along; this step
