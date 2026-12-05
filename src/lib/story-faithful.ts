@@ -329,7 +329,10 @@ export function tellerDraftMessages(msgs: string[]): string[] {
       if (keep.length) out.push(keep.join(' '));
       continue;
     }
-    out.push(m);
+    // "Just write it. more slots so nobody waits" is a story that opens with an instruction: the instruction is not part of it.
+    const sents = splitSentences(m);
+    const keep = sents.filter((s) => classifyAnswer(s) !== 'write_it');
+    out.push(keep.length && keep.length < sents.length ? keep.join(' ') : m);
   }
   return out;
 }
