@@ -9,7 +9,7 @@
  */
 import { hasRelation } from './detectors';
 import { hasSpecifics } from './detectors';
-import { wordCount } from './text';
+import { instructionClause, wordCount } from './text';
 
 export { wordCount };
 
@@ -85,7 +85,9 @@ export function classifyAnswer(text: string): AnswerClass {
   if (!t) return 'decline';
   const n = wordCount(t);
   const holdsDetail = hasSpecifics(t) || hasRelation(t);
-  if (JUST_WRITE.some((r) => r.test(t))) return 'just_write';
+  // The instruction is the whole reply or its final clause. "I told the clerk, just write it down, and she did..." is a story.
+  const tail = instructionClause(t, 10);
+  if (tail !== null && JUST_WRITE.some((r) => r.test(tail))) return 'just_write';
   if (n <= 8 && !holdsDetail && JUST_WRITE_WEAK.some((r) => r.test(t))) return 'just_write';
   if (OPENS_WITH_REFUSAL.test(t)) return 'decline';
   if (holdsDetail) return 'answer';
