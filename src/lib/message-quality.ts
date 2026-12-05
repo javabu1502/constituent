@@ -91,6 +91,28 @@ const AI_CADENCE = new RegExp(
   'i',
 );
 
+/**
+ * Glue shapes. Unlike AI_CADENCE these only ever start the one existing redraft: nothing here deletes a sentence, and a draft that
+ * still has one after the redraft ships as it is.
+ */
+const AI_GLUE = new RegExp(
+  [
+    // A campaign point joined to the person's story by a bridge that says nothing.
+    /\bwhich is exactly\b/,
+    // A last line that restates the letter in the abstract.
+    /\bpart of a (?:larger|broader|bigger|wider) (?:pattern|problem|picture|issue|story)\b/,
+    /\b(?:no|every) (?:family|school district|community|town|household|worker|patient|person)s? should have to\b/,
+  ]
+    .map((r) => r.source)
+    .join('|'),
+  'i',
+);
+
+/** The glue shapes in `text` (empty when clean). Used only to trigger the one redraft, never to edit. */
+export function detectGlue(text: string): string[] {
+  return (text || '').match(new RegExp(AI_GLUE.source, 'gi'))?.map((m) => m.trim()) ?? [];
+}
+
 /** Returns the AI-cadence tells in `text` (empty when clean). */
 export function detectAiCadence(text: string): string[] {
   const out: string[] = [];

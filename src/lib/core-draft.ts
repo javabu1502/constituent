@@ -21,6 +21,7 @@ import {
   askAddressesOfficial,
   askContradictsStance,
   detectAiCadence,
+  detectGlue,
   looksLikeRefusal,
   looksLikeMetaCommentary,
   addedFrequencyWords,
@@ -294,6 +295,7 @@ export async function draftCoreMessage(data: CoreInput, campaignIn: CoreCampaign
 - THE ORDER OF THE LETTER. Sentence one is the "opening": the first concrete thing they said. Their position, which is the specific thing they want done, appears once in the body where it comes up naturally, stated as their own view ("I want Congress to keep Medicaid funding where it is."), and the ask states it again with the bill number. Do not begin with "I support" or "I oppose" unless they did. If POSITION says they have not taken a side, the body says so plainly once. Their personal story stays in their words and their order, when they shared one. The "ask" closes the letter. The position is stated in those two places and nowhere else.
 - Write flat declarative sentences. Do not use these shapes: three parallel items in a row, "not X but Y", "this is not X, it is Y", "X is not Y. It is Z.", fragments for emphasis ("Not a month. Not a week."), "this is not abstract", a closing line that turns the meaning around, a stock opener ("X has real consequences for real people"), or any dash. If you want a dash, end the sentence and start a new one.
 - WORK THE POINTS IN. When the constituent shared their own words, attach each organization point to the nearest related thing they said, in the same sentence or the next ("Like him, about 60 percent of the people in county jails have not been convicted"). Points that connect to nothing they said go together in one short paragraph just before the ask. Never put three or more point sentences in a row, never a list, and never the whole set of points after their story as a block.
+- GLUE. Do not use "which is exactly" to join a campaign point to their story. Do not use ", so" or "Right now" to join one either, and do not end with a sentence that sums up the letter. Put the point in its own plain sentence next to the thing it relates to.
 - AN ORGANIZATION'S POINT IS THE ORGANIZATION'S. Never write it as the constituent's own experience ("I have seen...", "In my work...", "units like ours") unless they said it themselves. Say it as a plain fact about people in general, or tie it to what they did say.
 - WHEN A POINT ANSWERS AN OPPOSING ARGUMENT, give the organization's answer in the organization's words and stop. Do not say the objection is wrong, does not hold or is settled, and do not add a wider claim than the answer makes. Never state an opposing argument without the organization's answer in the same sentence or the next. The organization's answer is the last thing in its sentence: the sentence ends there with a full stop, and the next sentence is about something else. Worked example. Point: "Opponents say the change would cost too much. The organization says it is paid for out of existing fees." Right: "Opponents say the change would cost too much, but the organization says it is paid for out of existing fees." Wrong: that same sentence with "so" or "which means" and a conclusion added after it ("so no one pays more", "so every seller is on equal footing", "so families would see no benefit"): the conclusion is a verdict the organization did not give. Two more ways to go past the answer: joining the objection to the answer with \"so\" (\"Landlord groups say 14 days is not enough time, so SB 155 gives a landlord 21 days\" makes the objection the reason), and restating the answer after it (\"Nevada puts no state money into the program, so there is no state funding to fall back on\"). Join them with \"but the organization says\" or \"and\", and put nothing after the answer.
 - NO CAUSES NOBODY STATED. Connecting and explaining sentences are welcome; a cause or a general fact about the world that neither the constituent nor the organization stated is not. Do not write "that is why", "exists because", "which means" or "because" to join two things unless the cause is in their words, the points or the campaign description. Bad: "that shortfall is why units like ours close", "Part-time rentals like mine add income for homeowners", "they are waiting for trial because they cannot come up with money", "and the harm to their lives keeps going long after they get out", "so the money does not have to come from somewhere else".
@@ -515,7 +517,7 @@ Draft the core message.`;
       // dashes into commas, and a dash counts as a cadence tell, so checking
       // the raw text sent almost every draft back for a rewrite it did not
       // need: the model reaches for a dash most times it writes a paragraph.
-      const cadence = detectAiCadence(body);
+      const cadence = [...detectAiCadence(body), ...detectGlue(body)];
       if (attempt === 0 && cadence.length > 0) {
         if (wantsDashRetry) dashRetried = true;
         const named = cadenceSentences(body).slice(0, 3);

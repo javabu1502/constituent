@@ -85,3 +85,35 @@ describe('the ask in their words', () => {
     expect(await go('Please vote yes on AB 266.')).toBe('Please vote yes on AB 266.');
   });
 });
+
+describe('glue phrases trigger the one retry and are never deleted', () => {
+  const said = 'The drugstore closed in March and now it is 58 miles to the nearest pharmacy. A town this size needs a drugstore.';
+  const glued = 'I support AB 266. The drugstore closed in March and now it is 58 miles to the nearest pharmacy, which is exactly what AB 266 would fix. A town this size needs a drugstore.';
+  const clean = 'I support AB 266. The drugstore closed in March and now it is 58 miles to the nearest pharmacy. A town this size needs a drugstore.';
+  it('detectGlue sees the shapes and detectAiCadence does not, so nothing is ever stripped for them', async () => {
+    const { detectGlue, detectAiCadence } = await import('@/lib/message-quality');
+    for (const t of ['which is exactly what he needs', 'What happened in Lovelock is part of a larger pattern.', 'No family should have to drive that far.']) {
+      expect(detectGlue(t).length).toBeGreaterThan(0);
+      expect(detectAiCadence(t)).toEqual([]);
+    }
+    expect(detectGlue('The drugstore closed in March.')).toEqual([]);
+  });
+  it('a glued first draft is redrafted once and the clean one ships', async () => {
+    queue.push(out({ body: glued, opening: 'The drugstore in Lovelock closed.' }), JSON.stringify({ unsupported: [], stance_sentence: '', stance_ok: true }), out({ body: clean, opening: 'The drugstore in Lovelock closed.' }));
+    const res = await draftCoreMessage({ campaignSlug: 'x', personalWhy: said, city: 'Lovelock' }, camp);
+    expect(systems.length).toBeGreaterThanOrEqual(2);
+    expect(systems.some((x) => x.includes('YOUR PREVIOUS DRAFT used machine-writing shapes'))).toBe(true);
+    expect(((await res.json()) as { body: string }).body).not.toContain('which is exactly');
+  });
+  it('a draft that still has the glue after the retry is kept whole, not edited', async () => {
+    queue.push(out({ body: glued, opening: 'The drugstore in Lovelock closed.' }), JSON.stringify({ unsupported: [], stance_sentence: '', stance_ok: true }), out({ body: glued, opening: 'The drugstore in Lovelock closed.' }));
+    const res = await draftCoreMessage({ campaignSlug: 'x', personalWhy: said, city: 'Lovelock' }, camp);
+    expect(((await res.json()) as { body: string }).body).toContain('which is exactly what AB 266 would fix');
+  });
+  it('the prompt names the glue', async () => {
+    queue.push(out({ body: clean, opening: 'The drugstore in Lovelock closed.' }));
+    await draftCoreMessage({ campaignSlug: 'x', personalWhy: said, city: 'Lovelock' }, camp);
+    expect(systems[0]).toContain('Do not use "which is exactly" to join a campaign point to their story.');
+    expect(systems[0]).toContain('Put the point in its own plain sentence next to the thing it relates to.');
+  });
+});

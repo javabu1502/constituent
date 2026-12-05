@@ -10,7 +10,7 @@
  * fails is dropped; the retry loop in core-draft.ts names it first.
  */
 import { classifyAnswer } from './answer-kind';
-import { carriesPersonFact, detectAiCadence, detectUnsourcedStats, licensedNumbers, sharesVerbatimRun } from './message-quality';
+import { carriesPersonFact, detectAiCadence, detectGlue, detectUnsourcedStats, licensedNumbers, sharesVerbatimRun } from './message-quality';
 import { splitSentences, talkingPointCoverage } from './talking-points';
 import { splitSentencesRaw, mapSentences } from './sentences';
 
@@ -534,7 +534,7 @@ export function cadenceSentences(body: string): string[] {
   for (const para of body.split(/\n\s*\n/)) {
     const ss = splitSentencesRaw(para, { loose: true });
     ss.forEach((x, i) => {
-      if (detectAiCadence(x).length > 0) out.push(x.trim());
+      if (detectAiCadence(x).length > 0 || detectGlue(x).length > 0) out.push(x.trim());
       else if (i > 0 && detectAiCadence(`${ss[i - 1]} ${x}`).length > 0) out.push(`${ss[i - 1].trim()} ${x.trim()}`);
     });
   }
