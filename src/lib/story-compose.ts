@@ -91,10 +91,10 @@ export function lengthNoteFor(tellerWords: number, gaveAsk: boolean | 'judge', a
   const clip = askText.replace(/"/g, "'").slice(0, 300);
   const ask =
     gaveAsk === 'judge'
-      ? `\n\nTheir ask. The guide asked what they want decision-makers to understand or do${clip ? `, and their reply was: "${clip}"` : ''}. Judge it and put the result in "ask" in the JSON: their request in their own words, copied from what they typed, or null only when they truly declined ("I don't know", "nothing", "no sé" with nothing after it). A reply that begins "Don't ..." or "I don't know" and then says what they want is an ask: keep it, whole ("Don't let a town lose its only clinic" is an ask). When "ask" is not null, the last sentence of the story restates it in their terms and adds nothing to it. When it is null, the story has no sentence about what they want done and ends on their last fact.`
+      ? `\n\nTheir ask. The guide asked what they want decision-makers to understand or do${clip ? `, and their reply was: "${clip}"` : ''}. Judge it and put the result in "ask" in the JSON: their request in their own words, copied from what they typed, or null only when they truly declined ("I don't know", "nothing", "no sé" with nothing after it). A reply that begins "Don't ..." or "I don't know" and then says what they want is an ask: keep it, whole ("Don't let a town lose its only clinic" is an ask). When "ask" is not null, the story ends with it, written the way they said it as a plain first-person sentence ("Open the library on Saturdays again."), with no "I want decision-makers to" or "quienes toman decisiones" in front of it unless those were their words, and nothing added. In Spanish: "Quiero que" plus their clause in correct subjunctive, or their sentence as typed. When their reply has no verb of its own ("more daycares open please, near work"), the closing line is "I want" plus their words ("I want more daycares open, near work."); in Spanish "Quiero" plus a noun phrase. A full sentence or a command stays as they typed it. When it is null, the story has no sentence about what they want done and ends on their last fact.`
       : gaveAsk
-        ? `\n\nTheir ask, in their own words: "${clip}". The last sentence restates it in their terms only, adding nothing to it. Put it in "ask" in the JSON.`
-        : '\n\nThey gave no ask. The story has no sentence that begins "I want decision-makers" or says anything about what they want done or understood. It ends on their last fact. Put null in "ask" in the JSON.';
+        ? `\n\nTheir ask, in their own words: "${clip}". The story ends with it, written the way they said it as a plain first-person sentence ("Open the library on Saturdays again."), with no "I want decision-makers to" or "quienes toman decisiones" in front of it unless those were their words, and nothing added. In Spanish: "Quiero que" plus their clause in correct subjunctive, or their sentence as typed. When their reply has no verb of its own ("more daycares open please, near work"), the closing line is "I want" plus their words ("I want more daycares open, near work."); in Spanish "Quiero" plus a noun phrase. A full sentence or a command stays as they typed it. Put it in "ask" in the JSON.`
+        : '\n\nThey gave no ask. The story has no sentence about what they want done or understood. It ends on their last fact. Put null in "ask" in the JSON.';
   return `\n\nThe storyteller wrote ${tellerWords} words in total. Write the story as long as their facts allow, 300 words at most, with no minimum. Do not compress: each fact they gave gets its own clause or sentence, in plain complete sentences. A teller who gave 40 words may get a 45-word draft. Never add a sentence, a clause or a word of feeling to make it longer or fuller.${ask}`;
 }
 
@@ -114,10 +114,10 @@ export function shortAnswerContext(messages: Msg[]): string {
 
 const TITLE_JUDGE_SYSTEM = `You check the title of a first-person story that an advocacy organization will publish. You get what the storyteller typed (the only source of facts), the story, and the title, and sometimes a topic they pulled back from.
 The title is TRUE when every fact in it is something they said, attached to what they attached it to. A number keeps the noun they gave it: "95 miles each way" is true when they said it, "11 weeks" is true when it is the wait they described. A title may name a loss (a death, an illness, an eviction, a job loss) only when they stated it themselves and did not pull back from it.
-The title is at FAULT when it states something they did not say, moves a number to another event, states as what happened a figure they gave only as what they were told, names something they pulled back from, or adds a reason, an absence, an event or a party they did not state. Do not fault style, length, grammar or word choice. A faithful paraphrase is true ("sin reparar" for "no ha arreglado nada"); a title that repeats what they said is true ("died 16 days into waiting" when they said he died 16 days into the wait). Fault only a title that states something they did not say or contradicts them. The same fact in other words, or told from the teller's side, is true ("I won in small claims in March and still have not been paid" is true when he wrote that he won and "he still hasnt paid"). A comparison in the title ("the same as", "more than", "double", "half") must match their numbers: $1,360 is not "the same as" a $1,300 rent.
-Reply with only this JSON: {"true": true or false, "fault": "the exact words of the title that are at fault, or null", "plain": "a plain true title for this story, 10 words at most, in the story's language, using only their facts, with proper nouns and place names capitalised, numbers as numerals, and no person's name or town name"}`;
+The title is at FAULT when it states something they did not say, moves a number to another event, states as what happened a figure they gave only as what they were told, names something they pulled back from, or adds a reason, an absence, an event or a party they did not state. Do not fault style, length or word choice. Fault a title with no verb, a headline fragment ("I make $40 too much to qualify and $170 left for everything else" is not a complete thought), with that fragment as the fault. A faithful paraphrase is true ("sin reparar" for "no ha arreglado nada"); a title that repeats what they said is true ("died 16 days into waiting" when they said he died 16 days into the wait). Fault only a title that states something they did not say or contradicts them. The same fact in other words, or told from the teller's side, is true ("I won in small claims in March and still have not been paid" is true when he wrote that he won and "he still hasnt paid"). A comparison in the title ("the same as", "more than", "double", "half") must match their numbers: $1,360 is not "the same as" a $1,300 rent.
+Reply with only this JSON: {"true": true or false, "fault": "the exact words of the title that are at fault, or null", "plain": "a plain true title for this story, written as a sentence a person would say with its articles, not a headline, 10 words at most, in the story's language, using only their facts, with proper nouns and place names capitalised, numbers as numerals, and no person's name or town name"}`;
 
-const TITLE_RETRY_SYSTEM = `You write the title of a first-person story that an advocacy organization will publish. Plain, in the teller's own terms, sentence case, 12 words at most, no dash, no colon, no question, no cleverness. Use only facts the storyteller typed, in the language the story is written in, with numbers as numerals (never spelled out), and no person's name or town name. A number in the title keeps the noun they gave it. The earlier title was rejected for these words: do not use them or anything that says the same. Reply with only this JSON: {"title": "..."}`;
+const TITLE_RETRY_SYSTEM = `You write the title of a first-person story that an advocacy organization will publish. Plain, in the teller's own terms, sentence case, 12 words at most, no dash, no colon, no question, no cleverness. Write it as a plain sentence a person would say, with its articles ("My son's Medicaid stopped while the renewal sits unanswered"), not a newspaper headline. Use only facts the storyteller typed, in the language the story is written in, with numbers as numerals (never spelled out), and no person's name or town name. A number in the title keeps the noun they gave it, and money is written the way they wrote it ("$28 a week", not "28 dollars weekly"). Never a figure they did not state: no difference, total or ratio you work out ("went up $325" when they gave $1,250 and $1,575), and a number keeps the noun THEY attached it to ("$28" for bought water is not "$28 for the well"). The title has a verb and no period at the end. The earlier title was rejected for these words: do not use them or anything that says the same. Reply with only this JSON: {"title": "..."}`;
 
 const asJson = <T,>(raw: string): T | null => {
   try {
@@ -144,7 +144,9 @@ export function fixMoney(title: string, tellerText: string): string {
     const digits = m[0].replace(/[^\d.]/g, '');
     if (digits.replace('.', '').length >= 4 && !theirs.has(digits)) theirs.set(digits, m[0]);
   }
-  return title.replace(/\$?\d[\d,]*\d(?:\.\d+)?/g, (tok) => theirs.get(tok.replace(/[^\d.]/g, '')) ?? tok);
+  const out = title.replace(/\$?\d[\d,]*\d(?:\.\d+)?/g, (tok) => theirs.get(tok.replace(/[^\d.]/g, '')) ?? tok);
+  // Spelled-out money ("28 dollars") is their "$28" when that is how they wrote it.
+  return out.replace(/\b(\d[\d,]*(?:\.\d+)?)\s+dollars?\b/gi, (m, n: string) => (tellerText.includes(`$${n}`) ? `$${n}` : m));
 }
 
 export function fixCaps(title: string, body: string): string {
@@ -170,7 +172,7 @@ async function judgeTitle(judge: ComposeJudge, title: string, body: string, tell
 /** The title after one judgement and, on a fault, one retry that quotes the phrase at fault. Never strips a word out of a
  *  finished title and never falls back to the teller's first words. Both attempts failing gives the judge's own plain title,
  *  or the first attempt when there is none (or when nothing could be verified). */
-export async function settleTitle(
+async function settleTitleRaw(
   title: string,
   body: string,
   ctx: { judge?: ComposeJudge; transcript?: string; tellerText: string; tellerMsgs: string[]; topic: string[]; declinedNote: string; log: string[] },
@@ -198,11 +200,17 @@ export async function settleTitle(
   return plain ? fixMoney(fixCaps(plain, body), ctx.tellerText) : title;
 }
 
+/** The settled title, with money written the way the teller wrote it. This covers the first title too, not only a retried one. */
+export async function settleTitle(title: string, body: string, ctx: Parameters<typeof settleTitleRaw>[2]): Promise<string> {
+  return fixMoney(await settleTitleRaw(title, body, ctx), ctx.tellerText).replace(/(?<!\.)\.$/, '');
+}
+
 /** The reply to the ask question, whole, when the model's judgement is missing (it is kept, never dropped). */
 const restoredFromCandidate = (text: string): string => text.trim().slice(0, 300);
 
-/** What each kind of problem costs when two drafts are compared: a missing ask or a missing number is the worst. */
-const WEIGHT: Partial<Record<DraftProblem['code'], number>> = { omitted_ask: 4, omitted_numbers: 3, numbers: 2, names: 2, added_status: 2, invented_ask: 2, unsupported: 2, gender: 2 };
+/** What each kind of problem costs when two drafts are compared: a missing ask or a missing number is the worst. A draft that keeps
+ *  the teller's own sentences costs nothing: their words are what the story is for. */
+const WEIGHT: Partial<Record<DraftProblem['code'], number>> = { omitted_ask: 4, omitted_numbers: 3, numbers: 2, names: 2, added_status: 2, invented_ask: 2, unsupported: 2, gender: 2, copied: 0 };
 const score = (ps: DraftProblem[]) => ps.reduce((n, p) => n + (WEIGHT[p.code] ?? 1) * (p.code === 'omitted_numbers' ? Math.max(1, p.detail.split(',').length) : 1), 0);
 
 export async function composeStory(input: ComposeInput): Promise<ComposeResult> {
@@ -271,7 +279,7 @@ export async function composeStory(input: ComposeInput): Promise<ComposeResult> 
     });
     // The teller's ask that the draft lacks: one retry names it. It is never added by code, and never deleted.
     if (!isRevision && ask && !draftHasAsk(json.body, ask)) {
-      problems.push({ code: 'omitted_ask', detail: ask, message: `the story leaves out what they want done: "${ask}". The last sentence restates it in their terms and adds nothing to it` });
+      problems.push({ code: 'omitted_ask', detail: ask, message: `the story leaves out what they want done: "${ask}". The story ends with it, in their own words, as a plain first-person sentence, and adds nothing to it` });
     }
     drafts.push({ json, ask, problems });
     // A pasted-looking draft is never worth an invented sentence: it ships, it does not retry.

@@ -120,7 +120,7 @@ describe('fix 2: a dropped ask or number is one retry, never a deletion', () => 
     });
     expect(seen).toHaveLength(2);
     expect(seen[1]).toContain('the story leaves out what they want done: "Bring back the late run."');
-    expect(r.ok && r.body).toContain('I want decision-makers to bring back the late run.');
+    expect(r.ok && r.body).toContain('Bring back the late run.');
     expect(r.ok && r.body).toContain('$110 a week');
   });
 
@@ -217,7 +217,7 @@ describe('fix 6: the summary and quote get a limit each', () => {
       complete: () => new Promise((res) => setTimeout(() => res(JSON.stringify({ pull_quote: quote, summary: 'A worker says the late bus was cut.' })), 30)),
       redact: () => new Promise((res) => setTimeout(() => res(JSON.stringify({ summary: 'A worker says the late bus was cut.' })), 60)),
     });
-    expect(out.pull_quote).toBe(quote);
+    expect(out.pull_quote).toBe('I pay about $22 a night for Uber to get home.');
     expect(out.summary).toBe('A worker says the late bus was cut.');
   });
   it('a redaction that is late costs the summary only, never the quote, and the raw summary is never stored', async () => {
@@ -228,7 +228,7 @@ describe('fix 6: the summary and quote get a limit each', () => {
       redact: () => new Promise(() => undefined),
     });
     expect(out.summary).toBeNull();
-    expect(out.pull_quote).toBe(quote);
+    expect(out.pull_quote).toBe('I pay about $22 a night for Uber to get home.');
   });
 });
 
@@ -242,8 +242,8 @@ describe('summary redaction (PR 88 check): its own instruction, and a result tha
     }).then((o) => ({ ...o, sys }));
   };
   it('keeps a third-person redaction of the same length and gives the redaction its own instruction', async () => {
-    const o = await run('A woman whose husband has diabetes lost the family insurance when her workplace closed.', 'A woman whose husband has diabetes lost the family insurance when her employer closed.');
-    expect(o.summary).toBe('A woman whose husband has diabetes lost the family insurance when her employer closed.');
+    const o = await run('A person whose husband has diabetes lost the family insurance when their workplace closed.', 'A person whose husband has diabetes lost the family insurance when their employer closed.');
+    expect(o.summary).toBe('A person whose husband has diabetes lost the family insurance when their employer closed.');
     expect(o.sys).toMatch(/Remove identifying details only/);
     expect(o.sys).toMatch(/Keep it in the third person/);
     expect(o.sys).toMatch(/Add nothing/);
