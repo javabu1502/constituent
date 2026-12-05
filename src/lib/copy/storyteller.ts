@@ -308,6 +308,8 @@ const WRITE_IT_PATTERNS: readonly RegExp[] = [
   /\b(you|please)\s+(write|draft)\s+(it|this|the story)\b/i,
   /\b(can|could|will|would)\s+you\s+(just\s+)?(write|draft)\b/i,
   /\b(escr[ií]ba(la|lo|me)|red[aá]ct(ela|elo|eme))\b/i,
+  // Typed without accents or in the tu form, as short fragments: "escribelo tu", "redactalo".
+  /^\W*(por favor,? )?(escr[ií]b[ea]l[oa]|redact[ae]l[oa])(\s+(t[uú]|usted|ya|ahora))?\W*$/i,
   /\bs[oó]lo\s+(escr[ií]ba|redacte)\b/i,
 ];
 
@@ -326,6 +328,11 @@ const DECLINE_PATTERNS: readonly RegExp[] = [
   /\bno\s+(quiero|deseo)\s+(compartir|contar|hablar|decir|responder)\b/i,
   /\bprefiero\s+(no|que no)\b/i,
   /\bes\s+(privado|personal)\b/i,
+  // A short reply that is itself the decline, with or without accents. "Es todo lo que tengo para mis hijos" is an answer.
+  /^\W*(ya\s+)?(lo\s+)?(dije|he\s+dicho)\s+(todo|lo\s+que\s+(tengo|quer[ií]a|ten[ií]a)|suficiente)\W*$/i,
+  /^\W*(pues\s+|bueno\s+)?(eso\s+)?es\s+todo\W*$/i,
+  /^\W*(pues\s+|bueno\s+)?no\s+tengo\s+nada\s+(m[aá]s\s+)?(que\s+)?(decir|agregar|a[nñ]adir|contar)\W*$/i,
+  /^\W*(pues\s+|bueno\s+)?(ya\s+)?(no\s+hay\s+)?nada\s+m[aá]s(\s+que\s+(decir|agregar))?\W*$/i,
 ];
 
 export type AnswerKind = 'write_it' | 'decline' | 'short' | 'full';
