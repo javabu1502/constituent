@@ -860,3 +860,23 @@ export function cosponsorToSupport(body: string): string {
     { loose: true },
   );
 }
+
+/**
+ * The closing ask may begin with the person's own sentence ("A town this size needs a drugstore.") followed by the request line
+ * ("Please vote yes on AB 266."). Every sentence before the request line has to be made of the person's own words (or the
+ * organization's own ask), so the model cannot put a sentence in their mouth. Returns the sentences that are not theirs; empty
+ * when the ask is only a request line or its leading sentences are theirs. Never edits the ask.
+ */
+export function askBorrowedSentences(ask: string, theirWords: string, orgAsk = ''): string[] {
+  const have = new Set(contentStems(`${theirWords} ${orgAsk}`));
+  // A request line is anything that asks the official to act; only plain statements ahead of it have to be theirs.
+  const request = /\b(?:please|urge|vote|votes|voting|cosponsor|co-sponsor|sponsor|support|oppose|reject|pass|approve|back|ask|asking|request|hope|need you|want you|count on|call on|press|fund|stop|keep)\b|\b(?:H\.?\s?R\.?|S\.|[AHS]\.?B\.?|[AS]JR)\s?\d/i;
+  const bad: string[] = [];
+  const sentences = splitSentencesRaw(ask, { loose: true }).map((x) => x.trim()).filter(Boolean);
+  for (const s of sentences) {
+    if (request.test(s)) continue;
+    const stems = contentStems(s);
+    if (stems.some((x) => !have.has(x))) bad.push(s);
+  }
+  return bad;
+}

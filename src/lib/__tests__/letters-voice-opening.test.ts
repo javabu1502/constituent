@@ -62,3 +62,26 @@ describe('the position sentence is free', () => {
     expect(((await res.json()) as { body: string }).body).toContain('A town this size needs a drugstore');
   });
 });
+
+describe('the ask in their words', () => {
+  const said = 'The drugstore closed in March and now it is 58 miles to the nearest pharmacy. A town this size needs a drugstore.';
+  const go = async (ask: string) => {
+    queue.push(out({ opening: 'The drugstore in Lovelock closed in March.', ask }));
+    const res = await draftCoreMessage({ campaignSlug: 'x', personalWhy: said, city: 'Lovelock' }, camp);
+    return ((await res.json()) as { ask: string }).ask;
+  };
+  it('the prompt tells the model to begin with their sentence then the bill line', async () => {
+    await go('Please vote yes on AB 266.');
+    expect(systems[0]).toContain('the ask begins with that sentence in their words');
+    expect(systems[0]).toContain('"A town this size needs a drugstore. Please vote yes on AB 266."');
+  });
+  it('keeps an ask that begins with their own sentence', async () => {
+    expect(await go('A town this size needs a drugstore. Please vote yes on AB 266.')).toBe('A town this size needs a drugstore. Please vote yes on AB 266.');
+  });
+  it('a sentence they did not say is not allowed in the ask: the plain request line is built instead, never a rewrite', async () => {
+    expect(await go('Every rural family deserves a pharmacy within reach. Please vote yes on AB 266.')).toBe('Please vote yes on AB 266.');
+  });
+  it('the plain request line still passes alone', async () => {
+    expect(await go('Please vote yes on AB 266.')).toBe('Please vote yes on AB 266.');
+  });
+});
