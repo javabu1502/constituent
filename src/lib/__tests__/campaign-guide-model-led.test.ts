@@ -343,13 +343,24 @@ describe('the second round of fixes (sxs grader)', () => {
     const r = await run(camp(), m(long), { judge: enough, script: [q('What did the new quotes come to?')] });
     expect(r).toMatchObject({ kind: 'handoff', closeReason: 'judge' });
   });
-  it('the thin-opening rule: a few words with nothing concrete is still asked about; 25 or more words, or a number, is handed off when the judge says enough', async () => {
+  it('the thin-opening rule: an opener under 35 words is asked about once, a number or not; a long one, or one that says what the change would mean, is handed off when the judge says enough', async () => {
     const thin = await run(camp(), m('my landlord kept my deposit'), { judge: enough, script: [q('How long ago did that happen?')] });
     expect(thin.kind).toBe('question');
-    const mid = await run(camp(), m('Night shift nurse, fourteen years. Storm last winter, road not plowed till noon. Slept in my car after a twelve hour shift.'), { judge: enough, script: [q('What time did it end?')] });
-    expect(mid).toMatchObject({ kind: 'handoff', closeReason: 'judge' });
-    const num = await run(camp(), m('I pay 900 a month and it went up'), { judge: enough, script: [q('What time did it end?')] });
-    expect(num.kind).toBe('handoff');
+    const mid = await run(camp(), m('Night shift nurse, fourteen years. Storm last winter, road not plowed till noon. Slept in my car after a twelve hour shift.'), { judge: enough, script: [q('What would a plowed road change for you?')] });
+    expect(mid).toMatchObject({ kind: 'question', calls: { wording: 1 } });
+    // round 9, c1: 17 words and a price, judged enough, got zero questions
+    const c1 = await run(camp(), m('They towed my car out of my own apartment lot and it cost me $487 to get it back.'), { judge: enough, script: [q('What would a change in how towing works mean for you?')] });
+    expect(c1.kind).toBe('question');
+    const num = await run(camp(), m('I pay 900 a month and it went up'), { judge: enough, script: [q('What would that change for you?')] });
+    expect(num.kind).toBe('question');
+    // asked once: after any question the judge's "enough" stands
+    const later = await run(camp(), m('They towed my car out of my own apartment lot and it cost me $487 to get it back.', 'What would a change mean for you?', 'I would not get towed from my own lot'), { judge: enough });
+    expect(later).toMatchObject({ kind: 'handoff', closeReason: 'judge', calls: { wording: 0 } });
+    // the opener already says what the change would mean for them
+    const said = await run(camp(), m('They towed my car out of my own lot and it cost me $487. A rule on that would mean I could keep my job.'), { judge: enough });
+    expect(said).toMatchObject({ kind: 'handoff', closeReason: 'judge' });
+    const long = await run(camp(), m('Night shift nurse, fourteen years, and last winter the storm left the road to the hospital unplowed until noon, so I slept in my car after a twelve hour shift because I could not get home.'), { judge: enough });
+    expect(long).toMatchObject({ kind: 'handoff', closeReason: 'judge' });
   });
   it('B3: a retry that is still two questions joined by a comma gets the third call', async () => {
     const r = await run(camp(), m('my daughter paid 2800 dollars in fees'), { script: [q('What happened with that money, did you already have it somehow?'), q('What happened with that money, did you find it somehow?'), q('How long did it take to pay it?')] });
