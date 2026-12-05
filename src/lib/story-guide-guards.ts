@@ -70,14 +70,16 @@ export function stems(t: string, dropGeneric = false): string[] {
     .filter((w) => !(dropGeneric && GENERIC.has(w)));
 }
 
-/** A yes/no question the teller already answered in their last three messages. `answered` is the model's own note of the words that answer it
- *  (the same kind of flag as "assumes"); it counts only when those words really are in what they just said. Style: one retry, never a hard block.
- *  The existing "already stated" guard (d) only sees how-long, how-much, how-many, when and who questions, never a yes/no one. */
+/** A question the teller already answered. `answered` is the model's own note of the words that answer it (the same kind of flag as
+ *  "assumes"); it counts only when those words really are in what they said: their last three answers for a yes/no question, any
+ *  answer for another kind. Style: one retry, never a hard block.
+ *  The existing "already stated" guard (d) only sees how-long, how-much, how-many, when and who questions. */
 export const ANSWERED_WHY = 'they already answered this in their last answers';
 export function alreadyAnswered(answered: string | null | undefined, question: string, messages: Msgs, lang: Lang): Violation | null {
   const a = (answered ?? '').trim();
-  if (!a || !isYesNo(question, lang)) return null;
-  const recent = messages.filter((m) => m.role === 'user').slice(-3).map((m) => m.content).join(' ');
+  if (!a) return null;
+  const theirs = messages.filter((m) => m.role === 'user');
+  const recent = (isYesNo(question, lang) ? theirs.slice(-3) : theirs).map((m) => m.content).join(' ');
   const said = new Set(stems(recent));
   const mine = stems(a);
   if (!mine.length || mine.filter((w) => said.has(w)).length / mine.length < 0.5) return null;
@@ -618,6 +620,7 @@ export function checkReply(reply: string, ctx: GuardCtx): Violation[] {
 
   // j. not answerable with yes or no
   // Demoted to a note: a bare, honest yes/no question is better than the presupposing rewrite a retry produces.
+  // Demoted to a note: a bare, honest yes/no question is better than the presupposing rewrite a retry produces.
   if (isYesNo(question, ctx.lang)) push('j', question, 'a yes or no question', 'note');
 
   // f. no leading confirmation, no either-or, nothing added
@@ -666,7 +669,7 @@ export function checkReply(reply: string, ctx: GuardCtx): Violation[] {
  * keepSubject: the first wording only broke a style rule, so the retry asks the same thing again in its open form
  * (it is never also told to change the subject). Otherwise a hard fault was in it and the retry moves to another thing.
  */
-export function correctionFor(violations: Violation[], rejected = '', keepSubject = false): string {
+export function correctionFor(violations: Violation[], rejected = '', keepSubject = false, lastAnswer = ''): string {
   const lines = violations.map((x) => `- "${x.quote}": ${x.why}`);
   // The either-or retry: both retries in round 9 still carried the "or". Quote the clause back and show the first half alone.
   const either = violations.find((x) => x.guard === 'f' && /either-or/.test(x.why));
@@ -676,7 +679,10 @@ export function correctionFor(violations: Violation[], rejected = '', keepSubjec
   }
   const school = violations.some((x) => /child's name or identifying/.test(x.why)) ? '\nDo not ask which school. Ask about the change itself, as an open question: how the move went for the children.' : '';
   if (keepSubject && rejected && !violations.some((x) => x.why.startsWith(ANSWERED_WHY))) {
-    return `## CORRECTION\nYour last reply was rejected:\n${lines.join('\n')}\nYour question was: "${rejected}". Ask it again as one open question. If the open form would take for granted that something happened, ask what happened with it.${school}`;
+    // The retry must not come back as a yes or no question: say what the person already answered and name the open openers.
+    const said = lastAnswer.trim().replace(/\s+/g, ' ').slice(0, 240);
+    const open = isYesNo(rejected, /[¿áéíóúñ]/i.test(rejected) ? 'es' : 'en') ? ' Your question can be answered yes or no. The retry must not be: begin it with what, how many, how long or how much (in Spanish Qué, Cuántos, Cuánto tiempo, Cómo).' : ' The new question must not be answerable yes or no: begin it with what, how many, how long or how much.';
+    return `## CORRECTION\nYour last reply was rejected:\n${lines.join('\n')}\nYour question was: "${rejected}". Ask it again as one open question. If the open form would take for granted that something happened, ask what happened with it.${open}${said ? ` They have already answered this much: "${said}". Do not ask for it again.` : ''}${school}`;
   }
   return `## CORRECTION\nYour last reply was rejected:\n${lines.join('\n')}\nWrite a different reply that avoids every one of these: one open question, one sentence, with no "or" anywhere in it, about a different concrete thing from their last answer. Do not mention any of the quoted words.${school}`;
 }

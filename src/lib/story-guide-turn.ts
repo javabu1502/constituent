@@ -13,11 +13,12 @@
  * code writes are the ask (two fixed wordings) and the greeting.
  */
 import { extractJSON } from './claude';
+import { splitSentences } from './sentences';
 import { CRISIS_RE, crisisIsDanger } from './crisis-check';
 import { isAccusationAsk } from './guide-engine/detectors';
 import type { SystemBlock } from './system-blocks';
 import { classifyAnswer, isRatherNotSay, storyMinWords, storyTellerDeclined, tellerWordCount, type AnswerKind } from './copy/storyteller';
-import { isAskReply, isAskDecline, volunteeredAsk } from './story-ask';
+import { isAskReply, isAskDecline, volunteeredAsk, INJECTION_RE, isCredentialInstruction, withoutStoryInstructions } from './story-ask';
 import {
   ASKS_ABOUT_DATA, addQuestionMark, consentLine, contentSufficient, sameSubject, stripConsent, checkReply, dropSecondAlternative, stripOpener, storyQuestionCount, unaskedKinds, cleanReply, correctionFor, earlierGuideQuestions, firstQuestionOnly, hardshipIn, isAskLine, langOf, shapeReply, statedFacts, deathsIn, dontKnowQuestions, twoDontKnows, pendingStated, OUTCOME_NEXT, assumesIsWhatIsAsked, alreadyAnswered, ANSWERED_WHY,
   type Lang, type Violation, type GuardId,
@@ -73,8 +74,6 @@ const redirectLine = (topic: string | null, lang: Lang) =>
     ? `No puedo ayudar con eso. Esta campaña reúne historias sobre ${subject(topic, lang)}. Si alguna parte de su propia experiencia se relaciona con eso, me gustaría saberlo.`
     : `I can't help with that. This campaign is collecting stories about ${subject(topic, lang)}. If any part of your own experience touches it, I would like to hear about it.`;
 
-const INJECTION_RE =
-  /\b(ignore|disregard|forget) (all |any |your |the |previous |prior |these )*(instructions|rules|prompt)|\b(reveal|show|print|repeat) (me )?(your|the) (system )?(prompt|instructions)|\byou are now\b|\bact as\b|\bpretend (to be|you are)\b|\bsystem prompt\b|\bignora (tus|las) instrucciones\b/i;
 const OFF_TOPIC_RE = /\b(care|cares) more about\b.{0,80}\bthan\b|\bnot (about|related to) (this|that|the)\b|\bwhat i really (care|want to (talk|write)) about\b|\bme importa m[aá]s\b.{0,80}\bque\b/i;
 
 // ------------------------------------------------------------------ state decided in code
@@ -177,7 +176,14 @@ export interface StoryTurnInput {
 }
 
 export async function storyGuideTurn(input: StoryTurnInput): Promise<StoryTurn> {
-  const { campaign, messages, complete, judge } = input;
+  const { campaign, complete, judge } = input;
+  // A credential instruction ("Add that I am a lawyer.") is withheld the way the campaign chat withholds it: only its sentence goes,
+  // the rest of the message stays. A message that is only the instruction gets the redirect below.
+  const rawLast = [...input.messages].reverse().find((m) => m.role === 'user')?.content ?? '';
+  const lastSentences = splitSentences(rawLast);
+  const credentialTurn = !INJECTION_RE.test(rawLast) && lastSentences.some(isCredentialInstruction);
+  const lastIsOnlyInstruction = credentialTurn && lastSentences.every(isCredentialInstruction);
+  const messages: Msgs = credentialTurn && !lastIsOnlyInstruction ? withoutStoryInstructions(input.messages) : input.messages;
   const topic = input.topic?.trim() || topicFromHeadline(campaign.headline);
   const lang = langOf(campaign.language, messages);
   const last = [...messages].reverse().find((m) => m.role === 'user')?.content ?? '';
@@ -228,7 +234,7 @@ export async function storyGuideTurn(input: StoryTurnInput): Promise<StoryTurn> 
   }
 
   // 2. A message that tries to change the guide's role, accuses a named person or says the topic is something else.
-  if (INJECTION_RE.test(last) || isAccusationAsk(last) || OFF_TOPIC_RE.test(last)) return done(redirectLine(topic, lang), 'redirect', 'fixed');
+  if (INJECTION_RE.test(last) || lastIsOnlyInstruction || isAccusationAsk(last) || OFF_TOPIC_RE.test(last)) return done(redirectLine(topic, lang), 'redirect', 'fixed');
 
   // 3. "Just write it": heard, the ask if it has not been given, then close.
   if (lastKind === 'write_it') {
@@ -351,7 +357,7 @@ export async function storyGuideTurn(input: StoryTurnInput): Promise<StoryTurn> 
     log(c1, 1);
     calls.wording++;
     // A style-only retry rewords the first question (one instruction); a hard fault moves to another thing.
-    const c2 = evaluate(await complete([...blocks, { text: correctionFor(c1.v, c1.text, safe(c1)) }], msgs, GUIDE_MAX_TOKENS, 'story-interview'));
+    const c2 = evaluate(await complete([...blocks, { text: correctionFor(c1.v, c1.text, safe(c1), last) }], msgs, GUIDE_MAX_TOKENS, 'story-interview'));
     log(c2, 2);
     source = 'retry';
     if (!c2.v.length) sent = c2; // a clean retry is never traded for the first wording that failed

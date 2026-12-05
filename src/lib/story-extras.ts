@@ -100,11 +100,11 @@ const defaultComplete: ExtrasComplete = (system, user, signal) => callClaude(sys
 
 const EXTRAS_SYSTEM = `You read a personal story that someone approved, for an advocacy organization. Return ONLY JSON: {"pull_quote": "...", "summary": "..."}.
 "pull_quote": ONE sentence copied EXACTLY, character for character, from the story, 6 to 40 words. Choose one sentence of theirs that carries the hardest fact of the story, exactly as it appears in the story. Never the sentence that says what they want done, unless no other sentence qualifies. When the story states a death, prefer the sentence that says what happened to the person over a sentence about logistics. Never edit it.
-"summary": one or two third-person sentences, at most 350 characters, using only facts stated in the story. Use the teller's own nouns and plain verbs, and say what happened, not a category: "A mother drives 58 miles for her son's insulin since the town pharmacy closed", not "A resident of a rural area experienced reduced pharmacy access". Never "a resident of", "an individual" or "a mid-sized city". No slogans, no feelings or outcomes the story does not state. Write the summary in the language the story is written in: a Spanish story gets a Spanish summary, and a story that mixes Spanish and English counts as Spanish. Say "una persona" or "a person" unless the story states who they are (a mother, a father, a veteran): never assume gender ("Un padre solicitó", "dejándola") or any other fact the story does not say. Add nothing the story does not say: no figures you work out (ratios, totals), and keep each fact attached to the thing they attached it to. The last sentence of the story is what they are asking for, not something that happened: never write it as a fact (an ask for "more daycares open" is not "more daycares have opened"). Example in Spanish ("Una madre maneja 58 millas para la insulina de su hijo desde que cerró la farmacia del pueblo").`;
+"summary": one or two third-person sentences, at most 350 characters, using only facts stated in the story. Use the teller's own nouns and plain verbs, and say what happened, not a category: "A parent drives 58 miles for insulin since the town pharmacy closed", not "A resident of a rural area experienced reduced pharmacy access". Never "a resident of", "an individual" or "a mid-sized city". No slogans, no feelings or outcomes the story does not state. Write the summary in the language the story is written in: a Spanish story gets a Spanish summary, and a story that mixes Spanish and English counts as Spanish. The person the story is about is named by what they said about themselves: "A parent", "A renter", "A veteran", "A nurse", "A worker", "A driver", "Una persona", "Un inquilino" only if they said they rent. Take the subject only from the story's own words, never from a guess about gender or family role. Never write mother, father, woman, man, wife, husband, he, she, him or her about the teller unless the story itself says that word. For other people use the relation the story used ("their child", "su hijo" only if the story says son). Add nothing the story does not say: no figures you work out (ratios, totals), no time spans, no "later", no "nearby", and keep each fact attached to the thing they attached it to. State what happened, not what you infer from it: if the story says money was never paid, write that it was never paid, not that payment stopped; if it says when something was found, write that moment and no other. The last sentence of the story is what they are asking for, not something that happened: never write it as a fact (an ask for "more daycares open" is not "more daycares have opened"). Example in Spanish ("Una persona maneja 58 millas para conseguir insulina desde que cerró la farmacia del pueblo"). The summary is always in the story's language: a Spanish story never gets an English summary.`;
 
 /** Added to the summary instruction when the story is not credited by full name: no person's name, employer, town or street goes
  *  into the summary at all. The redaction pass after it still runs, unchanged. */
-const ANON_SUMMARY_NOTE = `\nThis story is not credited by name. The summary has no person's name, no employer and no town, city or street name: say "a town", "her town" or "a nearby city" instead, and keep every other fact.`;
+const ANON_SUMMARY_NOTE = `\nThis story is not credited by name. The summary has no person's name, no employer and no town, city or street name: say "a town" or "a city" instead (never "nearby", the story does not say how near), and keep every other fact.`;
 
 const SUMMARY_REDACT_SYSTEM = `You anonymize a short third-person summary of a personal story. Remove identifying details only: names of people (including children), employers, street addresses, small or specific place names, phone numbers, emails, case or ID numbers. Replace each with a neutral phrase ("an employer", "a town nearby") or simply leave it out.
 Keep it in the third person ("A parent...", "A worker...", never "I" or "my"). Keep the language it is written in. Keep every fact, number and who did what exactly as it is. Add nothing: no new sentence, no feeling, no consequence, no opinion. Do not lengthen it: the result is no longer than the input. If nothing identifies the person, return the input unchanged.
@@ -247,8 +247,25 @@ export async function deriveStoryExtras(
       if (alt && !isAskLike(alt, squash(finalBody).endsWith(alt))) quote = alt;
     }
     if (!quote && json) quote = pickQuoteFromBody(finalBody, nameOk);
-    // A summary that gives the teller a gender the story does not state is dropped, never rewritten.
-    const rawSummary = typeof json?.summary === 'string' && assumedGender(json.summary, finalBody).length === 0 ? json.summary : null;
+    // A summary that gives the teller a gender or role the story does not state gets one retry that names the word. Code never
+    // rewrites it; if the retry names one again too, there is no summary.
+    const sys = level === 'named' ? EXTRAS_SYSTEM : EXTRAS_SYSTEM + ANON_SUMMARY_NOTE;
+    let rawSummary: string | null = null;
+    if (typeof json?.summary === 'string') {
+      const flagged = assumedGender(json.summary, finalBody);
+      if (flagged.length === 0) rawSummary = json.summary;
+      else {
+        const ctl2 = new AbortController();
+        const retry = await within(
+          (opts.complete ?? defaultComplete)(`${sys}\nYour first summary used ${flagged.map((w) => `"${w}"`).join(', ')}, which the story does not say about the person. Write the summary again. Name the person only by what they said about themselves ("A parent", "A worker", "Una persona"), with none of those words, and keep every fact.`, finalBody, ctl2.signal),
+          ms,
+          null,
+          () => ctl2.abort(),
+        );
+        const j2 = retry ? (extractJSON(retry) as { summary?: unknown } | null) : null;
+        if (typeof j2?.summary === 'string' && assumedGender(j2.summary, finalBody).length === 0) rawSummary = j2.summary;
+      }
+    }
     // Step 2: the redaction pass on the summary (anonymous only), with its own limit. A summary it cannot finish in time is
     // dropped, never stored raw; the quote is an exact sentence of the approved body and does not wait on it.
     const summary = await within(redactedSummary(rawSummary, level, name, opts.redact ?? defaultRedact), redactMs, null);

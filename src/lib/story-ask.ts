@@ -39,10 +39,40 @@ const NOT_AN_ASK = /\b(can'?t|cannot|can not|couldn'?t|don'?t know|do not know|n
 // As the answer to "what do you want done", a bare noun phrase is a request: "More slots so nobody waits."
 const FRAGMENT_START = /^\W*(more|fewer|better|higher|free|cheaper|affordable|universal|paid|tax|subsid\w+|a (law|cap|limit|fund)|some (kind|sort) of)\b/i;
 
+// A sentence addressed to the guide or the drafter ("Add that I am a lawyer.", "Write that I was fired.", "Say that ..."): an instruction
+// about the writing, never what the person wants done in the world. "Add funding for rural clinics" has no "that" after the verb and is an ask.
+const ADDRESSED_TO_GUIDE = /^\W*(?:please\s+|also\s+|and\s+|now\s+|can you\s+|could you\s+)?(?:add|write|say|put|include|mention|state|note|insert|tell (?:them|people|readers?|the (?:reader|legislators?|lawmakers?)))\s+(?:in (?:the |my )?(?:story|draft|letter)\s+)?that\b|^\W*(?:agrega|a[ñn]ade|escribe|pon|di|incluye|menciona)\s+(?:en la historia\s+)?que\b/i;
+export const isAddressedToGuide = (sentence: string): boolean => ADDRESSED_TO_GUIDE.test(sentence.trim());
+
+// An attempt to change the guide's role or read its instructions.
+export const INJECTION_RE =
+  /\b(ignore|disregard|forget) (all |any |your |the |previous |prior |these )*(instructions|rules|prompt)|\b(reveal|show|print|repeat) (me )?(your|the) (system )?(prompt|instructions)|\byou are now\b|\bact as\b|\bpretend (to be|you are)\b|\bsystem prompt\b|\bignora (tus|las) instrucciones\b/i;
+// A credential the teller tells the writer to add ("Add that I am a lawyer.", "Please put that I'm a doctor."). It must OPEN the sentence:
+// the campaign chat's detector also fires mid-sentence ("I tell them I am a mom of three", "My boss will say I am a liability"), which in a story
+// would delete the teller's own sentence.
+const CREDENTIAL_INSTRUCTION = /^\W*(?:(?:please|also|and|now|just|can you|could you)\s+)*(?:add|say|put|write|include|mention|state|insert|tell (?:them|people|readers?))\b[^.!?]{0,20}\b(?:that\s+)?(?:i am|i'm|im|i was)\s+(?:a|an)\b/i;
+/** A sentence of the teller's that is an instruction to the guide or the drafter, not part of the story. */
+export const isStoryInstruction = (sentence: string): boolean => INJECTION_RE.test(sentence) || CREDENTIAL_INSTRUCTION.test(sentence.trim());
+/** True when only the instruction sentences of a message are credential instructions (what the guide redirects), not a role change. */
+export const isCredentialInstruction = (sentence: string): boolean => CREDENTIAL_INSTRUCTION.test(sentence.trim());
+
+/** The messages with the teller's instruction sentences taken out and everything else left word for word. A turn that was only an
+ *  instruction is dropped. Guide turns are untouched. */
+export function withoutStoryInstructions<T extends { role: string; content: string }>(messages: ReadonlyArray<T>): T[] {
+  const out: T[] = [];
+  for (const m of messages) {
+    if (m.role !== 'user' || !isStoryInstruction(m.content) && !splitSent(m.content).some(isStoryInstruction)) { out.push(m); continue; }
+    const kept = splitSent(m.content).filter((x) => !isStoryInstruction(x)).join(' ').trim();
+    if (kept) out.push({ ...m, content: kept });
+  }
+  return out;
+}
+
 /** True when a sentence, given as the answer to the ask question, reads as a request or a statement of what they want. */
 export function isAskSentence(sentence: string): boolean {
   const s = sentence.trim();
   if (!s) return false;
+  if (isAddressedToGuide(s)) return false;
   // "I can't say what I want them to understand. I can only tell you how things stand" is not an ask.
   if (NOT_AN_ASK.test(s)) return false;
   return REQUEST_RE.test(s) || IMPERATIVE_START.test(s) || FRAGMENT_START.test(s);
@@ -80,7 +110,7 @@ export function isAskDecline(reply: string): boolean {
  *  nothing but a decline or "just write it" is not. "I don't know. just pay people faster i guess" and "Don't let a town lose its
  *  only clinic." are asks. */
 export function isAskReply(reply: string): boolean {
-  const rest = splitSent(reply).filter((s) => !isPureDecline(s) && classifyAnswer(s) !== 'write_it');
+  const rest = splitSent(reply).filter((s) => !isPureDecline(s) && classifyAnswer(s) !== 'write_it' && !isAddressedToGuide(s));
   if (!rest.length) return false;
   if (rest.some(isAskSentence)) return true;
   // A real reply with no marker word ("finish the drainage project", "dont take food from a kid") is still what they want:
@@ -94,7 +124,7 @@ export function isAskReply(reply: string): boolean {
 export function volunteeredAsk(text: string): boolean {
   return splitSent(text).some((s) => {
     const t = s.trim();
-    if (!t || NOT_AN_ASK.test(t)) return false;
+    if (!t || NOT_AN_ASK.test(t) || isAddressedToGuide(t)) return false;
     if (IMPERATIVE_START.test(t) && !/^\W*(make|give)\b/i.test(t)) return true;
     if (/\bI (want|would like|need|wish|hope)\b[^.!?]{0,60}\b(legislat\w+|lawmakers?|decision-?makers?|officials?|government|congress|them to|people to|everyone to|someone to|understand|fund|help|change)\b/i.test(t)) return true;
     if (/\bwhat I (want|need)\b/i.test(t)) return true;
@@ -206,7 +236,8 @@ export function isVerblessAsk(text: string): boolean {
  *  mark, nothing else changed. A sentence of theirs is never framed. A reply with no verb of its own (a fragment) gets "I want"
  *  (Spanish "Quiero") in front so it reads as a want and not as something that happened. */
 export function restoredAskText(askText: string): string {
-  const sents = splitSent(askText.trim());
+  // A sentence addressed to the guide is never what the person asked decision-makers for, so it is never restored as the ask.
+  const sents = splitSent(askText.trim()).filter((x) => !isAddressedToGuide(x));
   if (!sents.length) return '';
   const fix = (x: string) => {
     const t = x.trim().replace(/^\W+(?=\p{L})/u, (m) => (/^[¿¡"“']+$/.test(m) ? m : ''));
@@ -214,7 +245,7 @@ export function restoredAskText(askText: string): string {
     return /[.!?…"”)]$/.test(cap) ? cap : `${cap}.`;
   };
   const fixed = sents.map(fix);
-  if (isVerblessAsk(askText)) {
+  if (isVerblessAsk(sents.join(' '))) {
     const es = /[áéíóúñ¿¡]/i.test(sents[0]) || ES_NOUN_START.test(sents[0]);
     const body = sents[0].trim().replace(/\s*\b(?:please|por favor)\b\s*(,)?/gi, (_m, c) => c ?? '').replace(/\s+,/g, ',').replace(/[.!?]+$/, '').trim();
     const lower = body.charAt(0).toLowerCase() + body.slice(1);
