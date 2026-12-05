@@ -13,6 +13,7 @@ vi.mock('@/lib/claude', async () => {
   return {
     ...actual,
     callClaude: vi.fn(async (system: string, user: string, _m: number, opts: { feature?: string } = {}) => {
+      if (opts.feature === 'person-stance') return '{}';
       if (opts.feature === 'point-check') return 'NO';
       if (opts.feature === 'claim-judge') return JSON.stringify(judge);
       calls.push({ system, user });

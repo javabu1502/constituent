@@ -7,14 +7,27 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const prompts: { system: string; user: string }[] = [];
 let judgeOut: Record<string, unknown> = { unsupported: [], stance_ok: true };
 let coreCalls = 0;
+let stanceFail = false;
+let proseFirst = false;
+let judgeCalls = 0;
+let stanceCalls = 0;
 let nextAsk = 'Please weigh the tax concern I raised before you vote on AB 77.';
+// The stance call is its own mocked call. `person_stance` in judgeOut keeps the old toward-the-bill labels; they are turned into with/against the campaign here.
+const stanceFor = (label: string | undefined, input: string): string => {
+  if (!label) return '{}';
+  const dir = /to REJECT/.test(input) ? 'oppose' : 'support';
+  const st = label === 'mixed_or_unsure' || label === 'none' ? label : label === dir ? 'with_campaign' : 'against_campaign';
+  return JSON.stringify({ stance: st });
+};
 vi.mock('@/lib/claude', async () => {
   const actual = await vi.importActual<typeof import('@/lib/claude')>('@/lib/claude');
   return {
     ...actual,
-    callClaude: vi.fn(async (system: string, user: string, _m: number, opts: { feature?: string } = {}) => {
+    callClaude: vi.fn((globalThis as unknown as { __ownPosBase: (...a: never[]) => Promise<string> }).__ownPosBase = (async (system: string, user: string, _m: number, opts: { feature?: string } = {}) => {
       if (opts.feature === 'point-check') return 'NO';
-      if (opts.feature === 'claim-judge') return JSON.stringify(judgeOut);
+      if (opts.feature === 'person-stance') { stanceCalls++; if (stanceFail) throw new Error('stance call failed'); return stanceFor(judgeOut.person_stance as string | undefined, user); }
+      if (opts.feature === 'claim-judge') { judgeCalls++; return JSON.stringify(judgeOut); }
+      if (proseFirst) { proseFirst = false; coreCalls++; return 'I understand the person does not want this, so I will not write the letter.'; }
       coreCalls++;
       prompts.push({ system, user });
       return JSON.stringify({
@@ -22,7 +35,7 @@ vi.mock('@/lib/claude', async () => {
         subject: 'My questions about AB 77', opening: 'I am writing as your constituent about AB 77.', ask: nextAsk,
         jurisdiction: { federal: 0, state: 2, local: 0 }, jurisdiction_reason: 'State bill.', federal_chamber: 'both',
       });
-    }),
+    }) as never),
   };
 });
 
@@ -292,8 +305,6 @@ describe('decision table in the draft function', () => {
   });
   it('the claim judge is told to return the stance and read the ask', async () => {
     const { CLAIM_JUDGE_SYSTEM } = await import('@/lib/claim-judge');
-    expect(CLAIM_JUDGE_SYSTEM).toContain('"person_stance"');
-    expect(CLAIM_JUDGE_SYSTEM).toContain('"mixed_or_unsure"');
     expect(CLAIM_JUDGE_SYSTEM).toContain('"ask_is_vote"');
   });
 });
@@ -362,7 +373,7 @@ describe('round three fixes', () => {
   });
   it('the claim judge JSON line lists person_stance and ask_is_vote with their values', async () => {
     const { CLAIM_JUDGE_SYSTEM } = await import('@/lib/claim-judge');
-    expect(CLAIM_JUDGE_SYSTEM).toContain('"person_stance":"support" or "oppose" or "mixed_or_unsure" or "none"');
+    expect(CLAIM_JUDGE_SYSTEM).not.toContain('"person_stance"');
     expect(CLAIM_JUDGE_SYSTEM).toContain('"ask_is_vote":true or false}');
   });
   it('the claim judge is shown the campaign position, not the person\'s, and told to read theirs from their words', async () => {
@@ -371,6 +382,7 @@ describe('round three fixes', () => {
     const { callClaude } = await import('@/lib/claude');
     (callClaude as unknown as { mockImplementation: (f: unknown) => void }).mockImplementation(async (system: string, user: string, _m: number, o: { feature?: string } = {}) => {
       if (o.feature === 'point-check') return 'NO';
+      if (o.feature === 'person-stance') return JSON.stringify({ stance: 'with_campaign' });
       if (o.feature === 'claim-judge') { seen.push(user); return JSON.stringify(judgeOut); }
       return JSON.stringify({ body: 'I run a small shop in Reno and the wage part of AB 77 would help my workers a great deal, but the employer share would reach us hard because our margins are thin and we already lost two staff last March.', subject: 'AB 77 and my shop', opening: 'I am writing about AB 77.', ask: 'Please vote yes on AB 77.', jurisdiction: { federal: 0, state: 2, local: 0 }, jurisdiction_reason: 'x', federal_chamber: 'both' });
     });
@@ -389,7 +401,8 @@ describe('round three fixes', () => {
     const { callClaude } = await import('@/lib/claude');
     (callClaude as unknown as { mockImplementation: (f: unknown) => void }).mockImplementation(async (_s: string, _u: string, _m: number, o: { feature?: string } = {}) => {
       if (o.feature === 'point-check') return 'NO';
-      if (o.feature === 'claim-judge') return JSON.stringify({ unsupported: [], stance_ok: true, person_stance: 'mixed_or_unsure', ask_is_vote: false });
+      if (o.feature === 'person-stance') return JSON.stringify({ stance: 'mixed_or_unsure' });
+      if (o.feature === 'claim-judge') return JSON.stringify({ unsupported: [], stance_ok: true, ask_is_vote: false });
       return JSON.stringify({ body: 'I run a small shop in Reno and the wage part of AB 77 would help my workers a great deal, but the employer share would reach us hard because our margins are thin and we already lost two staff last March.', subject: 'x', opening: 'I am writing about AB 77.', ask: 'Take the employer share out of AB 77 before you pass it.', jurisdiction: { federal: 0, state: 2, local: 0 }, jurisdiction_reason: 'x', federal_chamber: 'both' });
     });
     const out = await (await draftCoreMessage({ campaignSlug: 'x', personalWhy: 'I like part of it but not the employer share. I run a shop in Reno.', interview: [{ role: 'assistant', content: GREETING }, { role: 'user', content: 'I like part of it but not the employer share. I run a shop in Reno.' }] } as never, { headline: 'Pass AB 77', description: 'x', direction: 'support', message_template: 'x', ask: null, is_official: false, bill_ref: 'AB 77', bill_title: null, stage_goal: null, bill_level: 'state', target_level: 'state', talking_points_coverage: 'all' } as never)).json();
@@ -399,7 +412,8 @@ describe('round three fixes', () => {
     const { callClaude } = await import('@/lib/claude');
     (callClaude as unknown as { mockImplementation: (f: unknown) => void }).mockImplementation(async (_s: string, _u: string, _m: number, o: { feature?: string } = {}) => {
       if (o.feature === 'point-check') return 'NO';
-      if (o.feature === 'claim-judge') return JSON.stringify({ unsupported: [], stance_ok: true, person_stance: 'mixed_or_unsure', ask_is_vote: false });
+      if (o.feature === 'person-stance') return JSON.stringify({ stance: 'mixed_or_unsure' });
+      if (o.feature === 'claim-judge') return JSON.stringify({ unsupported: [], stance_ok: true, ask_is_vote: false });
       return JSON.stringify({ body: 'I run a small shop in Reno and the wage part of AB 77 would help my workers a great deal, but the employer share would reach us hard because our margins are thin and we already lost two staff last March.', subject: 'Constituent support for the wonderful great AB 77 across every district', opening: 'I am writing about AB 77.', ask: 'Please weigh the tax concern I raised before you vote on AB 77.', jurisdiction: { federal: 0, state: 2, local: 0 }, jurisdiction_reason: 'x', federal_chamber: 'both' });
     });
     const out = await (await draftCoreMessage({ campaignSlug: 'x', personalWhy: 'I like part of it. I run a shop in Reno.', interview: [{ role: 'assistant', content: GREETING }, { role: 'user', content: 'I like part of it. I run a shop in Reno.' }] } as never, { headline: 'Pass AB 77', description: 'x', direction: 'support', message_template: 'x', ask: null, is_official: false, bill_ref: 'AB 77', bill_title: null, stage_goal: null, bill_level: 'state', target_level: 'state', talking_points_coverage: 'all' } as never)).json();
@@ -410,12 +424,75 @@ describe('round three fixes', () => {
     const note = claimRedraftNote({ flagged: [], stanceOk: false, personStance: 'mixed_or_unsure' }, { verb: 'support', billRef: 'AB 77' });
     expect(note).toContain('State their own position in their own words');
     expect(note).not.toMatch(/plainly that the constituent supports/);
-    expect(claimRedraftNote({ flagged: [], stanceOk: false, personStance: 'support' }, { verb: 'support', billRef: 'AB 77' })).toMatch(/plainly that the constituent supports AB 77/);
+    expect(claimRedraftNote({ flagged: [], stanceOk: false, personStance: 'with_campaign' }, { verb: 'support', billRef: 'AB 77' })).toMatch(/plainly that the constituent supports AB 77/);
   });
-  it('the judge prompt gives clear-side examples and one mixed example', async () => {
-    const { CLAIM_JUDGE_SYSTEM } = await import('@/lib/claim-judge');
-    expect(CLAIM_JUDGE_SYSTEM).toContain('"count me out" or "I\'m fine with it"');
-    expect(CLAIM_JUDGE_SYSTEM).toContain('"Raise the fee, I\'m fine with it" on a campaign against the fee is support');
-    expect(CLAIM_JUDGE_SYSTEM).toContain('"I like the daycare part but not the tax"');
+
+});
+
+describe('the stance is read from their words before the letter exists', () => {
+  beforeEach(async () => {
+    const { callClaude } = await import('@/lib/claude');
+    (callClaude as unknown as { mockImplementation: (f: unknown) => void }).mockImplementation((globalThis as unknown as { __ownPosBase: unknown }).__ownPosBase); prompts.length = 0; coreCalls = 0; judgeCalls = 0; stanceCalls = 0; stanceFail = false; proseFirst = false; nextAsk = 'Please vote yes on AB 77.'; judgeOut = { unsupported: [], stance_ok: true }; });
+  const camp = (dir: string) => ({ headline: dir === 'oppose' ? 'Stop SB 92' : 'Pass AB 77', description: 'x', direction: dir, message_template: 'x', ask: null, is_official: false, bill_ref: dir === 'oppose' ? 'SB 92' : 'AB 77', bill_title: null, stage_goal: null, bill_level: 'state', target_level: 'state', talking_points_coverage: 'all' } as never);
+  const go = async (said: string, dir = 'support') => draftCoreMessage({ campaignSlug: 'x', personalWhy: said, interview: [{ role: 'assistant', content: GREETING }, { role: 'user', content: said }] } as never, camp(dir));
+  const BILL = (d: string) => (d === 'oppose' ? 'SB 92' : 'AB 77');
+  const VOTE = (d: string) => (d === 'oppose' ? 'Please vote no on SB 92.' : 'Please vote yes on AB 77.');
+  for (const dir of ['support', 'oppose']) {
+    describe(`${dir} campaign`, () => {
+      it('against_campaign: the existing 409, whatever the drafts did', async () => {
+        nextAsk = VOTE(dir);
+        judgeOut = { unsupported: [], stance_ok: true, ask_is_vote: true, person_stance: dir === 'support' ? 'oppose' : 'support' };
+        const res = await go('Count me out.', dir);
+        expect(res.status).toBe(409);
+        expect((await res.json()).reason).toBe('contrary_stance');
+      });
+      it('with_campaign and none: as today, the stock ask when the ask is missing', async () => {
+        nextAsk = '';
+        for (const st of [dir, 'none']) {
+          judgeOut = { unsupported: [], stance_ok: true, ask_is_vote: false, person_stance: st };
+          expect((await (await go('My pay has not moved in four years. I run a shop in Reno.', dir)).json()).ask).toBe(VOTE(dir));
+        }
+      });
+      it('mixed_or_unsure: the weigh-the-concern line when the ask is missing, and a neutral state subject', async () => {
+        nextAsk = '';
+        judgeOut = { unsupported: [], stance_ok: true, ask_is_vote: false, person_stance: 'mixed_or_unsure' };
+        const out = await (await go('I have mixed feelings about it. I run a shop in Reno.', dir)).json();
+        expect(out.ask).toBe(`Please weigh the concern I raised before you vote on ${BILL(dir)}.`);
+      });
+    });
+  }
+  it('the fee campaign (against SB 92): "the fifty dollars is fine by me" is against the campaign, so no letter and never a vote-no ask', async () => {
+    nextAsk = 'Please vote no on SB 92.';
+    judgeOut = { unsupported: [], stance_ok: true, ask_is_vote: true, person_stance: 'support' };
+    const res = await go("I'll pass on this one, the fifty dollars is fine by me.", 'oppose');
+    expect(res.status).toBe(409);
+  });
+  it('the stance call is told what the campaign asks in plain words and sees no letter', async () => {
+    const { personStanceInput, PERSON_STANCE_SYSTEM } = await import('@/lib/person-stance');
+    expect(personStanceInput({ direction: 'oppose', bill_ref: 'SB 92', headline: 'Stop the $50 fee' }, ['Not for me.'])).toBe("This campaign asks officials to REJECT SB 92 (Stop the $50 fee).\n\nTHE PERSON'S OWN WORDS:\n- Not for me.");
+    expect(PERSON_STANCE_SYSTEM).toContain('"count me out", "not for me", "no thanks", "leave me out of this", "conmigo no cuenten"');
+    expect(PERSON_STANCE_SYSTEM).toContain('"the fifty dollars is fine by me" are against_campaign');
+    expect(PERSON_STANCE_SYSTEM).toContain('"I am against this fee"');
+    expect(PERSON_STANCE_SYSTEM).toContain('When in doubt between against_campaign and anything else, do not answer against_campaign.');
+    expect(PERSON_STANCE_SYSTEM).toContain('{"stance":"with_campaign" or "against_campaign" or "mixed_or_unsure" or "none"}');
+  });
+  it('the stance call runs once per letter, beside the first draft', async () => {
+    await go('My pay has not moved in four years. I run a shop in Reno.');
+    expect(stanceCalls).toBe(1);
+  });
+  it('the stance call fails: today\'s behaviour (a contradicting ask is still a 409; otherwise the letter ships)', async () => {
+    stanceFail = true;
+    expect((await go('I run a shop in Reno and my pay has not moved in four years.')).status).toBe(200);
+    nextAsk = 'Please vote no on AB 77.';
+    expect((await go('I run a shop in Reno and my pay has not moved in four years.')).status).toBe(409);
+  });
+  it('the claim judge still runs when the first reply is prose and the second parses', async () => {
+    proseFirst = true;
+    await go('My pay has not moved in four years. I run a shop in Reno.');
+    expect(judgeCalls).toBe(1);
+  });
+  it('the drafter rule says the JSON is returned even when the person refuses', async () => {
+    await go('My pay has not moved in four years. I run a shop in Reno.');
+    expect(prompts[0].user + prompts[0].system).toContain("When the person's words refuse the campaign's request, you still return only the JSON object");
   });
 });

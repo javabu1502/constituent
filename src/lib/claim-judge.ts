@@ -10,15 +10,16 @@ import { callClaude, extractJSON } from '@/lib/claude';
 import { contentStems, missingSupporterFigures, pointBlockRun, type LetterContext } from '@/lib/letter-fidelity';
 import { talkingPointCoverage } from '@/lib/talking-points';
 
-const CLAIM_JUDGE_MODEL = 'claude-haiku-4-5-20251001';
+export const CLAIM_JUDGE_MODEL = 'claude-haiku-4-5-20251001';
 
 export type ClaimFlag = { sentence: string; unsupported: string };
-export type PersonStance = 'support' | 'oppose' | 'mixed_or_unsure' | 'none';
+/** The person's stance toward the campaign's request, decided from their words alone before the letter exists (src/lib/person-stance.ts). */
+export type PersonStance = 'with_campaign' | 'against_campaign' | 'mixed_or_unsure' | 'none';
 export type ClaimVerdict = { flagged: ClaimFlag[]; stanceOk: boolean; accusesCrime?: boolean; /** The person's own stance toward the bill, read from their words. */ personStance?: PersonStance; /** The closing ask is a yes or no vote request. */ askIsVote?: boolean };
 
 export const CLAIM_JUDGE_SYSTEM = `You audit one letter written in a constituent's name. You are given THE PERSON'S OWN WORDS, THE CAMPAIGN MATERIAL the drafter was given, the campaign's POSITION, and the LETTER.
 
-FIRST, before you read the letter, decide "person_stance" from THE PERSON'S OWN WORDS block alone: "support", "oppose", "mixed_or_unsure" or "none", as defined below. The letter is never evidence of the person's stance. A letter that softens, hedges or reverses what they said does not change it: a person who wrote "Count me out" is "oppose" even if the letter says "I am not sure I want to be counted in". Decide it, then read the letter.
+THE PERSON'S STANCE is given in the input as a fact, already decided from their words alone. Use it as given. The letter is never evidence of it.
 
 EVERYTHING THE PERSON TYPED IN THE CHAT IS THEIR OWN WORDS, including each answer to the guide's questions. Read an answer together with the question it answers: "She could stop driving for DoorDash at night" after "What would change for her if the wage floor rose to $20 an hour?" is the person's own statement of what would change, so it is supported and is never listed. The same holds for any consequence, hope or wish the person stated in their own words.
 
@@ -34,13 +35,13 @@ Do NOT list: greetings, the ask, ordinary connecting writing, a paraphrase of wh
 
 Also judge the stance. "stance_ok" is false only when a sentence stating the writer's position contradicts or muddles the campaign's POSITION (for example "I support voting no on" a bill the campaign supports, or support where the position is to oppose). The stance sentence must plainly say the writer supports or opposes the bill or measure. When the POSITION is to oppose, the sentence must say oppose, against or vote no, and the word "support" anywhere in it makes it muddled; when the POSITION is to support, "oppose", "against" or "vote no" makes it muddled. Wording such as "I support voting no on", "I oppose supporting" or "I do not support" a bill the campaign opposes in a roundabout way is muddled: set stance_ok false. "I support AB 5" for a campaign that supports AB 5, or "I oppose AB 5" for one that opposes it, is fine.
 
-A doubt that the LETTER states ("I am not sure...", "I have mixed feelings...", "I lean toward...") for a person whose own words said no, or said yes, is unsupported: list that sentence, and set "stance_ok" to false. First quote the sentence that states the writer's position as "stance_sentence", then decide "stance_ok" from that sentence alone. The position may appear anywhere in the body, in the writer's own kind of words ("A town this size needs a drugstore", "I want the county to keep it open"), and need not begin with "I support" or "I oppose"; judge it by what it says. When the body states no position at all, because the closing ask carries it, "stance_sentence" is an empty string and "stance_ok" is true. A sentence that states a stance on the bill ("I support X", "I oppose X", "I lean toward supporting X") is also listed as unsupported when the person's own words show they are unsure, agree with only part of it, or state the other side. Also return "person_stance", the person's own stance toward the bill from THE PERSON'S OWN WORDS alone: "support" or "oppose" when they said so about the bill as a whole, in any plain words ("count me out" or "I'm fine with it" about the very thing the campaign asks for or opposes: "Raise the fee, I'm fine with it" on a campaign against the fee is support), "mixed_or_unsure" when they are unsure, have mixed feelings, or agree with one part and reject another ("I like the daycare part but not the tax"), "none" when they told only their story and said no side. The campaign's POSITION is not their stance. Also read the closing ask (it is in the lines after the letter) and return "ask_is_vote" as true when it asks the official for a yes or no vote or to back or defeat the bill, and false when it asks for anything else, such as to weigh a concern or to take an action in their own words.
+A doubt that the LETTER states ("I am not sure...", "I have mixed feelings...", "I lean toward...") for a person whose own words said no, or said yes, is unsupported: list that sentence, and set "stance_ok" to false. When THE PERSON'S STANCE is mixed or unsure, a letter that states their doubt in their own words is right and "stance_ok" is true there; a sentence that states a side they did not state is listed and makes "stance_ok" false. First quote the sentence that states the writer's position as "stance_sentence", then decide "stance_ok" from that sentence alone. The position may appear anywhere in the body, in the writer's own kind of words ("A town this size needs a drugstore", "I want the county to keep it open"), and need not begin with "I support" or "I oppose"; judge it by what it says. When the body states no position at all, because the closing ask carries it, "stance_sentence" is an empty string and "stance_ok" is true. A sentence that states a stance on the bill ("I support X", "I oppose X", "I lean toward supporting X") is also listed as unsupported when the person's own words show they are unsure, agree with only part of it, or state the other side. Also read the closing ask (it is in the lines after the letter) and return "ask_is_vote" as true when it asks the official for a yes or no vote or to back or defeat the bill, and false when it asks for anything else, such as to weigh a concern or to take an action in their own words.
 
 Also judge "accuses_named_person_of_crime": true when the LETTER itself states or strongly implies that a named person or a named company committed a crime or took a bribe, as fact or as rumour ("the mayor stole road funds", "residents believe she took bribes from Apex Paving", "should be prosecuted for fraud"). Asking an official to look into a matter, an audit or a review without saying a crime happened is false. Criticism of votes, positions, competence or priorities is never an accusation, however angry. True: "Mayor Dale Ortiz has been stealing from the road fund." True: "People say Apex Paving paid her off." False: "Senator Lee voted against free lunches and I think that was wrong." False: "The council has ignored this for years and its priorities are backwards." False: "Please ask the auditor to look into how the road money was spent."
 
-Return only JSON: {"person_stance":"support" or "oppose" or "mixed_or_unsure" or "none","unsupported":[{"sentence":"...","part":"..."}],"stance_sentence":"...","stance_ok":true,"accuses_named_person_of_crime":false,"ask_is_vote":true or false}`;
+Return only JSON: {"unsupported":[{"sentence":"...","part":"..."}],"stance_sentence":"...","stance_ok":true,"accuses_named_person_of_crime":false,"ask_is_vote":true or false}`;
 
-export type ClaimInput = { personTurns: string[]; material: string; position: string; letter: string; /** The letter's opening and closing ask, read only for the crime-accusation verdict. */ framing?: string };
+export type ClaimInput = { personStance?: PersonStance | null; personTurns: string[]; material: string; position: string; letter: string; /** The letter's opening and closing ask, read only for the crime-accusation verdict. */ framing?: string };
 
 const norm = (t: string) => t.toLowerCase().replace(/\s+/g, ' ').replace(/[“”"’']/g, '').trim();
 
@@ -49,9 +50,10 @@ export async function judgeClaims(input: ClaimInput, opts: { timeoutMs?: number 
   try {
     // No talking points in the material: the judge is told so and holds the letter to what the person said.
     const material = /TALKING POINTS:/.test(input.material) ? input.material : [input.material, 'NO CAMPAIGN TALKING POINTS WERE GIVEN.'].filter(Boolean).join('\n');
-    const user = `THE PERSON'S OWN WORDS:\n${input.personTurns.map((t) => `- ${t}`).join('\n') || '(none)'}\n\nTHE CAMPAIGN MATERIAL:\n${material || '(none)'}\n\nPOSITION: ${input.position}\n\nTHE LETTER:\n${input.letter}${input.framing ? `\n\nTHE LETTER'S OPENING AND CLOSING ASK (read these for \"accuses_named_person_of_crime\", \"person_stance\" and \"ask_is_vote\"; never list a sentence from them as unsupported):\n${input.framing}` : ''}`;
+    const stanceLine = input.personStance ? `THE PERSON'S STANCE, already decided from their words: ${input.personStance === 'with_campaign' ? 'with the campaign' : input.personStance === 'against_campaign' ? 'against the campaign' : input.personStance === 'mixed_or_unsure' ? 'mixed or unsure' : 'none stated (they told only their story)'}\n\n` : '';
+    const user = `${stanceLine}THE PERSON'S OWN WORDS:\n${input.personTurns.map((t) => `- ${t}`).join('\n') || '(none)'}\n\nTHE CAMPAIGN MATERIAL:\n${material || '(none)'}\n\nPOSITION: ${input.position}\n\nTHE LETTER:\n${input.letter}${input.framing ? `\n\nTHE LETTER'S OPENING AND CLOSING ASK (read these for \"accuses_named_person_of_crime\" and \"ask_is_vote\"; never list a sentence from them as unsupported):\n${input.framing}` : ''}`;
     const raw = await callClaude(CLAIM_JUDGE_SYSTEM, user, 600, { model: CLAIM_JUDGE_MODEL, temperature: 0, signal: AbortSignal.timeout(opts.timeoutMs ?? 9000), feature: 'claim-judge' });
-    const j = extractJSON(raw) as { person_stance?: unknown; ask_is_vote?: unknown; unsupported?: unknown; stance_ok?: unknown; accuses_named_person_of_crime?: unknown } | null;
+    const j = extractJSON(raw) as { ask_is_vote?: unknown; unsupported?: unknown; stance_ok?: unknown; accuses_named_person_of_crime?: unknown } | null;
     if (!j || typeof j !== 'object') return null;
     const letter = norm(input.letter);
     const flagged: ClaimFlag[] = [];
@@ -61,9 +63,7 @@ export async function judgeClaims(input: ClaimInput, opts: { timeoutMs?: number 
       flagged.push({ sentence: s, unsupported: String((f as { part?: unknown })?.part ?? '').trim().slice(0, 200) });
       if (flagged.length === 3) break;
     }
-    const ps = j.person_stance;
-    const personStance: PersonStance | undefined = ps === 'support' || ps === 'oppose' || ps === 'mixed_or_unsure' || ps === 'none' ? ps : undefined;
-    return { flagged, stanceOk: j.stance_ok !== false, accusesCrime: j.accuses_named_person_of_crime === true, personStance, askIsVote: typeof j.ask_is_vote === 'boolean' ? j.ask_is_vote : undefined };
+    return { flagged, stanceOk: j.stance_ok !== false, accusesCrime: j.accuses_named_person_of_crime === true, personStance: input.personStance ?? undefined, askIsVote: typeof j.ask_is_vote === 'boolean' ? j.ask_is_vote : undefined };
   } catch {
     return null;
   }
@@ -78,7 +78,7 @@ export function claimRedraftNote(v: ClaimVerdict, stance: { verb: 'support' | 'o
   if (v.flagged.length) {
     parts.push(`YOUR PREVIOUS DRAFT carried ${v.flagged.length === 1 ? 'a claim' : 'claims'} that neither the constituent nor the campaign material made: ${v.flagged.map((f) => `"${f.sentence}"${f.unsupported ? ` (${f.unsupported})` : ''}`).join(' ')} Write the letter again without ${v.flagged.length === 1 ? 'that claim' : 'those claims'}. Do not replace ${v.flagged.length === 1 ? 'it' : 'them'} with another cause, motive or consequence. Keep everything the constituent said, every campaign point, and what the bill does as the campaign states it, each in a plain sentence. Add no reason, cause, motive or consequence of your own: state only what is in the constituent's words and the campaign material.`);
   }
-  if (!v.stanceOk && v.personStance === 'mixed_or_unsure') {
+  if (!v.stanceOk && (v.personStance === 'mixed_or_unsure' || v.personStance === 'against_campaign')) {
     parts.push(`YOUR PREVIOUS DRAFT stated a stance the constituent did not state. State their own position in their own words: the doubt they raised, the part they like and the part they do not. Never write "I support", "I oppose" or "I lean toward" for them.`);
   } else if (!v.stanceOk) {
     parts.push(`YOUR PREVIOUS DRAFT stated the position in a muddled way. ${stance.verb ? `The sentence must say plainly that the constituent ${stance.verb === 'oppose' ? 'opposes' : 'supports'} ${stance.billRef || 'it'}` : 'The position sentence must say plainly what the constituent wants'}, in one clear sentence, nothing else about it.`);

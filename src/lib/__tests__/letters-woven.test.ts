@@ -10,6 +10,7 @@ vi.mock('@/lib/claude', async () => {
   return {
     ...actual,
     callClaude: vi.fn(async (s: string, u: string, _m: number, opts: { feature?: string } = {}) => {
+      if (opts.feature === 'person-stance') return '{}';
       if (opts.feature === 'point-check') return 'YES';
       systems.push(`${s}\n${u}`);
       return queue.length > 1 ? queue.shift()! : queue[0];

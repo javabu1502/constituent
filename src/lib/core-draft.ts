@@ -11,7 +11,8 @@ import { validateCampaignAsk, campaignAskProblem } from '@/lib/envelope';
 import { detectLanguage, joinOriginalTurns, translateToEnglish, translateToSpanish, type SupportedLanguage } from '@/lib/language';
 import { cleanBillTitle, answerTurns, letterProblems, pointBlockRun, stripLetterProblemsDetailed, stripCadenceDetailed, cadenceSentences, collapsedByChecks, restoreLostPoints,
   restorePersonSentences, cosponsorToSupport, missingSupporterFigures, standingFromPhrase, standingOpening, openingHasStanding, statedDoubt, subjectUnsupported, askBorrowedSentences, askLeadSentences, askLeadRepeatsBody, dropRepeatedSentences, dropCoveredByOpening, cutBackKeepsPoint, dedupeStanding, type LetterContext } from '@/lib/letter-fidelity';
-import { judgeClaims, claimRedraftNote, redraftLoses, type ClaimVerdict } from '@/lib/claim-judge';
+import { judgeClaims, claimRedraftNote, redraftLoses, type ClaimVerdict, type PersonStance } from '@/lib/claim-judge';
+import { readStance } from '@/lib/person-stance';
 import { weavePlan, weavePlanText, reorderBlock } from '@/lib/letter-weave';
 import { detectStance, detectViewOfCampaign, isInjection, classifyAnswer as classifyGuideAnswer } from '@/lib/guide-engine';
 import { withoutInstructions, withholdSentences } from '@/lib/campaign-guide-state';
@@ -393,7 +394,7 @@ unless one chamber plainly cannot act. Never contradict what you wrote in
 jurisdiction_reason: if the reason names senators, this is "senate".
 
 ${officialStance ? '\nAlso write "side": the answer you argued for, exactly "YES" or "NO".\n' : ''}${weaveText ? `\n${weaveText}\n` : ''}${original ? '\nThe constituent wrote in Spanish, but the letter goes to an English-speaking office: "body", "subject", "opening" and "ask" are all in ENGLISH. Also write "body_es": a faithful Spanish rendering of "body", sentence for sentence, so they can read what is being sent in their name. Same facts, same order, nothing added. No dashes.\n' : ''}
-Return ONLY JSON. Inside JSON string values, write any quotation marks as single quotes or escape them with a backslash. Never explain, refuse, or add notes: {"body": "...", "subject": "...", "opening": "...", "standing": "...", "ask": "..."${officialStance ? ', "side": "YES"|"NO"' : ''}${original ? ', "body_es": "..."' : ''}, "jurisdiction_reason": "...", "federal_chamber": "senate"|"house"|"both", "jurisdiction": {"federal": 0|1|2, "state": 0|1|2, "local": 0|1|2}}`;
+Return ONLY JSON. When the person's words refuse the campaign's request, you still return only the JSON object, with no prose before it; the refusal is handled elsewhere. Inside JSON string values, write any quotation marks as single quotes or escape them with a backslash. Never explain, refuse, or add notes: {"body": "...", "subject": "...", "opening": "...", "standing": "...", "ask": "..."${officialStance ? ', "side": "YES"|"NO"' : ''}${original ? ', "body_es": "..."' : ''}, "jurisdiction_reason": "...", "federal_chamber": "senate"|"house"|"both", "jurisdiction": {"federal": 0|1|2, "state": 0|1|2, "local": 0|1|2}}`;
 
   // The precise action the ask sentence must carry (validated after).
   const stanceVerb =
@@ -503,7 +504,18 @@ Draft the core message.`;
     let claimRedrafted = false;
     let claimFolded = false;
     let accusesCrime = false;
-    let personStance: string | null = null;
+    // The person's stance is read from their words in its own small call, started now so it runs alongside the first draft, and awaited
+    // before any letter is returned. Against the campaign: the existing 409, whatever the drafts did. A failed call leaves null.
+    let personStance: PersonStance | null = null;
+    const stanceTask: Promise<PersonStance | null> | null = campaign && hasFixedPosition(campaign) && !isNeutralAction(campaign) ? readStance(campaign, figureTurns) : null;
+    let stanceSettled = false;
+    const settleStance = async (): Promise<NextResponse | null> => {
+      if (stanceSettled || !stanceTask) return null;
+      stanceSettled = true;
+      personStance = await stanceTask;
+      console.info('[generate-core] person stance call:', personStance ?? 'failed: falling back to the marker and the wrong-side-ask check');
+      return personStance === 'against_campaign' ? contraryResponse() : null;
+    };
     let firstPassed: Candidate | null = null;
     const DASH_NOTE = 'YOUR PREVIOUS DRAFT USED A DASH (an em dash or en dash). Write the same text again with no dash anywhere. Keep every word and every fact, change nothing else. Where the dash joined two statements, make each statement its own sentence. Where it set something off, use commas.';
     // Three attempts. They are for a model that returned prose instead of
@@ -573,10 +585,14 @@ Draft the core message.`;
       }
       registerCandidate(body, out);
       if (wantsDashRetry) candidates[candidates.length - 1].hard += 0.5;
-      // One judge call, on the first draft only. A failure or a timeout leaves claimNote empty and the draft ships as it is.
-      if (attempt === 0 && !claimJudged && Date.now() < deadline - 16_000) {
+      // One judge call, on the first draft that parses. A failure or a timeout leaves claimNote empty and the draft ships as it is. The guard
+      // leaves the judge's own 9 s limit plus the rest of the pass (it was 16 s, which skipped it after a slow first draft).
+      if (!claimJudged && Date.now() < deadline - 10_000) {
         claimJudged = true;
+        const early = await settleStance();
+        if (early) return early;
         const verdict: ClaimVerdict | null = await judgeClaims({
+          personStance,
           personTurns: figureTurns,
           material: [letterCtx.material, campaign?.ask ? `ASK: ${campaign.ask}` : '', points.length ? `TALKING POINTS:\n${points.join('\n')}` : ''].filter(Boolean).join('\n'),
           position: campaign ? (stanceVerb ? `the campaign ${stanceVerb === 'oppose' ? 'opposes' : 'supports'} ${campaign.bill_ref || campaign.headline}. The person's own stance is to be read from their words only` : 'no side taken; the campaign asks what they think') : `their goal: ${inputGoal || 'none stated'}`,
@@ -586,13 +602,9 @@ Draft the core message.`;
         if (verdict) {
           const v = { ...verdict, stanceOk: verdict.stanceOk || !stanceVerb };
           if (v.flagged.length || !v.stanceOk || v.accusesCrime) claimNote = claimRedraftNote(v, { verb: stanceVerb === 'oppose' || stanceVerb === 'support' ? stanceVerb : null, billRef: campaign?.bill_ref });
-          console.info('[generate-core] claim judge:', JSON.stringify({ flagged: v.flagged, stanceOk: v.stanceOk, accusesCrime: !!v.accusesCrime, personStance: v.personStance, askIsVote: v.askIsVote }));
-          personStance = v.personStance ?? null;
-          if (!v.personStance) console.warn('[generate-core] claim judge returned no person_stance: stance decisions fall to the judge-failed path');
-          // The person's own words say the opposite of this campaign: no letter under its ask, whatever else the draft holds.
-          if (campaign && hasFixedPosition(campaign) && !isNeutralAction(campaign) && v.personStance && v.personStance === (campaign.direction === 'oppose' ? 'support' : 'oppose')) return contraryResponse();
+          console.info('[generate-core] claim judge:', JSON.stringify({ flagged: v.flagged, stanceOk: v.stanceOk, accusesCrime: !!v.accusesCrime, personStance, askIsVote: v.askIsVote }));
           // An unsure person's letter that asks for a yes/no vote gets the one redraft, with a note that the ask must be theirs.
-          if (campaign && v.personStance === 'mixed_or_unsure' && v.askIsVote) {
+          if (campaign && personStance === 'mixed_or_unsure' && v.askIsVote) {
             claimNote = `${claimNote ? `${claimNote}\n\n` : ''}YOUR PREVIOUS DRAFT asked the official for a yes or no vote, but the constituent is unsure or agrees with only part of it. The ask must be what they asked for, or ask the official to weigh the concern they raised before voting. Do not ask for a yes or no vote. Keep everything else.`;
           }
           accusesCrime = !!v.accusesCrime;
@@ -775,7 +787,7 @@ Draft the core message.`;
       const blocking = auditMessageQuality(body, { source: 'ai' }).filter((i) => i.level === 'block');
       if (blocking.length === 0) {
         // The first draft passed every check and the judge flagged it: the one redraft. The first draft is kept to fall back on.
-        if (attempt === 0 && claimNote && !claimRedrafted && Date.now() < deadline - 14_000) {
+        if (attempt < 2 && claimNote && !claimRedrafted && !claimFolded && Date.now() < deadline - 14_000) {
           claimRedrafted = true;
           firstPassed = { body, out, hard: candidates[candidates.length - 1]?.hard ?? 0 };
           correction = claimNote;
@@ -965,6 +977,7 @@ Draft the core message.`;
       openingFinal = openingFinal ? `${openingFinal} I live in ${city}.` : `I live in ${city}.`;
       if (!repaired.includes('opening')) repaired.push('opening');
     }
+    { const early = await settleStance(); if (early) return early; }
     const rawAsk = deDash(String(out?.ask ?? '').trim());
     const askInEnglish = english(rawAsk);
     // Campaign asks must name the bill and match the direction exactly —
