@@ -362,7 +362,7 @@ export function looksLikeRequest(s: string): boolean {
   return WORDS(t).length >= 3 && !THIRD_SUBJECT.test(t) && !FP_EN.test(t) && !/\b(is|are|was|were|has|have|keeps|es|son|est[aá]n?|hay)\b/i.test(t);
 }
 
-const HEDGE = /^\W*(i )?(don'?t|do not|dunno|idk)( really)? know\b|\bnot sure\b|^\W*(no s[eé]|no estoy seguro|ni idea|whatever|anything|something)\W*$/i;
+const HEDGE = /^\W*(?:(?:honestly|pues|well|um|uh|ok|okay)\W+)*(?:(?:i )?(?:told you|said)(?: you)? (?:i )?(?:don'?t|do not|dunno)|(?:i )?(?:don'?t|do not|dunno)( really)? know|dunno|idk|no clue|no idea|up to you|beats me|lo que (?:usted )?(?:crea|diga|quiera)|ni idea)\b|\bwhatever (you|u) (think|want|say|like)\b|\byou tell me\b|\bnot sure\b|^\W*(no s[eé]|no estoy seguro|ni idea|whatever|anything|something)\W*$/i;
 
 /** Sentences in `text` that are requests and not accusations. */
 function requestSentences(text: string): string[] {
@@ -374,6 +374,30 @@ function requestSentences(text: string): string[] {
  * ask unless it is a decline, a hedge or a question back; else any request
  * they wrote. Empty when there is none.
  */
+/** The one second try at the ask, after a reply that only described their situation. */
+export function secondAskQuestion(lang: Lang): string {
+  return lang === 'es' ? '¿Qué es lo que quiere que hagan sus funcionarios? Basta con una frase corta.' : 'What is the one thing you want your officials to do? A short sentence is enough.';
+}
+
+/** A decline: a short reply, or short sentences, and nothing else ("idk whatever you think"). A long sentence that holds a hedge is content, never a decline. */
+export function isPureHedge(reply: string): boolean {
+  const parts = reply.split(/[.!?;\n]+/).map((x) => x.trim()).filter(Boolean);
+  return parts.length > 0 && parts.every((x) => HEDGE.test(x) && WORDS(x).length <= 6);
+}
+
+/** Each reply they gave to a question asking what they want done, in order (a decline, a question back or an empty reply is skipped). */
+export function askQuestionReplies(messages: ReadonlyArray<{ role: string; content: string }>): string[] {
+  const out: string[] = [];
+  for (let i = 1; i < messages.length; i++) {
+    if (messages[i].role !== 'assistant' || questionIntent(messages[i].content) !== 'ask') continue;
+    const reply = messages.slice(i + 1).find((x) => x.role === 'user');
+    if (!reply) continue;
+    const r = reply.content.trim();
+    if (classifyAnswer(r) === 'answer' && !isQuestionToGuide(r) && !isPureHedge(r)) out.push(r);
+  }
+  return out;
+}
+
 export function askFromTheirWords(messages: ReadonlyArray<{ role: string; content: string }>): string {
   for (let i = 1; i < messages.length; i++) {
     const m = messages[i];
@@ -381,7 +405,7 @@ export function askFromTheirWords(messages: ReadonlyArray<{ role: string; conten
     const reply = messages.slice(i + 1).find((x) => x.role === 'user');
     if (!reply) continue;
     const r = reply.content.trim();
-    if (classifyAnswer(r) !== 'answer' || HEDGE.test(r) || isQuestionToGuide(r)) continue;
+    if (classifyAnswer(r) !== 'answer' || isPureHedge(r) || isQuestionToGuide(r)) continue;
     const clean = sentences(r).filter((s) => !isAccusation(s));
     if (!clean.length) continue;
     const whole = clean.join(' ');
@@ -503,7 +527,7 @@ export function repairPersonalWhy(model: string, ctx: HandoffCtx, lang: Lang, mi
     if (!isFirstPerson(s) && !stakeReplies.has(s.trim()) && !isStakeQuote(s) && !(lang === 'es' && /\b\p{L}{3,}o\b/u.test(s) && !THIRD_SUBJECT.test(s))) return false;
     // What they asked for is the ask, never part of the why.
     if (askText && bestOverlap(askText, [s]) >= 0.7 && bestOverlap(s, [askText]) >= 0.7) return false;
-    if (isAccusation(s) || HEDGE.test(s) || /^\W*(i|we) (don'?t|do not|can'?t|cannot|won'?t) (know|say|think|remember)\b|^\W*no (s[eé]|recuerdo)\b/i.test(s)) return false;
+    if (isAccusation(s) || isPureHedge(s)) return false;
     if (hasRequest(s) && !/\b(i|we) need to (take|go|drive|get|pay|buy|work|keep)\b/i.test(s)) return false;
     const l = sentLang(s);
     if (l && l !== lang) return false;
@@ -517,7 +541,7 @@ export function repairPersonalWhy(model: string, ctx: HandoffCtx, lang: Lang, mi
   // is an accusation, a request, the ask, in another language, or not theirs is dropped.
   const modelSentences = sentences(model.trim());
   const keepable = (x: string) => {
-    if (isAccusation(x) || HEDGE.test(x)) return false;
+    if (isAccusation(x) || isPureHedge(x)) return false;
     if (askText && bestOverlap(askText, [x]) >= 0.7 && bestOverlap(x, [askText]) >= 0.7) return false;
     if (hasRequest(x) && !/\b(i|we) need to (take|go|drive|get|pay|buy|work|keep)\b/i.test(x)) return false;
     const l = sentLang(x);
@@ -555,7 +579,8 @@ export function ownedBy(sentence: string, their: string, share = 0.7): boolean {
  * theirs, or is an accusation, or says "you" where they never did; an empty ask is filled from their words.
  */
 export function repairAsk(model: string, ctx: HandoffCtx): { text: string; changed: string | null } {
-  const m = model.trim();
+  // A decline is never the ask.
+  const m = isPureHedge(model.trim()) ? '' : model.trim();
   const their = ctx.ownTurns.join(' ');
   const drift = /\b(you|your|yours)\b/i.test(m) && !/\b(you|your|yours|usted|ustedes)\b/i.test(their);
   if (m && !drift) {
