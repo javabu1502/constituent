@@ -261,6 +261,7 @@ async function storyThemes(ctx: ToolContext, slug: string) {
     .from('campaign_insights')
     .select('summary, themes, model_version, created_at')
     .eq('campaign_id', c.id)
+    .eq('kind', 'stories')
     .order('created_at', { ascending: false })
     .limit(1);
   const { data: stories } = await ctx.db
