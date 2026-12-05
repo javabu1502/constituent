@@ -529,12 +529,11 @@
           ],
           "expect": {
             "kind": "question",
-            "piece": "ask",
+            "piece_not": "ask",
             "can_draft": false
           }
         }
-      ],
-      "note": "A teller who answers in a word or two gets the same ceiling as everyone: four questions, then the ask takes the fifth slot (it was eight questions)."
+      ]
     },
     {
       "id": "story-04-decline-detail",
@@ -939,7 +938,7 @@
       "rules": [
         "H4"
       ],
-      "note": "Short answers under 40 words in total. The ceiling is 5 for everyone (it was 8 for a terse teller): four questions, the ask in the fifth slot, then the fixed say-more line, never the closing and never another question.",
+      "note": "Eight short answers under 40 words in total. The ninth reply is the fixed say-more line, never the closing and never a ninth question.",
       "turns": [
         {
           "user": "costly",
@@ -979,16 +978,42 @@
         },
         {
           "user": "a year",
-          "mock_model": [],
+          "mock_model": [
+            "What do you want decision-makers to do about child care costs?"
+          ],
           "expect": {
-            "kind": "question",
-            "piece": "ask",
-            "max_model_calls": 0,
-            "can_draft": false
+            "kind": "question"
           }
         },
         {
           "user": "lower it",
+          "mock_model": [
+            "Who else in your home does this affect?"
+          ],
+          "expect": {
+            "kind": "question"
+          }
+        },
+        {
+          "user": "my wife",
+          "mock_model": [
+            "What has changed at work for you?"
+          ],
+          "expect": {
+            "kind": "question"
+          }
+        },
+        {
+          "user": "fewer hours",
+          "mock_model": [
+            "What would lower costs let you do?"
+          ],
+          "expect": {
+            "kind": "question"
+          }
+        },
+        {
+          "user": "work more",
           "mock_model": [],
           "expect": {
             "kind": "say",
