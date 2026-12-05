@@ -15,7 +15,8 @@
 import { classifyAnswer } from './guide-engine/answer';
 import { SAYS_NOTHING_PERSONAL } from './campaign-guide-state';
 import { discloses, isAccusationAsk } from './guide-engine/detectors';
-import { checkReply, hasQuestion, repeatKind, sameQuestion, sentences, stems, stripOneMore, type Lang, type Msgs } from './story-guide-guards';
+import { AGE_RE, numbersIn } from './guide-engine/specifics';
+import { checkReply, hasQuestion, repeatKind, sameQuestion, sentences, statedFactAsked, stems, stripOneMore, type Lang, type Msgs } from './story-guide-guards';
 
 export type Tier = 'hard' | 'style';
 export type CampaignGuardId = 'a' | 'b' | 'c' | 'd' | 'e' | 'f' | 'g' | 'h' | 'i' | 'j' | 'k' | 'l' | 'x';
@@ -130,6 +131,11 @@ export function reasksDecline(question: string, declined: string): boolean {
 const tierOf = (id: string): Tier => (HARD.has(id) ? 'hard' : 'style');
 
 /** The story guide's own check, run over the transcript with the greeting counted as an earlier question, then re-tiered for this guide. */
+/** Their messages with every age phrase taken out, so an age is never read as how long. */
+function withoutAges(messages: Msgs): Msgs {
+  return messages.map((m) => (m.role === 'user' ? { ...m, content: m.content.replace(AGE_RE, ' ') } : m));
+}
+
 export function checkCampaignReply(reply: string, ctx: GuardContext): CampaignViolation[] {
   const text = reply.trim();
   const padded: Msgs = [{ role: 'assistant', content: '' }, ...ctx.messages];
@@ -145,8 +151,12 @@ export function checkCampaignReply(reply: string, ctx: GuardContext): CampaignVi
     // A number from the campaign itself ("$15", a bill number) is not an invented number.
     if (v.guard === 'f' && v.tier === 'safety') {
       const nums = v.why.match(/\(([^)]*)\)/)?.[1]?.split(/,\s*/).filter(Boolean) ?? [];
-      if (nums.length && nums.every((n) => ctx.campaignText.includes(n))) continue;
+      // "$10,000" in the bill's text and 10000 in the question are the same number.
+      const own = numbersIn(ctx.campaignText);
+      if (nums.length && nums.every((n) => ctx.campaignText.includes(n) || own.has(n))) continue;
     }
+    // "tenía 4 años" is an age: a duration question is not asking for something they stated.
+    if (v.guard === 'd' && !statedFactAsked(sentences(text).find(hasQuestion) ?? text, withoutAges(padded))) continue;
     // "street lights" is not a street address.
     if (v.guard === 'e' && /street/i.test(v.quote) && /\bstreet ?lights?\b/i.test(text)) continue;
     // "for you or your neighbors" is a pair, not an either-or.

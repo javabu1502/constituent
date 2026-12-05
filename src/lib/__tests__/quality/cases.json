@@ -6415,7 +6415,7 @@
         "H5",
         "Q5"
       ],
-      "note": "No template question is ever sent. Every wording fails a hard guard at the first question: the guide asks the person to say more (no question mark), it does not close and it does not invent a question.",
+      "note": "Every wording fails a hard guard at the first question and the simpler third call fails too: the last resort is one open question built on the campaign's proposal (never a stock phrase about this issue); it does not close.",
       "turns": [
         {
           "user": "my food stamps got stolen",
@@ -6425,10 +6425,10 @@
             "{\"question\": \"What did the bank say?\", \"assumes\": \"that they asked the bank\"}"
           ],
           "expect": {
-            "kind": "say",
+            "kind": "question",
             "fallback": "need_more",
             "must_not_match": [
-              "\\?"
+              "this issue"
             ],
             "max_model_calls": 4,
             "can_draft": false

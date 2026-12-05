@@ -42,6 +42,19 @@ const MONTHS = 'january february march april may june july august september octo
 
 const NOT_PLACES = new Set([...MONTHS, 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']);
 
+const NUM_W = 'two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce';
+/** "tenía 4 años", "she was 4", "my 4-year-old", "de 4 años": an age, not a stretch of time. */
+export const AGE_RE = new RegExp([
+  `\\b(?:tenía|tenia|tienen|tenían|tiene|tengo|tenemos|cumplió|cumple|cumplía)\\s+(?:\\d+|${NUM_W})\\s+(?:años?|meses)(?![\\p{L}])(?:\\s+de edad)?`,
+  `\\b(?:de|con)\\s+(?:\\d+|${NUM_W})\\s+(?:años?|meses)(?:\\s+de edad)?(?![\\p{L}])`,
+  `\\b(?:\\d+|${NUM_W})\\s+años\\s+de edad\\b`,
+  `\\b(?:\\d+|${NUM_W})[- ](?:years?|months?)[- ]old\\b`,
+  `\\b(?:aged?|turned|turns|turning)\\s+(?:\\d+|${NUM_W})\\b`,
+  `\\b(?:was|is|were|am|when (?:he|she|they|i|we) (?:was|were))\\s+(?:\\d+|${NUM_W})\\b(?!\\s+(?:months?|weeks?|days?|hours?|years?|minutes?|times|percent|dollars|bucks)\\b)`,
+].join('|'), 'giu');
+/** A text with every age phrase taken out, so an age is never read as how long. */
+export const withoutAgePhrases = (text: string): string => text.replace(AGE_RE, ' ');
+
 const DUR_RE = /\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten|a|an|un|una|dos|tres|cinco)\s+(months?|years?|weeks?|days?|meses|años?|semanas?|días?)\b|\bfor (a|an) (while|month|year|week)\b|\b(since|desde) [a-záéíóú]*\s?\d{4}\b/gi;
 /** Amounts stated loosely: "like 1400 a month", "about 10k a year", "almost all my salary". */
 const LOOSE_MONEY_RE = /\b(?:like|about|around|almost|roughly|nearly|over|under|casi|como|unos)\s+(?:\$\d[\d,.]*k?|\d[\d,.]*k\b|\d[\d,.]*\s*(?:a|per|each|every|al|por)\s+(?:month|year|week|day|hour|mes|a[nñ]o|semana|d[ií]a)\b|(?!(?:19|20)\d\d\b)\d{3,}(?:,\d{3})*\b)|\b\d[\d,.]*k?\s*(?:a|per|each|every|al|por)\s+(?:month|year|week|mes|a[nñ]o|semana)\b|\b(?:all|most|half|a third|much) of my (?:salary|pay|paycheck|income|wages|check)\b|\b(?:almost|nearly) (?:all|every(?:thing)?) (?:of )?my (?:salary|pay|paycheck|income|wages)\b|\b(?:todo|casi todo|la mitad de) (?:mi|el) (?:sueldo|salario|ingreso)\b/gi;
@@ -56,7 +69,7 @@ const roleNoun = (r: string): string => VERB_ROLES[r] ?? r;
 const grab = (re: RegExp, text: string): string[] => [...text.matchAll(new RegExp(re.source, re.flags.includes('g') ? re.flags : re.flags + 'g'))].map((m) => m[0]);
 
 export function specificsIn(text: string): Specifics {
-  const durations = grab(DUR_RE, text);
+  const durations = grab(DUR_RE, withoutAgePhrases(text));
   const money = [...grab(MONEY_RE, text), ...grab(LOOSE_MONEY_RE, text)];
   const counts = grab(COUNT_RE, text);
   const dates = grab(DATE_RE, text);
