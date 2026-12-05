@@ -67,3 +67,13 @@ describe('the register note is computed only from the person\'s own turns', () =
     expect(systems[0]).toMatch(/58 miles/);
   });
 });
+
+describe('numbers stay whole in a kept phrase', () => {
+  it('never splits between digits', () => {
+    const a = senderRegister(['We lost about $2,100 on the roof last year. Anyway.']);
+    const b = senderRegister(['If it passes we would lose roughly $90,000 in grants.']);
+    for (const r of [a, b]) for (const p of r.phrases) expect(p).not.toMatch(/\$\d{1,2}$|\$\d{1,2}\s/);
+    expect([...a.phrases, ...b.phrases].some((p) => /\$2,100/.test(p) || /\$90,000/.test(p))).toBe(true);
+    expect([...a.phrases, ...b.phrases].join(' ')).not.toMatch(/lost about \$2\b(?!,)/);
+  });
+});

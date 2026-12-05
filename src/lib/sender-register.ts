@@ -54,8 +54,10 @@ export function senderRegister(turns: string[]): SenderRegister {
   const scored: Array<{ phrase: string; score: number; at: number }> = [];
   let at = 0;
   for (const s of sentences) {
-    for (const c of s.split(/[,;:.!?]+\s*|\s+(?:and|but|so|because)\s+/i)) {
-      const phrase = clean(c);
+    // A comma or point between digits belongs to the number ($2,100, 3.5) and never splits a phrase.
+    const guarded = s.replace(/(\d)([,.])(?=\d)/g, (_m, d: string, c: string) => `${d}${c === ',' ? '\u0001' : '\u0002'}`);
+    for (const c of guarded.split(/[,;:.!?]+\s*|\s+(?:and|but|so|because)\s+/i)) {
+      const phrase = clean(c.replace(/\u0001/g, ',').replace(/\u0002/g, '.'));
       const score = phrase ? keepScore(phrase) : 0;
       if (score > 0 && !scored.some((x) => x.phrase.toLowerCase() === phrase.toLowerCase())) scored.push({ phrase, score, at });
       at++;
