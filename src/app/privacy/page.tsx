@@ -7,7 +7,7 @@ export const metadata: Metadata = {
 };
 
 // The day the organization letter change takes effect. Change this at merge.
-const EFFECTIVE_DATE = 'December 8, 2026';
+const EFFECTIVE_DATE = 'December 5, 2026';
 // Month shown at the top of the page.
 const LAST_UPDATED = 'December 2026';
 
