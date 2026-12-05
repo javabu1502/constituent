@@ -185,16 +185,41 @@ export function draftHasAsk(body: string, askText: string): boolean {
   return false;
 }
 
+// A reply with a verb of its own is a sentence of theirs; one without is a fragment ("more daycares open please, near work").
+const AUX_RE = /\b(is|are|was|were|be|been|am|do|does|did|don'?t|doesn'?t|can|can'?t|cannot|could|should|shouldn'?t|will|won'?t|would|must|have|has|had|need|needs|want|wants|wish|hope|let|keep|stop|so that)\b|\b(i|we|they|he|she|it|you|nobody|no one)\b/i;
+const ES_NOUN_START = /^\W*(m[aá]s|menos|mejor(?:es)?|un|una|unos|unas|el|la|los|las|ayuda|apoyo|seguro|escuelas?|guarder[ií]as?|clínicas?|cl[ií]nicas?)\b/i;
+const ES_VERB_RE = /\b(es|son|est[aá]n?|hay|tiene[n]?|puede[n]?|deber[ií]an|deben|quiero|necesito|necesitamos)\b/i;
+
+/** True when a reply to the ask question has no finite verb of its own: "more daycares open please, near work", "ayuda para los abuelos". */
+export function isVerblessAsk(text: string): boolean {
+  const first = splitSent(text.trim())[0]?.trim() ?? '';
+  if (!first) return false;
+  if (/[áéíóúñ¿¡]|^\W*(que|quiero|necesito|no)\b/i.test(first) || ES_NOUN_START.test(first)) {
+    if (/^\W*(que|quiero|necesito|no)\b/i.test(first) || ES_VERB_RE.test(first) || IMPERATIVE_START.test(first)) return false;
+    return ES_NOUN_START.test(first);
+  }
+  if (IMPERATIVE_START.test(first) || AUX_RE.test(first)) return false;
+  return FRAGMENT_START.test(first) || /^\W*(?:[a-z'-]+\s+){1,}[a-z'-]+/i.test(first);
+}
+
 /** The ask in the teller's own words, for a draft that lost it: their reply, each sentence with a capital letter and an end
- *  mark, nothing else changed. No frame is put in front of it ("I want decision-makers to" is never added). */
+ *  mark, nothing else changed. A sentence of theirs is never framed. A reply with no verb of its own (a fragment) gets "I want"
+ *  (Spanish "Quiero") in front so it reads as a want and not as something that happened. */
 export function restoredAskText(askText: string): string {
   const sents = splitSent(askText.trim());
   if (!sents.length) return '';
-  const fixed = sents.map((x) => {
+  const fix = (x: string) => {
     const t = x.trim().replace(/^\W+(?=\p{L})/u, (m) => (/^[¿¡"“']+$/.test(m) ? m : ''));
     const cap = t.replace(/\p{L}/u, (c) => c.toUpperCase());
     return /[.!?…"”)]$/.test(cap) ? cap : `${cap}.`;
-  });
+  };
+  const fixed = sents.map(fix);
+  if (isVerblessAsk(askText)) {
+    const es = /[áéíóúñ¿¡]/i.test(sents[0]) || ES_NOUN_START.test(sents[0]);
+    const body = sents[0].trim().replace(/\s*\b(?:please|por favor)\b\s*(,)?/gi, (_m, c) => c ?? '').replace(/\s+,/g, ',').replace(/[.!?]+$/, '').trim();
+    const lower = body.charAt(0).toLowerCase() + body.slice(1);
+    fixed[0] = fix(`${es ? 'Quiero' : 'I want'} ${lower}`);
+  }
   return fixed.join(' ').slice(0, 600);
 }
 

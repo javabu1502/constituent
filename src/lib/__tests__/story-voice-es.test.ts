@@ -52,3 +52,27 @@ describe('money in titles', () => {
     expect(await settleTitle('Pagamos 2300 de renta', 'x', { tellerText: teller, tellerMsgs: [teller], topic: [], declinedNote: '', log })).toBe('Pagamos $2,300 de renta');
   });
 });
+
+import { isVerblessAsk } from '../story-ask';
+describe('an ask typed as a fragment reads as a want', () => {
+  it('detects verbless replies and leaves sentences alone', () => {
+    expect(isVerblessAsk('more daycares open please, near work')).toBe(true);
+    expect(isVerblessAsk('more slots so nobody waits')).toBe(false);
+    expect(isVerblessAsk('open saturdays again')).toBe(false);
+    expect(isVerblessAsk('Put the stop back.')).toBe(false);
+    expect(isVerblessAsk('I want the clinic open')).toBe(false);
+    expect(isVerblessAsk('Help for grandparents like me.')).toBe(false);
+    expect(isVerblessAsk('que la ayuda no tarde tanto')).toBe(false);
+    expect(isVerblessAsk('más guarderías abiertas cerca del trabajo')).toBe(true);
+  });
+  it('restores a fragment with I want / Quiero and a sentence unframed', () => {
+    expect(restoredAskText('more daycares open please, near work')).toBe('I want more daycares open, near work.');
+    expect(restoredAskText('más guarderías abiertas cerca del trabajo')).toBe('Quiero más guarderías abiertas cerca del trabajo.');
+    expect(restoredAskText('open saturdays again')).toBe('Open saturdays again.');
+    expect(restoredAskText('que la ayuda no tarde tanto')).toBe('Que la ayuda no tarde tanto.');
+  });
+  it('the prompt, the ask notes and the summary say so', () => {
+    expect(STORY_COMPOSE_PROMPT).toContain('"I want more daycares open, near work."');
+    for (const g of [true, 'judge'] as const) expect(lengthNoteFor(30, g, 'x')).toContain('I want more daycares open, near work.');
+  });
+});

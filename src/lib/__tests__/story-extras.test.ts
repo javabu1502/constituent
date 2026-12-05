@@ -118,3 +118,11 @@ describe('summary language and gender (Spanish audit)', () => {
     expect(sys).toMatch(/Add nothing the story does not say/);
   });
 });
+
+describe('the last sentence is an ask, not an event', () => {
+  it('the summary instruction says so', async () => {
+    let sys = '';
+    await deriveStoryExtras('Our daycare closed in May. I want more daycares open, near work.', 'named', 'Ana', { complete: async (s) => ((sys = s), '{}') });
+    expect(sys).toMatch(/last sentence of the story is what they are asking for, not something that happened/);
+  });
+});
