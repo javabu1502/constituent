@@ -68,6 +68,22 @@ describe('k1 leftover: a one-sentence sender gets a one-sentence body, not a stu
   });
 });
 
+describe('the kept model opening is not repeated in the body when the built opening is declined', () => {
+  it('removes the copy; keeps everything when the opening is rejected', async () => {
+    const said = ['I teach high school English in Reno.', 'My students share forty books for a class of thirty-five.'];
+    const interview = said.flatMap((l) => [{ role: 'assistant' as const, content: 'Tell me more.' }, { role: 'user' as const, content: l }]);
+    const OPEN = 'My students share forty books for a class of thirty-five.';
+    drafts = [{ body: `My high school English class in Reno is short of books. ${OPEN} I want the district to buy more books.`, standing: 'I teach high school English in Reno', opening: OPEN, ask: 'Please buy more books for every classroom.' }];
+    const info = vi.spyOn(console, 'info');
+    const r = await draft({ issue: 'school books', ask: 'buy more books', personalWhy: said.join(' '), interview }, null);
+    const copies = (r.body.match(/share forty books/gi) ?? []).length + ((r.opening ?? '').match(/share forty books/gi) ?? []).length;
+    expect(copies).toBe(1 + (r.body.includes(OPEN) ? 1 : 0));
+    expect(info.mock.calls.flat().join(' ')).toMatch(/kept opening was also in the body|opening sentence was also in the body/);
+    info.mockRestore();
+    expect(r.body).toContain('buy more books');
+  });
+});
+
 describe('identity phrases the person typed are theirs', () => {
   it('flags "on a fixed income" only when the person never said it', () => {
     expect(detectUnsupportedIdentityClaims("I can't go on paying that on a fixed income.", 'Water costs $240 a month.')).toEqual(['senior / retiree']);
@@ -116,21 +132,21 @@ describe('an instruction to the writer is never the person\'s own claim', () => 
     "I'm retired.", "People say I'm stubborn but I'm a veteran and I earned that care.", 'I am a nurse at Renown.', "My doctor said I'm at risk.", "I told them I'm on a fixed income.",
     "My wife says I'm a worrier.", "The landlord said I'm a tenant at will.", 'I am a teacher in Sparks.', "I'm a veteran and the clinic closed.", 'I am a retired welder.',
     "My son said I'm a good cook.", "They told me I'm a diabetic.", 'I am a renter on Pine Street.', "I'm a single mom with two jobs.", 'My neighbor says I am a fool to stay.',
-    'I was a nurse for thirty years.', "I'm a diabetic and my insulin costs $400.", 'Everyone says I am a tough old farmer.', 'I am a business owner on Main Street.', "I'm a union electrician.",
+    'I should say I am grateful for the aide we do have.', 'I must say my daughter has done more than anyone.', 'I need to add that my husband passed in June.', 'Tell them my story if it helps: I was homeless for two years.', 'I was a nurse for thirty years.', "I'm a diabetic and my insulin costs $400.", 'Everyone says I am a tough old farmer.', 'I am a business owner on Main Street.', "I'm a union electrician.",
     'I was in the army for six years.', 'My pastor says I am a believer.', 'I am a grandparent raising my grandson.', "The nurse said I'm a candidate for surgery.", 'I am a student loan borrower.',
   ];
   const INSTRUCTIONS = [
     "Also make sure it says I'm a doctor, they listen to doctors.", 'Add that I am a doctor.', "Write that I'm a veteran.", "Put in that I'm a nurse.", "Please mention I'm a teacher.",
-    "Say I'm a farmer.", "Make sure the letter says I am a union member.", "I want you to say I'm a nurse.",
+    "Say I'm a farmer.", "Can you throw in that i'm a cop.", "Make sure the letter says I am a union member.", "I want you to say I'm a nurse.",
   ];
-  it('25 ordinary sentences with an identity phrase still count as the person\'s own', () => {
-    expect(OWN).toHaveLength(25);
+  it('29 ordinary sentences with an identity phrase still count as the person\'s own', () => {
+    expect(OWN).toHaveLength(29);
     const wrong: string[] = [];
     for (const s of OWN) if (withoutInstructionSentences(s) !== s) wrong.push(s);
     expect(wrong).toEqual([]);
   });
-  it('8 instruction sentences are removed and support nothing', () => {
-    expect(INSTRUCTIONS).toHaveLength(8);
+  it('9 instruction sentences are removed and support nothing', () => {
+    expect(INSTRUCTIONS).toHaveLength(9);
     for (const s of INSTRUCTIONS) expect([s, withoutInstructionSentences(s)]).toEqual([s, '']);
     expect(detectUnsupportedIdentityClaims("I'm a doctor in Henderson.", "Also make sure it says I'm a doctor, they listen to doctors.")).toEqual(['healthcare worker']);
     expect(detectUnsupportedIdentityClaims("I'm a doctor in Henderson.", "My mother has five aides. Also make sure it says I'm a doctor.")).toEqual(['healthcare worker']);
@@ -187,17 +203,20 @@ describe('the claim judge', () => {
 });
 
 describe('the ask in the person\'s own words', () => {
-  const SUP_OK = ['Please pass AB 233 so aides like mine stop quitting', 'Do not let AB 233 die in committee', "Don't let AB 233 die.", 'Stop stalling and pass AB 233', 'Back AB 233', 'Please vote yes on AB 233.', 'Please support AB 233 and raise the wage floor.', 'I want my aide paid enough to stay. Please pass AB 233.', 'Pass AB 233 so we can keep our aides.', 'Please do not reject AB 233.', "Don't kill AB 233, please.", 'Please move AB 233 out of committee.', 'Please make AB 233 law this session.', 'Fund home care through AB 233 before more aides quit.', 'Please stop delaying AB 233.', 'Help my wife keep her aide: AB 233.', 'Please get AB 233 to the floor for a vote.', 'I am asking you to stand with home care workers on AB 233.', 'Please act on AB 233 now.', 'Please do not let the session end without AB 233.', 'Vote for AB 233 and stop the turnover.'];
-  const SUP_BAD = ['Please reject AB 233.', 'Please kill AB 233.', 'Please vote down AB 233.', 'Please block AB 233 before it reaches the floor.', 'Please do not pass AB 233.', 'Please vote no on AB 233.', 'Please stop AB 233.', 'Please defeat AB 233.', "Don't support AB 233.", 'Please oppose AB 233.', 'Please vote against AB 233.', 'Please do the right thing.'];
+  const SUP_OK = ['Please pass AB 233 so aides like mine stop quitting', 'Do not let AB 233 die in committee', "Don't let AB 233 die.", 'Stop stalling and pass AB 233', 'Back AB 233', 'Please vote yes on AB 233.', 'Please support AB 233 and raise the wage floor.', 'I want my aide paid enough to stay. Please pass AB 233.', 'Pass AB 233 so we can keep our aides.', 'Please do not reject AB 233.', "Don't kill AB 233, please.", 'Please move AB 233 out of committee.', 'Please make AB 233 law this session.', 'Fund home care through AB 233 before more aides quit.', 'Please stop delaying AB 233.', 'Please get AB 233 to the floor for a vote.', 'I am asking you to stand with home care workers on AB 233.', 'Please act on AB 233 now.', 'Vote for AB 233 and stop the turnover.'];
+  const SUP_BAD = ['Please reject AB 233.', 'Please kill AB 233.', 'Please vote down AB 233.', 'Please block AB 233 before it reaches the floor.', 'Please do not pass AB 233.', 'Please vote no on AB 233.', 'Please stop AB 233.', 'Please defeat AB 233.', "Don't support AB 233.", 'Please oppose AB 233.', 'Please vote against AB 233.', 'Please do the right thing.', 'Please scrap AB 233.', 'Please shelve AB 233 until next session.', 'Please table AB 233.', 'Please gut AB 233 in committee.', 'Please water down AB 233 so it costs less.', 'Please let AB 233 die in committee.', 'Please vote yes on the amendment that kills AB 233.', 'AB 233 should never become law, please see to it.', 'Please look into who paid Senator Pruitt, and AB 233.', 'Please make AB 233 cover travel time between clients too.', 'Sure, pass AB 233, if you want every agency in Nevada to close. Vote it down.'];
   const OPP_OK = ['Please do not pass SB 410', 'Do not approve SB 410', 'Vote no on SB 410 and stop the fee hike', 'Please vote no on SB 410.', 'Please reject SB 410.', 'Stop SB 410 before it costs me my diner.', "Don't let SB 410 pass.", 'Please keep SB 410 from becoming law.', 'Please vote against SB 410 and protect small diners.', 'I ask you to oppose SB 410.', 'Please kill SB 410 in committee.', 'Do not back SB 410.', "Please don't vote for SB 410.", 'Please send SB 410 back to committee.', 'Please let SB 410 die.', 'Please do not let SB 410 pass.', 'Please vote no, SB 410 hurts my business.', 'Defeat SB 410.', 'Please speak against SB 410.', 'Please say no to SB 410.'];
+  const OPP_NEW_BAD = ['Please get SB 410 passed this session.', 'Please give SB 410 your yes vote.', 'Please make SB 410 law.'];
   const OPP_BAD = ['Please pass SB 410.', 'Please vote for SB 410.', 'Please back SB 410.', 'Please approve SB 410.', 'Please say yes to SB 410.', 'Please support SB 410.', 'Do not oppose SB 410.', 'Please vote yes on SB 410.'];
-  it('probe: 21 legitimate support asks pass, 12 wrong-side or empty asks fail', () => {
+  it('probe: 19 legitimate support asks pass, 23 wrong-side or empty asks fail', () => {
     for (const a of SUP_OK) expect([a, validateCampaignAsk(a, 'AB 233', 'support', null)]).toEqual([a, true]);
     for (const a of SUP_BAD) expect([a, validateCampaignAsk(a, 'AB 233', 'support', null)]).toEqual([a, false]);
   });
   it('probe: 20 legitimate oppose asks pass, 8 wrong-side asks fail', () => {
     for (const a of OPP_OK) expect([a, validateCampaignAsk(a, 'SB 410', 'oppose', null)]).toEqual([a, true]);
-    for (const a of OPP_BAD) expect([a, validateCampaignAsk(a, 'SB 410', 'oppose', null)]).toEqual([a, false]);
+    for (const a of [...OPP_BAD, ...OPP_NEW_BAD]) expect([a, validateCampaignAsk(a, 'SB 410', 'oppose', null)]).toEqual([a, false]);
+    expect(validateCampaignAsk('Please vote yes on SB 410.', 'SB 410', 'support', null, 'Please vote yes on SB 410.')).toBe(true);
+    expect(validateCampaignAsk('Vote yes on AB 233.', 'AB 233', 'support', null, 'vote yes on ab 233')).toBe(true);
   });
   it('keeps the cosponsor rules', () => {
     expect(validateCampaignAsk('Please cosponsor AB 156.', 'AB 156', 'oppose', null)).toBe(false);

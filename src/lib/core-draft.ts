@@ -931,6 +931,11 @@ Draft the core message.`;
         if (dd.changed.length) { console.info('[generate-core] code changes: standing already in the opening, removed from the body:', JSON.stringify(dd.changed)); body = dd.body; }
       }
     }
+    // The built opening was declined and the model's own opening is the one kept: a word-for-word copy of it leaves the body now.
+    if (openingFinal && openingFinal === opening && standing && !openingHasStanding(openingFinal, standing)) {
+      const dupKept = dropRepeatedSentences(body, [openingFinal], 1);
+      if (dupKept.removed.length) { console.info('[generate-core] code changes: the kept opening was also in the body, removed from the body:', JSON.stringify(dupKept.removed)); body = dupKept.body; }
+    }
     const repaired: string[] = [];
     // Never lose the opening: their own stated standing, else the neutral constituent opening.
     if (!openingFinal && campaign) {
@@ -951,7 +956,7 @@ Draft the core message.`;
         ? null
         : rawAsk.length >= 10 && askInEnglish && rawAsk.length <= 400 && !/^dear\b/i.test(rawAsk) && !askRepeatsBill(rawAsk, campaign?.bill_ref) && !askLeadRepeatsBody(rawAsk, body) && askBorrowedSentences(rawAsk, `${letterCtx.supporter} ${personalWhy} ${inputGoal}`, campaign?.ask ?? '').length === 0 && detectUnsourcedStats(rawAsk, statSource).length === 0 && askAddressesOfficial(rawAsk)
         ? campaign?.bill_ref
-          ? validateCampaignAsk(rawAsk, campaign.bill_ref, stanceVerb, campaign.stage_goal) ? rawAsk : null
+          ? validateCampaignAsk(rawAsk, campaign.bill_ref, stanceVerb, campaign.stage_goal, campaign.ask) ? rawAsk : null
           : campaign && !campaign.is_official && askContradictsStance(rawAsk, stanceVerb)
           ? null
           : rawAsk
