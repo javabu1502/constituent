@@ -334,7 +334,7 @@ unless one chamber plainly cannot act. Never contradict what you wrote in
 jurisdiction_reason: if the reason names senators, this is "senate".
 
 ${officialStance ? '\nAlso write "side": the answer you argued for, exactly "YES" or "NO".\n' : ''}${weaveText ? `\n${weaveText}\n` : ''}${original ? '\nThe constituent wrote in Spanish, but the letter goes to an English-speaking office: "body", "subject", "opening" and "ask" are all in ENGLISH. Also write "body_es": a faithful Spanish rendering of "body", sentence for sentence, so they can read what is being sent in their name. Same facts, same order, nothing added. No dashes.\n' : ''}
-Return ONLY JSON. Never explain, refuse, or add notes: {"body": "...", "subject": "...", "opening": "...", "standing": "...", "ask": "..."${officialStance ? ', "side": "YES"|"NO"' : ''}${original ? ', "body_es": "..."' : ''}, "jurisdiction_reason": "...", "federal_chamber": "senate"|"house"|"both", "jurisdiction": {"federal": 0|1|2, "state": 0|1|2, "local": 0|1|2}}`;
+Return ONLY JSON. Inside JSON string values, write any quotation marks as single quotes or escape them with a backslash. Never explain, refuse, or add notes: {"body": "...", "subject": "...", "opening": "...", "standing": "...", "ask": "..."${officialStance ? ', "side": "YES"|"NO"' : ''}${original ? ', "body_es": "..."' : ''}, "jurisdiction_reason": "...", "federal_chamber": "senate"|"house"|"both", "jurisdiction": {"federal": 0|1|2, "state": 0|1|2, "local": 0|1|2}}`;
 
   // The precise action the ask sentence must carry (validated after).
   const stanceVerb =
