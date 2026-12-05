@@ -120,3 +120,20 @@ describe('stanceIn / detectStance (a view volunteered in their own words)', () =
     expect(detectStance([{ role: 'user', content: 'I support this.' }, { role: 'user', content: 'Actually I am against it.' }])).toBe('oppose');
   });
 });
+
+describe('an age is not a duration', () => {
+  it.each([
+    'Mi hijo tenía 4 años cuando empezó con la tos',
+    'Mi departamento tenía moho y mi hija tiene 6 años',
+    'she was 4 when it started',
+    'my 4-year-old has a cough',
+    'my daughter is 7 years old',
+    'mi niño de 3 años',
+  ])('%s has no duration', (t) => {
+    expect(specificsIn(t).durations).toEqual([]);
+    expect(specificsIn(t).slots.has('how_long')).toBe(false);
+  });
+  it.each(['We waited 4 years', 'Esperamos 3 meses por la reparación', 'it was 4 months before they came', 'since 2019'])('%s keeps its duration', (t) => {
+    expect(specificsIn(t).durations.length).toBeGreaterThan(0);
+  });
+});
