@@ -242,8 +242,8 @@ describe('summary redaction (PR 88 check): its own instruction, and a result tha
     }).then((o) => ({ ...o, sys }));
   };
   it('keeps a third-person redaction of the same length and gives the redaction its own instruction', async () => {
-    const o = await run('A woman whose husband has diabetes lost the family insurance when her workplace closed.', 'A woman whose husband has diabetes lost the family insurance when her employer closed.');
-    expect(o.summary).toBe('A woman whose husband has diabetes lost the family insurance when her employer closed.');
+    const o = await run('A person whose husband has diabetes lost the family insurance when their workplace closed.', 'A person whose husband has diabetes lost the family insurance when their employer closed.');
+    expect(o.summary).toBe('A person whose husband has diabetes lost the family insurance when their employer closed.');
     expect(o.sys).toMatch(/Remove identifying details only/);
     expect(o.sys).toMatch(/Keep it in the third person/);
     expect(o.sys).toMatch(/Add nothing/);

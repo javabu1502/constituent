@@ -30,7 +30,7 @@ describe('summary and pull quote for the organization', () => {
   });
 
   it('first-name-only and anonymous summaries carry no name', async () => {
-    const complete = async () => JSON.stringify({ pull_quote: 'We pay about $10,000 a year.', summary: 'Ana Ruiz pays about $10,000 a year and Ana is thinking of leaving her job.' });
+    const complete = async () => JSON.stringify({ pull_quote: 'We pay about $10,000 a year.', summary: 'Ana Ruiz pays about $10,000 a year and Ana is thinking of leaving the job.' });
     const first = await deriveStoryExtras(body, 'first_name_only', 'Ana Ruiz', { complete });
     expect(first.summary).not.toMatch(/Ana|Ruiz/);
     const named = await deriveStoryExtras(body, 'named', 'Ana Ruiz', { complete });
@@ -100,8 +100,8 @@ describe('the summary names what happened in the teller\'s nouns', () => {
     expect(first.summary).toBeNull();
     let redactCalls = 0;
     const out = await deriveStoryExtras(ins, 'anonymous', 'Ana', {
-      complete: async () => JSON.stringify({ pull_quote: 'x', summary: 'A mother in Elko drives 58 miles for her son\'s insulin since the town pharmacy closed.' }),
-      redact: async () => (redactCalls++, JSON.stringify({ summary: 'A mother in a town nearby drives 58 miles for her son\'s insulin since the town pharmacy closed.' })),
+      complete: async () => JSON.stringify({ pull_quote: 'x', summary: 'A parent in Elko drives 58 miles for their son\'s insulin since the town pharmacy closed.' }),
+      redact: async () => (redactCalls++, JSON.stringify({ summary: 'A parent in a town nearby drives 58 miles for their son\'s insulin since the town pharmacy closed.' })),
     });
     expect(redactCalls).toBe(1);
     expect(out.summary).not.toMatch(/Elko/);
@@ -124,5 +124,40 @@ describe('the last sentence is an ask, not an event', () => {
     let sys = '';
     await deriveStoryExtras('Our daycare closed in May. I want more daycares open, near work.', 'named', 'Ana', { complete: async (s) => ((sys = s), '{}') });
     expect(sys).toMatch(/last sentence of the story is what they are asking for, not something that happened/);
+  });
+});
+
+import { assumedGender } from '../story-extras';
+describe('a summary never gives the teller a gender the story does not state', () => {
+  const back = 'I hurt my back at work in March. My boss did not file the claim. I have not been paid since.';
+  const mom = 'Mi hijo tiene asma y hay moho en el cuarto. Hay moho en el baño.';
+  it('finds the words', () => {
+    expect(assumedGender('A worker injured his back and he has not been paid.', back)).toEqual(['his', 'he']);
+    expect(assumedGender('Una madre debe manejar 58 millas.', mom)).toEqual(['madre']);
+    expect(assumedGender('A person injured their back.', back)).toEqual([]);
+    expect(assumedGender('A woman whose husband lost his job.', 'I am a woman. My husband lost his job.')).toEqual([]);
+    expect(assumedGender('Una familia usa el cuarto.', mom)).toEqual([]);
+    expect(assumedGender('A person whose son has asthma and who pays for his medicine.', 'My son has asthma and I pay for his medicine.')).toEqual([]);
+  });
+  it('retries once naming the word, and keeps the retry when it is clean', async () => {
+    const calls: string[] = [];
+    const out = await deriveStoryExtras(back, 'named', 'Ana', {
+      complete: async (_s, u) => (calls.push(u), JSON.stringify({ pull_quote: 'I hurt my back at work in March.', summary: calls.length === 1 ? 'A worker injured his back and he has not been paid.' : 'A person injured their back at work and has not been paid since.' })),
+    });
+    expect(calls).toHaveLength(2);
+    expect(calls[1]).toMatch(/used "his", "he"/);
+    expect(out.summary).toBe('A person injured their back at work and has not been paid since.');
+  });
+  it('stores null when the retry still has it', async () => {
+    let n = 0;
+    const out = await deriveStoryExtras(mom, 'named', 'Ana', { complete: async () => (n++, JSON.stringify({ pull_quote: 'Mi hijo tiene asma y hay moho en el cuarto.', summary: 'Una madre debe manejar.' })) });
+    expect(n).toBe(2);
+    expect(out.summary).toBeNull();
+    expect(out.pull_quote).toBe('Mi hijo tiene asma y hay moho en el cuarto.');
+  });
+  it('no retry when nothing is assumed', async () => {
+    let n = 0;
+    await deriveStoryExtras(back, 'named', 'Ana', { complete: async () => (n++, JSON.stringify({ pull_quote: 'x', summary: 'A person injured their back.' })) });
+    expect(n).toBe(1);
   });
 });

@@ -110,6 +110,35 @@ const SUMMARY_REDACT_SYSTEM = `You anonymize a short third-person summary of a p
 Keep it in the third person ("A parent...", "A worker...", never "I" or "my"). Keep the language it is written in. Keep every fact, number and who did what exactly as it is. Add nothing: no new sentence, no feeling, no consequence, no opinion. Do not lengthen it: the result is no longer than the input. If nothing identifies the person, return the input unchanged.
 Return ONLY JSON: {"summary": "..."}`;
 
+
+const FEMALE_WORDS = String.raw`she|her|hers|herself|ella|mother|mom|woman|madre|mam[aá]|mujer`;
+const MALE_WORDS = String.raw`he|his|him|himself|[eé]l|father|dad|man|padre|pap[aá]|hombre`;
+const FEMALE_REFERENT = new RegExp(String.raw`\b(?:${FEMALE_WORDS}|wife|daughter|sister|girlfriend|grandmother|grandma|aunt|esposa|hija|hermana|abuela|t[ií]a|novia)\b`, 'iu');
+const MALE_REFERENT = new RegExp(String.raw`\b(?:${MALE_WORDS}|husband|son|brother|boyfriend|grandfather|grandpa|uncle|esposo|marido|hijo|hermano|abuelo|t[ií]o|novio)\b`, 'iu');
+
+/** Words in a summary that give the teller a gender the story does not state: a pronoun or a role word (mother, father, woman, man,
+ *  madre, padre...) with nothing in the story it could come from. A pronoun is excused when the story names a person of that gender
+ *  (a husband, a son); a role word only when the story uses it. Empty when none. */
+export function assumedGender(summary: string, body: string): string[] {
+  const out: string[] = [];
+  const check = (words: string, referent: RegExp) => {
+    const re = new RegExp(String.raw`(?<![\p{L}])(?:${words})(?![\p{L}])`, 'giu');
+    for (const m of summary.matchAll(re)) {
+      const w = m[0].toLowerCase();
+      const isPronoun = /^(she|her|hers|herself|ella|he|his|him|himself|[eé]l)$/.test(w);
+      if (w === 'el' || w === 'él') {
+        // "el" is an article in Spanish: only the accented pronoun counts.
+        if (m[0] !== '\u00c9l' && m[0] !== '\u00e9l') continue;
+      }
+      const stated = isPronoun ? referent.test(body) : new RegExp(String.raw`(?<![\p{L}])${w}(?![\p{L}])`, 'iu').test(body);
+      if (!stated) out.push(m[0]);
+    }
+  };
+  check(FEMALE_WORDS, FEMALE_REFERENT);
+  check(MALE_WORDS, MALE_REFERENT);
+  return [...new Set(out)];
+}
+
 const QUOTED = /"[^"]*"|“[^”]*”|«[^»]*»/g;
 const FIRST_PERSON_EN = /\b(?:I'm|I've|I'd|I'll|us)\b|\b(?:me|my|myself|we|we're|we've|our|ours)\b/i;
 const ROMAN_I_BEFORE = /\b(?:War|Part|Chapter|Type|Class|Phase|Stage|Level|Act|Title|Grade|Group)\s+$/;
@@ -207,7 +236,16 @@ export async function deriveStoryExtras(
       if (alt && !isAskLike(alt, squash(finalBody).endsWith(alt))) quote = alt;
     }
     if (!quote && json) quote = pickQuoteFromBody(finalBody, nameOk);
-    const rawSummary = typeof json?.summary === 'string' ? json.summary : null;
+    let rawSummary = typeof json?.summary === 'string' ? json.summary : null;
+    // A summary that gives the teller a gender the story does not state is written once more, naming the word; if it still has one it is dropped.
+    const assumed = rawSummary ? assumedGender(rawSummary, finalBody) : [];
+    if (rawSummary && assumed.length) {
+      const note = `\n\nYour summary used ${assumed.map((w) => `"${w}"`).join(', ')}, which the story does not say about the teller. Write the summary again with "a person" or "they" (Spanish "una persona"), and everything else the same. Return the same JSON.`;
+      const ctl2 = new AbortController();
+      const again = await within((opts.complete ?? defaultComplete)(EXTRAS_SYSTEM + (level === 'named' ? '' : ANON_SUMMARY_NOTE), finalBody + note, ctl2.signal), ms, null, () => ctl2.abort());
+      const j2 = again ? (extractJSON(again) as { summary?: unknown } | null) : null;
+      rawSummary = typeof j2?.summary === 'string' && assumedGender(j2.summary, finalBody).length === 0 ? j2.summary : null;
+    }
     // Step 2: the redaction pass on the summary (anonymous only), with its own limit. A summary it cannot finish in time is
     // dropped, never stored raw; the quote is an exact sentence of the approved body and does not wait on it.
     const summary = await within(redactedSummary(rawSummary, level, name, opts.redact ?? defaultRedact), redactMs, null);
