@@ -6,6 +6,10 @@ import { chatLimiter, getClientIp } from '@/lib/rate-limit';
 import { verifyTurnstile } from '@/lib/turnstile';
 import { enforceDailyQuota, resolveUsageIdentity } from '@/lib/usage-quota';
 
+// Up to three wording calls (20 s to first text each, 60 s overall cap) plus a judge and a crisis check (12 s each). Stated, so the
+// platform default cannot cut a turn off; 120 is the longest limit used anywhere in the app.
+export const maxDuration = 120;
+
 export async function POST(request: Request) {
   const ip = getClientIp(request);
   const { success, retryAfter } = chatLimiter.check(ip);

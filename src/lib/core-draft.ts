@@ -442,7 +442,8 @@ Draft the core message.`;
     // Three attempts. They are for a model that returned prose instead of
     // JSON, or narrated its own edit. Punctuation is not worth an attempt.
     for (let attempt = 0; attempt < 3; attempt++) {
-      if (attempt > 0 && Date.now() > deadline) {
+      // A retry starts only if a full call (35 s cap below) still fits inside the route's budget.
+      if (attempt > 0 && Date.now() > deadline - 10_000) {
         rejects.push(`attempt ${attempt}: skipped, not enough time left to finish`);
         break;
       }
@@ -450,7 +451,7 @@ Draft the core message.`;
         claimFolded = true;
         correction = `${correction}\n\n${claimNote}`;
       }
-      const rawOut = await callClaude(correction ? `${system}\n\n${correction}` : system, user2, original ? 2200 : 1400, { feature: 'core-message' });
+      const rawOut = await callClaude(correction ? `${system}\n\n${correction}` : system, user2, original ? 2200 : 1400, { feature: 'core-message', timeoutMs: 35_000 });
       out = extractJSON(rawOut) as CoreOut;
       if (!out) {
         // Prose instead of JSON is almost always the model arguing with the

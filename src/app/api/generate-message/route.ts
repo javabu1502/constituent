@@ -19,7 +19,7 @@ import { scrubUnsupportedIdentityClaims, stripUnsourcedStats } from '@/lib/messa
 // seconds. This is the longest-running route in the app and was the only one
 // without a cap, so it inherited the platform default and was cut mid-stream
 // at random, which is what the intermittent 502s were.
-export const maxDuration = 60;
+export const maxDuration = 120;
 
 type GenerateRequest = z.infer<typeof generateMessageSchema>;
 type OfficialInput = GenerateRequest['officials'][number];
@@ -618,6 +618,7 @@ Respond with ONLY this JSON:
   let letterUsage: RawUsage = {};
   const response = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
+    signal: AbortSignal.timeout(90_000),
     headers: {
       'Content-Type': 'application/json',
       'x-api-key': apiKey,
@@ -853,6 +854,7 @@ ${contactMethod === 'phone' ? '{"script": "the revised phone script"}' : '{"subj
       const revStartedAt = Date.now();
       const revResponse = await fetch('https://api.anthropic.com/v1/messages', {
         method: 'POST',
+        signal: AbortSignal.timeout(40_000),
         headers: {
           'Content-Type': 'application/json',
           'x-api-key': apiKey,

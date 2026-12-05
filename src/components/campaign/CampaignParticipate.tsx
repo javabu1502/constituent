@@ -35,6 +35,7 @@ import { CwcAdoptionAsk } from '@/components/ui/CwcAdoptionAsk';
 import { readParticipateSession, writeParticipateSession, clearParticipateSession } from '@/hooks/useAutoSave';
 import { capFollowUpQuestions } from '@/lib/follow-up-questions';
 import { ReturnLine } from '@/components/auth/ReturnLine';
+import { readDraftReply } from '@/lib/draft-response';
 import { sendGroupFor, groupOfficials, selfSendWalkthrough, summarizeDone, doneHeadline, hasStarterPlaceholder, placeholderRange, STARTER_PLACEHOLDER_EN, STARTER_PLACEHOLDER_ES } from '@/lib/send-flow';
 
 type Step = 'stance' | 'compose' | 'form' | 'loading' | 'review' | 'done' | 'noTarget' | 'wrongState';
@@ -300,8 +301,8 @@ export function CampaignParticipate({
           turnstileToken: turnstileToken || undefined,
         }),
       });
-      const data = await res.json();
-      if (!res.ok) throw new FriendlyError(data.error || 'Drafting failed');
+      const { data, ok, error: serverError } = await readDraftReply(res);
+      if (!ok) throw new FriendlyError(serverError || 'Drafting failed');
       setCoreDraft(data.body);
       setCoreSubject(typeof data.subject === 'string' ? data.subject : null);
       setPersonalSubj(typeof data.subject_personal === 'string' ? data.subject_personal : null);
@@ -365,7 +366,11 @@ export function CampaignParticipate({
           turnstileToken: turnstileToken || undefined,
         }),
       });
-      if (!res.ok || !res.body) throw new Error((await res.text().catch(() => '')) || t.draftFailed);
+      if (!res.ok || !res.body) {
+        // A platform timeout returns an HTML page, which is not something to show; use the usual message.
+        const body = await res.text().catch(() => '');
+        throw new Error(body && !/^\s*</.test(body) ? body : t.draftFailed);
+      }
       try {
         const h = res.headers.get('X-Guide-Withheld');
         const got = h ? (JSON.parse(decodeURIComponent(h)) as unknown) : null;
