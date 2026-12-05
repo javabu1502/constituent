@@ -69,12 +69,14 @@ export const MAX_VERBATIM_SHARE = 0.25;
 
 export { numbersIn };
 
-const tokens = (text: string): string[] => (text || '').toLowerCase().match(/[\p{L}]+/gu) ?? [];
+// Accents are folded: a teller who typed "ninos" and a draft that writes "niños" are the same word.
+const foldAccents = (t: string): string => t.normalize('NFD').replace(/\p{M}/gu, '');
+const tokens = (text: string): string[] => foldAccents(text || '').toLowerCase().match(/[\p{L}]+/gu) ?? [];
 
 // Spanish family words that carry gender and number. The storyteller's form
 // is the only correct one: una hija stays una hija.
 const ES_FAMILY_ROOTS = ['hij', 'niñ', 'niet', 'herman', 'abuel', 'espos', 'sobrin', 'prim', 'tí', 'cuñad', 'suegr', 'ahijad'];
-const ES_FAMILY = ES_FAMILY_ROOTS.map((r) => ({ ms: `${r}o`, mp: `${r}os`, fs: `${r}a`, fp: `${r}as` }));
+const ES_FAMILY = ES_FAMILY_ROOTS.map(foldAccents).map((r) => ({ ms: `${r}o`, mp: `${r}os`, fs: `${r}a`, fp: `${r}as` }));
 
 /** Spanish family words whose gender or number differs from what the
  *  storyteller wrote, or that the storyteller never wrote at all. */
@@ -132,7 +134,7 @@ export function newProperNouns(draft: string, source: string, allow: string[] = 
       if (!/^\p{Lu}/u.test(word)) continue;
       const bare = word.replace(/['’]s$/i, '');
       if (bare === 'I' || /^I['’]/.test(bare)) continue;
-      const lower = bare.toLowerCase();
+      const lower = foldAccents(bare).toLowerCase();
       if (!/\p{L}{2,}/u.test(lower)) continue;
       if (FUNCTION_WORDS.has(lower) || said.has(lower) || ok.has(lower) || seen.has(lower)) continue;
       // A word the storyteller wrote with a possessive or plural still counts as theirs.
@@ -364,7 +366,8 @@ export function tellerNotes(problems: DraftProblem[], language: 'en' | 'es'): st
         lines.push(es ? `Revise estos números; usted no los escribió en la entrevista: ${p.detail}.` : `Check these numbers; you did not write them in the interview: ${p.detail}.`);
         break;
       case 'gender':
-        lines.push(es ? `Revise estas palabras de familia; no coinciden con lo que usted dijo: ${p.detail}.` : `Check these family words; they do not match what you said: ${p.detail}.`);
+        // The detail's parentheses are English explanations: a Spanish note carries only the words.
+        lines.push(es ? `Revise estas palabras de familia; no coinciden con lo que usted dijo: ${p.detail.replace(/\s*\([^)]*\)/g, '')}.` : `Check these family words; they do not match what you said: ${p.detail}.`);
         break;
       case 'names':
         lines.push(es ? `Revise estos nombres o lugares; usted no los mencionó: ${p.detail}.` : `Check these names or places; you did not mention them: ${p.detail}.`);
