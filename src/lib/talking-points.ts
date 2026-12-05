@@ -132,17 +132,15 @@ export type PointJudge = (point: string, letter: string) => Promise<boolean>;
 export async function missingPoints(body: string, points: string[], judge?: PointJudge): Promise<string[]> {
   const { missing } = talkingPointCoverage(body, points);
   if (!judge) return missing;
-  const out: string[] = [];
-  for (const point of missing) {
-    let ok = false;
+  // One yes/no call per unconfirmed point, all at once: the same calls with the same inputs, and the order of the result is kept.
+  const verdicts = await Promise.all(missing.map(async (point) => {
     try {
-      ok = await judge(point, body);
+      return await judge(point, body);
     } catch {
-      ok = false;
+      return false;
     }
-    if (!ok) out.push(point);
-  }
-  return out;
+  }));
+  return missing.filter((_, i) => !verdicts[i]);
 }
 
 /** A talking point as one plain sentence in the writer's voice. */

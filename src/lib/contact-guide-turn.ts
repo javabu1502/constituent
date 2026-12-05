@@ -71,7 +71,13 @@ export async function contactGuideTurn(messages: ReadonlyArray<Msg>, deps: Conta
   const allAskReplies = askQuestionReplies(messages);
   const latestOwn = (messages.filter((m) => m.role === 'user').pop()?.content ?? '').trim();
   const askReplies = allAskReplies.length > 0 && allAskReplies[allAskReplies.length - 1] === latestOwn ? allAskReplies : [];
-  const needs = progress.words > 0 && contactNeedsCanMatter(messages) ? await assessContactNeeds(ownTurns, deps.needsCall, askReplies[askReplies.length - 1]) : null;
+  // The needs call and the crisis check below are independent (neither result decides whether the other runs), so they run together.
+  const lastOwn = ownTurns[ownTurns.length - 1] ?? '';
+  const triggered = CRISIS_RE.test(lastOwn);
+  const [needs, danger] = await Promise.all([
+    progress.words > 0 && contactNeedsCanMatter(messages) ? assessContactNeeds(ownTurns, deps.needsCall, askReplies[askReplies.length - 1]) : Promise.resolve(null),
+    triggered ? (deps.crisisCall ? crisisIsDanger(messages, deps.crisisCall) : Promise.resolve(true)) : Promise.resolve(false),
+  ]);
   // The reply to the ask question was only a description of their situation (judged, not matched). It is kept as their reason; the request is asked once more, once only.
   const askNotRequest = needs?.askIsRequest === false && askReplies.length > 0;
   const askedTimes = messages.filter((m, i) => i > 0 && m.role === 'assistant' && questionIntent(m.content) === 'ask').length;
@@ -93,9 +99,6 @@ export async function contactGuideTurn(messages: ReadonlyArray<Msg>, deps: Conta
 
   // A crisis word is only a trigger: a check says whether they are in danger now or describing something that happened.
   // Danger puts the resources line in front of this turn; the turn goes on either way.
-  const lastOwn = ownTurns[ownTurns.length - 1] ?? '';
-  const triggered = CRISIS_RE.test(lastOwn);
-  const danger = triggered && (deps.crisisCall ? await crisisIsDanger(messages, deps.crisisCall) : true);
   const crisisLine = danger ? CRISIS_LINES[lang] : null;
   // The wording calls are told what was decided, so the model does not write its own resources reply.
   const note = `\n\n## SAFETY CHECK DONE\nA safety check already ran on their last message. ${danger ? 'The app has already sent the crisis resources line.' : 'No crisis resources are needed.'} Do not write resources, hotline numbers or a safety reply. Carry on with the conversation as instructed.`;
