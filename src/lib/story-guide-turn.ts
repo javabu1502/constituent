@@ -183,18 +183,17 @@ export interface StoryTurnInput {
 export async function storyGuideTurn(input: StoryTurnInput): Promise<StoryTurn> {
   const check = startCrisisCheck(input.messages, input.judge, [CRISIS_EN, CRISIS_ES]);
   const turn = storyTurnBody(input).then((t) => ({ t }), (error: unknown) => ({ error }));
-  const [danger, result] = await Promise.all([check, turn]);
-  if (!danger) {
-    if ('error' in result) throw result.error;
-    return result.t;
+  // Danger answers as soon as the check resolves; the turn body settles in the background (it never rejects, see above).
+  const danger = await check;
+  if (danger) {
+    return {
+      reply: langOf(input.campaign.language, input.messages) === 'es' ? CRISIS_ES : CRISIS_EN, kind: 'crisis', source: 'fixed', closeReason: 'crisis',
+      hits: [], fallback: null, calls: { wording: 0, judge: 0 }, ceiling: questionCeiling(input.messages), judged: null,
+    };
   }
-  const base = 't' in result ? result.t : null;
-  const lang = langOf(input.campaign.language, input.messages);
-  return {
-    reply: lang === 'es' ? CRISIS_ES : CRISIS_EN, kind: 'crisis', source: 'fixed', closeReason: 'crisis',
-    hits: base?.hits ?? [], fallback: null, calls: { wording: base?.calls.wording ?? 0, judge: base?.calls.judge ?? 0 },
-    ceiling: base?.ceiling ?? questionCeiling(input.messages), judged: null,
-  };
+  const result = await turn;
+  if ('error' in result) throw result.error;
+  return result.t;
 }
 
 async function storyTurnBody(input: StoryTurnInput): Promise<StoryTurn> {

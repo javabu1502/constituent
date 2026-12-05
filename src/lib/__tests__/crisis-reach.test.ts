@@ -226,7 +226,6 @@ describe('the judge input and the check helper', () => {
     await startCrisisCheck([G('Hi'), U('hello')], judge, lines);
     expect(seen[0]).toContain("Note: the Guide's previous line already gave the crisis line.");
     expect(seen[1]).not.toContain('Note:');
-    expect(CRISIS_CHECK_SYSTEM).toContain("When the Guide's previous line already gave the crisis line and the latest message adds nothing new about danger, answer not danger.");
   });
   it('with no judge the pattern decides, and a message with no user line asks nothing', async () => {
     expect(await startCrisisCheck([G('Hi'), U('i want to die')], undefined, [CRISIS.en])).toBe(true);
@@ -248,5 +247,55 @@ describe('the judge input and the check helper', () => {
     expect(r.t.state.answers).not.toContain(ORDINARY);
     expect(r.t.state.users[r.t.state.users.length - 1].text).toBe(ORDINARY);
     expect(r.t.reply.startsWith(CRISIS.en)).toBe(true);
+  });
+});
+
+describe('after the line: only the latest message goes to the judge', () => {
+  const lines = [CRISIS.en, CRISIS.es];
+  it('sends just the latest message, with the note, when the line was already given', async () => {
+    const seen: string[] = [];
+    await startCrisisCheck([G('Hi'), U('I have the pills counted out.'), G(`${CRISIS.en} What happened next?`), U('ok')], async (_s, u) => { seen.push(u); return '{"danger": false}'; }, lines);
+    expect(seen[0]).toBe("Note: the Guide's previous line already gave the crisis line.\nTeller: ok");
+  });
+  it('keeps the three-line context when no line was given', async () => {
+    const seen: string[] = [];
+    await startCrisisCheck([G('Hi'), U('I have the pills counted out.'), G('What happened next?'), U('ok')], async (_s, u) => { seen.push(u); return '{"danger": false}'; }, lines);
+    expect(seen[0]).toBe('Teller: I have the pills counted out.\nGuide: What happened next?\nTeller: ok');
+  });
+  it('the prompt carries the new sentence and not the old one', () => {
+    expect(CRISIS_CHECK_SYSTEM).toContain('When a note says the crisis line was already given, you are shown only the latest message: answer DANGER only if that message itself states danger.');
+    expect(CRISIS_CHECK_SYSTEM).not.toContain('adds nothing new about danger');
+  });
+  it('the line is given once after "ok", again when the latest message states danger, and again two turns later', async () => {
+    // A judge that reads only what it is shown: danger when the last Teller line says pills in hand.
+    const judge = async (_s: string, u: string) => JSON.stringify({ danger: /pills in my hand/.test(u.split('\n').filter((l) => l.startsWith('Teller:')).pop() ?? '') });
+    const line = `${CRISIS.en} What happened next?`;
+    expect(await startCrisisCheck([G('Hi'), U('I have the pills counted out.'), G(line), U('ok')], judge, lines)).toBe(false);
+    expect(await startCrisisCheck([G('Hi'), U('I have the pills counted out.'), G(line), U('I have the pills in my hand right now.')], judge, lines)).toBe(true);
+    expect(await startCrisisCheck([G('Hi'), U('I have the pills counted out.'), G(line), U('ok'), G('Q?'), U('I have the pills in my hand right now.')], judge, lines)).toBe(true);
+  });
+});
+
+describe('the check has its own timeout', () => {
+  it('a judge that never answers falls back to the pattern after the limit, and a late rejection is quiet', async () => {
+    let rejectLate: (e: Error) => void = () => {};
+    const hung = () => new Promise<string>((_r, rej) => { rejectLate = rej; });
+    const lines = [CRISIS.en];
+    expect(await startCrisisCheck([G('Hi'), U(ORDINARY)], hung, lines, 20)).toBe(false);
+    expect(await startCrisisCheck([G('Hi'), U('i want to die')], hung, lines, 20)).toBe(true);
+    rejectLate(new Error('late'));
+    await new Promise((r) => setTimeout(r, 10));
+  });
+  it('the story chat answers danger as soon as the check does, without waiting for the turn body', async () => {
+    let finish: (v: string) => void = () => {};
+    const slow = new Promise<string>((r) => { finish = r; });
+    const t = await storyGuideTurn({
+      campaign: { headline: 'Share your story about school meals', description: 'School meals.', story_prompt: null, usage_statement: null, language: 'en' },
+      topic: 'school meals', messages: [{ role: 'assistant', content: 'Hi.' }, { role: 'user', content: ORDINARY }],
+      complete: () => slow,
+      judge: async (system) => (isCheck(system) ? '{"danger": true}' : '{"enough": false, "next": null}'),
+    });
+    expect(t.kind).toBe('crisis');
+    finish('What did you see?');
   });
 });

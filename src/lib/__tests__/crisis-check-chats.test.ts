@@ -256,3 +256,14 @@ describe('/contact danger on a hand-off turn sends the line alone', () => {
     expect(t.kind).toBe('say');
   });
 });
+
+describe('campaign state: a message the guide answered with the line is never letter material', () => {
+  it('is crisis on later turns even when the word pattern does not fire on it', async () => {
+    const { deriveState } = await import('../guide-engine');
+    const { campaignGuideDef } = await import('../campaign-guide-state');
+    const msgs = [{ role: 'assistant', content: GREETING }, { role: 'user', content: 'The bus was cut in September and she walks two miles.' }, { role: 'assistant', content: `${CRISIS.en} ${QUESTION}` }, { role: 'user', content: 'Her aide hours were cut in March.' }];
+    const state = deriveState(campaignGuideDef, { lang: 'en', flags: {}, subject: null } as never, msgs);
+    expect(state.users[0].kind).toBe('crisis');
+    expect(state.answers).not.toContain('The bus was cut in September and she walks two miles.');
+  });
+});
