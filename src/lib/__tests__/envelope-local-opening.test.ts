@@ -37,3 +37,15 @@ describe('one constituent line in a state letter', () => {
     expect(m.body).not.toContain('Senate District 15');
   });
 });
+
+describe('a local letter opens with the sender\'s own first fact when it names their town', () => {
+  const o = { committeeName: null, verb: 'support', stageGoal: null, headline: 'drugstore', billRef: null, senderName: 'Test Person', city: 'Lovelock', stateCode: 'NV', zip: '89419', signature: false } as const;
+  it('uses the core opening instead of a stock local opener', () => {
+    const m = buildEnvelope('Body.', mayor, { ...o, coreOpening: 'The drugstore here in Lovelock closed in March.' });
+    expect(m.body).toContain('The drugstore here in Lovelock closed in March.');
+  });
+  it('keeps the place opener when the core opening does not name the town', () => {
+    const m = buildEnvelope('Body.', mayor, { ...o, coreOpening: 'The drugstore closed in March.' });
+    expect(m.body).toMatch(/Lovelock, NV/);
+  });
+});

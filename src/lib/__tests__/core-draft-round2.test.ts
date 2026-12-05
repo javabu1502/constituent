@@ -40,11 +40,11 @@ describe('B3: never lose the ask, subject or opening', () => {
     expect(r.json.ask).toBe('Please cosponsor H.R. 2718.');
     expect(r.json.subject).toBe('18 months of payments and my balance dropped only $900');
   });
-  it('builds the ask from the campaign when the model gave none, and the opening from the neutral constituent line', async () => {
+  it('builds the ask from the campaign when the model gave none, and no stock opening when no city was given', async () => {
     queue.push(out({ body, subject: '', opening: '', ask: '' }));
     const r = await run(loans, ['i have student loans', 'eighteen months so far', 'only gone down about nine hundred']);
     expect(r.json.ask).toBe('Please cosponsor H.R. 2718.');
-    expect(r.json.opening).toBe('I am writing as your constituent about H.R. 2718.');
+    expect(r.json.opening).toBeNull();
     expect(r.json.subject).toBe('Please support H.R. 2718');
   });
   it('an opening that shares only the campaign\'s topic words with the body is kept', async () => {

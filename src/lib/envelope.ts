@@ -365,6 +365,8 @@ export function buildEnvelope(
           ? opts.city && core.toLowerCase().includes(opts.city.toLowerCase())
             ? core
             : standingOpening(standing, { city: place, topic: opts.billRef ?? null }).replace(/ and I am writing to you as your constituent\.$/, '.')
+          : core && opts.city && core.toLowerCase().includes(opts.city.toLowerCase())
+          ? core
           : opts.billRef ? pick(OPENERS_LOCAL)(target, place) : pick(OPENERS_LOCAL_PLAIN)(place);
       } else {
         opener = opts.coreOpening?.trim() || pick(isExecutive || isNonVotingDelegate ? OPENERS_EXECUTIVE : OPENERS_DEFAULT)(target);

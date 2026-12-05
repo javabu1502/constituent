@@ -732,12 +732,12 @@ export function supporterStanding(turns: string[]): { sentence: string; anchor: 
 
 /** The opening sentence built from their own standing: "I teach high school English in Reno and I am writing about school counselors." */
 export function standingOpening(standing: WriterStanding, opts: { city?: string | null; topic?: string | null }): string {
-  const topic = (opts.topic || '').trim().replace(/[.\s]+$/, '');
-  const about = topic ? ` and I am writing about ${topic}` : ' and I am writing to you as your constituent';
+  // Who they are, in their words, and where they live when that was given. No "I am writing" frame: the topic is the body's job.
   const city = (opts.city || '').trim();
-  if (standing.kind === 'relation') return city ? `I live in ${city}, and ${standing.phrase.charAt(0).toLowerCase()}${standing.phrase.slice(1)}${about}.` : `${standing.phrase}${about}.`;
+  const lower = `${standing.phrase.charAt(0).toLowerCase()}${standing.phrase.slice(1)}`;
+  if (standing.kind === 'relation') return city ? `I live in ${city}, and ${lower}.` : `${standing.phrase}.`;
   const place = city && !/\bin\s+[A-Z]/.test(standing.phrase) ? ` in ${city}` : '';
-  return `${standing.phrase}${place}${about}.`;
+  return `${standing.phrase}${place}.`;
 }
 
 /** The standing, as the opening carries it: true when the opening says who they are (by its anchor word, or by tenure compared by value). */
