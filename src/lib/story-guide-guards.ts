@@ -628,8 +628,14 @@ export function checkReply(reply: string, ctx: GuardCtx): Violation[] {
 }
 
 /** The correction appended to the prompt for the one retry: it quotes the failing words. */
-export function correctionFor(violations: Violation[]): string {
+export function correctionFor(violations: Violation[], rejected = ''): string {
   const lines = violations.map((x) => `- "${x.quote}": ${x.why}`);
+  // The either-or retry: both retries in round 9 still carried the "or". Quote the clause back and show the first half alone.
+  const either = violations.find((x) => x.guard === 'f' && /either-or/.test(x.why));
+  if (either) {
+    const first = rejected.split(/,?\s+(?:or|o)\s+/i)[0]?.replace(/[,;\s]+$/, '');
+    lines.push(`- The rejected clause is "${either.quote}". Your question contained "or" and offered options. Ask only about the first thing${first && first !== rejected.trim() ? `, "${first}?"` : ''}, with no "or" anywhere in the question.`);
+  }
   const school = violations.some((x) => /child's name or identifying/.test(x.why)) ? '\nDo not ask which school. Ask about the change itself, as an open question: how the move went for the children.' : '';
   return `## CORRECTION\nYour last reply was rejected:\n${lines.join('\n')}\nWrite a different reply that avoids every one of these: one plain question, one sentence, about a different concrete thing from their last answer. Do not mention any of the quoted words.${school}`;
 }

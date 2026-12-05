@@ -345,7 +345,7 @@ export async function storyGuideTurn(input: StoryTurnInput): Promise<StoryTurn> 
     calls.wording++;
     // A style retry keeps the subject of the first wording: it rewords it, it does not replace it.
     const keep = safe(c1) ? `\nYour first question was: "${c1.text}". Ask the same thing, about the same subject, as an open question. Do not change the subject.` : '';
-    const c2 = evaluate(await complete([...blocks, { text: correctionFor(c1.v) + keep }], msgs, GUIDE_MAX_TOKENS, 'story-interview'));
+    const c2 = evaluate(await complete([...blocks, { text: correctionFor(c1.v, c1.text) + keep }], msgs, GUIDE_MAX_TOKENS, 'story-interview'));
     if (c2.v.length) log(c2, 2);
     source = 'retry';
     if (!c2.v.length) sent = safe(c1) && !sameSubject(c1.text, c2.text) ? ((source = 'model'), c1) : c2;

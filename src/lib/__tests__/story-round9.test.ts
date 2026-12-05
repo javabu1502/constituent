@@ -1,0 +1,260 @@
+import { describe, it, expect, vi } from 'vitest';
+
+// Round 9 story faults. The model is always mocked: nothing here reaches the network.
+const mockCallClaude = vi.fn();
+vi.mock('@/lib/claude', async (orig) => ({
+  ...(await orig<typeof import('@/lib/claude')>()),
+  callClaude: (...a: unknown[]) => mockCallClaude(...a),
+}));
+
+import { isAskDecline, isAskReply, askCandidate } from '../story-ask';
+import { composeStory, shortAnswerContext } from '../story-compose';
+import { draftProblemDetails, tellerNotes, newProperNouns, titleCodeFaults } from '../story-draft-check';
+import { unsupportedSentences, contentStems } from '../story-faithful';
+import { statedFactAsked, correctionFor, checkReply } from '../story-guide-guards';
+import { deriveStoryExtras } from '../story-extras';
+import { buildGuideBlocks, JUDGE_SYSTEM } from '../story-guide-prompt';
+import { STORY_COMPOSE_PROMPT } from '../story-interview-prompt';
+
+const g = (content: string) => ({ role: 'assistant', content });
+const t = (content: string) => ({ role: 'user', content });
+const ASKQ = 'What do you want decision-makers to understand or do about this?';
+
+describe('fix 1: the ask is judged, not read off the first word', () => {
+  it('"Don\'t ..." and "I don\'t know. <request>" are asks, not declines (the four round 9 replies)', () => {
+    for (const reply of [
+      "Don't let a town lose its only clinic. Or at least pay for the ride.",
+      'dont take food from a kid over 14 dollars',
+      "I don't know. It just shouldn't follow you around forever.",
+      "I don't know. just pay people faster i guess",
+    ]) {
+      expect(isAskDecline(reply), reply).toBe(false);
+      expect(isAskReply(reply), reply).toBe(true);
+    }
+  });
+  it('a reply that is nothing but a decline is decided by code', () => {
+    for (const reply of ['i dont know', 'nothing', 'no', 'not sure', "I don't know.", 'no sé', 'Honestly, I have nothing', 'idk really, thats not my area', "I don't know. I'm just telling you what happened."]) {
+      expect(isAskDecline(reply), reply).toBe(true);
+    }
+  });
+  it('askCandidate: the reply is handed on whole; only a bare decline is final', () => {
+    const msgs = [g('Tell us.'), t('x '.repeat(40)), g(ASKQ), t("Don't let a town lose its only clinic.")];
+    expect(askCandidate(msgs)).toEqual({ text: "Don't let a town lose its only clinic.", declined: false });
+    expect(askCandidate([g('Tell us.'), t('x '.repeat(40)), g(ASKQ), t('i dont know')])).toEqual({ text: '', declined: true });
+    expect(askCandidate([g('Tell us.'), t('x '.repeat(40))])).toEqual({ text: '', declined: false });
+  });
+
+  it('the Spanish ask line is found, so a Spanish teller\'s ask is judged and kept (s05)', () => {
+    const es = [g('Hola'), t('cuando me dieron mi diagnostico no habia interprete'), g('¿Qué quiere que entiendan o hagan quienes toman decisiones sobre los intérpretes en los hospitales?'), t('que siempre haya un interprete. una niña no debería tener que decirle eso a su mamá')];
+    expect(askCandidate(es)).toEqual({ text: 'que siempre haya un interprete. una niña no debería tener que decirle eso a su mamá', declined: false });
+  });
+
+  const clinic = [
+    g('Tell us.'),
+    t('Our clinic closed in March. My husband has dialysis three times a week and it is 95 miles each way now. He started skipping treatments and died in February.'),
+    g(ASKQ),
+    t("Don't let a town lose its only clinic. Or at least pay for the ride."),
+  ];
+  const draftNoAsk = 'Our clinic closed in March. My husband had dialysis three times a week, 95 miles each way. He started skipping treatments and died in February.';
+  const draftAsk = `${draftNoAsk}\n\nI do not want a town to lose its only clinic, or at least I want the ride paid for.`;
+
+  it('compose tells the model to judge the reply, quoting it, and keeps the ask the model returns', async () => {
+    const seen: string[] = [];
+    const r = await composeStory({
+      messages: clinic, language: 'en', topic: ['rural clinics'],
+      complete: async (blocks) => (seen.push(blocks.map((b) => b.text).join('\n')), JSON.stringify({ title: 'My husband died after our clinic closed', body: draftAsk, ask: "Don't let a town lose its only clinic. Or at least pay for the ride.", notes: [] })),
+    });
+    expect(seen[0]).toContain(`their reply was: "Don't let a town lose its only clinic.`);
+    expect(seen[0]).not.toMatch(/They gave no ask/);
+    expect(r.ok && r.body).toContain('only clinic');
+    expect(seen).toHaveLength(1);
+  });
+
+  it('a pure decline: no ask sentence is asked for', async () => {
+    const seen: string[] = [];
+    await composeStory({
+      messages: [...clinic.slice(0, 3), t('i dont know')], language: 'en', topic: ['rural clinics'],
+      complete: async (blocks) => (seen.push(blocks.map((b) => b.text).join('\n')), JSON.stringify({ title: 'Our clinic closed', body: draftNoAsk, ask: null, notes: [] })),
+    });
+    expect(seen[0]).toMatch(/They gave no ask/);
+  });
+
+  it('the judgement missing from the JSON: the reply is kept as the ask', async () => {
+    const r = await composeStory({
+      messages: clinic, language: 'en', topic: ['rural clinics'],
+      complete: async () => JSON.stringify({ title: 'Our clinic closed', body: draftAsk, notes: [] }),
+    });
+    expect(r.ok && r.body).toContain('only clinic');
+  });
+});
+
+describe('fix 2: a dropped ask or number is one retry, never a deletion', () => {
+  const night = [
+    g('Hi.'),
+    t('They cut the 18 bus at night and now I can\'t get home from work on it.'),
+    g('How are you getting home from work now?'),
+    t('Uber or Lyft. About $22 a night.'),
+    g('Ok'),
+    t('I work 5 nights a week so thats like $110 a week just to get home. I make $17 an hour.'),
+    g(ASKQ),
+    t('Bring back the late run. A lot of us at the hospital get off at 11.'),
+  ];
+  const with110 = 'They cut the 18 bus at night. I take Uber or Lyft home, about $22 a night. I work 5 nights a week, so that is $110 a week just to get home. I make $17 an hour.\n\nI want decision-makers to bring back the late run.';
+  const without110 = 'They cut the 18 bus at night. I take Uber or Lyft home, about $22 a night. I work 5 nights a week. I make $17 an hour.\n\nI want decision-makers to bring back the late run.';
+
+  it('a missing number is named once and the second draft is kept', async () => {
+    let n = 0;
+    const seen: string[] = [];
+    const r = await composeStory({
+      messages: night, language: 'en', topic: ['bus service'],
+      complete: async (b) => (seen.push(b.map((x) => x.text).join('\n')), JSON.stringify({ title: 'T', body: n++ === 0 ? without110 : with110, ask: 'Bring back the late run.', notes: [] })),
+    });
+    expect(seen).toHaveLength(2);
+    expect(seen[1]).toMatch(/numbers the storyteller gave that the story leaves out: 110/);
+    expect(seen[1]).toMatch(/their own arithmetic/i);
+    expect(r.ok && r.body).toContain('$110 a week');
+  });
+
+  it('a missing ask is named once; if the retry is no better the better draft is kept and the ask goes back in their words', async () => {
+    const noAsk = with110.replace(/\n\nI want.*$/, '');
+    const seen: string[] = [];
+    const r = await composeStory({
+      messages: night, language: 'en', topic: ['bus service'],
+      complete: async (b) => (seen.push(b.map((x) => x.text).join('\n')), JSON.stringify({ title: 'T', body: noAsk, ask: 'Bring back the late run.', notes: [] })),
+    });
+    expect(seen).toHaveLength(2);
+    expect(seen[1]).toContain('the story leaves out what they want done: "Bring back the late run."');
+    expect(r.ok && r.body).toContain('I want decision-makers to bring back the late run.');
+    expect(r.ok && r.body).toContain('$110 a week');
+  });
+
+  it('the better draft is kept even when it is the first', async () => {
+    let n = 0;
+    const r = await composeStory({
+      messages: night, language: 'en', topic: ['bus service'],
+      complete: async () => JSON.stringify({ title: 'T', body: n++ === 0 ? with110.replace('$17 an hour', '$17 an hour, which is a lot') : without110, ask: 'Bring back the late run.', notes: [] }),
+    });
+    expect(r.ok && r.body).toContain('$110 a week');
+  });
+
+  it('"so that" next to their own arithmetic is not an addition (the $110 sentence)', () => {
+    const s = 'I work 5 nights a week, so that is $110 a week just to get home.';
+    expect(unsupportedSentences(s, night.filter((m) => m.role === 'user').map((m) => m.content).join('\n'))).toEqual([]);
+    // Without a number of theirs the link is still an addition.
+    expect(unsupportedSentences('I took the bus, so that was not a simple arrangement.', 'I took the bus.').length).toBe(1);
+  });
+
+  it('"none yet" to "What work have you found since July?" is "I have not found work yet"', () => {
+    const msgs = [g('Hi'), t('library closed saturdays now'), g('What work have you found since July?'), t('none yet')];
+    const teller = 'library closed saturdays now\nnone yet';
+    const body = 'The library is closed on Saturdays now. I have not found work yet.';
+    expect(unsupportedSentences(body, teller).map((u) => u.sentence)).toContain('I have not found work yet.');
+    expect(unsupportedSentences(body, teller, new Set(), '', shortAnswerContext(msgs))).toEqual([]);
+    expect(draftProblemDetails(body, teller, 300, { questionContext: shortAnswerContext(msgs) }).map((p) => p.code)).not.toContain('unsupported');
+  });
+
+  it('an unaccented Spanish sentence is theirs, whichever side has the accents', () => {
+    const teller = 'cuando el hospital me dio mi diagnostico no habia interprete';
+    const body = 'Cuando el hospital me dio mi diagnóstico, no había intérprete.';
+    expect(unsupportedSentences(body, teller)).toEqual([]);
+    expect(contentStems('diagnóstico')).toEqual(contentStems('diagnostico'));
+  });
+});
+
+describe('fix 4 (replay findings): titles', () => {
+  it('a paraphrase after a link word ("after losing my warehouse job") is not an event for code to flag; the judge decides', () => {
+    const said = ['I got laid off from the warehouse in March and filed for unemployment right away.', 'It took 11 weeks to get my first payment.'];
+    expect(titleCodeFaults('I waited 11 weeks for unemployment after losing my warehouse job', said)).toEqual([]);
+  });
+  it('a retried or plain title is capitalised and asked for in the story language', async () => {
+    const seen: string[] = [];
+    const replies = [JSON.stringify({ true: false, fault: 'x', plain: 'eviction keeps me out of housing' }), JSON.stringify({ title: 'still bad' }), JSON.stringify({ true: false, fault: 'y', plain: 'eviction keeps me out of housing' })];
+    let n = 0;
+    const msgs = [g('Hi'), t('I have an eviction on my record from 2021 and I cannot get an apartment. Six places so far. I am on my cousin\'s couch with my daughter. It just should not follow you around.')];
+    const r = await composeStory({
+      messages: msgs, language: 'en', topic: ['eviction records'],
+      complete: async () => JSON.stringify({ title: 'T', body: 'I have an eviction on my record from 2021 and I cannot get an apartment. Six places so far. I am on my cousin\'s couch with my daughter.', notes: [] }),
+      judge: async (sys) => (seen.push(sys), replies[n++]),
+    });
+    expect(r.ok && r.title).toBe('Eviction keeps me out of housing');
+    expect(seen[1]).toMatch(/in the language the story is written in/);
+  });
+});
+
+describe('fix 3: no false "check this" note', () => {
+  it('"Before" after "p.m." is not a name', () => {
+    expect(newProperNouns('I clean at the hospital and my shift ends at 11 p.m. Before they cut the 18 bus at night, I took it home.', 'I clean at the hospital 11pm they cut the 18 bus at night I took it home')).toEqual([]);
+  });
+  it('"my sons lunch" does not make "son" a word they never used', () => {
+    const p = draftProblemDetails('My son owes $14.60 for lunch.', 'my sons lunch is 14.60 in debt', 300, {});
+    expect(p.map((x) => x.code)).not.toContain('gender');
+    expect(tellerNotes(p, 'en')).toEqual([]);
+  });
+  it('a frequency word is never shown to the teller', () => {
+    const p = draftProblemDetails('Saturday is my only day off, and I used to spend it at the library every week.', 'library closed saturdays now every saturday its my only day off', 300, {});
+    expect(tellerNotes(p, 'en')).toEqual([]);
+  });
+  it('a real mismatch still is shown', () => {
+    const p = draftProblemDetails('I pay 1500 a month.', 'I pay 1200 a month', 300, {});
+    expect(tellerNotes(p, 'en').join(' ')).toMatch(/Check these numbers/);
+  });
+});
+
+describe('fix 5: the already-said guard needs the answer to THAT question', () => {
+  const msgs = [g('Hi'), t('They cut the 18 bus at night.'), g('How are you getting home?'), t('Uber or Lyft. About $22 a night.')];
+  it('"How many nights a week do you work?" is not answered by "About $22 a night."', () => {
+    expect(statedFactAsked('How many nights a week do you work?', msgs)).toBeNull();
+    expect(checkReply('How many nights a week do you work?', { messages: msgs, lang: 'en' }).some((v) => v.guard === 'd')).toBe(false);
+  });
+  it('but it is answered by "I work 5 nights a week"', () => {
+    expect(statedFactAsked('How many nights a week do you work?', [...msgs, t('I work 5 nights a week')])).not.toBeNull();
+  });
+});
+
+describe('fix 6: the summary and quote get a limit each', () => {
+  it('a summary call (30 ms) and a redaction call (60 ms) both finish inside a 50 ms limit per step', async () => {
+    mockCallClaude.mockImplementation(() => new Promise((res) => setTimeout(() => res(JSON.stringify({ redacted: 'A worker says the late bus was cut and she pays $22 a night to get home.', flagged: [] })), 60)));
+    const body = 'They cut the 18 bus at night. I pay about $22 a night for Uber to get home. I want decision-makers to bring back the late run.';
+    const out = await deriveStoryExtras(body, 'anonymous', 'Ana Lopez', {
+      timeoutMs: 50,
+      redactTimeoutMs: 200,
+      complete: () => new Promise((res) => setTimeout(() => res(JSON.stringify({ pull_quote: 'I want decision-makers to bring back the late run.', summary: 'A worker says the late bus was cut.' })), 30)),
+    });
+    expect(out.pull_quote).toBe('I want decision-makers to bring back the late run.');
+    expect(out.summary).toMatch(/\$22 a night/);
+  });
+  it('a redaction that is late costs the summary only, never the quote, and the raw summary is never stored', async () => {
+    mockCallClaude.mockImplementation(() => new Promise(() => undefined));
+    const body = 'They cut the 18 bus at night. I pay about $22 a night for Uber to get home. I want decision-makers to bring back the late run.';
+    const out = await deriveStoryExtras(body, 'anonymous', null, {
+      timeoutMs: 50,
+      redactTimeoutMs: 40,
+      complete: async () => JSON.stringify({ pull_quote: 'I want decision-makers to bring back the late run.', summary: 'A worker says the late bus was cut.' }),
+    });
+    expect(out.summary).toBeNull();
+    expect(out.pull_quote).toBe('I want decision-makers to bring back the late run.');
+  });
+});
+
+describe('fix 7: the guide prompt lines', () => {
+  const text = buildGuideBlocks({ headline: 'x', description: 'y', story_prompt: 'z', usage_statement: null }, { asked: [], declined: [], facts: [], words: 10, left: 3, terse: false, hardship: false, hint: null, lang: 'en' }).map((b) => b.text).join('\n');
+  it('does not presuppose an outcome', () => expect(text).toMatch(/Do not presuppose an outcome they have not stated/));
+  it('after a death: who was there, how long, what the teller was told', () => expect(text).toMatch(/do not ask about the person's health, their last days[^]*Ask who was there, how long it took, or what the teller was told/));
+  it('a case, claim or application: how it ended, in the guide and the judge', () => {
+    expect(text).toMatch(/turns on a case, a claim, a filing or an application, ask how it ended/);
+    expect(JUDGE_SYSTEM).toMatch(/a case, a claim, a filing, an eviction record, a lawsuit, a charge or an application: how it ended/);
+  });
+  it('the either-or retry quotes the rejected clause and shows the first half', () => {
+    const q = 'What did you do for work during those 7 months, or how did you manage financially?';
+    const v = checkReply(q, { messages: [g('Hi'), t('I was out of work 7 months')], lang: 'en' }).filter((x) => x.guard === 'f');
+    expect(v.length).toBeGreaterThan(0);
+    const c = correctionFor(v, q);
+    expect(c).toContain('The rejected clause is');
+    expect(c).toContain('"What did you do for work during those 7 months?"');
+  });
+  it('the compose prompt carries the short-answer, arithmetic and title-noun lines', () => {
+    expect(STORY_COMPOSE_PROMPT).toMatch(/A short answer takes its meaning from the question before it/);
+    expect(STORY_COMPOSE_PROMPT).toMatch(/Their own arithmetic/);
+    expect(STORY_COMPOSE_PROMPT).toMatch(/A number in the title keeps the noun they gave it/);
+  });
+});
