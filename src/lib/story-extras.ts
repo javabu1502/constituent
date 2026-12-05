@@ -93,12 +93,21 @@ const SUMMARY_REDACT_SYSTEM = `You anonymize a short third-person summary of a p
 Keep it in the third person ("A parent...", "A worker...", never "I" or "my"). Keep the language it is written in. Keep every fact, number and who did what exactly as it is. Add nothing: no new sentence, no feeling, no consequence, no opinion. Do not lengthen it: the result is no longer than the input. If nothing identifies the person, return the input unchanged.
 Return ONLY JSON: {"summary": "..."}`;
 
-const FIRST_PERSON_EN = /\b(I|I'm|I've|I'd|I'll|me|my|mine|myself|we|we're|we've|our|ours|us)\b/;
-const FIRST_PERSON_ES = /(^|[^\p{L}])(yo|mi|mis|me|nos|nuestro|nuestra|nuestros|nuestras|conmigo)(?![\p{L}])/iu;
+const QUOTED = /"[^"]*"|“[^”]*”|«[^»]*»/g;
+const FIRST_PERSON_EN = /\b(?:I'm|I've|I'd|I'll|us)\b|\b(?:me|my|myself|we|we're|we've|our|ours)\b/i;
+const ROMAN_I_BEFORE = /\b(?:War|Part|Chapter|Type|Class|Phase|Stage|Level|Act|Title|Grade|Group)\s+$/;
+const FIRST_PERSON_ES_LOWER = /(^|[^\p{L}])(?:yo|me|nos|nuestro|nuestra|nuestros|nuestras|conmigo|(?:mi|mis)(?=\s+\p{Ll}))(?![\p{L}])/u;
 
-/** A summary written in the first person, in either language. The summary prompt asks for the third. */
+/** A summary written in the first person, in either language. The summary prompt asks for the third. Pronouns only: "mine" the
+ *  noun (a mine in Winnemucca), "I-80", "World War I", a quoted "we" and "Mi Casa" are not first person. */
 export function isFirstPerson(text: string): boolean {
-  return FIRST_PERSON_EN.test(text) || FIRST_PERSON_ES.test(text);
+  const t = text.replace(QUOTED, ' ');
+  if (FIRST_PERSON_EN.test(t)) return true;
+  for (const m of t.matchAll(/\bI\b(?![-\u2011\u2013\d])/g)) {
+    if (!ROMAN_I_BEFORE.test(t.slice(0, m.index))) return true;
+  }
+  // Spanish: capitals only count at the start of a sentence ("Mi esposo..."), never inside a name ("Mi Casa").
+  return t.split(/(?<=[.!?¿¡])\s+/).some((sent) => FIRST_PERSON_ES_LOWER.test(sent.replace(/^\W*\p{Lu}/u, (c) => c.toLowerCase())));
 }
 
 /** The longest run of whole sentences that fits `cap`, or null. Never cuts inside a word. */
