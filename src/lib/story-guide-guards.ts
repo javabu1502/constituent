@@ -759,11 +759,19 @@ export function sameSubject(a: string, b: string): boolean {
   return sa.some((w) => sb.includes(w));
 }
 
-/** A yes/no question asks whether something is the case; it does not take it for granted. The model's "assumes" is then only the thing asked about ("Is the AC working now?" assumes "the AC is fixed and working"). */
+/** A yes/no question asks whether something is the case; it does not take it for granted. The model's "assumes" is then only the thing asked about ("Is the AC working now?" assumes "the AC is fixed and working").
+ *  The note is written in the question's language (the wording prompt says so). When it came back in the other one, word overlap cannot judge it,
+ *  so an honest yes/no question is waived rather than rejected for a language mismatch. */
 export function assumesIsWhatIsAsked(assumes: string, question: string, lang: Lang): boolean {
   if (!isYesNo(question, lang)) return false;
+  if (lang === 'es' && !looksSpanish(assumes) && !/[¿¡áéíóúñ]/i.test(assumes)) return true;
   const a = stems(assumes);
-  const qs = new Set(stems(question));
-  if (!a.length) return false;
-  return a.filter((w) => qs.has(w)).length / a.length >= 0.5;
+  const qs = stems(question);
+  const aNums = [...numbersOf(assumes)];
+  if (!a.length && !aNums.length) return false;
+  // Same word, or the same first four letters (pagar, pagó, pagado), so a restated event matches in either language's inflections.
+  const same = (x: string, y: string) => x === y || (x.length >= 5 && y.length >= 5 && x.slice(0, 4) === y.slice(0, 4));
+  const qNums = numbersOf(question);
+  const hits = a.filter((w) => qs.some((q) => same(w, q))).length + aNums.filter((n) => qNums.has(n)).length;
+  return hits / (a.length + aNums.length) >= 0.5;
 }
