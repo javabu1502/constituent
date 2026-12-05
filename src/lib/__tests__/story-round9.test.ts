@@ -217,7 +217,7 @@ describe('fix 6: the summary and quote get a limit each', () => {
       complete: () => new Promise((res) => setTimeout(() => res(JSON.stringify({ pull_quote: quote, summary: 'A worker says the late bus was cut.' })), 30)),
       redact: () => new Promise((res) => setTimeout(() => res(JSON.stringify({ summary: 'A worker says the late bus was cut.' })), 60)),
     });
-    expect(out.pull_quote).toBe(quote);
+    expect(out.pull_quote).toBe('I pay about $22 a night for Uber to get home.');
     expect(out.summary).toBe('A worker says the late bus was cut.');
   });
   it('a redaction that is late costs the summary only, never the quote, and the raw summary is never stored', async () => {
@@ -228,7 +228,7 @@ describe('fix 6: the summary and quote get a limit each', () => {
       redact: () => new Promise(() => undefined),
     });
     expect(out.summary).toBeNull();
-    expect(out.pull_quote).toBe(quote);
+    expect(out.pull_quote).toBe('I pay about $22 a night for Uber to get home.');
   });
 });
 

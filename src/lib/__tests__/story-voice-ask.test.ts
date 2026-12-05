@@ -80,7 +80,7 @@ describe('titles are plain sentences, not headlines', () => {
     const judge = async (system: string) => (systems.push(system), JSON.stringify({ true: false, fault: 'Medicaid coverage', plain: 'My son’s Medicaid stopped while the renewal sits unanswered' }));
     const r = await composeStory({
       messages: msgs, language: 'en', topic: ['Medicaid'], judge,
-      complete: async (blocks) => {
+      complete: async (blocks: unknown) => {
         const text = JSON.stringify({ title: 'Son’s Medicaid coverage stopped while renewal paperwork sits unanswered', body: 'My son’s Medicaid stopped in May while the renewal sits unanswered.\n\nAnswer the renewals.', ask: 'Answer the renewals.', notes: [] });
         void blocks;
         return text;
