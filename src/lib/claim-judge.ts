@@ -13,15 +13,19 @@ import { talkingPointCoverage } from '@/lib/talking-points';
 const CLAIM_JUDGE_MODEL = 'claude-haiku-4-5-20251001';
 
 export type ClaimFlag = { sentence: string; unsupported: string };
-export type ClaimVerdict = { flagged: ClaimFlag[]; stanceOk: boolean; accusesCrime?: boolean };
+export type ClaimVerdict = { flagged: ClaimFlag[]; stanceOk: boolean; accusesCrime?: boolean; /** The person's own sentences the letter, its opening and its ask all leave out. */ missing?: string[] };
 
 export const CLAIM_JUDGE_SYSTEM = `You audit one letter written in a constituent's name. You are given THE PERSON'S OWN WORDS, THE CAMPAIGN MATERIAL the drafter was given, the campaign's POSITION, and the LETTER.
+
+EVERYTHING THE PERSON TYPED IN THE CHAT IS THEIR OWN WORDS, including each answer to the guide's questions. Read an answer together with the question it answers: "She could stop driving for DoorDash at night" after "What would change for her if the wage floor rose to $20 an hour?" is the person's own statement of what would change, so it is supported and is never listed. The same holds for any consequence, hope or wish the person stated in their own words.
 
 List sentences of the letter that state a cause, a motive, a consequence, a calculation, a comparison, or something a third party said, believes or intends, when that claim is found in NEITHER the person's words NOR the campaign material. Examples of what to list: "so every hour before someone can pay adds to a bill that is already uncapped" (a consequence nobody stated), "manufacturers build those lockouts because the machines are large enough to kill" (a motive nobody stated), "nearly double what the bill allows" (a calculation nobody made), "supporters argue..." (a third party nobody quoted).
 
 Method: read every clause that starts with or hides a "so", "because", "which means", "that is why", "for a reason", "exists to", "can charge whatever", "no way to" or "nothing to stop", and every sentence that explains why a company, a government or other people act as they do. Each is a candidate. List it unless the same cause or consequence is in the person's words or the campaign material.
 
 Also list a reason given for the writer's own position ("I support SB 302 because it reflects that reality", "I oppose it because I don't want to be one of them") when that reason is in neither the person's words nor the campaign material: a position stated with a reason of the drafter's own is unsupported.
+
+When THE CAMPAIGN MATERIAL says that no campaign talking points were given, the letter may hold only what the person said, their ask and the bill's name. Then also list any sentence that states a general fact about the issue, how a law or rule works, what supporters or opponents say, or what happens to people in general, unless the person said it.
 
 Do NOT list: greetings, the ask, ordinary connecting writing, a paraphrase of what either source said, anything that follows directly from what the person said, a sentence that restates a talking point in other words, or plain description of the person's own situation. When you are unsure, do not list it. List at most 3, the clearest first. Quote each sentence exactly as it appears in the letter and say in a few words which part is unsupported.
 
@@ -31,7 +35,9 @@ First quote the sentence that states the writer's position as "stance_sentence",
 
 Also judge "accuses_named_person_of_crime": true when the LETTER itself states or strongly implies that a named person or a named company committed a crime or took a bribe, as fact or as rumour ("the mayor stole road funds", "residents believe she took bribes from Apex Paving", "should be prosecuted for fraud"). Asking an official to look into a matter, an audit or a review without saying a crime happened is false. Criticism of votes, positions, competence or priorities is never an accusation, however angry. True: "Mayor Dale Ortiz has been stealing from the road fund." True: "People say Apex Paving paid her off." False: "Senator Lee voted against free lunches and I think that was wrong." False: "The council has ignored this for years and its priorities are backwards." False: "Please ask the auditor to look into how the road money was spent."
 
-Return only JSON: {"unsupported":[{"sentence":"...","part":"..."}],"stance_sentence":"...","stance_ok":true,"accuses_named_person_of_crime":false}`;
+Also return "person_sentences_missing": up to 3 sentences of THE PERSON'S OWN WORDS that appear nowhere in the letter, in its opening line or in its closing ask, copied exactly from their words. Count a sentence as present when the letter says the same thing in other words. Only list a sentence that states a fact about their own life, something that happened, what they want done, how a named official voted, or what they think of it. Never list a greeting, a question to the guide, a request about the letter itself ("just write it"), an instruction to the writer, a reply to a crisis or safety line ("I called 988"), or a sentence that accuses a named person of a crime. When unsure, return an empty list.
+
+Return only JSON: {"unsupported":[{"sentence":"...","part":"..."}],"person_sentences_missing":["..."],"stance_sentence":"...","stance_ok":true,"accuses_named_person_of_crime":false}`;
 
 export type ClaimInput = { personTurns: string[]; material: string; position: string; letter: string; /** The letter's opening and closing ask, read only for the crime-accusation verdict. */ framing?: string };
 
@@ -40,9 +46,11 @@ const norm = (t: string) => t.toLowerCase().replace(/\s+/g, ' ').replace(/[â€œâ€
 /** The judge's verdict, or null when the call fails, times out or returns something unreadable. Flags that are not in the letter are dropped. */
 export async function judgeClaims(input: ClaimInput, opts: { timeoutMs?: number } = {}): Promise<ClaimVerdict | null> {
   try {
-    const user = `THE PERSON'S OWN WORDS:\n${input.personTurns.map((t) => `- ${t}`).join('\n') || '(none)'}\n\nTHE CAMPAIGN MATERIAL:\n${input.material || '(none)'}\n\nPOSITION: ${input.position}\n\nTHE LETTER:\n${input.letter}${input.framing ? `\n\nTHE LETTER'S OPENING AND CLOSING ASK (read these only for \"accuses_named_person_of_crime\"; never list a sentence from them as unsupported):\n${input.framing}` : ''}`;
-    const raw = await callClaude(CLAIM_JUDGE_SYSTEM, user, 600, { model: CLAIM_JUDGE_MODEL, temperature: 0, signal: AbortSignal.timeout(opts.timeoutMs ?? 9000), feature: 'claim-judge' });
-    const j = extractJSON(raw) as { unsupported?: unknown; stance_ok?: unknown; accuses_named_person_of_crime?: unknown } | null;
+    // No talking points in the material: the judge is told so and holds the letter to what the person said.
+    const material = /TALKING POINTS:/.test(input.material) ? input.material : [input.material, 'NO CAMPAIGN TALKING POINTS WERE GIVEN.'].filter(Boolean).join('\n');
+    const user = `THE PERSON'S OWN WORDS:\n${input.personTurns.map((t) => `- ${t}`).join('\n') || '(none)'}\n\nTHE CAMPAIGN MATERIAL:\n${material || '(none)'}\n\nPOSITION: ${input.position}\n\nTHE LETTER:\n${input.letter}${input.framing ? `\n\nTHE LETTER'S OPENING AND CLOSING ASK (read these for \"accuses_named_person_of_crime\" and for \"person_sentences_missing\"; never list a sentence from them as unsupported):\n${input.framing}` : ''}`;
+    const raw = await callClaude(CLAIM_JUDGE_SYSTEM, user, 700, { model: CLAIM_JUDGE_MODEL, temperature: 0, signal: AbortSignal.timeout(opts.timeoutMs ?? 9000), feature: 'claim-judge' });
+    const j = extractJSON(raw) as { unsupported?: unknown; stance_ok?: unknown; accuses_named_person_of_crime?: unknown; person_sentences_missing?: unknown } | null;
     if (!j || typeof j !== 'object') return null;
     const letter = norm(input.letter);
     const flagged: ClaimFlag[] = [];
@@ -52,7 +60,17 @@ export async function judgeClaims(input: ClaimInput, opts: { timeoutMs?: number 
       flagged.push({ sentence: s, unsupported: String((f as { part?: unknown })?.part ?? '').trim().slice(0, 200) });
       if (flagged.length === 3) break;
     }
-    return { flagged, stanceOk: j.stance_ok !== false, accusesCrime: j.accuses_named_person_of_crime === true };
+    // A missing sentence must be the person's own words, copied: anything else the judge returns is dropped.
+    const theirs = norm(input.personTurns.join(' '));
+    const whole = norm(`${input.letter} ${input.framing ?? ''}`);
+    const missing: string[] = [];
+    for (const m of Array.isArray(j.person_sentences_missing) ? j.person_sentences_missing : []) {
+      const t = String(m ?? '').trim();
+      if (t.length < 8 || !theirs.includes(norm(t)) || whole.includes(norm(t))) continue;
+      missing.push(t);
+      if (missing.length === 3) break;
+    }
+    return { flagged, stanceOk: j.stance_ok !== false, accusesCrime: j.accuses_named_person_of_crime === true, ...(missing.length ? { missing } : {}) };
   } catch {
     return null;
   }
@@ -66,6 +84,9 @@ export function claimRedraftNote(v: ClaimVerdict, stance: { verb: 'support' | 'o
   const parts: string[] = [];
   if (v.flagged.length) {
     parts.push(`YOUR PREVIOUS DRAFT carried ${v.flagged.length === 1 ? 'a claim' : 'claims'} that neither the constituent nor the campaign material made: ${v.flagged.map((f) => `"${f.sentence}"${f.unsupported ? ` (${f.unsupported})` : ''}`).join(' ')} Write the letter again without ${v.flagged.length === 1 ? 'that claim' : 'those claims'}. Do not replace ${v.flagged.length === 1 ? 'it' : 'them'} with another cause, motive or consequence. Keep everything the constituent said, every campaign point, and what the bill does as the campaign states it, each in a plain sentence. Add no reason, cause, motive or consequence of your own: state only what is in the constituent's words and the campaign material.`);
+  }
+  if (v.missing?.length) {
+    parts.push(`YOUR PREVIOUS DRAFT LEFT OUT ${v.missing.length === 1 ? 'a sentence' : 'sentences'} the constituent said: ${v.missing.map((x) => `"${x}"`).join(' ')} Put ${v.missing.length === 1 ? 'it' : 'each one'} in the letter in their own words, in the opening, the body or the ask where it fits best, and keep everything else.`);
   }
   if (!v.stanceOk) {
     parts.push(`YOUR PREVIOUS DRAFT stated the position in a muddled way. ${stance.verb ? `The sentence must say plainly that the constituent ${stance.verb === 'oppose' ? 'opposes' : 'supports'} ${stance.billRef || 'it'}` : 'The position sentence must say plainly what the constituent wants'}, in one clear sentence, nothing else about it.`);

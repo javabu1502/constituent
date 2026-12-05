@@ -398,8 +398,14 @@ export function detectUnsupportedIdentityClaims(draft: string, userText: string)
   const u = (userText || '').trim();
   if (!d) return [];
   const out: string[] = [];
+  const uLower = u.toLowerCase().replace(/[\u2018\u2019]/g, "'");
   for (const { label, claim, support, nouns } of IDENTITY_CLAIMS) {
-    if (claim.test(d) && !support.test(u) && !(nouns && nouns.test(u))) out.push(label);
+    if (!claim.test(d) || support.test(u) || (nouns && nouns.test(u))) continue;
+    // A phrase the person typed themselves is their own words, so it is supported wherever they put it in the sentence.
+    const g = new RegExp(claim.source, claim.flags.includes('g') ? claim.flags : claim.flags + 'g');
+    const phrases = (d.match(g) ?? []).map((m) => m.toLowerCase().replace(/[\u2018\u2019]/g, "'"));
+    if (phrases.length > 0 && phrases.every((m) => uLower.includes(m))) continue;
+    out.push(label);
   }
   return out;
 }

@@ -193,9 +193,10 @@ export function validateCampaignAsk(
     if (!norm(a).includes(norm(billRef))) return false;
   }
   if (stageGoal === 'cosponsor') return /cosponsor/i.test(a);
-  if (verb === 'oppose') return /(oppose|vote no|against|reject)/i.test(a) && !/(support|vote yes)\b/i.test(a);
-  // A cosponsor ask is a support ask: an organization's own "Cosponsor H.R. 2718." is never thrown away for lacking the word "support".
-  if (verb === 'support') return /(support|vote yes|back|pass|approve|co-?sponsor|sign on)/i.test(a) && !/(oppose|vote no|against)\b/i.test(a);
+  // The ask may be in the person's own words ("Please make sure aides can afford to stay, AB 233"), so it needs no stock verb. It must
+  // name the bill (above) and must not say the opposite of the campaign's side.
+  if (verb === 'oppose') return !/(support|vote yes|co-?sponsor)\b/i.test(a);
+  if (verb === 'support') return !/(oppose|vote no|against)\b/i.test(a);
   return true;
 }
 
