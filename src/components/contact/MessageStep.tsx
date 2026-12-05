@@ -82,6 +82,8 @@ export function buildFallbackMessage(
   opts: {
     contactMethod: ContactState['contactMethod'];
     issue: string;
+    /** The label in English, when the person wrote in Spanish. */
+    issueEnglish?: string;
     ask: string;
     personalWhy: string;
     userName: string;
@@ -93,15 +95,16 @@ export function buildFallbackMessage(
   const storyOrPrompt =
     opts.personalWhy.trim() || '[Add a sentence or two about why this matters to you personally.]';
   const from = opts.address ? ` from ${opts.address.city}, ${opts.address.state}` : '';
+  const topic = (opts.issueEnglish || opts.issue).trim();
 
   if (opts.contactMethod === 'phone') {
     const body = [
       `Hi, my name is ${opts.userName}, and I'm a constituent${from}.`,
-      `I'm calling about ${opts.issue.trim()}. ${opts.ask.trim()}`,
+      `I'm calling about ${topic}. ${opts.ask.trim()}`,
       storyOrPrompt,
       `Thank you for passing my concerns along to ${salutation} ${lastName}.`,
     ].join('\n\n');
-    return { subject: `Call script: ${opts.issue.trim()}`, body };
+    return { subject: `Call script: ${topic}`, body };
   }
 
   const signature = opts.address
@@ -109,12 +112,12 @@ export function buildFallbackMessage(
     : opts.userName;
   const body = [
     `Dear ${salutation} ${lastName},`,
-    `I am your constituent${from}. I am writing about ${opts.issue.trim()}. ${opts.ask.trim()}`,
+    `I am your constituent${from}. I am writing about ${topic}. ${opts.ask.trim()}`,
     storyOrPrompt,
     'Thank you for your time and service.',
     `Sincerely,\n${signature}`,
   ].join('\n\n');
-  return { subject: `From your constituent: ${opts.issue.trim().slice(0, 100)}`, body };
+  return { subject: `From your constituent: ${topic.slice(0, 100)}`, body };
 }
 
 export function MessageStep({ state, dispatch, onBack }: MessageStepProps) {
@@ -250,7 +253,7 @@ export function MessageStep({ state, dispatch, onBack }: MessageStepProps) {
             type: 'SET_MESSAGE',
             payload: {
               officialName: rep.name,
-              message: buildFallbackMessage(rep, { contactMethod, issue, ask, personalWhy, userName, address }),
+              message: buildFallbackMessage(rep, { contactMethod, issue, issueEnglish: state.issueEnglish, ask, personalWhy, userName, address }),
             },
           });
           filled = true;
@@ -558,7 +561,7 @@ export function MessageStep({ state, dispatch, onBack }: MessageStepProps) {
         verb: null,
         billRef: null,
         stageGoal: undefined,
-        headline: state.issue || state.issueCategory || 'this issue',
+        headline: state.issueEnglish || state.issue || state.issueCategory || 'this issue',
         senderName: state.userName || 'A constituent',
         city: state.address?.city ?? '',
         stateCode: state.address?.state ?? '',

@@ -22,9 +22,10 @@ const LIGHT_WORDS = new Set(
     'i me my mine myself we us our ours ourselves you your yours he him his she her hers they them their theirs who whom whose which what when where why how whether ' +
     'there here very just also too if up all any each some more most such only own same other another both few much many one ever never now still again even ' +
     'get gets got gotten getting come comes came coming go goes went gone going make makes made making take takes took taken taking give gives gave given giving keep keeps kept keeping let lets letting put puts putting say says said saying see sees saw seen seeing need needs needed needing want wants wanted wanting ' +
+    'toward towards onto upon via per amid despite beside besides beneath underneath alongside unlike ' +
     'please thank thanks vote support oppose cosponsor ' +
     'cost costs costing spend spends spending spent pay pays paying paid ' +
-    'el la los las un una unos unas y o pero ni que de del al a en con sin por para sobre entre hasta desde como cuando donde mientras si no ' +
+    'el la los las un una unos unas y o pero ni que de del al a en con sin por para sobre entre hasta desde como cuando donde mientras si no hacia contra durante tras segun ante bajo ' +
     'yo mi mis me nos nuestro nuestra nuestros nuestras tu tus su sus se le les lo es son era eran fue fueron ser estar esta estan estoy esto eso este ese ' +
     'ha han he hemos hay haber tiene tienen tengo tener hace hacer hago va van voy ir quiero quiere necesito necesita favor apoye apoyo vote ' +
     'muy mas tambien ya aun solo todo toda todos todas').split(' ')
@@ -48,6 +49,10 @@ const IRREGULAR: Record<string, string> = {
   stole: 'steal', stolen: 'steal', froze: 'freeze', frozen: 'freeze', found: 'find', thought: 'think', told: 'tell',
   taught: 'teach', caught: 'catch', fought: 'fight', sent: 'send', met: 'meet', kept: 'keep', felt: 'feel', held: 'hold', stood: 'stand',
   nearly: 'almost',
+  // Only matched against a verb the person used themselves (both sides are stemmed): "knew" stands when they wrote "know".
+  knew: 'know', known: 'know', went: 'go', got: 'get', gotten: 'get', wore: 'wear', worn: 'wear', hid: 'hide', hidden: 'hide', slept: 'sleep',
+  woke: 'wake', chose: 'choose', chosen: 'choose', drew: 'draw', threw: 'throw', spoke: 'speak', spoken: 'speak', forgot: 'forget', understood: 'understand',
+  led: 'lead', fed: 'feed', meant: 'mean', dealt: 'deal', heard: 'hear', sat: 'sit', shook: 'shake', swore: 'swear', bled: 'bleed', sought: 'seek',
 };
 
 /** One stemmer, used on both sides. */
@@ -112,7 +117,9 @@ function spelledNumbersToDigits(text: string): string {
 export function claimWords(text: string): string[] {
   const t = spelledNumbersToDigits(normalizeCapability(text)).replace(/\bAve\b\.?/g, 'Avenue').replace(/\bSt\b\.?/g, 'Street').replace(/\bRd\b\.?/g, 'Road').replace(/\bBlvd\b\.?/g, 'Boulevard').replace(/(\d),(?=\d{3}\b)/g, '$1').replace(/(\d)\s*k\b/gi, (_m, d) => `${d}000`);
   const out: string[] = [];
-  for (const raw of t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').match(/\d+(?:\.\d+)?|[A-Za-z]+(?:'[a-z]+)?/g) ?? []) {
+  // Contractions are their expansions: "don't" is "do not", "I'm" is "I", "they've" is "they".
+  const expanded = t.replace(/[\u2019]/g, "'").replace(/\bwon't\b/gi, 'will not').replace(/\b(\w+)n't\b/gi, '$1 not').replace(/\b(\w+)'(?:m|ve|ll|re|d)\b/gi, '$1');
+  for (const raw of expanded.normalize('NFD').replace(/[\u0300-\u036f]/g, '').match(/\d+(?:\.\d+)?|[A-Za-z]+(?:'[a-z]+)?/g) ?? []) {
     const lower = raw.toLowerCase();
     if (/^\d/.test(lower)) { out.push(String(Number(lower))); continue; }
     if (lower in NUMBER_WORDS) { out.push(String(NUMBER_WORDS[lower])); continue; }
@@ -406,6 +413,24 @@ export function usableHeadline(headline: string, language: SubjectLang | undefin
   return t;
 }
 
+// A headline too long to carry whole is cut back only where a prepositional or relative tail begins, so what is left is a complete phrase.
+const TAIL_STARTERS = new Set(['at', 'on', 'in', 'for', 'to', 'with', 'without', 'from', 'that', 'who', 'which', 'and', 'but', 'before', 'after', 'during', 'under', 'into', 'by', 'than', 'de', 'en', 'para', 'con', 'sin', 'que', 'y', 'pero', 'antes', 'despu\u00e9s']);
+
+/** A short form of the headline for a subject: the longest head that ends where a tail begins and fits `maxLen`; null when none stands as a phrase (three words or more) or the headline is in another language. */
+export function shortHeadline(headline: string, language: SubjectLang | undefined, maxLen: number): string | null {
+  const t = (headline ?? '').replace(/[\u2014\u2013]/g, ',').replace(/\s+/g, ' ').trim().replace(/[.!:;,]+$/, '');
+  if (t.length < 4 || /[?:!,]/.test(t) || QUESTION_START.test(t)) return null;
+  const lang = headlineLanguage(t);
+  if (lang && lang !== (language === 'es' ? 'es' : 'en')) return null;
+  const words = t.split(' ');
+  for (let n = words.length - 1; n >= 3; n--) {
+    if (!TAIL_STARTERS.has(words[n].toLowerCase())) continue;
+    const head = words.slice(0, n).join(' ');
+    if (head.length <= maxLen) return head;
+  }
+  return null;
+}
+
 interface PoolSlot { text: string | null; usesTopic: boolean }
 const TOPIC_MARK = '\u0001TOPIC\u0001';
 
@@ -415,25 +440,27 @@ function poolSlots(o: Omit<PooledSubjectOptions, 'senderKey'>): { slots: PoolSlo
   const okText = (s: string | null) => (s && s.length <= MAX_LEN && !/[\u2014\u2013!?]/.test(s) ? s : null);
   const slots: PoolSlot[] = [];
   const extra: string[] = [];
-  const add = (v: Variant, ref: string, topic: string | null) => {
+  // The topic as far as the variant leaves room for it: the variant's own words come off the subject's limit first.
+  const add = (v: Variant, ref: string, topicFor: (room: number) => string | null, cap: number) => {
     const probe = v({ ref, topic: TOPIC_MARK, city });
-    if (probe === null && topic === null) return;
-    const usesTopic = !!probe && probe.includes(TOPIC_MARK);
-    if (!usesTopic) { const t = okText(probe); if (t) slots.push({ text: t, usesTopic: false }); return; }
     if (probe === null) return;
+    const usesTopic = probe.includes(TOPIC_MARK);
+    if (!usesTopic) { const t = okText(probe); if (t) slots.push({ text: t, usesTopic: false }); return; }
+    const topic = topicFor(Math.min(cap, MAX_LEN - (probe.length - TOPIC_MARK.length)));
     slots.push({ text: topic ? okText(v({ ref, topic, city })) : null, usesTopic: true });
   };
+  // With a bill the plain lines name it, so a headline that does not fit is left out whole. With no bill the plain lines say nothing,
+  // so a headline too long (or a phrase missing) may be cut back to a complete phrase.
+  const topicFor = (room: number): string | null =>
+    usableHeadline(o.topic, o.language, room) ?? usableHeadline(o.topicPhrase ?? '', o.language, room) ?? (o.billRef ? null : shortHeadline(o.topic, o.language, room));
   if (o.billRef) {
     const dir = o.verb === 'oppose' ? 'oppose' : o.verb === 'cosponsor' ? 'cosponsor' : 'support';
     const pool = (es ? ES_BILL : EN_BILL)[dir];
-    const topic = usableHeadline(o.topic, o.language, 60) ?? usableHeadline(o.topicPhrase ?? '', o.language, 60);
-    for (const v of pool.plain) add(v, o.billRef, topic);
-    if (o.canVote !== false) for (const v of pool.vote) add(v, o.billRef, topic);
+    for (const v of pool.plain) add(v, o.billRef, topicFor, 60);
+    if (o.canVote !== false) for (const v of pool.vote) add(v, o.billRef, topicFor, 60);
   } else {
     const dir = o.verb === 'oppose' ? 'oppose' : o.verb === 'support' || o.verb === 'cosponsor' ? 'support' : 'open';
-    const room = Math.max(20, MAX_LEN - 40);
-    const topic = usableHeadline(o.topic, o.language, room) ?? usableHeadline(o.topicPhrase ?? '', o.language, room);
-    for (const v of (es ? ES_TOPIC : EN_TOPIC)[dir]) add(v, '', topic);
+    for (const v of (es ? ES_TOPIC : EN_TOPIC)[dir]) add(v, '', topicFor, 70);
     // Plain lines that need no headline: what a sender gets when the headline cannot be used whole.
     const plain = (es ? ES_PLAIN : EN_PLAIN)[dir];
     for (const v of plain) { const t = okText(v({ ref: '', topic: '', city })); if (t) extra.push(t); }

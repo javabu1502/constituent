@@ -15,6 +15,8 @@
 export interface InterviewResult {
   ready: boolean;
   issue: string;
+  /** The label in English, only when the person wrote in another language and the letter will be in English. Validated as a short noun phrase. */
+  issueEnglish?: string;
   issueCategory: string;
   /** Retired 2026-12-02: the platform routes from the ask, not from a
    *  question put to the person. Older payloads may still carry it. */
@@ -38,6 +40,22 @@ function cleanField(v: unknown): string {
     .trim();
 }
 
+/**
+ * The English label for a label that is not English: a short noun phrase (at most 8 words, no sentence, no verb-led clause, no name),
+ * and only when the label it stands for is in Spanish. Anything else is dropped, and the label is used as it is.
+ */
+export function validIssueEnglish(raw: unknown, issue: string): string {
+  const t = cleanField(raw);
+  if (!t || !looksSpanish(issue) && !/[¿¡ñáéíóú]/i.test(issue)) return '';
+  const words = t.split(/\s+/);
+  if (words.length > 8 || words.length < 1 || t.length > 80) return '';
+  if (/[.!?;:]/.test(t) || (t.match(/,/g) ?? []).length >= 1) return '';
+  if (/[¿¡ñáéíóú]/i.test(t) || looksSpanish(t)) return '';
+  if (/^(?:i|we|you|they|he|she|it|my|our|please|do|does|did|is|are|was|were|can|could|should|would|will)\b/i.test(t)) return '';
+  if (/\b(?:is|are|was|were|has|have|had|does|did|will|would|should|must|cannot|can't|don't|won't)\b/i.test(t)) return '';
+  return t;
+}
+
 function toResult(raw: unknown): InterviewResult | null {
   if (!raw || typeof raw !== 'object') return null;
   const o = raw as Record<string, unknown>;
@@ -49,9 +67,11 @@ function toResult(raw: unknown): InterviewResult | null {
   if (!issue) return null;
   const personalWhy = cleanField(o.personalWhy);
   const tone = typeof o.suggestedTone === 'string' && TONES.has(o.suggestedTone) ? o.suggestedTone : personalWhy ? 'personal' : 'professional';
+  const issueEnglish = validIssueEnglish(o.issueEnglish, issue);
   return {
     ready: true,
     issue,
+    ...(issueEnglish ? { issueEnglish } : {}),
     issueCategory: cleanField(o.issueCategory),
     ask,
     personalWhy,
