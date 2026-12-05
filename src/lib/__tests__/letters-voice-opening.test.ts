@@ -74,6 +74,7 @@ describe('the ask in their words', () => {
     await go('Please vote yes on AB 266.');
     expect(systems[0]).toContain('the ask begins with that sentence in their words');
     expect(systems[0]).toContain('"A town this size needs a drugstore. Please vote yes on AB 266."');
+    expect(systems[0]).toContain('The request line itself always begins with "Please".');
   });
   it('keeps an ask that begins with their own sentence', async () => {
     expect(await go('A town this size needs a drugstore. Please vote yes on AB 266.')).toBe('A town this size needs a drugstore. Please vote yes on AB 266.');
