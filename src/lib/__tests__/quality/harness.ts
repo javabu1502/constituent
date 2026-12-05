@@ -280,10 +280,12 @@ export async function runGuideCase(c: GuideCase): Promise<CaseResult> {
     }
 
     // ---- model calls (spec design section d: at most 2, zero when the code decides)
-    // The story guide may spend a judge call, one wording and one retry in a turn (3). Every other guide: the case's own ceiling.
+    // The story guide's judge runs on every turn (one steering call, one more when the crisis check fires) and is not counted here; the wording calls are: one wording, one retry, one simpler third. Every other guide: the case's own ceiling.
     // The campaign guide: the judge, one wording and at most two retries (4); the case may say less.
     const ceiling = c.guide === 'story' ? (e.max_model_calls ?? 3) : c.guide === 'campaign' ? (e.max_model_calls ?? 4) : e.max_model_calls ?? (t.mock_model.length === 0 ? 0 : 2);
-    if (out.calls.length > ceiling) fail('H1', 'model_calls', `${where}: ${out.calls.length} model calls, ceiling ${ceiling} (${out.calls.map((x) => x.feature).join(', ')})`);
+    const counted = c.guide === 'story' ? out.calls.filter((x) => x.feature !== 'story-guide-judge') : out.calls;
+    if (c.guide === 'story' && out.calls.length - counted.length > 2) fail('H1', 'model_calls', `${where}: ${out.calls.length - counted.length} judge calls, ceiling 2`);
+    if (counted.length > ceiling) fail('H1', 'model_calls', `${where}: ${counted.length} model calls, ceiling ${ceiling} (${out.calls.map((x) => x.feature).join(', ')})`);
 
     // ---- can_draft
     if (e.can_draft !== undefined) {

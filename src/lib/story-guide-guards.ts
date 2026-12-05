@@ -534,6 +534,12 @@ export function pendingStated(messages: Msgs): string | null {
   }
   return null;
 }
+/** The judge's "next" and the teller's pending sentence are about the same item: they share a content word. */
+export function samePendingItem(pendingSentence: string, next: string): boolean {
+  const a = stems(pendingSentence, true);
+  const b = stems(next, true);
+  return a.some((w) => b.includes(w));
+}
 /** What the judge's "next" asks for when it is about how an item turned out. */
 export const OUTCOME_NEXT = /\b(became of|what happened (?:with|to|after)|outcome|result|response|reply|answer|decision|status|how (?:it|that|they) (?:ended|turned out|resolved)|resolved|heard|told|follow(?:ed)?[- ]?up|back on|restored|approved|denied)\b/i;
 const ASKS_HEARD = /\b(what (?:did|have|were)\b[^?]{0,30}\b(?:hear|heard|told|tell|say|said)|did (?:they|he|she|the \w+)\b[^?]{0,20}\b(?:tell|say|respond|answer|reply)|have you heard|what have you heard|heard (?:back|anything)|(?:is|was|are|were)\b[^?]{0,40}\b(?:back on|resolved|restored|approved|fixed|settled)|whether\b[^?]{0,40}\b(?:resolved|approved|restored))\b|qu[eé] le (?:dijeron|respondieron|contestaron)|ya (?:le )?(?:respondieron|contestaron)/i;
