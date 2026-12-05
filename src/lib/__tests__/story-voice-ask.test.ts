@@ -52,3 +52,21 @@ describe('the ask is in their words, with no frame', () => {
     expect(r.ok && (r.body.match(/saturdays again/gi) ?? []).length).toBe(1);
   });
 });
+
+describe('their own wording is wanted', () => {
+  it('the five-word rule and "add plain transitions" are gone; the new rule is in', () => {
+    expect(STORY_COMPOSE_PROMPT).not.toMatch(/five or more/);
+    expect(STORY_COMPOSE_PROMPT).not.toMatch(/add plain transitions/);
+    expect(STORY_COMPOSE_PROMPT).not.toMatch(/Rewrite, do not copy/);
+    expect(STORY_COMPOSE_PROMPT).toContain('Use their own words and phrases wherever they said it well. Fix spelling and punctuation only.');
+    expect(STORY_COMPOSE_PROMPT).toContain('Do not add a sentence that links two things they said unless they linked them.');
+  });
+  it('a draft that keeps their sentences is not scored worse for it', async () => {
+    const teller = 'The bus line was cut in March. I work nights at the hospital. I take a cab home for about twenty dollars. I have to pay rent on the first. My daughter waits up for me every night. The next bus is at five in the morning. I asked the city twice and nobody called back. I am out of options right now.';
+    const msgs = [g('Hi'), t(teller)];
+    let calls = 0;
+    const r = await composeStory({ messages: msgs, language: 'en', topic: ['bus'], complete: async () => (calls++, JSON.stringify({ title: 'The night bus was cut', body: teller, notes: [] })) });
+    expect(r.ok).toBe(true);
+    expect(calls).toBe(1);
+  });
+});

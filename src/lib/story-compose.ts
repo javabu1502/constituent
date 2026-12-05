@@ -201,8 +201,9 @@ export async function settleTitle(
 /** The reply to the ask question, whole, when the model's judgement is missing (it is kept, never dropped). */
 const restoredFromCandidate = (text: string): string => text.trim().slice(0, 300);
 
-/** What each kind of problem costs when two drafts are compared: a missing ask or a missing number is the worst. */
-const WEIGHT: Partial<Record<DraftProblem['code'], number>> = { omitted_ask: 4, omitted_numbers: 3, numbers: 2, names: 2, added_status: 2, invented_ask: 2, unsupported: 2, gender: 2 };
+/** What each kind of problem costs when two drafts are compared: a missing ask or a missing number is the worst. A draft that keeps
+ *  the teller's own sentences costs nothing: their words are what the story is for. */
+const WEIGHT: Partial<Record<DraftProblem['code'], number>> = { omitted_ask: 4, omitted_numbers: 3, numbers: 2, names: 2, added_status: 2, invented_ask: 2, unsupported: 2, gender: 2, copied: 0 };
 const score = (ps: DraftProblem[]) => ps.reduce((n, p) => n + (WEIGHT[p.code] ?? 1) * (p.code === 'omitted_numbers' ? Math.max(1, p.detail.split(',').length) : 1), 0);
 
 export async function composeStory(input: ComposeInput): Promise<ComposeResult> {
