@@ -6,8 +6,8 @@ export const metadata: Metadata = {
   description: 'How My Democracy handles your data. What we store when you send a message, how we use it, and how to request deletion. We never sell your data.',
 };
 
-// The day the organization letter change takes effect. Replace before launch.
-const EFFECTIVE_DATE = 'EFFECTIVE_DATE';
+// The day the organization letter change takes effect. Change this at merge.
+const EFFECTIVE_DATE = 'December 8, 2026';
 // Month shown at the top of the page.
 const LAST_UPDATED = 'December 2026';
 
@@ -134,11 +134,11 @@ export default function PrivacyPage() {
                 <li>That your email is <strong className="text-gray-900 dark:text-white">linked to your account</strong>, so your message history is yours to read</li>
               </ul>
               <p className="bg-blue-50 dark:bg-blue-900/30 border border-blue-200 dark:border-blue-700 rounded-lg p-4 text-blue-800 dark:text-blue-300">
-                <strong>If you send a message without an account, we do not store the text of what you wrote with the trend information.</strong> The one exception is a message you send to a congressional office through this site, which is kept in our delivery records as described above. The other exception is a letter you send through an organization&rsquo;s campaign without unticking the box at send. We keep that letter so the organization can read it.
+                <strong>If you send a message without an account, we do not store the text of what you wrote with the trend information.</strong> The one exception is a message you send to a congressional office through this site, which is kept in our delivery records as described above. The other exception is a letter you send through an organization&rsquo;s campaign when you do not tick the box that stops the organization from reading it. We keep that letter so the organization can read it.
               </p>
               <p className="bg-green-50 dark:bg-green-900/30 border border-green-200 dark:border-green-700 rounded-lg p-4 text-green-800 dark:text-green-300">
                 <strong>We never sell your messages or personal information, and we never give them to advertisers.</strong> When you send a message to an official through this site, we deliver your name, address, email, and message to that office, because that is what you asked us to do. Nothing goes to any office you did not choose.
-                {' '}If you took part through an organization&rsquo;s campaign, that organization can see that you took part: your name, your city and state, which official you wrote to, and whether it arrived. <strong className="text-gray-900 dark:text-white">The organization can also read the letter you send through its campaign, unless you tick the box at send that says you do not want it to.</strong> Letters sent before {EFFECTIVE_DATE} are not shown to organizations.
+                {' '}If you took part through an organization&rsquo;s campaign, that organization can see that you took part: your name, your city and state, which official you wrote to, and whether it arrived. <strong className="text-gray-900 dark:text-white">The organization can also read the letter you send through its campaign, unless you tick the box that says you do not want it to.</strong> The box is on the step where you enter your details, and it starts unticked. The organization can download the letters that are shared with it. It also uses them for an AI summary that includes short quotes. Letters sent before {EFFECTIVE_DATE} are not shown to organizations.
               </p>
             </div>
           </section>

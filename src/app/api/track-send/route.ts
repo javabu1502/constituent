@@ -317,12 +317,16 @@ export async function POST(request: NextRequest) {
     // participate route and the story route both check this; track-send did
     // not, so a tab left open on a closed campaign kept inserting messages
     // and enqueueing CWC deliveries after the organizer had shut it down.
+    let orgCampaign = false;
     if (body.campaign_id) {
       const { data: camp } = await supabase
         .from('campaigns')
-        .select('status')
+        .select('status, is_official, campaign_type')
         .eq('id', body.campaign_id)
         .single();
+      // Only an organization campaign takes the flag, the same test the form
+      // uses to show the notice. A flag sent for any other campaign is ignored.
+      orgCampaign = !!camp && camp.is_official === false && camp.campaign_type !== 'storytelling';
       if (camp && isCampaignClosed(camp.status as string | null)) {
         await recordSendRefusal('campaign_closed', {
           status: 409, campaignId: body.campaign_id, userId: verifiedUserId, ipHash: identity.ipHash,
@@ -337,8 +341,8 @@ export async function POST(request: NextRequest) {
     // The row this request ends up pointing at, whether it was created now
     // or already existed.
     let messageRowId: string | null = null;
+    const shareWithOrg = orgCampaign && body.share_with_org === true;
 
-    const shareWithOrg = !!body.campaign_id && body.share_with_org === true;
 
     // One row per person per official per campaign, not one per click.
     //
@@ -386,6 +390,17 @@ export async function POST(request: NextRequest) {
           .eq('id', existing.id);
       }
       messageRowId = existing.id;
+      // An earlier click may have made the row shared. An opt-out now always
+      // wins. A row is never flipped to shared here. The error is ignored so
+      // this is harmless before the column exists.
+      if (orgCampaign && body.share_with_org === false) {
+        try {
+          await supabase
+            .from('messages')
+            .update({ share_with_org: false, message_body: verifiedUserId ? body.message_body : '' })
+            .eq('id', existing.id);
+        } catch { /* ignored */ }
+      }
     }
 
     const messageRow: Record<string, unknown> = {
@@ -420,14 +435,14 @@ export async function POST(request: NextRequest) {
     };
     // Only organization-campaign sends carry the flag. Absent means not
     // shared, which is also the column default.
-    if (body.campaign_id) messageRow.share_with_org = shareWithOrg;
+    if (orgCampaign) messageRow.share_with_org = shareWithOrg;
     let inserted: { data: { id: string } | null; error: { code?: string; message?: string } | null } = messageRowId
       ? { data: { id: messageRowId }, error: null }
       : await supabase.from('messages').insert(messageRow).select('id').single();
     // A database that has not had the share_with_org migration yet has no such
     // column. Store the row without it, and without the letter text, so the
     // send still records and nothing is shared.
-    if (inserted.error && body.campaign_id && /share_with_org/.test(inserted.error.message ?? '')) {
+    if (inserted.error && orgCampaign && /share_with_org/.test(inserted.error.message ?? '')) {
       delete messageRow.share_with_org;
       messageRow.message_body = verifiedUserId ? body.message_body : '';
       inserted = await supabase.from('messages').insert(messageRow).select('id').single();

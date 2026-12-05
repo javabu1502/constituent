@@ -15,12 +15,15 @@ import { deliveryMethodLabel, deliveryStatusLabel, officialChamberLabel, officia
  *
  * Optional query params mirror the analytics message browser so
  * "Download CSV (filtered)" exports exactly what's on screen:
- *   q        free-text match on name / city / official / message body
+ *   q        free-text match on name / city / state / official (the letter text is not searched)
  *   state    two-letter state code
  *   official official (legislator) name
  *   status   delivery_status (the stored value, as the page filter sends it)
  *   from, to YYYY-MM-DD, inclusive, in US Pacific days (see report-period.ts).
  *            Anything invalid means all time. The file name carries the period.
+ *
+ * The Letter column is filled only for people who shared their letter with the
+ * organization. Every other row leaves it empty.
  *
  * The file holds every counted row: letters, calls, copied text, opened forms
  * and failed deliveries, each with its own plain "What happened". Drafts and

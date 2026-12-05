@@ -828,7 +828,7 @@ function MessageBrowser({ messages, slug, isDemo = false }: { messages: NonNulla
         )}
       </div>
       <p className="text-xs text-gray-500 dark:text-gray-400 mb-3">
-        Who took part, to which official, and what happened. This list also holds calls, copied text, opened office forms and failed deliveries, so it is longer than Letters sent. Open a row to read the letter when the person chose to share it. Showing {filtered.length.toLocaleString()} of {messages.length.toLocaleString()} rows.
+        Who took part, to which official, and what happened. This list also holds calls, copied text, opened office forms and failed deliveries, so it is longer than Letters sent. Open a row to read the letter when the person shared it. Showing {filtered.length.toLocaleString()} of {messages.length.toLocaleString()} rows.
       </p>
       <div className="flex flex-wrap gap-2 mb-4">
         <input

@@ -10,11 +10,19 @@ import { query, tables, type Row } from './fake-db';
 let signedIn: { id: string } | null = { id: 'owner' };
 let canAct = true;
 let columnMissing = false;
+const deletes: Array<[string, Record<string, unknown>]> = [];
 
 // When the column is missing, any read that filters on it errors, as the real
 // database does.
 function guarded(table: string) {
   const q = query(table) as Record<string, (...a: unknown[]) => unknown>;
+  q.delete = () => {
+    const filters: Record<string, unknown> = {};
+    const d: Record<string, unknown> = {};
+    d.eq = (k: string, v: unknown) => { filters[k] = v; return d; };
+    d.then = (res: (v: unknown) => void) => { deletes.push([table, filters]); res({ error: null }); };
+    return d;
+  };
   const realEq = q.eq;
   q.eq = (col: unknown, val: unknown) => {
     if (columnMissing && col === 'share_with_org') {
@@ -72,6 +80,7 @@ beforeEach(() => {
   signedIn = { id: 'owner' };
   canAct = true;
   columnMissing = false;
+  deletes.length = 0;
   mockClaude.mockClear();
   tables.campaigns = [{ id: 'p', slug: 'hb-1', creator_id: 'owner', org_user_id: 'owner', parent_campaign_id: null, is_official: false, headline: 'H' }];
   tables.messages = [
@@ -161,5 +170,31 @@ describe('insights source query', () => {
     const { generateCampaignInsights } = await import('@/lib/insights');
     await expect(generateCampaignInsights('p', 'messages')).resolves.toBeNull();
     expect(mockClaude).not.toHaveBeenCalled();
+  });
+});
+
+describe('cached insights', () => {
+  it('a letters snapshot from an older version is not returned', async () => {
+    tables.campaign_insights = [
+      { campaign_id: 'p', kind: 'messages', insights: { summary: 'old', themes: [] }, source_count: 3, created_at: new Date().toISOString(), model_version: 'insights-v3' },
+    ];
+    const { getCachedInsights } = await import('@/lib/insights');
+    expect(await getCachedInsights('p', 'messages')).toBeNull();
+  });
+
+  it('a story snapshot from an older version is still served, as stale', async () => {
+    tables.campaign_insights = [
+      { campaign_id: 'p', kind: 'stories', insights: { summary: 'old', themes: [] }, source_count: 3, created_at: new Date().toISOString(), model_version: 'insights-v3' },
+    ];
+    const { getCachedInsights } = await import('@/lib/insights');
+    const got = await getCachedInsights('p', 'stories');
+    expect(got?.stale).toBe(true);
+  });
+
+  it('too few shared letters leaves no snapshot to serve', async () => {
+    tables.messages = [msg('a', { share_with_org: true })];
+    const { generateCampaignInsights } = await import('@/lib/insights');
+    expect(await generateCampaignInsights('p', 'messages')).toBeNull();
+    expect(deletes).toContainEqual(['campaign_insights', { campaign_id: 'p', kind: 'messages' }]);
   });
 });

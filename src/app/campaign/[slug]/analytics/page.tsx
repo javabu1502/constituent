@@ -344,10 +344,10 @@ export default async function CampaignAnalyticsPage({ params }: PageProps) {
   ];
   const analyticsCampaignIds = countLinks.map((l) => l.id);
 
-  // Which letters the sender chose to share with the organization. Only ids
-  // go to the page. The text is read one letter at a time, when the owner asks.
+  // Which letters the sender shared with the organization. Only a yes or no
+  // goes to the page. The text is read one letter at a time, when the owner asks.
   const sharedLetterIds = isOwner && campaign.is_official === false
-    ? await fetchSharedLetters(admin, analyticsCampaignIds, false)
+    ? await fetchSharedLetters(admin, analyticsCampaignIds, true)
     : new Map<string, string>();
 
   // An action belongs to a bill. Its page should say which, and link back.
@@ -497,7 +497,7 @@ export default async function CampaignAnalyticsPage({ params }: PageProps) {
       .map((m) => ({
       created_at: m.created_at as string,
       id: String(m.id),
-      shared: sharedLetterIds.has(String(m.id)),
+      shared: !!sharedLetterIds.get(String(m.id)),
       name: m.advocate_name ?? null,
       city: m.advocate_city ?? null,
       state: m.advocate_state ?? null,
