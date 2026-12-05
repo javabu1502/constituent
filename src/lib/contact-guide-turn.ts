@@ -226,12 +226,20 @@ export async function contactGuideTurn(messages: ReadonlyArray<Msg>, deps: Conta
     }
     // Every description they gave in answer to the ask question is part of their reason, in their words, never discarded.
     if (firstDescription) {
-      const squash = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
       const parts = [out.personalWhy.trim()].filter(Boolean);
-      for (const d of (askNotRequest ? askReplied : askReplied.slice(0, 1))) if (!parts.some((x) => squash(x).includes(squash(d)))) parts.push(d);
-      if (parts.join(' ') !== out.personalWhy.trim()) {
+      const wanted = askNotRequest ? askReplied : askReplied.slice(0, 1);
+      for (const d of wanted) {
+        // Not a description: the same request said again, or the request itself.
+        const repeated = askReplied.some((r) => r !== d && (foldWords(r).includes(foldWords(d)) || foldWords(d).includes(foldWords(r))));
+        const isAsk = Boolean(out.ask) && (foldWords(out.ask).includes(foldWords(d)) || foldWords(d).includes(foldWords(out.ask)));
+        if (repeated && !askNotRequest) continue;
+        if (isAsk) continue;
+        if (parts.some((x) => coversText(x, d))) continue;
+        parts.push(d);
+      }
+      if (parts.length > (out.personalWhy.trim() ? 1 : 0)) {
         trace.push('payload: personalWhy carries their description');
-        out.personalWhy = parts.join(' ');
+        out.personalWhy = parts.reduce((acc, x) => (acc ? `${acc}${/[.!?…]\s*$/.test(acc) ? ' ' : '. '}${x}` : x), '');
         if (out.suggestedTone === 'professional') out.suggestedTone = 'personal';
       }
     }
@@ -266,5 +274,21 @@ function withoutFirstAskExchange(messages: ReadonlyArray<Msg>): Msg[] {
 
 /** The wording call for the one second try at the ask. Falls back to a fixed line when its output fails the guards. */
 function reaskSystem(lang: 'en' | 'es', prior: string): string {
-  return `You help a person on the My Democracy website prepare to write to their elected officials. They answered the question about what they want done by describing their situation, not by asking for anything. Write ONE short sentence, a question, asking what they want their officials to do about it. No sympathy words, no thanks, no praise, no opener of any kind. Do not repeat the wording of the earlier question${prior ? ` ("${prior}")` : ''}. Do not suggest an answer or take a side. No dashes, no markdown. ${lang === 'es' ? 'Write in Spanish, address them as usted, open the question with ¿.' : 'Write in the language of their last message.'} Reply with the question only.`;
+  return `You help a person on the My Democracy website prepare to write to their elected officials. They answered the question about what they want done by describing their situation, not by asking for anything. Write ONE short sentence, a question, asking what they want their officials to do about it. No sympathy words, no thanks, no praise, no opener of any kind. Do not repeat the wording of the earlier question${prior ? ` ("${prior}")` : ''}. Not a question answered by yes or no: never begin with Would, Do, Does, Is, Are or Can. Do not suggest an answer or take a side. No dashes, no markdown. ${lang === 'es' ? 'Write in Spanish, address them as usted, open the question with ¿.' : 'Write in the language of their last message.'} Reply with the question only.`;
+}
+
+/** Lower case, apostrophes removed, everything else that is not a letter or digit folded to one space ("won't" equals "wont"). */
+function foldWords(t: string): string {
+  return t.toLowerCase().replace(/['\u2019`]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+}
+
+/** `have` already holds `text`: the whole folded text, or most of its content words (a model paraphrase counts). */
+function coversText(have: string, text: string): boolean {
+  const h = foldWords(have);
+  const t = foldWords(text);
+  if (!t || h.includes(t)) return true;
+  const words = t.split(' ').filter((w) => w.length > 3);
+  if (words.length < 3) return false;
+  const set = new Set(h.split(' '));
+  return words.filter((w) => set.has(w)).length / words.length >= 0.7;
 }

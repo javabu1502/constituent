@@ -478,3 +478,55 @@ describe('round 9 check: decline, joined descriptions, model-worded re-ask', () 
     expect(payload?.personalWhy).toContain(D1);
   });
 });
+
+describe('round 9 recheck', () => {
+  const judged = (v: boolean | null) => JSON.stringify({ issue: true, ask: false, personal: true, specific: true, issues: [], same_officials: true, stated: [], happened: 'yes', affects: { yes: false, quote: '' }, ask_is_request: v });
+  const RE_EN = 'What is the one thing you want your officials to do? A short sentence is enough.';
+
+  it('1. the join does not repeat what the model already wrote, and runs on with a full stop', async () => {
+    const d1 = 'my car got broken into twice and my wife wont walk the dog after dark its just dark';
+    const d2 = 'i called the city in august and september and got a ticket number both times';
+    const msgs = [G, U('i want to talk about crime on my street'), A(ASKQ), U(d1), A(RE_EN), U(d2)];
+    const { payload } = await turn(msgs, { needs: judged(false), blocks: [block({ issue: 'crime on my street', ask: '', personalWhy: "My car got broken into twice and my wife won't walk the dog after dark" })] });
+    expect(payload?.ask).toBe('');
+    expect(payload?.personalWhy).toBe(`My car got broken into twice and my wife won't walk the dog after dark. ${d2}`);
+  });
+
+  it('2. English re-ask shapes are ask questions; stake and detail questions are not', async () => {
+    const { questionIntent } = await import('../guide-questions');
+    for (const q of ['How would you like your officials to address this situation?', 'What should your officials do?', 'What would you like to see your officials change about this?', 'What do you want your officials to do about this?'])
+      expect(questionIntent(q), q).toBe('ask');
+    for (const q of ['How has this affected you?', 'What did the officials tell you when you called?', 'How long has the dump been closed?', 'How does this affect you or people you know?'])
+      expect(questionIntent(q), q).not.toBe('ask');
+  });
+
+  it('2. an English model re-ask is sent, and the re-ask prompt bars yes/no and suggested answers', async () => {
+    const msgs = [G, U('i want to talk about the dump'), A(ASKQ), U('the dump closed in june and i drive 40 minutes now')];
+    const { t, log } = await turn(msgs, { needs: judged(false), questions: ['How would you like your officials to address this situation?'] });
+    expect(t.source).toBe('model');
+    expect(t.text).toBe('How would you like your officials to address this situation?');
+    expect(log[0].system).toMatch(/never begin with Would, Do, Does/);
+    expect(log[0].system).toMatch(/Do not suggest an answer/);
+  });
+
+  it('3. the judge line counts "somebody has to do something" and "que hagan algo" as requests', async () => {
+    const { CONTACT_SYSTEM } = await import('../contact-guide-needs');
+    expect(CONTACT_SYSTEM).toContain('somebody has to do something about the trucks');
+    expect(CONTACT_SYSTEM).toContain('que hagan algo');
+  });
+
+  it('4. a second reply that repeats the first request does not copy the first into personalWhy', async () => {
+    const req = 'que abran más citas en el DMV';
+    const msgs = [G, U('quiero escribir sobre las citas del DMV'), A('¿Qué quiere que hagan sus funcionarios al respecto?'), U(req), A('¿Qué quiere que hagan sus funcionarios? Basta con una frase corta.'), U('que abran más citas en el DMV, por favor')];
+    const { payload } = await turn(msgs, { needs: judged(true), blocks: [block({ issue: 'las citas del DMV', ask: req, personalWhy: '' })] });
+    expect(payload?.personalWhy ?? '').not.toContain(req);
+  });
+
+  it('5. only a reply that is nothing but the hedge is skipped', async () => {
+    const { askQuestionReplies, isPureHedge } = await import('../contact-guide-guards');
+    const f = (x: string) => askQuestionReplies([G, A(ASKQ), U(x)]);
+    expect(f('not sure. my rent went up 400 and i work two jobs')).toHaveLength(1);
+    expect(isPureHedge('not sure. my rent went up 400 and i work two jobs')).toBe(false);
+    for (const x of ['not sure', 'idk whatever you think', 'no sé', 'you tell me']) expect(f(x), x).toHaveLength(0);
+  });
+});

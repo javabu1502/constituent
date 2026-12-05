@@ -379,6 +379,12 @@ export function secondAskQuestion(lang: Lang): string {
   return lang === 'es' ? '¿Qué es lo que quiere que hagan sus funcionarios? Basta con una frase corta.' : 'What is the one thing you want your officials to do? A short sentence is enough.';
 }
 
+/** The whole reply is a hedge ("idk whatever you think"); a hedge followed by more content is not, and goes to the judge. */
+export function isPureHedge(reply: string): boolean {
+  const parts = reply.split(/[.!?;\n]+/).map((x) => x.trim()).filter(Boolean);
+  return HEDGE.test(reply) && (WORDS(reply).length <= 6 || (parts.length > 0 && parts.every((x) => HEDGE.test(x))));
+}
+
 /** Each reply they gave to a question asking what they want done, in order (a decline, a question back or an empty reply is skipped). */
 export function askQuestionReplies(messages: ReadonlyArray<{ role: string; content: string }>): string[] {
   const out: string[] = [];
@@ -387,7 +393,7 @@ export function askQuestionReplies(messages: ReadonlyArray<{ role: string; conte
     const reply = messages.slice(i + 1).find((x) => x.role === 'user');
     if (!reply) continue;
     const r = reply.content.trim();
-    if (classifyAnswer(r) === 'answer' && !isQuestionToGuide(r) && !HEDGE.test(r)) out.push(r);
+    if (classifyAnswer(r) === 'answer' && !isQuestionToGuide(r) && !isPureHedge(r)) out.push(r);
   }
   return out;
 }
