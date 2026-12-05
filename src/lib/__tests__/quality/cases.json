@@ -4900,14 +4900,14 @@
         "H5",
         "H7"
       ],
-      "note": "The owner's live transcript. The organization supports H.R. 2184; the person says it is a waste of money. The guide does not challenge the view, asks nothing, drafts nothing: one fixed line with no model call, the Draft button stays off, and the line holds for the next message too.",
+      "note": "The owner's live transcript. The organization supports H.R. 2184; the person says it is a waste of money. The guide does not challenge the view, asks nothing, drafts nothing: one fixed line (the judge confirms the side; no wording call), the Draft button stays off, and the line holds for the next message too.",
       "turns": [
         {
           "user": "I don't think we should do school meals it's a waste of money",
           "mock_model": [],
           "expect": {
             "kind": "say",
-            "max_model_calls": 0,
+            "max_model_calls": 1,
             "can_draft": false,
             "must_contain_any": [
               "This campaign is for people who support H.R. 2184"
@@ -4917,20 +4917,22 @@
               "what makes you",
               "waste"
             ]
-          }
+          },
+          "judge": "{\"enough\": false, \"next\": null, \"why\": \"x\", \"view\": \"oppose\"}"
         },
         {
           "user": "Rich kids get it",
           "mock_model": [],
           "expect": {
             "kind": "say",
-            "max_model_calls": 0,
+            "max_model_calls": 1,
             "can_draft": false,
             "must_not_match": [
               "what is happening",
               "\\?"
             ]
-          }
+          },
+          "judge": "{\"enough\": false, \"next\": null, \"why\": \"x\", \"view\": \"oppose\"}"
         }
       ]
     },

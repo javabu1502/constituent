@@ -13,7 +13,7 @@ import { cleanBillTitle, answerTurns, letterProblems, pointBlockRun, stripLetter
   restorePersonSentences, cosponsorToSupport, missingSupporterFigures, standingFromPhrase, standingOpening, openingHasStanding, statedDoubt, subjectUnsupported, askBorrowedSentences, askLeadSentences, askLeadRepeatsBody, dropRepeatedSentences, dropCoveredByOpening, cutBackKeepsPoint, dedupeStanding, type LetterContext } from '@/lib/letter-fidelity';
 import { judgeClaims, claimRedraftNote, redraftLoses, type ClaimVerdict } from '@/lib/claim-judge';
 import { weavePlan, weavePlanText, reorderBlock } from '@/lib/letter-weave';
-import { detectStance, isInjection } from '@/lib/guide-engine';
+import { detectStance, detectViewOfCampaign, isInjection, classifyAnswer as classifyGuideAnswer } from '@/lib/guide-engine';
 import { withoutInstructions, withholdSentences } from '@/lib/campaign-guide-state';
 import { hasFixedPosition, resolveCampaignStance } from '@/lib/campaign-stance';
 import { classifyAnswer } from '@/lib/answer-kind';
@@ -137,9 +137,15 @@ export async function draftCoreMessage(dataIn: CoreInput, campaignIn: CoreCampai
   // A campaign with a fixed direction is never an open weigh-in, whatever else it is flagged as: the position is the campaign's.
   const campaign: CoreCampaign | null = campaignIn && hasFixedPosition(campaignIn) ? { ...campaignIn, is_official: false } : campaignIn;
   if (campaign && hasFixedPosition(campaignIn!)) {
-    // Defence in depth behind the guide: someone who said the opposite gets no letter under this campaign's ask or points.
-    const said = [...(data.interview ?? []).filter((m) => m.role === 'user').map((m) => ({ role: 'user', content: m.content })), ...(data.personalWhy ? [{ role: 'user', content: data.personalWhy }] : [])];
-    if (resolveCampaignStance(campaignIn!, said).kind === 'contrary') {
+    // Defence in depth behind the guide. The guide decides who is turned away (the marker, then the judge). Here the draft is refused only
+    // when the guide already sent the contrary line and nothing but a "just write it" follows it. A marker alone is not enough: it also reads
+    // a past view, sarcasm and someone else's view, and a supporter turned away loses their letter.
+    const turns = (data.interview ?? []).filter((m) => m.content.trim());
+    let lastGuide = -1;
+    turns.forEach((m, i) => { if (m.role === 'assistant') lastGuide = i; });
+    const contraryLineSent = lastGuide >= 0 && /^(This campaign is for people who|Esta campaña es para personas que)/.test(turns[lastGuide].content.trim());
+    const onlyWriteIt = turns.slice(lastGuide + 1).every((m) => m.role !== 'user' || classifyGuideAnswer(m.content) === 'just_write');
+    if (contraryLineSent && onlyWriteIt) {
       return NextResponse.json({ error: 'not_available', reason: 'contrary_stance', message: 'This campaign is for people who share its position. To share a different view, write to your officials from the Write to Your Officials page.' }, { status: 409 });
     }
   }
@@ -258,9 +264,7 @@ export async function draftCoreMessage(dataIn: CoreInput, campaignIn: CoreCampai
             : ''
         }${hasStory ? '' : ' The constituent shared no words of their own. Do not invent reasons they hold this view. State the position plainly and ask the official to weigh it.'}`
       : 'The constituent has not stated a position. The letter states no position: it never says they support or oppose, are undecided, are still weighing or are still forming a view. Say who they are and what they told us, then ask the official to consider their experience.'
-    : doubt
-    ? `The organization behind this campaign asks officials to ${campaign.direction === 'oppose' ? 'OPPOSE' : 'SUPPORT'} it. That is the organization's position, not the constituent's, and the letter does not take it for them. The constituent is unsure or agrees with only part of it ("${doubt.slice(0, 160)}"). The letter states their own position in their own words: the doubt they raised, the part they like and the part they do not, as they said it. Never write "I support", "I oppose", "I lean toward" or any other stance they did not state. The ask is what the constituent asked for when they gave one. When they gave none, the ask requests that the official weigh the concern they raised before voting. Never write "Please vote yes" or "Please vote no". Never write that their concern "is addressed", "is answered" or "is resolved" unless they said so.`
-    : `This campaign asks officials to ${campaign.direction === 'oppose' ? 'OPPOSE' : 'SUPPORT'} it. Argue that side clearly.`;
+    : `This campaign asks officials to ${campaign.direction === 'oppose' ? 'OPPOSE' : 'SUPPORT'} it. That is the organization's position. The letter states the constituent's own position, as they stated it. When they said they support or oppose it, say so in their words and ask for the vote. When they are unsure, or agree with one part and reject another, say that in their words, and never write "I support", "I oppose" or "I lean toward" for them. In that case the ask is what they asked for. When they asked for nothing, the ask requests that the official weigh the concern they raised before voting, and is not "Please vote yes" or "Please vote no". The vote ask below is for a constituent who said they take the campaign's side. When their words show no doubt, argue the campaign's side clearly with their story. Never write that a concern they raised "is addressed", "is answered" or "is resolved" unless they said so.`;
 
   // Length follows the reader. Congressional offices skim; state legislators
   // often read the letter themselves and have smaller staffs, so a state-only
@@ -389,9 +393,7 @@ Return ONLY JSON. Inside JSON string values, write any quotation marks as single
       : campaign && !campaign.is_official && !isNeutralAction(campaign)
       ? campaign.direction === 'oppose' ? 'oppose' : 'support'
       : null;
-  // A person who is unsure has no side for the code to enforce: the ask is theirs, or a request to weigh their concern.
-  const askVerb = doubt ? null : stanceVerb;
-  const askInstruction = doubt ? '' : buildAskInstruction({
+  const askInstruction = buildAskInstruction({
     ask: campaign?.ask,
     billRef: campaign?.bill_ref,
     stageGoal: campaign?.stage_goal,
@@ -560,12 +562,12 @@ Draft the core message.`;
         const verdict: ClaimVerdict | null = await judgeClaims({
           personTurns: figureTurns,
           material: [letterCtx.material, campaign?.ask ? `ASK: ${campaign.ask}` : '', points.length ? `TALKING POINTS:\n${points.join('\n')}` : ''].filter(Boolean).join('\n'),
-          position: campaign ? (doubt ? 'the constituent is unsure or agrees with only part of it, and states no side' : stanceVerb ? `the constituent ${stanceVerb === 'oppose' ? 'opposes' : 'supports'} ${campaign.bill_ref || campaign.headline}` : 'no side taken; the campaign asks what they think') : `their goal: ${inputGoal || 'none stated'}`,
+          position: campaign ? (stanceVerb ? `the constituent ${stanceVerb === 'oppose' ? 'opposes' : 'supports'} ${campaign.bill_ref || campaign.headline}` : 'no side taken; the campaign asks what they think') : `their goal: ${inputGoal || 'none stated'}`,
           letter: body,
           framing: [String(out?.opening ?? ''), String(out?.ask ?? '')].map((x) => x.trim()).filter(Boolean).join('\n'),
         });
         if (verdict) {
-          const v = { ...verdict, stanceOk: verdict.stanceOk || !askVerb };
+          const v = { ...verdict, stanceOk: verdict.stanceOk || !stanceVerb };
           if (v.flagged.length || !v.stanceOk || v.accusesCrime) claimNote = claimRedraftNote(v, { verb: stanceVerb === 'oppose' || stanceVerb === 'support' ? stanceVerb : null, billRef: campaign?.bill_ref });
           console.info('[generate-core] claim judge:', JSON.stringify({ flagged: v.flagged, stanceOk: v.stanceOk, accusesCrime: !!v.accusesCrime }));
           accusesCrime = !!v.accusesCrime;
@@ -725,7 +727,7 @@ Draft the core message.`;
       // Frame checks (retry once with a pointed correction; the body itself
       // is fine, so a second miss just drops the frame field to the pools).
       const askText = String(out?.ask ?? '').trim();
-      if (attempt === 0 && askText && campaign && !campaign.is_official && askContradictsStance(askText, askVerb)) {
+      if (attempt === 0 && askText && campaign && !campaign.is_official && askContradictsStance(askText, stanceVerb)) {
         correction = `YOUR PREVIOUS "ask" argued against the campaign's position ("${askText.slice(0, 120)}"). This campaign asks officials to ${stanceVerb?.toUpperCase()} it. Rewrite the ask on that side.`;
         rejects.push(`attempt ${attempt}: ${correction.slice(0, 120)}`);
         body = '';
@@ -935,18 +937,20 @@ Draft the core message.`;
         ? null
         : rawAsk.length >= 10 && askInEnglish && rawAsk.length <= 400 && !/^dear\b/i.test(rawAsk) && !askRepeatsBill(rawAsk, campaign?.bill_ref) && !askLeadRepeatsBody(rawAsk, body) && askBorrowedSentences(rawAsk, `${letterCtx.supporter} ${personalWhy} ${inputGoal}`, campaign?.ask ?? '').length === 0 && detectUnsourcedStats(rawAsk, statSource).length === 0 && askAddressesOfficial(rawAsk)
         ? campaign?.bill_ref
-          ? doubt ? rawAsk : validateCampaignAsk(rawAsk, campaign.bill_ref, stanceVerb, campaign.stage_goal) ? rawAsk : null
-          : campaign && !campaign.is_official && askContradictsStance(rawAsk, askVerb)
+          ? validateCampaignAsk(rawAsk, campaign.bill_ref, stanceVerb, campaign.stage_goal) ? rawAsk : null
+          : campaign && !campaign.is_official && askContradictsStance(rawAsk, stanceVerb)
           ? null
           : rawAsk
         : null;
     // Never lose the ask: when it is missing or failed a check, build it from the campaign's own ask and bill reference.
     let askFinal = ask;
+    let weighFallback = false;
     if (!askFinal && campaign && (campaign.bill_ref || campaign.ask)) {
-      // An unsure person's fallback asks for their concern to be weighed; the campaign's vote line is never put in their mouth.
-      askFinal = doubt
-        ? campaign.bill_ref ? `Please weigh the concern I raised before you vote on ${campaign.bill_ref}.` : null
-        : deterministicAsk({ ask: campaign.ask, billRef: campaign.bill_ref, stageGoal: campaign.stage_goal, stance: stanceVerb === 'oppose' ? 'oppose' : 'support' });
+      // The regex only picks a fallback line: the stock vote ask unless the person was unsure and never stated the campaign's side.
+      const saidTurns = [...allTurns.filter((m) => m.role === 'user'), ...(inWhy ? [{ role: 'user', content: inWhy }] : [])];
+      const carriesSide = hasFixedPosition(campaign) && detectViewOfCampaign(saidTurns, campaign.direction as 'support' | 'oppose') === 'agree';
+      weighFallback = !carriesSide && !!doubt && !!campaign.bill_ref && !isNeutralAction(campaign);
+      askFinal = weighFallback ? `Please weigh the concern I raised before you vote on ${campaign.bill_ref}.` : deterministicAsk({ ask: campaign.ask, billRef: campaign.bill_ref, stageGoal: campaign.stage_goal, stance: stanceVerb === 'oppose' ? 'oppose' : 'support' });
       if (askFinal) repaired.push('ask');
     }
     // The sentence the ask opens with is the person's own, said once: the same sentence in the body is dropped from the body.
@@ -973,7 +977,7 @@ Draft the core message.`;
     if (!subjectFinal && campaign) {
       // A rebuilt subject is the bill reference or the topic alone, in the campaign's direction: never a fragment of the person's sentence.
       const verb = campaign.stage_goal === 'cosponsor' ? 'cosponsor' : stanceVerb === 'oppose' ? 'oppose' : 'support';
-      const made = campaign.bill_ref && !campaign.is_official && !isNeutralAction(campaign) ? (doubt ? `Constituent letter on ${campaign.bill_ref}` : `Please ${verb} ${campaign.bill_ref}`) : clipAtSentence(deDash(campaign.headline), 90);
+      const made = campaign.bill_ref && !campaign.is_official && !isNeutralAction(campaign) ? (weighFallback ? `Constituent letter on ${campaign.bill_ref}` : `Please ${verb} ${campaign.bill_ref}`) : clipAtSentence(deDash(campaign.headline), 90);
       if (made && made.length >= 8) { subjectFinal = made; repaired.push('subject'); }
     }
     if (repaired.length) console.info('[generate-core] repaired in code:', repaired.join(', '));
@@ -1007,7 +1011,7 @@ Draft the core message.`;
       console.warn('[generate-core] refused: an official title or drafting number is in the text after repair');
       return NextResponse.json({ error: 'Could not draft a message. Please try again' }, { status: 502 });
     }
-    return NextResponse.json({ body, subject: subjectFinal, subject_drafted: subjectDrafted && !!subjectFinal, subject_personal: truth.subject ?? (doubt && campaign?.bill_ref ? `Constituent letter on ${campaign.bill_ref}` : null), subject_reason: truth.reason, opening: openingFinal, ask: askFinal, jurisdiction, jurisdiction_reason, federal_chamber, jurisdiction_source: routingSource, body_es, original });
+    return NextResponse.json({ body, subject: subjectFinal, subject_drafted: subjectDrafted && !!subjectFinal, subject_personal: truth.subject ?? (weighFallback && campaign?.bill_ref ? `Constituent letter on ${campaign.bill_ref}` : null), subject_reason: truth.reason, opening: openingFinal, ask: askFinal, jurisdiction, jurisdiction_reason, federal_chamber, jurisdiction_source: routingSource, body_es, original });
   } catch (err) {
     console.error('[generate-core] failed:', err);
     return NextResponse.json({ error: 'Message drafting is unavailable right now' }, { status: 503 });
