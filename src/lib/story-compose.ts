@@ -114,7 +114,7 @@ export function shortAnswerContext(messages: Msg[]): string {
 
 const TITLE_JUDGE_SYSTEM = `You check the title of a first-person story that an advocacy organization will publish. You get what the storyteller typed (the only source of facts), the story, and the title, and sometimes a topic they pulled back from.
 The title is TRUE when every fact in it is something they said, attached to what they attached it to. A number keeps the noun they gave it: "95 miles each way" is true when they said it, "11 weeks" is true when it is the wait they described. A title may name a loss (a death, an illness, an eviction, a job loss) only when they stated it themselves and did not pull back from it.
-The title is at FAULT when it states something they did not say, moves a number to another event, states as what happened a figure they gave only as what they were told, names something they pulled back from, or adds a reason, an absence, an event or a party they did not state. Do not fault style, length, grammar or word choice. A faithful paraphrase is true ("sin reparar" for "no ha arreglado nada"); a title that repeats what they said is true ("died 16 days into waiting" when they said he died 16 days into the wait). Fault only a title that states something they did not say or contradicts them. A comparison in the title ("the same as", "more than", "double", "half") must match their numbers: $1,360 is not "the same as" a $1,300 rent.
+The title is at FAULT when it states something they did not say, moves a number to another event, states as what happened a figure they gave only as what they were told, names something they pulled back from, or adds a reason, an absence, an event or a party they did not state. Do not fault style, length, grammar or word choice. A faithful paraphrase is true ("sin reparar" for "no ha arreglado nada"); a title that repeats what they said is true ("died 16 days into waiting" when they said he died 16 days into the wait). Fault only a title that states something they did not say or contradicts them. The same fact in other words, or told from the teller's side, is true ("I won in small claims in March and still have not been paid" is true when he wrote that he won and "he still hasnt paid"). A comparison in the title ("the same as", "more than", "double", "half") must match their numbers: $1,360 is not "the same as" a $1,300 rent.
 Reply with only this JSON: {"true": true or false, "fault": "the exact words of the title that are at fault, or null", "plain": "a plain true title for this story, 10 words at most, in the story's language, using only their facts, with proper nouns and place names capitalised, numbers as numerals, and no person's name or town name"}`;
 
 const TITLE_RETRY_SYSTEM = `You write the title of a first-person story that an advocacy organization will publish. Plain, in the teller's own terms, sentence case, 12 words at most, no dash, no colon, no question, no cleverness. Use only facts the storyteller typed, in the language the story is written in, with numbers as numerals (never spelled out), and no person's name or town name. A number in the title keeps the noun they gave it. The earlier title was rejected for these words: do not use them or anything that says the same. Reply with only this JSON: {"title": "..."}`;
@@ -129,11 +129,24 @@ const asJson = <T,>(raw: string): T | null => {
 
 const cleanTitle = (t: unknown): string => {
   const out = typeof t === 'string' ? deDash(t.replace(/\s+/g, ' ').trim().replace(/^["“]|["”]$/g, '')).slice(0, 120).trim() : '';
-  return out.charAt(0).toUpperCase() + out.slice(1);
+  // A standalone lower-case "i" is English "I" ("after i won in court"); only when the title is English.
+  const fixed = /[áéíóúñ¿¡]/i.test(out) ? out : out.replace(/(?<![\p{L}\p{N}'’-])i(?![\p{L}\p{N}-])/gu, 'I');
+  return fixed.charAt(0).toUpperCase() + fixed.slice(1);
 };
 
 /** A retried or plain title keeps the capitals the story has for a place or a name ("sparks" becomes "Sparks"). Only a word the
  *  story itself writes capitalised in mid-sentence is changed. */
+/** A retried or plain title writes a money amount the way the teller did: their "$1,400" stays "$1,400", their "2300" stays "2300"
+ *  (no symbol or comma invented, none dropped). */
+export function fixMoney(title: string, tellerText: string): string {
+  const theirs = new Map<string, string>();
+  for (const m of tellerText.matchAll(/\$?\d[\d,]*\d(?:\.\d+)?|\$\d/g)) {
+    const digits = m[0].replace(/[^\d.]/g, '');
+    if (digits.replace('.', '').length >= 4 && !theirs.has(digits)) theirs.set(digits, m[0]);
+  }
+  return title.replace(/\$?\d[\d,]*\d(?:\.\d+)?/g, (tok) => theirs.get(tok.replace(/[^\d.]/g, '')) ?? tok);
+}
+
 export function fixCaps(title: string, body: string): string {
   const caps = new Map<string, string>();
   for (const m of body.matchAll(/(?<=[\p{L}\p{N},;]\s)\p{Lu}[\p{L}]{2,}/gu)) caps.set(m[0].toLowerCase(), m[0]);
@@ -176,13 +189,13 @@ export async function settleTitle(
   } catch {
     second = '';
   }
-  if (!second) return v1?.plain && !v1.ok ? fixCaps(v1.plain, body) : title;
+  if (!second) return v1?.plain && !v1.ok ? fixMoney(fixCaps(v1.plain, body), ctx.tellerText) : title;
   const v2 = await judgeTitle(ctx.judge, second, body, ctx.tellerText, ctx.declinedNote, ctx.transcript);
-  second = fixCaps(second, body);
+  second = fixMoney(fixCaps(second, body), ctx.tellerText);
   if (faultsOf(second).length === 0 && (v2 === null || v2.ok)) return second;
   ctx.log.push(`title retry fault: ${v2?.fault ?? faultsOf(second)[0]} | title: ${second}`);
   const plain = [v1?.plain, v2?.plain].find((x) => x && faultsOf(x).length === 0);
-  return plain ? fixCaps(plain, body) : title;
+  return plain ? fixMoney(fixCaps(plain, body), ctx.tellerText) : title;
 }
 
 /** The reply to the ask question, whole, when the model's judgement is missing (it is kept, never dropped). */
