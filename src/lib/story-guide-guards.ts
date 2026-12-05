@@ -678,7 +678,7 @@ export function correctionFor(violations: Violation[], rejected = '', keepSubjec
   if (keepSubject && rejected && !violations.some((x) => x.why.startsWith(ANSWERED_WHY))) {
     return `## CORRECTION\nYour last reply was rejected:\n${lines.join('\n')}\nYour question was: "${rejected}". Ask it again as one open question. If the open form would take for granted that something happened, ask what happened with it.${school}`;
   }
-  return `## CORRECTION\nYour last reply was rejected:\n${lines.join('\n')}\nWrite a different reply that avoids every one of these: one open question, one sentence, no "or", about a different concrete thing from their last answer. Do not mention any of the quoted words.${school}`;
+  return `## CORRECTION\nYour last reply was rejected:\n${lines.join('\n')}\nWrite a different reply that avoids every one of these: one open question, one sentence, with no "or" anywhere in it, about a different concrete thing from their last answer. Do not mention any of the quoted words.${school}`;
 }
 
 /** The teller gave at least one repeatable specific: a number, a date or a length of time. */
