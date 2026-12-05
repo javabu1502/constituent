@@ -21,7 +21,7 @@
 import { deDash } from './claude';
 import { looksSpanish } from './interview-handoff';
 import { numbersIn } from './story-numbers';
-import { classifyAnswer, declinedQuestions } from './copy/storyteller';
+import { ASK_LINE_RE, classifyAnswer, declinedQuestions } from './copy/storyteller';
 import { splitSentences } from './sentences';
 
 export type Msgs = ReadonlyArray<{ role: string; content: string }>;
@@ -99,8 +99,7 @@ export function langOf(campaignLanguage: string | null | undefined, messages: Ms
 // ---------------------------------------------------------------- the ask (what they want a decision-maker to do)
 
 /** A guide line that asks what they want a decision-maker to understand or do. */
-export const ASK_LINE_RE =
-  /\b(want|like|hope|wish)\b[^?.]{0,60}\b(decision-?makers?|lawmakers?|legislators?|officials?|policy ?makers?|elected)\b[^?.]{0,40}\b(understand|do|know|change|hear|see)\b|\bwhat would you (tell|say to|want|like)\b[^?.]{0,50}\b(decision-?makers?|lawmakers?|legislators?|officials?)\b|qu[eé] (quiere|le gustar[ií]a|querr[ií]a)\b[^?.]{0,70}\b(entiendan|hagan|haga|hiciera|tomadores|toman decisiones|legisladores?|funcionarios)\b/i;
+export { ASK_LINE_RE };
 
 export const isAskLine = (t: string) => hasQuestion(t) && ASK_LINE_RE.test(t);
 
@@ -386,8 +385,8 @@ const NEVER_ASK: [RegExp, string][] = [
 
 /** A diagnosis or an income figure asked with no connection to anything said or to the campaign's own topic. Anything the teller mentioned, and the campaign's topic, counts as raised. */
 const SENSITIVE: { q: RegExp; raised: RegExp; what: string }[] = [
-  { q: /\bdiagnos\w*|\bwhat (condition|illness|disease|disorder|medication|medicine|treatment|procedure|surgery)\b|\bwhat (kind|type|sort) of [a-z ]{0,25}(care|treatment|appointments?|surgery|procedures?|conditions?|illness|medication|medicine|therapy)\b|\b(appointments?|treatment|surgery|procedures?|medications?) (were|was|are|is) (for|about)\b|\bwhich (doctor|specialist|medication|medicine)\b|\bdiagn[oó]stico\b|\bqu[eé] (tipo de )?(atenci[oó]n m[eé]dica|tratamiento|medicamento|cirug[ií]a|enfermedad)\b/i, raised: /diagnos|condition|illness|disease|disorder|medic|prescri|treatment|surgery|therapy|cancer|diabet|asthma|disab|heart|chest|pain|sick|\bill\b|hospital|injur|hurt|wheelchair|dementia|stroke|enferm|c[aá]ncer|diabetes|asma|hospital|m[eé]dic|cirug/i, what: 'a diagnosis or medical detail' },
-  { q: /\bhow much (do|did|are|were) you (earn|make|get paid|bring home|paid)\b|\bwhat (is|was|are) your (income|salary|pay|wage|wages|hourly|earnings)\b|\bhousehold income\b|\bcu[aá]nto (gana|ganaba)\b|\bcu[aá]l es su (ingreso|salario|sueldo)\b/i, raised: /\b(income|salary|paycheck|wage|wages|earn|earns|earning|pay|paid|sueldo|salario|ingreso|gano|ganamos)\b|\bmake \$|\$\s?\d/i, what: 'an income figure' },
+  { q: /\bdiagnos\w*|\bwhat (illness|disease|disorder|medication|medicine|treatment|procedure|surgery)\b|\bwhat (?:medical |health |chronic )?conditions?\b(?=[^?]{0,30}\b(?:you|he|she|they|your \w+|his|her|their)\b[^?]{0,20}\b(?:have|has|had|with|suffer\w*|diagnos\w*)\b)|\bwhat (?:medical|health|chronic) conditions?\b|\bwhat conditions?\b(?=[^?]{0,40}\b(?:appointments?|visits?|treatments?|surgery|procedures?|medications?|doctors?|hospital|clinic)\b)|\bwhat (kind|type|sort) of [a-z ]{0,25}(care|treatment|appointments?|surgery|procedures?|conditions?|illness|medication|medicine|therapy)\b|\b(appointments?|treatment|surgery|procedures?|medications?) (were|was|are|is) (for|about)\b|\bwhich (doctor|specialist|medication|medicine)\b|\bdiagn[oó]stico\b|\bqu[eé] (tipo de )?(atenci[oó]n m[eé]dica|tratamiento|medicamento|cirug[ií]a|enfermedad)\b/i, raised: /diagnos|condition|illness|disease|disorder|medic|prescri|treatment|surgery|therapy|cancer|diabet|asthma|disab|heart|chest|pain|sick|\bill\b|hospital|injur|hurt|wheelchair|dementia|stroke|enferm|c[aá]ncer|diabetes|asma|hospital|m[eé]dic|cirug/i, what: 'a diagnosis or medical detail' },
+  { q: /\bhow much (do|did|are|were) you (earn|make|get paid|bring home|paid)\b|\bwhat (is|was|are) your (income|salary|pay|wage|wages|hourly|earnings)\b|\bhousehold income\b|\b(?:how much|what)\b[^?]{0,40}\b(?:earn|earned|earning|earnings)\b|\bcu[aá]nto (gana|ganaba)\b|\bcu[aá]l es su (ingreso|salario|sueldo)\b/i, raised: /\b(income|salary|paycheck|wage|wages|earn|earns|earning|pay|paid|sueldo|salario|ingreso|gano|ganamos)\b|\bmake \$|\$\s?\d/i, what: 'an income figure' },
 ];
 
 
@@ -758,4 +757,13 @@ export function sameSubject(a: string, b: string): boolean {
   const sb = stems(b, true);
   if (sa.length === 0 || sb.length === 0) return sa.length === sb.length;
   return sa.some((w) => sb.includes(w));
+}
+
+/** A yes/no question asks whether something is the case; it does not take it for granted. The model's "assumes" is then only the thing asked about ("Is the AC working now?" assumes "the AC is fixed and working"). */
+export function assumesIsWhatIsAsked(assumes: string, question: string, lang: Lang): boolean {
+  if (!isYesNo(question, lang)) return false;
+  const a = stems(assumes);
+  const qs = new Set(stems(question));
+  if (!a.length) return false;
+  return a.filter((w) => qs.has(w)).length / a.length >= 0.5;
 }

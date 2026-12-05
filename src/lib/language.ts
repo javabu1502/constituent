@@ -107,6 +107,19 @@ export const ORIGINAL_WORDS_HEADING: Record<SupportedLanguage, string> = {
 };
 
 /**
+ * The person's turns as the text of the original-words block. Each turn is its
+ * own sentence: one with no end punctuation gets a period, so two turns never
+ * run into each other. No word is changed and nothing is capitalised.
+ */
+export function joinOriginalTurns(turns: ReadonlyArray<string>): string {
+  return turns
+    .map((t) => t.trim())
+    .filter(Boolean)
+    .map((t) => (/[.!?…:;]["')\]”’]*$/.test(t) ? t : `${t}.`))
+    .join('\n');
+}
+
+/**
  * The block appended to a letter so the official gets the participant's own
  * Spanish alongside the English. Kept to plain lines: no closing, no name,
  * so the CWC signature stripper and PII checks have nothing to trip on.

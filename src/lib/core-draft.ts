@@ -8,7 +8,7 @@ import { z } from 'zod';
 import { callClaude, deDash, deDashBody, hasDash, extractJSON } from '@/lib/claude';
 import { sanitizeAiJurisdiction, getJurisdiction, jurisdictionSource } from '@/lib/issue-jurisdiction';
 import { validateCampaignAsk } from '@/lib/envelope';
-import { detectLanguage, translateToEnglish, translateToSpanish, type SupportedLanguage } from '@/lib/language';
+import { detectLanguage, joinOriginalTurns, translateToEnglish, translateToSpanish, type SupportedLanguage } from '@/lib/language';
 import { cleanBillTitle, answerTurns, letterProblems, pointBlockRun, stripLetterProblemsDetailed, stripCadenceDetailed, cadenceSentences, collapsedByChecks, restoreLostPoints,
   restorePersonSentences, cosponsorToSupport, missingSupporterFigures, standingFromPhrase, standingOpening, openingHasStanding, statedDoubt, subjectUnsupported, askBorrowedSentences, askLeadSentences, dropRepeatedSentences, cutBackKeepsPoint, dedupeStanding, type LetterContext } from '@/lib/letter-fidelity';
 import { judgeClaims, claimRedraftNote, redraftLoses, type ClaimVerdict } from '@/lib/claim-judge';
@@ -167,7 +167,12 @@ export async function draftCoreMessage(data: CoreInput, campaignIn: CoreCampaign
     // Their own words, verbatim, are what the official reads in Spanish.
     // From the interview that is every one of their own turns, the same text
     // the letter is drafted from; the guide's short version is not theirs.
-    const theirWords = fromInterview ? ownTurns : inWhy;
+    // Each turn is its own sentence in the block, never run together.
+    const theirWords = joinOriginalTurns(
+      fromInterview
+        ? interview.filter((m) => m.role === 'user').map((m) => m.content)
+        : inWhy ? (data.personalWhy ?? '').split(/\n+/).filter((l) => !declined.includes(l.trim())) : [],
+    );
     if (theirWords) original = { language: 'es', text: theirWords };
   }
 

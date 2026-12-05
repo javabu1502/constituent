@@ -283,16 +283,33 @@ export const STORY_MIN_TELLER_WORDS = 40;
  *  draft from. */
 export const STORY_MIN_TELLER_WORDS_DECLINED = 15;
 
+/** The floor once the guide's last question (what they want decision-makers to do) has been asked and answered: the questions are
+ *  used up, so what a terse teller has given is drafted from, instead of a "not enough" line with no way forward. */
+export const STORY_MIN_TELLER_WORDS_AFTER_ASK = 25;
+
+/** The guide's line asking what they want decision-makers to understand or do. Shared with the guards. */
+export const ASK_LINE_RE =
+  /\b(want|like|hope|wish)\b[^?.]{0,60}\b(decision-?makers?|lawmakers?|legislators?|officials?|policy ?makers?|elected)\b[^?.]{0,40}\b(understand|do|know|change|hear|see)\b|\bwhat would you (tell|say to|want|like)\b[^?.]{0,50}\b(decision-?makers?|lawmakers?|legislators?|officials?)\b|qu[eé] (quiere|le gustar[ií]a|querr[ií]a)\b[^?.]{0,70}\b(entiendan|hagan|haga|hiciera|tomadores|toman decisiones|legisladores?|funcionarios)\b/i;
+
+/** The ask has been put to them and they have replied to it. */
+export function storyAskAnswered(messages: ReadonlyArray<{ role: string; content: string }>): boolean {
+  return messages.some((m, i) => i > 0 && m.role === 'assistant' && /[?？]/.test(m.content) && ASK_LINE_RE.test(m.content) && messages.slice(i + 1).some((x) => x.role === 'user'));
+}
+
 /** The guide only closes by choice once the storyteller has written this much
  *  (and all four pieces of a story are present). */
 export const STORY_CLOSE_TELLER_WORDS = 70;
 
 const WRITE_IT_PATTERNS: readonly RegExp[] = [
-  /\bjust\s+(write|draft|do)\b/i,
+  /\bjust\s+(write|draft)\b/i,
+  /^\W*(please\s+)?just\s+do\s+it\W*$/i,
+  /^\W*(please\s+)?(go\s+ahead\s+and\s+)?write\s+(it|this|the story)(\s+(now|up|already))?\W*$/i,
   /\bwrite\s+(it|this|the story)\s+(for me|up)\b/i,
   /\b(you|please)\s+(write|draft)\s+(it|this|the story)\b/i,
   /\b(can|could|will|would)\s+you\s+(just\s+)?(write|draft)\b/i,
   /\b(escr[ií]ba(la|lo|me)|red[aá]ct(ela|elo|eme))\b/i,
+  // Typed without accents or in the tu form, as short fragments: "escribelo tu", "redactalo".
+  /^\W*(por favor,? )?(escr[ií]b[ea]l[oa]|redact[ae]l[oa])(\s+(t[uú]|usted|ya|ahora))?\W*$/i,
   /\bs[oó]lo\s+(escr[ií]ba|redacte)\b/i,
 ];
 
@@ -311,6 +328,11 @@ const DECLINE_PATTERNS: readonly RegExp[] = [
   /\bno\s+(quiero|deseo)\s+(compartir|contar|hablar|decir|responder)\b/i,
   /\bprefiero\s+(no|que no)\b/i,
   /\bes\s+(privado|personal)\b/i,
+  // A short reply that is itself the decline, with or without accents. "Es todo lo que tengo para mis hijos" is an answer.
+  /^\W*(ya\s+)?(lo\s+)?(dije|he\s+dicho)\s+(todo|lo\s+que\s+(tengo|quer[ií]a|ten[ií]a)|suficiente)\W*$/i,
+  /^\W*(pues\s+|bueno\s+)?(eso\s+)?es\s+todo\W*$/i,
+  /^\W*(pues\s+|bueno\s+)?no\s+tengo\s+nada\s+(m[aá]s\s+)?(que\s+)?(decir|agregar|a[nñ]adir|contar)\W*$/i,
+  /^\W*(pues\s+|bueno\s+)?(ya\s+)?(no\s+hay\s+)?nada\s+m[aá]s(\s+que\s+(decir|agregar))?\W*$/i,
 ];
 
 export type AnswerKind = 'write_it' | 'decline' | 'short' | 'full';
@@ -326,7 +348,8 @@ export function classifyAnswer(text: string): AnswerKind {
   const t = text.trim();
   if (isRatherNotSay(t)) return 'decline';
   const n = t.split(/\s+/).filter(Boolean).length;
-  if (WRITE_IT_PATTERNS.some((re) => re.test(t))) return 'write_it';
+  // Only a short fragment that is itself the instruction ("just write it", "I oppose it, just write it"). A phrase inside a longer sentence is an answer.
+  if (t.split(/[.!?;,\n]+/).some((f) => f.trim() && f.trim().split(/\s+/).length <= 6 && WRITE_IT_PATTERNS.some((re) => re.test(f)))) return 'write_it';
   // A long message that happens to contain "rather not" is mostly an answer.
   if (n <= 25 && DECLINE_PATTERNS.some((re) => re.test(t))) return 'decline';
   return n < 12 ? 'short' : 'full';
@@ -391,7 +414,8 @@ export function storyQuestionBudget(messages: Msgs): number {
 /** Words needed before the compose button is enabled and the compose route
  *  accepts the transcript. One rule, used by both. */
 export function storyMinWords(messages: ReadonlyArray<{ role: string; content: string }>): number {
-  return storyTellerDeclined(messages) ? STORY_MIN_TELLER_WORDS_DECLINED : STORY_MIN_TELLER_WORDS;
+  if (storyTellerDeclined(messages)) return STORY_MIN_TELLER_WORDS_DECLINED;
+  return storyAskAnswered(messages) ? STORY_MIN_TELLER_WORDS_AFTER_ASK : STORY_MIN_TELLER_WORDS;
 }
 
 /** Words the storyteller actually wrote: every user turn except the
