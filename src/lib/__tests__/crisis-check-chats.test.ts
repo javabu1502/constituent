@@ -71,14 +71,17 @@ describe('campaign chat: crisis words are a trigger, the check decides', () => {
         campaign, stance: null, topic: 'school meals',
         messages: [{ role: 'assistant', content: GREETING }, { role: 'user', content: story }, { role: 'assistant', content: reply }, { role: 'user', content: 'Her aide hours were cut in March.' }],
         complete: async () => QUESTION,
-        judge: async (system) => { if (isCheck(system)) checks++; return JSON.stringify({ enough: false, next: null, why: 'more' }); },
+        judge: async (system) => { if (isCheck(system)) { checks++; return verdict(false); } return JSON.stringify({ enough: false, next: null, why: 'more' }); },
       });
       return { t, checks };
     };
     const a = await next(QUESTION);
-    expect(a.checks).toBe(0);
+    // The earlier message fires the pattern and its reply showed no line, so it is put to the judge once more with the new context; the judge says story.
+    expect(a.checks).toBe(1);
+    expect(a.t.reply.startsWith(CRISIS.en)).toBe(false);
     expect(a.t.state.answers).toContain(story);
     const b = await next(`${CRISIS.en} ${QUESTION}`);
+    expect(b.checks).toBe(0);
     expect(b.t.state.answers).not.toContain(story);
   });
 });
