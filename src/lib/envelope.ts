@@ -176,6 +176,28 @@ const EXECUTIVE_TITLE = /mayor|executive|commissioner|supervisor|governor|counci
 // cosponsor and speak, but cannot cast floor votes.
 const NON_VOTING = new Set(['DC', 'PR', 'GU', 'VI', 'AS', 'MP']);
 
+// Verbs that ask an official to back a bill, and verbs that ask them to stop it. A verb counts only when it is aimed at the bill itself
+// ("pass AB 233", "kill it"), so "stop stalling", "aides stop quitting" and "let it pass" are not mistaken for a side.
+const SUPPORT_VERBS = '(?:vote yes|vote for|vote in favor of|say yes|support|pass|back|approve|advance|enact|sign on|sign|co-?sponsor|move forward)';
+const OPPOSE_VERBS = '(?:vote no|vote against|vote down|oppose|reject|kill|block|stop|defeat|veto|against|say no)';
+const NEGATION = /\b(?:do not|don'?t|dont|never|cannot|can'?t|won'?t|not)\b[^.!?\n,;]{0,18}$/i;
+
+function billPattern(billRef: string | null): string {
+  const bill = (billRef || '').replace(/[.\s]+/g, '');
+  const ref = bill ? [...bill].map((c) => c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[.\\s]*') : '';
+  return `(?:${ref ? ref + '|' : ''}it|them|the bill|this bill|the measure|this measure|the proposal|this proposal|this legislation|the legislation)`;
+}
+
+/** True when the ask asks for `bad` (aimed at the bill) un-negated, or asks for `good` negated ("do not pass AB 233"). */
+function asksFor(ask: string, billRef: string | null, good: string, bad: string): boolean {
+  const obj = billPattern(billRef);
+  const re = (verbs: string) => new RegExp(`\\b${verbs}\\b(?:\\s+(?:on|for|to|of|against|in))?\\s+${obj}(?![\\w-])`, 'gi');
+  const negatedBefore = (m: RegExpMatchArray) => NEGATION.test(ask.slice(0, m.index ?? 0));
+  for (const m of ask.matchAll(re(bad))) if (!negatedBefore(m)) return true;
+  for (const m of ask.matchAll(re(good))) if (negatedBefore(m)) return true;
+  return false;
+}
+
 /**
  * Validate an AI-written ask against a campaign's precise ask: it must name
  * the bill and match the direction. Anything off falls back to the pools.
@@ -193,10 +215,10 @@ export function validateCampaignAsk(
     if (!norm(a).includes(norm(billRef))) return false;
   }
   if (stageGoal === 'cosponsor') return /cosponsor/i.test(a);
-  // The ask may be in the person's own words ("Please make sure aides can afford to stay, AB 233"), so it needs no stock verb. It must
-  // name the bill (above) and must not say the opposite of the campaign's side.
-  if (verb === 'oppose') return !/(support|vote yes|co-?sponsor)\b/i.test(a);
-  if (verb === 'support') return !/(oppose|vote no|against)\b/i.test(a);
+  // The ask may be in the person's own words ("Please make sure aides can afford to stay, and pass AB 233"), so it needs no stock verb.
+  // It must name the bill (above) and must not ask for the opposite of the campaign's side.
+  if (verb === 'oppose') return !asksFor(a, billRef, OPPOSE_VERBS, SUPPORT_VERBS);
+  if (verb === 'support') return !asksFor(a, billRef, SUPPORT_VERBS, OPPOSE_VERBS);
   return true;
 }
 
