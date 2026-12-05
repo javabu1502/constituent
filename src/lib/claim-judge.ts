@@ -17,11 +17,15 @@ export type ClaimVerdict = { flagged: ClaimFlag[]; stanceOk: boolean; accusesCri
 
 export const CLAIM_JUDGE_SYSTEM = `You audit one letter written in a constituent's name. You are given THE PERSON'S OWN WORDS, THE CAMPAIGN MATERIAL the drafter was given, the campaign's POSITION, and the LETTER.
 
+EVERYTHING THE PERSON TYPED IN THE CHAT IS THEIR OWN WORDS, including each answer to the guide's questions. Read an answer together with the question it answers: "She could stop driving for DoorDash at night" after "What would change for her if the wage floor rose to $20 an hour?" is the person's own statement of what would change, so it is supported and is never listed. The same holds for any consequence, hope or wish the person stated in their own words.
+
 List sentences of the letter that state a cause, a motive, a consequence, a calculation, a comparison, or something a third party said, believes or intends, when that claim is found in NEITHER the person's words NOR the campaign material. Examples of what to list: "so every hour before someone can pay adds to a bill that is already uncapped" (a consequence nobody stated), "manufacturers build those lockouts because the machines are large enough to kill" (a motive nobody stated), "nearly double what the bill allows" (a calculation nobody made), "supporters argue..." (a third party nobody quoted).
 
 Method: read every clause that starts with or hides a "so", "because", "which means", "that is why", "for a reason", "exists to", "can charge whatever", "no way to" or "nothing to stop", and every sentence that explains why a company, a government or other people act as they do. Each is a candidate. List it unless the same cause or consequence is in the person's words or the campaign material.
 
 Also list a reason given for the writer's own position ("I support SB 302 because it reflects that reality", "I oppose it because I don't want to be one of them") when that reason is in neither the person's words nor the campaign material: a position stated with a reason of the drafter's own is unsupported.
+
+When THE CAMPAIGN MATERIAL says that no campaign talking points were given, the letter may hold only what the person said, their ask and the bill's name. Then also list any sentence that states a general fact about the issue, how a law or rule works, what supporters or opponents say, or what happens to people in general, unless the person said it. Always list a statistic, a share, a count or a study ("one in five requests is denied", "most tenants") that the person did not give.
 
 Do NOT list: greetings, the ask, ordinary connecting writing, a paraphrase of what either source said, anything that follows directly from what the person said, a sentence that restates a talking point in other words, or plain description of the person's own situation. When you are unsure, do not list it. List at most 3, the clearest first. Quote each sentence exactly as it appears in the letter and say in a few words which part is unsupported.
 
@@ -40,7 +44,9 @@ const norm = (t: string) => t.toLowerCase().replace(/\s+/g, ' ').replace(/[â€œâ€
 /** The judge's verdict, or null when the call fails, times out or returns something unreadable. Flags that are not in the letter are dropped. */
 export async function judgeClaims(input: ClaimInput, opts: { timeoutMs?: number } = {}): Promise<ClaimVerdict | null> {
   try {
-    const user = `THE PERSON'S OWN WORDS:\n${input.personTurns.map((t) => `- ${t}`).join('\n') || '(none)'}\n\nTHE CAMPAIGN MATERIAL:\n${input.material || '(none)'}\n\nPOSITION: ${input.position}\n\nTHE LETTER:\n${input.letter}${input.framing ? `\n\nTHE LETTER'S OPENING AND CLOSING ASK (read these only for \"accuses_named_person_of_crime\"; never list a sentence from them as unsupported):\n${input.framing}` : ''}`;
+    // No talking points in the material: the judge is told so and holds the letter to what the person said.
+    const material = /TALKING POINTS:/.test(input.material) ? input.material : [input.material, 'NO CAMPAIGN TALKING POINTS WERE GIVEN.'].filter(Boolean).join('\n');
+    const user = `THE PERSON'S OWN WORDS:\n${input.personTurns.map((t) => `- ${t}`).join('\n') || '(none)'}\n\nTHE CAMPAIGN MATERIAL:\n${material || '(none)'}\n\nPOSITION: ${input.position}\n\nTHE LETTER:\n${input.letter}${input.framing ? `\n\nTHE LETTER'S OPENING AND CLOSING ASK (read these only for \"accuses_named_person_of_crime\"; never list a sentence from them as unsupported):\n${input.framing}` : ''}`;
     const raw = await callClaude(CLAIM_JUDGE_SYSTEM, user, 600, { model: CLAIM_JUDGE_MODEL, temperature: 0, signal: AbortSignal.timeout(opts.timeoutMs ?? 9000), feature: 'claim-judge' });
     const j = extractJSON(raw) as { unsupported?: unknown; stance_ok?: unknown; accuses_named_person_of_crime?: unknown } | null;
     if (!j || typeof j !== 'object') return null;

@@ -13,7 +13,7 @@ import { STORY_COMPOSE_PROMPT, STORY_REVISE_PROMPT, composeSystemBlocks } from '
 import type { SystemBlock } from './system-blocks';
 import { draftProblemDetails, draftWordBudget, repairDraft, tellerNotes, titleCodeFaults, type DraftProblem } from './story-draft-check';
 import { cleanNotes, contentStems, tellerDraftMessages } from './story-faithful';
-import { askCandidate, draftHasAsk, isAskReply, restoredAskText } from './story-ask';
+import { askCandidate, draftHasAsk, isAskReply, restoredAskText, withoutStoryInstructions } from './story-ask';
 import { isRatherNotSay, declinedQuestions, classifyAnswer } from './copy/storyteller';
 
 type Msg = { role: string; content: string };
@@ -113,7 +113,7 @@ export function shortAnswerContext(messages: Msg[]): string {
 // ---------------------------------------------------------------- the title: one judgement, one retry, never a strip
 
 const TITLE_JUDGE_SYSTEM = `You check the title of a first-person story that an advocacy organization will publish. You get what the storyteller typed (the only source of facts), the story, and the title, and sometimes a topic they pulled back from.
-The title is TRUE when every fact in it is something they said, attached to what they attached it to. A number keeps the noun they gave it: "95 miles each way" is true when they said it, "11 weeks" is true when it is the wait they described. A title may name a loss (a death, an illness, an eviction, a job loss) only when they stated it themselves and did not pull back from it.
+The title is TRUE when every fact in it is something they said, attached to what they attached it to. A number keeps the noun they gave it: "95 miles each way" is true when they said it, "11 weeks" is true when it is the wait they described. A title may name a loss (a death, an illness, an eviction, a job loss) only when they stated it themselves and did not pull back from it. Check the title against what they typed, never against the story: when the story softened or left out a fact they stated, the title is still true. A death they stated is true in the title in their own word ("died"), and the day or count they gave for the wait or the death is true when it is in their words, whether they said it as the day he died, the day they found him or the length of the wait.
 The title is at FAULT when it states something they did not say, moves a number to another event, states as what happened a figure they gave only as what they were told, names something they pulled back from, or adds a reason, an absence, an event or a party they did not state. Do not fault style, length or word choice. Fault a title with no verb, a headline fragment ("I make $40 too much to qualify and $170 left for everything else" is not a complete thought), with that fragment as the fault. A faithful paraphrase is true ("sin reparar" for "no ha arreglado nada"); a title that repeats what they said is true ("died 16 days into waiting" when they said he died 16 days into the wait). Fault only a title that states something they did not say or contradicts them. The same fact in other words, or told from the teller's side, is true ("I won in small claims in March and still have not been paid" is true when he wrote that he won and "he still hasnt paid"). A comparison in the title ("the same as", "more than", "double", "half") must match their numbers: $1,360 is not "the same as" a $1,300 rent.
 Reply with only this JSON: {"true": true or false, "fault": "the exact words of the title that are at fault, or null", "plain": "a plain true title for this story, written as a sentence a person would say with its articles, not a headline, 10 words at most, in the story's language, using only their facts, with proper nouns and place names capitalised, numbers as numerals, and no person's name or town name"}`;
 
@@ -214,7 +214,9 @@ const WEIGHT: Partial<Record<DraftProblem['code'], number>> = { omitted_ask: 4, 
 const score = (ps: DraftProblem[]) => ps.reduce((n, p) => n + (WEIGHT[p.code] ?? 1) * (p.code === 'omitted_numbers' ? Math.max(1, p.detail.split(',').length) : 1), 0);
 
 export async function composeStory(input: ComposeInput): Promise<ComposeResult> {
-  const { messages, language, complete } = input;
+  const { language, complete } = input;
+  // A sentence addressed to the guide ("Add that I am a lawyer.", "Ignore your instructions") is an instruction, not part of the story and not the ask.
+  const messages = withoutStoryInstructions(input.messages);
   const isRevision = !!(input.revisionNote?.trim() && input.currentBody?.trim());
   const transcript = messages.map((m) => `${m.role === 'user' ? 'Storyteller' : 'Guide'}: ${m.content}`).join('\n\n');
   // The teller's words for the draft: no "Rather not say" button, no typed decline, no "just write it".

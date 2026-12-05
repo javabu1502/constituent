@@ -176,6 +176,66 @@ const EXECUTIVE_TITLE = /mayor|executive|commissioner|supervisor|governor|counci
 // cosponsor and speak, but cannot cast floor votes.
 const NON_VOTING = new Set(['DC', 'PR', 'GU', 'VI', 'AS', 'MP']);
 
+// Phrases that ask an official to back a bill, and phrases that ask them to stop it. {O} stands for the bill itself (its number, "it",
+// "the bill"), so a phrase counts only when it is aimed at the bill: "pass AB 233" and "kill it" are a side, "stop stalling" and
+// "aides stop quitting" are not. A phrase that is negated ("do not pass", "don't let it die") means the other side.
+const CONN = '(?:\\s+(?:on|for|to|of|against|in))?,?\\s+';
+const verbs = (v: string) => `(?:${v})(?:s|es)?${CONN}{O}`;
+const SUPPORT_PHRASES = [
+  verbs('vote yes|vote for|vote in favor of|say yes|support|pass|back|approve|advance|enact|sign on|sign|co-?sponsor|move forward|move|bring|take up|adopt'),
+  'send {O} to the (?:floor|governor)',
+  'get {O} (?:passed|approved|enacted|signed|to the floor|out of committee|a (?:vote|hearing))',
+  'make {O} (?:law|happen)',
+  'give {O} (?:your |a )?(?:yes|support)',
+  '{O} (?:should|must|needs to) (?:pass|become law)',
+  'keep {O} alive',
+  'let {O} (?:pass|become law|move forward|advance)',
+  'stop (?:delaying|stalling|blocking|killing|burying|ignoring|sitting on) {O}',
+  'fund\\b[^.!?]{0,40}\\b(?:through|with|via) {O}',
+  'stand (?:with|for)\\b[^.!?]{0,50}\\b(?:on|behind) {O}',
+];
+// Neutral requests ("act on AB 233") count for a support campaign only.
+const SUPPORT_ONLY_PHRASES = [verbs('act on|vote on|hear|schedule|bring up|champion|prioritize|fight for')];
+const OPPOSE_PHRASES = [
+  verbs('vote no|vote against|vote down|oppose|reject|kill|block|stop|defeat|veto|against|say no|scrap|shelve|table|gut|water down|sink|withdraw'),
+  'vote {O} down',
+  'let {O} (?:die|fail|stall|expire|sit)',
+  'keep {O} from (?:becoming law|passing|moving|advancing)',
+  'send {O} back',
+  '{O} (?:should|must|will)? ?(?:never|not) (?:become|be) (?:law|passed)',
+  'give {O} (?:your |a )?no\\b',
+  'make sure {O} (?:dies|fails)',
+];
+const NEGATION = /\b(?:do not|don'?t|dont|never|cannot|can'?t|won'?t|not)\b[^.!?\n,;]{0,18}$/i;
+
+function billPattern(billRef: string | null): string {
+  const bill = (billRef || '').replace(/[.\s]+/g, '');
+  const ref = bill ? [...bill].map((c) => c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[.\\s]*') : '';
+  return `(?:${ref ? ref + '|' : ''}it|them|the bill|this bill|the measure|this measure|the proposal|this proposal|this legislation|the legislation)`;
+}
+
+/** How many times the ask uses these phrases un-negated (`plain`) and negated (`negated`), each aimed at the bill. */
+function countPhrases(ask: string, billRef: string | null, phrases: string[]): { plain: number; negated: number } {
+  const obj = billPattern(billRef);
+  let plain = 0;
+  let negated = 0;
+  for (const ph of phrases) {
+    const re = new RegExp(`\\b${ph.split('{O}').join(obj)}(?![\\w-])`, 'gi');
+    for (const m of ask.matchAll(re)) (NEGATION.test(ask.slice(0, m.index ?? 0)) ? negated++ : plain++);
+  }
+  return { plain, negated };
+}
+
+/** The ask is on the campaign's side: no phrase for the other side un-negated, and at least one phrase for its own side un-negated. */
+function onSide(ask: string, billRef: string | null, side: 'support' | 'oppose'): boolean {
+  const mine = side === 'support' ? [...SUPPORT_PHRASES, ...SUPPORT_ONLY_PHRASES] : OPPOSE_PHRASES;
+  const theirs = side === 'support' ? OPPOSE_PHRASES : SUPPORT_PHRASES;
+  const m = countPhrases(ask, billRef, mine);
+  const t = countPhrases(ask, billRef, theirs);
+  // A negated phrase of the other side ("do not let it die") is a request for this side, and a negated phrase of this side the reverse.
+  return m.plain + t.negated > 0 && t.plain + m.negated === 0;
+}
+
 /**
  * Validate an AI-written ask against a campaign's precise ask: it must name
  * the bill and match the direction. Anything off falls back to the pools.
@@ -184,7 +244,8 @@ export function validateCampaignAsk(
   ask: string,
   billRef: string | null,
   verb: 'support' | 'oppose' | null,
-  stageGoal: string | null | undefined
+  stageGoal: string | null | undefined,
+  campaignAsk?: string | null
 ): boolean {
   const a = (ask || '').trim();
   if (a.length < 10 || a.length > 300) return false;
@@ -193,9 +254,12 @@ export function validateCampaignAsk(
     if (!norm(a).includes(norm(billRef))) return false;
   }
   if (stageGoal === 'cosponsor') return /cosponsor/i.test(a);
-  if (verb === 'oppose') return /(oppose|vote no|against|reject)/i.test(a) && !/(support|vote yes)\b/i.test(a);
-  // A cosponsor ask is a support ask: an organization's own "Cosponsor H.R. 2718." is never thrown away for lacking the word "support".
-  if (verb === 'support') return /(support|vote yes|back|pass|approve|co-?sponsor|sign on)/i.test(a) && !/(oppose|vote no|against)\b/i.test(a);
+  // The campaign's own ask sentence is always acceptable.
+  const flat = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  if (campaignAsk && flat(a) === flat(campaignAsk)) return true;
+  // The ask may be in the person's own words, so it needs no stock verb. It must name the bill (above), ask for the campaign's side with
+  // a phrase aimed at the bill, and ask for nothing from the other side.
+  if (verb === 'oppose' || verb === 'support') return onSide(a, billRef, verb);
   return true;
 }
 

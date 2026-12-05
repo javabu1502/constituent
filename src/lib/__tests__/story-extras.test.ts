@@ -85,7 +85,8 @@ describe('the summary names what happened in the teller\'s nouns', () => {
   it('asks for their nouns and plain verbs, with the audit example, and bans case-study voice', async () => {
     const sys = await grab('named');
     expect(sys).toMatch(/teller's own nouns and plain verbs/);
-    expect(sys).toMatch(/A mother drives 58 miles for her son's insulin since the town pharmacy closed/);
+    expect(sys).toMatch(/A parent drives 58 miles for insulin since the town pharmacy closed/);
+    expect(sys).not.toMatch(/A mother drives/);
     expect(sys).toMatch(/Never "a resident of"/);
     expect(sys).toMatch(/third-person/);
     expect(sys).toMatch(/a Spanish story gets a Spanish summary/);
@@ -113,8 +114,12 @@ describe('summary language and gender (Spanish audit)', () => {
     let sys = '';
     await deriveStoryExtras('Applied in May. Todavía no me contestan.', 'named', 'Ana', { complete: async (s) => ((sys = s), '{}') });
     expect(sys).toMatch(/mixes Spanish and English counts as Spanish/);
-    expect(sys).toMatch(/"una persona" or "a person" unless the story states who they are/);
-    expect(sys).toMatch(/never assume gender \("Un padre solicitó", "dejándola"\)/);
+    expect(sys).toMatch(/"A parent", "A renter", "A veteran"/);
+    expect(sys).toMatch(/Never write mother, father, woman, man, wife, husband, he, she, him or her about the teller unless the story uses that word about the teller/);
+    expect(sys).toMatch(/uses that word about the teller/);
+    expect(sys).toMatch(/a duration is never turned into a distance or a place/);
+    expect(sys).toMatch(/if the story says money was never paid, write that it was never paid/);
+    expect(sys).toMatch(/a Spanish story never gets an English summary/);
     expect(sys).toMatch(/Add nothing the story does not say/);
   });
 });
@@ -146,12 +151,29 @@ describe('a summary never gives the teller a gender the story does not state', (
     expect(assumedGender('Una madre debe manejar 58 millas.', hija)).toEqual(['Una madre'.split(' ')[1]]);
     expect(assumedGender('A grandmother raises her daughter\'s two boys.', "I am their grandma and I raise my daughter's two boys.")).toEqual([]);
   });
-  it('a flagged summary is dropped with no second call, and the quote stays', async () => {
+  it('a flagged summary gets one retry that names the word; two flags mean no summary and the quote stays', async () => {
     let n = 0;
-    const out = await deriveStoryExtras(back, 'named', 'Ana', { complete: async () => (n++, JSON.stringify({ pull_quote: 'I hurt my back at work in March.', summary: 'A worker injured his back and he has not been paid.' })) });
-    expect(n).toBe(1);
+    const systems: string[] = [];
+    const out = await deriveStoryExtras(back, 'named', 'Ana', { complete: async (s) => (n++, systems.push(s), JSON.stringify({ pull_quote: 'I hurt my back at work in March.', summary: 'A worker injured his back and he has not been paid.' })) });
+    expect(n).toBe(2);
+    expect(systems[1]).toMatch(/used "his", "he"/);
     expect(out.summary).toBeNull();
     expect(out.pull_quote).toBe('I hurt my back at work in March.');
+  });
+  it('a flagged summary is replaced when the retry is clean', async () => {
+    const replies = [
+      JSON.stringify({ pull_quote: 'I hurt my back at work in March.', summary: 'A mother injured her back at work in March.' }),
+      JSON.stringify({ summary: 'A worker hurt their back at work in March and has not been paid since.' }),
+    ];
+    let i = 0;
+    const out = await deriveStoryExtras(back, 'named', 'Ana', { complete: async () => replies[Math.min(i++, 1)] });
+    expect(out.summary).toBe('A worker hurt their back at work in March and has not been paid since.');
+  });
+  it('an ordinary summary with no gender or family word is kept with one call', async () => {
+    let n = 0;
+    const out = await deriveStoryExtras(back, 'named', 'Ana', { complete: async () => (n++, JSON.stringify({ pull_quote: 'I hurt my back at work in March.', summary: 'A worker hurt their back at work in March. Their boss did not file the claim and they have not been paid since.' })) });
+    expect(n).toBe(1);
+    expect(out.summary).toMatch(/^A worker hurt their back/);
   });
   it('the dead-mother story keeps its first summary', async () => {
     const out = await deriveStoryExtras(mom, 'named', 'Ana', { complete: async () => JSON.stringify({ pull_quote: 'My mom died in March while we waited for the approval.', summary: "A person's mother died in March while waiting for an insurance approval that arrived after her death." }) });
@@ -163,7 +185,19 @@ describe('summary figures and death quotes (instruction)', () => {
   it('says no worked-out figures, facts stay attached, and a death quote says what happened to the person', async () => {
     let sys = '';
     await deriveStoryExtras('My brother died in March while waiting. The letter came after.', 'named', 'Ana', { complete: async (s) => ((sys = s), '{}') });
-    expect(sys).toMatch(/no figures you work out \(ratios, totals\), and keep each fact attached to the thing they attached it to/);
+    expect(sys).toMatch(/no figures you work out \(ratios, totals\), no time spans, no "later", no "nearby", a duration is never turned into a distance or a place \(a 52 minute wait is not a town 52 minutes away\), and keep each fact attached to the thing they attached it to/);
     expect(sys).toMatch(/When the story states a death, prefer the sentence that says what happened to the person over a sentence about logistics/);
+  });
+});
+
+describe('the anonymous redaction instruction', () => {
+  it('uses "a town", never "a town nearby"', async () => {
+    const systems: string[] = [];
+    await deriveStoryExtras('I hurt my back at work in March. My boss did not file the claim.', 'anonymous', 'Ana', {
+      complete: async () => JSON.stringify({ pull_quote: 'I hurt my back at work in March.', summary: 'A worker hurt their back at work in March.' }),
+      redact: async (sys) => (systems.push(sys), JSON.stringify({ summary: 'A worker hurt their back at work in March.' })),
+    });
+    expect(systems[0]).toMatch(/\("an employer", "a town"\)/);
+    expect(systems[0]).not.toMatch(/a town nearby/);
   });
 });

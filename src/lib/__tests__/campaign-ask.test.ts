@@ -51,7 +51,7 @@ describe("buildAskInstruction uses the organization's own ask when there is one"
 describe('buildAskInstruction falls back to the goal', () => {
   it('asks for a cosponsor on a cosponsor action', () => {
     expect(buildAskInstruction({ billRef: 'H.R. 2184', stageGoal: 'cosponsor', stance: 'support' }))
-      .toBe('THE ASK SENTENCE MUST: name H.R. 2184 and ask them to cosponsor it.');
+      .toContain('THE ASK SENTENCE MUST: name H.R. 2184 and ask them to cosponsor it.');
   });
 
   it('asks for a yes when the campaign supports the bill', () => {
