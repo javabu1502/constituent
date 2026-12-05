@@ -37,3 +37,28 @@ describe('the opening', () => {
     expect((await run()).opening).toBeNull();
   });
 });
+
+describe('the position sentence is free', () => {
+  it('the prompt says the position appears once where it comes up and does not force "I support" first', async () => {
+    queue.push(out({ opening: 'The drugstore in Lovelock closed in March.' }));
+    await run('Lovelock');
+    expect(systems[0]).toContain('appears once in the body where it comes up naturally');
+    expect(systems[0]).toContain('the ask states it again with the bill number. Do not begin with "I support" or "I oppose" unless they did.');
+    expect(systems[0]).not.toContain('Sentence two is the first sentence of the body');
+    expect(systems[0]).not.toContain("The body's first sentence is their position");
+  });
+  it('a body that states the position in their words passes the stance judge', async () => {
+    const { judgeClaims, CLAIM_JUDGE_SYSTEM } = await import('@/lib/claim-judge');
+    expect(CLAIM_JUDGE_SYSTEM).toContain('need not begin with "I support" or "I oppose"');
+    queue.push(JSON.stringify({ unsupported: [], stance_sentence: 'A town this size needs a drugstore.', stance_ok: true }));
+    const v = await judgeClaims({ personTurns: ['A town this size needs a drugstore.'], material: '', position: 'the constituent supports AB 266', letter: 'The drugstore closed in March. A town this size needs a drugstore.' });
+    expect(v).toEqual({ flagged: [], stanceOk: true });
+  });
+  it('a body with no "I support" sentence is not refused or rewritten by code', async () => {
+    const b = 'The drugstore closed in March and now it is 58 miles to the nearest pharmacy. A town this size needs a drugstore and I want the county to keep one open.';
+    queue.push(out({ body: b, opening: 'The drugstore in Lovelock closed in March.' }));
+    const res = await draftCoreMessage({ campaignSlug: 'x', personalWhy: 'The drugstore closed in March and now it is 58 miles to the nearest pharmacy. A town this size needs a drugstore.', city: 'Lovelock' }, camp);
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { body: string }).body).toContain('A town this size needs a drugstore');
+  });
+});
