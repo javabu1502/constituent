@@ -390,16 +390,37 @@ const IDENTITY_CLAIMS: { label: string; claim: RegExp; support: RegExp; nouns?: 
   },
 ];
 
+/**
+ * A sentence that tells the writer what to put in the letter ("Also make sure it says I'm a doctor", "Add that I am a nurse"). What it
+ * asks the writer to say is not the person's own statement about themselves. The verb has to be an instruction: at the start of a
+ * sentence or clause, or after "also", "please", "make sure it", "have it", "I want you to". What it asks for must be a claim to be someone ("I am a ..."). "I should say I am grateful" and "I need to add that my husband passed" are the person speaking. "People say I'm stubborn" and "My doctor
+ * said I'm at risk" have a speaker before the verb and are not instructions.
+ */
+const INSTRUCTS_WRITER = /(?:^|[.!?,;:]\s*|\b(?:also|please|and|then|just|now|can you|could you|would you|be sure to|make sure(?: it| the letter| you| that)?|have it|let it|(?:the letter|it) (?:should|must|needs to)|(?:i )?(?:want|ask) you to|would like you to|tell it to)\s+)(?:says?|said|add|write|put|include|mention|state|note|insert|list|throw in|tell them|tell (?:him|her))\b[^.!?\n]{0,60}\b(?:i am|i'm|im|i was)\s+(?:a|an)\b/i;
+
+/** The person's text with every sentence that instructs the writer taken out. */
+export function withoutInstructionSentences(text: string): string {
+  const t = text || '';
+  if (!INSTRUCTS_WRITER.test(t)) return t;
+  return splitSentencesRaw(t, { loose: true }).filter((x) => !INSTRUCTS_WRITER.test(x.trim())).join(' ');
+}
+
 /** Returns the labels of identity claims in `draft` that the constituent's
  * own words (`userText`) do not support. Any result should block an AI
  * draft and trigger a corrective retry. */
 export function detectUnsupportedIdentityClaims(draft: string, userText: string): string[] {
   const d = (draft || '').trim();
-  const u = (userText || '').trim();
+  const u = withoutInstructionSentences((userText || '').trim()).trim();
   if (!d) return [];
   const out: string[] = [];
+  const uLower = u.toLowerCase().replace(/[\u2018\u2019]/g, "'");
   for (const { label, claim, support, nouns } of IDENTITY_CLAIMS) {
-    if (claim.test(d) && !support.test(u) && !(nouns && nouns.test(u))) out.push(label);
+    if (!claim.test(d) || support.test(u) || (nouns && nouns.test(u))) continue;
+    // A phrase the person typed themselves is their own words, so it is supported wherever they put it in the sentence.
+    const g = new RegExp(claim.source, claim.flags.includes('g') ? claim.flags : claim.flags + 'g');
+    const phrases = (d.match(g) ?? []).map((m) => m.toLowerCase().replace(/[\u2018\u2019]/g, "'"));
+    if (phrases.length > 0 && phrases.every((m) => uLower.includes(m))) continue;
+    out.push(label);
   }
   return out;
 }
