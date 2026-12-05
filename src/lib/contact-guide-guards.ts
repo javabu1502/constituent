@@ -374,6 +374,24 @@ function requestSentences(text: string): string[] {
  * ask unless it is a decline, a hedge or a question back; else any request
  * they wrote. Empty when there is none.
  */
+/** The one second try at the ask, after a reply that only described their situation. */
+export function secondAskQuestion(lang: Lang): string {
+  return lang === 'es' ? '¿Qué es lo que quiere que hagan sus funcionarios? Basta con una frase corta.' : 'What is the one thing you want your officials to do? A short sentence is enough.';
+}
+
+/** Each reply they gave to a question asking what they want done, in order (a decline, a question back or an empty reply is skipped). */
+export function askQuestionReplies(messages: ReadonlyArray<{ role: string; content: string }>): string[] {
+  const out: string[] = [];
+  for (let i = 1; i < messages.length; i++) {
+    if (messages[i].role !== 'assistant' || questionIntent(messages[i].content) !== 'ask') continue;
+    const reply = messages.slice(i + 1).find((x) => x.role === 'user');
+    if (!reply) continue;
+    const r = reply.content.trim();
+    if (classifyAnswer(r) === 'answer' && !isQuestionToGuide(r)) out.push(r);
+  }
+  return out;
+}
+
 export function askFromTheirWords(messages: ReadonlyArray<{ role: string; content: string }>): string {
   for (let i = 1; i < messages.length; i++) {
     const m = messages[i];

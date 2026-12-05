@@ -23,6 +23,8 @@ import {
   fixedOpenStakeQuestion,
   howItWorksLine,
   askFromTheirWords,
+  askQuestionReplies,
+  secondAskQuestion,
   isQuestionToGuide,
   labelFault,
   latestLanguage,
@@ -60,7 +62,11 @@ export async function contactGuideTurn(messages: ReadonlyArray<Msg>, deps: Conta
   const ownTurns = messages.filter((m) => m.role === 'user').map((m) => m.content);
   const progress = campaignGuideProgress(messages);
   // Skipped when the person is revising a hand-off already shown: nothing reads the flags then.
-  const needs = progress.words > 0 && contactNeedsCanMatter(messages) ? await assessContactNeeds(ownTurns, deps.needsCall) : null;
+  const askReplies = askQuestionReplies(messages);
+  const needs = progress.words > 0 && contactNeedsCanMatter(messages) ? await assessContactNeeds(ownTurns, deps.needsCall, askReplies[askReplies.length - 1]) : null;
+  // The reply to the ask question was only a description of their situation (judged, not matched). It is kept as their reason; the request is asked once more, once only.
+  const askNotRequest = needs?.askIsRequest === false && askReplies.length > 0;
+  const askedTimes = messages.filter((m, i) => i > 0 && m.role === 'assistant' && questionIntent(m.content) === 'ask').length;
   // Questions already put to them. One they answered with a question back ("who will this go to?") was not answered, so it may be asked again.
   const earlier = messages
     .map((m, i) => ({ m, i }))
@@ -86,6 +92,10 @@ export async function contactGuideTurn(messages: ReadonlyArray<Msg>, deps: Conta
     if (decision.mode === 'say') {
       if (!decision.say) return done({ kind: 'none', text: null, source: 'none', trace });
       return done({ kind: 'say', text: SAY_LINES[lang][decision.say], source: 'fixed', trace });
+    }
+    if (decision.mode !== 'say' && askNotRequest && askedTimes < 2 && decision.reason !== 'revising') {
+      trace.push(`ask reply was a description, not a request: "${askReplies[askReplies.length - 1]}" kept as their reason, request asked once more`);
+      return done({ kind: 'question', text: secondAskQuestion(lang), source: 'fixed', trace });
     }
     if (decision.mode === 'handoff') return finishHandoff(plan, discarded);
     const reply = await guardedContactQuestion({
@@ -153,7 +163,11 @@ export async function contactGuideTurn(messages: ReadonlyArray<Msg>, deps: Conta
     let block = tryParseInterviewResult(raw);
     // Not a block (the model asked something instead): what it said goes through unchanged.
     if (!block) return done({ kind: 'handoff', text: raw, source: 'handoff-unparsed', trace });
-    const ctx = { messages, ownTurns, needsIssues: needs?.issues ?? [], stakeQuote: needs?.stakeQuote };
+    // After a second ask, the first (description) exchange no longer stands for their ask.
+    const askReplied = askQuestionReplies(messages);
+    const firstDescription = askedTimes >= 2 && askReplied.length > 1 ? (askNotRequest ? askReplied.join(' ') : askReplied[0]) : null;
+    const ctxMessages = askedTimes >= 2 && askReplied.length > 1 ? withoutFirstAskExchange(messages) : messages;
+    const ctx = { messages: ctxMessages, ownTurns, needsIssues: needs?.issues ?? [], stakeQuote: needs?.stakeQuote };
     const fault = labelFault(block, ctx);
     if (fault) {
       trace.push(`issue "${block.issue}" rejected: ${fault}`);
@@ -172,7 +186,18 @@ export async function contactGuideTurn(messages: ReadonlyArray<Msg>, deps: Conta
     }
     const repaired = repairHandoff(block, ctx);
     for (const c of repaired.changes) trace.push(`payload: ${c}`);
-    const out: InterviewResult = repaired.block;
+    const out: InterviewResult = { ...repaired.block };
+    // They twice gave no request: the hand-off carries what they said as their reason and an empty ask, never a description as the ask.
+    if (askNotRequest && askedTimes >= 2 && !revising) {
+      trace.push('payload: no request given twice, ask left empty');
+      out.ask = '';
+    }
+    // A description they gave in answer to the ask question is their reason, never discarded.
+    if (firstDescription && !out.personalWhy.trim()) {
+      trace.push('payload: personalWhy filled from their description');
+      out.personalWhy = firstDescription;
+      if (out.suggestedTone === 'professional') out.suggestedTone = 'personal';
+    }
     // They never gave an ask and the ask question was never asked: ask it once before handing off.
     const st = pieceState(messages);
     const justWrote = ownTurns.some((t) => classifyAnswer(t) === 'just_write');
@@ -192,4 +217,12 @@ export function parseStakeReply(raw: string): { text: string; assumes: string | 
     return { text: o.question.trim(), assumes: a };
   }
   return { text: raw, assumes: null };
+}
+
+/** The transcript without the first question about the ask and the reply to it. */
+function withoutFirstAskExchange(messages: ReadonlyArray<Msg>): Msg[] {
+  const i = messages.findIndex((m, k) => k > 0 && m.role === 'assistant' && questionIntent(m.content) === 'ask');
+  if (i < 0) return [...messages];
+  const j = messages.findIndex((m, k) => k > i && m.role === 'user');
+  return messages.filter((_, k) => k !== i && k !== j);
 }

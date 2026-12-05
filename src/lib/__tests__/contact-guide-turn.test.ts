@@ -363,3 +363,45 @@ describe('round 4: items 2, 3, 5, 6, 7 through the turn', () => {
     expect(failing.t.text).toMatch(/^You tell me the issue, I ask a few short questions, and the site drafts a letter for you to edit and send\. What do you want to write to your officials about\?$/);
   });
 });
+
+describe('round 9: a description in answer to the ask question is not the ask', () => {
+  const ES_ASK = '¿Qué quiere que hagan sus funcionarios al respecto?';
+  const DESC = 'no hay citas. tuve que esperar 3 meses para renovar mi licencia y casi pierdo mi trabajo de chofer';
+  const base = [G, U('hola, quiero escribirle a alguien sobre las citas del DMV'), A(ES_ASK), U(DESC)];
+  const judged = (askIsRequest: boolean | null) => JSON.stringify({ issue: true, ask: false, personal: true, specific: true, issues: [], same_officials: true, stated: [], happened: 'yes', affects: { yes: false, quote: '' }, ask_is_request: askIsRequest });
+
+  it('Spanish k3: the description is kept and the request is asked once more, no hand-off', async () => {
+    const { t, log } = await turn(base, { needs: judged(false) });
+    expect(t.kind).toBe('question');
+    expect(t.text).toMatch(/^¿/);
+    expect(t.text).toMatch(/funcionarios/);
+    expect(log.some((l) => l.kind === 'handoff')).toBe(false);
+    expect(t.trace.join(' ')).toContain(DESC);
+  });
+
+  it('a second description hands off with an empty ask and what they said as the reason', async () => {
+    const again = 'es que tuve que esperar tres meses para renovar la licencia';
+    const msgs = [...base, A('¿Qué es lo que quiere que hagan sus funcionarios? Basta con una frase corta.'), U(again)];
+    const { t, payload } = await turn(msgs, { needs: judged(false), blocks: [block({ issue: 'las citas del DMV', ask: DESC, personalWhy: '' })] });
+    expect(t.kind).toBe('handoff');
+    expect(payload?.ask).toBe('');
+    expect(payload?.personalWhy).toContain('3 meses');
+  });
+
+  it('a real request on the second try becomes the ask and the description the reason', async () => {
+    const req = 'que abran más citas para renovar la licencia';
+    const msgs = [...base, A('¿Qué es lo que quiere que hagan sus funcionarios? Basta con una frase corta.'), U(req)];
+    const { t, payload } = await turn(msgs, { needs: judged(true), blocks: [block({ issue: 'las citas del DMV', ask: req, personalWhy: '' })] });
+    expect(t.kind).toBe('handoff');
+    expect(payload?.ask).toBe(req);
+    expect(payload?.personalWhy).toContain('3 meses');
+  });
+
+  it('a request on the first try is untouched, and an unjudged reply behaves as before', async () => {
+    const msgs = [G, U('quiero escribir sobre las citas del DMV'), A(ES_ASK), U('que abran más citas')];
+    const ok = await turn(msgs, { needs: judged(true), blocks: [block({ issue: 'las citas del DMV', ask: 'que abran más citas' })] });
+    expect(ok.t.kind).toBe('handoff');
+    const none = await turn(base, { needs: judged(null) });
+    expect(none.t.kind).toBe('handoff');
+  });
+});
