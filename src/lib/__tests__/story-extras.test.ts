@@ -107,3 +107,14 @@ describe('the summary names what happened in the teller\'s nouns', () => {
     expect(out.summary).not.toMatch(/Elko/);
   });
 });
+
+describe('summary language and gender (Spanish audit)', () => {
+  it('the instruction covers Spanglish, "una persona" and adding nothing', async () => {
+    let sys = '';
+    await deriveStoryExtras('Applied in May. Todavía no me contestan.', 'named', 'Ana', { complete: async (s) => ((sys = s), '{}') });
+    expect(sys).toMatch(/mixes Spanish and English counts as Spanish/);
+    expect(sys).toMatch(/"una persona" or "a person" unless the story states who they are/);
+    expect(sys).toMatch(/never assume gender \("Un padre solicitó", "dejándola"\)/);
+    expect(sys).toMatch(/Add nothing the story does not say/);
+  });
+});

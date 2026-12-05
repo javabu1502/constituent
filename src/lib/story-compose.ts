@@ -91,9 +91,9 @@ export function lengthNoteFor(tellerWords: number, gaveAsk: boolean | 'judge', a
   const clip = askText.replace(/"/g, "'").slice(0, 300);
   const ask =
     gaveAsk === 'judge'
-      ? `\n\nTheir ask. The guide asked what they want decision-makers to understand or do${clip ? `, and their reply was: "${clip}"` : ''}. Judge it and put the result in "ask" in the JSON: their request in their own words, copied from what they typed, or null only when they truly declined ("I don't know", "nothing", "no sé" with nothing after it). A reply that begins "Don't ..." or "I don't know" and then says what they want is an ask: keep it, whole ("Don't let a town lose its only clinic" is an ask). When "ask" is not null, the story ends with it, written the way they said it as a plain first-person sentence ("Open the library on Saturdays again."), with no "I want decision-makers to" in front of it unless those were their words, and nothing added. When it is null, the story has no sentence about what they want done and ends on their last fact.`
+      ? `\n\nTheir ask. The guide asked what they want decision-makers to understand or do${clip ? `, and their reply was: "${clip}"` : ''}. Judge it and put the result in "ask" in the JSON: their request in their own words, copied from what they typed, or null only when they truly declined ("I don't know", "nothing", "no sé" with nothing after it). A reply that begins "Don't ..." or "I don't know" and then says what they want is an ask: keep it, whole ("Don't let a town lose its only clinic" is an ask). When "ask" is not null, the story ends with it, written the way they said it as a plain first-person sentence ("Open the library on Saturdays again."), with no "I want decision-makers to" or "quienes toman decisiones" in front of it unless those were their words, and nothing added. In Spanish: "Quiero que" plus their clause in correct subjunctive, or their sentence as typed. When it is null, the story has no sentence about what they want done and ends on their last fact.`
       : gaveAsk
-        ? `\n\nTheir ask, in their own words: "${clip}". The story ends with it, written the way they said it as a plain first-person sentence ("Open the library on Saturdays again."), with no "I want decision-makers to" in front of it unless those were their words, and nothing added. Put it in "ask" in the JSON.`
+        ? `\n\nTheir ask, in their own words: "${clip}". The story ends with it, written the way they said it as a plain first-person sentence ("Open the library on Saturdays again."), with no "I want decision-makers to" or "quienes toman decisiones" in front of it unless those were their words, and nothing added. In Spanish: "Quiero que" plus their clause in correct subjunctive, or their sentence as typed. Put it in "ask" in the JSON.`
         : '\n\nThey gave no ask. The story has no sentence about what they want done or understood. It ends on their last fact. Put null in "ask" in the JSON.';
   return `\n\nThe storyteller wrote ${tellerWords} words in total. Write the story as long as their facts allow, 300 words at most, with no minimum. Do not compress: each fact they gave gets its own clause or sentence, in plain complete sentences. A teller who gave 40 words may get a 45-word draft. Never add a sentence, a clause or a word of feeling to make it longer or fuller.${ask}`;
 }
@@ -170,7 +170,7 @@ async function judgeTitle(judge: ComposeJudge, title: string, body: string, tell
 /** The title after one judgement and, on a fault, one retry that quotes the phrase at fault. Never strips a word out of a
  *  finished title and never falls back to the teller's first words. Both attempts failing gives the judge's own plain title,
  *  or the first attempt when there is none (or when nothing could be verified). */
-export async function settleTitle(
+async function settleTitleRaw(
   title: string,
   body: string,
   ctx: { judge?: ComposeJudge; transcript?: string; tellerText: string; tellerMsgs: string[]; topic: string[]; declinedNote: string; log: string[] },
@@ -196,6 +196,11 @@ export async function settleTitle(
   ctx.log.push(`title retry fault: ${v2?.fault ?? faultsOf(second)[0]} | title: ${second}`);
   const plain = [v1?.plain, v2?.plain].find((x) => x && faultsOf(x).length === 0);
   return plain ? fixMoney(fixCaps(plain, body), ctx.tellerText) : title;
+}
+
+/** The settled title, with money written the way the teller wrote it. This covers the first title too, not only a retried one. */
+export async function settleTitle(title: string, body: string, ctx: Parameters<typeof settleTitleRaw>[2]): Promise<string> {
+  return fixMoney(await settleTitleRaw(title, body, ctx), ctx.tellerText);
 }
 
 /** The reply to the ask question, whole, when the model's judgement is missing (it is kept, never dropped). */

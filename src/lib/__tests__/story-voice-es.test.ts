@@ -1,0 +1,54 @@
+import { describe, it, expect, vi } from 'vitest';
+
+const sent: string[] = [];
+vi.mock('../claude', async (orig) => {
+  const real = await orig<typeof import('../claude')>();
+  return { ...real, callClaude: vi.fn(async (_s: string, text: string) => (sent.push(text), JSON.stringify({ english: 'I want the help not to take so long.' }))) };
+});
+
+import { STORY_COMPOSE_PROMPT } from '../story-interview-prompt';
+import { lengthNoteFor, settleTitle, fixMoney } from '../story-compose';
+import { restoredAskText, draftHasAsk } from '../story-ask';
+import { renderStoryEnglish } from '../language';
+
+describe('the Spanish ask and the other voice rules', () => {
+  it('the compose prompt names the Spanish frame and the subjunctive', () => {
+    expect(STORY_COMPOSE_PROMPT).toMatch(/quienes toman decisiones" unless they did/);
+    expect(STORY_COMPOSE_PROMPT).toContain('Quiero que la ayuda no tarde tanto');
+    expect(STORY_COMPOSE_PROMPT).toContain('never "Quiero que quienes toman decisiones entiendan que ..."');
+    for (const g of [true, 'judge'] as const) expect(lengthNoteFor(30, g, 'que la ayuda no tarde tanto')).toMatch(/in correct subjunctive/);
+  });
+  it('a dropped Spanish ask comes back as their sentence, no frame', () => {
+    const back = restoredAskText('que la ayuda no tarde tanto');
+    expect(back).toBe('Que la ayuda no tarde tanto.');
+    expect(back).not.toMatch(/toman decisiones/);
+    expect(draftHasAsk('Esperé cinco meses.\n\nQue la ayuda no tarde tanto.', 'que la ayuda no tarde tanto')).toBe(true);
+  });
+  it('an ambiguous fragment is left out and asked about in notes (prompt)', () => {
+    expect(STORY_COMPOSE_PROMPT).toContain('"borrowed it. my mom"');
+    expect(STORY_COMPOSE_PROMPT).toMatch(/do not turn it into a sentence/);
+    expect(STORY_COMPOSE_PROMPT).toMatch(/put a question about it in "notes"/);
+  });
+  it('the English rendering is a plain translation and adds no decision-makers sentence', async () => {
+    const r = await renderStoryEnglish('Esperé cinco meses por la ayuda. Que la ayuda no tarde tanto. Gracias por escuchar a mi familia.');
+    expect(r.language).toBe('es');
+    expect(r.body_en).toBe('I want the help not to take so long.');
+    expect(sent[0]).not.toMatch(/decision/i);
+  });
+});
+
+describe('money in titles', () => {
+  const teller = 'Pagamos $2,300 de renta y la luz son 1450 al mes.';
+  it('fixMoney restores their form', () => {
+    expect(fixMoney('Pagamos 2300 de renta', teller)).toBe('Pagamos $2,300 de renta');
+    expect(fixMoney('La luz es $1,450 al mes', teller)).toBe('La luz es 1450 al mes');
+  });
+  it('the first title is fixed too, when the judge passes it', async () => {
+    const log: string[] = [];
+    const judge = async () => JSON.stringify({ true: true, fault: null, plain: '' });
+    const t = await settleTitle('Pagamos 2300 de renta', 'Pagamos $2,300 de renta.', { judge, tellerText: teller, tellerMsgs: [teller], topic: [], declinedNote: '', log });
+    expect(t).toBe('Pagamos $2,300 de renta');
+    // no judge at all
+    expect(await settleTitle('Pagamos 2300 de renta', 'x', { tellerText: teller, tellerMsgs: [teller], topic: [], declinedNote: '', log })).toBe('Pagamos $2,300 de renta');
+  });
+});
