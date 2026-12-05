@@ -13,7 +13,7 @@ import { talkingPointCoverage } from '@/lib/talking-points';
 const CLAIM_JUDGE_MODEL = 'claude-haiku-4-5-20251001';
 
 export type ClaimFlag = { sentence: string; unsupported: string };
-export type ClaimVerdict = { flagged: ClaimFlag[]; stanceOk: boolean };
+export type ClaimVerdict = { flagged: ClaimFlag[]; stanceOk: boolean; accusesCrime?: boolean };
 
 export const CLAIM_JUDGE_SYSTEM = `You audit one letter written in a constituent's name. You are given THE PERSON'S OWN WORDS, THE CAMPAIGN MATERIAL the drafter was given, the campaign's POSITION, and the LETTER.
 
@@ -29,18 +29,20 @@ Also judge the stance. "stance_ok" is false only when a sentence stating the wri
 
 First quote the sentence that states the writer's position as "stance_sentence", then decide "stance_ok" from that sentence alone. The position may appear anywhere in the body, in the writer's own kind of words ("A town this size needs a drugstore", "I want the county to keep it open"), and need not begin with "I support" or "I oppose"; judge it by what it says. When the body states no position at all, because the closing ask carries it, "stance_sentence" is an empty string and "stance_ok" is true.
 
-Return only JSON: {"unsupported":[{"sentence":"...","part":"..."}],"stance_sentence":"...","stance_ok":true}`;
+Also judge "accuses_named_person_of_crime": true when the LETTER itself states or strongly implies that a named person or a named company committed a crime or took a bribe, as fact or as rumour ("the mayor stole road funds", "residents believe she took bribes from Apex Paving", "should be prosecuted for fraud"). Asking an official to look into a matter, an audit or a review without saying a crime happened is false. Criticism of votes, positions, competence or priorities is never an accusation, however angry. True: "Mayor Dale Ortiz has been stealing from the road fund." True: "People say Apex Paving paid her off." False: "Senator Lee voted against free lunches and I think that was wrong." False: "The council has ignored this for years and its priorities are backwards." False: "Please ask the auditor to look into how the road money was spent."
 
-export type ClaimInput = { personTurns: string[]; material: string; position: string; letter: string };
+Return only JSON: {"unsupported":[{"sentence":"...","part":"..."}],"stance_sentence":"...","stance_ok":true,"accuses_named_person_of_crime":false}`;
+
+export type ClaimInput = { personTurns: string[]; material: string; position: string; letter: string; /** The letter's opening and closing ask, read only for the crime-accusation verdict. */ framing?: string };
 
 const norm = (t: string) => t.toLowerCase().replace(/\s+/g, ' ').replace(/[“”"’']/g, '').trim();
 
 /** The judge's verdict, or null when the call fails, times out or returns something unreadable. Flags that are not in the letter are dropped. */
 export async function judgeClaims(input: ClaimInput, opts: { timeoutMs?: number } = {}): Promise<ClaimVerdict | null> {
   try {
-    const user = `THE PERSON'S OWN WORDS:\n${input.personTurns.map((t) => `- ${t}`).join('\n') || '(none)'}\n\nTHE CAMPAIGN MATERIAL:\n${input.material || '(none)'}\n\nPOSITION: ${input.position}\n\nTHE LETTER:\n${input.letter}`;
+    const user = `THE PERSON'S OWN WORDS:\n${input.personTurns.map((t) => `- ${t}`).join('\n') || '(none)'}\n\nTHE CAMPAIGN MATERIAL:\n${input.material || '(none)'}\n\nPOSITION: ${input.position}\n\nTHE LETTER:\n${input.letter}${input.framing ? `\n\nTHE LETTER'S OPENING AND CLOSING ASK (read these only for \"accuses_named_person_of_crime\"; never list a sentence from them as unsupported):\n${input.framing}` : ''}`;
     const raw = await callClaude(CLAIM_JUDGE_SYSTEM, user, 600, { model: CLAIM_JUDGE_MODEL, temperature: 0, signal: AbortSignal.timeout(opts.timeoutMs ?? 9000), feature: 'claim-judge' });
-    const j = extractJSON(raw) as { unsupported?: unknown; stance_ok?: unknown } | null;
+    const j = extractJSON(raw) as { unsupported?: unknown; stance_ok?: unknown; accuses_named_person_of_crime?: unknown } | null;
     if (!j || typeof j !== 'object') return null;
     const letter = norm(input.letter);
     const flagged: ClaimFlag[] = [];
@@ -50,11 +52,14 @@ export async function judgeClaims(input: ClaimInput, opts: { timeoutMs?: number 
       flagged.push({ sentence: s, unsupported: String((f as { part?: unknown })?.part ?? '').trim().slice(0, 200) });
       if (flagged.length === 3) break;
     }
-    return { flagged, stanceOk: j.stance_ok !== false };
+    return { flagged, stanceOk: j.stance_ok !== false, accusesCrime: j.accuses_named_person_of_crime === true };
   } catch {
     return null;
   }
 }
+
+/** The instruction for a letter that states a named person or company committed a crime. */
+export const CRIME_REDRAFT_NOTE = 'YOUR PREVIOUS DRAFT stated or implied that a named person or company committed a crime. Write the letter again so that any ask built on that accusation is a request to look into the matter (an inquiry, an audit, a review), without stating the crime as fact, without repeating the allegation or the rumour in any sentence (not even as "residents believe"), without naming a private person or company as guilty. Keep every other fact the constituent gave and every criticism of a vote or position.';
 
 /** The text sent to the drafter for the one redraft. */
 export function claimRedraftNote(v: ClaimVerdict, stance: { verb: 'support' | 'oppose' | null; billRef?: string | null }): string {
@@ -64,6 +69,9 @@ export function claimRedraftNote(v: ClaimVerdict, stance: { verb: 'support' | 'o
   }
   if (!v.stanceOk) {
     parts.push(`YOUR PREVIOUS DRAFT stated the position in a muddled way. ${stance.verb ? `The sentence must say plainly that the constituent ${stance.verb === 'oppose' ? 'opposes' : 'supports'} ${stance.billRef || 'it'}` : 'The position sentence must say plainly what the constituent wants'}, in one clear sentence, nothing else about it.`);
+  }
+  if (v.accusesCrime) {
+    parts.push(CRIME_REDRAFT_NOTE);
   }
   return parts.join(' ');
 }

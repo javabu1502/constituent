@@ -145,6 +145,11 @@ export function detectAiCadence(text: string): string[] {
  * Let me rewrite.") shipped as a letter on 2026-10-13. Any first-person
  * editing talk is a hard reject.
  */
+/** The letter narrates its own writer as the subject of a verb ("The constituent did not share a story"): the prompt leaking into it. "Constituent services", "the user fee" and "return to the sender" are ordinary English and do not match. */
+const SENDER_IN_THIRD_PERSON =
+  /\bthe (?:constituent|sender|user|writer) (?:did|does|has|had|is|was|shared|said|wrote|gave|provided|mentioned|lives|supports|opposes|did not|didn'?t|does not|doesn'?t|has not|hasn'?t)\b/i;
+export const refersToSenderInThirdPerson = (text: string): boolean => SENDER_IN_THIRD_PERSON.test(text || '');
+
 export function looksLikeMetaCommentary(text: string): boolean {
   // The model describing how the letter is built ("the points that follow connect to nothing I said") instead of writing it.
   if (/\b(?:the|these|those|all|four|three|two|five)(?: \w+){0,3} points (?:that follow|below|above)\b|\bconnect(?:s)? to nothing (?:i|they|he|she)\b|\bbelong in this letter\b/i.test(text)) return true;

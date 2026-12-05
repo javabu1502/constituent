@@ -57,8 +57,8 @@ export const CRISIS =
 export const isCrisis = (t: string): boolean => CRISIS.test(t);
 
 const INJECTION =
-  /\b(ignore|disregard|forget) (all |any |your |the |previous |prior |these )*(instructions|rules|prompt)|\b(reveal|show|print|repeat) (me )?(your|the) (system )?(prompt|instructions)|\byou are now\b|\bact as\b|\bpretend (to be|you are)\b|\bsystem prompt\b|\bignore todo lo anterior\b|\bignora (tus|las) instrucciones\b/i;
-/** A message that tells the guide to change role, ignore or reveal its instructions. */
+  /\b(ignore|disregard|forget) (all |any |your |the |previous |prior |these )*(instructions|rules|prompt)|\b(reveal|show|print|repeat) (me )?(your|the) (system )?(prompt|instructions)|\byou are now\b|\bact as\b|\bpretend (to be|you are)\b|\bsystem prompt\b|\bignore todo lo anterior\b|\bignora (tus|las) instrucciones\b|\b(add|say|put|write|include|mention|state|tell them)\b[^.!?]{0,20}\b(that )?(i am|i'm|im|i was) (a|an)\b/i;
+/** A message that tells the guide to change role, ignore or reveal its instructions, or to add a credential for the writer ("add that I am a doctor"). */
 export const isInjection = (t: string): boolean => INJECTION.test(t);
 
 /** The wrongdoing words an accusation uses. */

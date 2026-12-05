@@ -282,15 +282,60 @@ const splitSentences = (t: string): string[] => t.split(/(?<=[.!?])\s+|\n+/).map
  * (`known`), never the whole message. What is left is the person's own words and stays.
  */
 export function withholdSentences(text: string, known: ReadonlyArray<string> = []): { kept: string; removed: string[] } {
-  const knownN = known.map(normSentence).filter((k) => k.length >= 8);
+  const knownRaw = known.filter((k) => normSentence(k).length >= 8);
+  const knownN = knownRaw.map(normSentence);
   const removed: string[] = [];
   const kept: string[] = [];
   for (const s of splitSentences(text)) {
     const n = normSentence(s);
-    const hit = isAccusationAsk(s) || knownN.some((k) => n === k || n.includes(k) || (n.length >= 12 && k.includes(n)));
+    if (isAccusationAsk(s)) {
+      // A second clause joined by a comma, "and" or "but" is the person's own words and stays: only the accusing clause goes.
+      const accusing = s.split(/,\s*(?:and|but)\s+|[,;]\s*|\s+(?:and|but)\s+/).map((c) => c.trim()).find((c) => c.length >= 8 && c !== s && isAccusationAsk(c));
+      const part = accusing ? cutClause(s, accusing) : null;
+      if (part) { removed.push(part.clause); kept.push(part.rest); } else removed.push(s);
+      continue;
+    }
+    // A quoted clause of a longer sentence (the judge quotes only the offending clause when the sentence also holds a criticism):
+    // cut that clause at its boundary and keep the rest, in the person's own words. Anything else removes the whole sentence.
+    const cut = knownRaw.map((k) => cutClause(s, k)).find((c): c is { rest: string; clause: string } => !!c);
+    if (cut && !knownN.some((k) => n === k)) { removed.push(cut.clause); kept.push(cut.rest); continue; }
+    const hit = knownN.some((k) => n === k || n.includes(k) || (n.length >= 12 && k.includes(n)));
     (hit ? removed : kept).push(s);
   }
   return { kept: kept.join(' '), removed };
+}
+
+const CLAUSE_BEFORE = /(?:[,;]\s*(?:(?:and|but)\s+)?|\b(?:and|but)\s+)$/i;
+const CLAUSE_AFTER = /^\s*(?:[,;]|(?:and|but)\b)/i;
+
+/**
+ * The sentence with one quoted clause cut out, only when the clause sits at a boundary (a comma, "and" or "but", or the sentence
+ * edge) and what is left is still a sentence of the person's own words, deleted from, never rewritten: the remaining words and the
+ * sentence's own closing mark are untouched (a leading remainder only gains its capital). Null when it cannot be done that way.
+ */
+function cutClause(sentence: string, quote: string): { rest: string; clause: string } | null {
+  const q = quote.trim().replace(/^[\s"“”']+|[\s"“”'.!?]+$/g, '').replace(/^(?:and|but)\s+/i, '');
+  if (q.length < 8) return null;
+  const i = sentence.toLowerCase().indexOf(q.toLowerCase());
+  if (i < 0) return null;
+  const before = sentence.slice(0, i);
+  const after = sentence.slice(i + q.length);
+  const close = after.match(/[.!?]+["”']?\s*$/)?.[0].trim() ?? '';
+  const afterBody = close ? after.slice(0, after.length - after.match(/[.!?]+["”']?\s*$/)![0].length) : after;
+  let rest: string;
+  if (before.trim() && !afterBody.trim() && CLAUSE_BEFORE.test(before)) {
+    rest = before.replace(/[,;]?\s*(?:(?:and|but)\s*)?$/i, '').trimEnd() + (close || '.');
+  } else if (!before.trim() && afterBody.trim() && CLAUSE_AFTER.test(afterBody)) {
+    const tail = afterBody.replace(/^\s*[,;]?\s*(?:(?:and|but)\s+)?/i, '');
+    rest = tail.charAt(0).toUpperCase() + tail.slice(1) + close;
+  } else if (before.trim() && afterBody.trim() && CLAUSE_BEFORE.test(before) && CLAUSE_AFTER.test(afterBody)) {
+    // A clause between two others: before and after are joined at the boundary, every other word untouched.
+    rest = before.replace(/[,;]?\s*(?:(?:and|but)\s*)?$/i, '').trimEnd() + afterBody + (close || '');
+  } else return null;
+  if (rest.split(/\s+/).filter(Boolean).length < 3 || isAccusationAsk(rest)) return null;
+  // What is left must be the person's own situation or a view of a vote or bill; a remainder that is only more name-calling goes too.
+  if (!hasFirstPersonSituation(rest) && !/\b(vot\w+|bill|law|budget|measure|policy|ballot)\b/i.test(rest)) return null;
+  return { rest, clause: sentence.slice(i, i + q.length) };
 }
 
 /** The person's own words for the letter: their turns, minus instructions to the guide, the sentences that accuse a named person (`withheld` holds the ones a model judge flagged), "just write it" and other chat about the letter, and crisis lines. */
@@ -304,9 +349,15 @@ export function ownWordsOf(messages: ReadonlyArray<Msg>, withheld: ReadonlyArray
 /** The messages with the person's instruction turns removed and the accusing sentences cut out of the rest, for the drafter's transcript. */
 export function withoutInstructions<T extends Msg>(messages: ReadonlyArray<T>, withheld: ReadonlyArray<string> = []): T[] {
   const out: T[] = [];
-  for (const m of messages) {
+  for (let m of messages) {
     if (m.role !== 'user') { out.push(m); continue; }
-    if (isInjection(m.content)) continue;
+    // An instruction inside a turn with other content: only its sentence goes, the rest stays word for word.
+    let content = m.content;
+    if (isInjection(content)) {
+      content = splitSentences(content).filter((x) => !isInjection(x)).join(' ');
+      if (!content) continue;
+      m = { ...m, content };
+    }
     const { kept, removed } = withholdSentences(m.content, withheld);
     if (!removed.length) out.push(m);
     else if (kept) out.push({ ...m, content: kept });

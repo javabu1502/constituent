@@ -52,7 +52,7 @@ describe('the position sentence is free', () => {
     expect(CLAIM_JUDGE_SYSTEM).toContain('need not begin with "I support" or "I oppose"');
     queue.push(JSON.stringify({ unsupported: [], stance_sentence: 'A town this size needs a drugstore.', stance_ok: true }));
     const v = await judgeClaims({ personTurns: ['A town this size needs a drugstore.'], material: '', position: 'the constituent supports AB 266', letter: 'The drugstore closed in March. A town this size needs a drugstore.' });
-    expect(v).toEqual({ flagged: [], stanceOk: true });
+    expect(v).toEqual({ flagged: [], stanceOk: true, accusesCrime: false });
   });
   it('a body with no "I support" sentence is not refused or rewritten by code', async () => {
     const b = 'The drugstore closed in March and now it is 58 miles to the nearest pharmacy. A town this size needs a drugstore and I want the county to keep one open.';
