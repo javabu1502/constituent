@@ -9,7 +9,10 @@ const body = {
 const cwc = { prefix: 'Mr.', street: '770 W Golden Valley Rd', zip: '89506', email: 'jared@mydemocracy.app', subject: 'Head Start' };
 const active = new Set(['SNV01']); // Rosen on CWC, Cortez Masto not
 
-describe('webform delivery gate (dark unless WEBFORM_DELIVERY_ENABLED)', () => {
+// These tests build a full queue item (content screen, recipe lookup). They take about
+// two seconds locally and have crossed vitest's default 5s limit on CI runners, failing
+// unrelated merges. The limit is raised for this block only; nothing under test changes.
+describe('webform delivery gate (dark unless WEBFORM_DELIVERY_ENABLED)', { timeout: 20000 }, () => {
   beforeEach(() => { process.env.WEBFORM_DELIVERY_ENABLED = 'true'; });
   afterEach(() => { delete process.env.WEBFORM_DELIVERY_ENABLED; });
 
