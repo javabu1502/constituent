@@ -15,6 +15,7 @@
  *   h  no closing line, no grading of the story
  *   i  the language of their latest message, usted in Spanish
  *   j  not a yes or no question: an open what, how, how many, how long or who
+ *   l  (style) asks what they heard or whether it is resolved, after they said they have not heard back
  *   k  the question assumes an event, action or payment they did not state (the model's own "assumes" flag)
  */
 import { deDash } from './claude';
@@ -25,7 +26,7 @@ import { splitSentences } from './sentences';
 
 export type Msgs = ReadonlyArray<{ role: string; content: string }>;
 export type Lang = 'en' | 'es';
-export type GuardId = 'a' | 'b' | 'c' | 'd' | 'e' | 'f' | 'g' | 'h' | 'i' | 'j' | 'k';
+export type GuardId = 'a' | 'b' | 'c' | 'd' | 'e' | 'f' | 'g' | 'h' | 'i' | 'j' | 'k' | 'l';
 
 /** safety: never sent while it fails (retry, a third simpler call, then the code's fallback). style: retried once; if the retry also fails only style rules, the better wording is sent. */
 export type Tier = 'safety' | 'style';
@@ -522,6 +523,20 @@ const RATE_RE = /\b(an hour|per hour|a week|per week|a day|per day|a month|per m
 
 const SAFETY_GUARDS = new Set<GuardId>(['c', 'd', 'e', 'h', 'k']);
 
+/** The teller wrote that something is unanswered or pending ("I have not heard back", "still waiting", "sigue en trámite"). Returns their sentence. */
+const PENDING_RE = /\b(?:(?:have|has|had)\s*n['’]?o?t\s+heard|haven['’]?t\s+heard|hasn['’]?t\s+heard|not\s+heard\s+(?:back|anything)|no\s+(?:answer|response|reply)|never\s+(?:heard|got\s+(?:an?\s+)?(?:answer|response|reply))|(?:still|am|are|is)\s+waiting|still\s+pending|(?:is|are|was)\s+pending|pending|heard\s+nothing|nothing\s+(?:yet|back))\b|sigue en tr[aá]mite|no me (?:han|ha)\s+(?:contestado|respondido|dicho)|sigo esperando|seguimos esperando|sin respuesta|no he recibido (?:respuesta|nada)/i;
+export function pendingStated(messages: Msgs): string | null {
+  for (const m of messages) {
+    if (m.role !== 'user') continue;
+    const hit = splitSentences(m.content).find((x) => PENDING_RE.test(x));
+    if (hit) return hit;
+  }
+  return null;
+}
+/** What the judge's "next" asks for when it is about how an item turned out. */
+export const OUTCOME_NEXT = /\b(became of|what happened (?:with|to|after)|outcome|result|response|reply|answer|decision|status|how (?:it|that|they) (?:ended|turned out|resolved)|resolved|heard|told|follow(?:ed)?[- ]?up|back on|restored|approved|denied)\b/i;
+const ASKS_HEARD = /\b(what (?:did|have|were)\b[^?]{0,30}\b(?:hear|heard|told|tell|say|said)|did (?:they|he|she|the \w+)\b[^?]{0,20}\b(?:tell|say|respond|answer|reply)|have you heard|what have you heard|heard (?:back|anything)|(?:is|was|are|were)\b[^?]{0,40}\b(?:back on|resolved|restored|approved|fixed|settled)|whether\b[^?]{0,40}\b(?:resolved|approved|restored))\b|qu[eé] le (?:dijeron|respondieron|contestaron)|ya (?:le )?(?:respondieron|contestaron)/i;
+
 export function checkReply(reply: string, ctx: GuardCtx): Violation[] {
   const v: Violation[] = [];
   const text = reply.trim();
@@ -605,6 +620,10 @@ export function checkReply(reply: string, ctx: GuardCtx): Violation[] {
     const before = rm ? question.slice(0, rm.index).split(/\s+/).slice(-3).join(' ') : '';
     if (rate && numbersOf(before).size > 0 && !theirText.toLowerCase().includes(rate.toLowerCase())) push('f', question, `it adds "${rate}", which they did not say`, 'safety');
   }
+
+  // l. after "I have not heard back", asking what they heard or whether it is resolved
+  const pending = pendingStated(messages);
+  if (pending && ASKS_HEARD.test(question)) push('l', question, 'They said they have not heard back. Do not ask what they heard or whether it is resolved.', 'style');
 
   // g. no sympathy or praise, no banned shape, no dash
   const sym = text.match(SYMPATHY) ?? text.match(SYMPATHY_ANYWHERE);
