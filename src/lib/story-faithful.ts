@@ -176,6 +176,8 @@ export function addedHedges(draft: string, tellerText: string): string[] {
 
 const COUNT_WORDS = 'two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty';
 const COUNT_NOUN = new RegExp(`\\b(\\d{1,3}|${COUNT_WORDS})\\s+(?:more\\s+|little\\s+|young\\s+|other\\s+)?([\\p{L}]+)`, 'giu');
+// Never a counted noun: a preposition, an article or a month ("missed two in June" has no noun after "two").
+const NOT_A_NOUN = new Set('in on at of for to from by with about since until during after before over under per into onto out up off a an the and or but so as it that this these those than then when while if because too also again more most just only still each every times'.split(' ').concat('january february march april may june july august september october november december monday tuesday wednesday thursday friday saturday sunday'.split(' ')));
 const UNIT_NOUNS = new Set('day days week weeks month months year years hour hours minute minutes dollar dollars buck bucks percent time times mile miles a am pm'.split(' '));
 
 /** "eight babies" the teller said, written as "eight families" in the draft:
@@ -185,6 +187,7 @@ export function changedCountedNouns(draft: string, tellerText: string): { draft:
   const theirPairs = new Map<string, Map<string, string>>();
   // Line by line (one line per message): a noun is only taken from the same message as its number, never from the next message's first word.
   for (const line of tellerText.split('\n')) for (const m of line.matchAll(COUNT_NOUN)) {
+    if (NOT_A_NOUN.has(m[2].toLowerCase())) continue;
     const n = [...numbersIn(m[1])][0] ?? m[1];
     const noun = stem(m[2]);
     if (!theirPairs.has(n)) theirPairs.set(n, new Map());
@@ -192,6 +195,7 @@ export function changedCountedNouns(draft: string, tellerText: string): { draft:
   }
   const out: { draft: string; theirs: string }[] = [];
   for (const m of draft.matchAll(COUNT_NOUN)) {
+    if (NOT_A_NOUN.has(m[2].toLowerCase())) continue;
     const n = [...numbersIn(m[1])][0] ?? m[1];
     const noun = stem(m[2]);
     const said = theirPairs.get(n);

@@ -135,7 +135,7 @@ describe('the teller\'s ask is never deleted or shortened by code', () => {
     expect(r.ok).toBe(true);
     if (r.ok) {
       expect(r.body.startsWith(noAsk)).toBe(true);
-      expect(r.body).toContain('I want decision-makers to let people who are within a semester of finishing come back and finish without paying off the old balance first.');
+      expect(r.body).toContain('Let people who are within a semester of finishing come back and finish without paying off the old balance first.');
       expect(r.body).toContain('That way students like me could actually complete their degree');
       expect(r.log.join(' ')).toMatch(/restored the ask/);
     }
@@ -150,7 +150,7 @@ describe('the teller\'s ask is never deleted or shortened by code', () => {
   it('draftHasAsk and restoredAskText', () => {
     expect(draftHasAsk(body, ask)).toBe(true);
     expect(draftHasAsk(body.replace(ASK_SENT, ''), ask)).toBe(false);
-    expect(restoredAskText('Que hagan examen de la vista en la escuela cada año')).toBe('Quiero que hagan examen de la vista en la escuela cada año');
+    expect(restoredAskText('Que hagan examen de la vista en la escuela cada año')).toBe('Que hagan examen de la vista en la escuela cada año.');
     expect(tellerAskOnly([GREETING, t('We closed our room in March. I want legislators to fund more slots. The bill is 900.')])).toBe('I want legislators to fund more slots.');
   });
 });

@@ -7,7 +7,7 @@
  */
 import { classifyAnswer, ASK_QUESTION_RE } from './copy/storyteller';
 import { splitSentencesRaw } from './sentences';
-import { isAskRestatement, ASK_SENTENCE_RE } from './story-faithful';
+import { isAskRestatement, ASK_SENTENCE_RE, contentStems } from './story-faithful';
 import { isAskLine } from './story-guide-guards';
 
 type Msgs = ReadonlyArray<{ role: string; content: string }>;
@@ -28,7 +28,7 @@ const REQUEST_RE = new RegExp(
 
 // Sentences that read as a request when they stand alone: "Help for grandparents like me."
 const IMPERATIVE_VERBS = 'finish|complete|hire|help|fund|stop|cap|lower|pass|make|give|provide|require|ban|expand|increase|reduce|protect|support|pay|keep|hire|build|open|reopen|restore|bring|send|put|let|allow|stay|end|fix|change|raise|cut|speed|streamline|add|set|create|improve|invest|train|staff|cover|extend|guarantee|ensure|offer|take|get|start|use|repair|replace|enforce|limit|waive|lift|subsidize|subsidise|update|review|listen|look|treat|count|include|find|reinstate|ayuden|financien|apoyen|bajen|cambien|paguen|mantengan|contraten|construyan|abran|arreglen|reduzcan|aumenten|protejan';
-const IMPERATIVE_START = new RegExp(`^\\W*(${IMPERATIVE_VERBS})\\b|^\\W*(?:no\\s+(?:dejen|permitan|dejes|permitas)|que\\s+no)\\s+\\w+|^\\W*que\\s+\\w+(?:an|en)\\b|^\\W*que\\s+(la|las|los|el|se|nos|le|les|ellos|ellas|usted|ustedes|haya|hagan|den|pongan)\\b`, 'i');
+export const IMPERATIVE_START = new RegExp(`^\\W*(${IMPERATIVE_VERBS})\\b|^\\W*(?:no\\s+(?:dejen|permitan|dejes|permitas)|que\\s+no)\\s+\\w+|^\\W*que\\s+\\w+(?:an|en)\\b|^\\W*que\\s+(la|las|los|el|se|nos|le|les|ellos|ellas|usted|ustedes|haya|hagan|den|pongan)\\b`, 'i');
 
 // Said without being asked: who the want is aimed at.
 const AIMED_RE = /\b(legislat\w+|lawmakers?|decision-?makers?|officials?|government|congress|senators?|representatives?|politicians?|policy ?makers?|state|city|county|everyone|people|someone|somebody|they|legisladores?|gobierno|funcionarios|tomadores)\b/i;
@@ -176,21 +176,51 @@ export function draftHasAsk(body: string, askText: string): boolean {
   }
   const sents = splitSent(body);
   if (sents.some((x) => isAskRestatement(x, askText))) return true;
-  return askText.trim().split(/\s+/).length < 4 && sents.some((x) => ASK_SENTENCE_RE.test(x));
+  if (askText.trim().split(/\s+/).length < 4) {
+    if (sents.some((x) => ASK_SENTENCE_RE.test(x))) return true;
+    // Too short to compare by overlap ("open saturdays again"): a sentence that holds every content word of it.
+    const need = new Set(contentStems(askText));
+    if (need.size >= 1 && sents.some((x) => { const have = new Set(contentStems(x)); return [...need].every((n) => have.has(n)); })) return true;
+  }
+  return false;
 }
 
-/** The ask in the teller's own words, for a draft that lost it: their reply, with "I want decision-makers to" (Spanish
- *  "Quiero que") in front only when it opens with a bare request. Nothing is added or shortened. */
+// A reply with a verb of its own is a sentence of theirs; one without is a fragment ("more daycares open please, near work").
+const AUX_RE = /\b(is|are|was|were|be|been|am|do|does|did|don'?t|doesn'?t|can|can'?t|cannot|could|should|shouldn'?t|will|won'?t|would|must|have|has|had|need|needs|want|wants|wish|hope|let|keep|stop|so that)\b|\b(i|we|they|he|she|it|you|nobody|no one)\b/i;
+const ES_NOUN_START = /^\W*(m[aá]s|menos|mejor(?:es)?|un|una|unos|unas|el|la|los|las|ayuda|apoyo|seguro|escuelas?|guarder[ií]as?|clínicas?|cl[ií]nicas?)\b/i;
+const ES_VERB_RE = /\b(es|son|est[aá]n?|hay|tiene[n]?|puede[n]?|deber[ií]an|deben|quiero|necesito|necesitamos)\b/i;
+
+/** True when a reply to the ask question has no finite verb of its own: "more daycares open please, near work", "ayuda para los abuelos". */
+export function isVerblessAsk(text: string): boolean {
+  const first = splitSent(text.trim())[0]?.trim() ?? '';
+  if (!first) return false;
+  if (/[áéíóúñ¿¡]|^\W*(que|quiero|necesito|no)\b/i.test(first) || ES_NOUN_START.test(first)) {
+    if (/^\W*(que|quiero|necesito|no)\b/i.test(first) || ES_VERB_RE.test(first) || IMPERATIVE_START.test(first)) return false;
+    return ES_NOUN_START.test(first);
+  }
+  if (IMPERATIVE_START.test(first) || AUX_RE.test(first)) return false;
+  return FRAGMENT_START.test(first) || /^\W*(?:[a-z'-]+\s+){1,}[a-z'-]+/i.test(first);
+}
+
+/** The ask in the teller's own words, for a draft that lost it: their reply, each sentence with a capital letter and an end
+ *  mark, nothing else changed. A sentence of theirs is never framed. A reply with no verb of its own (a fragment) gets "I want"
+ *  (Spanish "Quiero") in front so it reads as a want and not as something that happened. */
 export function restoredAskText(askText: string): string {
   const sents = splitSent(askText.trim());
   if (!sents.length) return '';
-  const [first, ...rest] = sents;
-  const lower = (x: string) => x.charAt(0).toLowerCase() + x.slice(1);
-  let lead = first.trim();
-  if (/^\W*que\b/i.test(lead)) lead = `Quiero ${lower(lead)}`;
-  else if (/^\W*(ayuden|financien|apoyen|bajen|cambien|paguen|mantengan|contraten|construyan|abran|arreglen|reduzcan|aumenten|protejan)\b/i.test(lead)) lead = `Quiero que ${lower(lead)}`;
-  else if (IMPERATIVE_START.test(lead) && !/^\W*(i|we|my|our|quiero|necesito)\b/i.test(lead)) lead = `I want decision-makers to ${lower(lead).replace(/[.!]+$/, '')}.`;
-  return [lead, ...rest].join(' ').slice(0, 600);
+  const fix = (x: string) => {
+    const t = x.trim().replace(/^\W+(?=\p{L})/u, (m) => (/^[¿¡"“']+$/.test(m) ? m : ''));
+    const cap = t.replace(/\p{L}/u, (c) => c.toUpperCase());
+    return /[.!?…"”)]$/.test(cap) ? cap : `${cap}.`;
+  };
+  const fixed = sents.map(fix);
+  if (isVerblessAsk(askText)) {
+    const es = /[áéíóúñ¿¡]/i.test(sents[0]) || ES_NOUN_START.test(sents[0]);
+    const body = sents[0].trim().replace(/\s*\b(?:please|por favor)\b\s*(,)?/gi, (_m, c) => c ?? '').replace(/\s+,/g, ',').replace(/[.!?]+$/, '').trim();
+    const lower = body.charAt(0).toLowerCase() + body.slice(1);
+    fixed[0] = fix(`${es ? 'Quiero' : 'I want'} ${lower}`);
+  }
+  return fixed.join(' ').slice(0, 600);
 }
 
 /** What compose hands the model to judge as the teller's ask: their reply to the ask question when it is more than a bare
