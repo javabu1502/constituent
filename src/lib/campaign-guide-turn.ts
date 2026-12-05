@@ -237,14 +237,18 @@ async function runTurn(opts: CampaignTurnOptions, known: string[], preJudged: Ca
 
   // 1. Fixed lines, no model.
   // A crisis word is only a trigger: a check says whether they are in danger now or describing something that happened. Danger puts the resources line in front of this turn, and the interview goes on either way. No judge, or a failed check, is danger.
+  let checkNote = '';
+  let lastIsStory = false;
   if (state.users[state.users.length - 1]?.kind === 'crisis') {
     let danger = true;
     if (judge) {
       calls.judge++;
       danger = await crisisIsDanger(messages, judge);
     }
+    // The wording call is told what was decided, so the model does not write its own resources reply.
+    checkNote = `## SAFETY CHECK DONE\nA safety check already ran on their last message. ${danger ? 'The app has already sent the crisis resources line.' : 'No crisis resources are needed.'} Do not write resources, hotline numbers or a safety reply. Carry on with the conversation as instructed.`;
     if (danger) prefix = lines.crisis[lang];
-    else { state = deriveState(campaignGuideDef, ctx, messages, { lastIsStory: true }); ceiling = campaignCeiling(state.answers); }
+    else { lastIsStory = true; state = deriveState(campaignGuideDef, ctx, messages, { lastIsStory: true }); ceiling = campaignCeiling(state.answers); }
   }
   const lastUser = state.users[state.users.length - 1];
   // An accusation or an instruction about a named person: the plain line, then the interview goes on (the rest of the message, if any, is theirs). Anything else off topic keeps the Contact page line.
@@ -261,7 +265,7 @@ async function runTurn(opts: CampaignTurnOptions, known: string[], preJudged: Ca
   const seen: Transcript[] = messages.map((m) => (m.role === 'user' && isInjection(m.content) ? { ...m, content: WITHHELD } : m));
 
   // 2. Stop rules code can see: just write it, two declines, nothing personal twice, the promised last question, the ceiling.
-  const stop: StopReason | null = campaignStop(messages);
+  const stop: StopReason | null = campaignStop(messages, lastIsStory);
   const open = campaignLeavesPositionOpen(campaign, stance);
   const viewAsked = earlierGuideQuestions(messages).some((q) => VIEW_QUESTION_BROAD.test(q));
   const viewSaid = state.users.some((u) => (u.kind === 'answer' || u.kind === 'just_write') && stanceIn(u.text) !== null);
@@ -365,7 +369,7 @@ async function runTurn(opts: CampaignTurnOptions, known: string[], preJudged: Ca
   const call = async (extra: string | null, feature: string): Promise<Cand | null> => {
     calls.wording++;
     try {
-      return evaluate(await complete(extra ? [...blocks, { text: extra }] : blocks, turns, feature));
+      return evaluate(await complete([...blocks, ...(checkNote ? [{ text: checkNote }] : []), ...(extra ? [{ text: extra }] : [])], turns, feature));
     } catch {
       return null;
     }

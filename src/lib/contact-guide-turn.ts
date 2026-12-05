@@ -92,8 +92,10 @@ export async function contactGuideTurn(messages: ReadonlyArray<Msg>, deps: Conta
   const complete: ContactTurnDeps['complete'] = (system, msgs, maxTokens, prefill) => deps.complete(triggered ? appendToSystem(system, note) : system, msgs, maxTokens, prefill);
   const done = (t: Omit<ContactTurn, 'pieces'>): ContactTurn => {
     if (crisisLine) {
-      trace.push('crisis check: danger, resources line sent first');
-      t = { ...t, kind: t.kind === 'none' ? 'say' : t.kind, text: t.text === null ? crisisLine : `${crisisLine} ${t.text}` };
+      // The client leaves the chat screen when a hand-off parses, so a hand-off turn sends the line alone; the next turn carries on.
+      const alone = t.text === null || t.kind === 'handoff';
+      trace.push(alone && t.kind === 'handoff' ? 'crisis check: danger, resources line sent alone (hand-off held for the next turn)' : 'crisis check: danger, resources line sent first');
+      t = { ...t, kind: t.kind === 'none' || t.kind === 'handoff' ? 'say' : t.kind, text: alone ? crisisLine : `${crisisLine} ${t.text}` };
     }
     return { ...t, pieces: interviewPieces(messages, needs, discarded) };
   };

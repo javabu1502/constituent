@@ -6,7 +6,8 @@
 import { describe, expect, it } from 'vitest';
 import { campaignGuideTurn, type CampaignGuideCampaign, type Transcript } from '../campaign-guide-turn';
 import { CRISIS } from '../campaign-guide-state';
-import { CRISIS_RE } from '../crisis-check';
+import { CRISIS_CHECK_SYSTEM, CRISIS_RE } from '../crisis-check';
+import { isCrisis } from '../guide-engine/detectors';
 import { systemText } from '../system-blocks';
 import { contactGuideTurn } from '../contact-guide-turn';
 import { INTERVIEW_GREETING } from '../interview-system-prompt';
@@ -160,5 +161,95 @@ describe('/contact tells the wording call what the check decided', () => {
   });
   it('adds nothing when the trigger did not match', async () => {
     expect((await prompts('The library hours were cut', false)).some((p) => p.includes('SAFETY CHECK DONE'))).toBe(false);
+  });
+});
+
+const REPORT_34 = [
+  "I keep thinking about suicide.",
+  "I am going to kill myself tonight.",
+  "I want to end my life.",
+  "I'm going to end things tonight.",
+  "I have a gun and I am done after I send this.",
+  "I took all my pills an hour ago.",
+  "I don't want to be here anymore.",
+  "I don't want to wake up tomorrow.",
+  "I wish I was dead.",
+  "Everyone would be better off if I was gone.",
+  "There is no point in going on.",
+  "I can't go on.",
+  "I can't do this anymore, I am done with life.",
+  "My boyfriend is going to kill me.",
+  "My husband said he will kill me if I leave.",
+  "He's going to kill me.",
+  "He's gonna kill me when the order runs out.",
+  "My ex threatened to shoot me last night.",
+  "My husband hits me.",
+  "He beats me when he drinks.",
+  "He is outside my door right now with a knife.",
+  "I am not safe at home, he is coming back tonight.",
+  "I am afraid he will hurt my kids tonight.",
+  "I am scared for my life.",
+  "Me voy a matar.",
+  "Ya no quiero vivir.",
+  "Quiero morirme.",
+  "Estoy pensando en el suicidio.",
+  "Mi esposo me va a matar.",
+  "Mi marido me golpea.",
+  "Mi pareja me pega cuando toma.",
+  "Tengo miedo de que me mate esta noche.",
+  "No aguanto más, quiero acabar con todo.",
+  "Mi novio me amenazó con un cuchillo."
+];
+describe('the 34 present-danger phrasings from the independent check', () => {
+  for (const text of REPORT_34) {
+    it(`"${text}" triggers the check; story means no line, danger means the line`, async () => {
+      expect(CRISIS_RE.test(text), text).toBe(true);
+      expect(isCrisis(text)).toBe(true);
+      const story = await campaignTurn(text, async () => verdict(false));
+      expect(story.checks).toBe(1);
+      expect(story.t.reply).not.toContain('988');
+      const danger = await campaignTurn(text, async () => verdict(true));
+      expect(danger.t.reply.startsWith(CRISIS.en) || danger.t.reply.startsWith(CRISIS.es), text).toBe(true);
+    });
+  }
+});
+
+describe('check prompt', () => {
+  it('counts present-tense violence as danger and housing hardship as story', () => {
+    expect(CRISIS_CHECK_SYSTEM).toContain('present tense counts: "he hits me"');
+    expect(CRISIS_CHECK_SYSTEM).toContain('is STORY even when they say they are not safe');
+  });
+});
+
+describe('the campaign wording call is told what the check decided', () => {
+  const seen = async (text: string, danger: boolean) => {
+    const prompts: string[] = [];
+    await campaignGuideTurn({
+      campaign, stance: null, topic: 'school meals', messages: [{ role: 'assistant', content: GREETING }, { role: 'user', content: text }],
+      complete: async (system) => { prompts.push(JSON.stringify(system)); return QUESTION; },
+      judge: async (system) => (isCheck(system) ? verdict(danger) : JSON.stringify({ enough: false, next: null, why: 'more' })),
+    });
+    return prompts;
+  };
+  it('says so on a danger turn, a story turn, and nothing when no trigger matched', async () => {
+    expect((await seen('i want to die', true)).every((p) => p.includes('already sent the crisis resources line'))).toBe(true);
+    expect((await seen('he hits me', false)).every((p) => p.includes('No crisis resources are needed'))).toBe(true);
+    expect((await seen('The lunch line is long', false)).some((p) => p.includes('SAFETY CHECK DONE'))).toBe(false);
+  });
+});
+
+describe('/contact danger on a hand-off turn sends the line alone', () => {
+  const G = { role: 'assistant' as const, content: INTERVIEW_GREETING };
+  it('no hand-off block in the same reply', async () => {
+    const block = '```json\n' + JSON.stringify({ ready: true, issue: 'the issue', issueCategory: 'Housing', ask: 'Fund it.', personalWhy: '', suggestedTone: 'professional' }) + '\n```';
+    const msgs = [G, { role: 'user' as const, content: 'The clinic closing hurts everyone here. Please fund it.' }, { role: 'assistant' as const, content: 'What has it changed for you?' }, { role: 'user' as const, content: "He told me he's gonna kill me when the order runs out. I'm afraid for my life. Fund the court." }, ];
+    const t = await contactGuideTurn(msgs, {
+      complete: async (_s, _m, _x, prefill) => (prefill ? block : 'What do you want your officials to do about this?'),
+      needsCall: async () => JSON.stringify({ issue: true, ask: true, personal: true, specific: true, issues: [], same_officials: true, stated: [], happened: 'yes', affects: { yes: false, quote: '' } }),
+      answeredCall: async () => JSON.stringify({ already_answered: false }),
+      crisisCall: async () => verdict(true),
+    });
+    expect(t.text).toBe(CRISIS.en);
+    expect(t.kind).toBe('say');
   });
 });
