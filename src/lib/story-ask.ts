@@ -28,7 +28,7 @@ const REQUEST_RE = new RegExp(
 
 // Sentences that read as a request when they stand alone: "Help for grandparents like me."
 const IMPERATIVE_VERBS = 'finish|complete|hire|help|fund|stop|cap|lower|pass|make|give|provide|require|ban|expand|increase|reduce|protect|support|pay|keep|hire|build|open|reopen|restore|bring|send|put|let|allow|stay|end|fix|change|raise|cut|speed|streamline|add|set|create|improve|invest|train|staff|cover|extend|guarantee|ensure|offer|take|get|start|use|repair|replace|enforce|limit|waive|lift|subsidize|subsidise|update|review|listen|look|treat|count|include|find|reinstate|ayuden|financien|apoyen|bajen|cambien|paguen|mantengan|contraten|construyan|abran|arreglen|reduzcan|aumenten|protejan';
-const IMPERATIVE_START = new RegExp(`^\\W*(${IMPERATIVE_VERBS})\\b|^\\W*(?:no\\s+(?:dejen|permitan|dejes|permitas)|que\\s+no)\\s+\\w+|^\\W*que\\s+\\w+(?:an|en)\\b|^\\W*que\\s+(la|las|los|el|se|nos|le|les|ellos|ellas|usted|ustedes|haya|hagan|den|pongan)\\b`, 'i');
+export const IMPERATIVE_START = new RegExp(`^\\W*(${IMPERATIVE_VERBS})\\b|^\\W*(?:no\\s+(?:dejen|permitan|dejes|permitas)|que\\s+no)\\s+\\w+|^\\W*que\\s+\\w+(?:an|en)\\b|^\\W*que\\s+(la|las|los|el|se|nos|le|les|ellos|ellas|usted|ustedes|haya|hagan|den|pongan)\\b`, 'i');
 
 // Said without being asked: who the want is aimed at.
 const AIMED_RE = /\b(legislat\w+|lawmakers?|decision-?makers?|officials?|government|congress|senators?|representatives?|politicians?|policy ?makers?|state|city|county|everyone|people|someone|somebody|they|legisladores?|gobierno|funcionarios|tomadores)\b/i;

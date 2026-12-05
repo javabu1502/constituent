@@ -7,6 +7,8 @@ import { deDash, callClaude, extractJSON } from './claude';
 import { applyAttribution } from './story-attribution';
 import type { AttributionLevel } from './types';
 import { splitSentencesRaw } from './sentences';
+import { ASK_SENTENCE_RE } from './story-faithful';
+import { IMPERATIVE_START } from './story-ask';
 
 function escapeRegExp(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -57,13 +59,24 @@ const sentencesOf = (t: string): string[] => splitSentencesRaw(squash(t), { loos
 const nWords = (t: string) => t.split(' ').filter(Boolean).length;
 const ASK_WORDS = /\b(i want|we want|want (them|decision|lawmakers?|officials?)|understand|should|must|need|fund|cap|please|quiero|necesit\w*|deber\w*|financ\w*|entiendan)\b/i;
 
-/** The best quote in code, from the approved body only: the sentence that
- *  states what they want understood or done, else the first sentence with a
- *  number, else null. 6 to 40 words, an exact sentence of the body. */
+/** A sentence that states what they want done: the "I want ..." shapes, a bare request ("Open the library on Saturdays again."),
+ *  or the closing sentence of the story when it reads as a want or a should. */
+export function isAskLike(sentence: string, isLast = false): boolean {
+  const s = sentence.trim();
+  return ASK_SENTENCE_RE.test(s) || IMPERATIVE_START.test(s) || (isLast && ASK_WORDS.test(s));
+}
+
+/** The best quote in code, from the approved body only: one sentence of theirs that carries the hardest fact (the first with a
+ *  dollar amount or number, else the longest), never the ask sentence unless nothing else qualifies. 6 to 40 words, an exact sentence of the body. */
 export function pickQuoteFromBody(body: string, nameOk: (s: string) => boolean = () => true): string | null {
-  const ok = sentencesOf(body).filter((s) => nWords(s) >= 6 && nWords(s) <= 40 && nameOk(s));
-  const ask = ok.slice().reverse().find((s) => ASK_WORDS.test(s));
-  return ask ?? ok.find((s) => /\d/.test(s)) ?? null;
+  const all = sentencesOf(body);
+  const ok = all.filter((s) => nWords(s) >= 6 && nWords(s) <= 40 && nameOk(s));
+  const last = all[all.length - 1];
+  const facts = ok.filter((s) => !isAskLike(s, s === last));
+  const withNumber = facts.find((s) => /\$\s?\d/.test(s)) ?? facts.find((s) => /\d/.test(s));
+  if (withNumber) return withNumber;
+  if (facts.length) return facts.reduce((a, b) => (nWords(b) > nWords(a) ? b : a));
+  return ok.slice().reverse().find((s) => isAskLike(s, s === last)) ?? null;
 }
 
 /** A quote is stored only if it is, character for character, in the approved body. */
@@ -86,7 +99,7 @@ const defaultRedact: ExtrasComplete = (system, user, signal) => callClaude(syste
 const defaultComplete: ExtrasComplete = (system, user, signal) => callClaude(system, user, 500, { model: EXTRAS_MODEL, signal, temperature: 0, feature: 'story-extras' });
 
 const EXTRAS_SYSTEM = `You read a personal story that someone approved, for an advocacy organization. Return ONLY JSON: {"pull_quote": "...", "summary": "..."}.
-"pull_quote": ONE sentence copied EXACTLY, character for character, from the story, 6 to 40 words. Prefer the sentence that says what they want understood or done, else the hardest fact. Never edit it.
+"pull_quote": ONE sentence copied EXACTLY, character for character, from the story, 6 to 40 words. Choose one sentence of theirs that carries the hardest fact of the story, exactly as it appears in the story. Never the sentence that says what they want done, unless no other sentence qualifies. Never edit it.
 "summary": one or two neutral third-person sentences, at most 350 characters, using only facts stated in the story. No name. No slogans, no feelings or outcomes the story does not state. Same language as the story.`;
 
 const SUMMARY_REDACT_SYSTEM = `You anonymize a short third-person summary of a personal story. Remove identifying details only: names of people (including children), employers, street addresses, small or specific place names, phone numbers, emails, case or ID numbers. Replace each with a neutral phrase ("an employer", "a town nearby") or simply leave it out.
@@ -184,6 +197,11 @@ export async function deriveStoryExtras(
     const nameOk = (s: string) => level === 'named' || stripName(s, name) === s.trim();
     let quote = quoteInBody(json?.pull_quote, finalBody);
     if (quote && !nameOk(quote)) quote = null;
+    // A quote that is the ask is used only when nothing else qualifies.
+    if (quote && isAskLike(quote, squash(finalBody).endsWith(quote))) {
+      const alt = pickQuoteFromBody(finalBody, nameOk);
+      if (alt && !isAskLike(alt, squash(finalBody).endsWith(alt))) quote = alt;
+    }
     if (!quote && json) quote = pickQuoteFromBody(finalBody, nameOk);
     const rawSummary = typeof json?.summary === 'string' ? json.summary : null;
     // Step 2: the redaction pass on the summary (anonymous only), with its own limit. A summary it cannot finish in time is

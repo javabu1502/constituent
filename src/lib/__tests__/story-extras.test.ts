@@ -11,15 +11,15 @@ describe('summary and pull quote for the organization', () => {
     expect(quoteInBody(null, body)).toBeNull();
   });
 
-  it('picks in code the sentence about what they want, else the first with a number, else null', () => {
-    expect(pickQuoteFromBody(body)).toBe('I want to work, but it does not make financial sense for us.');
+  it('picks in code the hardest fact (a number first), never the ask unless nothing else qualifies, else null', () => {
+    expect(pickQuoteFromBody(body)).toBe('We pay about $10,000 a year.');
     expect(pickQuoteFromBody('Our day care closed. We paid 1350 dollars for the new one each month.')).toBe('We paid 1350 dollars for the new one each month.');
     expect(pickQuoteFromBody('It was hard. Very hard.')).toBeNull();
   });
 
   it('a model quote that is not in the body is replaced by one chosen in code', async () => {
     const out = await deriveStoryExtras(body, 'named', 'Ana', { complete: async () => JSON.stringify({ pull_quote: 'Nearly everything I earn is gone to care.', summary: 'A parent says child care takes most of her pay.' }) });
-    expect(out.pull_quote).toBe('I want to work, but it does not make financial sense for us.');
+    expect(out.pull_quote).toBe('We pay about $10,000 a year.');
     expect(body).toContain(out.pull_quote!);
   });
 
@@ -47,5 +47,30 @@ describe('summary and pull quote for the organization', () => {
   it('an error gives nulls', async () => {
     const out = await deriveStoryExtras(body, 'named', 'Ana', { complete: async () => { throw new Error('boom'); } });
     expect(out).toEqual({ summary: null, pull_quote: null });
+  });
+});
+
+describe('the pull quote is a fact, not the templated ask', () => {
+  const stop = 'They cut the 18 bus at night. I take Uber or Lyft home, about $22 a night. I work 5 nights a week and make $17 an hour.\n\nI want decision-makers to bring back the late run.';
+  const lib = 'The library closed on Saturdays in March and I work weekdays. My son does his homework in the parking lot now.\n\nOpen the library on Saturdays again.';
+  it('code never picks the ask while a fact qualifies', () => {
+    expect(pickQuoteFromBody(stop)).toBe('I take Uber or Lyft home, about $22 a night.');
+    expect(pickQuoteFromBody(lib)).toBe('The library closed on Saturdays in March and I work weekdays.');
+  });
+  it('the ask is the quote only when nothing else qualifies', () => {
+    expect(pickQuoteFromBody('It was hard.\n\nI want decision-makers to bring back the late run.')).toBe('I want decision-makers to bring back the late run.');
+  });
+  it('a model that returns the ask is overruled when a fact qualifies, and still exact', async () => {
+    const out = await deriveStoryExtras(stop, 'named', 'Ana', { complete: async () => JSON.stringify({ pull_quote: 'I want decision-makers to bring back the late run.', summary: 'A worker pays about $22 a night to get home.' }) });
+    expect(out.pull_quote).toBe('I take Uber or Lyft home, about $22 a night.');
+    expect(stop).toContain(out.pull_quote!);
+    const out2 = await deriveStoryExtras(lib, 'named', 'Ana', { complete: async () => JSON.stringify({ pull_quote: 'My son does his homework in the parking lot now.', summary: 'x' }) });
+    expect(out2.pull_quote).toBe('My son does his homework in the parking lot now.');
+  });
+  it('the instruction asks for the hardest fact and not the ask', async () => {
+    let sys = '';
+    await deriveStoryExtras(stop, 'named', 'Ana', { complete: async (s) => ((sys = s), '{}') });
+    expect(sys).toMatch(/hardest fact/);
+    expect(sys).toMatch(/Never the sentence that says what they want done, unless no other sentence qualifies/);
   });
 });
