@@ -357,11 +357,11 @@ describe('PR 88 check: item 4, the ask is never printed twice', () => {
 });
 
 describe('PR 88 check: item 5, a rejected yes/no question does not turn into an assumption', () => {
-  it('the retry line says not to assume the event has or has not happened', () => {
+  it('a yes/no is a note, and the keep-subject retry line says to ask what happened with it', () => {
     const q = 'Have you had the hearing yet?';
     const v = checkReply(q, { messages: [g('Hi'), t('I appealed. It got denied again. Then I asked for a hearing.')], lang: 'en' });
-    expect(v.some((x) => x.guard === 'j')).toBe(true);
-    expect(correctionFor(v, q)).toMatch(/do not assume the event has or has not happened yet\. Ask what happened with it/);
+    expect(v.find((x) => x.guard === 'j')?.tier).toBe('note');
+    expect(correctionFor(v.filter((x) => x.tier !== 'note'), q, true)).toMatch(/Ask it again as one open question\. If the open form would take for granted that something happened, ask what happened with it\./);
   });
 });
 

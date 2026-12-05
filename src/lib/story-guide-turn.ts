@@ -84,7 +84,7 @@ export type Source = 'model' | 'retry' | 'fixed';
 
 export interface GuardHit {
   guard: GuardId;
-  tier: 'safety' | 'style';
+  tier: 'safety' | 'style' | 'note';
   wording: string;
   why: string;
   /** 1 = the first reply, 2 = the retry. */
@@ -292,7 +292,8 @@ export async function storyGuideTurn(input: StoryTurnInput): Promise<StoryTurn> 
   // Their message asked what happens to what they write. The system has answered that; the model writes only the next interview question.
   const blocks = asksData ? [...blocks0, { text: 'Their latest message asked what happens to what they write. That has already been answered by the system in a fixed sentence. Write only the next interview question, about what they told you. Do not mention sharing, privacy or credit.' }] : blocks0;
   const msgs = messages.map((m) => ({ role: m.role as 'user' | 'assistant', content: m.content }));
-  interface Cand { text: string; v: Violation[] }
+  /** v: the faults that count (safety and style). notes: logged only (guard j, yes/no). */
+  interface Cand { text: string; v: Violation[]; notes: Violation[] }
   const ctxBase = { messages, lang, topicText: [campaign.headline, campaign.description, campaign.story_prompt ?? '', topic ?? ''].join(' ') };
   /** The wording call answers in JSON {question, assumes}; a plain-text answer is taken as the question. */
   const parseWording = (raw: string): { question: string; assumes: string | null } => {
@@ -306,26 +307,29 @@ export async function storyGuideTurn(input: StoryTurnInput): Promise<StoryTurn> 
     const w = parseWording(raw);
     let text = addQuestionMark(shapeReply(cleanReply(w.question), messages).text);
     if (asksData) text = stripConsent(text);
-    let v = checkReply(text, ctxBase);
+    let all = checkReply(text, ctxBase);
+    let v = all.filter((x) => x.tier !== 'note');
     // Repairs instead of rejections: a stripped opener, the first half of an either-or, the first question of two.
     for (const fix of [stripOpener, (x: string) => dropSecondAlternative(x, lang), firstQuestionOnly]) {
       if (!v.some((x) => x.tier === 'style')) break;
       const next = fix(text);
       if (next !== text) {
-        const nv = checkReply(next, ctxBase);
+        const nall = checkReply(next, ctxBase);
+        const nv = nall.filter((x) => x.tier !== 'note');
         if (nv.filter((x) => x.tier === 'safety').length <= v.filter((x) => x.tier === 'safety').length && nv.length < v.length) {
           text = next;
           v = nv;
+          all = nall;
         }
       }
     }
     if (w.assumes) v = [...v, { guard: 'k', tier: 'safety', quote: w.assumes.slice(0, 140), why: `the question takes for granted something they did not say: "${w.assumes.slice(0, 100)}". Ask the open form instead (how they are managing, what happened, how much)` }];
-    return { text, v };
+    return { text, v, notes: all.filter((x) => x.tier === 'note') };
   };
   const safe = (c: Cand) => !c.v.some((x) => x.tier === 'safety');
   const styleCount = (c: Cand) => c.v.filter((x) => x.tier === 'style').length;
   const log = (c: Cand, attempt: 1 | 2 | 3) => {
-    for (const x of c.v) hits.push({ guard: x.guard, tier: x.tier, wording: x.quote, why: x.why, attempt });
+    for (const x of [...c.v, ...c.notes]) hits.push({ guard: x.guard, tier: x.tier, wording: x.quote, why: x.why, attempt });
   };
   const better = (a: Cand, b: Cand) => (b.v.length <= a.v.length ? b : a);
 
@@ -334,16 +338,17 @@ export async function storyGuideTurn(input: StoryTurnInput): Promise<StoryTurn> 
   let other: Cand | null = null;
   calls.wording++;
   const c1 = evaluate(await complete(blocks, msgs, GUIDE_MAX_TOKENS, 'story-interview'));
-  if (!c1.v.length) sent = c1;
-  else {
+  if (!c1.v.length) {
+    sent = c1;
+    log(c1, 1); // notes only
+  } else {
     log(c1, 1);
     calls.wording++;
-    // A style retry keeps the subject of the first wording: it rewords it, it does not replace it.
-    const keep = safe(c1) ? `\nYour first question was: "${c1.text}". Ask the same thing, about the same subject, as an open question. Do not change the subject.` : '';
-    const c2 = evaluate(await complete([...blocks, { text: correctionFor(c1.v, c1.text) + keep }], msgs, GUIDE_MAX_TOKENS, 'story-interview'));
-    if (c2.v.length) log(c2, 2);
+    // A style-only retry rewords the first question (one instruction); a hard fault moves to another thing.
+    const c2 = evaluate(await complete([...blocks, { text: correctionFor(c1.v, c1.text, safe(c1)) }], msgs, GUIDE_MAX_TOKENS, 'story-interview'));
+    log(c2, 2);
     source = 'retry';
-    if (!c2.v.length) sent = safe(c1) && !sameSubject(c1.text, c2.text) ? ((source = 'model'), c1) : c2;
+    if (!c2.v.length) sent = c2; // a clean retry is never traded for the first wording that failed
     else if (safe(c1) && safe(c2)) {
       // Both are style-only: the better wording, unless the retry drifted to another subject.
       sent = !sameSubject(c1.text, c2.text) ? c1 : better(c1, c2);

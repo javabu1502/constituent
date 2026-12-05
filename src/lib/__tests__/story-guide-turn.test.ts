@@ -450,12 +450,32 @@ describe('two tiers: hard failures are never sent, style failures never lose the
     expect(dropSecondAlternative('¿Sigue trabajando en la clínica, o ha cambiado de trabajo?', 'es')).toBe('¿Sigue trabajando en la clínica?');
   });
 
-  it('style only: yes/no twice is sent (the better of the two), never the ask or a write-more line', async () => {
+  it('guard j (yes/no) is a note: logged, never retried, never counted', async () => {
     const r = await storyGuideTurn({ campaign, topic: TOPIC, messages: one, complete: seq(['Is it far to the doctor?', 'Do you drive to Reno?']), judge: NOT });
     expect(r.kind).toBe('question');
-    expect(r.source).not.toBe('fixed');
-    expect(r.hits.every((h) => h.tier === 'style')).toBe(true);
-    expect(r.calls.wording).toBe(2);
+    expect(r.reply).toBe('Is it far to the doctor?');
+    expect(r.source).toBe('model');
+    expect(r.calls.wording).toBe(1);
+    expect(r.hits.map((h) => `${h.tier}:${h.guard}`)).toEqual(['note:j']);
+  });
+
+  it('a yes/no never counts toward the two-style-faults rule', async () => {
+    const msgs = [GREETING, t('the bus ride is long')];
+    const r = await storyGuideTurn({ campaign, topic: TOPIC, messages: msgs, complete: seq(['Is the bus ride long every day?']), judge: NOT });
+    expect(r.reply).toBe('Is the bus ride long every day?');
+    expect(r.calls.wording).toBe(1);
+  });
+
+  it('a style fault plus a yes/no: the retry is the one-sentence open-form instruction, and a clean retry is sent', async () => {
+    const seen: string[] = [];
+    const complete: Complete = async (b) => {
+      seen.push(b.map((x) => x.text).join('\n'));
+      return seen.length === 1 ? 'Did that hearing stand out for you?' : 'What happened at the hearing?';
+    };
+    const r = await storyGuideTurn({ campaign, topic: TOPIC, messages: [GREETING, t('I appealed in March 2024. It got denied again. Then I asked for a hearing.')], complete, judge: NOT });
+    expect(r.reply).toBe('What happened at the hearing?');
+    expect(seen[1]).toContain('Ask it again as one open question. If the open form would take for granted that something happened, ask what happened with it.');
+    expect(seen[1]).not.toMatch(/different concrete thing|Do not mention any of the quoted words|Do not change the subject|same subject/);
   });
 
   it('style only: Spanish "tu" twice is sent, not lost', async () => {
@@ -533,17 +553,17 @@ describe('fifth check: terse tellers keep their question, assumptions do not pla
     expect(checkReply('What is your diagnosis?', ctx(m)).map((v) => v.guard)).toContain('e');
   });
 
-  it('1: a style retry keeps the subject; if it drifts, the first wording is sent', async () => {
+  it('1: a style retry is told to ask the first question again, open; a clean retry is sent even if it moved on', async () => {
     const msgs = [GREETING, t('cant afford my insulin'), g('How long have you been skipping doses?'), t('since i lost my insurance')];
     const seen: string[] = [];
     const complete: Complete = async (b) => {
       seen.push(b.map((x) => x.text).join('\n'));
-      return seen.length === 1 ? json('Is it hard to pay for insulin now?') : json('Where did you go?');
+      return seen.length === 1 ? json('What was that like when you lost your insurance?') : json('Where did you go?');
     };
     const r = await storyGuideTurn({ campaign, topic: TOPIC, messages: msgs, complete, judge: NOT });
-    expect(seen[1]).toContain('Is it hard to pay for insulin now?');
-    expect(seen[1]).toContain('same thing');
-    expect(r.reply).toBe('Is it hard to pay for insulin now?');
+    expect(seen[1]).toContain('Your question was: "What was that like when you lost your insurance?". Ask it again as one open question.');
+    expect(r.reply).toBe('Where did you go?');
+    expect(r.source).toBe('retry');
   });
 
   it('2a: a question that assumes an unstated action is retried in the open form', async () => {
@@ -610,7 +630,8 @@ describe('fifth check: terse tellers keep their question, assumptions do not pla
 
   it('3: a line that still has two style faults is not sent: the other wording, or the fixed open line', async () => {
     const msgs = [GREETING, t('the bus ride is long')];
-    const r = await storyGuideTurn({ campaign, topic: TOPIC, messages: msgs, complete: seq([json('Did that stand out for you as a hard time?'), json('Is it a time that stood out for you?')]), judge: NOT });
+    // Two style faults in each wording (sympathy and a banned shape).
+    const r = await storyGuideTurn({ campaign, topic: TOPIC, messages: msgs, complete: seq([json('It must have been hard, what was that like for you?'), json('It must have been hard, what was that like for you now?')]), judge: NOT });
     expect(r.reply).toBe('Where do things stand for you now?');
   });
 
