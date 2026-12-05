@@ -10,7 +10,7 @@
  * fails is dropped; the retry loop in core-draft.ts names it first.
  */
 import { classifyAnswer } from './answer-kind';
-import { detectAiCadence, detectUnsourcedStats, detectUnsupportedIdentityClaims, licensedNumbers, sharesVerbatimRun } from './message-quality';
+import { carriesPersonFact, detectAiCadence, detectUnsourcedStats, licensedNumbers, sharesVerbatimRun } from './message-quality';
 import { splitSentences, talkingPointCoverage } from './talking-points';
 import { splitSentencesRaw, mapSentences } from './sentences';
 
@@ -310,7 +310,8 @@ export function letterSentenceProblem(sentence: string, ctx: LetterContext): str
         const before = s.slice(Math.max(0, m.index! - 14), m.index!).toLowerCase();
         const mine = /\b(?:my|our|his|her)\s+(?:\w+\s+)?$/.test(before) || /\bi\s+(?:have|had|raised|lost)\s+(?:\w+\s+)?$/.test(before);
         const genitive = /^['\u2019]s?\b/.test(s.slice(m.index! + m[0].length, m.index! + m[0].length + 2));
-        return mine || !(genitive || material.includes(m[0].toLowerCase()));
+        // The organization's material is in another language: an English relative word cannot be found in it, so only "my son" and the like count.
+        return mine || (!ctx.foreignMaterial && !(genitive || material.includes(m[0].toLowerCase())));
       })
       .map((m) => m[0]);
     const anchors = [...relatives, ...(s.match(LIFE_VERBS) ?? [])];
@@ -386,6 +387,16 @@ export function carriesPointOrPerson(sentence: string, ctx: LetterContext): bool
   return hits >= 2 || (hits >= 1 && stems.length <= 3) || ((sentence.match(/\d[\d,.]*/g) ?? []).length > 0 && hasPersonal(sentence, ctx, new Set()));
 }
 
+/**
+ * A sentence the checks may not remove: it carries a point or the person's facts. For an invented specific (a figure, a date, a quote,
+ * a study, a relative or job nobody gave) the sentence must be clearly theirs (carries a number of theirs),
+ * since a sentence that only touches their words and brings a made-up figure is the fabrication itself.
+ */
+function protectedFromDrop(s: string, ctx: LetterContext, invented: boolean): boolean {
+  if (!invented) return carriesPointOrPerson(s, ctx);
+  return carriesPersonFact(s, ctx.supporter, [ctx.material, ...(ctx.points ?? [])].join(' '), Infinity, false);
+}
+
 const wc = (t: string): number => (t.trim() ? t.trim().split(/\s+/).length : 0);
 
 /**
@@ -448,6 +459,8 @@ export function stripLetterProblemsDetailed(body: string, ctx: LetterContext, op
       if (why === PERSONAL_WHY) {
         if (opts.hardOnly) { out.push(sentence); continue; }
         const point = ctx.points ? pointCarried(sentence, ctx.points) : null;
+        // A sentence with any of the person's own facts is never removed for a connecting claim: it is left as the model wrote it.
+        if (!point && protectedFromDrop(s, ctx, true)) { out.push(sentence); cuts.push({ sentence: s, why, kept: s, kind: 'soft', left: true }); continue; }
         if (point) { const t = point.trim().replace(/\s+/g, ' ').replace(/[.!?]+$/, ''); const rewritten = `${t.charAt(0).toUpperCase()}${t.slice(1)}.`; out.push(rewritten); cuts.push({ sentence: s, why, kept: rewritten, kind: 'soft' }); }
         else cuts.push({ sentence: s, why, kept: null, kind: 'soft' });
         continue;
@@ -455,6 +468,9 @@ export function stripLetterProblemsDetailed(body: string, ctx: LetterContext, op
       // A sentence that carries a point or the writer's facts is cut back to the clause that stands rather than dropped whole.
       const trimmed = carriesPointOrPerson(s, ctx) ? trimToClean(s, ctx) : null;
       if (trimmed) { out.push(trimmed); cuts.push({ sentence: s, why, kept: trimmed, kind: 'hard' }); continue; }
+      // Every problem that reaches here is an invented specific (a figure, a date, a quote, a study, a claim about the bill or the official, a relative or job
+      // nobody gave). Such a sentence goes unless it carries a figure of theirs; the official's drafting number or title always goes.
+      if (why !== 'official drafting number' && why !== 'official title pasted' && protectedFromDrop(s, ctx, true)) { out.push(sentence); cuts.push({ sentence: s, why, kept: s, kind: 'hard', left: true }); continue; }
       toDrop.add(s);
       cuts.push({ sentence: s, why, kept: null, kind: 'hard' });
       out.push(sentence);
@@ -538,19 +554,13 @@ export function collapsedByChecks(draft: string, final: string): boolean {
 }
 
 /** One model sentence made safe to put back: an unsupported identity clause or a specific-bearing clause is cut off; null when too little would stand. */
-export function repairForRestore(sentence: string, ctx: LetterContext, userText: string): string | null {
+export function repairForRestore(sentence: string, ctx: LetterContext, _userText?: string): string | null {
+  void _userText;
   let s = sentence.trim();
   for (let i = 0; i < 4; i++) {
-    const claims = detectUnsupportedIdentityClaims(s, userText);
+    // An identity claim is never cut out of the model's sentence (it was asked away once): only the specifics are repaired.
     const why = letterSentenceProblem(s, ctx);
-    if (claims.length === 0 && !why) return s;
-    if (claims.length > 0) {
-      const parts = s.replace(/[.!?]+$/, '').split(/,\s+(?=(?:and|which|that|but|so)\b)/i);
-      const kept = parts.filter((p) => detectUnsupportedIdentityClaims(p, userText).length === 0);
-      if (kept.length === 0 || kept.length === parts.length) return null;
-      s = `${kept.join(', ')}.`;
-      continue;
-    }
+    if (!why) return s;
     if (why === CAUSAL_WHY || why === ADDRESSED_WHY) {
       const cut = addressedProblem(s, ctx) ?? selfTailProblem(s, ctx) ?? causalProblem(s, ctx) ?? trailingProblem(s, ctx);
       const kept = cut ? cutBack(s, cut.cutAt) : null;
@@ -601,7 +611,25 @@ export function restoreLostPoints(final: string, draft: string, points: string[]
   return { body: paras.filter((p) => p.length).map((p) => p.join(' ')).join('\n\n'), restored };
 }
 
-const FIGURE = /\$\s?\d[\d,]*(?:\.\d+)?|\d[\d,]*(?:\.\d+)?\s*(?:%|percent|miles?|hours?|minutes?|days?|weeks?|months?|years?)\b/gi;
+/**
+ * The last invariant: a letter never goes out with nothing of the person's in it when they gave something. When the model's first draft
+ * had sentences that carry the person's own facts (a number of theirs, a name, two of their words) and the final body has none, those
+ * sentences go back as the model wrote them, after the opening sentence of the body. Otherwise the body is returned unchanged.
+ */
+export function restorePersonSentences(final: string, firstDraft: string, supporter: string, ctx: LetterContext): { body: string; restored: string[] } {
+  const sentencesOf = (t: string) => t.split(/\n\s*\n/).flatMap((para) => splitSentences(para).map((x) => x.trim())).filter(Boolean);
+  const org = [ctx.material, ...(ctx.points ?? [])].join(' ');
+  if (!supporter.trim() || sentencesOf(final).some((x) => carriesPersonFact(x, supporter, org))) return { body: final, restored: [] };
+  const safe = (x: string) => !['invented figure', 'personal detail the supporter did not give', 'official drafting number', 'official title pasted'].includes(letterSentenceProblem(x, ctx) ?? '');
+  const back = sentencesOf(firstDraft).filter((x) => carriesPersonFact(x, supporter, org) && safe(x));
+  if (back.length === 0) return { body: final, restored: [] };
+  const paras = final.split(/\n\s*\n/).map((p) => splitSentences(p).map((x) => x.trim()));
+  if (paras.length === 0 || paras[0].length === 0) return { body: back.join(' '), restored: back };
+  paras[0].splice(1, 0, ...back);
+  return { body: paras.filter((p) => p.length).map((p) => p.join(' ')).join('\n\n'), restored: back };
+}
+
+const FIGURE = /\$\s?\d[\d,]*(?:\.\d+)?|\d[\d,]*(?:\.\d+)?\s*(?:%|percent|miles?|hours?|minutes?|days?|weeks?|months?|years?|años?|meses|semanas?|d[ií]as?|horas?|minutos?|millas?|d[óo]lares)\b/gi;
 const figureValue = (f: string): number => parseFloat(f.replace(/[^\d.]/g, ''));
 
 /**
@@ -790,6 +818,8 @@ export function dedupeStanding(body: string, standing: WriterStanding): { body: 
       if (!matches) { out.push(sentence); continue; }
       const rest = m ? m[2] : '';
       if (rest.split(/\s+/).filter(Boolean).length < 4) { if (!m) { changed.push(sentence); continue; } out.push(sentence); continue; }
+      // What follows starts with a pronoun whose antecedent is the part being removed ("..., and they raised my rate"): it would stand alone with nobody to point to, so the sentence stays whole.
+      if (/^(?:they|he|she|it|them|their|his|her|this|that|these|those)\b/i.test(rest) && !(rel && /^(?:he|she|his|her)\b/i.test(rest))) { out.push(sentence); continue; }
       // What follows may start with a verb ("have been on Social Security since then"): it needs its subject back, "I" or the relation's pronoun.
       const verbFirst = /^(?:got|get|had|have|has|was|were|is|are|am|came|became|fell|lost|still|never|also|did|does|do|can|cannot|could|will|would|know|see|work|worked|live|lived|need|want|served|ran|run|teach|taught)\b/i.test(rest);
       const lead = verbFirst ? `${rel ? PRONOUN[rel] ?? 'They' : 'I'} ${rest}` : `${rest.charAt(0).toUpperCase()}${rest.slice(1)}`;

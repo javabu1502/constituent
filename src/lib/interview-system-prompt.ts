@@ -269,6 +269,7 @@ When nothing is missing, or when THIS REPLY tells you to, your entire reply is t
 {
   "ready": true,
   "issue": "a short noun phrase, at most 8 words, in their words",
+  "issueEnglish": "the same label as a short English noun phrase, only when they write in Spanish; otherwise an empty string",
   "issueCategory": "one broad category in English, for example Healthcare, Housing, Education, Transportation",
   "ask": "what they want the official to do, in their words",
   "personalWhy": "what they said about how it affects them, in their own words, or an empty string",
@@ -277,6 +278,7 @@ When nothing is missing, or when THIS REPLY tells you to, your entire reply is t
 \`\`\`
 
 Rules for the fields:
+- "issueEnglish" is filled only when "issue" is not in English: the same thing in a short English noun phrase of at most 8 words ("the lack of interpreters at the county clinic"), no sentence and no verb, nothing the label does not say. When "issue" is already English it is an empty string.
 - "issue" is a short noun phrase of at most 8 words made of their own words, the thing they are writing about: "the high rents", "insulin prices", "SB 217 solar charge", "911 hold times", "los alquileres altos". Never a sentence or a clause with a verb ("insulin costs too much" is wrong), and not a noun followed by a past-tense verb either ("SSA office in Elko closed" is wrong, "the SSA office closing in Elko" is right; "VA shuttle cancelled" is wrong, "the VA shuttle cancellation" is right), never a person's name or an official's title, never their whole first message.
 - Use only what the person wrote. Never add a fact, a reason, an action, a bill or a number they did not give.
 - "ask" holds only what they asked their officials to do, in their words: if they answered the question about what they want done, that answer is the ask, with "it", "them" or "that" named by the thing it stands for ("reopen it" becomes "reopen the SSA office in Elko"). Never add a policy, a remedy or a bill they did not name (they said "lower rent", not "rent control"). If they never said what they want done, "ask" is an empty string: never write one for them.

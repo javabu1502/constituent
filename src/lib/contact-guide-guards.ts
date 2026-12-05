@@ -54,7 +54,7 @@ export function fixedOpenStakeQuestion(lang: Lang): string {
   return lang === 'es' ? '¿Cómo le afecta esto a usted o a personas que conoce?' : 'How does this affect you or people you know?';
 }
 
-const HOW_IT_WORKS = /\bhow (this|it|that) works?\b|\bhow does (this|it) work\b|\bhow do (i|we) (use|start|do)\b|\bwhat (do|should) i do\b|\bc[oó]mo funciona\b|\bno s[eé] c[oó]mo\b/i;
+const HOW_IT_WORKS = /\bis (this|it) (where|the (right )?place)\b|\bwhere (do|can|should) (i|we) (write|send|contact|reach|email)\b|\bcan i (write|contact|email|reach) (my|the|a|an) (senator|rep\w*|congress\w*|official|mayor|council\w*|legislator|assembly\w*)\b|\bhow (this|it|that) works?\b|\bhow does (this|it) work\b|\bhow do (i|we) (use|start|do)\b|\bwhat (do|should) i do\b|\bc[oó]mo funciona\b|\bno s[eé] c[oó]mo\b/i;
 /** Their message says they do not know how this works. */
 export const asksHowItWorks = (text: string): boolean => HOW_IT_WORKS.test(text);
 

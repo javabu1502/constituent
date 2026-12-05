@@ -201,7 +201,7 @@ export function hasBlockingIssue(issues: QualityIssue[]): boolean {
  * support pattern (tested against the USER's own text). Claim without
  * support = fabrication.
  */
-const IDENTITY_CLAIMS: { label: string; claim: RegExp; support: RegExp }[] = [
+const IDENTITY_CLAIMS: { label: string; claim: RegExp; support: RegExp; nouns?: RegExp }[] = [
   {
     label: 'veteran / military service',
     claim: /\bi(?:'m| am) (?:a |an )?(?:proud |disabled )?veteran\b|\bi served\b(?! time)|\bwhen (?:the country|america) needed (?:us|me)\b|\bmy (?:deployment|unit|time in uniform|service to this country)\b|\bwe (?:wore|earned) the uniform\b|\bwhen we come home\b/i,
@@ -266,22 +266,30 @@ const IDENTITY_CLAIMS: { label: string; claim: RegExp; support: RegExp }[] = [
     label: 'religious identity',
     claim: /\bmy (?:faith|church|congregation|synagogue|mosque|temple|pastor|parish)\b|\bas a (?:christian|catholic|jew|muslim|person of faith|believer)\b|\bi(?:'m| am) (?:a )?(?:christian|catholic|jewish|muslim|religious|a believer)\b/i,
     support: /(?:\bi\b|\bmy\b|\bour\b|\bwe\b)[^.!?\n]{0,40}\b(?:faith|church|christian|catholic|jewish|muslim|synagogue|mosque|temple|congregation|worship|pray\w*|religio\w*)\b/i,
+    // The role noun or a translation of it anywhere in the person's own words supports the claim: "landlord kept my deposit" is a renter speaking.
+    nouns: /\b(?:faith|church|christian|catholic|jewish|muslim|synagogue|mosque|temple|pastor|parish|congregation|iglesia|fe|cristian\w*|cat[óo]lic\w*)\b/i,
   },
   {
     label: 'union member',
     claim: /\bmy (?:union|local|pension)\b|\bi(?:'m| am) a (?:proud )?union (?:member|worker)\b|\bi carry a union card\b|\bmy union brothers and sisters\b/i,
     support: /(?:\bi\b|\bmy\b|\bour\b|\bwe\b)[^.!?\n]{0,40}\b(?:union\w*|local \d+|organiz\w*|picket\w*|pension|steward)\b/i,
+    // The role noun or a translation of it anywhere in the person's own words supports the claim: "landlord kept my deposit" is a renter speaking.
+    nouns: /\b(?:unions?|pensions?|sindicat\w*|pensi[óo]n)\b/i,
   },
   {
     label: 'renter / homeowner',
     claim: /\bmy (?:landlord|lease|mortgage|property tax(?:es)?|hoa)\b|\bmy rent (?:went up|jumped|doubled|increase)\b|\bi(?:'m| am) a (?:renter|tenant|homeowner)\b|\bi (?:own|rent) (?:my|an?) (?:apartment|home|house|place)\b/i,
     // "rent went up one forty monthly" is a renter speaking, with no "I" or "my" in it. When unsure, the claim stands.
     support: /(?:\bi\b|\bmy\b|\bour\b)[^.!?\n]{0,40}\b(?:rent\w*|lease|landlord|tenant|mortgage|homeowner|property tax\w*|evict\w*)|\b(?:rent|landlord|lease|mortgage)\b[^.!?\n]{0,40}\b(?:went up|goes up|gone up|jumped|doubled|increas\w*|rais\w*|hike\w*|due|late)\b|\b(?:the|our)\s+(?:rent|landlord)\b|\b(?:mi|nuestra)[^.!?\n]{0,20}\b(?:renta|alquiler|casero|casa|apartamento)\b/i,
+    // The role noun or a translation of it anywhere in the person's own words supports the claim: "landlord kept my deposit" is a renter speaking.
+    nouns: /\b(?:landlords?|landlady|leases?|rent\w*|tenants?|tenancy|apartments?|mortgages?|homeowners?|evict\w*|deposits?|housing|due[ñn]os?|due[ñn]as?|caser[oa]s?|arrendador\w*|inquilin\w*|renta|alquiler\w*|departamentos?|apartamentos?|hipoteca|propietari\w*|desalojo|dep[óo]sito)\b/i,
   },
   {
     label: 'student loan borrower',
     claim: /\bmy student (?:loans?|debt)\b|\bi(?:'m| am) (?:still )?paying (?:off|back) (?:my )?student loans?\b|\bmy monthly loan payments?\b/i,
     support: /(?:\bi\b|\bmy\b|\bour\b)[^.!?\n]{0,40}\b(?:student loans?|student debt|borrow\w*|tuition|college debt)\b/i,
+    // The role noun or a translation of it anywhere in the person's own words supports the claim: "landlord kept my deposit" is a renter speaking.
+    nouns: /\b(?:loans?|debts?|tuition|pr[ée]stamos?|deudas?|colegiatura)\b/i,
   },
   {
     label: 'LGBTQ identity',
@@ -309,6 +317,8 @@ const IDENTITY_CLAIMS: { label: string; claim: RegExp; support: RegExp }[] = [
     label: 'tribal identity',
     claim: /\bmy (?:tribe|reservation)\b|\bas a (?:native|tribal|indigenous) (?:american|person|member|citizen)\b|\bon my reservation\b/i,
     support: /(?:\bi\b|\bmy\b|\bour\b|\bwe\b)[^.!?\n]{0,40}\b(?:tribe|tribal|reservation|indigenous|native american)\b/i,
+    // The role noun or a translation of it anywhere in the person's own words supports the claim: "landlord kept my deposit" is a renter speaking.
+    nouns: /\b(?:tribe|tribal|reservation|indigenous|native|tribu|reserva)\b/i,
   },
   {
     label: 'addiction recovery',
@@ -319,16 +329,22 @@ const IDENTITY_CLAIMS: { label: string; claim: RegExp; support: RegExp }[] = [
     label: 'foster care alum',
     claim: /\bwhen i aged out of foster care\b|\bi grew up in (?:foster care|the system)\b|\bmy foster (?:parents|family|home)\b/i,
     support: /(?:\bi\b|\bmy\b)[^.!?\n]{0,40}\b(?:foster|aged out|group home|the system)\b/i,
+    // The role noun or a translation of it anywhere in the person's own words supports the claim: "landlord kept my deposit" is a renter speaking.
+    nouns: /\b(?:foster|group home|crianza temporal)\b/i,
   },
   {
     label: 'grandparent caregiver',
     claim: /\bmy grand(?:kids?|children|son|daughter)\b|\bi(?:'m| am) raising my grand\w+\b/i,
     support: /(?:\bmy\b|\bour\b)[^.!?\n]{0,30}\bgrand(?:kids?|children|son|daughter)\b/i,
+    // The role noun or a translation of it anywhere in the person's own words supports the claim: "landlord kept my deposit" is a renter speaking.
+    nouns: /\b(?:grand\w+|abuel[oa]s?|niet[oa]s?)\b/i,
   },
   {
     label: 'gig worker',
     claim: /\bi drive for (?:a )?(?:rideshare|uber|lyft|doordash|delivery)\b|\bmy (?:rideshare|delivery) (?:app|gig|shifts?)\b|\bas a gig worker\b/i,
     support: /(?:\bi\b|\bmy\b)[^.!?\n]{0,40}\b(?:gig|rideshare|uber|lyft|doordash|deliver\w*|driving)\b/i,
+    // The role noun or a translation of it anywhere in the person's own words supports the claim: "landlord kept my deposit" is a renter speaking.
+    nouns: /\b(?:gig|rideshare|uber|lyft|doordash|deliver\w*|driv\w*|conduc\w+|repart\w+)\b/i,
   },
 ];
 
@@ -340,8 +356,8 @@ export function detectUnsupportedIdentityClaims(draft: string, userText: string)
   const u = (userText || '').trim();
   if (!d) return [];
   const out: string[] = [];
-  for (const { label, claim, support } of IDENTITY_CLAIMS) {
-    if (claim.test(d) && !support.test(u)) out.push(label);
+  for (const { label, claim, support, nouns } of IDENTITY_CLAIMS) {
+    if (claim.test(d) && !support.test(u) && !(nouns && nouns.test(u))) out.push(label);
   }
   return out;
 }
@@ -352,7 +368,38 @@ export function detectUnsupportedIdentityClaims(draft: string, userText: string)
  * available — losing a sentence beats shipping a fabricated identity. */
 export function scrubUnsupportedIdentityClaims(text: string, userText: string): string {
   if (detectUnsupportedIdentityClaims(text, userText).length === 0) return text;
-  return dropSentences(text, (s) => detectUnsupportedIdentityClaims(s, userText).length > 0);
+  // A sentence that carries any of the person's own facts is never the one removed.
+  return dropSentences(text, (s) => detectUnsupportedIdentityClaims(s, userText).length > 0 && !carriesPersonFact(s, userText));
+}
+
+const GENERIC_WORDS = new Set([
+  'about', 'above', 'after', 'again', 'against', 'being', 'before', 'between', 'could', 'every', 'first', 'further', 'having', 'should',
+  'since', 'still', 'their', 'there', 'these', 'those', 'through', 'under', 'until', 'which', 'while', 'would', 'where', 'whose', 'other',
+  'people', 'because', 'bill', 'letter', 'state', 'nevada', 'support', 'please', 'writing', 'constituent', 'ending', 'really', 'without',
+  'something', 'anything', 'family', 'families', 'change', 'matter', 'matters', 'wanted', 'ought', 'might', 'always', 'never',
+]);
+
+/**
+ * Whether a sentence holds something of the person's own: a number of theirs (by value), a name they wrote (a capitalized word that is
+ * not the sentence's first), or two content words they used. Checks that run after the draft never remove such a sentence.
+ */
+export function carriesPersonFact(sentence: string, userText: string, orgText = '', minShared = 2, names = true): boolean {
+  const u = (userText || '').toLowerCase();
+  if (!u.trim() || !(sentence || '').trim()) return false;
+  const mine = licensedNumbers(userText);
+  const org = (orgText || '').toLowerCase();
+  const theirs = (w: string) => !org || !new RegExp(`\\b${w}`).test(org);
+  const orgNums = orgText ? licensedNumbers(orgText) : new Set<number>();
+  for (const n of licensedNumbers(sentence)) if (n > 1 && mine.has(n) && !orgNums.has(n)) return true;
+  const caps = [...(sentence.slice(1).matchAll(/\b[A-Z][a-z]{2,}\b/g))].map((m) => m[0].toLowerCase());
+  if (names && caps.some((c) => !GENERIC_WORDS.has(c) && theirs(c) && new RegExp(`\\b${c}\\b`).test(u))) return true;
+  const words = new Set((sentence.toLowerCase().match(/[a-záéíóúñ]{5,}/g) ?? []).filter((w) => !GENERIC_WORDS.has(w)));
+  let shared = 0;
+  for (const w of words) {
+    const stem = w.replace(/(?:ing|ed|es|s)$/, '');
+    if (stem.length >= 4 && theirs(stem) && new RegExp(`\\b${stem}`).test(u) && ++shared >= minShared) return true;
+  }
+  return false;
 }
 
 // A sentence that leans on the one before it ("That promise was never kept.")
@@ -498,9 +545,11 @@ export function detectUnsourcedStats(draft: string, allowedSource: string): stri
  * statistic whose number does not appear in `allowedSource`. The prompt is the
  * primary guard; this guarantees an unsourced number never reaches an office.
  * Falls back to the original text rather than returning nothing. */
-export function stripUnsourcedStats(text: string, allowedSource: string): string {
+export function stripUnsourcedStats(text: string, allowedSource: string, personText = ''): string {
   if (detectUnsourcedStats(text, allowedSource).length === 0) return text;
-  return dropSentences(text, (s) => detectUnsourcedStats(s, allowedSource).length > 0) || text;
+  // With the person's words given, a sentence that is clearly theirs (a number of theirs, a figure of theirs) is never removed;
+  // a sentence that only touches their words and brings a figure nobody gave still goes.
+  return dropSentences(text, (s) => detectUnsourcedStats(s, allowedSource).length > 0 && !(personText && carriesPersonFact(s, personText, '', Infinity, false))) || text;
 }
 
 /** The sentences in `text` that carry an unsourced statistic, for naming in

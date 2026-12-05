@@ -14,7 +14,7 @@ export function interviewHandoffActions(
   displayText: (assistantContent: string) => string,
 ): ContactAction[] {
   const actions: ContactAction[] = [
-    { type: 'SET_ISSUE', payload: { issue: r.issue, category: r.issueCategory || '' } },
+    { type: 'SET_ISSUE', payload: { issue: r.issue, category: r.issueCategory || '', issueEnglish: r.issueEnglish || '' } },
     { type: 'SET_ASK', payload: r.ask },
     { type: 'SET_PERSONAL_WHY', payload: r.personalWhy || '' },
   ];
