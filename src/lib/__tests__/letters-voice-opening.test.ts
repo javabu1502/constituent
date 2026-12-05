@@ -117,3 +117,20 @@ describe('glue phrases trigger the one retry and are never deleted', () => {
     expect(systems[0]).toContain('Put the point in its own plain sentence next to the thing it relates to.');
   });
 });
+
+describe('subjects through the drafter', () => {
+  const said = 'The drugstore here in Lovelock closed in March. It is 58 miles to a pharmacy now. A town this size needs a drugstore.';
+  const subj = "Lovelock's drugstore closed, 58 miles to the nearest pharmacy";
+  const go = async (c: CoreCampaign) => {
+    queue.push(out({ subject: subj, opening: 'The drugstore in Lovelock closed.' }));
+    const res = await draftCoreMessage({ campaignSlug: 'x', personalWhy: said, city: 'Lovelock' }, c);
+    return (await res.json()) as { subject_personal: string | null };
+  };
+  it('a state campaign keeps the person\'s own subject', async () => {
+    expect((await go(camp)).subject_personal).toBe(subj);
+  });
+  it('a federal campaign is judged by the strict test exactly as before', async () => {
+    expect((await go({ ...camp, target_level: 'federal', bill_level: 'federal' })).subject_personal).toBeNull();
+    expect((await go({ ...camp, target_level: 'both', bill_level: 'federal' })).subject_personal).toBeNull();
+  });
+});

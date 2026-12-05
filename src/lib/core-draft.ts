@@ -874,7 +874,11 @@ Draft the core message.`;
     let subjectFinal: string | null = subject;
     // The model's own line goes to state and local recipients only when it is true to the person (every word and number theirs, the
     // bill, the topic or the stance verb). Congress keeps the code-built subject; see buildEnvelope.
+    // The fairer subject test applies to a campaign that goes to state or local officials only. Anything that can reach Congress,
+    // and the freeform flow (where the level is decided later), keeps the strict test and so keeps every Congress subject as it was.
+    const stateLocalOnly = !!campaign && (campaign.target_level === 'state' || campaign.target_level === 'local');
     const truth = personalSubject(rawSubject, {
+      fair: stateLocalOnly,
       supporter: letterCtx.supporter,
       billRef: campaign?.bill_ref ?? null,
       topic: [campaign?.headline, campaign?.bill_title, campaign?.description, campaign?.target_level === 'federal' ? 'federal national' : campaign?.target_level, inputIssue, inputGoal].filter(Boolean).join(' '),

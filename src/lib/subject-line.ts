@@ -140,6 +140,42 @@ export interface SubjectTruthContext {
   city?: string;
   /** Names that may appear: the bill's sponsors. */
   sponsors?: string[];
+  /**
+   * The fairer test for state and local mail only: reject only a number, a name, a place or a claim found in neither the person's
+   * words nor the campaign material; an ordinary connecting word ("nearest", "still", "again", "hit") never rejects. Absent or false
+   * is the strict test every other caller, Congress included, has always had.
+   */
+  fair?: boolean;
+}
+
+// Ordinary words that join or colour a sentence and state nothing of their own. Only the fair test reads this list.
+const CONNECTING = new Set(
+  ('nearest closest farthest furthest least best worst soon already ago away back long last next first second every almost nearly hit hits hard stuck left right ' +
+    'big small high low old new real whole half enough once twice again still yet always often sometimes today tonight yesterday tomorrow week weeks month months year years day days ' +
+    'lot lots bit bunch mile miles way ways time times thing things people everyone anyone someone nobody nothing something anything').split(' '),
+);
+
+/** A word that only connects: on the list, or an ordinary -est/-er/-ly form of a light word. */
+function connecting(w: string): boolean {
+  if (CONNECTING.has(w)) return true;
+  for (const suf of ['est', 'er', 'ly', 's']) if (w.length > suf.length + 2 && w.endsWith(suf) && (LIGHT_WORDS.has(w.slice(0, -suf.length)) || CONNECTING.has(w.slice(0, -suf.length)))) return true;
+  return false;
+}
+
+const FAMILY_CLAIM = /\b(?:my|our)\s+(?:dad|father|mom|mother|husband|wife|son|daughter|brother|sister|grandfather|grandmother|grandpa|grandma|partner|uncle|aunt|kids?|child|children|boyfriend|girlfriend)\b/i;
+
+/**
+ * The fair test: of the words the person did not use, what is left that states something. A number is always a claim, so is a
+ * capitalised word after the first (a name or a place), and so is a family claim with any new word in it. Ordinary connecting words
+ * never are, and one plain word of the model's own is not a claim by itself.
+ */
+function fairProblems(subject: string, missing: string[]): string[] {
+  const unique = [...new Set(missing)];
+  const caps = new Set((subject.replace(/^\s*\S+/, '').match(/\b[A-Z][A-Za-z]+\b/g) ?? []).map((w) => w.toLowerCase().replace(/'s$/, '')));
+  const hard = unique.filter((w) => /^\d/.test(w) || caps.has(w));
+  const plain = unique.filter((w) => !/^\d/.test(w) && !caps.has(w) && !connecting(w));
+  const family = FAMILY_CLAIM.test(subject);
+  return [...hard, ...(plain.length >= 2 || (family && plain.length >= 1) ? plain : [])];
 }
 
 /** Empty when the subject is true to the person; otherwise the reasons it is not kept. */
@@ -168,6 +204,11 @@ export function subjectProblems(subject: string, ctx: SubjectTruthContext): stri
   const have = claimWords(`${ctx.supporter} ${ctx.topic ?? ''} ${ctx.city ?? ''} ${ctx.billRef ?? ''} ${(ctx.sponsors ?? []).join(' ')}`);
   const haveNums = new Set(have.filter((w) => /^\d/.test(w)));
   const missing = claimWords(s).filter((w) => (/^\d/.test(w) ? !haveNums.has(w) : !have.some((h) => sameWord(w, h))));
+  if (ctx.fair) {
+    const hard = fairProblems(s, missing);
+    if (hard.length) problems.push(`not theirs: ${hard.join(', ')}`);
+    return problems;
+  }
   if (missing.length) problems.push(`not theirs: ${[...new Set(missing)].join(', ')}`);
   return problems;
 }
