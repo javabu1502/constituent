@@ -13,6 +13,7 @@ vi.mock('@/lib/claude', async () => {
     ...actual,
     callClaude: vi.fn(async (system: string, _u: string, _m: number, opts: { feature?: string } = {}) => {
       if (opts.feature === 'point-check') return 'NO';
+      if (opts.feature === 'claim-judge') return '{"unsupported":[],"stance_ok":true}';
       calls.push({ system, feature: opts.feature });
       const body = bodies[Math.min(calls.length - 1, bodies.length - 1)];
       return JSON.stringify({ body, subject: '', opening: 'I am writing as your constituent about meals.', ask: 'Please support the county meal program.', jurisdiction: { federal: 0, state: 0, local: 2 }, jurisdiction_reason: 'The county funds it.', federal_chamber: 'both' });
