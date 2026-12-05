@@ -362,7 +362,7 @@ export function looksLikeRequest(s: string): boolean {
   return WORDS(t).length >= 3 && !THIRD_SUBJECT.test(t) && !FP_EN.test(t) && !/\b(is|are|was|were|has|have|keeps|es|son|est[aá]n?|hay)\b/i.test(t);
 }
 
-const HEDGE = /^\W*(i )?(don'?t|do not|dunno|idk)( really)? know\b|\bnot sure\b|^\W*(no s[eé]|no estoy seguro|ni idea|whatever|anything|something)\W*$/i;
+const HEDGE = /^\W*(i )?(don'?t|do not|dunno)( really)? know\b|^\W*idk\b|\bwhatever (you|u) (think|want|say|like)\b|\byou tell me\b|\bnot sure\b|^\W*(no s[eé]|no estoy seguro|ni idea|whatever|anything|something)\W*$/i;
 
 /** Sentences in `text` that are requests and not accusations. */
 function requestSentences(text: string): string[] {
@@ -387,7 +387,7 @@ export function askQuestionReplies(messages: ReadonlyArray<{ role: string; conte
     const reply = messages.slice(i + 1).find((x) => x.role === 'user');
     if (!reply) continue;
     const r = reply.content.trim();
-    if (classifyAnswer(r) === 'answer' && !isQuestionToGuide(r)) out.push(r);
+    if (classifyAnswer(r) === 'answer' && !isQuestionToGuide(r) && !HEDGE.test(r)) out.push(r);
   }
   return out;
 }

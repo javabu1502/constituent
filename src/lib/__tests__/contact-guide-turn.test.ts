@@ -421,3 +421,54 @@ describe('round 9: the stake is not asked when the first message already says wh
     expect(t.kind).toBe('handoff');
   });
 });
+
+describe('round 9 check: decline, joined descriptions, model-worded re-ask', () => {
+  const ES_ASK = '¿Qué quiere que hagan sus funcionarios al respecto?';
+  const RE = '¿Qué es lo que quiere que hagan sus funcionarios? Basta con una frase corta.';
+  const judged = (v: boolean | null) => JSON.stringify({ issue: true, ask: false, personal: true, specific: true, issues: [], same_officials: true, stated: [], happened: 'yes', affects: { yes: false, quote: '' }, ask_is_request: v });
+  const D1 = 'no hay citas. tuve que esperar 3 meses para renovar mi licencia';
+  const D2 = 'pues ya le llamé al dueño dos veces y no hace nada';
+  const base = [G, U('quiero escribir sobre las citas del DMV'), A(ES_ASK), U(D1)];
+
+  it('"idk whatever you think" is a decline, not a description: no re-ask', async () => {
+    const msgs = [G, U('the potholes on my street are insane'), A(ASKQ), U('idk whatever you think')];
+    const { t, log } = await turn(msgs, { needs: judged(false), blocks: [block({ issue: 'potholes on my street', ask: '' })] });
+    expect(t.trace.join(' ')).not.toMatch(/was a description/);
+    expect(log.filter((l) => l.kind === 'question').every((l) => !/does not say what they want/.test(l.system))).toBe(true);
+    const { HEDGE_TEST } = await import('../contact-guide-guards').then((m) => ({ HEDGE_TEST: (x: string) => m.askQuestionReplies([G, A(ASKQ), U(x)]).length === 0 }));
+    for (const x of ['idk whatever you think', 'idk', 'no sé', 'you tell me', 'whatever you think']) expect(HEDGE_TEST(x), x).toBe(true);
+    expect(HEDGE_TEST('fix the road')).toBe(false);
+  });
+
+  it('the re-ask is worded by the model and its line is sent when it passes the guards', async () => {
+    const { t, log } = await turn(base, { needs: judged(false), questions: ['¿Qué le gustaría que hicieran sus funcionarios con esto?'] });
+    expect(t.kind).toBe('question');
+    expect(t.source).toBe('model');
+    expect(t.text).toBe('¿Qué le gustaría que hicieran sus funcionarios con esto?');
+    expect(log[0].system).toMatch(/No sympathy words/);
+    expect(log[0].system).toContain(ES_ASK);
+  });
+
+  it('the fixed line is only the fallback when the model wording fails', async () => {
+    const { t } = await turn(base, { needs: judged(false), questions: ['What do you want them to do?', 'What do you want them to do?'] });
+    expect(t.source).toBe('fixed');
+    expect(t.text).toBe(RE);
+  });
+
+  it('two descriptions: both go into personalWhy, joined, with an empty ask', async () => {
+    const msgs = [...base, A(RE), U(D2)];
+    const { payload } = await turn(msgs, { needs: judged(false), blocks: [block({ issue: 'las citas del DMV', ask: '', personalWhy: 'Esperé 3 meses para renovar mi licencia.' })] });
+    expect(payload?.ask).toBe('');
+    expect(payload?.personalWhy).toContain(D1);
+    expect(payload?.personalWhy).toContain(D2);
+  });
+
+  it('description then request: the description is added to personalWhy even when it was not empty', async () => {
+    const req = 'que abran más citas';
+    const msgs = [...base, A(RE), U(req)];
+    const { payload } = await turn(msgs, { needs: judged(true), blocks: [block({ issue: 'las citas del DMV', ask: req, personalWhy: 'Mi licencia venció.' })] });
+    expect(payload?.ask).toBe(req);
+    expect(payload?.personalWhy).toContain('Mi licencia venció.');
+    expect(payload?.personalWhy).toContain(D1);
+  });
+});
