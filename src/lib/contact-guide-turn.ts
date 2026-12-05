@@ -124,7 +124,8 @@ export async function contactGuideTurn(messages: ReadonlyArray<Msg>, deps: Conta
       flush();
       const norm = (x: string) => x.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
       // The guards' repeat check would reject any ask question, so only an identical line is refused here.
-      const modelLine = typeof reask === 'string' && norm(reask) !== norm(prior) ? reask : null;
+      // It must read as an ask question to the rest of the guide (which counts it as the second try), or the fixed line is sent.
+      const modelLine = typeof reask === 'string' && norm(reask) !== norm(prior) && questionIntent(reask) === 'ask' ? reask : null;
       if (!modelLine) trace.push('re-ask wording failed the guards: fixed line sent');
       return done({ kind: 'question', text: modelLine ?? secondAskQuestion(lang), source: modelLine ? 'model' : 'fixed', trace });
     }

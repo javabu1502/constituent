@@ -449,6 +449,12 @@ describe('round 9 check: decline, joined descriptions, model-worded re-ask', () 
     expect(log[0].system).toContain(ES_ASK);
   });
 
+  it('a model wording the guide would not recognise as an ask question is replaced by the fixed line', async () => {
+    const { t } = await turn(base, { needs: judged(false), questions: ['¿Cuál es la acción específica que desea sobre este problema?'] });
+    expect(t.source).toBe('fixed');
+    expect(t.text).toBe(RE);
+  });
+
   it('the fixed line is only the fallback when the model wording fails', async () => {
     const { t } = await turn(base, { needs: judged(false), questions: ['What do you want them to do?', 'What do you want them to do?'] });
     expect(t.source).toBe('fixed');
