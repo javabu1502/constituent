@@ -17,7 +17,7 @@ const splitSent = (t: string): string[] => splitSentencesRaw(t, { loose: true, n
 const REQUEST_RE = new RegExp(
   [
     String.raw`\b(want|wants|wanted|need|needs|wish|hope|would like)\b`,
-    String.raw`\b(should|must|ought|have to|has to|needs? to)\b`,
+    String.raw`\b(should|shouldn'?t|should not|must|mustn'?t|must not|ought|have to|has to|needs? to)\b`,
     String.raw`\b(understand|realize|realise|recogni[sz]e|listen|remember|care about|pay attention|do something)\b`,
     String.raw`\b(please|help|fund|funds|funding|pass|stop|cap|lower|raise|increase|reduce|expand|ban|require|allow|let|change|fix|provide|support|invest|subsidi[sz]e|protect|make it|give us|give them|give me)\b`,
     String.raw`\b(quiero|queremos|necesito|necesitamos|necesitan|deber[ií]an|deben|debe|que entiendan|que ayuden|que financien|que apoyen|que paren|que bajen|que cambien|ayuden|ayuda|financien|apoyen|por favor|espero|ojal[aá])\b`,
@@ -50,29 +50,42 @@ export function isAskSentence(sentence: string): boolean {
 // A sentence that describes how things stand (or says there is nothing more) rather than asking for anything.
 const DESCRIPTION_START = /^\W*(?:the|i|i'm|i've|we|we're|we've|my|our|he|she|they|it|it's|there|this|that|that's|no|nope|nothing|nada|ya|pues|yo|tengo|tenemos|mi|nuestro|nuestra|es|fue|era|hay)\b/i;
 
-// "I don't know" / "not sure" / "no sé" as the answer to the ask question: they have no ask to give.
-const DONT_KNOW = /^\W*(?:honestly,?\s+|um+,?\s+|well,?\s+)?(?:i\s+)?(?:really\s+)?(?:don'?t|do not|dunno|not sure|no idea|idk|no s[eé](?![a-zA-Z])|no estoy segur[oa]|ni idea|no lo s[eé])/i;
+// A sentence that is nothing but a decline: "I don't know." "Nothing." "Not sure." "No sé." Anything after it is judged on its own.
+const PURE_DECLINE = /^\W*(?:honestly[,\s]+|um+[,\s]+|well[,\s]+)?(?:(?:i|we)\s+)?(?:really\s+)?(?:(?:don'?t|do not)\s+(?:really\s+)?(?:know|have (?:one|anything|an ask)|think so)|dunno|not sure|unsure|no idea|idk|(?:have\s+)?nothing|none|nada|no s[eé]|no estoy segur[oa]|ni idea|no lo s[eé]|no tengo (?:nada|ninguna|una))(?:[,\s]+(?:really|honestly|right now|to add|else|at all|sure|yet|anything|ahora))*\W*$/i;
 
-/** A reply to the ask question that says they have no ask ("I don't know. I'm just telling you what happened."). */
+// A sentence that leads with a decline and has no request in what follows it: "idk really, thats not my area."
+const DECLINE_LEAD = /^\W*(?:honestly[,\s]+|um+[,\s]+|well[,\s]+)?(?:(?:i|we)\s+)?(?:really\s+)?(?:(?:don'?t|do not)\s+(?:really\s+)?know|dunno|not sure|unsure|no idea|idk|no s[eé]|no estoy segur[oa]|ni idea|no lo s[eé])(?![\p{L}])/iu;
+
+const isPureDecline = (sentence: string): boolean => {
+  const s = sentence.trim();
+  if (PURE_DECLINE.test(s) || classifyAnswer(s) === 'decline') return true;
+  const lead = s.match(DECLINE_LEAD);
+  if (!lead) return false;
+  const rest = s.slice(lead[0].length);
+  return !isAskSentence(rest) && !IMPERATIVE_START.test(rest.replace(/^\W+/, ''));
+};
+
+/** A reply to the ask question that is nothing but a decline ("I don't know.", "nothing", "no sé"), or a decline followed only by a
+ *  description ("I don't know. I'm just telling you what happened."). A reply that begins with "Don't" or "I don't know" and then
+ *  says what they want is an ask, not a decline: "Don't let a town lose its only clinic." (the model judges those in story-compose). */
 export function isAskDecline(reply: string): boolean {
-  if (classifyAnswer(reply) === 'decline') return true;
-  const first = splitSent(reply)[0] ?? '';
-  return DONT_KNOW.test(first) && !splitSent(reply).slice(1).some(isAskSentence);
+  const sents = splitSent(reply);
+  if (!sents.length) return true;
+  if (sents.every(isPureDecline)) return true;
+  return isPureDecline(sents[0]) && !isAskReply(sents.slice(1).join(' '));
 }
 
-/** True when the reply to the ask question is itself an ask. Any real reply to that question is the ask: a decline, an
- *  "I don't know" and "just write it" are not. */
+/** True when the reply to the ask question is itself an ask. Any real reply to that question is the ask; only a reply that is
+ *  nothing but a decline or "just write it" is not. "I don't know. just pay people faster i guess" and "Don't let a town lose its
+ *  only clinic." are asks. */
 export function isAskReply(reply: string): boolean {
-  if (classifyAnswer(reply) === 'decline' || classifyAnswer(reply) === 'write_it') {
-    // "just write it. more slots so nobody waits" can still carry an ask.
-    const rest = splitSent(reply).filter((s) => classifyAnswer(s) !== 'write_it' && classifyAnswer(s) !== 'decline');
-    return rest.some(isAskSentence);
-  }
-  if (isAskDecline(reply)) return false;
-  if (splitSent(reply).some(isAskSentence)) return true;
-  // A real reply with no marker word ("finish the drainage project", "que resuelvan las quejas") is still what they want.
-  // Not a description of how things stand, not "that is it".
-  return reply.trim().split(/\s+/).length >= 3 && !NOT_AN_ASK.test(reply) && !splitSent(reply).every((x) => DESCRIPTION_START.test(x));
+  const rest = splitSent(reply).filter((s) => !isPureDecline(s) && classifyAnswer(s) !== 'write_it');
+  if (!rest.length) return false;
+  if (rest.some(isAskSentence)) return true;
+  // A real reply with no marker word ("finish the drainage project", "dont take food from a kid") is still what they want:
+  // not a description of how things stand, not "that is it".
+  const text = rest.join(' ');
+  return text.trim().split(/\s+/).length >= 3 && !NOT_AN_ASK.test(text) && !rest.every((x) => DESCRIPTION_START.test(x));
 }
 
 /** An ask said outside the answer to the ask question: a want or a "should"
@@ -166,4 +179,17 @@ export function restoredAskText(askText: string): string {
   else if (/^\W*(ayuden|financien|apoyen|bajen|cambien|paguen|mantengan|contraten|construyan|abran|arreglen|reduzcan|aumenten|protejan)\b/i.test(lead)) lead = `Quiero que ${lower(lead)}`;
   else if (IMPERATIVE_START.test(lead) && !/^\W*(i|we|my|our|quiero|necesito)\b/i.test(lead)) lead = `I want decision-makers to ${lower(lead).replace(/[.!]+$/, '')}.`;
   return [lead, ...rest].join(' ').slice(0, 600);
+}
+
+/** What compose hands the model to judge as the teller's ask: their reply to the ask question when it is more than a bare
+ *  decline, else the sentences where they volunteered one. `declined` is true only when the reply to the ask question is nothing
+ *  but a decline and no ask was volunteered anywhere (the one case code decides alone). Empty text with `declined` false means
+ *  the question was never answered and nothing was volunteered. */
+export function askCandidate(messages: Msgs): { text: string; declined: boolean } {
+  const replies = askExchanges(messages).map((e) => e.reply).filter((r): r is string => r !== null);
+  const real = replies.find((r) => !isAskDecline(r));
+  if (real) return { text: real.trim(), declined: false };
+  const volunteered = tellerAskOnly(messages);
+  if (volunteered) return { text: volunteered, declined: false };
+  return { text: '', declined: replies.length > 0 };
 }
