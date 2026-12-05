@@ -130,35 +130,32 @@ describe('the last sentence is an ask, not an event', () => {
 import { assumedGender } from '../story-extras';
 describe('a summary never gives the teller a gender the story does not state', () => {
   const back = 'I hurt my back at work in March. My boss did not file the claim. I have not been paid since.';
-  const mom = 'Mi hijo tiene asma y hay moho en el cuarto. Hay moho en el baño.';
-  it('finds the words', () => {
-    expect(assumedGender('A worker injured his back and he has not been paid.', back)).toEqual(['his', 'he']);
-    expect(assumedGender('Una madre debe manejar 58 millas.', mom)).toEqual(['madre']);
+  const hija = 'Mi hija tiene asma y hay moho en el cuarto. Hay moho en el baño.';
+  const mom = 'My mom died in March while we waited for the approval. The letter came after. I called 11 times.';
+  it('a role word is fine when any word of its family is in the story', () => {
+    expect(assumedGender('A person cares for their mother after her stroke.', 'I take care of my mom after her stroke.')).toEqual([]);
+    expect(assumedGender('A person whose mother died in March while waiting.', mom)).toEqual([]);
+    expect(assumedGender('A person whose husband lost his job.', 'My husband lost his job.')).toEqual([]);
     expect(assumedGender('A person injured their back.', back)).toEqual([]);
-    expect(assumedGender('A woman whose husband lost his job.', 'I am a woman. My husband lost his job.')).toEqual([]);
-    expect(assumedGender('Una familia usa el cuarto.', mom)).toEqual([]);
-    expect(assumedGender('A person whose son has asthma and who pays for his medicine.', 'My son has asthma and I pay for his medicine.')).toEqual([]);
   });
-  it('retries once naming the word, and keeps the retry when it is clean', async () => {
-    const calls: string[] = [];
-    const out = await deriveStoryExtras(back, 'named', 'Ana', {
-      complete: async (_s, u) => (calls.push(u), JSON.stringify({ pull_quote: 'I hurt my back at work in March.', summary: calls.length === 1 ? 'A worker injured his back and he has not been paid.' : 'A person injured their back at work and has not been paid since.' })),
-    });
-    expect(calls).toHaveLength(2);
-    expect(calls[1]).toMatch(/used "his", "he"/);
-    expect(out.summary).toBe('A person injured their back at work and has not been paid since.');
+  it('flags a gendered pronoun with no person of that gender in the story', () => {
+    expect(assumedGender('A worker injured his back and he has not been paid.', back)).toEqual(['his', 'he']);
   });
-  it('stores null when the retry still has it', async () => {
+  it('flags an opening role noun the story never uses for that family', () => {
+    expect(assumedGender("A grandmother raises her daughter's two boys.", "I raise my daughter's two boys.")).toEqual(['grandmother']);
+    expect(assumedGender('Una madre debe manejar 58 millas.', hija)).toEqual(['Una madre'.split(' ')[1]]);
+    expect(assumedGender('A grandmother raises her daughter\'s two boys.', "I am their grandma and I raise my daughter's two boys.")).toEqual([]);
+  });
+  it('a flagged summary is dropped with no second call, and the quote stays', async () => {
     let n = 0;
-    const out = await deriveStoryExtras(mom, 'named', 'Ana', { complete: async () => (n++, JSON.stringify({ pull_quote: 'Mi hijo tiene asma y hay moho en el cuarto.', summary: 'Una madre debe manejar.' })) });
-    expect(n).toBe(2);
-    expect(out.summary).toBeNull();
-    expect(out.pull_quote).toBe('Mi hijo tiene asma y hay moho en el cuarto.');
-  });
-  it('no retry when nothing is assumed', async () => {
-    let n = 0;
-    await deriveStoryExtras(back, 'named', 'Ana', { complete: async () => (n++, JSON.stringify({ pull_quote: 'x', summary: 'A person injured their back.' })) });
+    const out = await deriveStoryExtras(back, 'named', 'Ana', { complete: async () => (n++, JSON.stringify({ pull_quote: 'I hurt my back at work in March.', summary: 'A worker injured his back and he has not been paid.' })) });
     expect(n).toBe(1);
+    expect(out.summary).toBeNull();
+    expect(out.pull_quote).toBe('I hurt my back at work in March.');
+  });
+  it('the dead-mother story keeps its first summary', async () => {
+    const out = await deriveStoryExtras(mom, 'named', 'Ana', { complete: async () => JSON.stringify({ pull_quote: 'My mom died in March while we waited for the approval.', summary: "A person's mother died in March while waiting for an insurance approval that arrived after her death." }) });
+    expect(out.summary).toMatch(/mother died in March/);
   });
 });
 
