@@ -11,7 +11,7 @@ import { splitSentences as sentences } from './contact-sentences';
 export type QuestionIntent = 'topic' | 'ask' | 'detail' | 'personal';
 
 const TOPIC = /\b(write (to your officials )?about|which issue|what issue|what about .{0,60}(concerns|worries|bothers) you|what specifically|sobre qu[eé] (tema )?(quiere|desea)|qu[eé] (le )?preocupa|qu[eé] espec[ií]fic)/i;
-const ASK = /\b(officials?|representatives?|senators?|funcionarios) .{0,30}\b(to do|do about)\b|\bwhat (do|would) you want .{0,40}\b(done|to do)\b|\bhagan sus funcionarios\b|\bqu[eé] (quiere|desea) que hagan\b|\b(what|how) (would|do|should) you (like|want)\b[^?]{0,25}\b(officials?|representatives?|senators?|legislators?)\b|\bwhat should (your |the )?(officials?|representatives?|senators?|legislators?) (do|change|address)\b|\b(hagan|hicieran|hiciesen|tomen|tomaran) (sus )?funcionarios\b|\b(qu[eé]|cu[aá]l)\b[^?]{0,50}\b(desea|espera|le gustar[ií]a|medida|acci[oó]n)\b[^?]{0,60}\bfuncionarios\b/i;
+const ASK = /\b(officials?|representatives?|senators?|funcionarios) .{0,30}\b(to do|do about)\b|\bwhat (do|would) you want .{0,40}\b(done|to do)\b|\bhagan sus funcionarios\b|\bqu[eé] (quiere|desea) que hagan\b/i;
 const DETAIL = /\b(how (much|long|many|soon)|since when|when did|for how long|what triggered|an amount|a number)\b|\bcu[aá]nt[oa]s?\b|\bdesde cu[aá]ndo\b|\bdato concreto\b|\bcu[aá]nto tiempo\b/i;
 const PERSONAL = /\b(qu[eé] le (ha )?(cost[oó]|cambi[oó])|le ha (costado|cambiado)|cost(s|ing)? (you|your|them)|changed? (for|in|about) (you|your)|has .{0,40} cost|meant? for you|has .{0,40} meant|affect(ed|s)? you|affect you|your (own )?(life|family)|for you or|significado para usted|le afecta|le ha afectado|c[oó]mo (le|lo) afecta|sobre su vida)\b/i;
 

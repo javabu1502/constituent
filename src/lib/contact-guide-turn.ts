@@ -26,6 +26,7 @@ import {
   howItWorksLine,
   askFromTheirWords,
   askQuestionReplies,
+  isPureHedge,
   secondAskQuestion,
   isQuestionToGuide,
   labelFault,
@@ -66,7 +67,10 @@ export async function contactGuideTurn(messages: ReadonlyArray<Msg>, deps: Conta
   const ownTurns = messages.filter((m) => m.role === 'user').map((m) => m.content);
   const progress = campaignGuideProgress(messages);
   // Skipped when the person is revising a hand-off already shown: nothing reads the flags then.
-  const askReplies = askQuestionReplies(messages);
+  // Only an ask reply that is the person's latest message is judged: a later turn never re-asks.
+  const allAskReplies = askQuestionReplies(messages);
+  const latestOwn = (messages.filter((m) => m.role === 'user').pop()?.content ?? '').trim();
+  const askReplies = allAskReplies.length > 0 && allAskReplies[allAskReplies.length - 1] === latestOwn ? allAskReplies : [];
   const needs = progress.words > 0 && contactNeedsCanMatter(messages) ? await assessContactNeeds(ownTurns, deps.needsCall, askReplies[askReplies.length - 1]) : null;
   // The reply to the ask question was only a description of their situation (judged, not matched). It is kept as their reason; the request is asked once more, once only.
   const askNotRequest = needs?.askIsRequest === false && askReplies.length > 0;
@@ -116,18 +120,7 @@ export async function contactGuideTurn(messages: ReadonlyArray<Msg>, deps: Conta
     }
     if (askNotRequest && askedTimes < 2 && decision.reason !== 'revising') {
       trace.push(`ask reply was a description, not a request: "${askReplies[askReplies.length - 1]}" kept as their reason, request asked once more`);
-      const prior = earlier.filter((q) => questionIntent(q) === 'ask').slice(-1)[0] ?? '';
-      const reask = await guardedContactQuestion({
-        earlier: [], expect: 'ask', ownTurns, lang, styleFallsBack: true, trace: guardTrace,
-        call: (extra) => deps.complete(appendToSystem(reaskSystem(lang, prior), extra ? `\n\n## CORRECTION\n${extra}` : ''), typed, 300),
-      });
-      flush();
-      const norm = (x: string) => x.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
-      // The guards' repeat check would reject any ask question, so only an identical line is refused here.
-      // It must read as an ask question to the rest of the guide (which counts it as the second try), or the fixed line is sent.
-      const modelLine = typeof reask === 'string' && norm(reask) !== norm(prior) && questionIntent(reask) === 'ask' ? reask : null;
-      if (!modelLine) trace.push('re-ask wording failed the guards: fixed line sent');
-      return done({ kind: 'question', text: modelLine ?? secondAskQuestion(lang), source: modelLine ? 'model' : 'fixed', trace });
+      return done({ kind: 'question', text: secondAskQuestion(lang), source: 'fixed', trace });
     }
     if (decision.mode === 'handoff') return finishHandoff(plan, discarded);
     const reply = await guardedContactQuestion({
@@ -224,11 +217,17 @@ export async function contactGuideTurn(messages: ReadonlyArray<Msg>, deps: Conta
       trace.push('payload: no request given twice, ask left empty');
       out.ask = '';
     }
+    // A decline ("honestly no clue", "i told you i dont know") is never the reason.
+    {
+      const kept = out.personalWhy.split(/(?<=[.!?])\s+/).filter((x) => !isPureHedge(x));
+      if (kept.length !== out.personalWhy.split(/(?<=[.!?])\s+/).length) { trace.push('payload: a decline cut from personalWhy'); out.personalWhy = kept.join(' '); }
+    }
     // Every description they gave in answer to the ask question is part of their reason, in their words, never discarded.
     if (firstDescription) {
       const parts = [out.personalWhy.trim()].filter(Boolean);
       const wanted = askNotRequest ? askReplied : askReplied.slice(0, 1);
       for (const d of wanted) {
+        if (isPureHedge(d)) continue;
         // Not a description: the same request said again, or the request itself.
         const repeated = askReplied.some((r) => r !== d && (foldWords(r).includes(foldWords(d)) || foldWords(d).includes(foldWords(r))));
         const isAsk = Boolean(out.ask) && (foldWords(out.ask).includes(foldWords(d)) || foldWords(d).includes(foldWords(out.ask)));
@@ -272,10 +271,6 @@ function withoutFirstAskExchange(messages: ReadonlyArray<Msg>): Msg[] {
   return messages.filter((_, k) => k !== i && k !== j);
 }
 
-/** The wording call for the one second try at the ask. Falls back to a fixed line when its output fails the guards. */
-function reaskSystem(lang: 'en' | 'es', prior: string): string {
-  return `You help a person on the My Democracy website prepare to write to their elected officials. They answered the question about what they want done by describing their situation, not by asking for anything. Write ONE short sentence, a question, asking what they want their officials to do about it. No sympathy words, no thanks, no praise, no opener of any kind. Do not repeat the wording of the earlier question${prior ? ` ("${prior}")` : ''}. Not a question answered by yes or no: never begin with Would, Do, Does, Is, Are or Can. Do not suggest an answer or take a side. No dashes, no markdown. ${lang === 'es' ? 'Write in Spanish, address them as usted, open the question with ¿.' : 'Write in the language of their last message.'} Reply with the question only.`;
-}
 
 /** Lower case, apostrophes removed, everything else that is not a letter or digit folded to one space ("won't" equals "wont"). */
 function foldWords(t: string): string {

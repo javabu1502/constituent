@@ -362,7 +362,7 @@ export function looksLikeRequest(s: string): boolean {
   return WORDS(t).length >= 3 && !THIRD_SUBJECT.test(t) && !FP_EN.test(t) && !/\b(is|are|was|were|has|have|keeps|es|son|est[aá]n?|hay)\b/i.test(t);
 }
 
-const HEDGE = /^\W*(i )?(don'?t|do not|dunno)( really)? know\b|^\W*idk\b|\bwhatever (you|u) (think|want|say|like)\b|\byou tell me\b|\bnot sure\b|^\W*(no s[eé]|no estoy seguro|ni idea|whatever|anything|something)\W*$/i;
+const HEDGE = /^\W*(?:(?:honestly|pues|well|um|uh|ok|okay)\W+)*(?:(?:i )?(?:told you|said)(?: you)? (?:i )?(?:don'?t|do not|dunno)|(?:i )?(?:don'?t|do not|dunno)( really)? know|dunno|idk|no clue|no idea|up to you|beats me|lo que (?:usted )?(?:crea|diga|quiera)|ni idea)\b|\bwhatever (you|u) (think|want|say|like)\b|\byou tell me\b|\bnot sure\b|^\W*(no s[eé]|no estoy seguro|ni idea|whatever|anything|something)\W*$/i;
 
 /** Sentences in `text` that are requests and not accusations. */
 function requestSentences(text: string): string[] {
@@ -579,7 +579,8 @@ export function ownedBy(sentence: string, their: string, share = 0.7): boolean {
  * theirs, or is an accusation, or says "you" where they never did; an empty ask is filled from their words.
  */
 export function repairAsk(model: string, ctx: HandoffCtx): { text: string; changed: string | null } {
-  const m = model.trim();
+  // A decline is never the ask.
+  const m = isPureHedge(model.trim()) ? '' : model.trim();
   const their = ctx.ownTurns.join(' ');
   const drift = /\b(you|your|yours)\b/i.test(m) && !/\b(you|your|yours|usted|ustedes)\b/i.test(their);
   if (m && !drift) {

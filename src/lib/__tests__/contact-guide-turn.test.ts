@@ -440,27 +440,6 @@ describe('round 9 check: decline, joined descriptions, model-worded re-ask', () 
     expect(HEDGE_TEST('fix the road')).toBe(false);
   });
 
-  it('the re-ask is worded by the model and its line is sent when it passes the guards', async () => {
-    const { t, log } = await turn(base, { needs: judged(false), questions: ['¿Qué le gustaría que hicieran sus funcionarios con esto?'] });
-    expect(t.kind).toBe('question');
-    expect(t.source).toBe('model');
-    expect(t.text).toBe('¿Qué le gustaría que hicieran sus funcionarios con esto?');
-    expect(log[0].system).toMatch(/No sympathy words/);
-    expect(log[0].system).toContain(ES_ASK);
-  });
-
-  it('a model wording the guide would not recognise as an ask question is replaced by the fixed line', async () => {
-    const { t } = await turn(base, { needs: judged(false), questions: ['¿Cuál es la acción específica que desea sobre este problema?'] });
-    expect(t.source).toBe('fixed');
-    expect(t.text).toBe(RE);
-  });
-
-  it('the fixed line is only the fallback when the model wording fails', async () => {
-    const { t } = await turn(base, { needs: judged(false), questions: ['What do you want them to do?', 'What do you want them to do?'] });
-    expect(t.source).toBe('fixed');
-    expect(t.text).toBe(RE);
-  });
-
   it('two descriptions: both go into personalWhy, joined, with an empty ask', async () => {
     const msgs = [...base, A(RE), U(D2)];
     const { payload } = await turn(msgs, { needs: judged(false), blocks: [block({ issue: 'las citas del DMV', ask: '', personalWhy: 'Esperé 3 meses para renovar mi licencia.' })] });
@@ -492,23 +471,6 @@ describe('round 9 recheck', () => {
     expect(payload?.personalWhy).toBe(`My car got broken into twice and my wife won't walk the dog after dark. ${d2}`);
   });
 
-  it('2. English re-ask shapes are ask questions; stake and detail questions are not', async () => {
-    const { questionIntent } = await import('../guide-questions');
-    for (const q of ['How would you like your officials to address this situation?', 'What should your officials do?', 'What would you like to see your officials change about this?', 'What do you want your officials to do about this?'])
-      expect(questionIntent(q), q).toBe('ask');
-    for (const q of ['How has this affected you?', 'What did the officials tell you when you called?', 'How long has the dump been closed?', 'How does this affect you or people you know?'])
-      expect(questionIntent(q), q).not.toBe('ask');
-  });
-
-  it('2. an English model re-ask is sent, and the re-ask prompt bars yes/no and suggested answers', async () => {
-    const msgs = [G, U('i want to talk about the dump'), A(ASKQ), U('the dump closed in june and i drive 40 minutes now')];
-    const { t, log } = await turn(msgs, { needs: judged(false), questions: ['How would you like your officials to address this situation?'] });
-    expect(t.source).toBe('model');
-    expect(t.text).toBe('How would you like your officials to address this situation?');
-    expect(log[0].system).toMatch(/never begin with Would, Do, Does/);
-    expect(log[0].system).toMatch(/Do not suggest an answer/);
-  });
-
   it('3. the judge line counts "somebody has to do something" and "que hagan algo" as requests', async () => {
     const { CONTACT_SYSTEM } = await import('../contact-guide-needs');
     expect(CONTACT_SYSTEM).toContain('somebody has to do something about the trucks');
@@ -528,5 +490,32 @@ describe('round 9 recheck', () => {
     expect(f('not sure. my rent went up 400 and i work two jobs')).toHaveLength(1);
     expect(isPureHedge('not sure. my rent went up 400 and i work two jobs')).toBe(false);
     for (const x of ['not sure', 'idk whatever you think', 'no sé', 'you tell me']) expect(f(x), x).toHaveLength(0);
+  });
+
+  it('the re-ask is always the fixed line, with no extra model call, and both fixed lines read as ask questions to the existing pattern', async () => {
+    const { questionIntent } = await import('../guide-questions');
+    const { secondAskQuestion } = await import('../contact-guide-guards');
+    expect(questionIntent(secondAskQuestion('en'))).toBe('ask');
+    expect(questionIntent(secondAskQuestion('es'))).toBe('ask');
+    const es = await turn([G, U('quiero escribir sobre las citas del DMV'), A('¿Qué quiere que hagan sus funcionarios al respecto?'), U('no hay citas. tuve que esperar 3 meses')], { needs: JSON.stringify({ issue: true, ask: false, personal: true, specific: true, issues: [], same_officials: true, stated: [], happened: 'yes', affects: { yes: false, quote: '' }, ask_is_request: false }) });
+    expect(es.t.source).toBe('fixed');
+    expect(es.t.text).toBe(secondAskQuestion('es'));
+    expect(es.log).toHaveLength(0);
+  });
+
+  it('3. a later turn never re-asks: the ask reply must be the latest message', async () => {
+    const { t, log } = await turn([G, U('the dump closed'), A(ASKQ), U('the dump closed in june and i drive 40 minutes now'), A('How has this affected you?'), U('it costs me gas money')], { needs: JSON.stringify({ issue: true, ask: false, personal: true, specific: true, issues: [], same_officials: true, stated: [], happened: 'yes', affects: { yes: false, quote: '' }, ask_is_request: false }), blocks: [block({ issue: 'the dump closure', ask: '' })] });
+    expect(t.trace.join(' ')).not.toMatch(/was a description/);
+    expect(log.some((l) => l.kind === 'question')).toBe(false);
+  });
+
+  it('4. declines are never the ask or the reason (real case)', async () => {
+    const msgs = [G, U('the potholes on my street are insane'), A(ASKQ), U('honestly no clue'), A('How has this affected you?'), U('its bad for my asthma i guess'), A('How long have they been like this?'), U('i told you i dont know')];
+    const { payload } = await turn(msgs, { needs: needs({ personal: true }), blocks: [block({ issue: 'potholes on my street', ask: 'honestly no clue', personalWhy: 'its bad for my asthma i guess. i told you i dont know' })] });
+    expect(payload?.ask).toBe('');
+    expect(payload?.personalWhy).toContain('asthma');
+    expect(payload?.personalWhy).not.toMatch(/no clue|told you|dont know/i);
+    const { isPureHedge } = await import('../contact-guide-guards');
+    for (const x of ['honestly no clue', 'no idea', 'up to you', 'beats me', 'dunno', 'i told you i dont know', 'i said i dont know', 'lo que usted crea', 'pues lo que diga usted']) expect(isPureHedge(x), x).toBe(true);
   });
 });
