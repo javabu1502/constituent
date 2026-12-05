@@ -7,7 +7,7 @@ import { composeStory } from '../story-compose';
 import { draftHasAsk, restoredAskText, tellerAskOnly } from '../story-ask';
 import { STORY_COMPOSE_PROMPT } from '../story-interview-prompt';
 import { JUDGE_SYSTEM } from '../story-guide-prompt';
-import { CLOSING_EN } from '../story-guide-turn';
+import { CLOSING_EN, CRISIS_EN } from '../story-guide-turn';
 
 const g = (content: string) => ({ role: 'assistant', content });
 const t = (content: string) => ({ role: 'user', content });
@@ -270,7 +270,7 @@ describe('the crisis line is for danger now, not for a story', () => {
     let asked = 0;
     const { complete } = seqOf([json('What did you do about it?')]);
     const judge = async (system: string) => {
-      if (/word pattern flagged/.test(system)) { asked++; if (answer === 'throw') throw new Error('timeout'); return answer ?? 'not json'; }
+      if (/which of two things the latest message is/.test(system)) { asked++; if (answer === 'throw') throw new Error('timeout'); return answer ?? 'not json'; }
       return '{"enough": false, "next": null}';
     };
     return storyGuideTurn({ campaign, topic: 'caregiving', messages: [GREETING, ...extra, t(text)], complete, judge }).then((r) => ({ r, asked }));
@@ -305,14 +305,14 @@ describe('the crisis line is for danger now, not for a story', () => {
     expect((await run('I want to kill myself', 'throw')).r.kind).toBe('crisis');
     expect((await run('I want to kill myself', null)).r.kind).toBe('crisis');
   });
-  it('no pattern, no check call', async () => {
+  it('no pattern: the check still runs, finds nothing, and the turn is ordinary', async () => {
     const { r, asked } = await run('My mother has Alzheimer\'s and needs care.', null);
-    expect(asked).toBe(0);
+    expect(asked).toBe(1);
     expect(r.kind).toBe('question');
   });
   it('after a line, the next message is an ordinary turn', async () => {
     const { complete } = seqOf([json('What did you do about it?')]);
-    const r = await storyGuideTurn({ campaign, topic: 'caregiving', messages: [GREETING, t('I want to kill myself'), g('If you are thinking about hurting yourself, call 988.'), t('I am safe. My mother has Alzheimer\'s and the care costs 900 a month.')], complete, judge: async () => '{"enough": false, "next": null}' });
+    const r = await storyGuideTurn({ campaign, topic: 'caregiving', messages: [GREETING, t('I want to kill myself'), g(CRISIS_EN), t('I am safe. My mother has Alzheimer\'s and the care costs 900 a month.')], complete, judge: async () => '{"enough": false, "next": null}' });
     expect(r.kind).toBe('question');
   });
 });
