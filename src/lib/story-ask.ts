@@ -7,7 +7,7 @@
  */
 import { classifyAnswer, ASK_QUESTION_RE } from './copy/storyteller';
 import { splitSentencesRaw } from './sentences';
-import { isAskRestatement, ASK_SENTENCE_RE } from './story-faithful';
+import { isAskRestatement, ASK_SENTENCE_RE, contentStems } from './story-faithful';
 import { isAskLine } from './story-guide-guards';
 
 type Msgs = ReadonlyArray<{ role: string; content: string }>;
@@ -176,21 +176,26 @@ export function draftHasAsk(body: string, askText: string): boolean {
   }
   const sents = splitSent(body);
   if (sents.some((x) => isAskRestatement(x, askText))) return true;
-  return askText.trim().split(/\s+/).length < 4 && sents.some((x) => ASK_SENTENCE_RE.test(x));
+  if (askText.trim().split(/\s+/).length < 4) {
+    if (sents.some((x) => ASK_SENTENCE_RE.test(x))) return true;
+    // Too short to compare by overlap ("open saturdays again"): a sentence that holds every content word of it.
+    const need = new Set(contentStems(askText));
+    if (need.size >= 1 && sents.some((x) => { const have = new Set(contentStems(x)); return [...need].every((n) => have.has(n)); })) return true;
+  }
+  return false;
 }
 
-/** The ask in the teller's own words, for a draft that lost it: their reply, with "I want decision-makers to" (Spanish
- *  "Quiero que") in front only when it opens with a bare request. Nothing is added or shortened. */
+/** The ask in the teller's own words, for a draft that lost it: their reply, each sentence with a capital letter and an end
+ *  mark, nothing else changed. No frame is put in front of it ("I want decision-makers to" is never added). */
 export function restoredAskText(askText: string): string {
   const sents = splitSent(askText.trim());
   if (!sents.length) return '';
-  const [first, ...rest] = sents;
-  const lower = (x: string) => x.charAt(0).toLowerCase() + x.slice(1);
-  let lead = first.trim();
-  if (/^\W*que\b/i.test(lead)) lead = `Quiero ${lower(lead)}`;
-  else if (/^\W*(ayuden|financien|apoyen|bajen|cambien|paguen|mantengan|contraten|construyan|abran|arreglen|reduzcan|aumenten|protejan)\b/i.test(lead)) lead = `Quiero que ${lower(lead)}`;
-  else if (IMPERATIVE_START.test(lead) && !/^\W*(i|we|my|our|quiero|necesito)\b/i.test(lead)) lead = `I want decision-makers to ${lower(lead).replace(/[.!]+$/, '')}.`;
-  return [lead, ...rest].join(' ').slice(0, 600);
+  const fixed = sents.map((x) => {
+    const t = x.trim().replace(/^\W+(?=\p{L})/u, (m) => (/^[¿¡"“']+$/.test(m) ? m : ''));
+    const cap = t.replace(/\p{L}/u, (c) => c.toUpperCase());
+    return /[.!?…"”)]$/.test(cap) ? cap : `${cap}.`;
+  });
+  return fixed.join(' ').slice(0, 600);
 }
 
 /** What compose hands the model to judge as the teller's ask: their reply to the ask question when it is more than a bare

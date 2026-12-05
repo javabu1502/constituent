@@ -120,7 +120,7 @@ describe('fix 2: a dropped ask or number is one retry, never a deletion', () => 
     });
     expect(seen).toHaveLength(2);
     expect(seen[1]).toContain('the story leaves out what they want done: "Bring back the late run."');
-    expect(r.ok && r.body).toContain('I want decision-makers to bring back the late run.');
+    expect(r.ok && r.body).toContain('Bring back the late run.');
     expect(r.ok && r.body).toContain('$110 a week');
   });
 

@@ -91,10 +91,10 @@ export function lengthNoteFor(tellerWords: number, gaveAsk: boolean | 'judge', a
   const clip = askText.replace(/"/g, "'").slice(0, 300);
   const ask =
     gaveAsk === 'judge'
-      ? `\n\nTheir ask. The guide asked what they want decision-makers to understand or do${clip ? `, and their reply was: "${clip}"` : ''}. Judge it and put the result in "ask" in the JSON: their request in their own words, copied from what they typed, or null only when they truly declined ("I don't know", "nothing", "no sé" with nothing after it). A reply that begins "Don't ..." or "I don't know" and then says what they want is an ask: keep it, whole ("Don't let a town lose its only clinic" is an ask). When "ask" is not null, the last sentence of the story restates it in their terms and adds nothing to it. When it is null, the story has no sentence about what they want done and ends on their last fact.`
+      ? `\n\nTheir ask. The guide asked what they want decision-makers to understand or do${clip ? `, and their reply was: "${clip}"` : ''}. Judge it and put the result in "ask" in the JSON: their request in their own words, copied from what they typed, or null only when they truly declined ("I don't know", "nothing", "no sé" with nothing after it). A reply that begins "Don't ..." or "I don't know" and then says what they want is an ask: keep it, whole ("Don't let a town lose its only clinic" is an ask). When "ask" is not null, the story ends with it, written the way they said it as a plain first-person sentence ("Open the library on Saturdays again."), with no "I want decision-makers to" in front of it unless those were their words, and nothing added. When it is null, the story has no sentence about what they want done and ends on their last fact.`
       : gaveAsk
-        ? `\n\nTheir ask, in their own words: "${clip}". The last sentence restates it in their terms only, adding nothing to it. Put it in "ask" in the JSON.`
-        : '\n\nThey gave no ask. The story has no sentence that begins "I want decision-makers" or says anything about what they want done or understood. It ends on their last fact. Put null in "ask" in the JSON.';
+        ? `\n\nTheir ask, in their own words: "${clip}". The story ends with it, written the way they said it as a plain first-person sentence ("Open the library on Saturdays again."), with no "I want decision-makers to" in front of it unless those were their words, and nothing added. Put it in "ask" in the JSON.`
+        : '\n\nThey gave no ask. The story has no sentence about what they want done or understood. It ends on their last fact. Put null in "ask" in the JSON.';
   return `\n\nThe storyteller wrote ${tellerWords} words in total. Write the story as long as their facts allow, 300 words at most, with no minimum. Do not compress: each fact they gave gets its own clause or sentence, in plain complete sentences. A teller who gave 40 words may get a 45-word draft. Never add a sentence, a clause or a word of feeling to make it longer or fuller.${ask}`;
 }
 
@@ -271,7 +271,7 @@ export async function composeStory(input: ComposeInput): Promise<ComposeResult> 
     });
     // The teller's ask that the draft lacks: one retry names it. It is never added by code, and never deleted.
     if (!isRevision && ask && !draftHasAsk(json.body, ask)) {
-      problems.push({ code: 'omitted_ask', detail: ask, message: `the story leaves out what they want done: "${ask}". The last sentence restates it in their terms and adds nothing to it` });
+      problems.push({ code: 'omitted_ask', detail: ask, message: `the story leaves out what they want done: "${ask}". The story ends with it, in their own words, as a plain first-person sentence, and adds nothing to it` });
     }
     drafts.push({ json, ask, problems });
     // A pasted-looking draft is never worth an invented sentence: it ships, it does not retry.
