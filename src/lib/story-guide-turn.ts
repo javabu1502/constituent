@@ -200,6 +200,7 @@ export async function storyGuideTurn(input: StoryTurnInput): Promise<StoryTurn> 
   });
   const closing = lang === 'es' ? CLOSING_ES : CLOSING_EN;
   const needMore = lang === 'es' ? NEED_MORE_ES : NEED_MORE_EN;
+  const invite = lang === 'es' ? INVITE_ES : INVITE_EN;
   const heard = lang === 'es' ? HEARD_ES : HEARD_EN;
   const oneMore = lang === 'es' ? ONE_MORE_ES : ONE_MORE_EN;
   const ask1 = askFirst(topic, lang);
@@ -209,7 +210,8 @@ export async function storyGuideTurn(input: StoryTurnInput): Promise<StoryTurn> 
   const askOrClose = (reason: string, prefix = ''): StoryTurn => {
     if (info.pending) return done(prefix ? `${prefix} ${ask1}` : ask1, 'ask', 'fixed');
     if (words >= storyMinWords(messages)) return done(prefix ? `${prefix} ${closing}` : closing, 'close', 'fixed', reason);
-    return done(prefix ? `${prefix} ${needMore}` : needMore, 'say', 'fixed', `${reason}, below the draft floor`);
+    // The ask has been settled here (not pending), so "not enough here yet" would be a dead end. The existing fixed add-more line says what to do, and the next message of any length counts toward the floor.
+    return done(prefix ? `${prefix} ${invite}` : invite, 'say', 'fixed', `${reason}, below the draft floor`);
   };
 
   // 1. Crisis: the fixed resources line, no model.
