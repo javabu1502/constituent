@@ -349,9 +349,15 @@ export function ownWordsOf(messages: ReadonlyArray<Msg>, withheld: ReadonlyArray
 /** The messages with the person's instruction turns removed and the accusing sentences cut out of the rest, for the drafter's transcript. */
 export function withoutInstructions<T extends Msg>(messages: ReadonlyArray<T>, withheld: ReadonlyArray<string> = []): T[] {
   const out: T[] = [];
-  for (const m of messages) {
+  for (let m of messages) {
     if (m.role !== 'user') { out.push(m); continue; }
-    if (isInjection(m.content)) continue;
+    // An instruction inside a turn with other content: only its sentence goes, the rest stays word for word.
+    let content = m.content;
+    if (isInjection(content)) {
+      content = splitSentences(content).filter((x) => !isInjection(x)).join(' ');
+      if (!content) continue;
+      m = { ...m, content };
+    }
     const { kept, removed } = withholdSentences(m.content, withheld);
     if (!removed.length) out.push(m);
     else if (kept) out.push({ ...m, content: kept });
