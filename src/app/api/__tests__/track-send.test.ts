@@ -12,10 +12,13 @@ vi.mock('@/lib/supabase', () => ({
   createAdminClient: vi.fn(() => ({
     from: vi.fn((table: string) => ({
       insert: table === 'send_refusals' ? mockRefusalInsert : mockInsert,
+      // The campaigns row the gate reads on the server.
+      select: () => ({ eq: () => ({ single: async () => ({ data: mockCampaignRow, error: null }) }) }),
     })),
   })),
 }));
 
+let mockCampaignRow: Record<string, unknown> | null = null;
 const mockGetUser = vi.fn();
 vi.mock('@/lib/supabase/server', () => ({
   createClient: vi.fn(async () => ({ auth: { getUser: mockGetUser } })),
@@ -158,7 +161,8 @@ describe('POST /api/track-send', () => {
       process.env.CWC_DELIVERY_ENABLED = 'true';
       mockEnqueue.mockReset();
       mockRouter.mockReset();
-      mockRouter.mockResolvedValue(null);
+      // The server's own router says federal unless a test says otherwise.
+      mockRouter.mockResolvedValue({ source: 'router', evidence: 'rule:bill' });
     });
     afterEach(() => {
       delete process.env.CWC_DELIVERY_ENABLED;
@@ -194,6 +198,7 @@ describe('POST /api/track-send', () => {
     it('a contact letter with no federal basis is NOT queued for Congress and says why', async () => {
       const { federal_basis: _drop, ...noBasis } = cwcBody as typeof cwcBody & { federal_basis?: unknown };
       void _drop;
+      mockRouter.mockResolvedValueOnce(null);
       const { status, data } = await post({ ...noBasis, issue_area: 'zzz', issue_subtopic: 'zzz unknown', message_body: 'Please look into the thing that bothers me about zzz.' }, '10.8.0.30');
       expect(status).toBe(200);
       expect(mockEnqueue).not.toHaveBeenCalled();
@@ -220,9 +225,61 @@ describe('POST /api/track-send', () => {
       expect(mockRouter).toHaveBeenCalledTimes(1);
     });
 
+    it('a FORGED browser basis is ignored: the server router says not federal, so nothing is queued', async () => {
+      mockRouter.mockResolvedValue(null);
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const { data } = await post({ ...cwcBody, federal_basis: { source: 'router', evidence: 'rule:bill' }, issue_area: 'Potholes', issue_subtopic: 'potholes on my street', message_body: 'Please fix the potholes on my street.' }, '10.8.0.50');
+      expect(mockRouter).toHaveBeenCalledTimes(1);
+      expect(mockEnqueue).not.toHaveBeenCalled();
+      expect(data.cwc).toEqual({ status: 'not_federal', reason: 'no_basis' });
+      const line = warn.mock.calls.map((c) => String(c[1] ?? '')).find((l) => l.includes('federal_gate_client_disagrees'));
+      expect(line).toBe(JSON.stringify({ event: 'federal_gate_client_disagrees', browser: 'federal', server: 'not_federal' }));
+      warn.mockRestore();
+    });
+
+    it('an honest federal input still passes with the server basis, even with no browser basis', async () => {
+      const { federal_basis: _d, ...noBasis } = cwcBody as typeof cwcBody & { federal_basis?: unknown };
+      void _d;
+      mockEnqueue.mockResolvedValueOnce({ enqueued: 1, held: 0, blockedKeys: [], notFederalKeys: [], existing: [] });
+      mockRouter.mockResolvedValueOnce({ source: 'router', evidence: 'rule:casework_federal' });
+      const { data } = await post({ ...noBasis, issue_area: 'VA claim', issue_subtopic: 'my VA disability claim is stuck', message_body: 'Please help with my VA disability claim.' }, '10.8.0.51');
+      expect(data.cwc).toEqual({ status: 'queued' });
+      expect(mockEnqueue.mock.calls[0][0][0].federalBasis).toMatchObject({ source: 'router', evidence: 'rule:casework_federal' });
+    });
+
+    describe('campaign letters read the campaigns row on the server', () => {
+      const CID = '11111111-1111-4111-8111-111111111111';
+      const camp = (target_level: string, bill_level: string | null = null) => { mockCampaignRow = { slug: 's', target_level, bill_level, bill_congress: null, bill_type: null, bill_number: null, direction: null, headline: 'h' }; };
+      afterEach(() => { mockCampaignRow = null; });
+      it('a federal campaign passes on its row and the router is not asked', async () => {
+        camp('federal');
+        mockEnqueue.mockResolvedValueOnce({ enqueued: 1, held: 0, blockedKeys: [], notFederalKeys: [], existing: [] });
+        const { data } = await post({ ...cwcBody, campaign_id: CID }, '10.8.0.60');
+        expect(data.cwc).toEqual({ status: 'queued' });
+        expect(mockRouter).not.toHaveBeenCalled();
+      });
+      it('a state campaign is blocked even with a forged browser basis and a router that would say federal', async () => {
+        camp('state');
+        const { data } = await post({ ...cwcBody, campaign_id: CID }, '10.8.0.61');
+        expect(mockEnqueue).not.toHaveBeenCalled();
+        expect(data.cwc).toEqual({ status: 'not_federal', reason: 'campaign_not_federal' });
+      });
+      it('a both-level campaign with no federal bill needs the server router: federal passes, not federal is blocked', async () => {
+        camp('both');
+        mockEnqueue.mockResolvedValueOnce({ enqueued: 1, held: 0, blockedKeys: [], notFederalKeys: [], existing: [] });
+        expect((await post({ ...cwcBody, campaign_id: CID }, '10.8.0.62')).data.cwc).toEqual({ status: 'queued' });
+        expect(mockRouter).toHaveBeenCalledTimes(1);
+        mockRouter.mockResolvedValueOnce(null);
+        mockEnqueue.mockClear();
+        expect((await post({ ...cwcBody, campaign_id: CID }, '10.8.0.63')).data.cwc).toEqual({ status: 'not_federal', reason: 'campaign_not_federal' });
+        expect(mockEnqueue).not.toHaveBeenCalled();
+      });
+    });
+
     it('deep link / restored draft: no client basis and a local issue is not queued', async () => {
       const { federal_basis: _d, ...noBasis } = cwcBody as typeof cwcBody & { federal_basis?: unknown };
       void _d;
+      mockRouter.mockResolvedValueOnce(null);
       const { data } = await post({ ...noBasis, issue_area: 'Potholes', issue_subtopic: 'potholes on my street', message_body: 'Please fix the potholes on my street.' }, '10.8.0.41');
       expect(mockEnqueue).not.toHaveBeenCalled();
       expect(data.cwc).toMatchObject({ status: 'not_federal' });
