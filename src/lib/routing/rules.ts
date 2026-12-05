@@ -80,6 +80,25 @@ const BODY_PATTERNS: Array<[BodyId, RegExp]> = [
  */
 const FEDERAL_TOPIC =
   /\b(?:social security|medicare|veterans affairs|va hospitals?|the va|irs|uscis|federal student (?:loans?|aid)|student loan forgiveness|fafsa|tariffs?|farm bill|federal (?:budget|government|law|funding|minimum wage|taxes?|reserve)|debt ceiling|border patrol)\b/i;
+/**
+ * More programs and agencies that exist only at the federal level. Same rule as
+ * above: no state or local word anywhere in the issue or ask. Immigration
+ * courts are federal (Executive Office for Immigration Review); Head Start is
+ * created and funded by Congress and paid to grantees by HHS.
+ */
+const FEDERAL_AGENCY_TOPIC =
+  /\b(?:early head start|head start|immigration (?:courts?|judges?)|executive office for immigration review|eoir|fema|usps|(?:u\.?s\.? )?postal service|pell grants?|supplemental security income|social security disability|ssdi)\b/i;
+/** Acronyms matched case-sensitively: "ice" and "idea" are ordinary words. */
+const FEDERAL_ACRONYM = /\b(?:ICE|CBP|SSI)\b/;
+/**
+ * Federal-state programs (Medicaid and SNAP are the model case). Congress
+ * writes the rules and the federal share, states run the offices. The program
+ * name alone is not evidence; it counts only together with the word "federal",
+ * so a state office casework or state policy ask stays with the model.
+ */
+const FEDERAL_STATE_PROGRAM_NAME = /\b(?:Medicaid|SNAP|WIC|CHIP|TANF|CCDBG|IDEA|Title I|Title 1)\b/;
+const FEDERAL_STATE_PROGRAM_LONG = /\b(?:medicaid|child care and development (?:block )?grant|individuals with disabilities education act)\b/i;
+const FEDERAL_WORD = /\bfederal\b/i;
 const STATE_OR_LOCAL_MARK = /\b(?:state|statewide|legislature|county|city|town|municipal|local|school (?:board|district)|mayor|council|sheriff|jail|police)\b/i;
 
 /** Names that, when generic ("my representative"), are only a medium-confidence signal. */
@@ -133,7 +152,12 @@ export function classifyByRules(input: RouteInput): Classification | null {
       : { ok: true, source: 'rule', rule: 'casework_state', bodies: ['state_legislature'], confidence: 'high', reason: pick(input.lang, 'caseworkState') };
   }
 
-  if (named.length === 0 && FEDERAL_TOPIC.test(text) && !STATE_OR_LOCAL_MARK.test(text)) {
+  const federalTopic =
+    FEDERAL_TOPIC.test(text) ||
+    FEDERAL_AGENCY_TOPIC.test(text) ||
+    FEDERAL_ACRONYM.test(text) ||
+    (FEDERAL_WORD.test(text) && (FEDERAL_STATE_PROGRAM_NAME.test(text) || FEDERAL_STATE_PROGRAM_LONG.test(text)));
+  if (named.length === 0 && federalTopic && !STATE_OR_LOCAL_MARK.test(text)) {
     return { ok: true, source: 'rule', rule: 'federal_topic', bodies: ['us_congress'], confidence: 'high', reason: pick(input.lang, 'federalTopic') };
   }
   if (named.length === 1) {
