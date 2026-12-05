@@ -861,6 +861,37 @@ export function cosponsorToSupport(body: string): string {
   );
 }
 
+// A request line is anything that asks the official to act; only plain statements ahead of it are the person's own sentences.
+const ASK_REQUEST = /\b(?:please|urge|vote|votes|voting|cosponsor|co-sponsor|sponsor|support|oppose|reject|pass|approve|back|ask|asking|request|hope|need you|want you|count on|call on|press|fund|stop|keep)\b|\b(?:H\.?\s?R\.?|S\.|[AHS]\.?B\.?|[AS]JR)\s?\d/i;
+
+/** The sentences at the front of an ask that are not the request line: the person's own sentence, when the ask carries one. */
+export function askLeadSentences(ask: string): string[] {
+  return splitSentencesRaw(ask, { loose: true }).map((x) => x.trim()).filter((x) => x && !ASK_REQUEST.test(x));
+}
+
+const sameSentence = (a: string, b: string) => a.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim() === b.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+
+/**
+ * A sentence the letter already says elsewhere (the opening, or the sentence the ask opens with) is said once: a body sentence that is
+ * exactly one of them, word for word, is dropped from the body. Nothing is reworded, a near match is left alone, and at least two
+ * sentences always remain.
+ */
+export function dropRepeatedSentences(body: string, repeated: string[]): { body: string; removed: string[] } {
+  const want = repeated.map((x) => x.trim()).filter((x) => x.length >= 8);
+  if (!want.length) return { body, removed: [] };
+  const removed: string[] = [];
+  let remaining = splitSentencesRaw(body, { loose: true }).length;
+  const paras = body.split(/\n\s*\n/).map((para) => {
+    const ss = splitSentencesRaw(para, { loose: true });
+    const kept = ss.filter((x) => {
+      if (remaining > 2 && want.some((w) => sameSentence(x, w))) { removed.push(x); remaining--; return false; }
+      return true;
+    });
+    return kept.join(' ');
+  }).filter(Boolean);
+  return { body: removed.length ? paras.join('\n\n') : body, removed };
+}
+
 /**
  * The closing ask may begin with the person's own sentence ("A town this size needs a drugstore.") followed by the request line
  * ("Please vote yes on AB 266."). Every sentence before the request line has to be made of the person's own words (or the
@@ -869,8 +900,7 @@ export function cosponsorToSupport(body: string): string {
  */
 export function askBorrowedSentences(ask: string, theirWords: string, orgAsk = ''): string[] {
   const have = new Set(contentStems(`${theirWords} ${orgAsk}`));
-  // A request line is anything that asks the official to act; only plain statements ahead of it have to be theirs.
-  const request = /\b(?:please|urge|vote|votes|voting|cosponsor|co-sponsor|sponsor|support|oppose|reject|pass|approve|back|ask|asking|request|hope|need you|want you|count on|call on|press|fund|stop|keep)\b|\b(?:H\.?\s?R\.?|S\.|[AHS]\.?B\.?|[AS]JR)\s?\d/i;
+  const request = ASK_REQUEST;
   const bad: string[] = [];
   const sentences = splitSentencesRaw(ask, { loose: true }).map((x) => x.trim()).filter(Boolean);
   for (const s of sentences) {

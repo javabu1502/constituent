@@ -98,7 +98,7 @@ const AI_CADENCE = new RegExp(
 const AI_GLUE = new RegExp(
   [
     // A campaign point joined to the person's story by a bridge that says nothing.
-    /\bwhich is exactly\b/,
+    /\b(?:which|that|this) is exactly\b/,
     // A last line that restates the letter in the abstract.
     /\bpart of a (?:larger|broader|bigger|wider) (?:pattern|problem|picture|issue|story)\b/,
     /\b(?:no|every) (?:family|school district|community|town|household|worker|patient|person)s? should have to\b/,

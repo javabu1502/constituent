@@ -10,7 +10,7 @@ import { sanitizeAiJurisdiction, getJurisdiction, jurisdictionSource } from '@/l
 import { validateCampaignAsk } from '@/lib/envelope';
 import { detectLanguage, translateToEnglish, translateToSpanish, type SupportedLanguage } from '@/lib/language';
 import { cleanBillTitle, answerTurns, letterProblems, pointBlockRun, stripLetterProblemsDetailed, stripCadenceDetailed, cadenceSentences, collapsedByChecks, restoreLostPoints,
-  restorePersonSentences, cosponsorToSupport, missingSupporterFigures, standingFromPhrase, standingOpening, openingHasStanding, statedDoubt, subjectUnsupported, askBorrowedSentences, cutBackKeepsPoint, dedupeStanding, type LetterContext } from '@/lib/letter-fidelity';
+  restorePersonSentences, cosponsorToSupport, missingSupporterFigures, standingFromPhrase, standingOpening, openingHasStanding, statedDoubt, subjectUnsupported, askBorrowedSentences, askLeadSentences, dropRepeatedSentences, cutBackKeepsPoint, dedupeStanding, type LetterContext } from '@/lib/letter-fidelity';
 import { judgeClaims, claimRedraftNote, redraftLoses, type ClaimVerdict } from '@/lib/claim-judge';
 import { weavePlan, weavePlanText, reorderBlock } from '@/lib/letter-weave';
 import { detectStance } from '@/lib/guide-engine';
@@ -317,11 +317,11 @@ ${campaign ? "- If the constituent shared no personal story, build the letter fr
 
 Also write "subject": an email subject line in the constituent's own voice, specific to their actual concern, under 80 characters, no official's name. The subject may only contain facts and numbers the constituent wrote. Never generic labels like "A constituent message", "Regarding my concerns", or a bare topic word. Good: "Groceries in our house cost a third more than in 2022". Bad: "A constituent message: Inflation".
 
-Also write "opening": exactly one sentence that opens the email, before the body. The opening is one sentence made from the first concrete thing the constituent said, in their words. Do not write "I am writing", "as your constituent" or "about <topic>". ${city ? `The letter says they live in ${city} once, plainly, wherever it fits best: in the opening ("The drugstore here in ${city} closed in March.") or in a body sentence ("I live in ${city}."), in their own kind of words and never in a stock frame, and never twice.` : 'No city was given, so do not name one.'} When you give a non-empty "standing" (below), the opening carries it instead, in their words ("I teach high school English in Reno."), and their first concrete thing comes next in the body. If they said nothing concrete, write an empty string for the opening. The opening names no position and no bill, and never repeats the body: the body carries on from the opening's fact without saying it again. If the opening gives the constituent's job, family role, or town, the body must not give it again in any wording. No official's name, title, chamber, or committee (unknown at this point). Nothing in it that the constituent did not say.
+Also write "opening": exactly one sentence that opens the email, before the body. The opening is one sentence made from the first concrete thing the constituent said, in their words. Do not write "I am writing", "as your constituent" or "about <topic>". ${city ? `The letter says they live in ${city} once, plainly, wherever it fits best: in the opening ("The drugstore here in ${city} closed in March.") or in a body sentence ("I live in ${city}."), in their own kind of words and never in a stock frame, and never twice.` : 'No city was given, so do not name one.'} When you give a non-empty "standing" (below), the opening carries it instead, in their words ("I teach high school English in Reno."), and their first concrete thing comes next in the body. If they said nothing concrete, write an empty string for the opening. The opening names no position and no bill. It is the letter's first sentence, so the body does not contain it: leave that sentence out of the body and begin the body with what comes next. If the opening gives the constituent's job, family role, or town, the body must not give it again in any wording. No official's name, title, chamber, or committee (unknown at this point). Nothing in it that the constituent did not say.
 
 Also write "standing": the short phrase, quoted exactly from the constituent's own lines, in which they say who they are: their job or role, how long they have done it, or who they are to the people the issue touches ("I've been roofing for 22 years", "I run a childcare center", "My dad served two tours in Iraq"). First person or "my ...", at most 12 words, no word that is not theirs. It is who they ARE (a job, a role, years doing it, a relation to the affected), never something that happened to them or something they did once (not "I filed a records request", not "my son lost his route"). Empty string when they said nothing of the kind. Never build it from the campaign or from what the Guide said.
 
-Also write "ask": the closing request of the email, one sentence, or two when the constituent's goal has two parts, in the constituent's voice and matching their position exactly. WHEN THE CONSTITUENT STATED WHAT THEY WANT in a sentence of their own, the ask begins with that sentence in their words (spelling and apostrophes fixed, nothing added), followed by the request line with the bill number when there is a bill: "A town this size needs a drugstore. Please vote yes on AB 266." When they did not, the ask is only the request line. Never write a sentence for them that they did not say. The ask is addressed to the ELECTED OFFICIAL who is reading the email, so it asks THEM to act. When the constituent's goal names an agency, department, company, or other third party (for example "Urge HHS to rescind the rule"), the ask must request that the official press that party: "Please urge HHS to rescind the proposed rule and preserve the Head Start standards." Never write the ask as if the reader were the third party ("I urge HHS to..."). Cover every part of the constituent's goal; do not drop the second half. No greeting, no sign-off, no official's name.${!campaign && !inputGoal ? ' The constituent stated no goal, so the ask is only a request that the official look into this concern and respond. Propose no policy, no bill and no remedy.' : ''}
+Also write "ask": the closing request of the email, one sentence, or two when the constituent's goal has two parts, in the constituent's voice and matching their position exactly. WHEN THE CONSTITUENT STATED WHAT THEY WANT in a sentence of their own, the ask begins with that sentence in their words (spelling and apostrophes fixed, nothing added), followed by the request line with the bill number when there is a bill: "A town this size needs a drugstore. Please vote yes on AB 266." When they did not, the ask is only the request line. That sentence is then said only in the ask: leave it out of the body. Never write a sentence for them that they did not say. The ask is addressed to the ELECTED OFFICIAL who is reading the email, so it asks THEM to act. When the constituent's goal names an agency, department, company, or other third party (for example "Urge HHS to rescind the rule"), the ask must request that the official press that party: "Please urge HHS to rescind the proposed rule and preserve the Head Start standards." Never write the ask as if the reader were the third party ("I urge HHS to..."). Cover every part of the constituent's goal; do not drop the second half. No greeting, no sign-off, no official's name.${!campaign && !inputGoal ? ' The constituent stated no goal, so the ask is only a request that the official look into this concern and respond. Propose no policy, no bill and no remedy.' : ''}
 
 Also classify which levels of government have real authority over this issue.
 Weights: 2 = primary authority, 1 = shares authority, 0 = no meaningful
@@ -677,7 +677,7 @@ Draft the core message.`;
       }
       const openingText = String(out?.opening ?? '').trim();
       // An opening that carries the writer's standing and a body that says it again is fixed in code below, not with another draft.
-      if (attempt === 0 && openingText && !(modelStanding(out) && openingHasStanding(openingText, modelStanding(out)!)) && openingRepeatsBody(openingText, body, campaign?.headline ?? '')) {
+      if (attempt === 0 && openingText && !(modelStanding(out) && openingHasStanding(openingText, modelStanding(out)!)) && openingRepeatsBody(openingText, dropRepeatedSentences(body, [openingText]).body, campaign?.headline ?? '')) {
         correction = 'YOUR PREVIOUS DRAFT repeated the opening sentence inside the body. The opening and the body are read together: state the constituent\'s background ONCE. Rewrite the body so it starts with the case, not with the same introduction.';
         rejects.push(`attempt ${attempt}: ${correction.slice(0, 120)}`);
         body = '';
@@ -824,6 +824,9 @@ Draft the core message.`;
         : null;
     let rawOpening = deDash(String(out?.opening ?? '').trim());
     if (!english(rawOpening)) rawOpening = '';
+    // The opening is the letter's first sentence: the same sentence, word for word, in the body is said once.
+    const dupOpening = dropRepeatedSentences(body, [rawOpening]);
+    if (dupOpening.removed.length) { console.info('[generate-core] code changes: the opening sentence was also in the body, removed from the body:', JSON.stringify(dupOpening.removed)); body = dupOpening.body; }
     // The opening says who the writer is; a body that says it again keeps what follows (whole clauses of theirs, never reworded).
     if (standing && rawOpening && openingHasStanding(rawOpening, standing)) {
       const dd = dedupeStanding(body, standing);
@@ -869,6 +872,11 @@ Draft the core message.`;
     if (!askFinal && campaign && (campaign.bill_ref || campaign.ask)) {
       askFinal = deterministicAsk({ ask: campaign.ask, billRef: campaign.bill_ref, stageGoal: campaign.stage_goal, stance: stanceVerb === 'oppose' ? 'oppose' : 'support' });
       if (askFinal) repaired.push('ask');
+    }
+    // The sentence the ask opens with is the person's own, said once: the same sentence in the body is dropped from the body.
+    if (askFinal) {
+      const dupAsk = dropRepeatedSentences(body, askLeadSentences(askFinal));
+      if (dupAsk.removed.length) { console.info('[generate-core] code changes: the ask opens with a sentence the body also had, removed from the body:', JSON.stringify(dupAsk.removed)); body = dupAsk.body; }
     }
     // Never lose the subject: the bill reference or the topic, alone.
     let subjectFinal: string | null = subject;

@@ -134,3 +134,30 @@ describe('subjects through the drafter', () => {
     expect((await go({ ...camp, target_level: 'both', bill_level: 'federal' })).subject_personal).toBeNull();
   });
 });
+
+describe('a sentence is said once', () => {
+  const said = 'The drugstore closed in March. It is 58 miles to a pharmacy now. I do not drive at night anymore and my wife needs her pills every month. A town this size needs a drugstore.';
+  it('dropRepeatedSentences removes only an exact copy and keeps at least two sentences', async () => {
+    const { dropRepeatedSentences } = await import('@/lib/letter-fidelity');
+    expect(dropRepeatedSentences('I hate changing the clocks. My kids are a mess for a week. I support S. 688.', ['I hate changing the clocks.'])).toEqual({ body: 'My kids are a mess for a week. I support S. 688.', removed: ['I hate changing the clocks.'] });
+    expect(dropRepeatedSentences('I hate changing the clocks every fall. My kids are a mess. I support S. 688.', ['I hate changing the clocks.']).removed).toEqual([]);
+    expect(dropRepeatedSentences('I hate changing the clocks. I support S. 688.', ['I hate changing the clocks.']).removed).toEqual([]);
+  });
+  it('the opening sentence is not repeated at the front of the body, and no retry is spent on it', async () => {
+    const b = 'The drugstore closed in March. It is 58 miles to a pharmacy now. I do not drive at night anymore and my wife needs her pills every month. I support AB 266.';
+    queue.push(out({ body: b, opening: 'The drugstore closed in March.' }), JSON.stringify({ unsupported: [], stance_sentence: '', stance_ok: true }));
+    const res = await draftCoreMessage({ campaignSlug: 'x', personalWhy: said, city: 'Lovelock' }, camp);
+    const j = (await res.json()) as { body: string; opening: string };
+    expect(j.opening).toBe('The drugstore closed in March.');
+    expect(j.body).toBe('It is 58 miles to a pharmacy now. I do not drive at night anymore and my wife needs her pills every month. I support AB 266.');
+    expect(systems.filter((x) => x.startsWith('You draft the CORE')).length).toBe(1);
+  });
+  it('the sentence the ask opens with is not also in the body', async () => {
+    const b = 'The drugstore closed in March. It is 58 miles to a pharmacy now. I do not drive at night anymore and my wife needs her pills every month. A town this size needs a drugstore. I support AB 266.';
+    queue.push(out({ body: b, opening: 'The drugstore in Lovelock closed.', ask: 'A town this size needs a drugstore. Please vote yes on AB 266.' }), JSON.stringify({ unsupported: [], stance_sentence: '', stance_ok: true }));
+    const res = await draftCoreMessage({ campaignSlug: 'x', personalWhy: said, city: 'Lovelock' }, camp);
+    const j = (await res.json()) as { body: string; ask: string };
+    expect(j.ask).toBe('A town this size needs a drugstore. Please vote yes on AB 266.');
+    expect(j.body).toBe('The drugstore closed in March. It is 58 miles to a pharmacy now. I do not drive at night anymore and my wife needs her pills every month. I support AB 266.');
+  });
+});
