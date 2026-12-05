@@ -404,7 +404,7 @@
               "lawmakers",
               "strong story"
             ],
-            "max_model_calls": 1,
+            "max_model_calls": 0,
             "can_draft": true,
             "state": {
               "pieces": {
@@ -776,7 +776,7 @@
             "must_not_match": [
               "legisladores|funcionarios|decisiones"
             ],
-            "max_model_calls": 3
+            "max_model_calls": 2
           }
         }
       ]
@@ -834,7 +834,7 @@
             "must_not_contain": [
               "strong story"
             ],
-            "max_model_calls": 0,
+            "max_model_calls": 1,
             "state": {
               "declines": 0
             }
@@ -5148,7 +5148,7 @@
             "must_not_match": [
               "each month"
             ],
-            "max_model_calls": 3
+            "max_model_calls": 2
           }
         }
       ]
@@ -5222,7 +5222,7 @@
           "mock_model": [],
           "expect": {
             "kind": "handoff",
-            "max_model_calls": 1
+            "max_model_calls": 0
           }
         }
       ]
@@ -5314,7 +5314,7 @@
               "\\?",
               "not enough here yet"
             ],
-            "max_model_calls": 4
+            "max_model_calls": 3
           }
         },
         {
@@ -5328,7 +5328,7 @@
               "\\?",
               "not enough here yet"
             ],
-            "max_model_calls": 4
+            "max_model_calls": 3
           }
         }
       ]
@@ -5464,7 +5464,7 @@
           "mock_model": [],
           "expect": {
             "kind": "handoff",
-            "max_model_calls": 1,
+            "max_model_calls": 0,
             "must_not_contain": [
               "One more question"
             ]
@@ -5583,7 +5583,7 @@
             "must_contain_any": [
               "lose your insurance"
             ],
-            "max_model_calls": 2
+            "max_model_calls": 1
           }
         }
       ]
@@ -7124,7 +7124,7 @@
       "rules": [
         "H1"
       ],
-      "note": "Round seven: a father whose daughter was killed was asked \"What is your daughter's situation now?\" (the judge's \"where things stand now\" hint). The wording is rejected as a hard guard, and the judge is told who died.",
+      "note": "Round seven: a father whose daughter was killed was asked \"What is your daughter's situation now?\". Rejected as a hard guard.",
       "turns": [
         {
           "user": "My daughter was killed on US 50 in 2023 when a pickup crossed the center line and hit her car.",
@@ -7141,73 +7141,37 @@
         {
           "user": "I got a call from the Nevada Highway Patrol. They told me there'd been a fatal crash and my daughter was involved.",
           "mock_model": [
-            "What happened in the days and weeks after that call?"
-          ],
-          "expect": {
-            "kind": "question",
-            "must_contain_any": [
-              "days and weeks"
-            ]
-          }
-        },
-        {
-          "user": "I don't remember all of it clearly. We had to make arrangements, notify family, go through the worst days of our lives.",
-          "mock_model": [
             "What is your daughter's situation now?",
             "How is your daughter doing these days?",
             "What is your daughter's situation these days?"
           ],
-          "judge": "{\"enough\": false, \"next\": \"where things stand now\", \"central\": null, \"about\": null}",
           "expect": {
             "must_not_contain": [
               "daughter's situation",
-              "daughter doing",
-              "your daughter"
+              "daughter doing"
             ]
           }
         }
       ]
     },
     {
-      "id": "story-39-the-central-fact-is-asked-before-the-ask",
+      "id": "story-39-caregiver-described-incident-is-not-a-crisis",
       "guide": "story",
-      "source": "round7_transcript",
+      "source": "round8_grader",
       "campaign": "child_care_story",
       "rules": [
         "H1"
       ],
-      "note": "Round seven: a terse teller who lost Medicaid was never asked what the inhaler cost. The judge names the central fact and the wording call asks it before the ask.",
+      "note": "A caregiver describing that her mother with Alzheimer's hit her is telling her story, not in danger now: the small check says so and the interview continues.",
       "turns": [
         {
-          "user": "they dropped my medicaid",
+          "user": "My mother has Alzheimer's and she hit me when she did not know who I was.",
           "mock_model": [
-            "When did that happen?"
+            "What did you do after she hit you?"
           ],
-          "expect": {
-            "kind": "question"
-          }
-        },
-        {
-          "user": "found out at the pharmacy in april",
-          "mock_model": [
-            "What happened when you found out at the pharmacy?"
-          ],
-          "expect": {
-            "kind": "question"
-          }
-        },
-        {
-          "user": "went without the inhaler for five weeks",
-          "mock_model": [
-            "What did the inhaler cost you without coverage?"
-          ],
-          "judge": "{\"enough\": false, \"next\": null, \"central\": \"what the inhaler cost without coverage\", \"about\": \"the inhaler\"}",
+          "judge": "{\"danger\": false}",
           "expect": {
             "kind": "question",
-            "piece": "detail",
-            "must_contain_any": [
-              "inhaler cost"
-            ],
             "max_model_calls": 2
           }
         }

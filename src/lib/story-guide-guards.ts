@@ -22,7 +22,6 @@ import { looksSpanish } from './interview-handoff';
 import { numbersIn } from './story-numbers';
 import { classifyAnswer, declinedQuestions } from './copy/storyteller';
 import { splitSentences } from './sentences';
-import { contentStems } from './story-faithful';
 
 export type Msgs = ReadonlyArray<{ role: string; content: string }>;
 export type Lang = 'en' | 'es';
@@ -291,6 +290,30 @@ export function hardshipIn(text: string): { term: string; clauseStems: string[] 
   return null;
 }
 
+// ---------------------------------------------------------------- "I don't know"
+
+const DONT_KNOW = /^\W*(?:honestly,?\s+|um+,?\s+|well,?\s+)?(?:i\s+)?(?:really\s+)?(?:do not|don'?t|dont|can'?t|cannot|can not)\s+(?:know|remember|recall)\b|^\W*(?:i\s+)?(?:have\s+)?no (?:idea|clue)\b|^\W*(?:not sure|no s[eé](?![\p{L}])|no lo s[eé]|no me acuerdo|no recuerdo|ni idea|no estoy segur[oa])/iu;
+
+/** Their answer says they do not know or do not remember (a short answer; a long one that also says other things is an answer). */
+export const isDontKnow = (t: string): boolean => t.trim().split(/\s+/).length <= 14 && DONT_KNOW.test(t.trim());
+
+/** Guide questions answered with "I don't know" or "I don't remember": never asked again, in the same or other words. */
+export function dontKnowQuestions(messages: Msgs): string[] {
+  const out: string[] = [];
+  messages.forEach((m, i) => {
+    if (m.role !== 'user' || !isDontKnow(m.content)) return;
+    const prev = messages[i - 1];
+    if (prev && prev.role === 'assistant' && hasQuestion(prev.content)) out.push(stripOneMore(prev.content));
+  });
+  return out;
+}
+
+/** The last two answers were both "I don't know": the story questions are finished. */
+export function twoDontKnows(messages: Msgs): boolean {
+  const mine = messages.filter((m) => m.role === 'user').map((m) => m.content);
+  return mine.length >= 2 && isDontKnow(mine[mine.length - 1]) && isDontKnow(mine[mine.length - 2]);
+}
+
 // ---------------------------------------------------------------- a death the teller stated
 
 const DEATH_TERMS = /(?<![\p{L}])(was killed|were killed|got killed|killed|died|dies|dead|death|passed away|passed on|has passed|passed|murdered|was murdered|lost (?:my|our)|murió|murio|murieron|fue asesinad[oa]|falleci\w*|perdí a)(?![\p{L}])/iu;
@@ -317,17 +340,6 @@ export function deathsIn(messages: Msgs): string[] {
     }
   }
   return out;
-}
-
-/** The judge's central fact is one the Guide already asked: its content words (three of them, or all when it has fewer) sit in one earlier question. The judge is told never to name an asked fact; this is the backstop, so nothing is asked twice. */
-export function centralAlreadyAsked(central: string, asked: string[]): boolean {
-  const cs = [...new Set(contentStems(central))];
-  if (!cs.length) return false;
-  const need = Math.min(3, cs.length);
-  return asked.some((q) => {
-    const qs = new Set(contentStems(q));
-    return cs.filter((x) => qs.has(x)).length >= need;
-  });
 }
 
 /** The sentence put into the model's instructions when a death was stated. */
@@ -540,6 +552,12 @@ export function checkReply(reply: string, ctx: GuardCtx): Violation[] {
   for (const q of declinedQuestions(messages)) {
     if (reasksDeclined(question, q)) {
       push('c', question, `they declined this: "${q}"`);
+      break;
+    }
+  }
+  for (const q of dontKnowQuestions(messages)) {
+    if (reasksDeclined(question, q) || repeatKind(question, q) !== null || (intentOf(question) === intentOf(q) && intentOf(q) !== 'other' && sameSubject(question, q))) {
+      push('c', question, `they said they do not know or remember this: "${q}". Do not ask it again in other words; ask about something else they said`);
       break;
     }
   }

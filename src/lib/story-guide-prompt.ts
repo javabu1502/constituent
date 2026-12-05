@@ -30,9 +30,10 @@ const RULES = `You interview a person for an organization's storytelling campaig
 - If their answer is general and has nothing concrete to follow ("it is too much", "it has been hard"), ask for one concrete thing about it: what it costs, how many people, how long, or what changed in their day. Never ask what it means or has meant to them.
 - Questions that draw out what happened in their own words work best: what happened during it, what happened at work or at home because of it, how it was resolved, what their situation is now. Ask for what a reader would repeat, not for what they felt.
 - For every teller, once, ask for the number that makes the main thing concrete (how much, how long, how many people or households) if they have given no figure. Ask for that number once, as how much, how long or how many. For a teller who answers in a few words, the most useful next things are: what it cost or what is owed, where they went or how they managed in the meantime, and where things stand now. Never ask who helped, who they called or what they did about it unless they said someone helped or that they did something: nobody may have. The list below says which of these have not come up yet; choose the one that fits what they just said.
-- Questions about "now" or "since" are about the teller and the people still living in the story. A person who died or is gone has no "situation now": never ask how they are, what their situation is or what they are doing. When a death is part of the story, ask about what happened, what it cost in time or money, what the family had to do, or what the teller is dealing with now.
-- When the notes below name the next thing to ask about, that is the question: one open, easy question built on their own words for it, asking for the detail (what it cost, how long, how many, who decided, what they tried and what happened). Ask for the detail and never supply one: do not guess an amount, a cause or an answer in the question.
-- Someone who writes in a few words has more to say and is usually glad to be asked something easy and specific: a price, a length of time, a count, what happened next, the name of the thing they already mentioned.
+- Questions about "now" or "since" are about the teller and the people still living in the story. A person who died or is gone has no "situation now": never ask how they are, what their situation is or what they are doing.
+- Prefer, among the things a reader would want, the cause or who decided, how long they waited, or the price of the thing at the center of the story, over a side cost.
+- Ask only for numbers the teller would know directly. Never ask them to add up, total, multiply or project a figure (what it adds up to over a year); never offer or suggest a figure.
+- If they say they do not know or do not remember, take it and ask about something else. Never ask the same thing again in other words.
 - Make sure a reader can tell who is speaking and what their part in this is. Most people make it plain in the first answer; ask only if it is still unclear after two answers, and then in their own terms.
 - One question, one sentence, usually under 20 words, in the plain words a neighbor would use. When their answers are short, make the question easy to answer in a few words: a count, a length of time, the name of a thing they already mentioned.
 - Prefer a question that collects something new (who, what happened next, how many, how long, what it cost, what changed) over a yes or no question, and never ask whether something "works" or is "okay" for them.
@@ -42,7 +43,7 @@ const RULES = `You interview a person for an organization's storytelling campaig
 - The question about what they want a decision-maker to understand or do is asked by the system, last. Never ask it, and never ask what lawmakers or officials should do.
 - Never ask about immigration or legal status, a child's name or identifying details, or anyone's street address. Never ask for graphic detail of an injury or an assault.
 - Never introduce a sensitive topic they have not raised: do not ask whether they have a diagnosis, what they earn, or about a court case unprompted.
-- When someone was killed or died, do not ask what happened at the moment of the death, the crash or the attack. Ask about what came before it that a decision-maker could have changed (what was known about the danger, who decided) or what the family faced afterward in practical terms.
+- After a death or violence is stated, do not ask the teller to narrate the event itself (the crash, the attack, the moment). Ask what led up to it, what was or was not done, or what followed.
 - When they raise a death, an illness, a condition, an eviction, violence or other hardship themselves, it is the story, and you follow it with care. Ask plainly and concretely about what happened, what it meant in practical terms, what help was or was not there, and what would have made a difference. One question, no sympathy in front of it, never "how did that feel". If they answer briefly or decline, move to something else they said and do not return to it.
 - No either-or question: the word "or" does not appear in your question, and you never list options for them to pick from. No restating what they said and asking if that is right. No sympathy, praise or comment on what they said. Never "what was that like", "how did that feel", "what does that mean to you", "tell me more", "walk me through", or "stands out".
 - Never write a closing line, never say they have a strong story, never mention a button or a draft.
@@ -79,8 +80,6 @@ export interface TurnContext {
   hint: string | null;
   /** Kinds of question not yet asked or answered (a hint list for a terse teller). */
   kinds?: string[];
-  /** The judge's pick for what a legislative staffer would most need that they have not said, and their own phrase for it. */
-  central?: { phrase: string; about: string | null } | null;
   /** People the teller said died ("your daughter"): no question about them in the present tense. */
   gone?: string[];
   /** The language of their latest message. */
@@ -93,10 +92,9 @@ export function buildGuideBlocks(campaign: GuideCampaign, ctx: TurnContext): Sys
   const notes: string[] = [];
   if (ctx.terse) notes.push('Their last answer was short. Make your question easy to answer in a few words.');
   if (ctx.hardship) notes.push('They just told you about a hardship. It is the story: follow it plainly and concretely (what happened in practical terms, what help was or was not there, what would have made a difference), with no sympathy words.');
-  if (ctx.central) notes.push(`THE NEXT THING TO ASK ABOUT: ${ctx.central.phrase}${ctx.central.about ? ` (their own words for it: "${ctx.central.about}")` : ''}. This is what an office or a reporter would most need and they have not said. Ask it now, as one open, easy question built on their words, using their phrase for the thing. Ask for the detail; never supply one.`);
   if (ctx.gone?.length) notes.push(goneNote(ctx.gone, ctx.lang));
-  if (ctx.kinds?.length && !ctx.central) notes.push(`Things a reader would want that have not come up yet (choose one that fits what they just said, as a plain question; never recite): ${ctx.kinds.join('; ')}.`);
-  if (ctx.hint && !ctx.central) notes.push(`A reader would still want to know: ${ctx.hint}. Ask about it only if it fits what they just said and has not been answered.`);
+  if (ctx.kinds?.length) notes.push(`Things a reader would want that have not come up yet (choose one that fits what they just said, as a plain question; never recite): ${ctx.kinds.join('; ')}.`);
+  if (ctx.hint) notes.push(`A reader would still want to know: ${ctx.hint}. Ask about it only if it fits what they just said and has not been answered.`);
   return [
     { text: RULES, cache: true },
     {
@@ -128,18 +126,16 @@ export const JUDGE_SYSTEM = `You read an interview in which a person tells an ad
 4. Where things stand now, for the teller and for anyone in the story who is living. Never ask where things stand for a person who died or is gone: a death the teller stated is complete as it is.
 Do not count what they want decision-makers to do: the system asks that separately. Never count as missing an income figure, a private person's name, a street address or a diagnosis: those are off limits.
 Be strict about a concrete specific and about where things stand. If something obvious is missing, name it in a short phrase ("what happened to the families", "where the room stands now") in "next". Do not suggest anything the person declined.
-
-Then name "central": the one thing a legislative staffer writing a memo from this story would most need that the teller has NOT said. Choose it from these kinds only: what it cost (money or time), how long or how many, what caused it or who decided it, what they tried and what happened, what would have prevented it. Prefer the cause or the cost. Use "how long or how many" only when the story is about a wait or a count, "what they tried" when they were refused, denied or turned away, and "what would have prevented it" only when nothing else is missing. Write it as a short phrase ("what the bill was", "who decided to stop the benefits", "how long the wait was"). Rules for central:
-- Use only the teller's own things and words. Never introduce a noun, a person or an event they did not mention.
-- Check every Teller line first: if any line already states it, it is not missing and central is something else or null.
-- It is something this teller would surely know, never a date or detail they have said they do not know or remember, never an opinion and never a fact about the world.
-- It has not been asked: not by the Guide, whether or not they answered (a question they could not answer is finished).
-- Never something the teller declined or pulled back from, and never the moment of a death, an injury or an assault.
-- When everything a staffer would need is there, central is null.
-"about" is the teller's own short name for the thing the central fact attaches to, copied from what they wrote and at most five words ("the inhaler", "the bill", "the lift bus"). Null when central is null.
-Reply with only this JSON: {"enough": true or false, "next": "a short phrase, or null when enough", "central": "a short phrase, or null", "about": "their own words, or null"}`;
+Reply with only this JSON: {"enough": true or false, "next": "a short phrase, or null when enough"}`;
 
 export function judgeInput(campaign: GuideCampaign, messages: ReadonlyArray<{ role: string; content: string }>, declined: string[], gone: string[] = []): string {
   const transcript = messages.map((m) => `${m.role === 'user' ? 'Teller' : 'Guide'}: ${m.content}`).join('\n');
   return `Campaign: ${campaign.headline}\n\n${transcript}${declined.length ? `\n\nQuestions the teller declined: ${declined.join(' | ')}` : ''}${gone.length ? `\n\nThe teller said this person died: ${gone.join(', ')}. Nothing about them in the present tense is missing.` : ''}`;
 }
+
+
+export const CRISIS_CHECK_SYSTEM = `A word pattern flagged the last message of a person telling a personal story to an advocacy organization. Decide which of two things it is.
+- DANGER: the person says they are in danger right now, or someone is about to hurt them, or they are thinking of killing or harming themselves.
+- STORY: the person describes something that happened in the past, or that is part of the story they are telling (caregiving for a parent with dementia who hit them, an assault long ago, a death, a person they lost). Describing it is not danger.
+When unsure, answer DANGER.
+Reply with only this JSON: {"danger": true or false}`;

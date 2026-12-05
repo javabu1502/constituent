@@ -340,10 +340,13 @@ export function titleProblems(title: string, tellerMsgs: string[], topic: Readon
     if (!where.length) return;
     // (i) the words the title puts around it share a content word with a sentence where they gave it.
     const win = tw.slice(Math.max(0, i - 5), i + 6).filter((_, j) => j !== Math.min(i, 5)).join(' ');
-    const near = contentStems(win, topic).filter((x) => !UNIT_NOUNS.has(x));
+    // Only the number's own unit ('years' after 'three') is left out of the words around it; another unit word ('day off') may bind it.
+    const ownUnit = UNIT_NOUNS.has((tw[i + 1] ?? '').toLowerCase().replace(/[^\p{L}]/gu, '')) ? stem(tw[i + 1]) : '';
+    const notUnit = (x: string) => x !== ownUnit;
+    const near = contentStems(win, topic).filter(notUnit);
     // The campaign's own words (bill, fine) are left out of the first look so a topic word alone does not vouch for a number;
     // when that finds nothing, the same words may, since the teller's clause is often only "the bill was 52,000 dollars".
-    const nearAll = contentStems(win).filter((x) => !UNIT_NOUNS.has(x));
+    const nearAll = contentStems(win).filter(notUnit);
     const matches = (words: string[]) => where.some((x) => { const set = new Set(contentStems(x)); return words.some((st) => hasNear(set, st)); });
     // "$100 a week": the amount and its rate, both in their clause.
     const rate = tw.slice(i + 1, i + 4).join(' ').toLowerCase().match(/^(?:an?|per|each|every)\s+(week|month|day|hour|year)\b|^(weekly|monthly|daily|hourly|yearly)\b/);

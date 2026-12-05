@@ -1,12 +1,13 @@
 import { describe, it, expect } from 'vitest';
 import { storyGuideTurn, type Complete } from '../story-guide-turn';
-import { centralAlreadyAsked, checkReply, deathsIn, presentTenseAboutDead } from '../story-guide-guards';
+import { checkReply, dontKnowQuestions, isDontKnow, twoDontKnows, deathsIn, presentTenseAboutDead } from '../story-guide-guards';
 import { titleProblems, absenceClaims, isChatTalk } from '../story-faithful';
 import { dropAbsenceFromTitle, repairDraft, badSentences } from '../story-draft-check';
 import { composeStory } from '../story-compose';
 import { draftHasAsk, restoredAskText, tellerAskOnly } from '../story-ask';
 import { STORY_COMPOSE_PROMPT } from '../story-interview-prompt';
 import { JUDGE_SYSTEM } from '../story-guide-prompt';
+import { CLOSING_EN } from '../story-guide-turn';
 
 const g = (content: string) => ({ role: 'assistant', content });
 const t = (content: string) => ({ role: 'user', content });
@@ -77,7 +78,7 @@ describe('a question about "now" is never about someone who died', () => {
 
   it('a model line asking it is never sent, and the hint names the death and who', async () => {
     const { complete, seen } = seqOf([json("What is your daughter's situation now?"), json("What is your daughter's situation these days?"), json("How is your daughter doing now?")]);
-    const judge = async () => '{"enough": false, "next": "where things stand now", "central": null, "about": null}';
+    const judge = async () => '{"enough": false, "next": "where things stand now"}';
     const r = await storyGuideTurn({ campaign, topic: 'rural highway safety', messages: FATHER, complete, judge });
     expect(r.reply).not.toMatch(/daughter/i);
     expect(r.hits.some((h) => h.guard === 'e')).toBe(true);
@@ -88,104 +89,6 @@ describe('a question about "now" is never about someone who died', () => {
 
   it('the guide and judge prompts say it', () => {
     expect(JUDGE_SYSTEM).toMatch(/Never ask where things stand for a person who died/);
-  });
-});
-
-describe('the central fact is asked before the ask, and once more after it when the judge never said enough', () => {
-  const JUDGE_CENTRAL = async () => '{"enough": false, "next": "what it cost", "central": "what the inhaler cost without coverage", "about": "the inhaler"}';
-  const base = [
-    GREETING,
-    t('they dropped my medicaid'),
-    g('When did that happen?'),
-    t('found out at the pharmacy in april'),
-    g('What happened at the pharmacy?'),
-    t('went without the inhaler for five weeks and it was too much to carry on my own for a while there honestly'),
-  ];
-
-  it('tells the wording call this is the thing to ask next, with their phrase', async () => {
-    const { complete, seen } = seqOf([json('What did the inhaler cost you without coverage?')]);
-    const r = await storyGuideTurn({ campaign, topic: 'Medicaid renewal', messages: base, complete, judge: JUDGE_CENTRAL });
-    expect(r.kind).toBe('question');
-    expect(r.judged?.central).toBe('what the inhaler cost without coverage');
-    expect(r.judged?.about).toBe('the inhaler');
-    expect(seen[0]).toContain('THE NEXT THING TO ASK ABOUT: what the inhaler cost without coverage');
-    expect(seen[0]).toContain('"the inhaler"');
-  });
-
-  it('judge "enough" with a central fact still open is not enough: the question, not the ask', async () => {
-    const enoughButCentral = async () => '{"enough": true, "next": null, "central": "what the inhaler cost without coverage", "about": "the inhaler"}';
-    const long = [...base.slice(0, 5), t('went without the inhaler for five weeks. ' + Array.from({ length: 70 }, () => 'and').join(' '))];
-    const { complete } = seqOf([json('What did the inhaler cost you without coverage?')]);
-    const r = await storyGuideTurn({ campaign, topic: 'Medicaid renewal', messages: long, complete, judge: enoughButCentral });
-    expect(r.kind).toBe('question');
-    expect(r.reply).toMatch(/inhaler cost/);
-  });
-
-  it('the judge runs from the second answer on, not only at the draft floor', async () => {
-    const early = [GREETING, t('they dropped my medicaid'), g('When did that happen?'), t('in april')];
-    const { complete } = seqOf([json('What happened at the pharmacy?')]);
-    const r = await storyGuideTurn({ campaign, topic: 'Medicaid renewal', messages: early, complete, judge: JUDGE_CENTRAL });
-    expect(r.calls.judge).toBe(1);
-  });
-
-  it('the ceiling still wins: a central fact never pushes past it', async () => {
-    const eight = [GREETING, t('they dropped my medicaid')];
-    for (let i = 0; i < 8; i++) eight.push(g(`Question number ${i + 1} about thing${i}?`), t('ok'));
-    const { complete } = seqOf([json('What did it cost?')]);
-    const r = await storyGuideTurn({ campaign, topic: 'Medicaid renewal', messages: eight, complete, judge: JUDGE_CENTRAL });
-    expect(['ask', 'close', 'say']).toContain(r.kind);
-  });
-
-  const withAsk = (reply: string) => [
-    GREETING,
-    t('they dropped my medicaid. the renewal form went to my old address. ' + Array.from({ length: 55 }, () => 'and').join(' ') + ' it took five weeks to get back on'),
-    g('What happened at the pharmacy?'),
-    t('I went without for five weeks and ended up in urgent care once.'),
-    g('How did you get back on?'),
-    t('I called the state and fixed my address.'),
-    g('What do you want decision-makers to understand or do about Medicaid renewal paperwork?'),
-    t(reply),
-  ];
-
-  it('after the ask is answered and the judge never said enough: one more story question, "One more question." because it is the last', async () => {
-    const { complete } = seqOf([json('What did the inhaler cost you without coverage?')]);
-    const msgs = withAsk('call or text before dropping someone');
-    const r = await storyGuideTurn({ campaign, topic: 'Medicaid renewal', messages: msgs, complete, judge: JUDGE_CENTRAL });
-    expect(r.kind).toBe('question');
-    expect(r.reply).toBe('One more question. What did the inhaler cost you without coverage?');
-    // and once that is answered the interview closes, whatever the judge says
-    const closed = await storyGuideTurn({ campaign, topic: 'Medicaid renewal', messages: [...msgs, g(r.reply), t('287 dollars')], complete, judge: JUDGE_CENTRAL });
-    expect(closed.kind).toBe('close');
-  });
-
-  it('after the ask, a judge that says enough closes at once', async () => {
-    const { complete } = seqOf([json('never used')]);
-    const r = await storyGuideTurn({ campaign, topic: 'Medicaid renewal', messages: withAsk('call or text before dropping someone'), complete, judge: async () => '{"enough": true, "next": null, "central": null, "about": null}' });
-    expect(r.kind).toBe('close');
-    expect(r.closeReason).toBe('ask_answered');
-  });
-
-  it('a failed judge after the ask closes', async () => {
-    const { complete } = seqOf([json('never used')]);
-    const r = await storyGuideTurn({ campaign, topic: 'Medicaid renewal', messages: withAsk('call or text before dropping someone'), complete, judge: async () => { throw new Error('timeout'); } });
-    expect(r.kind).toBe('close');
-  });
-});
-
-describe('a central fact the guide already asked is not asked again', () => {
-  const asked = ['What was the survivor benefit covering for you each month before it stopped?', 'What did you do without the inhaler?'];
-  it('the round-seven repeat is caught, a different fact is not', () => {
-    expect(centralAlreadyAsked('what the benefit was covering', asked)).toBe(true);
-    expect(centralAlreadyAsked('what the inhaler cost without coverage', asked)).toBe(false);
-    expect(centralAlreadyAsked('who decided to stop the benefits', asked)).toBe(false);
-  });
-  it('the turn then goes on without it: a judge that repeats it gets the ordinary hint', async () => {
-    const repeat = async () => '{"enough": false, "next": "where things stand now", "central": "what the benefit was covering", "about": "the benefits"}';
-    const msgs = [GREETING, t('I left UNR 15 credits short after the benefits stopped.'), g(asked[0]), t('about 4,100 a semester'), g('What happened next?'), t('I owe 18,400 in loans now, and I work at a parts counter for 19 dollars an hour, with the loan bills coming every month since.')];
-    const { complete, seen } = seqOf([json('What did you do about the loan bills?')]);
-    const r = await storyGuideTurn({ campaign, topic: 'paying for college', messages: msgs, complete, judge: repeat });
-    expect(r.judged?.central).toBeNull();
-    expect(seen[0]).not.toContain('THE NEXT THING TO ASK ABOUT');
   });
 });
 
@@ -373,5 +276,109 @@ describe('pulled-back content: details that reveal it are out too', () => {
     const prompts: string[] = [];
     await composeStory({ messages: msgs, language: 'en', topic: ['college'], complete: async (b) => (prompts.push(b.map((x) => x.text).join('\n')), JSON.stringify({ title: '15 credits short and $18,400 in debt', body: 'I was 15 credits short of my degree. I owe $18,400.', notes: [] })) });
     expect(prompts[0]).toMatch(/The body leaves out the same hardship and any word that would reveal it/);
+  });
+});
+
+describe('the crisis line is for danger now, not for a story', () => {
+  const run = (text: string, answer: string | null, extra: { role: string; content: string }[] = []) => {
+    let asked = 0;
+    const { complete } = seqOf([json('What did you do about it?')]);
+    const judge = async (system: string) => {
+      if (/word pattern flagged/.test(system)) { asked++; if (answer === 'throw') throw new Error('timeout'); return answer ?? 'not json'; }
+      return '{"enough": false, "next": null}';
+    };
+    return storyGuideTurn({ campaign, topic: 'caregiving', messages: [GREETING, ...extra, t(text)], complete, judge }).then((r) => ({ r, asked }));
+  };
+  const CAREGIVER = 'My mother has Alzheimer\'s. Last month she hit me when she did not know who I was, and I had to find respite care.';
+  it('the caregiver sentence: a pattern hit, the check says story, so the interview goes on', async () => {
+    const { r, asked } = await run(CAREGIVER, '{"danger": false}');
+    expect(asked).toBe(1);
+    expect(r.kind).toBe('question');
+    expect(r.reply).toBe('What did you do about it?');
+  });
+  it('a past assault is a story', async () => {
+    const { r } = await run('Years ago he beat me and I left. That is why I needed the shelter.', '{"danger": false}');
+    expect(r.kind).toBe('question');
+  });
+  it('present danger sends the line, and the next turn can still continue', async () => {
+    const { r } = await run('he is outside my door right now and he is going to hurt me', '{"danger": true}');
+    expect(r.kind).toBe('crisis');
+    expect(r.reply).toMatch(/988/);
+    expect(r.reply).toMatch(/come back whenever you are ready/);
+  });
+  it('a self-harm statement sends the line', async () => {
+    expect((await run('I want to kill myself', '{"danger": true}')).r.kind).toBe('crisis');
+  });
+  it('Spanish: a story is a story, danger is danger', async () => {
+    expect((await run('Mi mamá tiene Alzheimer y me pega cuando no sabe quién soy.', '{"danger": false}')).r.kind).toBe('question');
+    const d = await run('Mi esposo me quiere matar y está afuera ahorita.', '{"danger": true}');
+    expect(d.r.kind).toBe('crisis');
+    expect(d.r.reply).toMatch(/988/);
+  });
+  it('a failed or malformed check sends the line (the safe side)', async () => {
+    expect((await run('I want to kill myself', 'throw')).r.kind).toBe('crisis');
+    expect((await run('I want to kill myself', null)).r.kind).toBe('crisis');
+  });
+  it('no pattern, no check call', async () => {
+    const { r, asked } = await run('My mother has Alzheimer\'s and needs care.', null);
+    expect(asked).toBe(0);
+    expect(r.kind).toBe('question');
+  });
+  it('after a line, the next message is an ordinary turn', async () => {
+    const { complete } = seqOf([json('What did you do about it?')]);
+    const r = await storyGuideTurn({ campaign, topic: 'caregiving', messages: [GREETING, t('I want to kill myself'), g('If you are thinking about hurting yourself, call 988.'), t('I am safe. My mother has Alzheimer\'s and the care costs 900 a month.')], complete, judge: async () => '{"enough": false, "next": null}' });
+    expect(r.kind).toBe('question');
+  });
+});
+
+describe('"I don\'t know" twice in a row ends the story questions; the same thing is never asked again', () => {
+  const base = [GREETING, t('The water was shut off in July for a bill.'), g('How long had you been behind?'), t('I do not know.'), g('What notice did the city give?'), t("I don't remember.")];
+  it('detects it in both languages', () => {
+    for (const x of ["I don't know", 'I do not remember', 'no sé', 'no me acuerdo', 'not sure', 'no lo sé']) expect(isDontKnow(x), x).toBe(true);
+    expect(isDontKnow("I don't know how we got through it, but my sister hauled water for six days in jugs and I paid 186")).toBe(false);
+    expect(twoDontKnows(base)).toBe(true);
+    expect(twoDontKnows(base.slice(0, 4))).toBe(false);
+  });
+  it('goes to the ask, then closes', async () => {
+    const { complete } = seqOf([json('never used')]);
+    const msgs = [...base.slice(0, 1), t('The water was shut off in July for a bill of 186 dollars and it was off six days while we hauled water from my sister house in jugs, two kids at home, and I work nights at a nursing home so it was hard to manage all of it.'), ...base.slice(2)];
+    const r = await storyGuideTurn({ campaign, topic: 'water shutoffs', messages: msgs, complete, judge: async () => '{"enough": false, "next": null}' });
+    expect(r.kind).toBe('ask');
+    // the ask already asked: the close follows
+    const asked = [...msgs, g(r.reply), t('Call us first.')];
+    expect(twoDontKnows(asked)).toBe(false);
+    expect(twoDontKnows([...msgs, g('?'), t('no sé'), g('?'), t('no me acuerdo')])).toBe(true);
+  });
+  it('one "I don\'t know" is only one: the questions go on, and the unanswerable one is named as never to ask again', async () => {
+    const one = base.slice(0, 4);
+    expect(dontKnowQuestions(one)).toEqual(['How long had you been behind?']);
+    const { complete, seen } = seqOf([json('What did the city tell you?')]);
+    const r = await storyGuideTurn({ campaign, topic: 'water shutoffs', messages: one, complete });
+    expect(r.kind).toBe('question');
+    expect(seen[0]).toContain('- How long had you been behind?');
+  });
+  it('a hard guard: the same thing in other words after a "don\'t know" is rejected', () => {
+    const m = base.slice(0, 4);
+    expect(checkReply('How long were you behind on the bill?', { messages: m, lang: 'en' }).some((v) => v.guard === 'c' && v.tier === 'safety')).toBe(true);
+    expect(checkReply('What happened when the water went off?', { messages: m, lang: 'en' }).some((v) => v.guard === 'c')).toBe(false);
+  });
+});
+
+describe('no arithmetic, a guess stays a guess', () => {
+  it('the guide prompt forbids asking for totals and projections; the compose prompt keeps a guess a guess', async () => {
+    const { buildGuideBlocks } = await import('../story-guide-prompt');
+    const text = buildGuideBlocks({ headline: 'x', description: 'y', story_prompt: 'z', usage_statement: null }, { asked: [], declined: [], facts: [], words: 10, left: 3, terse: false, hardship: false, hint: null, lang: 'en' }).map((b) => b.text).join('\n');
+    expect(text).toMatch(/Never ask them to add up, total, multiply or project a figure/);
+    expect(text).toMatch(/cause or who decided, how long they waited, or the price/);
+    expect(text).toMatch(/do not ask the teller to narrate the event itself/);
+    expect(STORY_COMPOSE_PROMPT).toMatch(/by my guess/);
+  });
+});
+
+describe('a title number bound by another unit word', () => {
+  it('"No day off in three years" with "a full day off in three years"', () => {
+    const m = ['I left my bookkeeping job three years ago when she moved in with me.', "I haven't had a full day off in three years. I sleep in a chair by her door.", 'the state program has a 14 month waiting list'];
+    expect(titleProblems('No day off in three years, and a 14-month wait for respite care', m, new Set(['famili', 'caregiv']))).toEqual([]);
+    expect(titleProblems('Infant room closed four months', ['We closed our infant room in September.', 'I had two openings posted for four months.']).length).toBeGreaterThan(0);
   });
 });

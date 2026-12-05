@@ -312,7 +312,7 @@ describe('no template question is ever sent, and the ask is never skipped (simul
         const model = rnd() < 0.3 ? pick(BAD) : pick(GOOD);
         const judge = rnd() < 0.5 ? ENOUGH : rnd() < 0.8 ? NOT : (async () => 'broken');
         const { r, calls } = await turn(msgs, [model], judge as never);
-        expect(calls + r.calls.judge, 'calls per turn').toBeLessThanOrEqual(4);
+        expect(calls + r.calls.judge, 'calls per turn').toBeLessThanOrEqual(3);
         if (r.kind === 'question') {
           // a question is the model's own wording or a fixed ask, nothing else
           const body = r.reply.replace(/^One more question\. /, '');
