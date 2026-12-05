@@ -12,6 +12,7 @@ vi.mock('@/lib/claude', async () => {
     ...actual,
     callClaude: vi.fn(async (system: string, user: string, _m: number, opts: { feature?: string } = {}) => {
       if (opts.feature === 'point-check') return 'NO';
+      if (opts.feature === 'claim-judge') return '{"unsupported":[],"stance_ok":true}';
       prompts.push({ system, user });
       return JSON.stringify({
         body: 'I want the Legislature to reject this increase. I own a diner in Reno with nine employees and I pay my servers $12 plus tips.',

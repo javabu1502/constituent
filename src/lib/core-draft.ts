@@ -10,6 +10,7 @@ import { validateCampaignAsk } from '@/lib/envelope';
 import { detectLanguage, translateToEnglish, translateToSpanish, type SupportedLanguage } from '@/lib/language';
 import { cleanBillTitle, answerTurns, letterProblems, pointBlockRun, stripLetterProblemsDetailed, stripCadenceDetailed, cadenceSentences, collapsedByChecks, restoreLostPoints,
   restorePersonSentences, cosponsorToSupport, missingSupporterFigures, standingFromPhrase, standingOpening, openingHasStanding, statedDoubt, subjectUnsupported, cutBackKeepsPoint, dedupeStanding, type LetterContext } from '@/lib/letter-fidelity';
+import { judgeClaims, claimRedraftNote, redraftLoses, type ClaimVerdict } from '@/lib/claim-judge';
 import { weavePlan, weavePlanText, reorderBlock } from '@/lib/letter-weave';
 import { detectStance } from '@/lib/guide-engine';
 import { hasFixedPosition, resolveCampaignStance } from '@/lib/campaign-stance';
@@ -430,6 +431,13 @@ Draft the core message.`;
     const rejects: string[] = [];
     let pointsRetried = false;
     let dashRetried = false;
+    // The claim judge (one cheap call on the first draft) and its one redraft. `claimNote` is folded into a retry the draft needs
+    // anyway, so a letter gets one redraft in total where it can; `claimRedrafted` is set when the judge itself asked for a redraft.
+    let claimNote = '';
+    let claimJudged = false;
+    let claimRedrafted = false;
+    let claimFolded = false;
+    let firstPassed: Candidate | null = null;
     const DASH_NOTE = 'YOUR PREVIOUS DRAFT USED A DASH (an em dash or en dash). Write the same text again with no dash anywhere. Keep every word and every fact, change nothing else. Where the dash joined two statements, make each statement its own sentence. Where it set something off, use commas.';
     // Three attempts. They are for a model that returned prose instead of
     // JSON, or narrated its own edit. Punctuation is not worth an attempt.
@@ -437,6 +445,10 @@ Draft the core message.`;
       if (attempt > 0 && Date.now() > deadline) {
         rejects.push(`attempt ${attempt}: skipped, not enough time left to finish`);
         break;
+      }
+      if (attempt === 1 && claimNote && correction && !claimFolded && !claimRedrafted) {
+        claimFolded = true;
+        correction = `${correction}\n\n${claimNote}`;
       }
       const rawOut = await callClaude(correction ? `${system}\n\n${correction}` : system, user2, original ? 2200 : 1400, { feature: 'core-message' });
       out = extractJSON(rawOut) as CoreOut;
@@ -477,6 +489,21 @@ Draft the core message.`;
       }
       registerCandidate(body, out);
       if (wantsDashRetry) candidates[candidates.length - 1].hard += 0.5;
+      // One judge call, on the first draft only. A failure or a timeout leaves claimNote empty and the draft ships as it is.
+      if (attempt === 0 && !claimJudged && Date.now() < deadline - 16_000) {
+        claimJudged = true;
+        const verdict: ClaimVerdict | null = await judgeClaims({
+          personTurns: figureTurns,
+          material: [letterCtx.material, campaign?.ask ? `ASK: ${campaign.ask}` : '', points.length ? `TALKING POINTS:\n${points.join('\n')}` : ''].filter(Boolean).join('\n'),
+          position: campaign ? (stanceVerb ? `the constituent ${stanceVerb === 'oppose' ? 'opposes' : 'supports'} ${campaign.bill_ref || campaign.headline}` : 'no side taken; the campaign asks what they think') : `their goal: ${inputGoal || 'none stated'}`,
+          letter: body,
+        });
+        if (verdict) {
+          const v = { ...verdict, stanceOk: verdict.stanceOk || !stanceVerb };
+          if (v.flagged.length || !v.stanceOk) claimNote = claimRedraftNote(v, { verb: stanceVerb === 'oppose' || stanceVerb === 'support' ? stanceVerb : null, billRef: campaign?.bill_ref });
+          console.info('[generate-core] claim judge:', JSON.stringify({ flagged: v.flagged, stanceOk: v.stanceOk }));
+        }
+      }
       // On the cleaned body, not the raw one. deDash has already turned the
       // dashes into commas, and a dash counts as a cadence tell, so checking
       // the raw text sent almost every draft back for a rewrite it did not
@@ -648,10 +675,32 @@ Draft the core message.`;
         continue;
       }
       const blocking = auditMessageQuality(body, { source: 'ai' }).filter((i) => i.level === 'block');
-      if (blocking.length === 0) break;
+      if (blocking.length === 0) {
+        // The first draft passed every check and the judge flagged it: the one redraft. The first draft is kept to fall back on.
+        if (attempt === 0 && claimNote && !claimRedrafted && Date.now() < deadline - 14_000) {
+          claimRedrafted = true;
+          firstPassed = { body, out, hard: candidates[candidates.length - 1]?.hard ?? 0 };
+          correction = claimNote;
+          rejects.push(`attempt ${attempt}: claim judge: ${claimNote.slice(0, 120)}`);
+          body = '';
+          continue;
+        }
+        break;
+      }
       rejects.push(`attempt ${attempt}: blocking ${blocking.map((i) => i.code).join(',')}`);
       rejects.push(`attempt ${attempt}: ${correction.slice(0, 120)}`);
       body = '';
+    }
+    // The one redraft, judged against the first draft by what the fidelity checks measure. A redraft that never produced a usable
+    // letter, or that lost something the first draft carried, gives way to the first draft (which passed every check).
+    if (firstPassed) {
+      const fp: Candidate = firstPassed;
+      const loss = body ? redraftLoses(fp.body, body, letterCtx, figureTurns) : 'no usable redraft';
+      if (loss) {
+        console.info('[generate-core] claim redraft not used, first draft kept:', loss);
+        body = fp.body;
+        out = fp.out;
+      } else console.info('[generate-core] claim redraft used');
     }
     let shippedAfterFailure = false;
     // The model's own draft, before any repair: what the floor and the point restoration compare against.
