@@ -104,3 +104,17 @@ describe('titles: money, computed figures, verbs, trailing period', () => {
     expect(all).toMatch(/THEY attached it to/);
   });
 });
+
+import { changedCountedNouns } from '../story-faithful';
+import { repairDraft } from '../story-draft-check';
+describe('the count repair never takes a preposition, article or month as the counted noun', () => {
+  const teller = 'I missed two in june because my truck was down.';
+  it('"missed two in june" is not a counted pair', () => {
+    expect(changedCountedNouns('I missed two appointments in June.', teller)).toEqual([]);
+    expect(repairDraft('I missed two appointments in June.', [teller]).body).toBe('I missed two appointments in June.');
+    expect(repairDraft('I missed two in June.', [teller]).body).toBe('I missed two in June.');
+  });
+  it('a real changed noun is still put back', () => {
+    expect(repairDraft('We lost eight families.', ['We lost eight babies.']).body).toBe('We lost eight babies.');
+  });
+});
