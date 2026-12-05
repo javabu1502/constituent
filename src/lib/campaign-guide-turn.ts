@@ -28,7 +28,7 @@
  */
 import { extractJSON } from './claude';
 import { hasFixedPosition } from './campaign-stance';
-import { campaignCeiling, campaignGuideCtx, campaignGuideDef, campaignStop, SAYS_NOTHING_PERSONAL, VIEW_QUESTION_BROAD, isContraryToCampaign, withholdSentences, type GuideSurface, type StopReason } from './campaign-guide-state';
+import { campaignCeiling, campaignGuideCtx, campaignGuideDef, campaignStop, SAYS_NOTHING_PERSONAL, VIEW_QUESTION_BROAD, isContraryToCampaign, isContraryLine, withholdSentences, type GuideSurface, type StopReason } from './campaign-guide-state';
 import {
   checkCampaignReply, correctionText, declinedOf, hardOf, SIMPLE_INSTRUCTION, SIMPLE_VIEW_INSTRUCTION, styleOf,
   type CampaignGuardId, type CampaignViolation,
@@ -273,7 +273,9 @@ async function runTurn(opts: CampaignTurnOptions, known: string[], preJudged: Ca
   };
   // The judge reads a clear side opposite to the campaign's own: the same fixed line as an explicit "I oppose", no questions, no draft. Unsure, mixed or no side (view null) never counts.
   const fixedSide = hasFixedPosition(campaign) ? (campaign.direction as 'support' | 'oppose') : null;
-  const judgedContrary = () => !!fixedSide && !!judged?.view && judged.view !== fixedSide && !!lines.contrary;
+  // On the person's very first message the judge alone never turns them away: the marker must also fire. The next answer decides.
+  const firstMessage = messages.filter((m) => m.role === 'user').length <= 1;
+  const judgedContrary = () => !!fixedSide && !!judged?.view && judged.view !== fixedSide && !!lines.contrary && (!firstMessage || ctx.flags.contrary);
   // The marker finds an explicit-looking "against" in their words. It can be wrong (a past view, sarcasm, someone else's view), so the judge is asked and the contrary line goes only when it also reads the opposite side. With no judge the marker stands.
   if (ctx.flags.contrary && lines.contrary) {
     if (!judge) return done(lines.contrary(ctx), 'say', 'contrary', 'fixed', 'contrary');
@@ -291,8 +293,9 @@ async function runTurn(opts: CampaignTurnOptions, known: string[], preJudged: Ca
   // 2. Stop rules code can see: just write it, two declines, nothing personal twice, the promised last question, the ceiling.
   const stop: StopReason | null = campaignStop(messages, lastIsStory);
   // Once the contrary line has been sent it stays: "just write it" after it does not hand off, and any other stop rule asks the judge first.
-  if (prevGuide && lines.contrary && fixedSide && prevGuide.m.content === lines.contrary(ctx)) {
-    if (stop === 'write_it' && stanceIn(lastUser?.text ?? '') === null) return done(lines.contrary(ctx), 'say', 'contrary', 'fixed', 'contrary');
+  if (prevGuide && lines.contrary && fixedSide && isContraryLine(prevGuide.m.content)) {
+    const writeIt = stop === 'write_it' || (lastUser?.kind === 'just_write');
+    if (writeIt && stanceIn(lastUser?.text ?? '') === null) return done(lines.contrary(ctx), 'say', 'contrary', 'fixed', 'contrary');
     if (stop && judge) {
       await consult();
       if (judgedContrary()) return done(lines.contrary(ctx), 'say', 'contrary', 'fixed', 'contrary');

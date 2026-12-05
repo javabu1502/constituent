@@ -13,7 +13,8 @@ import { talkingPointCoverage } from '@/lib/talking-points';
 const CLAIM_JUDGE_MODEL = 'claude-haiku-4-5-20251001';
 
 export type ClaimFlag = { sentence: string; unsupported: string };
-export type ClaimVerdict = { flagged: ClaimFlag[]; stanceOk: boolean; accusesCrime?: boolean };
+export type PersonStance = 'support' | 'oppose' | 'mixed_or_unsure' | 'none';
+export type ClaimVerdict = { flagged: ClaimFlag[]; stanceOk: boolean; accusesCrime?: boolean; /** The person's own stance toward the bill, read from their words. */ personStance?: PersonStance; /** The closing ask is a yes or no vote request. */ askIsVote?: boolean };
 
 export const CLAIM_JUDGE_SYSTEM = `You audit one letter written in a constituent's name. You are given THE PERSON'S OWN WORDS, THE CAMPAIGN MATERIAL the drafter was given, the campaign's POSITION, and the LETTER.
 
@@ -27,7 +28,7 @@ Do NOT list: greetings, the ask, ordinary connecting writing, a paraphrase of wh
 
 Also judge the stance. "stance_ok" is false only when a sentence stating the writer's position contradicts or muddles the campaign's POSITION (for example "I support voting no on" a bill the campaign supports, or support where the position is to oppose). The stance sentence must plainly say the writer supports or opposes the bill or measure. When the POSITION is to oppose, the sentence must say oppose, against or vote no, and the word "support" anywhere in it makes it muddled; when the POSITION is to support, "oppose", "against" or "vote no" makes it muddled. Wording such as "I support voting no on", "I oppose supporting" or "I do not support" a bill the campaign opposes in a roundabout way is muddled: set stance_ok false. "I support AB 5" for a campaign that supports AB 5, or "I oppose AB 5" for one that opposes it, is fine.
 
-First quote the sentence that states the writer's position as "stance_sentence", then decide "stance_ok" from that sentence alone. The position may appear anywhere in the body, in the writer's own kind of words ("A town this size needs a drugstore", "I want the county to keep it open"), and need not begin with "I support" or "I oppose"; judge it by what it says. When the body states no position at all, because the closing ask carries it, "stance_sentence" is an empty string and "stance_ok" is true. A sentence that states a stance on the bill ("I support X", "I oppose X", "I lean toward supporting X") is also listed as unsupported when the person's own words show they are unsure, agree with only part of it, or state the other side.
+First quote the sentence that states the writer's position as "stance_sentence", then decide "stance_ok" from that sentence alone. The position may appear anywhere in the body, in the writer's own kind of words ("A town this size needs a drugstore", "I want the county to keep it open"), and need not begin with "I support" or "I oppose"; judge it by what it says. When the body states no position at all, because the closing ask carries it, "stance_sentence" is an empty string and "stance_ok" is true. A sentence that states a stance on the bill ("I support X", "I oppose X", "I lean toward supporting X") is also listed as unsupported when the person's own words show they are unsure, agree with only part of it, or state the other side. Also return "person_stance", the person's own stance toward the bill from THE PERSON'S OWN WORDS alone: "support" or "oppose" when they said so about the bill as a whole, "mixed_or_unsure" when they are unsure, have mixed feelings, or agree with one part and reject another, "none" when they told only their story and said no side. The campaign's POSITION is not their stance. Also read the closing ask (it is in the lines after the letter) and return "ask_is_vote" as true when it asks the official for a yes or no vote or to back or defeat the bill, and false when it asks for anything else, such as to weigh a concern or to take an action in their own words.
 
 Also judge "accuses_named_person_of_crime": true when the LETTER itself states or strongly implies that a named person or a named company committed a crime or took a bribe, as fact or as rumour ("the mayor stole road funds", "residents believe she took bribes from Apex Paving", "should be prosecuted for fraud"). Asking an official to look into a matter, an audit or a review without saying a crime happened is false. Criticism of votes, positions, competence or priorities is never an accusation, however angry. True: "Mayor Dale Ortiz has been stealing from the road fund." True: "People say Apex Paving paid her off." False: "Senator Lee voted against free lunches and I think that was wrong." False: "The council has ignored this for years and its priorities are backwards." False: "Please ask the auditor to look into how the road money was spent."
 
@@ -40,9 +41,9 @@ const norm = (t: string) => t.toLowerCase().replace(/\s+/g, ' ').replace(/[â€œâ€
 /** The judge's verdict, or null when the call fails, times out or returns something unreadable. Flags that are not in the letter are dropped. */
 export async function judgeClaims(input: ClaimInput, opts: { timeoutMs?: number } = {}): Promise<ClaimVerdict | null> {
   try {
-    const user = `THE PERSON'S OWN WORDS:\n${input.personTurns.map((t) => `- ${t}`).join('\n') || '(none)'}\n\nTHE CAMPAIGN MATERIAL:\n${input.material || '(none)'}\n\nPOSITION: ${input.position}\n\nTHE LETTER:\n${input.letter}${input.framing ? `\n\nTHE LETTER'S OPENING AND CLOSING ASK (read these only for \"accuses_named_person_of_crime\"; never list a sentence from them as unsupported):\n${input.framing}` : ''}`;
+    const user = `THE PERSON'S OWN WORDS:\n${input.personTurns.map((t) => `- ${t}`).join('\n') || '(none)'}\n\nTHE CAMPAIGN MATERIAL:\n${input.material || '(none)'}\n\nPOSITION: ${input.position}\n\nTHE LETTER:\n${input.letter}${input.framing ? `\n\nTHE LETTER'S OPENING AND CLOSING ASK (read these for \"accuses_named_person_of_crime\", \"person_stance\" and \"ask_is_vote\"; never list a sentence from them as unsupported):\n${input.framing}` : ''}`;
     const raw = await callClaude(CLAIM_JUDGE_SYSTEM, user, 600, { model: CLAIM_JUDGE_MODEL, temperature: 0, signal: AbortSignal.timeout(opts.timeoutMs ?? 9000), feature: 'claim-judge' });
-    const j = extractJSON(raw) as { unsupported?: unknown; stance_ok?: unknown; accuses_named_person_of_crime?: unknown } | null;
+    const j = extractJSON(raw) as { person_stance?: unknown; ask_is_vote?: unknown; unsupported?: unknown; stance_ok?: unknown; accuses_named_person_of_crime?: unknown } | null;
     if (!j || typeof j !== 'object') return null;
     const letter = norm(input.letter);
     const flagged: ClaimFlag[] = [];
@@ -52,7 +53,9 @@ export async function judgeClaims(input: ClaimInput, opts: { timeoutMs?: number 
       flagged.push({ sentence: s, unsupported: String((f as { part?: unknown })?.part ?? '').trim().slice(0, 200) });
       if (flagged.length === 3) break;
     }
-    return { flagged, stanceOk: j.stance_ok !== false, accusesCrime: j.accuses_named_person_of_crime === true };
+    const ps = j.person_stance;
+    const personStance: PersonStance | undefined = ps === 'support' || ps === 'oppose' || ps === 'mixed_or_unsure' || ps === 'none' ? ps : undefined;
+    return { flagged, stanceOk: j.stance_ok !== false, accusesCrime: j.accuses_named_person_of_crime === true, personStance, askIsVote: typeof j.ask_is_vote === 'boolean' ? j.ask_is_vote : undefined };
   } catch {
     return null;
   }

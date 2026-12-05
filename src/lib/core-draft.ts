@@ -132,6 +132,8 @@ export function withoutWithheldWords(data: CoreInput): CoreInput {
   return { ...data, interview, personalWhy };
 }
 
+const contraryResponse = () => NextResponse.json({ error: 'not_available', reason: 'contrary_stance', message: 'This campaign is for people who share its position. To share a different view, write to your officials from the Write to Your Officials page.' }, { status: 409 });
+
 export async function draftCoreMessage(dataIn: CoreInput, campaignIn: CoreCampaign | null): Promise<NextResponse> {
   const data = withoutWithheldWords(dataIn);
   // A campaign with a fixed direction is never an open weigh-in, whatever else it is flagged as: the position is the campaign's.
@@ -145,9 +147,7 @@ export async function draftCoreMessage(dataIn: CoreInput, campaignIn: CoreCampai
     turns.forEach((m, i) => { if (m.role === 'assistant') lastGuide = i; });
     const contraryLineSent = lastGuide >= 0 && /^(This campaign is for people who|Esta campaña es para personas que)/.test(turns[lastGuide].content.trim());
     const onlyWriteIt = turns.slice(lastGuide + 1).every((m) => m.role !== 'user' || classifyGuideAnswer(m.content) === 'just_write');
-    if (contraryLineSent && onlyWriteIt) {
-      return NextResponse.json({ error: 'not_available', reason: 'contrary_stance', message: 'This campaign is for people who share its position. To share a different view, write to your officials from the Write to Your Officials page.' }, { status: 409 });
-    }
+    if (contraryLineSent && onlyWriteIt) return contraryResponse();
   }
   // Bilingual: a participant who writes in Spanish gets an English letter
   // drafted from a faithful translation of their words, plus their original
@@ -264,7 +264,7 @@ export async function draftCoreMessage(dataIn: CoreInput, campaignIn: CoreCampai
             : ''
         }${hasStory ? '' : ' The constituent shared no words of their own. Do not invent reasons they hold this view. State the position plainly and ask the official to weigh it.'}`
       : 'The constituent has not stated a position. The letter states no position: it never says they support or oppose, are undecided, are still weighing or are still forming a view. Say who they are and what they told us, then ask the official to consider their experience.'
-    : `This campaign asks officials to ${campaign.direction === 'oppose' ? 'OPPOSE' : 'SUPPORT'} it. That is the organization's position. The letter states the constituent's own position, as they stated it. When they said they support or oppose it, say so in their words and ask for the vote. When they are unsure, or agree with one part and reject another, say that in their words, and never write "I support", "I oppose" or "I lean toward" for them. In that case the ask is what they asked for. When they asked for nothing, the ask requests that the official weigh the concern they raised before voting, and is not "Please vote yes" or "Please vote no". The vote ask below is for a constituent who said they take the campaign's side. When their words show no doubt, argue the campaign's side clearly with their story. Never write that a concern they raised "is addressed", "is answered" or "is resolved" unless they said so.`;
+    : `This campaign asks officials to ${campaign.direction === 'oppose' ? 'OPPOSE' : 'SUPPORT'} it. That is the organization's position. The letter states the constituent's own position, as they stated it. When they said they support or oppose it, say so in their words and ask for the vote. When they are unsure, or agree with one part and reject another, say that in their words, and never write "I support", "I oppose" or "I lean toward" for them. In that case the ask is what they asked for. When they asked for nothing, the ask requests that the official weigh the concern they raised before voting, and is not "Please vote yes" or "Please vote no". When their words show no doubt, argue the campaign's side clearly with their story. Never write that a concern they raised "is addressed", "is answered" or "is resolved" unless they said so.`;
 
   // Length follows the reader. Congressional offices skim; state legislators
   // often read the letter themselves and have smaller staffs, so a state-only
@@ -399,6 +399,11 @@ Return ONLY JSON. Inside JSON string values, write any quotation marks as single
     stageGoal: campaign?.stage_goal,
     stance: stanceVerb === 'oppose' ? 'oppose' : 'support',
   });
+  // One paragraph about the ask: the campaign's request is for a constituent who took its side, and an unsure person's ask is theirs.
+  const askBlock = askInstruction
+    ? `THE ASK. ${askInstruction.replace(/^THE ASK SENTENCE MUST/, "For a constituent who took the campaign's side, or told only their story without doubt, THE ASK SENTENCE MUST")} For a constituent whose words are unsure, mixed, or agree with only part of it, the ask is what they asked for, or asks the official to weigh the concern they raised before voting, and is never a yes/no vote request; nothing above about the campaign's request applies to that constituent.`
+    : '';
+
 
   const user = campaign
     ? `CAMPAIGN: ${campaign.headline}
@@ -406,7 +411,7 @@ ${campaign.bill_ref ? `BILL: ${campaign.bill_ref}${billTitleClean ? ` (what it i
 ABOUT: ${campaign.description}
 ${campaign.message_template ? (requireAllPoints ? `CAMPAIGN TALKING POINTS (make every one):\n${points.map((pt, i) => `${i + 1}. ${pt}`).join('\n')}` : `CAMPAIGN TALKING POINTS: ${campaign.message_template}`) : ''}
 POSITION: ${position}
-${askInstruction}`
+${askBlock}`
     : `ISSUE: ${inputIssue}
 ${inputGoal ? `THE CONSTITUENT'S GOAL: ${inputGoal}` : ''}
 POSITION: ${position}`;
@@ -489,6 +494,7 @@ Draft the core message.`;
     let claimRedrafted = false;
     let claimFolded = false;
     let accusesCrime = false;
+    let personStance: string | null = null;
     let firstPassed: Candidate | null = null;
     const DASH_NOTE = 'YOUR PREVIOUS DRAFT USED A DASH (an em dash or en dash). Write the same text again with no dash anywhere. Keep every word and every fact, change nothing else. Where the dash joined two statements, make each statement its own sentence. Where it set something off, use commas.';
     // Three attempts. They are for a model that returned prose instead of
@@ -569,7 +575,14 @@ Draft the core message.`;
         if (verdict) {
           const v = { ...verdict, stanceOk: verdict.stanceOk || !stanceVerb };
           if (v.flagged.length || !v.stanceOk || v.accusesCrime) claimNote = claimRedraftNote(v, { verb: stanceVerb === 'oppose' || stanceVerb === 'support' ? stanceVerb : null, billRef: campaign?.bill_ref });
-          console.info('[generate-core] claim judge:', JSON.stringify({ flagged: v.flagged, stanceOk: v.stanceOk, accusesCrime: !!v.accusesCrime }));
+          console.info('[generate-core] claim judge:', JSON.stringify({ flagged: v.flagged, stanceOk: v.stanceOk, accusesCrime: !!v.accusesCrime, personStance: v.personStance, askIsVote: v.askIsVote }));
+          personStance = v.personStance ?? null;
+          // The person's own words say the opposite of this campaign: no letter under its ask, whatever else the draft holds.
+          if (campaign && hasFixedPosition(campaign) && !isNeutralAction(campaign) && v.personStance && v.personStance === (campaign.direction === 'oppose' ? 'support' : 'oppose')) return contraryResponse();
+          // An unsure person's letter that asks for a yes/no vote gets the one redraft, with a note that the ask must be theirs.
+          if (campaign && v.personStance === 'mixed_or_unsure' && v.askIsVote) {
+            claimNote = `${claimNote ? `${claimNote}\n\n` : ''}YOUR PREVIOUS DRAFT asked the official for a yes or no vote, but the constituent is unsure or agrees with only part of it. The ask must be what they asked for, or ask the official to weigh the concern they raised before voting. Do not ask for a yes or no vote. Keep everything else.`;
+          }
           accusesCrime = !!v.accusesCrime;
         }
       }
@@ -943,15 +956,24 @@ Draft the core message.`;
           : rawAsk
         : null;
     // Never lose the ask: when it is missing or failed a check, build it from the campaign's own ask and bill reference.
+    // A model ask that asks for the opposite of the campaign's side is never replaced by the campaign's stock vote ask: no letter.
+    if (campaign && !campaign.is_official && !isNeutralAction(campaign) && campaign.stage_goal !== 'cosponsor' && rawAsk.length >= 10 && rawAsk.length <= 300 && (campaign.bill_ref ? rawAsk.toLowerCase().replace(/[.\s]+/g, '').includes(campaign.bill_ref.toLowerCase().replace(/[.\s]+/g, '')) && !validateCampaignAsk(rawAsk, campaign.bill_ref, stanceVerb, campaign.stage_goal) : askContradictsStance(rawAsk, stanceVerb))) return contraryResponse();
     let askFinal = ask;
     let weighFallback = false;
     if (!askFinal && campaign && (campaign.bill_ref || campaign.ask)) {
       // The regex only picks a fallback line: the stock vote ask unless the person was unsure and never stated the campaign's side.
       const saidTurns = [...allTurns.filter((m) => m.role === 'user'), ...(inWhy ? [{ role: 'user', content: inWhy }] : [])];
       const carriesSide = hasFixedPosition(campaign) && detectViewOfCampaign(saidTurns, campaign.direction as 'support' | 'oppose') === 'agree';
-      weighFallback = !carriesSide && !!doubt && !!campaign.bill_ref && !isNeutralAction(campaign);
+      // The judge's reading of the person decides when it is there; the marker and the doubt regex decide only without it.
+      weighFallback = (personStance ? personStance === 'mixed_or_unsure' : !carriesSide && !!doubt) && !!campaign.bill_ref && !isNeutralAction(campaign);
       askFinal = weighFallback ? `Please weigh the concern I raised before you vote on ${campaign.bill_ref}.` : deterministicAsk({ ask: campaign.ask, billRef: campaign.bill_ref, stageGoal: campaign.stage_goal, stance: stanceVerb === 'oppose' ? 'oppose' : 'support' });
       if (askFinal) repaired.push('ask');
+    }
+    // After the one redraft, an unsure person's ask is still a vote request: only the ask sentence is replaced, with the weigh-the-concern line.
+    if (askFinal && campaign?.bill_ref && !isNeutralAction(campaign) && personStance === 'mixed_or_unsure' && !weighFallback && /\b(?:vote\s+(?:yes|no|for|against|in favor)|(?:support|oppose|pass|back|approve|co-?sponsor|reject|defeat|block|kill)\s+(?:it|this|the bill|[A-Za-z.]*\s?\d))/i.test(askFinal)) {
+      askFinal = `Please weigh the concern I raised before you vote on ${campaign.bill_ref}.`;
+      weighFallback = true;
+      repaired.push('ask');
     }
     // The sentence the ask opens with is the person's own, said once: the same sentence in the body is dropped from the body.
     if (askFinal) {
