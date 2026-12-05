@@ -1,3 +1,4 @@
+import { callClaude } from '@/lib/claude';
 import { callClaudeStreamFast, fixedTextStream, readWhole } from '@/lib/claude-stream';
 import { contactGuideTurn } from '@/lib/contact-guide-turn';
 import { chatRequestSchema, parseBody } from '@/lib/schemas';
@@ -71,6 +72,7 @@ export async function POST(request: Request) {
   try {
     const turn = await contactGuideTurn(typed, {
       complete: (system, msgs, maxTokens, prefill) => readWhole(callClaudeStreamFast(system, msgs, maxTokens, prefill, 'contact-interview')),
+      crisisCall: (system, user) => callClaude(system, user, 60, { temperature: 0, signal: AbortSignal.timeout(12000), feature: 'contact-crisis-check' }),
     });
     // Nothing new to say: the panel shows no new message for a 204.
     if (turn.text === null) return new Response(null, { status: 204 });

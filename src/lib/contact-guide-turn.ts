@@ -9,6 +9,8 @@
  * question about the person's own life.
  */
 import { extractJSON } from './claude';
+import { CRISIS_RE, crisisIsDanger, type CrisisJudge } from './crisis-check';
+import { CRISIS as CRISIS_LINES } from './campaign-guide-state';
 import { appendToSystem, type SystemPrompt } from './system-blocks';
 import { assessContactNeeds, questionAlreadyAnswered, type NeedsCaller } from './contact-guide-needs';
 import { campaignGuideProgress } from './campaign-interview-prompt';
@@ -38,6 +40,8 @@ export interface ContactTurnDeps {
   /** Overrides for the two small checks (tests and the harness). */
   needsCall?: NeedsCaller;
   answeredCall?: NeedsCaller;
+  /** The crisis check (a model call). Omitted, or failing, a crisis word counts as danger. */
+  crisisCall?: CrisisJudge;
 }
 
 export type ContactTurnKind = 'none' | 'say' | 'question' | 'handoff';
@@ -77,7 +81,17 @@ export async function contactGuideTurn(messages: ReadonlyArray<Msg>, deps: Conta
     guardTrace.length = 0;
   };
 
-  const done = (t: Omit<ContactTurn, 'pieces'>): ContactTurn => ({ ...t, pieces: interviewPieces(messages, needs, discarded) });
+  // A crisis word is only a trigger: a check says whether they are in danger now or describing something that happened.
+  // Danger puts the resources line in front of this turn; the turn goes on either way.
+  const lastOwn = ownTurns[ownTurns.length - 1] ?? '';
+  const crisisLine = CRISIS_RE.test(lastOwn) && (deps.crisisCall ? await crisisIsDanger(messages, deps.crisisCall) : true) ? CRISIS_LINES[lang] : null;
+  const done = (t: Omit<ContactTurn, 'pieces'>): ContactTurn => {
+    if (crisisLine) {
+      trace.push('crisis check: danger, resources line sent first');
+      t = { ...t, kind: t.kind === 'none' ? 'say' : t.kind, text: t.text === null ? crisisLine : `${crisisLine} ${t.text}` };
+    }
+    return { ...t, pieces: interviewPieces(messages, needs, discarded) };
+  };
   // A candidate question whose answer is already in the transcript is
   // discarded, its piece is closed, and the next missing piece is asked.
   for (let attempt = 0; attempt < 3; attempt++) {

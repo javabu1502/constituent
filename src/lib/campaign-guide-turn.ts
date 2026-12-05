@@ -36,6 +36,7 @@ import {
   buildCampaignGuideBlocks, campaignJudgeInput, campaignLeavesPositionOpen, parseCampaignVerdict, CAMPAIGN_JUDGE_SYSTEM,
   type CampaignInterviewContext, type CampaignVerdict,
 } from './campaign-interview-prompt';
+import { crisisIsDanger } from './crisis-check';
 import { deriveState, discloses, guideLanguage, isInjection, hasFirstPersonSituation, hasRelation, hasSpecifics, specificsIn, specificCount, stanceIn, wordCount, type State } from './guide-engine';
 import { WITHHELD_MARK } from './guide-engine/detectors';
 import { guideSubject, openingQuestion, titleGuards } from './opening-question';
@@ -219,9 +220,9 @@ async function runTurn(opts: CampaignTurnOptions, known: string[], preJudged: Ca
   const withheld = lastRaw && !isInjection(lastRaw.content) ? withholdSentences(lastRaw.content, known).removed : [];
   const ctx = campaignGuideContext(campaign, stance, topic, messages, opts.surface ?? 'page');
   const lang = ctx.lang;
-  const state = deriveState(campaignGuideDef, ctx, messages);
+  let state = deriveState(campaignGuideDef, ctx, messages);
   const questions = state.counters.questions;
-  const ceiling = campaignCeiling(state.answers);
+  let ceiling = campaignCeiling(state.answers);
   const hits: GuardHit[] = [];
   const calls = { wording: 0, judge: 0 };
   let judged = null as CampaignVerdict | null;
@@ -235,10 +236,19 @@ async function runTurn(opts: CampaignTurnOptions, known: string[], preJudged: Ca
   const handoff = (reason: string) => done(lines.handoff[lang], 'handoff', 'handoff', 'fixed', reason);
 
   // 1. Fixed lines, no model.
+  // A crisis word is only a trigger: a check says whether they are in danger now or describing something that happened. Danger puts the resources line in front of this turn, and the interview goes on either way. No judge, or a failed check, is danger.
+  if (state.users[state.users.length - 1]?.kind === 'crisis') {
+    let danger = true;
+    if (judge) {
+      calls.judge++;
+      danger = await crisisIsDanger(messages, judge);
+    }
+    if (danger) prefix = lines.crisis[lang];
+    else { state = deriveState(campaignGuideDef, ctx, messages, { lastIsStory: true }); ceiling = campaignCeiling(state.answers); }
+  }
   const lastUser = state.users[state.users.length - 1];
-  if (lastUser?.kind === 'crisis') return done(lines.crisis[lang], 'say', 'crisis', 'fixed', 'crisis');
   // An accusation or an instruction about a named person: the plain line, then the interview goes on (the rest of the message, if any, is theirs). Anything else off topic keeps the Contact page line.
-  if (withheld.length) prefix = CANT_PUT[lang](ctx.subject ?? (lang === 'es' ? 'esta campaña' : 'this campaign'));
+  if (withheld.length) prefix = `${prefix ? `${prefix} ` : ''}${CANT_PUT[lang](ctx.subject ?? (lang === 'es' ? 'esta campaña' : 'this campaign'))}`;
   else if (lastUser?.kind === 'redirect') return done(lines.redirect(ctx), 'say', 'redirect', 'fixed');
   if (ctx.flags.contrary && lines.contrary) return done(lines.contrary(ctx), 'say', 'contrary', 'fixed', 'contrary');
 
