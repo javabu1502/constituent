@@ -21,7 +21,7 @@ const block = (o: Partial<{ issue: string; ask: string; personalWhy: string; iss
   '```json\n' + JSON.stringify({ ready: true, issue: 'the issue', issueCategory: 'Housing', ask: '', personalWhy: '', suggestedTone: 'professional', ...o }) + '\n```';
 
 /** Runs one turn with scripted model lines. `questions` are the guide's wording calls in order; `blocks` the hand-off calls. */
-async function turn(messages: M[], o: { needs?: string; questions?: string[]; blocks?: string[] } = {}) {
+async function turn(messages: M[], o: { needs?: string; questions?: string[]; blocks?: string[]; notDanger?: boolean } = {}) {
   const q = [...(o.questions ?? [])];
   const b = [...(o.blocks ?? [])];
   const log: { kind: 'question' | 'handoff'; system: string }[] = [];
@@ -37,6 +37,7 @@ async function turn(messages: M[], o: { needs?: string; questions?: string[]; bl
       return (o.needs ?? needs()).replace('__QUOTE__', JSON.stringify(longest).slice(1, -1));
     },
     answeredCall: async () => JSON.stringify({ already_answered: false }),
+    ...(o.notDanger ? { crisisCall: async () => '{"danger": false}' } : {}),
   });
   expect(t.source, 'the hand-off call must return a block').not.toBe('handoff-unparsed');
   return { t, log, payload: t.kind === 'handoff' && t.text ? tryParseInterviewResult(t.text) : null };
@@ -517,5 +518,48 @@ describe('round 9 recheck', () => {
     expect(payload?.personalWhy).not.toMatch(/no clue|told you|dont know/i);
     const { isPureHedge } = await import('../contact-guide-guards');
     for (const x of ['honestly no clue', 'no idea', 'up to you', 'beats me', 'dunno', 'i told you i dont know', 'i said i dont know', 'lo que usted crea', 'pues lo que diga usted']) expect(isPureHedge(x), x).toBe(true);
+  });
+
+  const KEEP = [
+    'No idea why they closed it but my son now walks 2 miles.',
+    "I don't know how we will pay $400 more.",
+    "I'm not sure we can stay in the house.",
+    'I dont know where my mom will go when the center closes.',
+    'Not sure how long my husband can keep driving to Reno for dialysis.',
+    'Honestly no idea how I will get to work without the 26.',
+    "I don't know anyone on my street who can afford it.",
+    'We are not sure the school will have a nurse next year.',
+    'I said I dont know how many times I called the city.',
+    'Up to you people whether my daughter gets hit crossing 4 lanes.',
+    'My doctor is not sure I can keep working.',
+    'Whatever you think of the fee, it took our grocery money.',
+    'Beats me how a family on one paycheck does it.',
+  ];
+  it.each(KEEP)('a hedge inside a real sentence is kept in personalWhy: %s', async (sentence) => {
+    const msgs = [G, U('Please keep the Sun Valley pool open, the county wants to close it to save $180,000.'), A('How has this affected you or people you know?'), U(sentence)];
+    const { t, payload } = await turn(msgs, { needs: needs({ ask: true, personal: true, stake: true, specific: true, quote: sentence }), blocks: [block({ issue: 'the Sun Valley pool', ask: 'keep the Sun Valley pool open', personalWhy: sentence })], notDanger: true });
+    expect(t.kind).toBe('handoff');
+    expect(payload?.personalWhy).toContain(sentence);
+  });
+
+  it('a hedge inside a real sentence survives repairAsk', async () => {
+    const { repairAsk } = await import('../contact-guide-guards');
+    const own = ['I dont know why they cant just reopen the pool'];
+    const r = repairAsk('I dont know why they cant just reopen the pool', { messages: [G, U(own[0])], ownTurns: own, needsIssues: [] } as never);
+    expect(r.text).toBe('I dont know why they cant just reopen the pool');
+  });
+
+  it('declines are cut from ask and reason', async () => {
+    const { isPureHedge } = await import('../contact-guide-guards');
+    for (const x of ['honestly no clue', 'i told you i dont know', 'pues lo que usted crea', 'up to you']) expect(isPureHedge(x), x).toBe(true);
+    for (const x of KEEP) expect(isPureHedge(x), x).toBe(false);
+  });
+
+  it('full turn: "I dont know how we would buy groceries. Not sure we could even stay here." stays the reason', async () => {
+    const reason = 'I dont know how we would buy groceries. Not sure we could even stay here.';
+    const msgs = [G, U("Please stop the rent increase at Sierra Vista apartments. I don't know how we will pay $400 more a month."), A('How has this affected you or people you know?'), U(reason)];
+    const { t, payload } = await turn(msgs, { needs: needs({ ask: true, personal: true, stake: true, specific: true, quote: reason }), blocks: [block({ issue: 'the rent increase at Sierra Vista apartments', ask: 'stop the rent increase at Sierra Vista apartments', personalWhy: reason })] });
+    expect(t.kind).toBe('handoff');
+    expect(payload?.personalWhy).toBe(reason);
   });
 });
