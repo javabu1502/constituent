@@ -114,10 +114,10 @@ export function shortAnswerContext(messages: Msg[]): string {
 
 const TITLE_JUDGE_SYSTEM = `You check the title of a first-person story that an advocacy organization will publish. You get what the storyteller typed (the only source of facts), the story, and the title, and sometimes a topic they pulled back from.
 The title is TRUE when every fact in it is something they said, attached to what they attached it to. A number keeps the noun they gave it: "95 miles each way" is true when they said it, "11 weeks" is true when it is the wait they described. A title may name a loss (a death, an illness, an eviction, a job loss) only when they stated it themselves and did not pull back from it.
-The title is at FAULT when it states something they did not say, moves a number to another event, states as what happened a figure they gave only as what they were told, names something they pulled back from, or adds a reason, an absence or a party they did not state. Do not fault style, length, grammar or word choice.
+The title is at FAULT when it states something they did not say, moves a number to another event, states as what happened a figure they gave only as what they were told, names something they pulled back from, or adds a reason, an absence, an event or a party they did not state. Do not fault style, length, grammar or word choice.
 Reply with only this JSON: {"true": true or false, "fault": "the exact words of the title that are at fault, or null", "plain": "a plain true title for this story, 10 words at most, in the story's language, using only their facts"}`;
 
-const TITLE_RETRY_SYSTEM = `You write the title of a first-person story that an advocacy organization will publish. Plain, in the teller's own terms, sentence case, 12 words at most, no dash, no colon, no question, no cleverness. Use only facts the storyteller typed. A number in the title keeps the noun they gave it. The earlier title was rejected for these words: do not use them or anything that says the same. Reply with only this JSON: {"title": "..."}`;
+const TITLE_RETRY_SYSTEM = `You write the title of a first-person story that an advocacy organization will publish. Plain, in the teller's own terms, sentence case, 12 words at most, no dash, no colon, no question, no cleverness. Use only facts the storyteller typed, in the language the story is written in. A number in the title keeps the noun they gave it. The earlier title was rejected for these words: do not use them or anything that says the same. Reply with only this JSON: {"title": "..."}`;
 
 const asJson = <T,>(raw: string): T | null => {
   try {
@@ -127,7 +127,10 @@ const asJson = <T,>(raw: string): T | null => {
   }
 };
 
-const cleanTitle = (t: unknown): string => (typeof t === 'string' ? deDash(t.replace(/\s+/g, ' ').trim().replace(/^["“]|["”]$/g, '')).slice(0, 120).trim() : '');
+const cleanTitle = (t: unknown): string => {
+  const out = typeof t === 'string' ? deDash(t.replace(/\s+/g, ' ').trim().replace(/^["“]|["”]$/g, '')).slice(0, 120).trim() : '';
+  return out.charAt(0).toUpperCase() + out.slice(1);
+};
 
 interface TitleVerdict { ok: boolean; fault: string | null; plain: string }
 

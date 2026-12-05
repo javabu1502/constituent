@@ -227,7 +227,8 @@ export function addedStatusPhrases(draft: string, tellerText: string): string[] 
 export function titleCodeFaults(title: string, tellerMsgs: string[], topic: string[] = []): string[] {
   const tellerText = tellerMsgs.join('\n');
   const out: string[] = [];
-  for (const p of titleProblems(title, tellerMsgs, topicStems(topic))) out.push(p);
+  // Events a title adds after a link word ("after losing my job") are left to the judge: a paraphrase is not an event.
+  for (const p of titleProblems(title, tellerMsgs, topicStems(topic), { events: false })) out.push(p);
   for (const p of addedStatusPhrases(title, tellerText)) out.push(`the title says "${p}", which they did not say`);
   for (const p of addedPeopleWords(title, tellerText)) out.push(`the title says "${p}", which they did not say`);
   if (hasRhetoricalCadence(title)) out.push('the title has a rhetorical shape');

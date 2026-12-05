@@ -8,6 +8,7 @@
 import { classifyAnswer, ASK_QUESTION_RE } from './copy/storyteller';
 import { splitSentencesRaw } from './sentences';
 import { isAskRestatement, ASK_SENTENCE_RE } from './story-faithful';
+import { isAskLine } from './story-guide-guards';
 
 type Msgs = ReadonlyArray<{ role: string; content: string }>;
 
@@ -109,7 +110,8 @@ function askExchanges(messages: Msgs): { reply: string | null }[] {
   const out: { reply: string | null }[] = [];
   for (let i = 1; i < messages.length; i++) {
     const m = messages[i];
-    if (m.role !== 'assistant' || !/[?？]/.test(m.content) || !ASK_QUESTION_RE.test(m.content)) continue;
+    // The ask question in either language: the English lawmaker words, or the guide's own ask line ("¿Qué quiere que entiendan o hagan quienes toman decisiones...?").
+    if (m.role !== 'assistant' || !/[?？]/.test(m.content) || !(ASK_QUESTION_RE.test(m.content) || isAskLine(m.content))) continue;
     const reply = messages.slice(i + 1).find((x) => x.role === 'user');
     out.push({ reply: reply ? reply.content : null });
   }

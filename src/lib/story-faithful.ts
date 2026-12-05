@@ -267,7 +267,7 @@ export function absenceClaims(title: string, tellerText: string): { shape: strin
   return out;
 }
 
-export function titleProblems(title: string, tellerMsgs: string[], topic: ReadonlySet<string> = new Set()): string[] {
+export function titleProblems(title: string, tellerMsgs: string[], topic: ReadonlySet<string> = new Set(), opts: { events?: boolean } = {}): string[] {
   const out: string[] = [];
   const tellerText = tellerMsgs.join('\n');
   const ev = addedEvaluation(title, tellerText);
@@ -277,8 +277,8 @@ export function titleProblems(title: string, tellerMsgs: string[], topic: Readon
   }
   if (ev.length) out.push(`"${ev[0]}" is not something they said`);
   for (const a of absenceClaims(title, tellerText)) if (!a.supported) out.push(`the title adds "${a.shape}", which they did not say`);
-  // The title goes through the same supported-facts check as the draft: an event or a link it adds ("after permits were filed",
-  // "because of") is a claim they did not make. A new plain noun or a paraphrase is allowed.
+  // A new word right after a link word ("after permits were filed", "because of") is an event they did not state. A new word that
+  // merely ends in -ed ("needed") is not: that rule struck true titles in round 9, and the rest is the title judge's call.
   const theirStems = new Set(contentStems(tellerText));
   const tws = (title || '').split(/\s+/).filter(Boolean);
   tws.forEach((w, i) => {
@@ -286,8 +286,7 @@ export function titleProblems(title: string, tellerMsgs: string[], topic: Readon
     const st = contentStems(bare, topic)[0];
     if (!st || hasNear(theirStems, st)) return;
     const afterLink = tws.slice(Math.max(0, i - 4), i).some((x) => /^(after|before|since|because|once|until|when|despite|tras|porque|desde|despu[eé]s)$/i.test(x.replace(/[^\p{L}]/gu, '')));
-    const eventVerb = /^[a-z]{4,}ed$/i.test(bare);
-    if (afterLink || eventVerb) out.push(`the title says "${bare}", which they did not say`);
+    if (afterLink && opts.events !== false) out.push(`the title says "${bare}", which they did not say`);
   });
   // A month in the title has to sit with the same words in what they said ("half doses since March" when it was June).
   const MONTH = /^(january|february|march|april|may|june|july|august|september|october|november|december)$/i;
