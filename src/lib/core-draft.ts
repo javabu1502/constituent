@@ -121,7 +121,7 @@ export type CoreInput = z.infer<typeof coreSchema>;
  * comes back unchanged. The model judge's quoted sentences live only in the browser, so only the deterministic detectors run here.
  */
 export function withoutWithheldWords(data: CoreInput): CoreInput {
-  const interview = data.interview ? withoutInstructions(data.interview) : data.interview;
+  const interview = data.interview ? withoutInstructions(data.interview, [], { crisis: !!data.campaignSlug }) : data.interview;
   let personalWhy = data.personalWhy;
   if (personalWhy) {
     const cut = withholdSentences(personalWhy);
