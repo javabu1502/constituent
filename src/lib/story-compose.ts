@@ -14,6 +14,7 @@ import type { SystemBlock } from './system-blocks';
 import { draftProblemDetails, draftWordBudget, repairDraft, tellerNotes, titleCodeFaults, type DraftProblem } from './story-draft-check';
 import { cleanNotes, contentStems, tellerDraftMessages } from './story-faithful';
 import { askCandidate, draftHasAsk, isAskReply, restoredAskText } from './story-ask';
+import { splitSentencesRaw } from './sentences';
 import { isRatherNotSay, declinedQuestions, classifyAnswer } from './copy/storyteller';
 
 type Msg = { role: string; content: string };
@@ -208,6 +209,32 @@ export async function settleTitle(title: string, body: string, ctx: Parameters<t
 /** The reply to the ask question, whole, when the model's judgement is missing (it is kept, never dropped). */
 const restoredFromCandidate = (text: string): string => text.trim().slice(0, 300);
 
+// A piece of a short answer that ends on a word pointing at something unsaid: "borrowed it.", "had to.", "pawned it.".
+const OPEN_END = /\b(?:it|that|this|them|those|to|too|so)\s*[.!?;]\s+\S/i;
+
+/** Very short teller answers (four words or fewer) with a sentence break and an open end ("borrowed it. my mom", "had to. my sister"):
+ *  what they point at is not said. Ordinary short answers ("none yet", "2 miles each way", "Called everywhere. Waitlists.") are not these. */
+export function ambiguousFragments(tellerMsgs: string[], askText = ''): string[] {
+  return tellerMsgs.map((m) => m.trim()).filter((m) => m.split(/\s+/).filter(Boolean).length <= 4 && OPEN_END.test(m) && !(askText && m === askText.trim()));
+}
+
+/** For each such fragment, the sentences of the draft built on it: one that shares a word only this answer gave and adds a word the
+ *  teller never typed ("my sister stepped in to help with care" from "had to. my sister"). */
+export function sentencesBuiltOnFragments(body: string, tellerMsgs: string[], askText = ''): { fragment: string; sentence: string }[] {
+  const out: { fragment: string; sentence: string }[] = [];
+  for (const fragment of ambiguousFragments(tellerMsgs, askText)) {
+    const others = new Set(contentStems(tellerMsgs.filter((m) => m.trim() !== fragment).join('\n')));
+    const mine = contentStems(fragment).filter((s) => !others.has(s));
+    if (!mine.length) continue;
+    const typed = new Set(contentStems(tellerMsgs.join('\n')));
+    for (const sentence of splitSentencesRaw(body, { loose: true, newlines: true })) {
+      const stems = contentStems(sentence);
+      if (stems.some((s) => mine.includes(s)) && stems.some((s) => !typed.has(s))) out.push({ fragment, sentence: sentence.trim() });
+    }
+  }
+  return out;
+}
+
 /** What each kind of problem costs when two drafts are compared: a missing ask or a missing number is the worst. A draft that keeps
  *  the teller's own sentences costs nothing: their words are what the story is for. */
 const WEIGHT: Partial<Record<DraftProblem['code'], number>> = { omitted_ask: 4, omitted_numbers: 3, numbers: 2, names: 2, added_status: 2, invented_ask: 2, unsupported: 2, gender: 2, copied: 0 };
@@ -277,6 +304,12 @@ export async function composeStory(input: ComposeInput): Promise<ComposeResult> 
       askText: ask,
       questionContext,
     });
+    // A sentence the model built on an ambiguous fragment: one retry says to leave it out and ask about it in notes.
+    if (!isRevision) {
+      for (const f of sentencesBuiltOnFragments(json.body, tellerMsgs, ask)) {
+        problems.push({ code: 'fragment', detail: f.sentence, message: `They wrote "${f.fragment}". Do not turn it into a sentence ("${f.sentence}"). Leave it out and ask about it in notes` });
+      }
+    }
     // The teller's ask that the draft lacks: one retry names it. It is never added by code, and never deleted.
     if (!isRevision && ask && !draftHasAsk(json.body, ask)) {
       problems.push({ code: 'omitted_ask', detail: ask, message: `the story leaves out what they want done: "${ask}". The story ends with it, in their own words, as a plain first-person sentence, and adds nothing to it` });

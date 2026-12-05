@@ -10,6 +10,8 @@ import { STORY_COMPOSE_PROMPT } from '../story-interview-prompt';
 import { lengthNoteFor, settleTitle, fixMoney } from '../story-compose';
 import { restoredAskText, draftHasAsk } from '../story-ask';
 import { renderStoryEnglish } from '../language';
+const g = (content: string) => ({ role: 'assistant' as const, content });
+const t = (content: string) => ({ role: 'user' as const, content });
 
 describe('the Spanish ask and the other voice rules', () => {
   it('the compose prompt names the Spanish frame and the subjunctive', () => {
@@ -100,5 +102,44 @@ describe('titles: money, computed figures, verbs, trailing period', () => {
     expect(all).toMatch(/Fault a title with no verb/);
     expect(all).toMatch(/no difference, total or ratio you work out/);
     expect(all).toMatch(/THEY attached it to/);
+  });
+});
+
+import { composeStory, ambiguousFragments, sentencesBuiltOnFragments } from '../story-compose';
+describe('an ambiguous short fragment is not turned into a sentence', () => {
+  const msgs = [
+    g('Hi'), t('My mom needs care since her stroke in March and I cut my hours to 20 a week.'),
+    g('Did anyone help with the care?'), t('had to. my sister'),
+    g('What do you want decision-makers to understand or do?'), t('Pay family caregivers.'),
+  ];
+  const teller = msgs.filter((m) => m.role === 'user').map((m) => m.content);
+  it('detects only fragments that point at something unsaid', () => {
+    expect(ambiguousFragments(['had to. my sister', 'borrowed it. my mom', 'pawned it. dads'])).toHaveLength(3);
+    for (const ok of ['none yet', '2 miles each way', 'she walks now', 'Called everywhere. Waitlists.', 'Two days. Mon and Tue', 'I called the office 6 times. Nobody answered.']) expect(ambiguousFragments([ok])).toEqual([]);
+  });
+  it('flags a sentence built on the fragment and not an ordinary one', () => {
+    expect(sentencesBuiltOnFragments('My sister stepped in to help with care. I cut my hours.', teller)).toHaveLength(1);
+    expect(sentencesBuiltOnFragments('My mom needs care since her stroke in March. I cut my hours to 20 a week.', teller)).toEqual([]);
+  });
+  it('one retry names the fragment; the draft without the sentence wins', async () => {
+    const prompts: string[] = [];
+    let n = 0;
+    const withIt = 'My mom needs care since her stroke in March. I cut my hours to 20 a week. My sister stepped in to help with care.\n\nPay family caregivers.';
+    const without = 'My mom needs care since her stroke in March. I cut my hours to 20 a week.\n\nPay family caregivers.';
+    const r = await composeStory({
+      messages: msgs, language: 'en', topic: ['family caregiving'],
+      complete: async (blocks: unknown) => (prompts.push(JSON.stringify(blocks)), JSON.stringify({ title: 'I cut my hours to care for my mom', body: n++ === 0 ? withIt : without, ask: 'Pay family caregivers.', notes: ['You wrote "had to. my sister". What did your sister do?'] })),
+    } as never);
+    expect(n).toBe(2);
+    expect(prompts[1]).toMatch(/They wrote \\"had to\. my sister\\"\. Do not turn it into a sentence/);
+    expect(prompts[1]).toMatch(/Leave it out and ask about it in notes/);
+    expect(r.ok && r.body).not.toMatch(/sister/);
+    expect(r.ok && r.body).toMatch(/Pay family caregivers\./);
+  });
+  it('no retry for an ordinary short answer', async () => {
+    let n = 0;
+    const m = [g('Hi'), t('The bus stop was cut in August.'), g('How far?'), t('2 miles each way'), g('What do you want decision-makers to understand or do?'), t('Put the stop back.')];
+    await composeStory({ messages: m, language: 'en', topic: ['bus'], complete: async () => (n++, JSON.stringify({ title: 'The stop was cut', body: 'The bus stop was cut in August. The walk is 2 miles each way.\n\nPut the stop back.', ask: 'Put the stop back.', notes: [] })) } as never);
+    expect(n).toBe(1);
   });
 });
