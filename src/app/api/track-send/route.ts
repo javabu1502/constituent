@@ -11,7 +11,7 @@ import { verifyTurnstile } from '@/lib/turnstile';
 import { captchaStrictFor } from '@/lib/campaign-captcha';
 import { enqueueCwcDeliveries } from '@/lib/cwc';
 import { routerFederalBasis } from '@/lib/cwc/router-basis';
-import { decideFederalMatterConfirmed, isValidFederalBasis, isFederalRouterEvidence, logFederalBlock, type FederalBasis, type FederalGateResult } from '@/lib/cwc/federal-gate';
+import { decideFederalMatterConfirmed, gateNeedsRouter, isValidFederalBasis, isFederalRouterEvidence, logFederalBlock, type FederalBasis, type FederalGateResult } from '@/lib/cwc/federal-gate';
 import { cwcQueueRow } from '@/lib/cwc/queue';
 import { buildCwcQueueItem, shouldEnqueueCwc, type CampaignBillContext } from '@/lib/cwc/enqueue-from-send';
 import { buildWebformQueueItem, enqueueWebformDelivery, webformQueueRow } from '@/lib/webform/queue';
@@ -465,14 +465,17 @@ export async function POST(request: NextRequest) {
           campRow = (c as typeof campRow) ?? null;
           preloadedCampaign = campRow;
         }
-        // /contact: no usable basis from the client (deep link, restored draft,
-        // direct caller) means the server asks the router itself.
-        const clientOk = isValidFederalBasis(body.federal_basis) && isFederalRouterEvidence(body.federal_basis.evidence);
-        const routerBasis = !body.campaign_id && !clientOk
+        // The server always decides. The browser's federal_basis is not evidence
+        // and is only compared, count-only, so a disagreement is visible.
+        // A campaign whose row marks it federal needs no router (no model call).
+        const routerBasis = gateNeedsRouter({ campaign: campRow, hasCampaignId: !!body.campaign_id })
           ? await routerFederalBasis({ issue: body.issue_area, ask: body.issue_subtopic, state: body.advocate_state, city: body.advocate_city })
           : null;
+        if (!body.campaign_id && isValidFederalBasis(body.federal_basis) && isFederalRouterEvidence(body.federal_basis.evidence) && !routerBasis) {
+          console.warn('[cwc/federal-gate] client basis disagrees', JSON.stringify({ event: 'federal_gate_client_disagrees', browser: 'federal', server: 'not_federal' }));
+        }
         gate = await decideFederalMatterConfirmed({
-          campaign: campRow, hasCampaignId: !!body.campaign_id, clientBasis: body.federal_basis, routerBasis,
+          campaign: campRow, hasCampaignId: !!body.campaign_id, routerBasis,
           issueText: `${body.issue_area} ${body.issue_subtopic}`, subject: body.cwc?.subject, message: body.message_body,
         });
       } catch (e) {
