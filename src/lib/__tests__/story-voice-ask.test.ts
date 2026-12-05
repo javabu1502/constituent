@@ -70,3 +70,24 @@ describe('their own wording is wanted', () => {
     expect(calls).toBe(1);
   });
 });
+
+describe('titles are plain sentences, not headlines', () => {
+  it('the compose prompt, the title retry and the judge ask for articles', async () => {
+    expect(STORY_COMPOSE_PROMPT).toMatch(/My son's Medicaid stopped while the renewal sits unanswered/);
+    expect(STORY_COMPOSE_PROMPT).toMatch(/not a newspaper headline/);
+    const systems: string[] = [];
+    const msgs = [g('Hi'), t('My son’s Medicaid stopped in May while the renewal sits unanswered.'), g(ASKQ), t('Answer the renewals.')];
+    const judge = async (system: string) => (systems.push(system), JSON.stringify({ true: false, fault: 'Medicaid coverage', plain: 'My son’s Medicaid stopped while the renewal sits unanswered' }));
+    const r = await composeStory({
+      messages: msgs, language: 'en', topic: ['Medicaid'], judge,
+      complete: async (blocks) => {
+        const text = JSON.stringify({ title: 'Son’s Medicaid coverage stopped while renewal paperwork sits unanswered', body: 'My son’s Medicaid stopped in May while the renewal sits unanswered.\n\nAnswer the renewals.', ask: 'Answer the renewals.', notes: [] });
+        void blocks;
+        return text;
+      },
+    } as never);
+    expect(r.ok).toBe(true);
+    expect(systems.join('\n')).toMatch(/with its articles/);
+    if (r.ok) expect(r.title).toMatch(/^My son/);
+  });
+});

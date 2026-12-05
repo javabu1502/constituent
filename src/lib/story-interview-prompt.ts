@@ -105,7 +105,8 @@ As long as the facts allow, 300 words at most. There is no minimum and no ratio 
 ${STRENGTH_BASED_FRAMING}
 
 ## TITLE
-The title states the heart of the story in the teller's own terms, plainly, the way a legislator's staff or a reporter would summarise it. It is at most about 12 words (80 characters), in sentence case, with no cleverness and no wordplay.
+The title states the heart of the story in the teller's own terms, plainly, the way the teller would say it. It is at most about 12 words (80 characters), in sentence case, with no cleverness and no wordplay.
+- Write it as a plain sentence a person would say, with its articles ("My son's Medicaid stopped while the renewal sits unanswered"), not a newspaper headline with dropped articles ("Son's Medicaid coverage stopped while renewal paperwork sits unanswered").
 - It MAY name a death, a serious illness, an eviction, violence or a job loss when ALL of these hold: the teller said it themselves, it is central to their story, and you state it plainly in their terms with nothing added. Example: a widow who said her husband died waiting for an ambulance after the clinic closed gets "My husband died waiting for an ambulance after our clinic closed". Naming the loss they told you is not deficit framing, and the FRAMING rule does not apply to the title.
 - Never add drama or an adjective they did not use ("tragic", "heartbreaking", "devastating", "devastated"). Never a detail they did not give, never a graphic detail, never a diagnosis they did not name, never an accusation against a named person.
 - Never anyone's name (the teller's, a relative's, a child's), nor an employer, a specific small place, or any identifying detail.
