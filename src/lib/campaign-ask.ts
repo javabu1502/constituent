@@ -75,3 +75,14 @@ export function deterministicAsk(input: AskInput): string | null {
   if (input.stageGoal === 'cosponsor') return `Please cosponsor ${ref}.`;
   return input.stance === 'oppose' ? `Please vote no on ${ref}.` : `Please vote yes on ${ref}.`;
 }
+
+/**
+ * Whether an ask is a yes or no vote request: an imperative to the official to vote yes or no, or to pass, support, oppose or reject
+ * the bill as the main request. A verb inside a subordinate clause ("before you pass it", "before voting", "if it passes") is not the
+ * request, and an ask that says "weigh" is the person's own.
+ */
+export function isVoteRequest(ask: string): boolean {
+  if (/\bweigh\b/i.test(ask)) return false;
+  const main = ask.replace(/\b(?:before|until|after|when|whenever|once|while|whether|if|unless|as)\b[^.,;!?]*/gi, ' ');
+  return /\b(?:vote\s+(?:yes|no|for|against|in favor)\b|(?:support|oppose|pass|back|approve|co-?sponsor|reject|defeat|block|kill)\s+(?:it\b|this\b|the bill\b|[A-Za-z.]*\s?\d))/i.test(main);
+}

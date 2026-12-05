@@ -3,7 +3,7 @@ import { senderRegister, registerNote } from '@/lib/sender-register';
 import { personalSubject } from '@/lib/subject-line';
 import { NextResponse } from 'next/server';
 import { clipAtSentence } from '@/lib/clip-sentence';
-import { buildAskInstruction, deterministicAsk } from '@/lib/campaign-ask';
+import { buildAskInstruction, deterministicAsk, isVoteRequest } from '@/lib/campaign-ask';
 import { z } from 'zod';
 import { callClaude, deDash, deDashBody, hasDash, extractJSON } from '@/lib/claude';
 import { sanitizeAiJurisdiction, getJurisdiction, jurisdictionSource } from '@/lib/issue-jurisdiction';
@@ -134,7 +134,7 @@ export function withoutWithheldWords(data: CoreInput): CoreInput {
 }
 
 /** An ask that is a yes or no vote request, or asks to back or defeat the bill. */
-const VOTE_ASK = /\b(?:vote\s+(?:yes|no|for|against|in favor)|(?:support|oppose|pass|back|approve|co-?sponsor|reject|defeat|block|kill)\s+(?:it|this|the bill|[A-Za-z.]*\s?\d))/i;
+const VOTE_ASK = { test: isVoteRequest };
 const contraryResponse = () => NextResponse.json({ error: 'not_available', reason: 'contrary_stance', message: 'This campaign is for people who share its position. To share a different view, write to your officials from the Write to Your Officials page.' }, { status: 409 });
 
 export async function draftCoreMessage(dataIn: CoreInput, campaignIn: CoreCampaign | null): Promise<NextResponse> {
@@ -579,7 +579,7 @@ Draft the core message.`;
         const verdict: ClaimVerdict | null = await judgeClaims({
           personTurns: figureTurns,
           material: [letterCtx.material, campaign?.ask ? `ASK: ${campaign.ask}` : '', points.length ? `TALKING POINTS:\n${points.join('\n')}` : ''].filter(Boolean).join('\n'),
-          position: campaign ? (stanceVerb ? `the constituent ${stanceVerb === 'oppose' ? 'opposes' : 'supports'} ${campaign.bill_ref || campaign.headline}` : 'no side taken; the campaign asks what they think') : `their goal: ${inputGoal || 'none stated'}`,
+          position: campaign ? (stanceVerb ? `the campaign ${stanceVerb === 'oppose' ? 'opposes' : 'supports'} ${campaign.bill_ref || campaign.headline}. The person's own stance is to be read from their words only` : 'no side taken; the campaign asks what they think') : `their goal: ${inputGoal || 'none stated'}`,
           letter: body,
           framing: [String(out?.opening ?? ''), String(out?.ask ?? '')].map((x) => x.trim()).filter(Boolean).join('\n'),
         });
@@ -588,6 +588,7 @@ Draft the core message.`;
           if (v.flagged.length || !v.stanceOk || v.accusesCrime) claimNote = claimRedraftNote(v, { verb: stanceVerb === 'oppose' || stanceVerb === 'support' ? stanceVerb : null, billRef: campaign?.bill_ref });
           console.info('[generate-core] claim judge:', JSON.stringify({ flagged: v.flagged, stanceOk: v.stanceOk, accusesCrime: !!v.accusesCrime, personStance: v.personStance, askIsVote: v.askIsVote }));
           personStance = v.personStance ?? null;
+          if (!v.personStance) console.warn('[generate-core] claim judge returned no person_stance: stance decisions fall to the judge-failed path');
           // The person's own words say the opposite of this campaign: no letter under its ask, whatever else the draft holds.
           if (campaign && hasFixedPosition(campaign) && !isNeutralAction(campaign) && v.personStance && v.personStance === (campaign.direction === 'oppose' ? 'support' : 'oppose')) return contraryResponse();
           // An unsure person's letter that asks for a yes/no vote gets the one redraft, with a note that the ask must be theirs.
@@ -1024,7 +1025,7 @@ Draft the core message.`;
     if (!subjectFinal && campaign) {
       // A rebuilt subject is the bill reference or the topic alone, in the campaign's direction: never a fragment of the person's sentence.
       const verb = campaign.stage_goal === 'cosponsor' ? 'cosponsor' : stanceVerb === 'oppose' ? 'oppose' : 'support';
-      const made = campaign.bill_ref && !campaign.is_official && !isNeutralAction(campaign) ? (weighFallback ? `Constituent letter on ${campaign.bill_ref}` : `Please ${verb} ${campaign.bill_ref}`) : clipAtSentence(deDash(campaign.headline), 90);
+      const made = campaign.bill_ref && !campaign.is_official && !isNeutralAction(campaign) ? (weighFallback || personStance === 'mixed_or_unsure' ? `Constituent letter on ${campaign.bill_ref}` : `Please ${verb} ${campaign.bill_ref}`) : clipAtSentence(deDash(campaign.headline), 90);
       if (made && made.length >= 8) { subjectFinal = made; repaired.push('subject'); }
     }
     if (repaired.length) console.info('[generate-core] repaired in code:', repaired.join(', '));
@@ -1058,7 +1059,7 @@ Draft the core message.`;
       console.warn('[generate-core] refused: an official title or drafting number is in the text after repair');
       return NextResponse.json({ error: 'Could not draft a message. Please try again' }, { status: 502 });
     }
-    return NextResponse.json({ body, subject: subjectFinal, subject_drafted: subjectDrafted && !!subjectFinal, subject_personal: truth.subject ?? (weighFallback && campaign?.bill_ref ? `Constituent letter on ${campaign.bill_ref}` : null), subject_reason: truth.reason, opening: openingFinal, ask: askFinal, jurisdiction, jurisdiction_reason, federal_chamber, jurisdiction_source: routingSource, body_es, original });
+    return NextResponse.json({ body, subject: subjectFinal, subject_drafted: subjectDrafted && !!subjectFinal, subject_personal: truth.subject ?? ((weighFallback || personStance === 'mixed_or_unsure') && campaign?.bill_ref ? `Constituent letter on ${campaign.bill_ref}` : null), subject_reason: truth.reason, opening: openingFinal, ask: askFinal, jurisdiction, jurisdiction_reason, federal_chamber, jurisdiction_source: routingSource, body_es, original });
   } catch (err) {
     console.error('[generate-core] failed:', err);
     return NextResponse.json({ error: 'Message drafting is unavailable right now' }, { status: 503 });

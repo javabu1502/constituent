@@ -342,3 +342,79 @@ describe('telling a missing same-side phrase from a contradiction', () => {
     }
   });
 });
+
+describe('round three fixes', () => {
+  beforeEach(() => { prompts.length = 0; coreCalls = 0; nextAsk = 'Please vote yes on AB 77.'; judgeOut = { unsupported: [], stance_ok: true }; });
+  it('first message: judge reads the opposite side and says enough, the marker is silent: one question, no hand-off, no contrary line', async () => {
+    const r = await turn(camp(), msgs('Count me out. I run a shop and the new rate would sink us, we lost two workers in March.'), verdict('oppose', true));
+    expect(r.kind).toBe('question');
+    expect(r.fixed).not.toBe('contrary');
+    expect(r.closeReason).not.toBe('judge');
+    expect(r.wording).toBe(1);
+  });
+  it('and the second message then decides', async () => {
+    const r = await turn(camp(), msgs('Count me out.', 'What would change for your shop?', 'We would have to cut hours, I am against it.'), verdict('oppose', true));
+    expect(r.fixed).toBe('contrary');
+  });
+  it('a supporter whose judge says enough still gets the hand-off on the first message', async () => {
+    const r = await turn(camp(), msgs('My pay has not moved in four years and my rent went up 300 dollars in March. I need AB 77 to pass.'), verdict('support', true));
+    expect(r.kind).toBe('handoff');
+  });
+  it('the claim judge JSON line lists person_stance and ask_is_vote with their values', async () => {
+    const { CLAIM_JUDGE_SYSTEM } = await import('@/lib/claim-judge');
+    expect(CLAIM_JUDGE_SYSTEM).toContain('"person_stance":"support" or "oppose" or "mixed_or_unsure" or "none","ask_is_vote":true or false}');
+  });
+  it('the claim judge is shown the campaign position, not the person\'s, and told to read theirs from their words', async () => {
+    judgeOut = { unsupported: [], stance_ok: true, person_stance: 'support', ask_is_vote: true };
+    const seen: string[] = [];
+    const { callClaude } = await import('@/lib/claude');
+    (callClaude as unknown as { mockImplementation: (f: unknown) => void }).mockImplementation(async (system: string, user: string, _m: number, o: { feature?: string } = {}) => {
+      if (o.feature === 'point-check') return 'NO';
+      if (o.feature === 'claim-judge') { seen.push(user); return JSON.stringify(judgeOut); }
+      return JSON.stringify({ body: 'I run a small shop in Reno and the wage part of AB 77 would help my workers a great deal, but the employer share would reach us hard because our margins are thin and we already lost two staff last March.', subject: 'AB 77 and my shop', opening: 'I am writing about AB 77.', ask: 'Please vote yes on AB 77.', jurisdiction: { federal: 0, state: 2, local: 0 }, jurisdiction_reason: 'x', federal_chamber: 'both' });
+    });
+    await draftCoreMessage({ campaignSlug: 'x', personalWhy: 'I run a shop in Reno.', interview: [{ role: 'assistant', content: GREETING }, { role: 'user', content: 'I run a shop in Reno.' }] } as never, { headline: 'Pass AB 77', description: 'x', direction: 'support', message_template: 'x', ask: null, is_official: false, bill_ref: 'AB 77', bill_title: null, stage_goal: null, bill_level: 'state', target_level: 'state', talking_points_coverage: 'all' } as never);
+    expect(seen[0]).toContain("POSITION: the campaign supports AB 77. The person's own stance is to be read from their words only");
+    expect(seen[0]).not.toContain('the constituent supports');
+  });
+  it('the probe: 10 real vote requests are votes, 10 own asks with pass/vote in a subordinate clause are not', async () => {
+    const { isVoteRequest } = await import('@/lib/campaign-ask');
+    const real = ['Please vote yes on AB 77.', 'Vote no on AB 77.', 'I ask you to support AB 77.', 'Please oppose AB 77 when it comes to the floor.', 'Pass AB 77 this session.', 'Please reject AB 77.', 'Vote against AB 77, please.', 'Please back this bill.', 'Please vote in favor of AB 77 before the session ends.', 'If you can, please vote yes on AB 77.'];
+    const own = ['Take the employer share out before you pass it.', 'Please look into whether part-time workers are covered under AB 77 before you vote.', 'Weigh the tax concern I raised before you vote on AB 77.', 'Please fix the tax before voting on AB 77.', 'Make sure aides can afford to stay before AB 77 passes.', 'Please ask what the tax costs small shops before you decide on AB 77.', 'Please explain how AB 77 is paid for when you vote on it.', 'Tell me whether AB 77 covers part-time staff before it passes.', 'Please hold a hearing on the tax in AB 77 until owners can speak.', 'Look at the cost to my shop in AB 77 as you pass it.'];
+    for (const a of real) expect([a, isVoteRequest(a)]).toEqual([a, true]);
+    for (const a of own) expect([a, isVoteRequest(a)]).toEqual([a, false]);
+  });
+  it('an unsure person whose own ask has pass in a clause keeps it', async () => {
+    const { callClaude } = await import('@/lib/claude');
+    (callClaude as unknown as { mockImplementation: (f: unknown) => void }).mockImplementation(async (_s: string, _u: string, _m: number, o: { feature?: string } = {}) => {
+      if (o.feature === 'point-check') return 'NO';
+      if (o.feature === 'claim-judge') return JSON.stringify({ unsupported: [], stance_ok: true, person_stance: 'mixed_or_unsure', ask_is_vote: false });
+      return JSON.stringify({ body: 'I run a small shop in Reno and the wage part of AB 77 would help my workers a great deal, but the employer share would reach us hard because our margins are thin and we already lost two staff last March.', subject: 'x', opening: 'I am writing about AB 77.', ask: 'Take the employer share out of AB 77 before you pass it.', jurisdiction: { federal: 0, state: 2, local: 0 }, jurisdiction_reason: 'x', federal_chamber: 'both' });
+    });
+    const out = await (await draftCoreMessage({ campaignSlug: 'x', personalWhy: 'I like part of it but not the employer share. I run a shop in Reno.', interview: [{ role: 'assistant', content: GREETING }, { role: 'user', content: 'I like part of it but not the employer share. I run a shop in Reno.' }] } as never, { headline: 'Pass AB 77', description: 'x', direction: 'support', message_template: 'x', ask: null, is_official: false, bill_ref: 'AB 77', bill_title: null, stage_goal: null, bill_level: 'state', target_level: 'state', talking_points_coverage: 'all' } as never)).json();
+    expect(out.ask).toBe('Take the employer share out of AB 77 before you pass it.');
+  });
+  it('an unsure person whose own subject is not kept gets "Constituent letter on <bill>", not a support subject', async () => {
+    const { callClaude } = await import('@/lib/claude');
+    (callClaude as unknown as { mockImplementation: (f: unknown) => void }).mockImplementation(async (_s: string, _u: string, _m: number, o: { feature?: string } = {}) => {
+      if (o.feature === 'point-check') return 'NO';
+      if (o.feature === 'claim-judge') return JSON.stringify({ unsupported: [], stance_ok: true, person_stance: 'mixed_or_unsure', ask_is_vote: false });
+      return JSON.stringify({ body: 'I run a small shop in Reno and the wage part of AB 77 would help my workers a great deal, but the employer share would reach us hard because our margins are thin and we already lost two staff last March.', subject: 'Constituent support for the wonderful great AB 77 across every district', opening: 'I am writing about AB 77.', ask: 'Please weigh the tax concern I raised before you vote on AB 77.', jurisdiction: { federal: 0, state: 2, local: 0 }, jurisdiction_reason: 'x', federal_chamber: 'both' });
+    });
+    const out = await (await draftCoreMessage({ campaignSlug: 'x', personalWhy: 'I like part of it. I run a shop in Reno.', interview: [{ role: 'assistant', content: GREETING }, { role: 'user', content: 'I like part of it. I run a shop in Reno.' }] } as never, { headline: 'Pass AB 77', description: 'x', direction: 'support', message_template: 'x', ask: null, is_official: false, bill_ref: 'AB 77', bill_title: null, stage_goal: null, bill_level: 'state', target_level: 'state', talking_points_coverage: 'all' } as never)).json();
+    expect(out.subject_personal).toBe('Constituent letter on AB 77');
+  });
+  it('redraft note for an unsure person is the own-position note, never "must say plainly that the constituent supports"', async () => {
+    const { claimRedraftNote } = await import('@/lib/claim-judge');
+    const note = claimRedraftNote({ flagged: [], stanceOk: false, personStance: 'mixed_or_unsure' }, { verb: 'support', billRef: 'AB 77' });
+    expect(note).toContain('State their own position in their own words');
+    expect(note).not.toMatch(/plainly that the constituent supports/);
+    expect(claimRedraftNote({ flagged: [], stanceOk: false, personStance: 'support' }, { verb: 'support', billRef: 'AB 77' })).toMatch(/plainly that the constituent supports AB 77/);
+  });
+  it('the judge prompt gives clear-side examples and one mixed example', async () => {
+    const { CLAIM_JUDGE_SYSTEM } = await import('@/lib/claim-judge');
+    expect(CLAIM_JUDGE_SYSTEM).toContain('"count me out" or "I\'m fine with it"');
+    expect(CLAIM_JUDGE_SYSTEM).toContain('"Raise the fee, I\'m fine with it" on a campaign against the fee is support');
+    expect(CLAIM_JUDGE_SYSTEM).toContain('"I like the daycare part but not the tax"');
+  });
+});

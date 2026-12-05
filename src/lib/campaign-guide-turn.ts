@@ -276,6 +276,8 @@ async function runTurn(opts: CampaignTurnOptions, known: string[], preJudged: Ca
   const fixedSide = hasFixedPosition(campaign) ? (campaign.direction as 'support' | 'oppose') : null;
   // On the person's very first message the judge alone never turns them away: the marker must also fire. The next answer decides.
   const firstMessage = messages.filter((m) => m.role === 'user').length <= 1;
+  // The judge read the opposite side on their first message and the marker is silent: no contrary line yet, and no hand-off either. One question is asked and the second message decides.
+  const heldFirst = () => !!fixedSide && firstMessage && !ctx.flags.contrary && !!judged?.view && judged.view !== fixedSide;
   const judgedContrary = () => !!fixedSide && !!judged?.view && judged.view !== fixedSide && !!lines.contrary && (!firstMessage || ctx.flags.contrary);
   // The marker finds an explicit-looking "against" in their words. It can be wrong (a past view, sarcasm, someone else's view), so the judge is asked and the contrary line goes only when it also reads the opposite side. With no judge the marker stands.
   if (ctx.flags.contrary && lines.contrary) {
@@ -312,7 +314,7 @@ async function runTurn(opts: CampaignTurnOptions, known: string[], preJudged: Ca
   }
   // "Just write it" on an open weigh-in with no view given: the view is asked once, in the stance step's plain words. A second "just write it", or no answer, hands off.
   if (stop === 'write_it' && open && !viewSaid && !viewAsked) return done(PLAIN_VIEW[lang], 'question', 'view', 'fixed');
-  if (stop) return handoff(stop);
+  if (stop && !heldFirst()) return handoff(stop);
 
   // 3. The judge, the only rule that says "enough": every turn that reaches here, a short opening included.
   await consult();
@@ -330,7 +332,7 @@ async function runTurn(opts: CampaignTurnOptions, known: string[], preJudged: Ca
   // Someone who says there is nothing personal to add is not asked again because the opening was thin.
   const saidNothing = state.users.some((u) => SAYS_NOTHING_PERSONAL.test(u.text));
   let hint: string | null = null;
-  if (judged?.enough) {
+  if (judged?.enough && !heldFirst()) {
     // The thin-opening rule (never zero questions on a few-word opening) holds only for a really short opening with nothing concrete in it; a substantial message the judge calls enough is handed off.
     const thinOpening = state.counters.answerWords < THIN_OPENING_WORDS && specificCount(specificsIn(state.answers.join(' '))) === 0;
     if (questions > 0 || firstComplete || saidNothing || !thinOpening) {
