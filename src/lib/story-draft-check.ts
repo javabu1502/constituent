@@ -13,7 +13,7 @@
  */
 import { addedFrequencyWords } from './message-quality';
 import { numbersIn } from './story-numbers';
-import { topicStems, addedHedges, addedPresentAge, askSentences, changedCountedNouns, isChatTalk, splitSentences, titleProblems, unsupportedSentences, ASK_SENTENCE_RE } from './story-faithful';
+import { absenceClaims, topicStems, isAskRestatement, addedHedges, addedPresentAge, askSentences, changedCountedNouns, isChatTalk, splitSentences, titleProblems, unsupportedSentences, ASK_SENTENCE_RE } from './story-faithful';
 import { splitSentencesRaw } from './sentences';
 
 export type DraftProblemCode = 'numbers' | 'too_long' | 'dashes' | 'frequency' | 'gender' | 'names' | 'copied' | 'omitted_numbers' | 'cadence' | 'added_status' | 'unsupported' | 'invented_ask' | 'added_hedge' | 'changed_count' | 'title_fact' | 'chat_talk';
@@ -42,6 +42,8 @@ export interface DraftCheckOptions {
   gaveAsk?: boolean;
   /** The teller's messages one by one (the title check reads the words around a number). */
   tellerMsgs?: string[];
+  /** The teller's ask, in their words: a sentence that restates it is never flagged for a plain link such as "so that". */
+  askText?: string;
 }
 
 const sixGrams = (text: string): string[] => {
@@ -237,6 +239,26 @@ export function dropNumberFromTitle(title: string): string | null {
   return joined.charAt(0).toUpperCase() + joined.slice(1);
 }
 
+/** The model's own title with an absence it added ("without warning", "nadie lo sabía") cut out, with the joining word before it.
+ *  Null when that would not leave a grammatical title. */
+export function dropAbsenceFromTitle(title: string, tellerText: string): string | null {
+  let out = title.trim();
+  const claims = absenceClaims(out, tellerText).filter((c) => !c.supported);
+  if (!claims.length) return null;
+  const esc = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  for (const c of claims) {
+    out = out.replace(new RegExp(`(?:\\s*,\\s*|\\s+(?:and|y|but|pero|with|con)\\s+|\\s+)${esc(c.clause)}`, 'i'), '');
+  }
+  out = out.replace(/\s+([,.])/g, '$1').replace(/,\s*,/g, ',').replace(/^[,\s]+|[,\s]+$/g, '').replace(/\s{2,}/g, ' ');
+  const toks = out.split(/\s+/).filter(Boolean);
+  if (toks.length < 4) return null;
+  const word = (t: string) => t.toLowerCase().replace(/[^\p{L}]/gu, '');
+  if (TITLE_FUNCTION.has(word(toks[toks.length - 1]))) return null;
+  const PREP = /^(for|in|over|after|within|past|about|of|to|on|with|at|by|from|and|or|but|y|con|de|en|por|para|que)$/;
+  for (let i = 1; i < toks.length; i++) if (PREP.test(word(toks[i])) && PREP.test(word(toks[i - 1]))) return null;
+  return out.charAt(0).toUpperCase() + out.slice(1);
+}
+
 /** The storyteller's own words as a plain title, for when the model's title carried a claim they did not make. It comes
  *  from their FIRST message that has a statement (never a later sentence about how things are now): its clauses
  *  (a long sentence is split at commas and "and"/"but"), the one that carries a number or the campaign topic first,
@@ -265,7 +287,7 @@ export function plainTitleFromTeller(tellerMsgs: string[], topic: string[] = [])
 /** Sentences of the draft that must go: an added status phrase, a banned
  *  shape, a sentence that adds something the teller never said, an ask they
  *  never gave, or chat with the guide. */
-export function badSentences(body: string, tellerText: string, opts: { topic?: string[]; gaveAsk?: boolean } = {}): { sentence: string; reason: string }[] {
+export function badSentences(body: string, tellerText: string, opts: { topic?: string[]; gaveAsk?: boolean; askText?: string } = {}): { sentence: string; reason: string }[] {
   const out: { sentence: string; reason: string }[] = [];
   const topic = topicStems(opts.topic ?? []);
   const seen = new Set<string>();
@@ -279,12 +301,12 @@ export function badSentences(body: string, tellerText: string, opts: { topic?: s
     const st = addedStatusPhrases(sent, tellerText);
     if (st.length) add(sent, `states "${st[0]}", which they did not`);
     if (hasRhetoricalCadence(sent)) add(sent, 'has a rhetorical shape');
-    if (isChatTalk(sent)) add(sent, 'is chat with the guide, not part of the story');
+    if (isChatTalk(sent, tellerText)) add(sent, 'is chat with the guide, not part of the story');
     if (opts.gaveAsk === false && ASK_SENTENCE_RE.test(sent)) add(sent, 'is an ask they never gave');
     const age = addedPresentAge(sent, tellerText);
     if (age.length) add(sent, `states "${age[0]}", which they did not say`);
   }
-  for (const u of unsupportedSentences(body, tellerText, topic)) add(u.sentence, u.reason);
+  for (const u of unsupportedSentences(body, tellerText, topic, opts.askText ?? '')) add(u.sentence, u.reason);
   return out;
 }
 
@@ -296,10 +318,11 @@ export function repairDraft(
   title: string,
   body: string,
   tellerMsgs: string[],
-  opts: { topic?: string[]; gaveAsk?: boolean } = {},
+  opts: { topic?: string[]; gaveAsk?: boolean; askText?: string } = {},
 ): { title: string; body: string; removed: string[]; titleReplaced: boolean } {
   const tellerText = tellerMsgs.join('\n');
-  const flagged = new Set(badSentences(body, tellerText, opts).map((b) => b.sentence));
+  // The teller's own ask is never removed by code: a sentence that restates it stays whatever else the checks said.
+  const flagged = new Set(badSentences(body, tellerText, opts).map((b) => b.sentence).filter((x) => !(opts.gaveAsk && opts.askText && isAskRestatement(x, opts.askText))));
   const removed: string[] = [];
   const paragraphs = body.split(/\n{2,}/).map((para) => {
     const sentences = splitSentences(para);
@@ -333,10 +356,17 @@ export function repairDraft(
   if (title && titleBad(title)) {
     // A number moved from one event to another: take the number out of the model's own title when what is left is a
     // grammatical title that passes the same checks. Never swaps in other words.
-    const onlyNumber = titleProblems(title, tellerMsgs, topicStems(opts.topic ?? [])).every((p) => /^the title (puts|states) "/.test(p));
+    const tprobs = titleProblems(title, tellerMsgs, topicStems(opts.topic ?? []));
+    const onlyNumber = tprobs.every((p) => /^the title (puts|states) "/.test(p));
     const dropped = onlyNumber && !addedStatusPhrases(title, tellerText).length && !hasRhetoricalCadence(title) ? dropNumberFromTitle(title) : null;
     if (dropped && !titleBad(dropped)) {
       return { title: dropped, body: nextBody, removed, titleReplaced: true };
+    }
+    // An absence the model added ("without warning"): the clause comes out when what is left is a grammatical title that passes.
+    const onlyAbsence = tprobs.length > 0 && tprobs.every((p) => /^the title adds "/.test(p));
+    const droppedAbsence = onlyAbsence && !addedStatusPhrases(title, tellerText).length && !hasRhetoricalCadence(title) ? dropAbsenceFromTitle(title, tellerText) : null;
+    if (droppedAbsence && !titleBad(droppedAbsence)) {
+      return { title: droppedAbsence, body: nextBody, removed, titleReplaced: true };
     }
     const plain = plainTitleFromTeller(tellerMsgs, opts.topic ?? []);
     if (plain) {
@@ -381,7 +411,7 @@ export function draftProblemDetails(
     }
     // Sentences that add something (feelings, evaluations, motives, claims), named so the retry can remove them.
     const topic = topicStems(opts.topic ?? []);
-    const unsupported = unsupportedSentences(body, tellerText, topic).filter((u) => !(opts.gaveAsk === false && ASK_SENTENCE_RE.test(u.sentence)));
+    const unsupported = unsupportedSentences(body, tellerText, topic, opts.askText ?? '').filter((u) => !(opts.gaveAsk === false && ASK_SENTENCE_RE.test(u.sentence)));
     if (unsupported.length) {
       problems.push({
         code: 'unsupported',
@@ -403,7 +433,7 @@ export function draftProblemDetails(
     if (counts.length) {
       problems.push({ code: 'changed_count', detail: counts.map((c) => c.draft).join(', '), message: `a counted thing changed: ${counts.map((c) => `"${c.draft}" (they said "${c.theirs}")`).join(', ')}. Keep the noun they used for each count` });
     }
-    const chat = splitSentences(body).filter(isChatTalk);
+    const chat = splitSentences(body).filter((x) => isChatTalk(x, tellerText));
     if (chat.length) {
       problems.push({ code: 'chat_talk', detail: chat.join(' | '), message: `chat with the guide is not part of the story: delete ${chat.map((c) => `"${c}"`).join(', ')}` });
     }

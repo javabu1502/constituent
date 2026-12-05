@@ -7,6 +7,7 @@
 import { numbersIn } from './story-numbers';
 import { classifyAnswer } from './copy/storyteller';
 import { splitSentencesRaw } from './sentences';
+import { looksSpanish } from './interview-handoff';
 
 export const splitSentences = (text: string): string[] => splitSentencesRaw(text, { loose: true, newlines: true });
 
@@ -69,7 +70,7 @@ const LINKS: { label: string; re: RegExp }[] = [
 const roots = (words: string[]) => new Set(words.map((w) => w.slice(0, 5)));
 
 /** Evaluation and feeling words, and links, in a sentence that the teller never used. */
-export function addedEvaluation(sentence: string, tellerText: string): string[] {
+export function addedEvaluation(sentence: string, tellerText: string, opts: { skipLinks?: boolean } = {}): string[] {
   const out: string[] = [];
   const theirs = tellerText.toLowerCase();
   const theirRoots = roots(wordsOf(tellerText));
@@ -79,7 +80,7 @@ export function addedEvaluation(sentence: string, tellerText: string): string[] 
     if (said) continue;
     out.push(m[0]);
   }
-  for (const l of LINKS) {
+  for (const l of opts.skipLinks ? [] : LINKS) {
     const m = sentence.match(l.re);
     if (m && !l.re.test(tellerText)) out.push(m[0]);
   }
@@ -91,6 +92,16 @@ const PLACING = /^\W*(i am|i'm|soy)\b/i;
 
 const ASK_FRAME = new Set('want wants hope decision maker makers legislator legislators lawmaker lawmakers official officials understand know hear please quiero'.split(' ').map(stem));
 export const ASK_SENTENCE_RE = /\bI (want|would like|hope|ask|urge|need)\b[^.!?]{0,40}\b(decision-?makers?|lawmakers?|legislators?|officials?|leaders?|policy ?makers?|those in power|you|them|everyone|the state|the government|people|to understand)\b|\b(decision-?makers?|lawmakers?|legislators?|policy ?makers?)\b[^.!?]{0,30}\b(should|must|need to|understand|know|act|do something|fix)\b|\bquiero que (los |las )?(legisladores?|funcionarios|quienes toman decisiones|tomadores)/i;
+
+/** A sentence of the draft that restates the teller's ask: it shares most of its content with what they said they want. */
+export function isAskRestatement(sentence: string, askText: string): boolean {
+  if (!askText.trim()) return false;
+  const a = new Set(contentStems(askText));
+  const sset = new Set(contentStems(sentence));
+  if (a.size < 2 || sset.size === 0) return false;
+  const shared = [...sset].filter((x) => a.has(x)).length;
+  return shared >= 2 && (shared / a.size >= 0.5 || shared / sset.size >= 0.6);
+}
 
 export interface UnsupportedSentence {
   sentence: string;
@@ -104,11 +115,12 @@ export interface UnsupportedSentence {
  * word or a motive link they did not, and, for the ask line, when most of its
  * content is new.
  */
-export function unsupportedSentences(body: string, tellerText: string, topic: ReadonlySet<string> = new Set()): UnsupportedSentence[] {
+export function unsupportedSentences(body: string, tellerText: string, topic: ReadonlySet<string> = new Set(), askText = ''): UnsupportedSentence[] {
   const theirs = new Set(contentStems(tellerText));
   const out: UnsupportedSentence[] = [];
   for (const sentence of splitSentences(body)) {
-    const ev = addedEvaluation(sentence, tellerText);
+    // The teller's own ask may be joined with a plain "so that": a link in it is not a reason to flag the ask.
+    const ev = addedEvaluation(sentence, tellerText, { skipLinks: !!askText && isAskRestatement(sentence, askText) });
     if (ev.length) {
       out.push({ sentence, reason: `"${ev.slice(0, 3).join('", "')}" is not something they said` });
       continue;
@@ -202,7 +214,7 @@ export function addedPresentAge(draft: string, tellerText: string): string[] {
 
 /** A stem the set has, or one a typo away from one it has ("hosptial" and "hospital"). */
 function hasNear(set: ReadonlySet<string>, st: string): boolean {
-  if (set.has(st)) return true;
+  if (set.has(st) || set.has(`${st}e`) || (st.endsWith('e') && set.has(st.slice(0, -1)))) return true;
   if (st.length < 5) return false;
   const near = (a: string, b: string): boolean => {
     if (Math.abs(a.length - b.length) > 1) return false;
@@ -231,6 +243,42 @@ const NUMBER_QUOTE_RE = /\b(told|tell|said|says|quoted|promised|promise|estimate
 /** "Nine weeks is too long.": the number leads a general statement, not an event. */
 const NUMBER_LED_RE = /^\W*\$?[\d,.]+\s+\w+\s+(?:is|are|was|were)\b|^\W*(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|forty|fifty|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez)\s+\w+\s+(?:is|are|was|were|es|son)\b/i;
 
+/** The number is given as what they were told or what should be: a marker (told, would, should...) in the few words before it or the
+ *  word after it, or a sentence the number leads ("Nine weeks is too long."). A marker elsewhere in the sentence does not count:
+ *  "fail two cheaper drugs before it would cover the one" gives "two" as what happened. */
+function quotedNumber(clause: string, n: string): boolean {
+  if (NUMBER_LED_RE.test(clause)) return true;
+  const words = clause.split(/\s+/).filter(Boolean);
+  const at = words.findIndex((w) => numbersIn(w.replace(/[,.;:!?]+$/, '')).has(n));
+  if (at < 0) return NUMBER_QUOTE_RE.test(clause);
+  return NUMBER_QUOTE_RE.test(words.slice(Math.max(0, at - 6), at).join(' ')) || NUMBER_QUOTE_RE.test(words.slice(at + 1, at + 2).join(' '));
+}
+
+const ABSENCE_NEG = /(?<![\p{L}-])(without|no|nadie|sin)(?![\p{L}-])/giu;
+const ABSENCE_SKIP = new Set(['longer', 'more', 'matter', 'doubt', 'sooner', 'one', 'other']);
+
+/** "Without warning", "no help", "nadie lo sabía", "sin aviso": an absence the title claims. Each is returned with the clause it
+ *  sits in (to the next comma or the end) and whether the teller's words hold the thing it says is missing. */
+export function absenceClaims(title: string, tellerText: string): { shape: string; clause: string; supported: boolean }[] {
+  const out: { shape: string; clause: string; supported: boolean }[] = [];
+  const theirStems = new Set(contentStems(tellerText));
+  const spanish = looksSpanish(title) || /[áéíóúñ¿¡]/i.test(title);
+  for (const m of (title || '').matchAll(ABSENCE_NEG)) {
+    const neg = m[1].toLowerCase();
+    // Spanish "no" is ordinary negation of a verb ("no veía"), not a claim that something was absent.
+    if (neg === 'no' && spanish) continue;
+    const rest = (title || '').slice((m.index ?? 0) + m[0].length);
+    const clause = (m[0] + rest.split(/[,;:.!?]/)[0]).trim();
+    const next = rest.trim().split(/\s+/).slice(0, 2).map((x) => x.replace(/[^\p{L}'’-]/gu, '')).filter(Boolean);
+    if (next.some((x) => ABSENCE_SKIP.has(x.toLowerCase()))) continue;
+    const stems = contentStems(next.join(' '));
+    if (!stems.length) continue;
+    const supported = stems.every((st) => hasNear(theirStems, st));
+    out.push({ shape: clause.slice(0, 60), clause, supported });
+  }
+  return out;
+}
+
 export function titleProblems(title: string, tellerMsgs: string[], topic: ReadonlySet<string> = new Set()): string[] {
   const out: string[] = [];
   const tellerText = tellerMsgs.join('\n');
@@ -240,6 +288,7 @@ export function titleProblems(title: string, tellerMsgs: string[], topic: Readon
     if (hit && !h.re.test(tellerText)) out.push(`the title says "${hit[0]}", which they did not say`);
   }
   if (ev.length) out.push(`"${ev[0]}" is not something they said`);
+  for (const a of absenceClaims(title, tellerText)) if (!a.supported) out.push(`the title adds "${a.shape}", which they did not say`);
   // The title goes through the same supported-facts check as the draft: an event or a link it adds ("after permits were filed",
   // "because of") is a claim they did not make. A new plain noun or a paraphrase is allowed.
   const theirStems = new Set(contentStems(tellerText));
@@ -290,14 +339,31 @@ export function titleProblems(title: string, tellerMsgs: string[], topic: Readon
     const where = tellerSents.filter((x) => numbersIn(x).has(n));
     if (!where.length) return;
     // (i) the words the title puts around it share a content word with a sentence where they gave it.
-    const near = contentStems(tw.slice(Math.max(0, i - 5), i + 6).filter((_, j) => j !== Math.min(i, 5)).join(' '), topic).filter((x) => !UNIT_NOUNS.has(x));
-    const ok = !near.length || where.some((x) => { const set = new Set(contentStems(x)); return near.some((st) => hasNear(set, st)); });
+    const win = tw.slice(Math.max(0, i - 5), i + 6).filter((_, j) => j !== Math.min(i, 5)).join(' ');
+    // Only the number's own unit ('years' after 'three') is left out of the words around it; another unit word ('day off') may bind it.
+    const ownUnit = UNIT_NOUNS.has((tw[i + 1] ?? '').toLowerCase().replace(/[^\p{L}]/gu, '')) ? stem(tw[i + 1]) : '';
+    const notUnit = (x: string) => x !== ownUnit;
+    const near = contentStems(win, topic).filter(notUnit);
+    // The campaign's own words (bill, fine) are left out of the first look so a topic word alone does not vouch for a number;
+    // when that finds nothing, the same words may, since the teller's clause is often only "the bill was 52,000 dollars".
+    const nearAll = contentStems(win).filter(notUnit);
+    const matches = (words: string[]) => where.some((x) => { const set = new Set(contentStems(x)); return words.some((st) => hasNear(set, st)); });
+    // "$100 a week": the amount and its rate, both in their clause.
+    const rate = tw.slice(i + 1, i + 4).join(' ').toLowerCase().match(/^(?:an?|per|each|every)\s+(week|month|day|hour|year)\b|^(weekly|monthly|daily|hourly|yearly)\b/);
+    const unit = rate ? (rate[1] ?? { weekly: 'week', monthly: 'month', daily: 'day', hourly: 'hour', yearly: 'year' }[rate[2]!]) : null;
+    const rateOk = !!unit && /^[$€]|\d/.test(tok) && where.some((x) => x.toLowerCase().includes(unit!) || (unit === 'day' && /\bdaily\b/i.test(x)));
+    // An amount that answers a question ("I owed one hundred eighty six dollars") has no context of its own in their clause. It is
+    // misplaced only when the title's words belong to a different amount they gave ("a $9,400 helicopter bill" when the bill was $52,000).
+    const money = /^[$€]/.test(tok) || /^dollars?\b/i.test(tw[i + 1] ?? '');
+    const amountLike = (x: string) => /[$€]|\bdollars?\b|\bbucks\b/i.test(x) || [...numbersIn(x)].some((v) => Number(v) >= 50 && !/^(19|20)\d\d$/.test(v));
+    const otherAmount = money && tellerSents.some((x) => amountLike(x) && !numbersIn(x).has(n) && (() => { const set = new Set(contentStems(x)); return nearAll.some((st) => hasNear(set, st)); })());
+    const ok = !near.length || matches(near) || matches(nearAll) || rateOk || (money && !otherAmount);
     if (!ok) {
       out.push(`the title puts "${tok}" with words they did not put it with. They said: "${where[0].trim()}"`);
       return;
     }
     // (ii) a number they gave only as what they were told, or what should be, is not what happened.
-    if (where.every((x) => NUMBER_QUOTE_RE.test(x) || NUMBER_LED_RE.test(x)) && !titleHasMarker) {
+    if (where.every((x) => quotedNumber(x, n)) && !titleHasMarker) {
       out.push(`the title states "${tok}" as what happened, but they gave it as what they were told or what should be. They said: "${where[0].trim()}"`);
     }
   });
@@ -322,9 +388,17 @@ export function tellerDraftMessages(msgs: string[]): string[] {
   return out;
 }
 
-const CHAT_TALK = /\b(i(?:'d| would) rather not|i prefer not to|rather not say|just write it|i (?:declined|skipped)|prefiero no)\b/i;
-/** A draft sentence that is chat with the guide, not part of the story. */
-export const isChatTalk = (sentence: string): boolean => CHAT_TALK.test(sentence);
+const CHAT_TALK = /\b(i(?:'d| would) rather not|i prefer not to|rather not say|just write it|i (?:declined|skipped) (?:that|this|the|your|a) question|i (?:declined|skipped) it|prefiero no)\b/i;
+/** A draft sentence that is chat with the guide, not part of the story. A sentence that carries a number the teller gave is
+ *  a fact of theirs, never chat ("I skipped the October visit and ran out of my medication for eleven days"). */
+export const isChatTalk = (sentence: string, tellerText = ''): boolean => {
+  if (!CHAT_TALK.test(sentence)) return false;
+  if (tellerText) {
+    const theirs = numbersIn(tellerText);
+    if ([...numbersIn(sentence)].some((n) => theirs.has(n))) return false;
+  }
+  return true;
+};
 
 const INTERROGATIVE_JOIN = /\b(and|or)\s+(what|how|why|who|which|when|where|is|are|do|does|did|can|could|would|will|should|was|were)\b/i;
 

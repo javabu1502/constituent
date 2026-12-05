@@ -13,7 +13,7 @@ import { STORY_COMPOSE_PROMPT, STORY_REVISE_PROMPT, composeSystemBlocks } from '
 import type { SystemBlock } from './system-blocks';
 import { draftProblemDetails, draftWordBudget, hasRhetoricalCadence, repairDraft, tellerNotes, type DraftProblem } from './story-draft-check';
 import { cleanNotes, tellerDraftMessages } from './story-faithful';
-import { tellerAskText, tellerGaveAsk } from './story-ask';
+import { draftHasAsk, restoredAskText, tellerAskOnly, tellerAskText, tellerGaveAsk } from './story-ask';
 import { isRatherNotSay, declinedQuestions, classifyAnswer } from './copy/storyteller';
 
 type Msg = { role: string; content: string };
@@ -79,7 +79,7 @@ export function declinedNoteFor(declined: DeclinedExchange[]): string {
     .filter((x) => (seen.has(x) ? false : (seen.add(x), true)))
     .slice(0, 5);
   if (!items.length) return '';
-  return `\n\nDECLINED TOPICS. The storyteller declined to say more in these exchanges. ${items.join(' ')} Rule for the title, which has no exceptions: where what they had just said raised a hardship (a death, an illness, an eviction, violence, a job loss) and they then declined to say more, the title MUST NOT name or point to that hardship (no "died", "death", "lost", "evicted" or the like for it), even though they said it once and even though the story itself may keep it. The title is about what they said and did not decline.`;
+  return `\n\nDECLINED TOPICS. The storyteller declined to say more in these exchanges. ${items.join(' ')} Rule for the title, which has no exceptions: where what they had just said raised a hardship (a death, an illness, an eviction, violence, a job loss) and they then declined to say more, the title MUST NOT name or point to that hardship (no "died", "death", "lost", "evicted" or the like for it), even though they said it once and even though the story itself may keep it. The title is about what they said and did not decline. The body leaves out the same hardship and any word that would reveal it (a benefit, a payment or a role that exists only because of it), keeping their other facts.`;
 }
 
 export function lengthNoteFor(tellerWords: number, gaveAsk: boolean, askText: string): string {
@@ -102,6 +102,7 @@ export async function composeStory(input: ComposeInput): Promise<ComposeResult> 
   const topic = input.topic ?? [];
   const maxWords = draftWordBudget();
   const gaveAsk = tellerGaveAsk(messages);
+  const askText = gaveAsk ? tellerAskOnly(messages) : '';
   const log: string[] = [];
 
   const userContent = isRevision
@@ -129,6 +130,7 @@ export async function composeStory(input: ComposeInput): Promise<ComposeResult> 
       addedStatus: !isRevision,
       gaveAsk: isRevision ? undefined : gaveAsk,
       tellerMsgs,
+      askText,
     });
     if (!isRevision && typeof json.title === 'string' && hasRhetoricalCadence(json.title)) {
       problems.push({ code: 'cadence', detail: '', message: 'the title has a rhetorical shape; make it a plain statement of what happened in their terms' });
@@ -147,7 +149,7 @@ export async function composeStory(input: ComposeInput): Promise<ComposeResult> 
   // that carries a number the teller gave), fix a changed count or hedge, and
   // replace a flagged title with a plain one in their own words.
   if (!isRevision) {
-    const fixed = repairDraft(typeof json.title === 'string' ? json.title : '', json.body, tellerMsgs, { topic, gaveAsk });
+    const fixed = repairDraft(typeof json.title === 'string' ? json.title : '', json.body, tellerMsgs, { topic, gaveAsk, askText });
     if (fixed.removed.length || fixed.titleReplaced || fixed.body !== json.body) {
       log.push(`repair: removed ${JSON.stringify(fixed.removed)}; title replaced ${fixed.titleReplaced}`);
       if (fixed.body.trim().length >= 20) {
@@ -155,7 +157,15 @@ export async function composeStory(input: ComposeInput): Promise<ComposeResult> 
         json.body = fixed.body;
       }
     }
-    remaining = draftProblemDetails(json.body, tellerText, maxWords, { allow, topic, requireNumbers: true, title: json.title, gaveAsk, tellerMsgs });
+    remaining = draftProblemDetails(json.body, tellerText, maxWords, { allow, topic, requireNumbers: true, title: json.title, gaveAsk, tellerMsgs, askText });
+    // After every check: the teller gave an ask and the draft has none, so it goes back in their words.
+    if (gaveAsk && askText && !draftHasAsk(json.body, askText)) {
+      const back = restoredAskText(askText);
+      if (back) {
+        json.body = `${json.body.trim()}\n\n${back}`;
+        log.push(`restored the ask in the teller's words: ${back}`);
+      }
+    }
   }
   if (remaining.length) console.warn('[stories/compose] draft kept problems after retry:', remaining.map((p) => p.message).join('; '));
 

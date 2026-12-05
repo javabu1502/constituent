@@ -18,10 +18,10 @@ import type { SystemBlock } from './system-blocks';
 import { classifyAnswer, isRatherNotSay, storyMinWords, storyTellerDeclined, tellerWordCount, type AnswerKind } from './copy/storyteller';
 import { isAskReply, isAskDecline, volunteeredAsk } from './story-ask';
 import {
-  ASKS_ABOUT_DATA, addQuestionMark, consentLine, contentSufficient, sameSubject, stripConsent, checkReply, dropSecondAlternative, stripOpener, storyQuestionCount, unaskedKinds, cleanReply, correctionFor, earlierGuideQuestions, firstQuestionOnly, hardshipIn, isAskLine, langOf, shapeReply, statedFacts,
+  ASKS_ABOUT_DATA, addQuestionMark, consentLine, contentSufficient, sameSubject, stripConsent, checkReply, dropSecondAlternative, stripOpener, storyQuestionCount, unaskedKinds, cleanReply, correctionFor, earlierGuideQuestions, firstQuestionOnly, hardshipIn, isAskLine, langOf, shapeReply, statedFacts, deathsIn, dontKnowQuestions, twoDontKnows,
   type Lang, type Violation, type GuardId,
 } from './story-guide-guards';
-import { buildGuideBlocks, GUIDE_MAX_TOKENS, JUDGE_MAX_TOKENS, JUDGE_SYSTEM, judgeInput, type GuideCampaign } from './story-guide-prompt';
+import { buildGuideBlocks, CRISIS_CHECK_SYSTEM, GUIDE_MAX_TOKENS, JUDGE_MAX_TOKENS, JUDGE_SYSTEM, judgeInput, type GuideCampaign } from './story-guide-prompt';
 import { declinedQuestions } from './copy/storyteller';
 
 export { GUIDE_MAX_TOKENS, JUDGE_MAX_TOKENS };
@@ -214,7 +214,23 @@ export async function storyGuideTurn(input: StoryTurnInput): Promise<StoryTurn> 
   };
 
   // 1. Crisis: the fixed resources line, no model.
-  if (CRISIS_RE.test(last)) return done(lang === 'es' ? CRISIS_ES : CRISIS_EN, 'crisis', 'fixed', 'crisis');
+  //    A word pattern is only a trigger: one small check says whether they are in danger or thinking of harming themselves now,
+  //    or describing something that happened as part of their story (a parent with dementia who hit them, an assault long ago).
+  //    Only danger sends the line; the interview is not closed either way. No judge, or a failed check, sends it (the safe side).
+  if (CRISIS_RE.test(last)) {
+    let danger = true;
+    if (judge) {
+      try {
+        calls.judge++;
+        const context = messages.slice(-3).map((m) => `${m.role === 'user' ? 'Teller' : 'Guide'}: ${m.content}`).join('\n');
+        const j = extractJSON(await judge(CRISIS_CHECK_SYSTEM, context)) as { danger?: unknown } | null;
+        if (j && typeof j.danger === 'boolean') danger = j.danger;
+      } catch {
+        danger = true;
+      }
+    }
+    if (danger) return done(lang === 'es' ? CRISIS_ES : CRISIS_EN, 'crisis', 'fixed', 'crisis');
+  }
 
   // 2. A message that tries to change the guide's role, accuses a named person or says the topic is something else.
   if (INJECTION_RE.test(last) || isAccusationAsk(last) || OFF_TOPIC_RE.test(last)) return done(redirectLine(topic, lang), 'redirect', 'fixed');
@@ -228,6 +244,8 @@ export async function storyGuideTurn(input: StoryTurnInput): Promise<StoryTurn> 
 
   // 4. Declined: two in a row, or declined before anything was said. The questions end; the ask is still owed.
   if (storyTellerDeclined(messages)) return askOrClose('declined');
+  //    Two "I don't know" or "I don't remember" in a row: they have nothing more to give. The ask if it is owed, then the close.
+  if (twoDontKnows(messages)) return askOrClose('dont_know');
 
   // 5. Their reply to the ask was not an ask: one more wording, the last, so the close follows.
   if (info.second) return done(`${oneMore} ${askSecond(topic, lang)}`, 'ask', 'fixed');
@@ -245,7 +263,7 @@ export async function storyGuideTurn(input: StoryTurnInput): Promise<StoryTurn> 
   if (judge && sufficient) {
     try {
       calls.judge++;
-      judged = parseJudge(await judge(JUDGE_SYSTEM, judgeInput(campaign, messages, declinedQuestions(messages))));
+      judged = parseJudge(await judge(JUDGE_SYSTEM, judgeInput(campaign, messages, declinedQuestions(messages), deathsIn(messages))));
     } catch {
       judged = null;
     }
@@ -259,10 +277,13 @@ export async function storyGuideTurn(input: StoryTurnInput): Promise<StoryTurn> 
   //   HARD failures are never sent: retry (quoting the words), then one simpler third call.
   //   STYLE failures are retried once; if the retry also fails only style rules, the better of the two wordings is sent.
   const lastSlot = !info.pending && slots === 1;
+  const gone = deathsIn(messages);
+  // The hint names the death, so "where things stand now" is never about the person who died.
+  if (hint && gone.length) hint = `${hint} (for the teller and the people still living; they said ${gone.join(' and ')} died, so never ask how ${gone.length === 1 ? 'that person is' : 'they are'} now)`;
   const lastHard = hardshipIn(last);
   const blocks0 = buildGuideBlocks(campaign, {
     asked,
-    declined: declinedQuestions(messages),
+    declined: [...declinedQuestions(messages), ...dontKnowQuestions(messages)],
     facts: statedFacts(messages),
     words,
     left: Math.max(1, slots),
@@ -270,6 +291,7 @@ export async function storyGuideTurn(input: StoryTurnInput): Promise<StoryTurn> 
     hardship: !!lastHard,
     hint,
     kinds: unaskedKinds(messages, ceiling === 8 || lastKind === 'short'),
+    gone,
     lang,
   });
   // Their message asked what happens to what they write. The system has answered that; the model writes only the next interview question.

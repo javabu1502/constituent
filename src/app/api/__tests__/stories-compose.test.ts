@@ -69,7 +69,8 @@ describe('POST /api/stories/compose', () => {
     expect(mockCallClaude).toHaveBeenCalledTimes(2);
     expect(systemText(mockCallClaude.mock.calls[1][0])).toMatch(/YOUR PREVIOUS DRAFT HAD THESE PROBLEMS/);
     const data = await res.json();
-    expect(data.body).toBe(bad);
+    // The teller gave an ask and the draft has none: it goes back in their words, after the draft, which is otherwise untouched.
+    expect(data.body).toBe(`${bad}\n\nI want help with the cost.`);
     expect(data.notes.join(' ')).toMatch(/Check these numbers; you did not write them in the interview: 1500/);
     expect(data.notes.join(' ')).toMatch(/Check these words about how often; you did not use them: every day/);
     expect(data.notes.join(' ')).toMatch(/Check these names or places; you did not mention them: Maria, Carson, City/);

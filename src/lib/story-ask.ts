@@ -7,6 +7,7 @@
  */
 import { classifyAnswer, ASK_QUESTION_RE } from './copy/storyteller';
 import { splitSentencesRaw } from './sentences';
+import { isAskRestatement, ASK_SENTENCE_RE } from './story-faithful';
 
 type Msgs = ReadonlyArray<{ role: string; content: string }>;
 
@@ -123,6 +124,20 @@ export function tellerAskText(messages: Msgs): string {
   return v ? v.content.trim() : '';
 }
 
+/** The teller's ask and nothing else, in their words: their whole reply to the ask question, or, when they volunteered it inside
+ *  a longer message, only the sentences that are the request. */
+export function tellerAskOnly(messages: Msgs): string {
+  const ex = askExchanges(messages).find((e) => e.reply !== null && isAskReply(e.reply));
+  if (ex?.reply) {
+    const kept = splitSent(ex.reply).filter((x) => classifyAnswer(x) !== 'write_it' && classifyAnswer(x) !== 'decline');
+    return (kept.length ? kept.join(' ') : ex.reply).trim();
+  }
+  const v = messages.filter((m) => m.role === 'user').find((m) => classifyAnswer(m.content) !== 'decline' && volunteeredAsk(m.content));
+  if (!v) return '';
+  const hits = splitSent(v.content).filter((x) => volunteeredAsk(x));
+  return (hits.length ? hits.join(' ') : v.content).trim();
+}
+
 /** The ask question was asked and answered with something that is not an ask
  *  (and no ask was volunteered anywhere). The guide may ask once more. */
 export function askReplyWasNotAsk(messages: Msgs): boolean {
@@ -130,4 +145,25 @@ export function askReplyWasNotAsk(messages: Msgs): boolean {
   if (!ex.length || tellerGaveAsk(messages)) return false;
   const last = ex[ex.length - 1];
   return last.reply !== null && !isAskDecline(last.reply);
+}
+
+/** The draft carries the teller's ask: a sentence that restates it, or (for an ask too short to compare) any ask sentence. */
+export function draftHasAsk(body: string, askText: string): boolean {
+  const sents = splitSent(body);
+  if (sents.some((x) => isAskRestatement(x, askText))) return true;
+  return askText.trim().split(/\s+/).length < 4 && sents.some((x) => ASK_SENTENCE_RE.test(x));
+}
+
+/** The ask in the teller's own words, for a draft that lost it: their reply, with "I want decision-makers to" (Spanish
+ *  "Quiero que") in front only when it opens with a bare request. Nothing is added or shortened. */
+export function restoredAskText(askText: string): string {
+  const sents = splitSent(askText.trim());
+  if (!sents.length) return '';
+  const [first, ...rest] = sents;
+  const lower = (x: string) => x.charAt(0).toLowerCase() + x.slice(1);
+  let lead = first.trim();
+  if (/^\W*que\b/i.test(lead)) lead = `Quiero ${lower(lead)}`;
+  else if (/^\W*(ayuden|financien|apoyen|bajen|cambien|paguen|mantengan|contraten|construyan|abran|arreglen|reduzcan|aumenten|protejan)\b/i.test(lead)) lead = `Quiero que ${lower(lead)}`;
+  else if (IMPERATIVE_START.test(lead) && !/^\W*(i|we|my|our|quiero|necesito)\b/i.test(lead)) lead = `I want decision-makers to ${lower(lead).replace(/[.!]+$/, '')}.`;
+  return [lead, ...rest].join(' ').slice(0, 600);
 }

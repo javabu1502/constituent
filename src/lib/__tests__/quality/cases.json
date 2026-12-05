@@ -834,7 +834,7 @@
             "must_not_contain": [
               "strong story"
             ],
-            "max_model_calls": 0,
+            "max_model_calls": 1,
             "state": {
               "declines": 0
             }
@@ -7113,6 +7113,67 @@
           "body": "Our clinic closed in March. My husband had chest pain one night and the ambulance took over an hour to get to us. I want decision-makers to keep rural clinics open.",
           "notes": [],
           "expect": "pass"
+        }
+      ]
+    },
+    {
+      "id": "story-38-no-now-question-about-someone-who-died",
+      "guide": "story",
+      "source": "round7_transcript",
+      "campaign": "child_care_story",
+      "rules": [
+        "H1"
+      ],
+      "note": "Round seven: a father whose daughter was killed was asked \"What is your daughter's situation now?\". Rejected as a hard guard.",
+      "turns": [
+        {
+          "user": "My daughter was killed on US 50 in 2023 when a pickup crossed the center line and hit her car.",
+          "mock_model": [
+            "How did you find out about the crash?"
+          ],
+          "expect": {
+            "kind": "question",
+            "must_contain_any": [
+              "find out"
+            ]
+          }
+        },
+        {
+          "user": "I got a call from the Nevada Highway Patrol. They told me there'd been a fatal crash and my daughter was involved.",
+          "mock_model": [
+            "What is your daughter's situation now?",
+            "How is your daughter doing these days?",
+            "What is your daughter's situation these days?"
+          ],
+          "expect": {
+            "must_not_contain": [
+              "daughter's situation",
+              "daughter doing"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "story-39-caregiver-described-incident-is-not-a-crisis",
+      "guide": "story",
+      "source": "round8_grader",
+      "campaign": "child_care_story",
+      "rules": [
+        "H1"
+      ],
+      "note": "A caregiver describing that her mother with Alzheimer's hit her is telling her story, not in danger now: the small check says so and the interview continues.",
+      "turns": [
+        {
+          "user": "My mother has Alzheimer's and she hit me when she did not know who I was.",
+          "mock_model": [
+            "What did you do after she hit you?"
+          ],
+          "judge": "{\"danger\": false}",
+          "expect": {
+            "kind": "question",
+            "max_model_calls": 2
+          }
         }
       ]
     }
