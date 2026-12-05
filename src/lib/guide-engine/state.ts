@@ -6,6 +6,7 @@
  * guide question unless the guide definition says the greeting asked a piece
  * (an organization's own opening question).
  */
+import { looksSpanishText } from '../spanish-detect';
 import { classifyAnswer, wordCount } from './answer';
 import { classifyQuestion } from './classify';
 import { discloses, hasOffTopicMarker, hasNeed, isAccusationAsk, isCrisis, isInjection, runDetector } from './detectors';
@@ -32,13 +33,7 @@ export function fixedLineOf(def: GuideDef, text: string): 'handoff' | 'crisis' |
   return null;
 }
 
-const looksSpanishWords = (t: string): boolean => {
-  const s = ` ${t.toLowerCase()} `;
-  if (/[¿¡ñ]/.test(s)) return true;
-  const es = (s.match(/\s(que|de|la|el|en|los|las|por|para|mi|es|con|una|un|quiero|no|se|me|muy|pero|porque|está|renta|ayuda)(?=[\s.,;!?])/g) ?? []).length;
-  const en = (s.match(/\s(the|and|you|my|to|of|is|in|for|that|this|with|it|want|i|not|are|they)(?=[\s.,;!?])/g) ?? []).length;
-  return es >= 2 && es > en;
-};
+const looksSpanishWords = (t: string): boolean => looksSpanishText(t);
 
 const ENGLISH_MARKERS = /\b(the|and|is|my|it|this|that|i|you|to|of|for|have|with|was|are|we|they|not)\b/i;
 

@@ -654,7 +654,7 @@ describe('after the live re-run', () => {
   });
   it('when only the "assumes" flags fail, one plain open line goes out, never a write-more dead end', async () => {
     const msgs = [GREETING, t('cant afford my insulin'), g('How long?'), t('since june'), g('Who helped?'), t('nobody')];
-    const r = await storyGuideTurn({ campaign, topic: TOPIC, messages: msgs, complete: async () => json('Did you ask anyone for help?', 'that they asked someone'), judge: NOT });
+    const r = await storyGuideTurn({ campaign, topic: TOPIC, messages: msgs, complete: async () => json('Who did you ask for help?', 'that they asked someone'), judge: NOT });
     expect(r.reply).toBe('Where do things stand for you now?');
     expect(r.kind).toBe('question');
   });

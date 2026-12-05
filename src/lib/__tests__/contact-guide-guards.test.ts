@@ -6,6 +6,7 @@ import {
   isQuestionToGuide,
   issueFault,
   latestLanguage,
+  turnLanguage,
   namedPeople,
   hasAgreementFault,
   questionFault,
@@ -97,10 +98,37 @@ describe('questionFault: language', () => {
     expect(latestLanguage(['hello there my rent is high', 'ok'])).toBe('en');
   });
   it('requires English for an English speaker and usted for a Spanish one', () => {
-    expect(code('¿Qué quiere que hagan sus funcionarios al respecto?', { lang: 'en' })).toBe('wrong_language');
-    expect(code('What do you want your officials to do about this?', { lang: 'es' })).toBe('wrong_language');
-    expect(code('¿Qué quieres que hagan tus funcionarios al respecto?', { lang: 'es' })).toBe('informal');
-    expect(code('¿Qué quiere que hagan sus funcionarios al respecto?', { lang: 'es' })).toBeNull();
+    const en = ['I want my officials to fix the road'];
+    const es = ['Quiero que arreglen la calle'];
+    expect(code('¿Qué quiere que hagan sus funcionarios al respecto?', { lang: 'en', ownTurns: en })).toBe('wrong_language');
+    expect(code('What do you want your officials to do about this?', { lang: 'es', ownTurns: es })).toBe('wrong_language');
+    expect(code('¿Qué quieres que hagan tus funcionarios al respecto?', { lang: 'es', ownTurns: es })).toBe('informal');
+    expect(code('¿Qué quiere que hagan sus funcionarios al respecto?', { lang: 'es', ownTurns: es })).toBeNull();
+  });
+  it('reads short unaccented Spanish as Spanish', () => {
+    for (const t of ['no tenemos agua caliente desde enero', 'mi mama usa oxigeno', 'Arreglen la calle Wells']) {
+      expect(turnLanguage(t)).toBe('es');
+      expect(latestLanguage([t])).toBe('es');
+    }
+  });
+  it('does not take short English for Spanish', () => {
+    expect(turnLanguage('no')).toBeNull();
+    expect(turnLanguage('me too')).not.toBe('es');
+    expect(turnLanguage('mi casa restaurant on Wells closed')).not.toBe('es');
+    expect(turnLanguage('que sera')).not.toBe('es');
+    expect(turnLanguage('my son lost his job')).toBe('en');
+  });
+  it('accepts a correct Spanish reply to unaccented Spanish (the hot-water case)', () => {
+    expect(code('¿Qué quiere que hagan sus funcionarios al respecto?', { lang: latestLanguage(['no tenemos agua caliente desde enero']), ownTurns: ['no tenemos agua caliente desde enero'] })).toBeNull();
+  });
+  it('never rejects a reply for language when nothing they wrote shows one', () => {
+    for (const own of [['ok'], ['no'], ['me too'], []]) {
+      expect(code('¿Qué quiere que hagan sus funcionarios al respecto?', { lang: 'en', ownTurns: own })).toBeNull();
+      expect(code('What do you want your officials to do about this?', { lang: 'es', ownTurns: own })).toBeNull();
+    }
+  });
+  it('keeps the language the conversation has been in when the last message shows none', () => {
+    expect(latestLanguage(['no tenemos agua caliente desde enero', 'ok'])).toBe('es');
   });
 });
 

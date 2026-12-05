@@ -33,6 +33,11 @@ export function turnLanguage(text: string): Lang | null {
   return en >= 1 ? 'en' : null;
 }
 
+/** True when at least one of their messages shows a language. With none ("ok", "no", "me too") the line's language cannot be wrong. */
+export function showsLanguage(ownTurns: ReadonlyArray<string>): boolean {
+  return ownTurns.some((t) => turnLanguage(t) !== null);
+}
+
 /** The language of their latest message that shows one: the guide follows them when they switch. */
 export function latestLanguage(ownTurns: ReadonlyArray<string>): Lang {
   for (let i = ownTurns.length - 1; i >= 0; i--) {
@@ -196,8 +201,10 @@ export function questionFault(text: string, ctx: QuestionCtx): QuestionFault | n
   if (WORDS(t).length > 55) return fault('too_long', t.slice(0, 60), 'Your last reply was too long. Ask one short question.');
   if (/[—–!]|\s-\s|(\*\*|__|`)/.test(t)) return fault('voice', around(t, /[—–!]|\s-\s|(\*\*|__|`)/), 'Your last reply had a dash, an exclamation mark or markdown. Plain words only.');
 
-  // Language follows their latest message; Spanish uses usted.
-  if (ctx.lang === 'es') {
+  // Language follows their latest message; Spanish uses usted. When nothing they wrote shows a language, the model's choice stands.
+  if (!showsLanguage(ctx.ownTurns)) {
+    if (ctx.lang === 'es' && ES_INFORMAL.test(t)) return fault('informal', around(t, ES_INFORMAL), 'Your last reply used tu forms. Address the person as usted.');
+  } else if (ctx.lang === 'es') {
     if (ES_INFORMAL.test(t)) return fault('informal', around(t, ES_INFORMAL), 'Your last reply used tu forms. Address the person as usted.');
     if ((t.match(/\b(the|and|what|how|your|you|do|about)\b/gi) ?? []).length >= 2) return fault('wrong_language', t.slice(0, 60), 'They are writing in Spanish now. Reply in Spanish, as usted, with the question opening with ¿.');
   } else if (/[¿¡]/.test(t) || (t.match(/\b(usted|qué|cómo|cuánto|quiere|puede|sobre|esto|para)\b/gi) ?? []).length >= 2) {
@@ -362,7 +369,7 @@ export function looksLikeRequest(s: string): boolean {
   return WORDS(t).length >= 3 && !THIRD_SUBJECT.test(t) && !FP_EN.test(t) && !/\b(is|are|was|were|has|have|keeps|es|son|est[aá]n?|hay)\b/i.test(t);
 }
 
-const HEDGE = /^\W*(?:(?:honestly|pues|well|um|uh|ok|okay)\W+)*(?:(?:i )?(?:told you|said)(?: you)? (?:i )?(?:don'?t|do not|dunno)|(?:i )?(?:don'?t|do not|dunno)( really)? know|dunno|idk|no clue|no idea|up to you|beats me|lo que (?:usted )?(?:crea|diga|quiera)|ni idea)\b|\bwhatever (you|u) (think|want|say|like)\b|\byou tell me\b|\bnot sure\b|^\W*(no s[eé]|no estoy seguro|ni idea|whatever|anything|something)\W*$/i;
+const HEDGE = /^\W*(?:(?:honestly|pues|well|um|uh|ok|okay)\W+)*(?:(?:i )?(?:told you|said)(?: you)? (?:i )?(?:don'?t|do not|dunno)|(?:i )?(?:don'?t|do not|dunno)( really)? know|dunno|idk|no clue|no idea|up to you|beats me|lo que (?:usted )?(?:crea|diga|quiera)|ni idea|(?:ya )?(?:lo )?(?:dije|he dicho) (?:todo|suficiente)|(?:eso )?es todo(?=\W*$)|no tengo nada (?:m[aá]s )?(?:que )?(?:decir|agregar)|nada m[aá]s(?=\W*$)|escr[ií]b[ea]l[oa] (?:t[uú]|usted))\b|\bwhatever (you|u) (think|want|say|like)\b|\byou tell me\b|\bnot sure\b|^\W*(no s[eé]|no estoy seguro|ni idea|whatever|anything|something)\W*$/i;
 
 /** Sentences in `text` that are requests and not accusations. */
 function requestSentences(text: string): string[] {
