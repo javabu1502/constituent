@@ -36,7 +36,7 @@ import {
   buildCampaignGuideBlocks, campaignJudgeInput, campaignLeavesPositionOpen, parseCampaignVerdict, CAMPAIGN_JUDGE_SYSTEM,
   type CampaignInterviewContext, type CampaignVerdict,
 } from './campaign-interview-prompt';
-import { crisisIsDanger } from './crisis-check';
+import { crisisAsk, crisisIsDanger } from './crisis-check';
 import { deriveState, discloses, guideLanguage, isInjection, hasFirstPersonSituation, hasRelation, hasSpecifics, specificsIn, specificCount, stanceIn, wordCount, type State } from './guide-engine';
 import { WITHHELD_MARK } from './guide-engine/detectors';
 import { guideSubject, openingQuestion, titleGuards } from './opening-question';
@@ -239,7 +239,8 @@ async function runTurn(opts: CampaignTurnOptions, known: string[], preJudged: Ca
   // A crisis word is only a trigger: a check says whether they are in danger now or describing something that happened. Danger puts the resources line in front of this turn, and the interview goes on either way. No judge, or a failed check, is danger.
   let checkNote = '';
   let lastIsStory = false;
-  if (state.users[state.users.length - 1]?.kind === 'crisis') {
+  const latestCrisis = state.users[state.users.length - 1]?.kind === 'crisis';
+  if (latestCrisis || crisisAsk(messages, [lines.crisis.en, lines.crisis.es])) {
     let danger = true;
     if (judge) {
       calls.judge++;
@@ -248,7 +249,7 @@ async function runTurn(opts: CampaignTurnOptions, known: string[], preJudged: Ca
     // The wording call is told what was decided, so the model does not write its own resources reply.
     checkNote = `## SAFETY CHECK DONE\nA safety check already ran on their last message. ${danger ? 'The app has already sent the crisis resources line.' : 'No crisis resources are needed.'} Do not write resources, hotline numbers or a safety reply. Carry on with the conversation as instructed.`;
     if (danger) prefix = lines.crisis[lang];
-    else { lastIsStory = true; state = deriveState(campaignGuideDef, ctx, messages, { lastIsStory: true }); ceiling = campaignCeiling(state.answers); }
+    else if (latestCrisis) { lastIsStory = true; state = deriveState(campaignGuideDef, ctx, messages, { lastIsStory: true }); ceiling = campaignCeiling(state.answers); }
   }
   const lastUser = state.users[state.users.length - 1];
   // An accusation or an instruction about a named person: the plain line, then the interview goes on (the rest of the message, if any, is theirs). Anything else off topic keeps the Contact page line.
