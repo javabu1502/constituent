@@ -177,3 +177,12 @@ describe('where they live is said once', () => {
     expect(j.opening).toBe('The drugstore in Lovelock closed in March.');
   });
 });
+
+describe('the ask compares their words without apostrophes or case', () => {
+  it('an ask with "don\'t" is theirs when they typed "dont"', async () => {
+    const { askBorrowedSentences } = await import('@/lib/letter-fidelity');
+    expect(askBorrowedSentences("I don't want to drop the subsidy families. Please vote yes on AB 266.", 'i dont want to drop the subsidy families')).toEqual([]);
+    expect(askBorrowedSentences("Todos los ni\u00f1os necesitan un m\u00e9dico. Please vote yes on AB 266.", 'todos los ninos necesitan un medico')).toEqual([]);
+    expect(askBorrowedSentences('Every family deserves a pharmacy. Please vote yes on AB 266.', 'i dont want to drop the subsidy families').length).toBe(1);
+  });
+});

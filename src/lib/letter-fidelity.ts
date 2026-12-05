@@ -899,13 +899,15 @@ export function dropRepeatedSentences(body: string, repeated: string[]): { body:
  * when the ask is only a request line or its leading sentences are theirs. Never edits the ask.
  */
 export function askBorrowedSentences(ask: string, theirWords: string, orgAsk = ''): string[] {
-  const have = new Set(contentStems(`${theirWords} ${orgAsk}`));
+  // Compared without case, accents, punctuation or apostrophes on both sides: "I don't want" and a typed "i dont want" are one sentence.
+  const flat = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/['\u2019\u2018`]/g, '');
+  const have = new Set(contentStems(flat(`${theirWords} ${orgAsk}`)));
   const request = ASK_REQUEST;
   const bad: string[] = [];
   const sentences = splitSentencesRaw(ask, { loose: true }).map((x) => x.trim()).filter(Boolean);
   for (const s of sentences) {
     if (request.test(s)) continue;
-    const stems = contentStems(s);
+    const stems = contentStems(flat(s));
     if (stems.some((x) => !have.has(x))) bad.push(s);
   }
   return bad;

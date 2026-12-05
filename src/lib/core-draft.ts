@@ -870,7 +870,7 @@ Draft the core message.`;
     const ask =
       !campaign && !inputGoal
         ? null
-        : rawAsk.length >= 10 && askInEnglish && rawAsk.length <= 400 && !/^dear\b/i.test(rawAsk) && askBorrowedSentences(rawAsk, letterCtx.supporter, campaign?.ask ?? '').length === 0 && detectUnsourcedStats(rawAsk, statSource).length === 0 && askAddressesOfficial(rawAsk)
+        : rawAsk.length >= 10 && askInEnglish && rawAsk.length <= 400 && !/^dear\b/i.test(rawAsk) && askBorrowedSentences(rawAsk, `${letterCtx.supporter} ${personalWhy} ${inputGoal}`, campaign?.ask ?? '').length === 0 && detectUnsourcedStats(rawAsk, statSource).length === 0 && askAddressesOfficial(rawAsk)
         ? campaign?.bill_ref
           ? validateCampaignAsk(rawAsk, campaign.bill_ref, stanceVerb, campaign.stage_goal) ? rawAsk : null
           : campaign && !campaign.is_official && askContradictsStance(rawAsk, stanceVerb)
