@@ -7,6 +7,7 @@ import { deDash, callClaude, extractJSON } from './claude';
 import { applyAttribution } from './story-attribution';
 import type { AttributionLevel } from './types';
 import { splitSentencesRaw } from './sentences';
+import { errInfo } from '@/lib/safe-log';
 
 function escapeRegExp(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -191,7 +192,7 @@ export async function deriveStoryExtras(
     const summary = await within(redactedSummary(rawSummary, level, name, opts.redact ?? defaultRedact), redactMs, null);
     return { summary, pull_quote: quote };
   } catch (err) {
-    console.error('[stories] summary/quote derivation failed:', err instanceof Error ? err.message : err);
+    console.error('[stories] summary/quote derivation failed:', errInfo(err));
     return nothing;
   }
 }
@@ -205,7 +206,7 @@ function within<T>(p: Promise<T>, ms: number, fallback: T, onLate?: () => void):
     }, ms);
     p.then(
       (v) => { clearTimeout(timer); resolve(v); },
-      (err) => { clearTimeout(timer); console.error('[stories] summary/quote step failed:', err instanceof Error ? err.message : err); resolve(fallback); },
+      (err) => { clearTimeout(timer); console.error('[stories] summary/quote step failed:', errInfo(err)); resolve(fallback); },
     );
   });
 }

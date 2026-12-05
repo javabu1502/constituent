@@ -48,7 +48,7 @@ vi.mock('@/lib/env', () => ({
   }),
 }));
 
-describe('GET /api/voter-info security', () => {
+describe('POST /api/voter-info security', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockLookupLimiter.check.mockReturnValue({ success: true });
@@ -56,10 +56,14 @@ describe('GET /api/voter-info security', () => {
   });
 
   it('requires Turnstile for anonymous address lookups', async () => {
-    const { GET } = await import('../voter-info/route');
-    const req = new NextRequest('http://localhost/api/voter-info?address=1%20Main%20St%2C%20Austin%2C%20TX%2078701');
+    const { POST } = await import('../voter-info/route');
+    const req = new NextRequest('http://localhost/api/voter-info', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ address: '1 Main St, Austin, TX 78701' }),
+    });
 
-    const res = await GET(req);
+    const res = await POST(req);
     expect(res.status).toBe(403);
   });
 });

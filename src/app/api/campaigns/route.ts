@@ -13,6 +13,7 @@ import { sendStageAdvanceEmails } from '@/lib/campaign-updates';
 import { revalidateCampaignViews } from '@/lib/revalidate-campaign';
 import { getStateCommitteeMembers } from '@/lib/state-committees';
 import { billColumns, targetLevelForBill } from '@/lib/action-bill';
+import { errInfo, dbErr } from '@/lib/safe-log';
 
 function escapeHtml(str: string | null | undefined): string {
   return (str ?? '')
@@ -312,7 +313,7 @@ export async function POST(request: NextRequest) {
     if (error.code === '23505' && error.message?.includes('custom_domain')) {
       return NextResponse.json({ error: 'That custom domain is already in use by another campaign' }, { status: 409 });
     }
-    console.error('[campaigns] Insert error:', error);
+    console.error('[campaigns] Insert error:', dbErr(error));
     return NextResponse.json({ error: 'Failed to create campaign' }, { status: 500 });
   }
 
@@ -337,7 +338,7 @@ export async function POST(request: NextRequest) {
       });
       supporterNotify = { eligible: r.eligible, sent: r.sent };
     } catch (err) {
-      console.error('[campaigns] supporter notify failed:', err);
+      console.error('[campaigns] supporter notify failed:', errInfo(err));
     }
   }
 

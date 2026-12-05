@@ -10,6 +10,7 @@ import { EXTRAS_MODEL } from '@/lib/story-extras';
 import { detectLanguage } from '@/lib/language';
 import { isRatherNotSay, storyMinWords } from '@/lib/copy/storyteller';
 import { campaignSlugCandidates } from '@/lib/campaign-slug-redirects';
+import { errInfo } from '@/lib/safe-log';
 
 // Two drafting passes plus parsing can run past the default function limit.
 export const maxDuration = 60;
@@ -134,7 +135,7 @@ export async function POST(request: Request) {
     }
     return NextResponse.json({ title: result.title, body: result.body, notes: result.notes });
   } catch (err) {
-    console.error('Story compose API error:', err);
+    console.error('Story compose API error:', errInfo(err));
     return NextResponse.json({ error: copy.failed }, { status: 500 });
   }
 }

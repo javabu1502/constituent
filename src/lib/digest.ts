@@ -1,6 +1,7 @@
 import { congressFetch } from '@/lib/congress-api';
 import { createAdminClient } from '@/lib/supabase';
 import { signingSecret, verifyAgainstAny, hmacHex } from '@/lib/signing-secrets';
+import { errInfo } from '@/lib/safe-log';
 
 /** Escape HTML special characters to prevent XSS in email templates. */
 function escapeHtml(str: string): string {
@@ -106,7 +107,7 @@ export async function buildWeeklyDigest(userId: string): Promise<DigestData | nu
           }
         }
       } catch (err) {
-        console.warn(`[digest] Failed to fetch data for ${rep.name}:`, err);
+        console.warn(`[digest] Failed to fetch data for ${rep.name}:`, errInfo(err));
       }
     }
 

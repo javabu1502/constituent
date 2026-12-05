@@ -4,6 +4,7 @@ import { renderFollowUpHtml } from '@/lib/follow-up-email';
 import { generateUnsubscribeToken } from '@/lib/digest';
 import { sendDigestEmail } from '@/lib/resend';
 import { isCronRequest } from '@/lib/admin-auth';
+import { errInfo } from '@/lib/safe-log';
 
 const BATCH_SIZE = 10;
 const BATCH_DELAY_MS = 1000;
@@ -100,7 +101,7 @@ export async function POST(request: NextRequest) {
 
           sent++;
         } catch (err) {
-          console.error(`[follow-up-reminders] Failed for user ${sub.user_id}:`, err);
+          console.error(`[follow-up-reminders] Failed for user ${sub.user_id}:`, errInfo(err));
           failed++;
         }
       })

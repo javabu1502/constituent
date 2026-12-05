@@ -14,6 +14,7 @@ import { generateLimiter, getClientIp } from '@/lib/rate-limit';
 import { verifyTurnstile } from '@/lib/turnstile';
 import { enforceDailyQuota, resolveUsageIdentity } from '@/lib/usage-quota';
 import { scrubUnsupportedIdentityClaims, stripUnsourcedStats } from '@/lib/message-quality';
+import { apiErrorSummary, errInfo } from '@/lib/safe-log';
 
 // Drafting streams one letter per official and has been measured at 26 to 59
 // seconds. This is the longest-running route in the app and was the only one
@@ -634,7 +635,7 @@ Respond with ONLY this JSON:
 
   if (!response.ok || !response.body) {
     const errText = response.body ? await response.text() : '';
-    console.error(`Anthropic API error for ${official.name}:`, response.status, errText);
+    console.error('Anthropic API error:', response.status, apiErrorSummary(errText));
     throw new Error(`API error ${response.status}`);
   }
 
@@ -868,7 +869,7 @@ ${contactMethod === 'phone' ? '{"script": "the revised phone script"}' : '{"subj
 
       if (!revResponse.ok) {
         const errText = await revResponse.text();
-        console.error('[generate-message] Revision API error:', revResponse.status, errText);
+        console.error('[generate-message] Revision API error:', revResponse.status, apiErrorSummary(errText));
         return NextResponse.json({ error: 'Failed to revise message' }, { status: 502 });
       }
 
@@ -911,7 +912,7 @@ ${contactMethod === 'phone' ? '{"script": "the revised phone script"}' : '{"subj
         },
       });
     } catch (err) {
-      console.error('[generate-message] Revision error:', err);
+      console.error('[generate-message] Revision error:', errInfo(err));
       return NextResponse.json({ error: 'Failed to revise message' }, { status: 500 });
     }
   }
@@ -1001,7 +1002,7 @@ ${contactMethod === 'phone' ? '{"script": "the revised phone script"}' : '{"subj
             enqueueMessage(result);
             return result;
           } catch (err) {
-            console.warn(`[generate-message] AI failed for ${official.name} after ${since()}ms, using template:`, err);
+            console.warn(`[generate-message] AI failed for ${official.name} after ${since()}ms, using template:`, errInfo(err));
             const fallback = buildTemplateFallback(official, issue, ask, personalWhy, senderName, address, method);
             enqueueMessage(fallback);
             return fallback;
@@ -1012,7 +1013,7 @@ ${contactMethod === 'phone' ? '{"script": "the revised phone script"}' : '{"subj
         controller.enqueue(encoder.encode(`data: [DONE]\n\n`));
         controller.close();
       } catch (error) {
-        console.error('Error in SSE stream:', error);
+        console.error('Error in SSE stream:', errInfo(error));
         // Send fallbacks for any remaining officials
         for (const official of officials) {
           try {

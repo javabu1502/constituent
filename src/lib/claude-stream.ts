@@ -8,6 +8,7 @@
 import { env } from './env';
 import { toApiSystem, type SystemPrompt } from './system-blocks';
 import { logUsage, mergeStreamUsage, type RawUsage } from './usage-log';
+import { apiErrorSummary } from '@/lib/safe-log';
 
 interface Message {
   role: 'user' | 'assistant';
@@ -133,7 +134,7 @@ export function callClaudeStreamWithSearch(
 
         if (!response.ok) {
           const errText = await response.text();
-          console.error('Anthropic search-stream API error:', response.status, errText);
+          console.error('Anthropic search-stream API error:', response.status, apiErrorSummary(errText));
           controller.error(new Error(`Claude API error ${response.status}`));
           return;
         }
@@ -248,7 +249,7 @@ function callClaudeStreamWithModel(
 
         if (!response.ok) {
           const errText = await response.text();
-          console.error('Anthropic streaming API error:', response.status, errText);
+          console.error('Anthropic streaming API error:', response.status, apiErrorSummary(errText));
           controller.error(new Error(`Claude API error ${response.status}`));
           return;
         }

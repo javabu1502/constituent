@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase';
 import { writeLimiter, getClientIp } from '@/lib/rate-limit';
+import { errInfo } from '@/lib/safe-log';
 
 /**
  * POST /api/auth/ensure-profile
@@ -39,7 +40,7 @@ export async function POST(request: NextRequest) {
         { onConflict: 'user_id', ignoreDuplicates: true }
       );
   } catch (e) {
-    console.error('Failed to ensure profile:', e);
+    console.error('Failed to ensure profile:', errInfo(e));
     return NextResponse.json({ error: 'Profile creation failed' }, { status: 500 });
   }
 

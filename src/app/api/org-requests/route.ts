@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { createAdminClient } from '@/lib/supabase';
 import { profileLimiter, getClientIp } from '@/lib/rate-limit';
 import { sendAdminNotification } from '@/lib/resend';
+import { dbErr } from '@/lib/safe-log';
 
 export const runtime = 'nodejs';
 
@@ -42,7 +43,7 @@ export async function POST(request: NextRequest) {
     working_on: parsed.data.working_on?.trim() || null,
   });
   if (error) {
-    console.error('[org-requests] insert failed:', error);
+    console.error('[org-requests] insert failed:', dbErr(error));
     return NextResponse.json({ error: 'Something went wrong. Please try again' }, { status: 500 });
   }
 

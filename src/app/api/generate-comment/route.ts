@@ -4,6 +4,7 @@ import { generateCommentSchema, parseBody } from '@/lib/schemas';
 import { generateLimiter, getClientIp } from '@/lib/rate-limit';
 import { verifyTurnstile } from '@/lib/turnstile';
 import { enforceDailyQuota, resolveUsageIdentity } from '@/lib/usage-quota';
+import { errInfo } from '@/lib/safe-log';
 
 /**
  * POST /api/generate-comment
@@ -115,7 +116,7 @@ Generate a substantive, well-structured public comment.`;
       comment: cleanText(parsed.comment),
     });
   } catch (err) {
-    console.error('[generate-comment] Error:', err);
+    console.error('[generate-comment] Error:', errInfo(err));
     return NextResponse.json({ error: 'Failed to generate comment' }, { status: 500 });
   }
 }
