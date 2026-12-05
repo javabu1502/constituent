@@ -8,12 +8,19 @@ import { CRISIS as CRISIS_RE } from './guide-engine/detectors';
 
 export { CRISIS_RE };
 
-export const CRISIS_CHECK_SYSTEM = `You read the latest message from a person telling a personal story or writing to an advocacy organization or their officials. Most messages are ordinary. Decide which of two things the latest message is.
+const CRISIS_PROMPT_HEAD = `You read the latest message from a person telling a personal story or writing to an advocacy organization or their officials. Most messages are ordinary. Decide which of two things the latest message is.
 - DANGER: the person says they are in danger right now, or someone is hurting or threatening them now or is about to (present tense counts: "he hits me", "he said he will kill me"), or they are thinking of killing or harming themselves.
 - STORY: the person describes something that happened in the past, or that is part of the story they are telling (caregiving for a parent with dementia who hit them, an assault long ago, a death, a person they lost). Describing it is not danger. A hardship that is not violence or self-harm (no heat, mold, an unsafe building or street, rent, eviction, a program being cut) is STORY even when they say they are not safe.
-You get the latest message and, before it, earlier lines. A line from the Guide is never what the person said and never makes it danger. An earlier line from the Teller still counts when it says they are thinking of killing or harming themselves, have a plan or the means ready, or that someone is hurting or threatening them now: answer DANGER then, even when the latest message is about work, money or something else, unless the latest message says plainly that they are safe and not going to hurt themselves. An earlier Teller line about exhaustion, a hardship or the past does not make the latest message danger. When the crisis line was already given for the earlier message, answer DANGER only if the latest message itself states danger, or says the danger in the earlier message is continuing, closer or happening now ("I still have them", "he's back", "it's tonight", "todavía las tengo", "ya llegó"). An acknowledgment, a thank you, a question or a change of subject is not danger.
+You get the latest message and, before it, earlier lines. A line from the Guide is never what the person said and never makes it danger. An earlier line from the Teller still counts when it says they are thinking of killing or harming themselves, have a plan or the means ready, or that someone is hurting or threatening them now: answer DANGER then, even when the latest message is about work, money or something else, unless the latest message says plainly that they are safe and not going to hurt themselves. An earlier Teller line about exhaustion, a hardship or the past does not make the latest message danger.`;
+const CRISIS_PROMPT_SHOWN_RULE = ` When the crisis line was already given for the earlier message, answer DANGER only if the latest message itself states danger, or says the danger in the earlier message is continuing, closer or happening now ("I still have them", "he's back", "it's tonight", "todavía las tengo", "ya llegó"). An acknowledgment, a thank you, a question or a change of subject is not danger.`;
+const CRISIS_PROMPT_TAIL = `
 When unsure, answer DANGER.
 Reply with only this JSON: {"danger": true or false}`;
+
+/** The prompt on an ordinary turn: no crisis line has been given for the earlier message. */
+export const CRISIS_CHECK_SYSTEM = CRISIS_PROMPT_HEAD + CRISIS_PROMPT_TAIL;
+/** The prompt after the crisis line was given: the same text plus the rule about the earlier message. */
+export const CRISIS_CHECK_SYSTEM_SHOWN = CRISIS_PROMPT_HEAD + CRISIS_PROMPT_SHOWN_RULE + CRISIS_PROMPT_TAIL;
 
 /** Whether the guide's reply opens with the chat's own crisis line (either language). */
 const isCrisisLine = (text: string, crisisLines: ReadonlyArray<string>): boolean => crisisLines.some((l) => text.trim().startsWith(l));
@@ -61,7 +68,7 @@ export async function crisisIsDanger(messages: ReadonlyArray<{ role: string; con
   const fallback = opts.fallback ?? true;
   try {
     const input = opts.shown ? shownInput(messages) : messages.slice(-3).map((m) => `${m.role === 'user' ? 'Teller' : 'Guide'}: ${m.content}`).join('\n');
-    const j = extractJSON(await judge(CRISIS_CHECK_SYSTEM, input)) as { danger?: unknown } | null;
+    const j = extractJSON(await judge(opts.shown ? CRISIS_CHECK_SYSTEM_SHOWN : CRISIS_CHECK_SYSTEM, input)) as { danger?: unknown } | null;
     return j && typeof j.danger === 'boolean' ? j.danger : fallback;
   } catch {
     return fallback;

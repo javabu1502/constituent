@@ -286,13 +286,20 @@ describe('campaign letter material leaves the danger message out', () => {
     for (const safe of ["I'm ok, I'm not going to hurt myself.", "I'm okay, thank you.", 'I called 988.', 'Estoy bien, gracias.']) {
       expect(ownWordsOf([...base, u(safe)]), safe).toEqual([]);
     }
-    const story = "I'm okay. My mother has dementia and her coverage ran out.";
-    expect(ownWordsOf([...base, u(story)])).toEqual([story]);
+    // Safety clauses go, the story stays; a bare yes, no, sí or "we are fine" is an answer and stays.
+    expect(ownWordsOf([...base, u("I'm okay. My mother has dementia and her coverage ran out.")])).toEqual(['My mother has dementia and her coverage ran out.']);
+    expect(ownWordsOf([...base, u("I'm fine, I called 988. The school lunch debt is $240.")])).toEqual(['The school lunch debt is $240.']);
+    for (const answer of ['yes', 'No.', 'sí', 'we are fine']) expect(ownWordsOf([...base, u(answer)]), answer).toEqual([answer]);
+    for (const safe of ['ok', 'thanks', "I'm safe now", 'I called them', 'I am not going to hurt myself']) expect(ownWordsOf([...base, u(safe)]), safe).toEqual([]);
     expect(ownWordsOf([...base, u('Her aide hours were cut in March.')])).toEqual(['Her aide hours were cut in March.']);
   });
-  it('the drafting server path used by /contact keeps the transcript as it was', async () => {
+  it('the drafting server filters a campaign letter and keeps the /contact transcript as it was', async () => {
     const { withoutWithheldWords } = await import('../core-draft');
     const interview = [g(GREETING), u('Ya tengo las pastillas contadas.'), g(`${CRISIS.en} ${QUESTION}`), u('ok')];
     expect(withoutWithheldWords({ interview } as never).interview).toEqual(interview);
+    expect(withoutWithheldWords({ interview, issue: 'x' } as never).interview).toEqual(interview);
+    const campaignCut = withoutWithheldWords({ interview, campaignSlug: 'school-meals' } as never).interview!;
+    expect(campaignCut.map((m) => m.content)).not.toContain('Ya tengo las pastillas contadas.');
+    expect(campaignCut.map((m) => m.content)).not.toContain('ok');
   });
 });

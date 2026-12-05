@@ -3,7 +3,7 @@
  * The pattern is only a trigger for the judge. The model is mocked; nothing here calls the network.
  */
 import { describe, expect, it } from 'vitest';
-import { crisisAsk, crisisIsDanger, startCrisisCheck, CRISIS_CHECK_SYSTEM, CRISIS_RE } from '../crisis-check';
+import { crisisAsk, crisisIsDanger, startCrisisCheck, CRISIS_CHECK_SYSTEM, CRISIS_CHECK_SYSTEM_SHOWN, CRISIS_RE } from '../crisis-check';
 import { CRISIS_EN, storyGuideTurn } from '../story-guide-turn';
 import { campaignGuideTurn, type CampaignGuideCampaign } from '../campaign-guide-turn';
 import { contactGuideTurn } from '../contact-guide-turn';
@@ -262,9 +262,19 @@ describe('after the line: only the latest message goes to the judge', () => {
     await startCrisisCheck([G('Hi'), U('I have the pills counted out.'), G('What happened next?'), U('ok')], async (_s, u) => { seen.push(u); return '{"danger": false}'; }, lines);
     expect(seen[0]).toBe('Teller: I have the pills counted out.\nGuide: What happened next?\nTeller: ok');
   });
-  it('the prompt carries the new sentence and not the old one', () => {
-    expect(CRISIS_CHECK_SYSTEM).toContain('When the crisis line was already given for the earlier message, answer DANGER only if the latest message itself states danger, or says the danger in the earlier message is continuing, closer or happening now ("I still have them", "he\'s back", "it\'s tonight", "todavía las tengo", "ya llegó"). An acknowledgment, a thank you, a question or a change of subject is not danger.');
-    expect(CRISIS_CHECK_SYSTEM).not.toContain('a note says');
+  it('two prompts from shared parts: the shown rule only after the line', async () => {
+    const RULE = 'When the crisis line was already given for the earlier message, answer DANGER only if the latest message itself states danger, or says the danger in the earlier message is continuing, closer or happening now ("I still have them", "he\'s back", "it\'s tonight", "todavía las tengo", "ya llegó"). An acknowledgment, a thank you, a question or a change of subject is not danger.';
+    expect(CRISIS_CHECK_SYSTEM).not.toContain('crisis line was already given');
+    expect(CRISIS_CHECK_SYSTEM_SHOWN).toContain(RULE);
+    expect(CRISIS_CHECK_SYSTEM_SHOWN.replace(` ${RULE}`, '')).toBe(CRISIS_CHECK_SYSTEM);
+    expect(CRISIS_CHECK_SYSTEM).toContain('answer DANGER then, even when the latest message is about work');
+    expect(CRISIS_CHECK_SYSTEM.endsWith('{"danger": true or false}')).toBe(true);
+    const used: string[] = [];
+    const judge = async (s: string) => { used.push(s); return '{"danger": false}'; };
+    const lines = [CRISIS.en, CRISIS.es];
+    await startCrisisCheck([G('Hi'), U('i want to die'), G(`${CRISIS.en} Q?`), U('ok')], judge, lines);
+    await startCrisisCheck([G('Hi'), U('My son died by suicide in 2019.'), G('Q?'), U("I can't do this anymore with the waitlists.")], judge, lines);
+    expect(used).toEqual([CRISIS_CHECK_SYSTEM_SHOWN, CRISIS_CHECK_SYSTEM]);
   });
   it('the line is given once after "ok", again when the latest message states danger, and again two turns later', async () => {
     // A judge that reads only what it is shown: danger when the last Teller line says pills in hand.
