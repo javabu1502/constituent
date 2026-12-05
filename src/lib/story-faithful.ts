@@ -21,7 +21,7 @@ const FUNCTION = new Set(
 
 /** A rough stem: enough that work, works, worked and working meet. */
 export function stem(word: string): string {
-  let w = word.toLowerCase().replace(/['’]s$/, '').replace(/[^\p{L}\p{N}]/gu, '');
+  let w = word.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/['’]s$/, '').replace(/[^\p{L}\p{N}]/gu, '');
   if (w.length <= 3) return w;
   if (w.endsWith('ies') && w.length > 4) w = w.slice(0, -3) + 'y';
   else if (w.endsWith('ing') && w.length > 5) w = w.slice(0, -3);
@@ -33,7 +33,8 @@ export function stem(word: string): string {
   return w;
 }
 
-const wordsOf = (t: string): string[] => (t || '').toLowerCase().replace(/\bcan['’]?t\b/g, 'cannot').match(/[\p{L}][\p{L}'’-]*/gu) ?? [];
+// Accents are ignored on both sides: a teller who typed "diagnostico" and a draft that writes "diagnóstico" are the same word.
+const wordsOf = (t: string): string[] => (t || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/\bcan['’]?t\b/g, 'cannot').match(/[\p{L}][\p{L}'’-]*/gu) ?? [];
 
 /** The content stems of a text: no function words, no topic words. */
 export function contentStems(text: string, topic: ReadonlySet<string> = new Set()): string[] {
@@ -115,18 +116,22 @@ export interface UnsupportedSentence {
  * word or a motive link they did not, and, for the ask line, when most of its
  * content is new.
  */
-export function unsupportedSentences(body: string, tellerText: string, topic: ReadonlySet<string> = new Set(), askText = ''): UnsupportedSentence[] {
+export function unsupportedSentences(body: string, tellerText: string, topic: ReadonlySet<string> = new Set(), askText = '', questionContext = ''): UnsupportedSentence[] {
   const theirs = new Set(contentStems(tellerText));
+  // A short answer takes its meaning from the question before it: those question words count as the answer's own context.
+  const withContext = new Set([...theirs, ...contentStems(questionContext)]);
   const out: UnsupportedSentence[] = [];
   for (const sentence of splitSentences(body)) {
     // The teller's own ask may be joined with a plain "so that": a link in it is not a reason to flag the ask.
-    const ev = addedEvaluation(sentence, tellerText, { skipLinks: !!askText && isAskRestatement(sentence, askText) });
+    // A sentence that carries a number the teller gave is their arithmetic ("so that's like $110 a week"): a plain link in it is not an addition.
+    const gaveNumber = [...numbersIn(sentence)].some((n) => numbersIn(tellerText).has(n));
+    const ev = addedEvaluation(sentence, tellerText, { skipLinks: gaveNumber || (!!askText && isAskRestatement(sentence, askText)) });
     if (ev.length) {
       out.push({ sentence, reason: `"${ev.slice(0, 3).join('", "')}" is not something they said` });
       continue;
     }
     const stems = contentStems(sentence, topic);
-    const own = stems.filter((s) => theirs.has(s));
+    const own = stems.filter((s) => withContext.has(s));
     const nums = numbersIn(sentence);
     const theirNums = numbersIn(tellerText);
     const carriesNumber = [...nums].some((n) => theirNums.has(n));
@@ -178,7 +183,8 @@ const UNIT_NOUNS = new Set('day days week weeks month months year years hour hou
  *  as the draft has it and the noun they used. */
 export function changedCountedNouns(draft: string, tellerText: string): { draft: string; theirs: string }[] {
   const theirPairs = new Map<string, Map<string, string>>();
-  for (const m of tellerText.matchAll(COUNT_NOUN)) {
+  // Line by line (one line per message): a noun is only taken from the same message as its number, never from the next message's first word.
+  for (const line of tellerText.split('\n')) for (const m of line.matchAll(COUNT_NOUN)) {
     const n = [...numbersIn(m[1])][0] ?? m[1];
     const noun = stem(m[2]);
     if (!theirPairs.has(n)) theirPairs.set(n, new Map());
@@ -237,23 +243,6 @@ const HARDSHIP_CLAIMS: { label: string; re: RegExp }[] = [
   { label: 'assaulted', re: /\b(assault\w*|attacked|raped|beaten|abused|agredid\w*|asalt\w*|violad\w*)/i },
 ];
 
-/** A teller sentence that gives a number as a quote or an expectation, not as what happened. */
-const NUMBER_QUOTE_RE = /\b(told|tell|said|says|quoted|promised|promise|estimated|estimate|expected|supposed|would|should|shouldn't|must|ought|meant|going to|was to|were to|prometieron|dijeron|deber[ií]a|debe|deben)\b/i;
-
-/** "Nine weeks is too long.": the number leads a general statement, not an event. */
-const NUMBER_LED_RE = /^\W*\$?[\d,.]+\s+\w+\s+(?:is|are|was|were)\b|^\W*(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|forty|fifty|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez)\s+\w+\s+(?:is|are|was|were|es|son)\b/i;
-
-/** The number is given as what they were told or what should be: a marker (told, would, should...) in the few words before it or the
- *  word after it, or a sentence the number leads ("Nine weeks is too long."). A marker elsewhere in the sentence does not count:
- *  "fail two cheaper drugs before it would cover the one" gives "two" as what happened. */
-function quotedNumber(clause: string, n: string): boolean {
-  if (NUMBER_LED_RE.test(clause)) return true;
-  const words = clause.split(/\s+/).filter(Boolean);
-  const at = words.findIndex((w) => numbersIn(w.replace(/[,.;:!?]+$/, '')).has(n));
-  if (at < 0) return NUMBER_QUOTE_RE.test(clause);
-  return NUMBER_QUOTE_RE.test(words.slice(Math.max(0, at - 6), at).join(' ')) || NUMBER_QUOTE_RE.test(words.slice(at + 1, at + 2).join(' '));
-}
-
 const ABSENCE_NEG = /(?<![\p{L}-])(without|no|nadie|sin)(?![\p{L}-])/giu;
 const ABSENCE_SKIP = new Set(['longer', 'more', 'matter', 'doubt', 'sooner', 'one', 'other']);
 
@@ -279,7 +268,7 @@ export function absenceClaims(title: string, tellerText: string): { shape: strin
   return out;
 }
 
-export function titleProblems(title: string, tellerMsgs: string[], topic: ReadonlySet<string> = new Set()): string[] {
+export function titleProblems(title: string, tellerMsgs: string[], topic: ReadonlySet<string> = new Set(), opts: { events?: boolean } = {}): string[] {
   const out: string[] = [];
   const tellerText = tellerMsgs.join('\n');
   const ev = addedEvaluation(title, tellerText);
@@ -289,8 +278,8 @@ export function titleProblems(title: string, tellerMsgs: string[], topic: Readon
   }
   if (ev.length) out.push(`"${ev[0]}" is not something they said`);
   for (const a of absenceClaims(title, tellerText)) if (!a.supported) out.push(`the title adds "${a.shape}", which they did not say`);
-  // The title goes through the same supported-facts check as the draft: an event or a link it adds ("after permits were filed",
-  // "because of") is a claim they did not make. A new plain noun or a paraphrase is allowed.
+  // A new word right after a link word ("after permits were filed", "because of") is an event they did not state. A new word that
+  // merely ends in -ed ("needed") is not: that rule struck true titles in round 9, and the rest is the title judge's call.
   const theirStems = new Set(contentStems(tellerText));
   const tws = (title || '').split(/\s+/).filter(Boolean);
   tws.forEach((w, i) => {
@@ -298,8 +287,7 @@ export function titleProblems(title: string, tellerMsgs: string[], topic: Readon
     const st = contentStems(bare, topic)[0];
     if (!st || hasNear(theirStems, st)) return;
     const afterLink = tws.slice(Math.max(0, i - 4), i).some((x) => /^(after|before|since|because|once|until|when|despite|tras|porque|desde|despu[eé]s)$/i.test(x.replace(/[^\p{L}]/gu, '')));
-    const eventVerb = /^[a-z]{4,}ed$/i.test(bare);
-    if (afterLink || eventVerb) out.push(`the title says "${bare}", which they did not say`);
+    if (afterLink && opts.events !== false) out.push(`the title says "${bare}", which they did not say`);
   });
   // A month in the title has to sit with the same words in what they said ("half doses since March" when it was June).
   const MONTH = /^(january|february|march|april|may|june|july|august|september|october|november|december)$/i;
@@ -320,53 +308,11 @@ export function titleProblems(title: string, tellerMsgs: string[], topic: Readon
         if (near.some((x) => around.has(x))) hit = true;
       });
     });
-    if (!hit) out.push(`"${twm.slice(Math.max(0, i - 2), i + 2).join(' ')}" puts "${bare}" with words they did not put it with`);
+    // With events:false (the title judgement path) the month is the judge's call too: the word-window rule struck "won in small claims in March".
+    if (!hit && opts.events !== false) out.push(`"${twm.slice(Math.max(0, i - 2), i + 2).join(' ')}" puts "${bare}" with words they did not put it with`);
   });
-  // A number in the title has to be one they gave, and it has to count what they said it counts (a number moved from one
-  // event to another is a false claim: "died waiting nine weeks" when nine weeks was the quoted wait and six was his).
-  const tw = (title || '').split(/\s+/).filter(Boolean);
-  const theirNums = numbersIn(tellerText);
-  // Clause by clause: "on the list for six weeks, but they told him it would be nine weeks" gives each number its own clause.
-  const tellerSents = tellerMsgs.flatMap((m) => splitSentences(m)).flatMap((x) => x.split(/,\s+|;\s+|\s+(?:but|and|pero)\s+/i)).map((x) => x.replace(/^\s*(?:but|and|pero|y)\s+/i, ''));
-  const titleHasMarker = NUMBER_QUOTE_RE.test(title || '');
-  tw.forEach((tok, i) => {
-    const n = [...numbersIn(tok.replace(/[,.]$/, ''))][0];
-    if (!n) return;
-    if (!theirNums.has(n)) {
-      out.push(`"${tok}" is not a number they gave`);
-      return;
-    }
-    const where = tellerSents.filter((x) => numbersIn(x).has(n));
-    if (!where.length) return;
-    // (i) the words the title puts around it share a content word with a sentence where they gave it.
-    const win = tw.slice(Math.max(0, i - 5), i + 6).filter((_, j) => j !== Math.min(i, 5)).join(' ');
-    // Only the number's own unit ('years' after 'three') is left out of the words around it; another unit word ('day off') may bind it.
-    const ownUnit = UNIT_NOUNS.has((tw[i + 1] ?? '').toLowerCase().replace(/[^\p{L}]/gu, '')) ? stem(tw[i + 1]) : '';
-    const notUnit = (x: string) => x !== ownUnit;
-    const near = contentStems(win, topic).filter(notUnit);
-    // The campaign's own words (bill, fine) are left out of the first look so a topic word alone does not vouch for a number;
-    // when that finds nothing, the same words may, since the teller's clause is often only "the bill was 52,000 dollars".
-    const nearAll = contentStems(win).filter(notUnit);
-    const matches = (words: string[]) => where.some((x) => { const set = new Set(contentStems(x)); return words.some((st) => hasNear(set, st)); });
-    // "$100 a week": the amount and its rate, both in their clause.
-    const rate = tw.slice(i + 1, i + 4).join(' ').toLowerCase().match(/^(?:an?|per|each|every)\s+(week|month|day|hour|year)\b|^(weekly|monthly|daily|hourly|yearly)\b/);
-    const unit = rate ? (rate[1] ?? { weekly: 'week', monthly: 'month', daily: 'day', hourly: 'hour', yearly: 'year' }[rate[2]!]) : null;
-    const rateOk = !!unit && /^[$€]|\d/.test(tok) && where.some((x) => x.toLowerCase().includes(unit!) || (unit === 'day' && /\bdaily\b/i.test(x)));
-    // An amount that answers a question ("I owed one hundred eighty six dollars") has no context of its own in their clause. It is
-    // misplaced only when the title's words belong to a different amount they gave ("a $9,400 helicopter bill" when the bill was $52,000).
-    const money = /^[$€]/.test(tok) || /^dollars?\b/i.test(tw[i + 1] ?? '');
-    const amountLike = (x: string) => /[$€]|\bdollars?\b|\bbucks\b/i.test(x) || [...numbersIn(x)].some((v) => Number(v) >= 50 && !/^(19|20)\d\d$/.test(v));
-    const otherAmount = money && tellerSents.some((x) => amountLike(x) && !numbersIn(x).has(n) && (() => { const set = new Set(contentStems(x)); return nearAll.some((st) => hasNear(set, st)); })());
-    const ok = !near.length || matches(near) || matches(nearAll) || rateOk || (money && !otherAmount);
-    if (!ok) {
-      out.push(`the title puts "${tok}" with words they did not put it with. They said: "${where[0].trim()}"`);
-      return;
-    }
-    // (ii) a number they gave only as what they were told, or what should be, is not what happened.
-    if (where.every((x) => quotedNumber(x, n)) && !titleHasMarker) {
-      out.push(`the title states "${tok}" as what happened, but they gave it as what they were told or what should be. They said: "${where[0].trim()}"`);
-    }
-  });
+  // Numbers are not read here: whether a number in the title keeps the noun the teller gave it is the title judge's call
+  // (story-compose settleTitle). Code reading the words around a number struck "95 miles each way" and "11 weeks" falsely in round 9.
   return out;
 }
 

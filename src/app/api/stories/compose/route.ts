@@ -6,6 +6,7 @@ import { chatLimiter, getClientIp } from '@/lib/rate-limit';
 import { enforceDailyQuota, resolveUsageIdentity } from '@/lib/usage-quota';
 import { verifyTurnstile } from '@/lib/turnstile';
 import { composeStory } from '@/lib/story-compose';
+import { EXTRAS_MODEL } from '@/lib/story-extras';
 import { detectLanguage } from '@/lib/language';
 import { isRatherNotSay, storyMinWords } from '@/lib/copy/storyteller';
 import { campaignSlugCandidates } from '@/lib/campaign-slug-redirects';
@@ -124,6 +125,8 @@ export async function POST(request: Request) {
       currentTitle,
       revisionNote,
       complete: (blocks, userContent, maxTokens, feature) => callClaude(blocks, userContent, maxTokens, { feature }),
+      // The title check and its one retry: a small model, strict JSON. Any failure leaves the title as written.
+      judge: (system, user) => callClaude(system, user, 200, { model: EXTRAS_MODEL, temperature: 0, signal: AbortSignal.timeout(8000), feature: 'story-title-check' }),
     });
     if (!result.ok) {
       if (result.reason === 'off_topic') return NextResponse.json({ error: copy.offTopic }, { status: 422 });

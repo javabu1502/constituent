@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { numbersIn } from '../story-numbers';
 import { addedHedges, addedPresentAge, changedCountedNouns, cleanNotes, titleProblems, topicStems, unsupportedSentences, askSentences, tellerDraftMessages } from '../story-faithful';
-import { draftProblemDetails, repairDraft } from '../story-draft-check';
+import { draftProblemDetails, repairDraft, titleCodeFaults } from '../story-draft-check';
 import { tellerGaveAsk, askReplyWasNotAsk, volunteeredAsk } from '../story-ask';
 
 describe('spoken numbers (A5)', () => {
@@ -40,14 +40,14 @@ describe('stated facts do not change (A4)', () => {
     const teller = 'Eight babies lost their spot. I have 23 families on the waitlist.';
     expect(changedCountedNouns('Eight families lost their spot.', teller)).toHaveLength(1);
     expect(changedCountedNouns('Eight babies lost their spot. I have 23 families waiting.', teller)).toEqual([]);
-    const fixed = repairDraft('', 'Eight families lost their spot. I have 23 families on the waitlist.', [teller]);
+    const fixed = repairDraft('Eight families lost their spot. I have 23 families on the waitlist.', [teller]);
     expect(fixed.body).toBe('Eight babies lost their spot. I have 23 families on the waitlist.');
   });
   it('"thirteen fifty monthly" gains no hedge', () => {
     expect(addedHedges('It costs about $1,350 a month.', 'it is thirteen fifty monthly')).toHaveLength(1);
     expect(addedHedges('It costs $1,350 a month.', 'it is thirteen fifty monthly')).toEqual([]);
     expect(addedHedges('We pay about $10,000 a year.', 'we pay about 10k a year')).toEqual([]);
-    expect(repairDraft('', 'It costs about $1,350 a month.', ['it is thirteen fifty monthly']).body).toBe('It costs $1,350 a month.');
+    expect(repairDraft('It costs about $1,350 a month.', ['it is thirteen fifty monthly']).body).toBe('It costs $1,350 a month.');
   });
   it('an age is restated only as they gave it', () => {
     const teller = 'I went back to work part time at 67.';
@@ -80,12 +80,12 @@ describe('sentences that add something are named and dropped (A2)', () => {
     const ok = 'I am raising my two grandkids, who are 3 and 5. Day care for the little one is $900 a month. I went back to work part time at 67. I want help for grandparents like me, because we do not qualify for much.';
     expect(unsupportedSentences(ok, teller, topic)).toEqual([]);
   });
-  it('drops an added sentence but never one that carries a number they gave', () => {
+  it('flags an added sentence for the retry and never removes one', () => {
     const body = 'I am on social security. Day care for the little one is $900 a month, which is a heavy burden. That is a real weight on a fixed income.';
-    const fixed = repairDraft('', body, [teller], { topic: ['Share your child care story'], gaveAsk: true });
-    expect(fixed.body).toContain('$900 a month');
-    expect(fixed.body).not.toMatch(/real weight/);
-    expect(fixed.removed).toEqual(['That is a real weight on a fixed income.']);
+    const fixed = repairDraft(body, [teller]);
+    expect(fixed.body).toBe(body);
+    expect(fixed.removed).toEqual([]);
+    expect(draftProblemDetails(body, teller, 300, { topic: ['Share your child care story'], gaveAsk: true }).map((p) => p.code)).toContain('unsupported');
   });
   it('names the sentence in the retry message', () => {
     const p = draftProblemDetails('I am on social security. That is a real weight on a fixed income.', teller, 300, { topic: ['Share your child care story'], gaveAsk: true });
@@ -132,8 +132,8 @@ describe('the ask (A3)', () => {
     expect(askSentences(body)).toHaveLength(1);
     const codes = draftProblemDetails(body, 'I run a center. Eight babies lost their spot.', 300, { gaveAsk: false }).map((p) => p.code);
     expect(codes).toContain('invented_ask');
-    const fixed = repairDraft('', body, ['I run a center. Eight babies lost their spot.'], { gaveAsk: false });
-    expect(fixed.body).toBe('I run a center. Eight babies lost their spot.');
+    // Flagged for the one retry; code never deletes the sentence.
+    expect(repairDraft(body, ['I run a center. Eight babies lost their spot.']).body).toBe(body);
   });
   it('when they gave one, the ask line adds nothing of the model', () => {
     const teller = 'I run a center. Eight babies lost their spot. Fund more slots.';
@@ -152,26 +152,28 @@ describe('the title (A6)', () => {
     'I had two openings posted for four months. I pay sixteen dollars an hour and the warehouse down the road starts at twenty one.',
     'Eight babies lost their spot.',
   ];
-  it('does not move "four months" onto the closing', () => {
-    expect(titleProblems('Infant room closed four months', msgs).length).toBeGreaterThan(0);
+  it('no longer reads the words around a number: that is the title judge\'s call', () => {
+    // Round 9: "95 miles each way", "11 weeks" and "31 miles" were struck by this rule when they were true.
+    expect(titleProblems('Infant room closed four months', msgs)).toEqual([]);
     expect(titleProblems('Nine months waiting for services meant to start in 45 days', ['He waited nine months for speech therapy.', 'My son waited nine months when he was supposed to get services within 45 days.'])).toEqual([]);
     expect(titleProblems('Two openings posted for four months, infant room closed', msgs)).toEqual([]);
     expect(titleProblems('Eight babies lost their spot', msgs)).toEqual([]);
   });
-  it('rejects a person word they never used in the title or the body', () => {
+  it('names a person word they never used in the title, and leaves the body check alone', () => {
     const t = 'I am raising my two grandkids. Help for grandparents like me.';
-    expect(draftProblemDetails('I am raising my two grandkids.', t, 300, { title: 'A Grandmother Raising Two Grandkids' }).map((p) => p.code)).toContain('gender');
-    expect(repairDraft('A Grandmother Raising Two Grandkids', 'I am raising my two grandkids.', [t]).titleReplaced).toBe(true);
-    expect(draftProblemDetails('I am raising my two grandkids.', t, 300, { title: 'Raising my two grandkids' }).map((p) => p.code)).not.toContain('gender');
+    expect(titleCodeFaults('A Grandmother Raising Two Grandkids', [t]).join(' ')).toMatch(/grandmother/);
+    expect(titleCodeFaults('Raising my two grandkids', [t])).toEqual([]);
+  });
+  it('a plural or a possessive of their own word is theirs ("my sons lunch")', () => {
+    expect(draftProblemDetails('My son owes $14.60 for lunch.', 'my sons lunch is $14.60 in debt', 300, {}).map((p) => p.code)).not.toContain('gender');
   });
   it('rejects a number they did not give and an added evaluation', () => {
-    expect(titleProblems('Nine babies lost their spot', msgs).length).toBeGreaterThan(0);
+    expect(titleCodeFaults('Nine babies lost their spot', msgs).join(' ')).toMatch(/number 9/);
     expect(titleProblems('A heavy burden on a small center', msgs).length).toBeGreaterThan(0);
   });
-  it('is replaced by a plain title from their words in the repair', () => {
-    const r = repairDraft('Infant room closed nine months', 'I had two openings posted for four months.', msgs);
-    expect(r.titleReplaced).toBe(true);
-    expect(r.title).not.toMatch(/nine months/);
+  it('repair never touches a title', () => {
+    const r = repairDraft('I had two openings posted for four months.', msgs);
+    expect(r.body).toBe('I had two openings posted for four months.');
   });
 });
 

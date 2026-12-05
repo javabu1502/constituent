@@ -11,9 +11,9 @@
 import { extractJSON, deDash } from './claude';
 import { STORY_COMPOSE_PROMPT, STORY_REVISE_PROMPT, composeSystemBlocks } from './story-interview-prompt';
 import type { SystemBlock } from './system-blocks';
-import { draftProblemDetails, draftWordBudget, hasRhetoricalCadence, repairDraft, tellerNotes, type DraftProblem } from './story-draft-check';
-import { cleanNotes, tellerDraftMessages } from './story-faithful';
-import { draftHasAsk, restoredAskText, tellerAskOnly, tellerAskText, tellerGaveAsk } from './story-ask';
+import { draftProblemDetails, draftWordBudget, repairDraft, tellerNotes, titleCodeFaults, type DraftProblem } from './story-draft-check';
+import { cleanNotes, contentStems, tellerDraftMessages } from './story-faithful';
+import { askCandidate, draftHasAsk, isAskReply, restoredAskText } from './story-ask';
 import { isRatherNotSay, declinedQuestions, classifyAnswer } from './copy/storyteller';
 
 type Msg = { role: string; content: string };
@@ -31,7 +31,12 @@ export interface ComposeInput {
   currentTitle?: string;
   revisionNote?: string;
   complete: ComposeComplete;
+  /** The cheap model (Haiku) that checks the title. Absent: the title is kept as written. */
+  judge?: ComposeJudge;
 }
+
+/** One small strict-JSON call. Any failure means "unverified", never a reason to change the title. */
+export type ComposeJudge = (system: string, user: string) => Promise<string>;
 
 export type ComposeResult =
   | { ok: true; title: string; body: string; notes: string[]; log: string[] }
@@ -82,12 +87,123 @@ export function declinedNoteFor(declined: DeclinedExchange[]): string {
   return `\n\nDECLINED TOPICS. The storyteller declined to say more in these exchanges. ${items.join(' ')} Rule for the title, which has no exceptions: where what they had just said raised a hardship (a death, an illness, an eviction, violence, a job loss) and they then declined to say more, the title MUST NOT name or point to that hardship (no "died", "death", "lost", "evicted" or the like for it), even though they said it once and even though the story itself may keep it. The title is about what they said and did not decline. The body leaves out the same hardship and any word that would reveal it (a benefit, a payment or a role that exists only because of it), keeping their other facts.`;
 }
 
-export function lengthNoteFor(tellerWords: number, gaveAsk: boolean, askText: string): string {
-  const ask = gaveAsk
-    ? `\n\nTheir ask, in their own words: "${askText.replace(/"/g, "'").slice(0, 300)}". The last sentence restates it in their terms only, adding nothing to it.`
-    : '\n\nThey gave no ask. The story has no sentence that begins "I want decision-makers" or says anything about what they want done or understood. It ends on their last fact.';
+export function lengthNoteFor(tellerWords: number, gaveAsk: boolean | 'judge', askText: string): string {
+  const clip = askText.replace(/"/g, "'").slice(0, 300);
+  const ask =
+    gaveAsk === 'judge'
+      ? `\n\nTheir ask. The guide asked what they want decision-makers to understand or do${clip ? `, and their reply was: "${clip}"` : ''}. Judge it and put the result in "ask" in the JSON: their request in their own words, copied from what they typed, or null only when they truly declined ("I don't know", "nothing", "no sé" with nothing after it). A reply that begins "Don't ..." or "I don't know" and then says what they want is an ask: keep it, whole ("Don't let a town lose its only clinic" is an ask). When "ask" is not null, the last sentence of the story restates it in their terms and adds nothing to it. When it is null, the story has no sentence about what they want done and ends on their last fact.`
+      : gaveAsk
+        ? `\n\nTheir ask, in their own words: "${clip}". The last sentence restates it in their terms only, adding nothing to it. Put it in "ask" in the JSON.`
+        : '\n\nThey gave no ask. The story has no sentence that begins "I want decision-makers" or says anything about what they want done or understood. It ends on their last fact. Put null in "ask" in the JSON.';
   return `\n\nThe storyteller wrote ${tellerWords} words in total. Write the story as long as their facts allow, 300 words at most, with no minimum. Do not compress: each fact they gave gets its own clause or sentence, in plain complete sentences. A teller who gave 40 words may get a 45-word draft. Never add a sentence, a clause or a word of feeling to make it longer or fuller.${ask}`;
 }
+
+/** The guide question before each short answer (8 words or fewer): a short answer takes its meaning from the question, so the
+ *  question's words are context for what the draft may say ("none yet" to "What work have you found" is "I have not found work yet"). */
+export function shortAnswerContext(messages: Msg[]): string {
+  const out: string[] = [];
+  messages.forEach((m, i) => {
+    if (m.role !== 'user' || m.content.split(/\s+/).filter(Boolean).length > 8) return;
+    const prev = messages[i - 1];
+    if (prev?.role === 'assistant' && /[?？]/.test(prev.content)) out.push(prev.content);
+  });
+  return out.join('\n');
+}
+
+// ---------------------------------------------------------------- the title: one judgement, one retry, never a strip
+
+const TITLE_JUDGE_SYSTEM = `You check the title of a first-person story that an advocacy organization will publish. You get what the storyteller typed (the only source of facts), the story, and the title, and sometimes a topic they pulled back from.
+The title is TRUE when every fact in it is something they said, attached to what they attached it to. A number keeps the noun they gave it: "95 miles each way" is true when they said it, "11 weeks" is true when it is the wait they described. A title may name a loss (a death, an illness, an eviction, a job loss) only when they stated it themselves and did not pull back from it.
+The title is at FAULT when it states something they did not say, moves a number to another event, states as what happened a figure they gave only as what they were told, names something they pulled back from, or adds a reason, an absence, an event or a party they did not state. Do not fault style, length, grammar or word choice. A faithful paraphrase is true ("sin reparar" for "no ha arreglado nada"); a title that repeats what they said is true ("died 16 days into waiting" when they said he died 16 days into the wait). Fault only a title that states something they did not say or contradicts them. The same fact in other words, or told from the teller's side, is true ("I won in small claims in March and still have not been paid" is true when he wrote that he won and "he still hasnt paid"). A comparison in the title ("the same as", "more than", "double", "half") must match their numbers: $1,360 is not "the same as" a $1,300 rent.
+Reply with only this JSON: {"true": true or false, "fault": "the exact words of the title that are at fault, or null", "plain": "a plain true title for this story, 10 words at most, in the story's language, using only their facts, with proper nouns and place names capitalised, numbers as numerals, and no person's name or town name"}`;
+
+const TITLE_RETRY_SYSTEM = `You write the title of a first-person story that an advocacy organization will publish. Plain, in the teller's own terms, sentence case, 12 words at most, no dash, no colon, no question, no cleverness. Use only facts the storyteller typed, in the language the story is written in, with numbers as numerals (never spelled out), and no person's name or town name. A number in the title keeps the noun they gave it. The earlier title was rejected for these words: do not use them or anything that says the same. Reply with only this JSON: {"title": "..."}`;
+
+const asJson = <T,>(raw: string): T | null => {
+  try {
+    return extractJSON(raw) as T | null;
+  } catch {
+    return null;
+  }
+};
+
+const cleanTitle = (t: unknown): string => {
+  const out = typeof t === 'string' ? deDash(t.replace(/\s+/g, ' ').trim().replace(/^["“]|["”]$/g, '')).slice(0, 120).trim() : '';
+  // A standalone lower-case "i" is English "I" ("after i won in court"); only when the title is English.
+  const fixed = /[áéíóúñ¿¡]/i.test(out) ? out : out.replace(/(?<![\p{L}\p{N}'’-])i(?![\p{L}\p{N}-])/gu, 'I');
+  return fixed.charAt(0).toUpperCase() + fixed.slice(1);
+};
+
+/** A retried or plain title keeps the capitals the story has for a place or a name ("sparks" becomes "Sparks"). Only a word the
+ *  story itself writes capitalised in mid-sentence is changed. */
+/** A retried or plain title writes a money amount the way the teller did: their "$1,400" stays "$1,400", their "2300" stays "2300"
+ *  (no symbol or comma invented, none dropped). */
+export function fixMoney(title: string, tellerText: string): string {
+  const theirs = new Map<string, string>();
+  for (const m of tellerText.matchAll(/\$?\d[\d,]*\d(?:\.\d+)?|\$\d/g)) {
+    const digits = m[0].replace(/[^\d.]/g, '');
+    if (digits.replace('.', '').length >= 4 && !theirs.has(digits)) theirs.set(digits, m[0]);
+  }
+  return title.replace(/\$?\d[\d,]*\d(?:\.\d+)?/g, (tok) => theirs.get(tok.replace(/[^\d.]/g, '')) ?? tok);
+}
+
+export function fixCaps(title: string, body: string): string {
+  const caps = new Map<string, string>();
+  for (const m of body.matchAll(/(?<=[\p{L}\p{N},;]\s)\p{Lu}[\p{L}]{2,}/gu)) caps.set(m[0].toLowerCase(), m[0]);
+  return title.replace(/\p{Ll}[\p{L}]{2,}/gu, (w) => caps.get(w) ?? w);
+}
+
+interface TitleVerdict { ok: boolean; fault: string | null; plain: string }
+
+async function judgeTitle(judge: ComposeJudge, title: string, body: string, tellerText: string, declinedNote: string, transcript = ''): Promise<TitleVerdict | null> {
+  try {
+    const user = `WHAT THE STORYTELLER TYPED (a short answer takes its meaning from the guide question before it):\n${(transcript || tellerText).slice(0, 7000)}\n\nTHE STORY:\n${body.slice(0, 4000)}\n\nTHE TITLE:\n${title}${declinedNote ? `\n\n${declinedNote.trim().slice(0, 1500)}` : ''}`;
+    const j = asJson<{ true?: unknown; fault?: unknown; plain?: unknown }>(await judge(TITLE_JUDGE_SYSTEM, user));
+    if (!j || typeof j.true !== 'boolean') return null;
+    const fault = typeof j.fault === 'string' && j.fault.trim() && j.fault.trim().toLowerCase() !== 'null' ? j.fault.trim().slice(0, 120) : null;
+    return { ok: j.true, fault, plain: cleanTitle(j.plain) };
+  } catch {
+    return null;
+  }
+}
+
+/** The title after one judgement and, on a fault, one retry that quotes the phrase at fault. Never strips a word out of a
+ *  finished title and never falls back to the teller's first words. Both attempts failing gives the judge's own plain title,
+ *  or the first attempt when there is none (or when nothing could be verified). */
+export async function settleTitle(
+  title: string,
+  body: string,
+  ctx: { judge?: ComposeJudge; transcript?: string; tellerText: string; tellerMsgs: string[]; topic: string[]; declinedNote: string; log: string[] },
+): Promise<string> {
+  if (!ctx.judge || !title.trim()) return title;
+  const faultsOf = (t: string) => titleCodeFaults(t, ctx.tellerMsgs, ctx.topic);
+  const code1 = faultsOf(title);
+  const v1 = await judgeTitle(ctx.judge, title, body, ctx.tellerText, ctx.declinedNote, ctx.transcript);
+  const fault1 = v1 && !v1.ok ? v1.fault || title : code1[0] ?? null;
+  if (!fault1) return title;
+  ctx.log.push(`title fault: ${fault1} | title: ${title}`);
+  let second = '';
+  try {
+    const user = `WHAT THE STORYTELLER TYPED (a short answer takes its meaning from the guide question before it):\n${(ctx.transcript || ctx.tellerText).slice(0, 7000)}\n\nTHE STORY:\n${body.slice(0, 4000)}\n\nREJECTED TITLE: ${title}\nWORDS AT FAULT: "${fault1}"${ctx.declinedNote ? `\n\n${ctx.declinedNote.trim().slice(0, 1500)}` : ''}`;
+    second = cleanTitle(asJson<{ title?: unknown }>(await ctx.judge(TITLE_RETRY_SYSTEM, user))?.title);
+  } catch {
+    second = '';
+  }
+  if (!second) return v1?.plain && !v1.ok ? fixMoney(fixCaps(v1.plain, body), ctx.tellerText) : title;
+  const v2 = await judgeTitle(ctx.judge, second, body, ctx.tellerText, ctx.declinedNote, ctx.transcript);
+  second = fixMoney(fixCaps(second, body), ctx.tellerText);
+  if (faultsOf(second).length === 0 && (v2 === null || v2.ok)) return second;
+  ctx.log.push(`title retry fault: ${v2?.fault ?? faultsOf(second)[0]} | title: ${second}`);
+  const plain = [v1?.plain, v2?.plain].find((x) => x && faultsOf(x).length === 0);
+  return plain ? fixMoney(fixCaps(plain, body), ctx.tellerText) : title;
+}
+
+/** The reply to the ask question, whole, when the model's judgement is missing (it is kept, never dropped). */
+const restoredFromCandidate = (text: string): string => text.trim().slice(0, 300);
+
+/** What each kind of problem costs when two drafts are compared: a missing ask or a missing number is the worst. */
+const WEIGHT: Partial<Record<DraftProblem['code'], number>> = { omitted_ask: 4, omitted_numbers: 3, numbers: 2, names: 2, added_status: 2, invented_ask: 2, unsupported: 2, gender: 2 };
+const score = (ps: DraftProblem[]) => ps.reduce((n, p) => n + (WEIGHT[p.code] ?? 1) * (p.code === 'omitted_numbers' ? Math.max(1, p.detail.split(',').length) : 1), 0);
 
 export async function composeStory(input: ComposeInput): Promise<ComposeResult> {
   const { messages, language, complete } = input;
@@ -101,71 +217,93 @@ export async function composeStory(input: ComposeInput): Promise<ComposeResult> 
   const allow = input.allow ?? [];
   const topic = input.topic ?? [];
   const maxWords = draftWordBudget();
-  const gaveAsk = tellerGaveAsk(messages);
-  const askText = gaveAsk ? tellerAskOnly(messages) : '';
+  // The ask is judged by the model in this same call ("ask" in the JSON). Code decides alone only when the whole reply to the ask
+  // question is a bare decline and nothing was volunteered; if the judgement is missing, the reply itself is the ask.
+  const candidate = askCandidate(messages);
+  const askState: boolean | 'judge' = candidate.text ? 'judge' : false;
+  const questionContext = shortAnswerContext(messages);
   const log: string[] = [];
 
   const userContent = isRevision
     ? `INTERVIEW TRANSCRIPT (source of truth for facts):\n${transcript}\n\nCURRENT TITLE: ${input.currentTitle?.trim() || '(none)'}\n\nCURRENT DRAFT:\n${input.currentBody!.trim()}\n\nSTORYTELLER'S EDIT REQUEST: ${input.revisionNote!.trim()}`
     : transcript;
   const systemBase = isRevision ? STORY_REVISE_PROMPT : STORY_COMPOSE_PROMPT;
-  const lengthNote = isRevision ? '' : lengthNoteFor(tellerWords, gaveAsk, tellerAskText(messages)) + declinedNoteFor(declinedExchanges(messages));
+  const declined = declinedNoteFor(declinedExchanges(messages));
+  const lengthNote = isRevision ? '' : lengthNoteFor(tellerWords, askState, candidate.text) + declined;
 
-  type Composed = { title?: string; body?: string; notes?: unknown };
-  let json = null as Composed | null;
+  /** The ask for a composed draft: the model's own, when it is in their words; null when it said they declined (and code did not
+   *  find a reply to the ask question); the reply itself when the judgement is missing. */
+  const askOf = (j: { ask?: unknown } | null): string => {
+    if (askState !== 'judge') return '';
+    // A null from the judge stands unless their reply plainly reads as a request: when unsure, the sentence is kept.
+    if (j && j.ask === null) return isAskReply(candidate.text) ? restoredFromCandidate(candidate.text) : '';
+    if (j && typeof j.ask === 'string') {
+      const said = new Set(contentStems(tellerText));
+      const stems = contentStems(j.ask);
+      if (j.ask.trim() && stems.length && stems.filter((x) => said.has(x)).length / stems.length >= 0.6) return j.ask.trim().slice(0, 300);
+      if (!j.ask.trim()) return '';
+    }
+    // No usable judgement: the reply is kept as the ask unless it plainly is not one (a bare decline or a description).
+    return isAskReply(candidate.text) ? restoredFromCandidate(candidate.text) : '';
+  };
+
+  type Composed = { title?: string; body?: string; notes?: unknown; ask?: unknown };
+  interface Draft { json: Composed; ask: string; problems: DraftProblem[] }
+  const drafts: Draft[] = [];
   let correction = '';
-  let remaining: DraftProblem[] = [];
   for (let attempt = 0; attempt < 2; attempt++) {
     const text = await complete(composeSystemBlocks(systemBase, lengthNote, correction), userContent, 1600, isRevision ? 'story-revise' : 'story-compose');
-    json = extractJSON(text) as Composed | null;
+    const json = extractJSON(text) as Composed | null;
     // An empty body is the composer saying the storyteller wrote nothing about
     // the campaign's topic. That is an answer, not a failure.
     if (!isRevision && json && typeof json.body === 'string' && json.body.trim().length === 0) return { ok: false, reason: 'off_topic' };
     if (!json || typeof json.body !== 'string' || json.body.trim().length < 20) break;
+    const ask = isRevision ? '' : askOf(json);
     const problems = draftProblemDetails(json.body, tellerText, isRevision ? null : maxWords, {
       allow,
       topic,
       requireNumbers: !isRevision,
-      title: isRevision ? undefined : json.title,
       addedStatus: !isRevision,
-      gaveAsk: isRevision ? undefined : gaveAsk,
+      gaveAsk: isRevision ? undefined : !!ask,
       tellerMsgs,
-      askText,
+      askText: ask,
+      questionContext,
     });
-    if (!isRevision && typeof json.title === 'string' && hasRhetoricalCadence(json.title)) {
-      problems.push({ code: 'cadence', detail: '', message: 'the title has a rhetorical shape; make it a plain statement of what happened in their terms' });
+    // The teller's ask that the draft lacks: one retry names it. It is never added by code, and never deleted.
+    if (!isRevision && ask && !draftHasAsk(json.body, ask)) {
+      problems.push({ code: 'omitted_ask', detail: ask, message: `the story leaves out what they want done: "${ask}". The last sentence restates it in their terms and adds nothing to it` });
     }
+    drafts.push({ json, ask, problems });
     // A pasted-looking draft is never worth an invented sentence: it ships, it does not retry.
     const retryable = problems.filter((p) => p.code !== 'copied');
-    remaining = problems;
     if (problems.length) log.push(`attempt ${attempt + 1} problems: ${problems.map((p) => p.message).join('; ')} | title: ${json.title} | body: ${json.body}`);
     if (retryable.length === 0 || attempt === 1) break;
-    correction = `YOUR PREVIOUS DRAFT HAD THESE PROBLEMS: ${retryable.map((p) => p.message).join('; ')}. Rewrite it using only what the storyteller said, with nothing added. Delete what is named. Do not make up for it with other sentences.`;
+    correction = `YOUR PREVIOUS DRAFT HAD THESE PROBLEMS: ${retryable.map((p) => p.message).join('; ')}. Rewrite it using only what the storyteller said. Remove only the added things named above, and do not replace them with other sentences. Anything named as left out goes back in, in their own words. A short answer takes its meaning from the question before it, and their own arithmetic ("that's like $110 a week") is their fact and goes in.`;
   }
 
-  if (!json || typeof json.body !== 'string' || json.body.trim().length < 20) return { ok: false, reason: isRevision ? 'edit_failed' : 'need_more' };
+  // The better of the two drafts: the one with fewer faults, the second on a tie (it was told what to fix). Never a deletion.
+  const best = drafts.reduce<Draft | null>((acc, d) => (acc === null || score(d.problems) <= score(acc.problems) ? d : acc), null);
+  if (!best) return { ok: false, reason: isRevision ? 'edit_failed' : 'need_more' };
+  const json = best.json as { title?: string; body: string; notes?: unknown };
+  let remaining = best.problems;
 
-  // What survived the retry: drop each sentence that adds something (never one
-  // that carries a number the teller gave), fix a changed count or hedge, and
-  // replace a flagged title with a plain one in their own words.
   if (!isRevision) {
-    const fixed = repairDraft(typeof json.title === 'string' ? json.title : '', json.body, tellerMsgs, { topic, gaveAsk, askText });
-    if (fixed.removed.length || fixed.titleReplaced || fixed.body !== json.body) {
-      log.push(`repair: removed ${JSON.stringify(fixed.removed)}; title replaced ${fixed.titleReplaced}`);
-      if (fixed.body.trim().length >= 20) {
-        json.title = fixed.title;
-        json.body = fixed.body;
-      }
+    // A changed count or an added hedge is put back in their words. No sentence is ever removed.
+    const fixed = repairDraft(json.body, tellerMsgs);
+    if (fixed.body !== json.body) {
+      log.push('repair: a changed count or an added hedge put back in their words');
+      json.body = fixed.body;
     }
-    remaining = draftProblemDetails(json.body, tellerText, maxWords, { allow, topic, requireNumbers: true, title: json.title, gaveAsk, tellerMsgs, askText });
-    // After every check: the teller gave an ask and the draft has none, so it goes back in their words.
-    if (gaveAsk && askText && !draftHasAsk(json.body, askText)) {
-      const back = restoredAskText(askText);
+    remaining = remaining.filter((p) => p.code !== 'omitted_ask');
+    // After every check: the teller gave an ask and the draft still has none, so it goes back in their words.
+    if (best.ask && !draftHasAsk(json.body, best.ask)) {
+      const back = restoredAskText(best.ask);
       if (back) {
         json.body = `${json.body.trim()}\n\n${back}`;
         log.push(`restored the ask in the teller's words: ${back}`);
       }
     }
+    json.title = await settleTitle(typeof json.title === 'string' ? json.title : '', json.body, { judge: input.judge, transcript, tellerText, tellerMsgs, topic, declinedNote: declined, log });
   }
   if (remaining.length) console.warn('[stories/compose] draft kept problems after retry:', remaining.map((p) => p.message).join('; '));
 

@@ -92,7 +92,9 @@ describe('tellerNotes (what the storyteller is told when a problem survives the 
     expect(codes).toEqual(expect.arrayContaining(['numbers', 'dashes', 'frequency', 'gender', 'names']));
     const en = tellerNotes(problems, 'en');
     const es = tellerNotes(problems, 'es');
-    expect(en).toHaveLength(4);
+    // Numbers, family words and names are real mismatches; a frequency word is a judgement call and is never shown.
+    expect(en).toHaveLength(3);
+    expect(en.join(' ')).not.toMatch(/how often/);
     expect(en.join(' ')).toMatch(/Check these numbers; you did not write them in the interview: 500/);
     expect(en.join(' ')).not.toMatch(/dash|too long/);
     expect(es.join(' ')).toMatch(/Revise estos números; usted no los escribió en la entrevista: 500/);

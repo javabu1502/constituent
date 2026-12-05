@@ -4,7 +4,6 @@ import { stripCadence, stripLetterProblems, cosponsorToSupport, type LetterConte
 import { trimToSentences } from '../weigh-in-seo';
 import { truncateAtSentence } from '../crs-summary';
 import { clipAtSentence } from '../clip-sentence';
-import { plainTitleFromTeller } from '../story-draft-check';
 import { committeeFromReferral } from '../openstates-person';
 import { cleanQuestion, stripFiller } from '../guide-engine/validate';
 import { splitClause } from '../guide-engine/ack';
@@ -72,10 +71,6 @@ describe('weigh-in and bill summaries (CUTTING text on a public page)', () => {
 });
 
 describe('story and guide text a person sees', () => {
-  it('plainTitleFromTeller keeps the bill number inside the title', () => {
-    expect(plainTitleFromTeller(['Rent rose again under H.R. 3514 for families. I am tired.'])).toBe('Rent rose again under H.R. 3514 for families');
-    expect(plainTitleFromTeller(['Dr. Oz changed the rule on S. 1972 last year! I lost.'])).toBe('Dr. Oz changed the rule on S. 1972 last year');
-  });
   it('committeeFromReferral keeps a dotted name', () => {
     expect(committeeFromReferral('Read first time. Referred to Committee on Gov. Affairs. To printer.')).toBe('Committee on Gov. Affairs');
     expect(committeeFromReferral('Referred to the Committee on Education; hearing set')).toBe('Committee on Education');

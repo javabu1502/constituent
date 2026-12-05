@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { tellerGaveAsk, volunteeredAsk, askReplyWasNotAsk, isAskDecline, tellerAskText } from '../story-ask';
 import { askInfo } from '../story-guide-turn';
-import { plainTitleFromTeller } from '../story-draft-check';
 import { titleProblems } from '../story-faithful';
 
 const g = (content: string) => ({ role: 'assistant', content });
@@ -43,10 +42,5 @@ describe('round five: the fallback title', () => {
   ];
   it('keeps the model title that moves 45 days next to a new verb', () => {
     expect(titleProblems('Nine Months Waiting for Services Meant to Start in 45 Days', therapy)).toEqual([]);
-  });
-  it('when a fallback is needed it comes from the first message, never a later sentence about how things are now', () => {
-    const title = plainTitleFromTeller(therapy, ['early intervention services for babies and toddlers']);
-    expect(title).toBe('He waited nine months for speech therapy through the state program');
-    expect(title).not.toMatch(/pretty well/);
   });
 });

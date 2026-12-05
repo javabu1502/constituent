@@ -15,6 +15,7 @@
  *   h  no closing line, no grading of the story
  *   i  the language of their latest message, usted in Spanish
  *   j  not a yes or no question: an open what, how, how many, how long or who
+ *   l  (style) asks what they heard or whether it is resolved, after they said they have not heard back
  *   k  the question assumes an event, action or payment they did not state (the model's own "assumes" flag)
  */
 import { deDash } from './claude';
@@ -25,7 +26,7 @@ import { splitSentences } from './sentences';
 
 export type Msgs = ReadonlyArray<{ role: string; content: string }>;
 export type Lang = 'en' | 'es';
-export type GuardId = 'a' | 'b' | 'c' | 'd' | 'e' | 'f' | 'g' | 'h' | 'i' | 'j' | 'k';
+export type GuardId = 'a' | 'b' | 'c' | 'd' | 'e' | 'f' | 'g' | 'h' | 'i' | 'j' | 'k' | 'l';
 
 /** safety: never sent while it fails (retry, a third simpler call, then the code's fallback). style: retried once; if the retry also fails only style rules, the better wording is sent. */
 export type Tier = 'safety' | 'style';
@@ -220,8 +221,12 @@ export function statedFacts(messages: Msgs): string[] {
 /** The sentence gives a number right next to this noun ("eight babies", "two of the kids"); no noun asked means we cannot tell. */
 function countsNoun(sentence: string, noun: string | null): boolean {
   if (!noun) return false;
+  const raw = sentence.split(/\s+/).filter(Boolean);
   const toks = norm(sentence).split(' ');
-  return toks.some((t, i) => numbersIn(t).size > 0 && toks.slice(i + 1, i + 3).some((w) => stem(w) === noun));
+  // Only a count of the thing: "$22 a night" is a price per night and "about 5 nights" is the count, so an amount of money, or a
+  // number followed by a rate word ("22 a night"), does not answer "how many nights".
+  const RATE = /^(a|an|per|each|every|al|por|cada)$/;
+  return toks.some((t, i) => numbersIn(t).size > 0 && !/^[$€]/.test(raw[i] ?? '') && !RATE.test(toks[i + 1] ?? '') && toks.slice(i + 1, i + 3).some((w) => stem(w) === noun));
 }
 
 type Slot = 'long' | 'ago' | 'much' | 'many' | 'who';
@@ -518,6 +523,20 @@ const RATE_RE = /\b(an hour|per hour|a week|per week|a day|per day|a month|per m
 
 const SAFETY_GUARDS = new Set<GuardId>(['c', 'd', 'e', 'h', 'k']);
 
+/** The teller wrote that something is unanswered or pending ("I have not heard back", "still waiting", "sigue en trámite"). Returns their sentence. */
+const PENDING_RE = /\b(?:(?:have|has|had)\s*n['’]?o?t\s+heard|haven['’]?t\s+heard|hasn['’]?t\s+heard|not\s+heard\s+(?:back|anything)|no\s+(?:answer|response|reply)|never\s+(?:heard|got\s+(?:an?\s+)?(?:answer|response|reply))|(?:still|am|are|is)\s+waiting|still\s+pending|(?:is|are|was)\s+pending|pending|heard\s+nothing|nothing\s+(?:yet|back))\b|sigue en tr[aá]mite|no me (?:han|ha)\s+(?:contestado|respondido|dicho)|sigo esperando|seguimos esperando|sin respuesta|no he recibido (?:respuesta|nada)/i;
+export function pendingStated(messages: Msgs): string | null {
+  for (const m of messages) {
+    if (m.role !== 'user') continue;
+    const hit = splitSentences(m.content).find((x) => PENDING_RE.test(x));
+    if (hit) return hit;
+  }
+  return null;
+}
+/** What the judge's "next" asks for when it is about how an item turned out. */
+export const OUTCOME_NEXT = /\b(became of|what happened (?:with|to|after)|outcome|result|response|reply|answer|decision|status|how (?:it|that|they) (?:ended|turned out|resolved)|resolved|heard|told|follow(?:ed)?[- ]?up|back on|restored|approved|denied)\b/i;
+const ASKS_HEARD = /\b(what (?:did|have|were)\b[^?]{0,30}\b(?:hear|heard|told|tell|say|said)|did (?:they|he|she|the \w+)\b[^?]{0,20}\b(?:tell|say|respond|answer|reply)|have you heard|what have you heard|heard (?:back|anything)|(?:is|was|are|were)\b[^?]{0,40}\b(?:back on|resolved|restored|approved|fixed|settled)|whether\b[^?]{0,40}\b(?:resolved|approved|restored))\b|qu[eé] le (?:dijeron|respondieron|contestaron)|ya (?:le )?(?:respondieron|contestaron)/i;
+
 export function checkReply(reply: string, ctx: GuardCtx): Violation[] {
   const v: Violation[] = [];
   const text = reply.trim();
@@ -602,6 +621,10 @@ export function checkReply(reply: string, ctx: GuardCtx): Violation[] {
     if (rate && numbersOf(before).size > 0 && !theirText.toLowerCase().includes(rate.toLowerCase())) push('f', question, `it adds "${rate}", which they did not say`, 'safety');
   }
 
+  // l. after "I have not heard back", asking what they heard or whether it is resolved
+  const pending = pendingStated(messages);
+  if (pending && ASKS_HEARD.test(question)) push('l', question, 'They said they have not heard back. Do not ask what they heard or whether it is resolved.', 'style');
+
   // g. no sympathy or praise, no banned shape, no dash
   const sym = text.match(SYMPATHY) ?? text.match(SYMPATHY_ANYWHERE);
   if (sym) push('g', sym[0], 'no sympathy, praise or comment on what they said');
@@ -624,8 +647,19 @@ export function checkReply(reply: string, ctx: GuardCtx): Violation[] {
 }
 
 /** The correction appended to the prompt for the one retry: it quotes the failing words. */
-export function correctionFor(violations: Violation[]): string {
+export function correctionFor(violations: Violation[], rejected = ''): string {
   const lines = violations.map((x) => `- "${x.quote}": ${x.why}`);
+  // A yes/no question rejected for its form ("Have you had the hearing yet?") was the better question: the open rewrite must not
+  // assume the event has or has not happened ("When is your hearing scheduled?"). Ask what happened with it.
+  if (violations.some((x) => x.guard === 'j')) {
+    lines.push('- Keep the same subject, but do not assume the event has or has not happened yet. Ask what happened with it, as an open question that begins with "what" or "how".');
+  }
+  // The either-or retry: both retries in round 9 still carried the "or". Quote the clause back and show the first half alone.
+  const either = violations.find((x) => x.guard === 'f' && /either-or/.test(x.why));
+  if (either) {
+    const first = rejected.split(/,?\s+(?:or|o)\s+/i)[0]?.replace(/[,;\s]+$/, '');
+    lines.push(`- The rejected clause is "${either.quote}". Your question contained "or" and offered options. Ask only about the first thing${first && first !== rejected.trim() ? `, "${first}?"` : ''}, with no "or" anywhere in the question.`);
+  }
   const school = violations.some((x) => /child's name or identifying/.test(x.why)) ? '\nDo not ask which school. Ask about the change itself, as an open question: how the move went for the children.' : '';
   return `## CORRECTION\nYour last reply was rejected:\n${lines.join('\n')}\nWrite a different reply that avoids every one of these: one plain question, one sentence, about a different concrete thing from their last answer. Do not mention any of the quoted words.${school}`;
 }

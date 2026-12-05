@@ -31,6 +31,9 @@ vi.mock('@/lib/claude', () => ({
   deDash: (s: string) => s,
 }));
 
+const composeCalls = () => mockCallClaude.mock.calls.filter((c) => (c[3] as { feature?: string } | undefined)?.feature !== 'story-title-check');
+const titleCalls = () => mockCallClaude.mock.calls.filter((c) => (c[3] as { feature?: string } | undefined)?.feature === 'story-title-check');
+
 const words = (n: number, w = 'word') => new Array(n).fill(w).join(' ');
 const teller = `I run a small child care program in reno. ${words(30, 'care')} Rent went up and I pay 1200 now. I want help with the cost.`;
 const draftOf = (body: string, notes: string[] = []) => JSON.stringify({ title: 'Child care costs', body, notes });
@@ -54,7 +57,7 @@ describe('POST /api/stories/compose', () => {
     const res = await POST(req({ campaignSlug: 'cc', messages: [{ role: 'user', content: teller }] }));
     expect(res.status).toBe(200);
     const data = await res.json();
-    expect(mockCallClaude).toHaveBeenCalledTimes(1);
+    expect(composeCalls()).toHaveLength(1);
     // A note that talks about the writer is dropped; a single question about a missing specific stays.
     expect(data.notes).toEqual(['About how many children are in your program?']);
   });
@@ -66,16 +69,25 @@ describe('POST /api/stories/compose', () => {
     const { POST } = await import('../stories/compose/route');
     const res = await POST(req({ campaignSlug: 'cc', messages: [{ role: 'user', content: teller }] }));
     expect(res.status).toBe(200);
-    expect(mockCallClaude).toHaveBeenCalledTimes(2);
+    expect(composeCalls()).toHaveLength(2);
     expect(systemText(mockCallClaude.mock.calls[1][0])).toMatch(/YOUR PREVIOUS DRAFT HAD THESE PROBLEMS/);
     const data = await res.json();
     // The teller gave an ask and the draft has none: it goes back in their words, after the draft, which is otherwise untouched.
     expect(data.body).toBe(`${bad}\n\nI want help with the cost.`);
     expect(data.notes.join(' ')).toMatch(/Check these numbers; you did not write them in the interview: 1500/);
-    expect(data.notes.join(' ')).toMatch(/Check these words about how often; you did not use them: every day/);
+    // A frequency word is a judgement call, never shown (round 9: false in 3 of 12 stories).
+    expect(data.notes.join(' ')).not.toMatch(/how often/);
     expect(data.notes.join(' ')).toMatch(/Check these names or places; you did not mention them: Maria, Carson, City/);
     expect(warn).toHaveBeenCalled();
     warn.mockRestore();
+  });
+
+  it('the common path costs one small title check besides the compose call', async () => {
+    mockCallClaude.mockResolvedValue(draftOf('I run a small child care program in Reno. I pay 1200 now. I want help with the cost.'));
+    const { POST } = await import('../stories/compose/route');
+    await POST(req({ campaignSlug: 'cc', messages: [{ role: 'user', content: teller }] }));
+    expect(composeCalls()).toHaveLength(1);
+    expect(titleCalls()).toHaveLength(1);
   });
 
   it('does not retry a short faithful draft for being short, and tells the model there is no minimum', async () => {
@@ -83,42 +95,57 @@ describe('POST /api/stories/compose', () => {
     const { POST } = await import('../stories/compose/route');
     const res = await POST(req({ campaignSlug: 'cc', messages: [{ role: 'user', content: teller }] }));
     expect(res.status).toBe(200);
-    expect(mockCallClaude).toHaveBeenCalledTimes(1);
+    expect(composeCalls()).toHaveLength(1);
     const sys = systemText(mockCallClaude.mock.calls[0][0]);
     expect(sys).toMatch(/300 words at most, with no minimum/);
     expect(sys).toMatch(/Do not compress/);
     expect(sys).not.toMatch(/too short|1\.5/);
   });
 
-  it('names a sentence that adds something once, then drops it and keeps the stated number', async () => {
+  it('names a sentence that adds something once, and code never deletes it', async () => {
     const withExtra = 'I run a small child care program in Reno. I pay 1200 now. That is a real weight on a fixed income and a burden for my family. I want help with the cost.';
     mockCallClaude.mockResolvedValue(draftOf(withExtra));
     const { POST } = await import('../stories/compose/route');
     const res = await POST(req({ campaignSlug: 'cc', messages: [{ role: 'user', content: teller }] }));
     const data = await res.json();
-    expect(mockCallClaude).toHaveBeenCalledTimes(2);
+    expect(composeCalls()).toHaveLength(2);
     expect(systemText(mockCallClaude.mock.calls[1][0])).toContain('That is a real weight on a fixed income');
-    expect(data.body).not.toMatch(/real weight/);
+    // One retry named it; the model repeated it; the sentence ships. No code path removes a sentence.
     expect(data.body).toContain('I pay 1200 now.');
     expect(data.body).toContain('I want help with the cost.');
   });
 
-  it('writes no ask sentence when the teller gave none, and ends on their last fact', async () => {
+  it('a reply that is a description, not a request: the model judges the ask, an invented ask is named once and the story ends on their facts when the model obeys', async () => {
     const messages = [
       { role: 'assistant', content: 'Tell us about child care.' },
       { role: 'user', content: `I run a small child care program in Reno. ${words(30, 'care')} Rent went up and I pay 1200 now.` },
       { role: 'assistant', content: 'What do you want decision-makers to understand or do about this?' },
       { role: 'user', content: 'We still have the room sitting empty with the cribs in it.' },
     ];
-    mockCallClaude.mockResolvedValue(draftOf('I run a small child care program in Reno. I pay 1200 now. The room is still empty with the cribs in it. I want decision-makers to understand that the problem is a wage problem.'));
+    mockCallClaude
+      .mockResolvedValueOnce(JSON.stringify({ title: 'Child care costs', body: 'I run a small child care program in Reno. I pay 1200 now. The room is still empty with the cribs in it. I want decision-makers to understand that the problem is a wage problem.', ask: null, notes: [] }))
+      .mockResolvedValueOnce(JSON.stringify({ title: 'Child care costs', body: 'I run a small child care program in Reno. I pay 1200 now. The room is still empty with the cribs in it.', ask: null, notes: [] }));
     const { POST } = await import('../stories/compose/route');
     const res = await POST(req({ campaignSlug: 'cc', messages }));
     const data = await res.json();
-    expect(systemText(mockCallClaude.mock.calls[0][0])).toMatch(/They gave no ask/);
-    expect(mockCallClaude).toHaveBeenCalledTimes(2);
+    expect(systemText(mockCallClaude.mock.calls[0][0])).toMatch(/Judge it and put the result in "ask"/);
+    expect(composeCalls()).toHaveLength(2);
     expect(systemText(mockCallClaude.mock.calls[1][0])).toMatch(/gave no ask/);
     expect(data.body).not.toMatch(/decision-makers/);
     expect(data.body.trim().endsWith('with the cribs in it.')).toBe(true);
+  });
+
+  it('a bare decline is decided by code alone: the model is told they gave no ask', async () => {
+    const messages = [
+      { role: 'assistant', content: 'Tell us about child care.' },
+      { role: 'user', content: `I run a small child care program in Reno. ${words(30, 'care')} Rent went up and I pay 1200 now.` },
+      { role: 'assistant', content: 'What do you want decision-makers to understand or do about this?' },
+      { role: 'user', content: 'I dont know' },
+    ];
+    mockCallClaude.mockResolvedValue(JSON.stringify({ title: 'Child care costs', body: 'I run a small child care program in Reno. I pay 1200 now.', ask: null, notes: [] }));
+    const { POST } = await import('../stories/compose/route');
+    await POST(req({ campaignSlug: 'cc', messages }));
+    expect(systemText(mockCallClaude.mock.calls[0][0])).toMatch(/They gave no ask/);
   });
 
   it('writes the notes and the refusal in Spanish for a Spanish campaign', async () => {

@@ -13,10 +13,10 @@
  */
 import { addedFrequencyWords } from './message-quality';
 import { numbersIn } from './story-numbers';
-import { absenceClaims, topicStems, isAskRestatement, addedHedges, addedPresentAge, askSentences, changedCountedNouns, isChatTalk, splitSentences, titleProblems, unsupportedSentences, ASK_SENTENCE_RE } from './story-faithful';
+import { topicStems, addedHedges, addedPresentAge, askSentences, changedCountedNouns, isChatTalk, splitSentences, titleProblems, unsupportedSentences, ASK_SENTENCE_RE } from './story-faithful';
 import { splitSentencesRaw } from './sentences';
 
-export type DraftProblemCode = 'numbers' | 'too_long' | 'dashes' | 'frequency' | 'gender' | 'names' | 'copied' | 'omitted_numbers' | 'cadence' | 'added_status' | 'unsupported' | 'invented_ask' | 'added_hedge' | 'changed_count' | 'title_fact' | 'chat_talk';
+export type DraftProblemCode = 'numbers' | 'too_long' | 'dashes' | 'frequency' | 'gender' | 'names' | 'copied' | 'omitted_numbers' | 'cadence' | 'added_status' | 'unsupported' | 'invented_ask' | 'added_hedge' | 'changed_count' | 'title_fact' | 'chat_talk' | 'omitted_ask';
 
 export interface DraftProblem {
   code: DraftProblemCode;
@@ -44,6 +44,9 @@ export interface DraftCheckOptions {
   tellerMsgs?: string[];
   /** The teller's ask, in their words: a sentence that restates it is never flagged for a plain link such as "so that". */
   askText?: string;
+  /** The guide's questions that preceded a short answer. A short answer takes its meaning from its question, so a draft sentence
+   *  built on those words ("I have not found work yet" after "none yet") is not flagged as added. */
+  questionContext?: string;
 }
 
 const sixGrams = (text: string): string[] => {
@@ -66,12 +69,14 @@ export const MAX_VERBATIM_SHARE = 0.25;
 
 export { numbersIn };
 
-const tokens = (text: string): string[] => (text || '').toLowerCase().match(/[\p{L}]+/gu) ?? [];
+// Accents are folded: a teller who typed "ninos" and a draft that writes "niños" are the same word.
+const foldAccents = (t: string): string => t.normalize('NFD').replace(/\p{M}/gu, '');
+const tokens = (text: string): string[] => foldAccents(text || '').toLowerCase().match(/[\p{L}]+/gu) ?? [];
 
 // Spanish family words that carry gender and number. The storyteller's form
 // is the only correct one: una hija stays una hija.
 const ES_FAMILY_ROOTS = ['hij', 'niñ', 'niet', 'herman', 'abuel', 'espos', 'sobrin', 'prim', 'tí', 'cuñad', 'suegr', 'ahijad'];
-const ES_FAMILY = ES_FAMILY_ROOTS.map((r) => ({ ms: `${r}o`, mp: `${r}os`, fs: `${r}a`, fp: `${r}as` }));
+const ES_FAMILY = ES_FAMILY_ROOTS.map(foldAccents).map((r) => ({ ms: `${r}o`, mp: `${r}os`, fs: `${r}a`, fp: `${r}as` }));
 
 /** Spanish family words whose gender or number differs from what the
  *  storyteller wrote, or that the storyteller never wrote at all. */
@@ -125,10 +130,11 @@ export function newProperNouns(draft: string, source: string, allow: string[] = 
       const word = m[0];
       const before = sentence.slice(0, m.index).trimEnd();
       if (before === '' || /[“"‘'(:]$/.test(before)) continue; // sentence-initial or quoted
+      if (/(?:\b[ap]\.m|\b[a-z]\.[a-z]|\b(?:mr|mrs|ms|dr|st|no|vs|etc|jr|sr))\.$/i.test(before)) continue; // "11 p.m. Before they ...": the splitter cut at an abbreviation
       if (!/^\p{Lu}/u.test(word)) continue;
       const bare = word.replace(/['’]s$/i, '');
       if (bare === 'I' || /^I['’]/.test(bare)) continue;
-      const lower = bare.toLowerCase();
+      const lower = foldAccents(bare).toLowerCase();
       if (!/\p{L}{2,}/u.test(lower)) continue;
       if (FUNCTION_WORDS.has(lower) || said.has(lower) || ok.has(lower) || seen.has(lower)) continue;
       // A word the storyteller wrote with a possessive or plural still counts as theirs.
@@ -145,7 +151,7 @@ const PEOPLE_WORDS = ['daughter', 'daughters', 'son', 'sons', 'boy', 'girl', 'hu
 /** Words about who a person is that the draft uses but the storyteller never
  *  did: the guide or the writer must not decide a child is a daughter. */
 export function addedPeopleWords(draft: string, tellerText: string): string[] {
-  const has = (t: string, w: string) => new RegExp(`(^|[^\\p{L}])${w}([^\\p{L}]|$)`, 'iu').test(t);
+  const has = (t: string, w: string) => new RegExp(`(^|[^\\p{L}])${w}(?:s|['’]s)?([^\\p{L}]|$)`, 'iu').test(t);
   return PEOPLE_WORDS.filter((w) => has(draft, w) && !has(tellerText, w));
 }
 
@@ -216,128 +222,28 @@ export function addedStatusPhrases(draft: string, tellerText: string): string[] 
   return out;
 }
 
-const TITLE_FUNCTION = new Set('a an the and or of to in on for with at by from is are was were be been that this his her their my our your over after within past about but as'.split(' '));
-
-/** The model's own title with a misplaced number and its unit taken out ("My son died waiting nine weeks for a treatment
- *  bed" becomes "My son died waiting for a treatment bed"). Null when that would not leave a grammatical title. */
-export function dropNumberFromTitle(title: string): string | null {
-  const toks = title.trim().split(/\s+/);
-  const idx = toks.findIndex((t) => numbersIn(t.replace(/[,.]$/, '')).size > 0);
-  if (idx < 0) return null;
-  const unit = /^(days?|weeks?|months?|years?|hours?|minutes?|miles?|times|dollars?|a[nñ]os|meses|semanas|d[ií]as|horas)\b/i.test(toks[idx + 1] ?? '') ? 1 : 0;
-  let from = idx;
-  // "for nine weeks" / "in 45 days": the little word before it goes too, unless a little word follows ("waiting for" stays one).
-  const next = toks[idx + 1 + unit];
-  if (from > 0 && /^(for|in|over|after|within|past|about)$/i.test(toks[from - 1]) && (!next || TITLE_FUNCTION.has(next.toLowerCase().replace(/[^\p{L}]/gu, '')) === false)) from -= 1;
-  const out = [...toks.slice(0, from), ...toks.slice(idx + 1 + unit)];
-  if (out.length < 4) return null;
-  const word = (t: string) => t.toLowerCase().replace(/[^\p{L}]/gu, '');
-  if (TITLE_FUNCTION.has(word(out[out.length - 1]))) return null;
-  const PREP = /^(for|in|over|after|within|past|about|of|to|on|with|at|by|from|and|or|but)$/;
-  for (let i = 1; i < out.length; i++) if (PREP.test(word(out[i])) && PREP.test(word(out[i - 1]))) return null;
-  const joined = out.join(' ').replace(/\s+([,.])/g, '$1');
-  return joined.charAt(0).toUpperCase() + joined.slice(1);
-}
-
-/** The model's own title with an absence it added ("without warning", "nadie lo sabía") cut out, with the joining word before it.
- *  Null when that would not leave a grammatical title. */
-export function dropAbsenceFromTitle(title: string, tellerText: string): string | null {
-  let out = title.trim();
-  const claims = absenceClaims(out, tellerText).filter((c) => !c.supported);
-  if (!claims.length) return null;
-  const esc = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  for (const c of claims) {
-    out = out.replace(new RegExp(`(?:\\s*,\\s*|\\s+(?:and|y|but|pero|with|con)\\s+|\\s+)${esc(c.clause)}`, 'i'), '');
-  }
-  out = out.replace(/\s+([,.])/g, '$1').replace(/,\s*,/g, ',').replace(/^[,\s]+|[,\s]+$/g, '').replace(/\s{2,}/g, ' ');
-  const toks = out.split(/\s+/).filter(Boolean);
-  if (toks.length < 4) return null;
-  const word = (t: string) => t.toLowerCase().replace(/[^\p{L}]/gu, '');
-  if (TITLE_FUNCTION.has(word(toks[toks.length - 1]))) return null;
-  const PREP = /^(for|in|over|after|within|past|about|of|to|on|with|at|by|from|and|or|but|y|con|de|en|por|para|que)$/;
-  for (let i = 1; i < toks.length; i++) if (PREP.test(word(toks[i])) && PREP.test(word(toks[i - 1]))) return null;
-  return out.charAt(0).toUpperCase() + out.slice(1);
-}
-
-/** The storyteller's own words as a plain title, for when the model's title carried a claim they did not make. It comes
- *  from their FIRST message that has a statement (never a later sentence about how things are now): its clauses
- *  (a long sentence is split at commas and "and"/"but"), the one that carries a number or the campaign topic first,
- *  80 characters at most. */
-export function plainTitleFromTeller(tellerMsgs: string[], topic: string[] = []): string {
-  const topicSet = topicStems(topic);
-  const NUMBERISH = /\d|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|forty|fifty|hundred|thousand|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez)\b/i;
-  const tidy = (c: string) => c.trim().replace(/[.!?,;:\s]+$/, '');
-  for (const m of tellerMsgs) {
-    const sentences = splitSentencesRaw(m, { loose: true, newlines: true }).map(tidy).filter(Boolean);
-    const clauses = sentences
-      .flatMap((c) => (c.length <= 80 ? [c] : c.split(/,\s+|\s+(?:and|but|y|pero)\s+/i).map(tidy)))
-      .filter((c) => c.split(/\s+/).length >= 3 && c.length <= 80);
-    if (!clauses.length) continue;
-    const score = (c: string) => (NUMBERISH.test(c) ? 1 : 0) + [...topicStems(c)].filter((x) => topicSet.has(x)).length * 2;
-    // Within that one message, a clause that is not a bare "I ..." first.
-    const notI = clauses.filter((c) => !/^(?:i|i'm|i've|i'd|we|we're|we've)\b/i.test(c));
-    const pool = notI.length ? notI : clauses;
-    const best = pool.reduce((acc, c) => (score(c) > score(acc) ? c : acc), pool[0]);
-    return best.charAt(0).toUpperCase() + best.slice(1);
-  }
-  const first = (tellerMsgs[0] ?? '').trim().slice(0, 80).replace(/\s+\S*$/, '');
-  return first ? first.charAt(0).toUpperCase() + first.slice(1) : '';
-}
-
-/** Sentences of the draft that must go: an added status phrase, a banned
- *  shape, a sentence that adds something the teller never said, an ask they
- *  never gave, or chat with the guide. */
-export function badSentences(body: string, tellerText: string, opts: { topic?: string[]; gaveAsk?: boolean; askText?: string } = {}): { sentence: string; reason: string }[] {
-  const out: { sentence: string; reason: string }[] = [];
-  const topic = topicStems(opts.topic ?? []);
-  const seen = new Set<string>();
-  const add = (sentence: string, reason: string) => {
-    if (!seen.has(sentence)) {
-      seen.add(sentence);
-      out.push({ sentence, reason });
-    }
-  };
-  for (const sent of splitSentences(body)) {
-    const st = addedStatusPhrases(sent, tellerText);
-    if (st.length) add(sent, `states "${st[0]}", which they did not`);
-    if (hasRhetoricalCadence(sent)) add(sent, 'has a rhetorical shape');
-    if (isChatTalk(sent, tellerText)) add(sent, 'is chat with the guide, not part of the story');
-    if (opts.gaveAsk === false && ASK_SENTENCE_RE.test(sent)) add(sent, 'is an ask they never gave');
-    const age = addedPresentAge(sent, tellerText);
-    if (age.length) add(sent, `states "${age[0]}", which they did not say`);
-  }
-  for (const u of unsupportedSentences(body, tellerText, topic, opts.askText ?? '')) add(u.sentence, u.reason);
+/** The title faults code can state exactly, for the title judgement to quote: a hardship, an absence, a month or an evaluation word
+ *  they never said, a status or a person word they never used, a number they never typed, a rhetorical shape. There is no number
+ *  rule that reads the words around a number: whether a number keeps its noun is the judge's call (story-compose settleTitle).
+ *  Nothing here edits a title. */
+export function titleCodeFaults(title: string, tellerMsgs: string[], topic: string[] = []): string[] {
+  const tellerText = tellerMsgs.join('\n');
+  const out: string[] = [];
+  // Events a title adds after a link word ("after losing my job") are left to the judge: a paraphrase is not an event.
+  for (const p of titleProblems(title, tellerMsgs, topicStems(topic), { events: false })) out.push(p);
+  for (const p of addedStatusPhrases(title, tellerText)) out.push(`the title says "${p}", which they did not say`);
+  for (const p of addedPeopleWords(title, tellerText)) out.push(`the title says "${p}", which they did not say`);
+  if (hasRhetoricalCadence(title)) out.push('the title has a rhetorical shape');
+  const known = numbersIn(tellerText);
+  for (const n of numbersIn(title)) if (n && !known.has(n)) out.push(`the title has the number ${n}, which they did not give`);
   return out;
 }
 
-/** After the corrective retry: remove each body sentence that still adds
- *  something (only when it loses no number the teller gave that the rest of
- *  the story lacks), put a changed count back in their noun, and replace a
- *  flagged title with a plain one built from the teller's own words. */
-export function repairDraft(
-  title: string,
-  body: string,
-  tellerMsgs: string[],
-  opts: { topic?: string[]; gaveAsk?: boolean; askText?: string } = {},
-): { title: string; body: string; removed: string[]; titleReplaced: boolean } {
+/** After the corrective retry: a changed count goes back to their noun and an added hedge ("about $1,350") comes off the number.
+ *  No sentence is ever removed and the title is never touched: a draft check flags for one retry and does not delete. */
+export function repairDraft(body: string, tellerMsgs: string[]): { body: string; removed: string[] } {
   const tellerText = tellerMsgs.join('\n');
-  // The teller's own ask is never removed by code: a sentence that restates it stays whatever else the checks said.
-  const flagged = new Set(badSentences(body, tellerText, opts).map((b) => b.sentence).filter((x) => !(opts.gaveAsk && opts.askText && isAskRestatement(x, opts.askText))));
-  const removed: string[] = [];
-  const paragraphs = body.split(/\n{2,}/).map((para) => {
-    const sentences = splitSentences(para);
-    const kept: string[] = [];
-    sentences.forEach((sent, i) => {
-      if (!flagged.has(sent)) return void kept.push(sent);
-      const rest = [...kept, ...sentences.slice(i + 1)].join(' ') + ' ' + body.replace(para, '');
-      const restNums = numbersIn(rest);
-      const loses = [...numbersIn(sent)].some((n) => !restNums.has(n) && numbersIn(tellerText).has(n));
-      if (loses) kept.push(sent);
-      else removed.push(sent);
-    });
-    return kept.join(' ');
-  });
-  let nextBody = paragraphs.filter((p) => p.trim()).join('\n\n');
+  let nextBody = body;
   // "eight families" for "eight babies": put their noun back.
   for (const c of changedCountedNouns(nextBody, tellerText)) {
     nextBody = nextBody.replace(c.draft, c.draft.replace(/\S+$/, c.theirs));
@@ -346,35 +252,7 @@ export function repairDraft(
   for (const h of addedHedges(nextBody, tellerText)) {
     nextBody = nextBody.replace(h, h.replace(/^(about|around|roughly|approximately|nearly|almost|over|more than|close to)\s+/i, ''));
   }
-  let titleReplaced = false;
-  let nextTitle = title;
-  const titleBad = (t: string) =>
-    addedStatusPhrases(t, tellerText).length > 0 ||
-    hasRhetoricalCadence(t) ||
-    addedPeopleWords(t, tellerText).length > 0 ||
-    titleProblems(t, tellerMsgs, topicStems(opts.topic ?? [])).length > 0;
-  if (title && titleBad(title)) {
-    // A number moved from one event to another: take the number out of the model's own title when what is left is a
-    // grammatical title that passes the same checks. Never swaps in other words.
-    const tprobs = titleProblems(title, tellerMsgs, topicStems(opts.topic ?? []));
-    const onlyNumber = tprobs.every((p) => /^the title (puts|states) "/.test(p));
-    const dropped = onlyNumber && !addedStatusPhrases(title, tellerText).length && !hasRhetoricalCadence(title) ? dropNumberFromTitle(title) : null;
-    if (dropped && !titleBad(dropped)) {
-      return { title: dropped, body: nextBody, removed, titleReplaced: true };
-    }
-    // An absence the model added ("without warning"): the clause comes out when what is left is a grammatical title that passes.
-    const onlyAbsence = tprobs.length > 0 && tprobs.every((p) => /^the title adds "/.test(p));
-    const droppedAbsence = onlyAbsence && !addedStatusPhrases(title, tellerText).length && !hasRhetoricalCadence(title) ? dropAbsenceFromTitle(title, tellerText) : null;
-    if (droppedAbsence && !titleBad(droppedAbsence)) {
-      return { title: droppedAbsence, body: nextBody, removed, titleReplaced: true };
-    }
-    const plain = plainTitleFromTeller(tellerMsgs, opts.topic ?? []);
-    if (plain) {
-      nextTitle = plain;
-      titleReplaced = true;
-    }
-  }
-  return { title: nextTitle, body: nextBody, removed, titleReplaced };
+  return { body: nextBody, removed: [] };
 }
 
 export function draftProblemDetails(
@@ -385,7 +263,7 @@ export function draftProblemDetails(
 ): DraftProblem[] {
   const problems: DraftProblem[] = [];
   const known = numbersIn(tellerText);
-  const unknown = [...numbersIn(opts.title ? `${body}\n${opts.title}` : body)].filter((n) => n && !known.has(n));
+  const unknown = [...numbersIn(body)].filter((n) => n && !known.has(n));
   if (unknown.length) {
     const detail = unknown.slice(0, 5).join(', ');
     problems.push({ code: 'numbers', detail, message: `numbers the storyteller never wrote: ${detail}` });
@@ -403,7 +281,7 @@ export function draftProblemDetails(
   }
   if (opts.addedStatus !== false) {
     const inBody = addedStatusPhrases(body, tellerText);
-    const inTitle = opts.title ? addedStatusPhrases(opts.title, tellerText) : [];
+    const inTitle: string[] = [];
     const age = addedPresentAge(body, tellerText);
     if (inBody.length || inTitle.length || age.length) {
       const named = [...inTitle.map((p) => `"${p}" (in the title)`), ...inBody.map((p) => `"${p}"`), ...age.map((p) => `"${p}" (they gave their age only as something that happened at that age)`)];
@@ -411,7 +289,7 @@ export function draftProblemDetails(
     }
     // Sentences that add something (feelings, evaluations, motives, claims), named so the retry can remove them.
     const topic = topicStems(opts.topic ?? []);
-    const unsupported = unsupportedSentences(body, tellerText, topic, opts.askText ?? '').filter((u) => !(opts.gaveAsk === false && ASK_SENTENCE_RE.test(u.sentence)));
+    const unsupported = unsupportedSentences(body, tellerText, topic, opts.askText ?? '', opts.questionContext ?? '').filter((u) => !(opts.gaveAsk === false && ASK_SENTENCE_RE.test(u.sentence)));
     if (unsupported.length) {
       problems.push({
         code: 'unsupported',
@@ -437,10 +315,6 @@ export function draftProblemDetails(
     if (chat.length) {
       problems.push({ code: 'chat_talk', detail: chat.join(' | '), message: `chat with the guide is not part of the story: delete ${chat.map((c) => `"${c}"`).join(', ')}` });
     }
-    if (opts.title) {
-      const tp = titleProblems(opts.title, opts.tellerMsgs ?? [tellerText], topic);
-      if (tp.length) problems.push({ code: 'title_fact', detail: tp.join('; '), message: `the title adds or misplaces a fact: ${tp.join('; ')}. Make it a plain statement of what happened in their terms` });
-    }
   }
   const words = body.split(/\s+/).filter(Boolean).length;
   if (maxWords && words > Math.round(maxWords * 1.15)) {
@@ -462,7 +336,7 @@ export function draftProblemDetails(
     const pct = String(Math.round(share * 100));
     problems.push({ code: 'copied', detail: pct, message: `${pct}% of it is the storyteller's own sentences copied; vary the wording only where doing so adds nothing new` });
   }
-  const people = addedPeopleWords(opts.title ? `${body}\n${opts.title}` : body, tellerText);
+  const people = addedPeopleWords(body, tellerText);
   if (people.length && !family.length) {
     const detail = people.join(', ');
     problems.push({ code: 'gender', detail, message: `people words the storyteller never used: ${detail} (say "my child", "my partner" and so on until they said otherwise; never assume a gender or a relationship)` });
@@ -480,8 +354,9 @@ export function draftProblems(body: string, tellerText: string, maxWords: number
   return draftProblemDetails(body, tellerText, maxWords, opts).map((p) => p.message);
 }
 
-/** Notes for the storyteller when a problem survives the retry. Length and
- *  dash problems are the writer's business, not theirs, so they are skipped. */
+/** Notes for the storyteller when a real mismatch survives the retry: a number, a family word or a name they never wrote. Length
+ *  and dash problems are the writer's business, and a frequency word is a judgement call (a false note in 3 of 12 stories in
+ *  round 9), so none of those is shown. When unsure, show nothing. */
 export function tellerNotes(problems: DraftProblem[], language: 'en' | 'es'): string[] {
   const es = language === 'es';
   const lines: string[] = [];
@@ -490,11 +365,9 @@ export function tellerNotes(problems: DraftProblem[], language: 'en' | 'es'): st
       case 'numbers':
         lines.push(es ? `Revise estos números; usted no los escribió en la entrevista: ${p.detail}.` : `Check these numbers; you did not write them in the interview: ${p.detail}.`);
         break;
-      case 'frequency':
-        lines.push(es ? `Revise estas palabras sobre la frecuencia; usted no las usó: ${p.detail}.` : `Check these words about how often; you did not use them: ${p.detail}.`);
-        break;
       case 'gender':
-        lines.push(es ? `Revise estas palabras de familia; no coinciden con lo que usted dijo: ${p.detail}.` : `Check these family words; they do not match what you said: ${p.detail}.`);
+        // The detail's parentheses are English explanations: a Spanish note carries only the words.
+        lines.push(es ? `Revise estas palabras de familia; no coinciden con lo que usted dijo: ${p.detail.replace(/\s*\([^)]*\)/g, '')}.` : `Check these family words; they do not match what you said: ${p.detail}.`);
         break;
       case 'names':
         lines.push(es ? `Revise estos nombres o lugares; usted no los mencionó: ${p.detail}.` : `Check these names or places; you did not mention them: ${p.detail}.`);
