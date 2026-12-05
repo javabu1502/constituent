@@ -33,6 +33,7 @@ import { openingQuestion } from '@/lib/opening-question';
 import { INTERVIEW_GREETING, type InterviewPieces } from '@/lib/interview-system-prompt';
 import { capFollowUpQuestions } from '@/lib/follow-up-questions';
 import { deDash, extractJSON } from '@/lib/claude';
+import { CRISIS_CHECK_SYSTEM, CRISIS_RE } from '@/lib/crisis-check';
 import { NEUTRAL, ScriptedModel, standInAlreadyAnswered, standInContactNeeds, type ModelCall } from './mock-model';
 
 export interface Msg {
@@ -89,6 +90,13 @@ export function greetingFor(guide: 'story' | 'campaign' | 'contact' | 'follow_up
 
 // ------------------------------------------------------------------ story
 
+/** The crisis check's stand-in: danger when the word pattern fires on the latest Teller line. Not counted as a turn model call. */
+const crisisStandIn = (user: string, caseJudge?: string): string => {
+  if (caseJudge && /"danger"/.test(caseJudge)) return caseJudge;
+  const teller = user.split('\n').filter((l) => l.startsWith('Teller: ')).pop() ?? '';
+  return JSON.stringify({ danger: CRISIS_RE.test(teller) });
+};
+
 export async function storyTurn(c: CampaignDef, messages: Msg[], script: string[], judge?: string): Promise<TurnOutput> {
   const model = new ScriptedModel(script, NEUTRAL.story);
   // The sufficiency judge, mocked per case (its raw text, so a failed call can be tested); by default it says "enough" once the teller has written 70 words.
@@ -98,7 +106,7 @@ export async function storyTurn(c: CampaignDef, messages: Msg[], script: string[
     topic: c.topic ?? null,
     messages,
     complete: async (_blocks, _msgs, _max, feature) => model.wording(feature),
-    judge: async () => model.check('story-guide-judge', judgeText),
+    judge: async (system, user) => (system === CRISIS_CHECK_SYSTEM ? crisisStandIn(user, judge) : model.check('story-guide-judge', judgeText)),
   });
   const kind: TurnKind =
     turn.kind === 'close' ? 'handoff'
@@ -147,7 +155,7 @@ export async function campaignTurn(c: CampaignDef, stance: 'support' | 'oppose' 
     topic: c.topic ?? null,
     messages,
     complete: async (_system, _msgs, feature) => model.wording(feature),
-    judge: async () => model.check('campaign-guide-judge', judge ?? standInCampaignJudge(messages)),
+    judge: async (system, user) => (system === CRISIS_CHECK_SYSTEM ? crisisStandIn(user, judge) : model.check('campaign-guide-judge', judge ?? standInCampaignJudge(messages))),
   });
   const kind: TurnKind =
     turn.kind === 'handoff' ? 'handoff'

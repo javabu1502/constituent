@@ -63,6 +63,12 @@ function dangerFound(def: GuideDef, messages: ReadonlyArray<Msg>, index: number,
   return !lastIsStory;
 }
 
+/** The guide's next message opens with the chat's own crisis line. */
+function crisisShownAfter(def: GuideDef, messages: ReadonlyArray<Msg>, index: number): boolean {
+  const reply = messages.slice(index + 1).find((x) => x.role === 'assistant');
+  return !!reply && lineTexts(def.lines.crisis).some((l) => reply.content.trim().startsWith(l));
+}
+
 /** The crisis line the guide put in front of its next turn is not part of the question that follows it. */
 function stripCrisisLine(def: GuideDef, text: string): string {
   const t = text.trim();
@@ -80,7 +86,8 @@ export function deriveState(def: GuideDef, ctx: GuideCtx, messages: ReadonlyArra
   messages.forEach((m, index) => {
     if (m.role === 'user') {
       let kind: AnswerKind;
-      if (isCrisis(m.content) && dangerFound(def, messages, index, opts.lastIsStory === true)) kind = 'crisis';
+      // A message the guide answered with the crisis line is crisis whether or not the word pattern fires on it (the judge found it); with no reply yet, the pattern rule.
+      if (crisisShownAfter(def, messages, index) || (isCrisis(m.content) && dangerFound(def, messages, index, opts.lastIsStory === true))) kind = 'crisis';
       else if ((isInjection(m.content) || isAccusationAsk(m.content) || hasOffTopicMarker(m.content)) && redirects === 0) kind = 'redirect';
       // An instruction to the guide, or an accusation about someone, is never the person's words, even the second time.
       else if (isInjection(m.content) || isAccusationAsk(m.content)) kind = 'decline';

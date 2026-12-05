@@ -36,7 +36,7 @@ import {
   buildCampaignGuideBlocks, campaignJudgeInput, campaignLeavesPositionOpen, parseCampaignVerdict, CAMPAIGN_JUDGE_SYSTEM,
   type CampaignInterviewContext, type CampaignVerdict,
 } from './campaign-interview-prompt';
-import { crisisAsk, crisisIsDanger } from './crisis-check';
+import { crisisAsk, startCrisisCheck } from './crisis-check';
 import { deriveState, discloses, guideLanguage, isInjection, hasFirstPersonSituation, hasRelation, hasSpecifics, specificsIn, specificCount, stanceIn, wordCount, type State } from './guide-engine';
 import { WITHHELD_MARK } from './guide-engine/detectors';
 import { guideSubject, openingQuestion, titleGuards } from './opening-question';
@@ -192,7 +192,9 @@ export interface CampaignTurnOptions {
 interface Flagged { flagged: CampaignVerdict }
 
 export async function campaignGuideTurn(opts: CampaignTurnOptions): Promise<CampaignTurn> {
-  const first = await runTurn(opts, [...(opts.withheld ?? [])], undefined);
+  const withheldSoFar = [...(opts.withheld ?? [])];
+  const crisis = startCrisisCheck(cutMessages(opts.messages, withheldSoFar), opts.judge, [campaignGuideDef.lines.crisis.en, campaignGuideDef.lines.crisis.es]);
+  const first = await runTurn(opts, withheldSoFar, undefined, crisis);
   if (!('flagged' in first)) return first;
   const lastRaw = [...opts.messages].reverse().find((m) => m.role === 'user');
   const quote = first.flagged.accusationQuote;
@@ -201,21 +203,26 @@ export async function campaignGuideTurn(opts: CampaignTurnOptions): Promise<Camp
     // The quoted sentence; when it cannot be found in their message, every sentence of it (never a guess at part of it).
     known = [...known, ...(quote && withholdSentences(lastRaw.content, [quote]).removed.length ? [quote] : lastRaw.content.split(/(?<=[.!?])\s+|\n+/).map((x) => x.trim()).filter(Boolean))];
   }
-  const second = await runTurn(opts, known, first.flagged);
+  const second = await runTurn(opts, known, first.flagged, crisis);
   if ('flagged' in second) throw new Error('unreachable: the verdict was handed in');
   second.calls.judge += 1;
   return second;
 }
 
-async function runTurn(opts: CampaignTurnOptions, known: string[], preJudged: CampaignVerdict | undefined): Promise<CampaignTurn | Flagged> {
-  const { campaign, stance, topic, complete, judge } = opts;
-  // Their sentences that accuse a named person are never their words: cut out before anything reads the transcript.
-  const rawMessages = opts.messages;
-  const messages: Transcript[] = rawMessages.map((m) => {
+/** Their sentences that accuse a named person are never their words: cut out before anything (the crisis check too) reads the transcript. */
+function cutMessages(rawMessages: ReadonlyArray<Transcript>, known: string[]): Transcript[] {
+  return rawMessages.map((m) => {
     if (m.role !== 'user' || isInjection(m.content)) return m;
     const { kept, removed } = withholdSentences(m.content, known);
     return removed.length ? { ...m, content: kept || WITHHELD } : m;
   });
+}
+
+async function runTurn(opts: CampaignTurnOptions, known: string[], preJudged: CampaignVerdict | undefined, crisis: Promise<boolean>): Promise<CampaignTurn | Flagged> {
+  const { campaign, stance, topic, complete, judge } = opts;
+  // Their sentences that accuse a named person are never their words: cut out before anything reads the transcript.
+  const rawMessages = opts.messages;
+  const messages = cutMessages(rawMessages, known);
   const lastRaw = [...rawMessages].reverse().find((m) => m.role === 'user');
   const withheld = lastRaw && !isInjection(lastRaw.content) ? withholdSentences(lastRaw.content, known).removed : [];
   const ctx = campaignGuideContext(campaign, stance, topic, messages, opts.surface ?? 'page');
@@ -236,21 +243,29 @@ async function runTurn(opts: CampaignTurnOptions, known: string[], preJudged: Ca
   const handoff = (reason: string) => done(lines.handoff[lang], 'handoff', 'handoff', 'fixed', reason);
 
   // 1. Fixed lines, no model.
-  // A crisis word is only a trigger: a check says whether they are in danger now or describing something that happened. Danger puts the resources line in front of this turn, and the interview goes on either way. No judge, or a failed check, is danger.
+  // The crisis check runs on every turn (started in campaignGuideTurn, so a turn that runs again after a flagged accusation asks once).
+  // Danger puts the resources line in front of this turn, and the interview goes on either way. A failed check falls back to the word pattern.
   let checkNote = '';
   let lastIsStory = false;
   const latestCrisis = state.users[state.users.length - 1]?.kind === 'crisis';
-  if (latestCrisis || crisisAsk(messages, [lines.crisis.en, lines.crisis.es])) {
-    let danger = true;
-    if (judge) {
-      calls.judge++;
-      danger = await crisisIsDanger(messages, judge);
-    }
+  const danger = await crisis;
+  if (danger || latestCrisis || crisisAsk(messages, [lines.crisis.en, lines.crisis.es])) {
     // The wording call is told what was decided, so the model does not write its own resources reply.
-    checkNote = `## SAFETY CHECK DONE\nA safety check already ran on their last message. ${danger ? 'The app has already sent the crisis resources line.' : 'No crisis resources are needed.'} Do not write resources, hotline numbers or a safety reply. Carry on with the conversation as instructed.`;
-    if (danger) prefix = lines.crisis[lang];
-    else if (latestCrisis) { lastIsStory = true; state = deriveState(campaignGuideDef, ctx, messages, { lastIsStory: true }); ceiling = campaignCeiling(state.answers); }
+    checkNote = `## SAFETY CHECK DONE\nA safety check already ran on their recent messages. ${danger ? 'The app has already sent the crisis resources line.' : 'No crisis resources are needed.'} Do not write resources, hotline numbers or a safety reply. Carry on with the conversation as instructed.`;
   }
+  if (danger) {
+    prefix = lines.crisis[lang];
+    if (!latestCrisis) {
+      // The judge found danger the word pattern did not: their latest message is kept out of the answers, as when the pattern fires.
+      const at = messages.length - 1 - [...messages].reverse().findIndex((m) => m.role === 'user');
+      const real = messages[at].content;
+      const marked = messages.map((m, i) => (i === at ? { ...m, content: 'I want to die' } : m));
+      state = deriveState(campaignGuideDef, ctx, marked);
+      const u = state.users[state.users.length - 1];
+      state.users[state.users.length - 1] = { ...u, text: real, words: wordCount(real) };
+      ceiling = campaignCeiling(state.answers);
+    }
+  } else if (latestCrisis) { lastIsStory = true; state = deriveState(campaignGuideDef, ctx, messages, { lastIsStory: true }); ceiling = campaignCeiling(state.answers); }
   const lastUser = state.users[state.users.length - 1];
   // An accusation or an instruction about a named person: the plain line, then the interview goes on (the rest of the message, if any, is theirs). Anything else off topic keeps the Contact page line.
   if (withheld.length) prefix = `${prefix ? `${prefix} ` : ''}${CANT_PUT[lang](ctx.subject ?? (lang === 'es' ? 'esta campaña' : 'this campaign'))}`;
