@@ -133,6 +133,8 @@ export function detectAiCadence(text: string): string[] {
  * editing talk is a hard reject.
  */
 export function looksLikeMetaCommentary(text: string): boolean {
+  // The model describing how the letter is built ("the points that follow connect to nothing I said") instead of writing it.
+  if (/\b(?:the|these|those|all|four|three|two|five)(?: \w+){0,3} points (?:that follow|below|above)\b|\bconnect(?:s)? to nothing (?:i|they|he|she)\b|\bbelong in this letter\b/i.test(text)) return true;
   return /\b(let me (?:rewrite|redo|try again|fix|revise|start over)|i need to (?:catch|fix|rewrite|remove)|here is (?:the|a) (?:rewritten|revised|corrected)|rewriting (?:without|to remove)|i(?:'ll| will) (?:rewrite|revise|remove the dash))\b/i.test(text);
 }
 
