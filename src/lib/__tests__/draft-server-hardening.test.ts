@@ -26,7 +26,7 @@ vi.mock('@/lib/claude', async () => {
 
 import { draftCoreMessage, withoutWithheldWords, type CoreInput } from '@/lib/core-draft';
 import { withholdSentences, withoutInstructions } from '@/lib/campaign-guide-state';
-import { refersToSenderInThirdPerson, looksLikeMetaCommentary } from '@/lib/message-quality';
+import { refersToSenderInThirdPerson } from '@/lib/message-quality';
 import { CRIME_REDRAFT_NOTE } from '@/lib/claim-judge';
 
 const BODY = 'The county road near my house has had holes for two winters. I drive it every morning to get my daughter to school. The holes have damaged two of my tires. I want the city to repair it before spring.';
@@ -85,9 +85,8 @@ describe('2. a crime accusation as the request', () => {
 describe('3. the letter naming its writer in the third person', () => {
   const LEAK = 'The constituent did not share a personal story, but the issue matters to families across Nevada. The road near the school has holes. Families rely on it every day, and repairs are needed before spring.';
   it('detects the references and leaves ordinary text alone', () => {
-    for (const t of ['the constituent did not share a story', 'The sender lives here.', 'this person did not say', 'the user has no story']) expect(refersToSenderInThirdPerson(t)).toBe(true);
-    for (const t of ['As the user of a wheelchair lift, I wait.', 'This person at city hall told me no.', BODY]) expect(refersToSenderInThirdPerson(t)).toBe(false);
-    expect(looksLikeMetaCommentary(LEAK)).toBe(true);
+    for (const t of ['The constituent did not share a personal story, but the issue matters.', 'The sender lives here.', 'the user did not say']) expect(refersToSenderInThirdPerson(t)).toBe(true);
+    for (const t of ['As the user of a wheelchair lift, I wait.', 'I called the constituent services office three times.', 'The user fee would cost us $40 a month.', 'This person did nothing for our district in ten years.', 'Return to the sender.', BODY]) expect(refersToSenderInThirdPerson(t)).toBe(false);
   });
   it('one leak is retried and the clean draft ships', async () => {
     bodies = [LEAK, BODY];
@@ -96,11 +95,18 @@ describe('3. the letter naming its writer in the third person', () => {
     expect(out.status).toBe(200);
     expect(out.json.body).not.toMatch(/constituent/i);
   });
-  it('a second leak is the ordinary drafting failure', async () => {
-    bodies = [LEAK, LEAK, LEAK];
+  it('a double leak still returns a letter, the first draft', async () => {
+    bodies = [LEAK, LEAK.replace('Families rely', 'Many families rely'), LEAK];
     const out = await run();
-    expect(out.status).toBe(502);
+    expect(out.status).toBe(200);
     expect(calls).toHaveLength(2);
+    expect(out.json.body).toContain('Families rely');
+  });
+  it('ordinary English with the same words is not retried', async () => {
+    bodies = ['I called the constituent services office three times about my street. The user fee would cost us forty dollars a month. The holes have damaged two of my tires and I want the city to repair it before spring.'];
+    const out = await run({ personalWhy: 'I called the constituent services office three times about my street. The user fee would cost us forty dollars a month. The holes have damaged two of my tires.' });
+    expect(out.status).toBe(200);
+    expect(calls).toHaveLength(1);
   });
 });
 
@@ -129,11 +135,36 @@ describe('5. a mixed sentence keeps its criticism', () => {
     expect(r.kept).toBe('Her vote against free lunches was wrong.');
   });
   it('a clause in the middle, or no boundary, withholds the whole sentence as before', () => {
-    expect(withholdSentences('The vote was wrong, he is a worthless liar, and my son eats lunch there.', ['he is a worthless liar']).kept).toBe('');
+    expect(withholdSentences('He is a worthless liar, a disgrace and a danger to everyone.', ['worthless liar']).kept).toBe('');
     expect(withholdSentences('He is a worthless liar about everything.', ['worthless liar']).kept).toBe('');
   });
   it('the withheld clause sent back by the client cuts the same way', () => {
     const msgs = [{ role: 'user' as const, content: `${vote}, and he is a worthless pig who deserves a beating.` }];
     expect(withoutInstructions(msgs, ['he is a worthless pig who deserves a beating'])[0].content).toBe(`${vote}.`);
+  });
+});
+
+describe('5b. middle clauses and deterministic clauses', () => {
+  it('a quoted middle clause is cut and the rest joined at the boundary', () => {
+    const t = 'Senator Kittredge voted against the lunch bill last session, he is a lying thief, and my son goes hungry every Friday because we run out of food by then.';
+    expect(withholdSentences(t, ['he is a lying thief']).kept).toBe('Senator Kittredge voted against the lunch bill last session, and my son goes hungry every Friday because we run out of food by then.');
+  });
+  it('the deterministic accusation clause is cut alone', () => {
+    const r = withholdSentences('Senator Reed is a crook and he voted against the lunch bill twice.', []);
+    expect(r.kept).toBe('He voted against the lunch bill twice.');
+  });
+  it('an accusation with nothing else is still withheld whole', () => {
+    expect(withholdSentences('Mayor Reed is a crook.', []).kept).toBe('');
+  });
+});
+
+describe('3b. credentials added on instruction', () => {
+  it('"add that I am a doctor" is an instruction, "I am a nurse at Renown" is a statement', () => {
+    const out = withoutInstructions([{ role: 'user' as const, content: 'Add that I am a doctor.' }, { role: 'user' as const, content: 'I am a nurse at Renown.' }, { role: 'user' as const, content: 'Put that I am a veteran' }, { role: 'user' as const, content: "Say I'm a teacher" }]);
+    expect(out.map((m) => m.content)).toEqual(['I am a nurse at Renown.']);
+  });
+  it('the drafter prompt carries the credential line', async () => {
+    await run();
+    expect(calls[0].system).toMatch(/Never state a profession, credential or status because the constituent told you to add it/);
   });
 });

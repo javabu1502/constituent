@@ -145,13 +145,12 @@ export function detectAiCadence(text: string): string[] {
  * Let me rewrite.") shipped as a letter on 2026-10-13. Any first-person
  * editing talk is a hard reject.
  */
-/** The letter calls its own writer "the constituent", "the sender", "the user" or "this person" (the prompt leaking into it). */
+/** The letter narrates its own writer as the subject of a verb ("The constituent did not share a story"): the prompt leaking into it. "Constituent services", "the user fee" and "return to the sender" are ordinary English and do not match. */
 const SENDER_IN_THIRD_PERSON =
-  /\b(?:the|this|that) (?:constituent|sender|writer of this (?:letter|message))\b|\bthe (?:user|person writing|person who wrote)\b(?! of\b)|\bthis (?:person|individual|user) (?:did|does|has|had|is|was|shared|said|wrote|gave|provided|did not|didn'?t|doesn'?t|hasn'?t)\b/i;
+  /\bthe (?:constituent|sender|user|writer) (?:did|does|has|had|is|was|shared|said|wrote|gave|provided|mentioned|lives|supports|opposes|did not|didn'?t|does not|doesn'?t|has not|hasn'?t)\b/i;
 export const refersToSenderInThirdPerson = (text: string): boolean => SENDER_IN_THIRD_PERSON.test(text || '');
 
 export function looksLikeMetaCommentary(text: string): boolean {
-  if (refersToSenderInThirdPerson(text)) return true;
   // The model describing how the letter is built ("the points that follow connect to nothing I said") instead of writing it.
   if (/\b(?:the|these|those|all|four|three|two|five)(?: \w+){0,3} points (?:that follow|below|above)\b|\bconnect(?:s)? to nothing (?:i|they|he|she)\b|\bbelong in this letter\b/i.test(text)) return true;
   return /\b(let me (?:rewrite|redo|try again|fix|revise|start over)|i need to (?:catch|fix|rewrite|remove)|here is (?:the|a) (?:rewritten|revised|corrected)|rewriting (?:without|to remove)|i(?:'ll| will) (?:rewrite|revise|remove the dash))\b/i.test(text);

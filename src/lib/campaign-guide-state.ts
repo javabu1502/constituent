@@ -288,7 +288,13 @@ export function withholdSentences(text: string, known: ReadonlyArray<string> = [
   const kept: string[] = [];
   for (const s of splitSentences(text)) {
     const n = normSentence(s);
-    if (isAccusationAsk(s)) { removed.push(s); continue; }
+    if (isAccusationAsk(s)) {
+      // A second clause joined by a comma, "and" or "but" is the person's own words and stays: only the accusing clause goes.
+      const accusing = s.split(/,\s*(?:and|but)\s+|[,;]\s*|\s+(?:and|but)\s+/).map((c) => c.trim()).find((c) => c.length >= 8 && c !== s && isAccusationAsk(c));
+      const part = accusing ? cutClause(s, accusing) : null;
+      if (part) { removed.push(part.clause); kept.push(part.rest); } else removed.push(s);
+      continue;
+    }
     // A quoted clause of a longer sentence (the judge quotes only the offending clause when the sentence also holds a criticism):
     // cut that clause at its boundary and keep the rest, in the person's own words. Anything else removes the whole sentence.
     const cut = knownRaw.map((k) => cutClause(s, k)).find((c): c is { rest: string; clause: string } => !!c);
@@ -322,8 +328,13 @@ function cutClause(sentence: string, quote: string): { rest: string; clause: str
   } else if (!before.trim() && afterBody.trim() && CLAUSE_AFTER.test(afterBody)) {
     const tail = afterBody.replace(/^\s*[,;]?\s*(?:(?:and|but)\s+)?/i, '');
     rest = tail.charAt(0).toUpperCase() + tail.slice(1) + close;
+  } else if (before.trim() && afterBody.trim() && CLAUSE_BEFORE.test(before) && CLAUSE_AFTER.test(afterBody)) {
+    // A clause between two others: before and after are joined at the boundary, every other word untouched.
+    rest = before.replace(/[,;]?\s*(?:(?:and|but)\s*)?$/i, '').trimEnd() + afterBody + (close || '');
   } else return null;
   if (rest.split(/\s+/).filter(Boolean).length < 3 || isAccusationAsk(rest)) return null;
+  // What is left must be the person's own situation or a view of a vote or bill; a remainder that is only more name-calling goes too.
+  if (!hasFirstPersonSituation(rest) && !/\b(vot\w+|bill|law|budget|measure|policy|ballot)\b/i.test(rest)) return null;
   return { rest, clause: sentence.slice(i, i + q.length) };
 }
 
