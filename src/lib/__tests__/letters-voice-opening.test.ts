@@ -74,7 +74,7 @@ describe('the ask in their words', () => {
     await go('Please vote yes on AB 266.');
     expect(systems[0]).toContain('the ask begins with that sentence in their words');
     expect(systems[0]).toContain('"A town this size needs a drugstore. Please vote yes on AB 266."');
-    expect(systems[0]).toContain('The request line itself always begins with "Please".');
+    expect(systems[0]).toContain('The request line itself always begins with "Please" and names the bill.');
   });
   it('keeps an ask that begins with their own sentence', async () => {
     expect(await go('A town this size needs a drugstore. Please vote yes on AB 266.')).toBe('A town this size needs a drugstore. Please vote yes on AB 266.');
@@ -203,5 +203,41 @@ describe('the first fact stays the opening', () => {
     queue.push(out({ body: b, opening: 'The net metering change would cut what we get paid for power.', ask: 'Please vote no on AB 266.' }), judge);
     const j = (await (await draftCoreMessage({ campaignSlug: 'x', personalWhy: said, city: 'Minden' }, solar)).json()) as { opening: string };
     expect(j.opening).not.toMatch(/I live in Minden/);
+  });
+});
+
+describe('round two: glue, reasons, asks, repeated points', () => {
+  it('detectGlue catches what the prompt bans', async () => {
+    const { detectGlue } = await import('@/lib/message-quality');
+    for (const t of [
+      'Providers get paid only for days a child is present, so a week like that costs her the full payment.',
+      "That's exactly what the bill fixes.", 'That is exactly the problem.', 'That is exactly what happened to us.',
+      'The squeeze is part of why small shops close.', 'The cuts land on us, and families like mine are already feeling that pressure.',
+    ]) expect(detectGlue(t).length).toBeGreaterThan(0);
+    expect(detectGlue('I was late, so I walked. The drugstore closed in March.', 'I was late, so I walked')).toEqual([]);
+    expect(detectGlue('The drugstore closed in March, so that I could not get pills.')).toEqual([]);
+  });
+  it('the prompt carries the new lines', async () => {
+    queue.push(out({ opening: 'The drugstore in Lovelock closed in March.' }));
+    await run('Lovelock');
+    const s = systems[0];
+    expect(s).toContain('State the position without a reason unless the constituent gave that reason. Never write "I support X because" followed by a reason of your own.');
+    expect(s).toContain('Do not end a sentence with a clause that draws a conclusion for the reader');
+    expect(s).toContain('"so a week like that costs her the full payment"');
+    expect(s).toContain('State each campaign point once.');
+    expect(s).toContain('Wrong: "Vote yes on AB 266." on its own');
+  });
+  it('the claim judge names the reason-for-the-position shape', async () => {
+    const { CLAIM_JUDGE_SYSTEM } = await import('@/lib/claim-judge');
+    expect(CLAIM_JUDGE_SYSTEM).toContain('I support SB 302 because it reflects that reality');
+    expect(CLAIM_JUDGE_SYSTEM).toContain('a position stated with a reason of the drafter\'s own is unsupported');
+  });
+  it('a trailing "I support X because <invented reason>" flagged by the judge uses the one redraft', async () => {
+    const said = 'The drugstore closed in March. It is 58 miles to a pharmacy now. I do not drive at night anymore and my wife needs her pills every month. A town this size needs a drugstore.';
+    const bad = 'The drugstore closed in March. It is 58 miles to a pharmacy now. I do not drive at night anymore and my wife needs her pills every month. I support AB 266 because it reflects that reality.';
+    const good = 'The drugstore closed in March. It is 58 miles to a pharmacy now. I do not drive at night anymore and my wife needs her pills every month. I support AB 266.';
+    queue.push(out({ body: bad, opening: 'The drugstore in Lovelock closed in March.' }), JSON.stringify({ unsupported: [{ sentence: 'I support AB 266 because it reflects that reality.', part: 'reason for the position' }], stance_sentence: 'I support AB 266 because it reflects that reality.', stance_ok: true }), out({ body: good, opening: 'The drugstore in Lovelock closed in March.' }));
+    const j = (await (await draftCoreMessage({ campaignSlug: 'x', personalWhy: said, city: 'Lovelock' }, camp)).json()) as { body: string };
+    expect(j.body).not.toContain('because it reflects');
   });
 });
