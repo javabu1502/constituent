@@ -93,7 +93,7 @@ export async function contactGuideTurn(messages: ReadonlyArray<Msg>, deps: Conta
       if (!decision.say) return done({ kind: 'none', text: null, source: 'none', trace });
       return done({ kind: 'say', text: SAY_LINES[lang][decision.say], source: 'fixed', trace });
     }
-    if (askNotRequest && askedTimes < 2 && decision.reason !== 'revising') {
+    if (decision.mode !== 'say' && askNotRequest && askedTimes < 2 && decision.reason !== 'revising') {
       trace.push(`ask reply was a description, not a request: "${askReplies[askReplies.length - 1]}" kept as their reason, request asked once more`);
       return done({ kind: 'question', text: secondAskQuestion(lang), source: 'fixed', trace });
     }

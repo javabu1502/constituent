@@ -148,8 +148,8 @@ const WITHHELD = WITHHELD_MARK;
  * long enough, and naming someone (a name inside a sentence, or a title). Most last answers name no one, so most turns stay free.
  */
 const JUDGE_FOR_ACCUSATION_WORDS = 8;
-/** A first message under this many words is asked about even when the judge says enough and even when it holds a number, unless it already says what the change would mean for them. */
-const THIN_OPENING_WORDS = 35;
+/** A first message under this many words, with no number or date in it, is asked about even when the judge says enough. */
+const THIN_OPENING_WORDS = 25;
 const ROLE_WORD = /\b(superintendent|principal|mayor|senator|governor|commissioner|councilm\w+|councilwoman|council member|trustee|sheriff|director|landlord|manager|boss|owner|ceo|president|chief|judge|congress\w*|representative|assemblym\w+|superintendente|alcalde\w*|directora?|senador\w*|concejal|comisionad\w+|jefe|jefa|due[nñ]o|due[nñ]a|propietari\w+|gerente|presidente|gobernador\w*|juez|jueza)\b/i;
 const couldHoldAccusation = (t: string): boolean =>
   wordCount(t) >= JUDGE_FOR_ACCUSATION_WORDS && (ROLE_WORD.test(t) || t.split(/(?<=[.!?])\s+|\n+/).some((x) => /\s\p{Lu}\p{L}{2,}/u.test(x.replace(/\bI\b/g, 'i'))));
@@ -289,15 +289,13 @@ async function runTurn(opts: CampaignTurnOptions, known: string[], preJudged: Ca
 
   // A first message that is complete in itself closes with no question; anything thinner is asked about, whatever the judge says.
   // A long opening with a number is not complete unless what it cost them, or would change, is in their words.
-  // Under THIN_OPENING_WORDS a cost alone (a price paid) is not what the change would mean for them: only their own words about the change complete it.
-  const roomy = state.counters.answerWords >= THIN_OPENING_WORDS;
-  const firstComplete = (state.openingComplete || (roomy && specificCount(specificsIn(state.answers.join(' '))) > 0 && state.answers.some(personalIn))) && (state.changeStated || (roomy && STAKE_IN.test(state.answers.join(' '))));
+  const firstComplete = (state.openingComplete || (state.counters.answerWords >= 30 && specificCount(specificsIn(state.answers.join(' '))) > 0 && state.answers.some(personalIn))) && (state.changeStated || STAKE_IN.test(state.answers.join(' ')));
   // Someone who says there is nothing personal to add is not asked again because the opening was thin.
   const saidNothing = state.users.some((u) => SAYS_NOTHING_PERSONAL.test(u.text));
   let hint: string | null = null;
   if (judged?.enough) {
-    // The thin-opening rule (never zero questions on a short opening) holds for an opening under about 35 words, a number or not, unless it already says what the change would mean for them. It asks once: after any question the judge's "enough" stands.
-    const thinOpening = state.counters.answerWords < THIN_OPENING_WORDS && !state.changeStated;
+    // The thin-opening rule (never zero questions on a few-word opening) holds only for a really short opening with nothing concrete in it; a substantial message the judge calls enough is handed off.
+    const thinOpening = state.counters.answerWords < THIN_OPENING_WORDS && specificCount(specificsIn(state.answers.join(' '))) === 0;
     if (questions > 0 || firstComplete || saidNothing || !thinOpening) {
       if (!askView) return handoff('judge');
     } else {
