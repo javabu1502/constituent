@@ -70,6 +70,20 @@ export function stems(t: string, dropGeneric = false): string[] {
     .filter((w) => !(dropGeneric && GENERIC.has(w)));
 }
 
+/** A yes/no question the teller already answered in their last three messages. `answered` is the model's own note of the words that answer it
+ *  (the same kind of flag as "assumes"); it counts only when those words really are in what they just said. Style: one retry, never a hard block.
+ *  The existing "already stated" guard (d) only sees how-long, how-much, how-many, when and who questions, never a yes/no one. */
+export const ANSWERED_WHY = 'they already answered this in their last answers';
+export function alreadyAnswered(answered: string | null | undefined, question: string, messages: Msgs, lang: Lang): Violation | null {
+  const a = (answered ?? '').trim();
+  if (!a || !isYesNo(question, lang)) return null;
+  const recent = messages.filter((m) => m.role === 'user').slice(-3).map((m) => m.content).join(' ');
+  const said = new Set(stems(recent));
+  const mine = stems(a);
+  if (!mine.length || mine.filter((w) => said.has(w)).length / mine.length < 0.5) return null;
+  return { guard: 'd', tier: 'style', quote: a, why: `${ANSWERED_WHY}: "${a.slice(0, 100)}". Do not ask whether it is so; ask about something else they said` };
+}
+
 export const wordCount = (t: string) => t.split(/\s+/).filter(Boolean).length;
 
 /** Sentences, split after . ! ? when a capital, digit, quote or inverted mark follows. Never cuts a bill number or abbreviation (see sentences.ts). */
@@ -661,10 +675,10 @@ export function correctionFor(violations: Violation[], rejected = '', keepSubjec
     lines.push(`- The rejected clause is "${either.quote}". Your question contained "or" and offered options. Ask only about the first thing${first && first !== rejected.trim() ? `, "${first}?"` : ''}, with no "or" anywhere in the question.`);
   }
   const school = violations.some((x) => /child's name or identifying/.test(x.why)) ? '\nDo not ask which school. Ask about the change itself, as an open question: how the move went for the children.' : '';
-  if (keepSubject && rejected) {
+  if (keepSubject && rejected && !violations.some((x) => x.why.startsWith(ANSWERED_WHY))) {
     return `## CORRECTION\nYour last reply was rejected:\n${lines.join('\n')}\nYour question was: "${rejected}". Ask it again as one open question. If the open form would take for granted that something happened, ask what happened with it.${school}`;
   }
-  return `## CORRECTION\nYour last reply was rejected:\n${lines.join('\n')}\nWrite a different reply that avoids every one of these: one plain question, one sentence, about a different concrete thing from their last answer. Do not mention any of the quoted words.${school}`;
+  return `## CORRECTION\nYour last reply was rejected:\n${lines.join('\n')}\nWrite a different reply that avoids every one of these: one open question, one sentence, no "or", about a different concrete thing from their last answer. Do not mention any of the quoted words.${school}`;
 }
 
 /** The teller gave at least one repeatable specific: a number, a date or a length of time. */

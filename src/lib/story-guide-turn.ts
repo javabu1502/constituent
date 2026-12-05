@@ -19,7 +19,7 @@ import type { SystemBlock } from './system-blocks';
 import { classifyAnswer, isRatherNotSay, storyMinWords, storyTellerDeclined, tellerWordCount, type AnswerKind } from './copy/storyteller';
 import { isAskReply, isAskDecline, volunteeredAsk } from './story-ask';
 import {
-  ASKS_ABOUT_DATA, addQuestionMark, consentLine, contentSufficient, sameSubject, stripConsent, checkReply, dropSecondAlternative, stripOpener, storyQuestionCount, unaskedKinds, cleanReply, correctionFor, earlierGuideQuestions, firstQuestionOnly, hardshipIn, isAskLine, langOf, shapeReply, statedFacts, deathsIn, dontKnowQuestions, twoDontKnows, pendingStated, OUTCOME_NEXT, assumesIsWhatIsAsked,
+  ASKS_ABOUT_DATA, addQuestionMark, consentLine, contentSufficient, sameSubject, stripConsent, checkReply, dropSecondAlternative, stripOpener, storyQuestionCount, unaskedKinds, cleanReply, correctionFor, earlierGuideQuestions, firstQuestionOnly, hardshipIn, isAskLine, langOf, shapeReply, statedFacts, deathsIn, dontKnowQuestions, twoDontKnows, pendingStated, OUTCOME_NEXT, assumesIsWhatIsAsked, alreadyAnswered, ANSWERED_WHY,
   type Lang, type Violation, type GuardId,
 } from './story-guide-guards';
 import { buildGuideBlocks, GUIDE_MAX_TOKENS, JUDGE_MAX_TOKENS, JUDGE_SYSTEM, judgeInput, type GuideCampaign } from './story-guide-prompt';
@@ -296,12 +296,13 @@ export async function storyGuideTurn(input: StoryTurnInput): Promise<StoryTurn> 
   interface Cand { text: string; v: Violation[]; notes: Violation[] }
   const ctxBase = { messages, lang, topicText: [campaign.headline, campaign.description, campaign.story_prompt ?? '', topic ?? ''].join(' ') };
   /** The wording call answers in JSON {question, assumes}; a plain-text answer is taken as the question. */
-  const parseWording = (raw: string): { question: string; assumes: string | null } => {
-    const j = extractJSON(raw) as { question?: unknown; assumes?: unknown } | null;
+  const parseWording = (raw: string): { question: string; assumes: string | null; answered: string | null } => {
+    const j = extractJSON(raw) as { question?: unknown; assumes?: unknown; answered?: unknown } | null;
     let question = typeof j?.question === 'string' ? j.question : '';
     if (!question) question = raw.match(/"question"\s*:\s*"((?:[^"\\]|\\.)*)"/)?.[1] ?? raw;
     const a = typeof j?.assumes === 'string' ? j.assumes.trim() : '';
-    return { question, assumes: a && !/^(null|none|nothing|n\/a|no)$/i.test(a) ? a : null };
+    const ans = typeof j?.answered === 'string' ? j.answered.trim() : '';
+    return { question, assumes: a && !/^(null|none|nothing|n\/a|no)$/i.test(a) ? a : null, answered: ans && !/^(null|none|nothing|n\/a|no)$/i.test(ans) ? ans : null };
   };
   const evaluate = (raw: string): Cand => {
     const w = parseWording(raw);
@@ -325,6 +326,8 @@ export async function storyGuideTurn(input: StoryTurnInput): Promise<StoryTurn> 
     }
     // A yes/no question asks whether it is the case; the model's "assumes" is then only the thing being asked about.
     if (w.assumes && !assumesIsWhatIsAsked(w.assumes, text, lang)) v = [...v, { guard: 'k', tier: 'safety', quote: w.assumes.slice(0, 140), why: `the question takes for granted something they did not say: "${w.assumes.slice(0, 100)}". Ask the open form instead (how they are managing, what happened, how much)` }];
+    const again = alreadyAnswered(w.answered, text, messages, lang);
+    if (again) v = [...v, again];
     return { text, v, notes: all.filter((x) => x.tier === 'note') };
   };
   const safe = (c: Cand) => !c.v.some((x) => x.tier === 'safety');
@@ -352,7 +355,9 @@ export async function storyGuideTurn(input: StoryTurnInput): Promise<StoryTurn> 
     if (!c2.v.length) sent = c2; // a clean retry is never traded for the first wording that failed
     else if (safe(c1) && safe(c2)) {
       // Both are style-only: the better wording, unless the retry drifted to another subject.
-      sent = !sameSubject(c1.text, c2.text) ? c1 : better(c1, c2);
+      // The first wording re-asked something they had already answered: the retry replaces it even when it moved to another subject.
+      const c1Again = c1.v.some((x) => x.why.startsWith(ANSWERED_WHY)) && !c2.v.some((x) => x.why.startsWith(ANSWERED_WHY));
+      sent = c1Again ? c2 : !sameSubject(c1.text, c2.text) ? c1 : better(c1, c2);
       if (sent === c1) source = 'model';
     } else if (safe(c2)) sent = c2;
     else if (safe(c1)) {
