@@ -74,3 +74,35 @@ describe('the pull quote is a fact, not the templated ask', () => {
     expect(sys).toMatch(/Never the sentence that says what they want done, unless no other sentence qualifies/);
   });
 });
+
+describe('the summary names what happened in the teller\'s nouns', () => {
+  const ins = 'My son has diabetes. The pharmacy in Elko closed in March. I drive 58 miles each way for his insulin.\n\nBring the pharmacy back.';
+  const grab = async (level: 'named' | 'first_name_only' | 'anonymous') => {
+    let sys = '';
+    await deriveStoryExtras(ins, level, 'Ana', { complete: async (s) => ((sys = s), '{}') });
+    return sys;
+  };
+  it('asks for their nouns and plain verbs, with the audit example, and bans case-study voice', async () => {
+    const sys = await grab('named');
+    expect(sys).toMatch(/teller's own nouns and plain verbs/);
+    expect(sys).toMatch(/A mother drives 58 miles for her son's insulin since the town pharmacy closed/);
+    expect(sys).toMatch(/Never "a resident of"/);
+    expect(sys).toMatch(/third-person/);
+    expect(sys).not.toMatch(/neutral/);
+    expect(sys).not.toMatch(/not credited by name/);
+  });
+  it('an anonymous or first-name story tells the model to leave out names and towns, before the unchanged redaction', async () => {
+    for (const lvl of ['anonymous', 'first_name_only'] as const) expect(await grab(lvl)).toMatch(/no town, city or street name/);
+  });
+  it('first-person summaries are still dropped and the redaction still runs on anonymous ones', async () => {
+    const first = await deriveStoryExtras(ins, 'anonymous', 'Ana', { complete: async () => JSON.stringify({ pull_quote: 'x', summary: 'I drive 58 miles for my son.' }), redact: async () => JSON.stringify({ summary: 'I drive.' }) });
+    expect(first.summary).toBeNull();
+    let redactCalls = 0;
+    const out = await deriveStoryExtras(ins, 'anonymous', 'Ana', {
+      complete: async () => JSON.stringify({ pull_quote: 'x', summary: 'A mother in Elko drives 58 miles for her son\'s insulin since the town pharmacy closed.' }),
+      redact: async () => (redactCalls++, JSON.stringify({ summary: 'A mother in a town nearby drives 58 miles for her son\'s insulin since the town pharmacy closed.' })),
+    });
+    expect(redactCalls).toBe(1);
+    expect(out.summary).not.toMatch(/Elko/);
+  });
+});

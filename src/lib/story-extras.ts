@@ -100,7 +100,11 @@ const defaultComplete: ExtrasComplete = (system, user, signal) => callClaude(sys
 
 const EXTRAS_SYSTEM = `You read a personal story that someone approved, for an advocacy organization. Return ONLY JSON: {"pull_quote": "...", "summary": "..."}.
 "pull_quote": ONE sentence copied EXACTLY, character for character, from the story, 6 to 40 words. Choose one sentence of theirs that carries the hardest fact of the story, exactly as it appears in the story. Never the sentence that says what they want done, unless no other sentence qualifies. Never edit it.
-"summary": one or two neutral third-person sentences, at most 350 characters, using only facts stated in the story. No name. No slogans, no feelings or outcomes the story does not state. Same language as the story.`;
+"summary": one or two third-person sentences, at most 350 characters, using only facts stated in the story. Use the teller's own nouns and plain verbs, and say what happened, not a category: "A mother drives 58 miles for her son's insulin since the town pharmacy closed", not "A resident of a rural area experienced reduced pharmacy access". Never "a resident of", "an individual" or "a mid-sized city". No slogans, no feelings or outcomes the story does not state. Same language as the story.`;
+
+/** Added to the summary instruction when the story is not credited by full name: no person's name, employer, town or street goes
+ *  into the summary at all. The redaction pass after it still runs, unchanged. */
+const ANON_SUMMARY_NOTE = `\nThis story is not credited by name. The summary has no person's name, no employer and no town, city or street name: say "a town", "her town" or "a nearby city" instead, and keep every other fact.`;
 
 const SUMMARY_REDACT_SYSTEM = `You anonymize a short third-person summary of a personal story. Remove identifying details only: names of people (including children), employers, street addresses, small or specific place names, phone numbers, emails, case or ID numbers. Replace each with a neutral phrase ("an employer", "a town nearby") or simply leave it out.
 Keep it in the third person ("A parent...", "A worker...", never "I" or "my"). Keep the language it is written in. Keep every fact, number and who did what exactly as it is. Add nothing: no new sentence, no feeling, no consequence, no opinion. Do not lengthen it: the result is no longer than the input. If nothing identifies the person, return the input unchanged.
@@ -189,7 +193,7 @@ export async function deriveStoryExtras(
   try {
     // Step 1: the model call, with its own limit.
     const ctl = new AbortController();
-    const out = await within((opts.complete ?? defaultComplete)(EXTRAS_SYSTEM, finalBody, ctl.signal), ms, null, () => ctl.abort());
+    const out = await within((opts.complete ?? defaultComplete)(level === 'named' ? EXTRAS_SYSTEM : EXTRAS_SYSTEM + ANON_SUMMARY_NOTE, finalBody, ctl.signal), ms, null, () => ctl.abort());
     if (out === null) return nothing;
     const json = extractJSON(out) as { pull_quote?: unknown; summary?: unknown } | null;
     // The body already has the attribution applied. A quote that carries a
