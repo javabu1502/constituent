@@ -102,7 +102,7 @@ export interface StoryTurn {
   /** The fallback the code used when the retry failed too, when it did. */
   fallback: string | null;
   calls: { wording: number; judge: number };
-  /** Questions in all before the close: 5, or 8 for short answers. */
+  /** Questions in all before the close (the ask included). */
   ceiling: number;
   /** What the judge said, when it was asked. */
   judged: { enough: boolean; missing: JudgeMissing | null; next: string | null } | null;
@@ -110,11 +110,16 @@ export interface StoryTurn {
 
 const userMsgs = (m: Msgs) => m.filter((x) => x.role === 'user');
 
-/** 5 questions, or 8 for a teller whose answers average under 12 words. */
-export function questionCeiling(messages: Msgs): number {
+/** A teller whose answers average under 12 words. */
+export function terseTeller(messages: Msgs): boolean {
   const answers = userMsgs(messages).filter((m) => !isRatherNotSay(m.content));
-  if (!answers.length) return 5;
-  return tellerWordCount(messages) / answers.length < 12 ? 8 : 5;
+  return answers.length > 0 && tellerWordCount(messages) / answers.length < 12;
+}
+
+/** 5 questions in all, the ask included, for every teller: a terse teller no longer gets more (it was 8, and one was asked 7). Then the ask, then the add-more line. */
+export function questionCeiling(messages?: Msgs): number {
+  void messages;
+  return 5;
 }
 
 interface AskInfo {
@@ -293,7 +298,7 @@ export async function storyGuideTurn(input: StoryTurnInput): Promise<StoryTurn> 
     hardship: !!lastHard,
     hint,
     missing,
-    kinds: unaskedKinds(messages, ceiling === 8 || lastKind === 'short'),
+    kinds: unaskedKinds(messages, terseTeller(messages) || lastKind === 'short'),
     gone,
     lang,
   });

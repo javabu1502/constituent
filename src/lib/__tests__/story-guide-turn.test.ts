@@ -208,11 +208,20 @@ describe('what the code decides', () => {
     expect(r.kind).toBe('question');
   });
 
-  it('the ceiling: 5 questions, 8 for short answers; the ask takes the last slot', () => {
+  it('the ceiling is 5 for everyone, terse tellers included (it was 8); the ask takes the last slot', async () => {
     const long = [GREETING, t(words(30))];
     const short = [GREETING, t('expensive'), g('Q?'), t('two kids')];
     expect(questionCeiling(long)).toBe(5);
-    expect(questionCeiling(short)).toBe(8);
+    expect(questionCeiling(short)).toBe(5);
+    // s07-like terse teller: four questions asked, the fifth slot is the ask, then the add-more line.
+    const four = [GREETING, t('costly'), g('Q1?'), t('a lot'), g('Q2?'), t('one'), g('Q3?'), t('four'), g('Q4?'), t('a year')];
+    const a = await turn(four, ['What else?']);
+    expect(a.r.kind).toBe('ask');
+    expect(a.calls).toBe(0);
+    const b = await turn([...four, g(a.r.reply), t('lower it')], ['What else?']);
+    expect(b.r.kind).toBe('say');
+    expect(b.r.reply).not.toMatch(/\?/);
+    expect(b.calls).toBe(0);
   });
 
   it('"One more question." goes only before the ceiling\'s last slot or the ask\'s last wording', async () => {
