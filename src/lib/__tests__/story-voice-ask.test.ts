@@ -59,7 +59,8 @@ describe('their own wording is wanted', () => {
     expect(STORY_COMPOSE_PROMPT).not.toMatch(/add plain transitions/);
     expect(STORY_COMPOSE_PROMPT).not.toMatch(/Rewrite, do not copy/);
     expect(STORY_COMPOSE_PROMPT).toContain('Use their own words and phrases wherever they said it well. Fix spelling and punctuation only.');
-    expect(STORY_COMPOSE_PROMPT).toContain('Do not add a sentence that links two things they said unless they linked them.');
+    expect(STORY_COMPOSE_PROMPT).toContain('Do not add a sentence that links two things they said unless they linked them');
+    expect(STORY_COMPOSE_PROMPT).toMatch(/do not open a sentence with "When", "During that time"/);
   });
   it('a draft that keeps their sentences is not scored worse for it', async () => {
     const teller = 'The bus line was cut in March. I work nights at the hospital. I take a cab home for about twenty dollars. I have to pay rent on the first. My daughter waits up for me every night. The next bus is at five in the morning. I asked the city twice and nobody called back. I am out of options right now.';

@@ -88,6 +88,7 @@ describe('the summary names what happened in the teller\'s nouns', () => {
     expect(sys).toMatch(/A mother drives 58 miles for her son's insulin since the town pharmacy closed/);
     expect(sys).toMatch(/Never "a resident of"/);
     expect(sys).toMatch(/third-person/);
+    expect(sys).toMatch(/a Spanish story gets a Spanish summary/);
     expect(sys).not.toMatch(/neutral/);
     expect(sys).not.toMatch(/not credited by name/);
   });
