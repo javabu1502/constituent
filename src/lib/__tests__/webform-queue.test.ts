@@ -1,4 +1,20 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+
+// buildWebformQueueItem confirms the sender lives in the senator's state by
+// geocoding the address. Unmocked, every run of this file sent the fixture
+// address to the live geocoding service: slow or unreachable from CI, it timed
+// out three builds in a row (and failed outright when the service answered
+// with an error page). The geocoder has its own tests; here it answers from
+// the state the test passes in.
+vi.mock('@/lib/geocode', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/geocode')>();
+  return {
+    ...actual,
+    geocodeAddress: vi.fn(async (_street: string, _city: string, state: string) => ({
+      matchedAddress: 'test address', lat: 0, lng: 0, state, stateCode: state, congressionalDistrict: '1',
+    })),
+  };
+});
 import { hasWorkingRecipe, setRecipeResults, resetRecipeCache } from '@/lib/webform/recipe-eligibility';
 import { buildWebformQueueItem, enqueueWebformDelivery, setWebformQueueClientFactory, setWebformGate } from '../webform/queue';
 
