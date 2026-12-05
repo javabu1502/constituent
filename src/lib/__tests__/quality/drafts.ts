@@ -10,7 +10,7 @@
  * calls (route.ts:151-171). For letters it is the product's own
  * `draftCoreMessage` with the model mocked (see `productLetterCodes`).
  */
-import { draftProblemDetails, hasRhetoricalCadence, draftWordBudget } from '@/lib/story-draft-check';
+import { draftProblemDetails, hasRhetoricalCadence, draftWordBudget, titleCodeFaults, addedStatusPhrases } from '@/lib/story-draft-check';
 import { notesNeedCleaning, tellerDraftMessages } from '@/lib/story-faithful';
 import { tellerGaveAsk } from '@/lib/story-ask';
 import { declinedQuestions } from '@/lib/copy/storyteller';
@@ -240,7 +240,6 @@ export function productComposeCodes(ctx: DraftContext, cand: Candidate): Product
     allow,
     topic: allow,
     requireNumbers: !isRevision,
-    title: isRevision ? undefined : cand.title,
     addedStatus: !isRevision,
     gaveAsk: isRevision ? undefined : tellerGaveAsk(msgs),
     tellerMsgs,
@@ -259,6 +258,15 @@ export function productComposeCodes(ctx: DraftContext, cand: Candidate): Product
     if (p.code === 'added_status' && /present-tense work for a spouse/.test(p.detail + p.message) === false && /(husband|wife|partner|spouse)\s+(also |still |currently )?(works|is working)/i.test(cand.body)) codes.add('hypothetical_as_fact');
   }
   if (!isRevision && cand.title && hasRhetoricalCadence(cand.title)) codes.add('cadence');
+  // The title: the faults code can state exactly go to the title judgement (story-compose settleTitle), which retries once.
+  if (!isRevision && cand.title) {
+    for (const f of titleCodeFaults(cand.title, tellerMsgs, allow)) {
+      if (/is not something they said/.test(f)) codes.add('added_feeling');
+      else if (/number/.test(f)) codes.add('added_number');
+      else if (/which they did not say/.test(f)) codes.add(addedStatusPhrases(cand.title, tellerText).length ? 'added_status' : 'added_hardship');
+    }
+    if (addedStatusPhrases(cand.title, tellerText).length) codes.add('added_status');
+  }
   // Notes: the route keeps at most two single questions about a missing specific.
   if (!isRevision && cand.notes?.length && notesNeedCleaning(cand.notes, { tellerText, guideQuestions: msgs.filter((m) => m.role === 'assistant').map((m) => m.content), declined: declinedQuestions(msgs) })) codes.add('notes');
   return { codes, unprobed: new Set() };

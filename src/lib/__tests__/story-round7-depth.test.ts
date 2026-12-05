@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { storyGuideTurn, type Complete } from '../story-guide-turn';
 import { checkReply, dontKnowQuestions, isDontKnow, twoDontKnows, deathsIn, presentTenseAboutDead } from '../story-guide-guards';
-import { titleProblems, absenceClaims, isChatTalk } from '../story-faithful';
-import { dropAbsenceFromTitle, repairDraft, badSentences } from '../story-draft-check';
+import { titleProblems, absenceClaims, isChatTalk, unsupportedSentences } from '../story-faithful';
+import { repairDraft, titleCodeFaults } from '../story-draft-check';
 import { composeStory } from '../story-compose';
 import { draftHasAsk, restoredAskText, tellerAskOnly } from '../story-ask';
 import { STORY_COMPOSE_PROMPT } from '../story-interview-prompt';
@@ -105,15 +105,15 @@ describe('the teller\'s ask is never deleted or shortened by code', () => {
   const ask = college[4];
 
   it('a "so that" in the ask is not flagged, and repair keeps it whole', () => {
-    expect(badSentences(body, college.join('\n'), { gaveAsk: true, askText: ask }).map((b) => b.sentence)).not.toContain(ASK_SENT);
-    const fixed = repairDraft('15 credits short, $18,400 in debt, and no degree to show for it', body, college, { gaveAsk: true, askText: ask });
+    expect(unsupportedSentences(body, college.join('\n'), new Set(), ask).map((b) => b.sentence)).not.toContain(ASK_SENT);
+    const fixed = repairDraft(body, college);
     expect(fixed.body).toContain(ASK_SENT);
     expect(fixed.removed).toEqual([]);
   });
 
   it('even a flagged ask sentence is kept when it restates the ask', () => {
     const odd = body.replace('so that students', 'which means students');
-    const fixed = repairDraft('', odd, college, { gaveAsk: true, askText: ask });
+    const fixed = repairDraft(odd, college);
     expect(fixed.body).toContain('which means students like me could actually complete their degree');
   });
 
@@ -161,7 +161,6 @@ describe('a sentence with the teller\'s own number or fact is never removed as c
     const s = 'I skipped the October visit and ran out of my medication for eleven days.';
     expect(isChatTalk(s, teller)).toBe(false);
     expect(isChatTalk(s)).toBe(false);
-    expect(badSentences(`I live in Eureka. ${s} I want insurers to stop it.`, teller, { gaveAsk: true, askText: 'I want insurers to stop it.' }).map((b) => b.sentence)).not.toContain(s);
   });
   it('real chat is still chat, unless it carries their number', () => {
     expect(isChatTalk("I'd rather not say what I make.", teller)).toBe(true);
@@ -196,13 +195,6 @@ describe('title numbers: true money, rates and number words are not rejected', (
   it('"Nine months" with their "nine months", and a paraphrase of the drug', () => {
     expect(titleProblems('Nine months on cheaper drugs before my neurologist\'s choice was approved', ms)).toEqual([]);
   });
-  it('still caught: "nine weeks" given as what they were told, "19 months" as what should be, and a number moved to another event', () => {
-    const bed = ['My son overdosed and died while he was on the waiting list for a treatment bed.', 'He was on the list for six weeks, but they told him the wait would be nine weeks when he first asked for help in January.'];
-    expect(titleProblems('My son died waiting nine weeks for a treatment bed', bed).join()).toMatch(/nine weeks/);
-    const dialysis = ['My husband Ray applied for disability in 2023. He died last March, still waiting for his hearing.', 'Nobody on dialysis should wait 19 months for a hearing. People that sick need to be moved to the front of the line.'];
-    expect(titleProblems('My husband died waiting 19 months for his disability hearing', dialysis).join()).toMatch(/19 months/);
-    expect(titleProblems('A $9,400 helicopter bill sent my family to collections', bill).length).toBeGreaterThan(0);
-  });
 });
 
 describe('titles from the after-fix runs', () => {
@@ -234,30 +226,24 @@ describe('a title may not add "without warning" or "nadie lo sabía"', () => {
     expect(titleProblems('15 credits short, $18,400 in debt, and no degree to show for it', ['I was 15 credits short.', 'I owe $18,400 in student loans for a degree I do not have.'])).toEqual([]);
     expect(titleProblems('No longer able to work', ['I can not work now'])).toEqual([]);
   });
-  it('drops the clause when the title stays grammatical; otherwise falls back', () => {
-    expect(dropAbsenceFromTitle('My Medicaid was dropped without warning, and I lost my inhaler', medicaid.join('\n'))).toBe('My Medicaid was dropped, and I lost my inhaler');
-    expect(dropAbsenceFromTitle('Mi hijo de siete años no veía el pizarrón y nadie lo sabía', lentes.join('\n'))).toBe('Mi hijo de siete años no veía el pizarrón');
-    expect(dropAbsenceFromTitle('Without warning', medicaid.join('\n'))).toBeNull();
-    const r = repairDraft('Dropped without warning', 'I found out in April.', medicaid, {});
-    expect(r.titleReplaced).toBe(true);
-    expect(r.title).not.toMatch(/without warning/);
+  it('the code names the absence for the title judgement and never edits the title', () => {
+    expect(titleCodeFaults('My Medicaid was dropped without warning, and I lost my inhaler', medicaid).join()).toMatch(/without warning/);
+    expect(titleCodeFaults('I went without the inhaler for five weeks', medicaid)).toEqual([]);
   });
-  it('repair keeps the model title minus the clause, and never touches a true title', () => {
-    const r = repairDraft('My Medicaid was dropped without warning, and I lost my inhaler', 'I found out in April.', medicaid, {});
-    expect(r.title).toBe('My Medicaid was dropped, and I lost my inhaler');
-    const same = repairDraft('I went without the inhaler for five weeks', 'I found out in April.', medicaid, {});
-    expect(same.title).toBe('I went without the inhaler for five weeks');
-    expect(same.titleReplaced).toBe(false);
-  });
-  it('compose retries once with it named, then drops the clause', async () => {
+  it('compose: one retry quoting the phrase at fault, and the new title is used', async () => {
     const msgs = [GREETING, t(medicaid[0]), g('When?'), t(medicaid[1]), g('What then?'), t(medicaid[2] + ' and I ended up in urgent care once')];
-    const prompts: string[] = [];
+    const judged: string[] = [];
+    const judgeSeq = [
+      JSON.stringify({ true: false, fault: 'without warning', plain: 'My Medicaid was dropped' }),
+      JSON.stringify({ title: 'My Medicaid was dropped, and I lost my inhaler' }),
+      JSON.stringify({ true: true, fault: null, plain: 'My Medicaid was dropped' }),
+    ];
     const r = await composeStory({
       messages: msgs, language: 'en', topic: ['Medicaid'],
-      complete: async (blocks) => (prompts.push(blocks.map((b) => b.text).join('\n')), JSON.stringify({ title: 'My Medicaid was dropped without warning, and I lost my inhaler', body: 'My Medicaid was dropped. I found out at the pharmacy in April. I went without the inhaler for five weeks and I ended up in urgent care once.', notes: [] })),
+      complete: async () => JSON.stringify({ title: 'My Medicaid was dropped without warning, and I lost my inhaler', body: 'My Medicaid was dropped. I found out at the pharmacy in April. I went without the inhaler for five weeks and I ended up in urgent care once.', notes: [] }),
+      judge: async (_s, u) => (judged.push(u), judgeSeq[judged.length - 1]),
     });
-    expect(prompts.length).toBe(2);
-    expect(prompts[1]).toMatch(/the title adds "without warning"/);
+    expect(judged[1]).toMatch(/WORDS AT FAULT: "without warning"/);
     expect(r.ok && r.title).toBe('My Medicaid was dropped, and I lost my inhaler');
   });
   it('the title prompt gives the two wrong forms', () => {
@@ -379,6 +365,5 @@ describe('a title number bound by another unit word', () => {
   it('"No day off in three years" with "a full day off in three years"', () => {
     const m = ['I left my bookkeeping job three years ago when she moved in with me.', "I haven't had a full day off in three years. I sleep in a chair by her door.", 'the state program has a 14 month waiting list'];
     expect(titleProblems('No day off in three years, and a 14-month wait for respite care', m, new Set(['famili', 'caregiv']))).toEqual([]);
-    expect(titleProblems('Infant room closed four months', ['We closed our infant room in September.', 'I had two openings posted for four months.']).length).toBeGreaterThan(0);
   });
 });

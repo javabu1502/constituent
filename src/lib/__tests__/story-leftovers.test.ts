@@ -4,8 +4,8 @@ import {
   cadencePhrases,
   draftProblemDetails,
   hasRhetoricalCadence,
-  plainTitleFromTeller,
   repairDraft,
+  titleCodeFaults,
 } from '../story-draft-check';
 
 const FIRST = "I've been working and am struggling to make ends meet. child care is just too much";
@@ -32,32 +32,18 @@ describe('item 2: no invented status in the title or the body', () => {
     expect(addedStatusPhrases('It costs $800 each month.', 'It costs $800 a month')).toEqual([]);
   });
 
-  it('checks the title as well as the body and names the phrase for the retry', () => {
-    const probs = draftProblemDetails('We pay about $10,000 a year for child care.', tellerText, 200, { title: 'Working full time but child care takes almost all of my pay' });
-    const p = probs.find((x) => x.code === 'added_status');
-    expect(p?.message).toContain('"full time" (in the title)');
-    expect(p?.message).toContain('hypothetical');
-    // Body hit.
+  it('names a title status for the title judgement, and a body status for the retry', () => {
+    expect(titleCodeFaults('Working full time but child care takes almost all of my pay', teller).join(' ')).toContain('"full time"');
     const body = draftProblemDetails('My husband works too. We pay about $10,000 a year.', tellerText, 200).find((x) => x.code === 'added_status');
     expect(body?.message).toContain('"husband works"');
+    expect(body?.message).toContain('hypothetical');
   });
 
-  it('removes the sentence, and swaps a flagged title for one in their own words', () => {
-    const fixed = repairDraft(
-      'Working full time but child care takes almost all of my pay',
-      'I am a working parent. My husband works too. We pay about $10,000 a year for child care.',
-      teller,
-    );
-    expect(fixed.body).not.toMatch(/husband works/);
-    expect(fixed.body).toContain('$10,000');
-    expect(fixed.removed).toEqual(['My husband works too.']);
-    expect(fixed.titleReplaced).toBe(true);
-    expect(fixed.title).toBe('Child care is just too much');
-    expect(plainTitleFromTeller(teller)).toBe('Child care is just too much');
-  });
-
-  it('never removes a sentence that holds the only copy of a number', () => {
-    const fixed = repairDraft('Child care costs a lot', 'I work part time and we pay $10,000 a year.', teller);
+  it('never removes a sentence or touches a title: the retry names it, code does not delete', () => {
+    const text = 'I am a working parent. My husband works too. We pay about $10,000 a year for child care.';
+    const fixed = repairDraft(text, teller);
+    expect(fixed.removed).toEqual([]);
+    expect(fixed.body).toContain('My husband works too.');
     expect(fixed.body).toContain('$10,000');
   });
 });
@@ -82,9 +68,8 @@ describe('item 3: colon reveals and "That is the X I am Y"', () => {
     expect(p?.detail).toContain('That is the choice');
     expect(cadencePhrases(sentence).length).toBeGreaterThan(0);
   });
-  it('a sentence that survives the retry is removed when it loses no number', () => {
-    const fixed = repairDraft('Child care costs a lot', `I want to work. ${sentence} I want decision-makers to understand that working does not make financial sense.`, [FIRST]);
-    expect(fixed.body).not.toContain('That is the choice');
-    expect(fixed.body).toContain('I want to work.');
+  it('a sentence that survives the retry is kept, never removed by code', () => {
+    const text = `I want to work. ${sentence} I want decision-makers to understand that working does not make financial sense.`;
+    expect(repairDraft(text, [FIRST]).body).toBe(text);
   });
 });
