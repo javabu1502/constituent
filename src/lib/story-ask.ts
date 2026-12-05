@@ -21,14 +21,14 @@ const REQUEST_RE = new RegExp(
     String.raw`\b(should|shouldn'?t|should not|must|mustn'?t|must not|ought|have to|has to|needs? to)\b`,
     String.raw`\b(understand|realize|realise|recogni[sz]e|listen|remember|care about|pay attention|do something)\b`,
     String.raw`\b(please|help|fund|funds|funding|pass|stop|cap|lower|raise|increase|reduce|expand|ban|require|allow|let|change|fix|provide|support|invest|subsidi[sz]e|protect|make it|give us|give them|give me)\b`,
-    String.raw`\b(quiero|queremos|necesito|necesitamos|necesitan|deber[ií]an|deben|debe|que entiendan|que ayuden|que financien|que apoyen|que paren|que bajen|que cambien|ayuden|ayuda|financien|apoyen|por favor|espero|ojal[aá])\b`,
+    String.raw`\b(quiero|queremos|necesito|necesitamos|necesitan|deber[ií]an|deben|debe|que entiendan|que ayuden|que financien|que apoyen|que paren|no dejen que|no permitan que|no dejes que|no permitas que|que no\s+\w+|que bajen|que cambien|ayuden|ayuda|financien|apoyen|por favor|espero|ojal[aá])\b`,
   ].join('|'),
   'i',
 );
 
 // Sentences that read as a request when they stand alone: "Help for grandparents like me."
 const IMPERATIVE_VERBS = 'finish|complete|hire|help|fund|stop|cap|lower|pass|make|give|provide|require|ban|expand|increase|reduce|protect|support|pay|keep|hire|build|open|reopen|restore|bring|send|put|let|allow|stay|end|fix|change|raise|cut|speed|streamline|add|set|create|improve|invest|train|staff|cover|extend|guarantee|ensure|offer|take|get|start|use|repair|replace|enforce|limit|waive|lift|subsidize|subsidise|update|review|listen|look|treat|count|include|find|reinstate|ayuden|financien|apoyen|bajen|cambien|paguen|mantengan|contraten|construyan|abran|arreglen|reduzcan|aumenten|protejan';
-const IMPERATIVE_START = new RegExp(`^\\W*(${IMPERATIVE_VERBS})\\b|^\\W*que\\s+\\w+(?:an|en)\\b|^\\W*que\\s+(la|las|los|el|se|nos|le|les|ellos|ellas|usted|ustedes|haya|hagan|den|pongan)\\b`, 'i');
+const IMPERATIVE_START = new RegExp(`^\\W*(${IMPERATIVE_VERBS})\\b|^\\W*(?:no\\s+(?:dejen|permitan|dejes|permitas)|que\\s+no)\\s+\\w+|^\\W*que\\s+\\w+(?:an|en)\\b|^\\W*que\\s+(la|las|los|el|se|nos|le|les|ellos|ellas|usted|ustedes|haya|hagan|den|pongan)\\b`, 'i');
 
 // Said without being asked: who the want is aimed at.
 const AIMED_RE = /\b(legislat\w+|lawmakers?|decision-?makers?|officials?|government|congress|senators?|representatives?|politicians?|policy ?makers?|state|city|county|everyone|people|someone|somebody|they|legisladores?|gobierno|funcionarios|tomadores)\b/i;
@@ -163,7 +163,17 @@ export function askReplyWasNotAsk(messages: Msgs): boolean {
 }
 
 /** The draft carries the teller's ask: a sentence that restates it, or (for an ask too short to compare) any ask sentence. */
+/** Case, accents, punctuation, apostrophes and spacing folded away, for "is this text already in that one". */
+export const foldText = (t: string): string =>
+  t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[’‘`]/g, "'").replace(/[^\p{L}\p{N}\s']/gu, ' ').replace(/\s+/g, ' ').trim();
+
 export function draftHasAsk(body: string, askText: string): boolean {
+  // The ask, or the sentence that restores it, already sits in the draft word for word: it is there (never printed twice).
+  const fb = foldText(body);
+  for (const a of [askText, restoredAskText(askText)]) {
+    const fa = foldText(a);
+    if (fa.length >= 8 && fb.includes(fa)) return true;
+  }
   const sents = splitSent(body);
   if (sents.some((x) => isAskRestatement(x, askText))) return true;
   return askText.trim().split(/\s+/).length < 4 && sents.some((x) => ASK_SENTENCE_RE.test(x));
