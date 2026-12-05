@@ -271,6 +271,15 @@ export function isContraryToCampaign(messages: ReadonlyArray<Msg>, campaign: { i
   return resolveCampaignStance(campaign, messages).kind === 'contrary';
 }
 
+/** The start of the fixed contrary line, in both languages. Matched on the copy itself, so no campaign language is assumed. */
+export const CONTRARY_LINE_START = /^(This campaign is for people who|Esta campaña es para personas que)/;
+export const isContraryLine = (text: string): boolean => CONTRARY_LINE_START.test(text.trim());
+/** The chat's own verdict for the page: the last guide line that has text is the contrary line. A cleared supporter never sees it. */
+export function lastGuideIsContrary(messages: ReadonlyArray<Msg>): boolean {
+  const last = [...messages].reverse().find((m) => m.role === 'assistant' && m.content.trim());
+  return !!last && isContraryLine(last.content);
+}
+
 /** A person says there is nothing personal to share ("nothing personal", "no connection"). */
 export const SAYS_NOTHING_PERSONAL = /\bnothing personal\b|\b(don'?t|do not|dont) (really |actually |truly )?have (a |any )?(personal |real |own )?(story|stake|connection|experience)\b|\bno personal (story|connection|experience|stake)\b|\bnot personal\b|\bno (direct )?connection\b|\bnone (of my own|really)\b|\bi (just )?(have|got) nothing (to add|more|else|personal)\b|\bnothing (to add|more to say|else)\b|\bnada personal\b|\bsin conexi[oó]n\b/i;
 

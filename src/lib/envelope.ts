@@ -226,14 +226,13 @@ function countPhrases(ask: string, billRef: string | null, phrases: string[]): {
   return { plain, negated };
 }
 
-/** The ask is on the campaign's side: no phrase for the other side un-negated, and at least one phrase for its own side un-negated. */
-function onSide(ask: string, billRef: string | null, side: 'support' | 'oppose'): boolean {
+/** Own-side evidence and other-side evidence in the ask. A negated phrase of the other side ("do not let it die") counts as own side, and the reverse. */
+function sideCounts(ask: string, billRef: string | null, side: 'support' | 'oppose'): { own: number; other: number } {
   const mine = side === 'support' ? [...SUPPORT_PHRASES, ...SUPPORT_ONLY_PHRASES] : OPPOSE_PHRASES;
   const theirs = side === 'support' ? OPPOSE_PHRASES : SUPPORT_PHRASES;
   const m = countPhrases(ask, billRef, mine);
   const t = countPhrases(ask, billRef, theirs);
-  // A negated phrase of the other side ("do not let it die") is a request for this side, and a negated phrase of this side the reverse.
-  return m.plain + t.negated > 0 && t.plain + m.negated === 0;
+  return { own: m.plain + t.negated, other: t.plain + m.negated };
 }
 
 /**
@@ -247,20 +246,38 @@ export function validateCampaignAsk(
   stageGoal: string | null | undefined,
   campaignAsk?: string | null
 ): boolean {
+  return campaignAskProblem(ask, billRef, verb, stageGoal, campaignAsk) === 'ok';
+}
+
+/**
+ * Which test an ask fails, in the order validateCampaignAsk applies them. 'wrong_side' is a true contradiction (a phrase for the other
+ * side aimed at the bill); 'no_same_side' only means no phrase for the campaign's side was found.
+ */
+export function campaignAskProblem(
+  ask: string,
+  billRef: string | null,
+  verb: 'support' | 'oppose' | null,
+  stageGoal: string | null | undefined,
+  campaignAsk?: string | null
+): 'ok' | 'bad_length' | 'no_bill' | 'wrong_side' | 'no_same_side' {
   const a = (ask || '').trim();
-  if (a.length < 10 || a.length > 300) return false;
+  if (a.length < 10 || a.length > 300) return 'bad_length';
   if (billRef) {
     const norm = (s: string) => s.toLowerCase().replace(/[.\s]+/g, '');
-    if (!norm(a).includes(norm(billRef))) return false;
+    if (!norm(a).includes(norm(billRef))) return 'no_bill';
   }
-  if (stageGoal === 'cosponsor') return /cosponsor/i.test(a);
+  if (stageGoal === 'cosponsor') return /cosponsor/i.test(a) ? 'ok' : 'no_same_side';
   // The campaign's own ask sentence is always acceptable.
   const flat = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-  if (campaignAsk && flat(a) === flat(campaignAsk)) return true;
+  if (campaignAsk && flat(a) === flat(campaignAsk)) return 'ok';
   // The ask may be in the person's own words, so it needs no stock verb. It must name the bill (above), ask for the campaign's side with
   // a phrase aimed at the bill, and ask for nothing from the other side.
-  if (verb === 'oppose' || verb === 'support') return onSide(a, billRef, verb);
-  return true;
+  if (verb === 'oppose' || verb === 'support') {
+    const side = sideCounts(a, billRef, verb);
+    if (side.other > 0) return 'wrong_side';
+    return side.own > 0 ? 'ok' : 'no_same_side';
+  }
+  return 'ok';
 }
 
 /**
