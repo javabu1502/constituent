@@ -5,6 +5,7 @@
  * line says, no more and no less.
  */
 import type { AttributionLevel } from '@/lib/types';
+import { instructionClause } from '@/lib/guide-engine/text';
 
 const en = {
   // Intro
@@ -348,8 +349,9 @@ export function classifyAnswer(text: string): AnswerKind {
   const t = text.trim();
   if (isRatherNotSay(t)) return 'decline';
   const n = t.split(/\s+/).filter(Boolean).length;
-  // Only a short fragment that is itself the instruction ("just write it", "I oppose it, just write it"). A phrase inside a longer sentence is an answer.
-  if (t.split(/[.!?;,\n]+/).some((f) => f.trim() && f.trim().split(/\s+/).length <= 6 && WRITE_IT_PATTERNS.some((re) => re.test(f)))) return 'write_it';
+    // Only the whole reply or its final clause counts, never a clause in the middle of a story or one that quotes what they told someone else.
+  const tail = instructionClause(t, 6);
+  if (tail && WRITE_IT_PATTERNS.some((re) => re.test(tail))) return 'write_it';
   // A long message that happens to contain "rather not" is mostly an answer.
   if (n <= 25 && DECLINE_PATTERNS.some((re) => re.test(t))) return 'decline';
   return n < 12 ? 'short' : 'full';

@@ -240,7 +240,8 @@ describe('what the code decides', () => {
     }
     m.push(t('lower it'));
     const { r } = await turn(m, []);
-    expect(r.reply).toBe(NEED_MORE_EN);
+    expect(r.reply).toMatch(/^Add a few more sentences in your own words/);
+    expect(r.reply).not.toBe(NEED_MORE_EN);
     expect(storyCanDraft(m)).toBe(false);
   });
 
