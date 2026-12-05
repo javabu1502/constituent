@@ -7,6 +7,7 @@ import { initiativeCampaignIds } from '@/lib/campaign-counts';
 import { fetchAllRowsIn } from '@/lib/paged';
 import { isOperatorOrTestSender } from '@/lib/trends-filters';
 import { isDemoSlug } from '@/lib/campaign-counts';
+import { fetchSharedLetter } from '@/lib/shared-letters';
 import { filterByPeriod, periodFileSuffix, periodFromSearchParams } from '@/lib/report-period';
 
 export const runtime = 'nodejs';
@@ -52,6 +53,15 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   }
 
   const campaignIds = await initiativeCampaignIds(admin, campaign.id as string);
+
+  // One letter, for the "Read letter" control. Only a letter whose sender saw
+  // the disclosure and did not opt out is returned, and only to the owner.
+  const letterId = new URL(request.url).searchParams.get('letter');
+  if (letterId) {
+    const letter = await fetchSharedLetter(admin, campaignIds, letterId);
+    if (letter === null) return NextResponse.json({ error: 'Not shared' }, { status: 404 });
+    return NextResponse.json({ letter });
+  }
   // Paged: a single select stops at 1,000 rows and would drop people from a
   // list the organization is about to write to. Ordered by time, then id, so
   // the first row for each person is still their first visit.
