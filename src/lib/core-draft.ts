@@ -1,4 +1,5 @@
 import { isNeutralAction } from '@/lib/action-bill';
+import { senderRegister, registerNote } from '@/lib/sender-register';
 import { personalSubject } from '@/lib/subject-line';
 import { NextResponse } from 'next/server';
 import { clipAtSentence } from '@/lib/clip-sentence';
@@ -278,12 +279,18 @@ export async function draftCoreMessage(data: CoreInput, campaignIn: CoreCampaign
     return /^\s*yes\b/i.test(raw);
   };
 
+  // How this person writes, from their own turns only (never the campaign, never the guide). English writers only: a Spanish writer's
+  // words reach the letter as a translation. The note goes into the prompt; code never rewrites the letter with it.
+  const registerTurns = original ? [] : interview.filter((m) => m.role === 'user').map((m) => m.content.trim()).filter(Boolean);
+  const ownRegister = original ? [] : registerTurns.length ? registerTurns : [inOwn].filter(Boolean);
+  const registerRule = ownRegister.length ? `\n- ${registerNote(senderRegister(ownRegister))}` : '';
+
   const system = `You draft the CORE of a constituent's message to elected officials. The core is the constituent's own case — it will later be wrapped with a greeting, an official-specific opening, a closing ask, and a signature. Because of that:
 
 - Do NOT address any official, reference any specific official, or assume which chamber or committee will read it.
 - Do NOT include a greeting, sign-off, the constituent's name, or their address anywhere.
 - Do NOT end the body with a request to the reader. The closing request is the separate "ask" field.
-- First person, plain human language. ${lengthRule}${requireAllPoints ? ` If making every talking point needs more room, the letter may run to ${Math.min(320, 260 + pointRoom)} words.` : ''}
+- First person, plain human language. ${lengthRule}${requireAllPoints ? ` If making every talking point needs more room, the letter may run to ${Math.min(320, 260 + pointRoom)} words.` : ''}${registerRule}
 - THE ORDER OF THE LETTER. Sentence one is the "opening": the first concrete thing they said. Their position, which is the specific thing they want done, appears once in the body where it comes up naturally, stated as their own view ("I want Congress to keep Medicaid funding where it is."), and the ask states it again with the bill number. Do not begin with "I support" or "I oppose" unless they did. If POSITION says they have not taken a side, the body says so plainly once. Their personal story stays in their words and their order, when they shared one. The "ask" closes the letter. The position is stated in those two places and nowhere else.
 - Write flat declarative sentences. Do not use these shapes: three parallel items in a row, "not X but Y", "this is not X, it is Y", "X is not Y. It is Z.", fragments for emphasis ("Not a month. Not a week."), "this is not abstract", a closing line that turns the meaning around, a stock opener ("X has real consequences for real people"), or any dash. If you want a dash, end the sentence and start a new one.
 - WORK THE POINTS IN. When the constituent shared their own words, attach each organization point to the nearest related thing they said, in the same sentence or the next ("Like him, about 60 percent of the people in county jails have not been convicted"). Points that connect to nothing they said go together in one short paragraph just before the ask. Never put three or more point sentences in a row, never a list, and never the whole set of points after their story as a block.
