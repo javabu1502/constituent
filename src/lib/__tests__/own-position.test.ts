@@ -517,3 +517,33 @@ describe('the stance is read from their words before the letter exists', () => {
     expect(prompts[0].user + prompts[0].system).toContain("When the person's words refuse the campaign's request, you still return only the JSON object");
   });
 });
+
+describe('the guard on the stance label and the all-attempts-failed path', () => {
+  it('the marker guard: 16 sentences on a campaign for a bill, 6 on a campaign against', async () => {
+    const { markerAgrees } = await import('@/lib/core-draft');
+    const negated = ['Bad idea. Do not pass it.', "Please don't support this bill.", "I'd never vote for it.", "It shouldn't pass.", 'No apoyen esta ley.', 'Please do not vote yes on AB 77.', 'Do not support AB 77, it hurts my shop.', 'I do not want you to pass it.'];
+    const plain = ['Please pass AB 77.', 'I support AB 77.', 'Vote yes on AB 77.', 'I need this bill to pass.', 'Por favor apoyen esta ley.', 'Please vote for it.', 'I want you to support it.', 'Pass it, I need it.'];
+    for (const t of negated) expect([t, markerAgrees([t], 'support')]).toEqual([t, false]);
+    for (const t of plain) expect([t, markerAgrees([t], 'support')]).toEqual([t, true]);
+    for (const t of ['I oppose SB 92.', 'Vote no.', 'Stop this bill.']) expect([t, markerAgrees([t], 'oppose')]).toEqual([t, true]);
+    for (const t of ['Do not vote no on SB 92.', "Don't reject it.", 'Please do not oppose SB 92.']) expect([t, markerAgrees([t], 'oppose')]).toEqual([t, false]);
+  });
+  it('"Bad idea. Do not pass it." with a stance of against_campaign is refused on a campaign for the bill', async () => {
+    judgeOut = { unsupported: [], stance_ok: true, ask_is_vote: true, person_stance: 'oppose' };
+    nextAsk = 'Please vote yes on AB 77.';
+    const res = await draftCoreMessage({ campaignSlug: 'x', personalWhy: 'Bad idea. Do not pass it.', interview: [{ role: 'assistant', content: GREETING }, { role: 'user', content: 'Bad idea. Do not pass it.' }] } as never, { headline: 'Pass AB 77', description: 'x', direction: 'support', message_template: 'x', ask: null, is_official: false, bill_ref: 'AB 77', bill_title: null, stage_goal: null, bill_level: 'state', target_level: 'state', talking_points_coverage: 'all' } as never);
+    expect(res.status).toBe(409);
+  });
+  it('every draft attempt fails and the stance is against_campaign: the 409, not the 502', async () => {
+    const { callClaude } = await import('@/lib/claude');
+    (callClaude as unknown as { mockImplementation: (f: unknown) => void }).mockImplementation(async (_s: string, u: string, _m: number, o: { feature?: string } = {}) => {
+      if (o.feature === 'person-stance') return JSON.stringify({ stance: 'against_campaign' });
+      if (o.feature === 'point-check') return 'NO';
+      if (o.feature === 'claim-judge') return JSON.stringify({ unsupported: [], stance_ok: true });
+      return 'sorry';
+    });
+    const res = await draftCoreMessage({ campaignSlug: 'x', personalWhy: 'Leave me out of this.', interview: [{ role: 'assistant', content: GREETING }, { role: 'user', content: 'Leave me out of this.' }] } as never, { headline: 'Pass AB 77', description: 'x', direction: 'support', message_template: 'x', ask: null, is_official: false, bill_ref: 'AB 77', bill_title: null, stage_goal: null, bill_level: 'state', target_level: 'state', talking_points_coverage: 'all' } as never);
+    expect(res.status).toBe(409);
+    expect((await res.json()).reason).toBe('contrary_stance');
+  });
+});

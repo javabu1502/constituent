@@ -136,6 +136,21 @@ export function withoutWithheldWords(data: CoreInput): CoreInput {
 
 /** An ask that is a yes or no vote request, or asks to back or defeat the bill. */
 const VOTE_ASK = { test: isVoteRequest };
+const NEG = '(?:do not|don\'?t|dont|never|shouldn\'?t|should not|no|not)';
+const NEGATED_SUPPORT = new RegExp(`\\b${NEG}\\W+(?:\\w+\\W+){0,3}?(?:pass|passed|support|vote yes|vote for|vote in favor|aprueben|apruebe|apoyen|apoye)\\b`, 'i');
+const NEGATED_OPPOSE = new RegExp(`\\b${NEG}\\W+(?:\\w+\\W+){0,3}?(?:vote no|vote against|reject|oppose|stop|kill|block|rechacen|rechace|se opongan)\\b`, 'i');
+/**
+ * Whether the deterministic marker reads their words as agreeing with the campaign, for the guard on the stance label only. A sentence whose
+ * matched side phrase is negated ("do not pass it", "don't vote no") is not agreement, because the marker reads the phrase and not the "not".
+ */
+const PLAIN_SUPPORT = /\b(?:please\s+)?(?:pass (?:it|this|the bill|[A-Z]{1,3}\.?\s?\d+)|support (?:it|this|the bill|[A-Z]{1,3}\.?\s?\d+)|vote yes|vote for (?:it|this)|aprueben|apoyen|(?:need|want)\s[^.!?]{0,25}\bto pass)\b/i;
+const PLAIN_OPPOSE = /\b(?:stop (?:this|the) bill|stop it|kill it|vote no|vote against|reject (?:it|this))\b/i;
+export function markerAgrees(turns: string[], direction: 'support' | 'oppose'): boolean {
+  const neg = direction === 'support' ? NEGATED_SUPPORT : NEGATED_OPPOSE;
+  const plain = direction === 'support' ? PLAIN_SUPPORT : PLAIN_OPPOSE;
+  // The marker's own reading, or a plain un-negated request for the campaign's side (guard only: the marker misses "Please pass AB 77" and "Stop this bill").
+  return turns.some((t) => t.split(/(?<=[.!?])\s+|\n+/).some((sent) => !neg.test(sent) && (plain.test(sent) || detectViewOfCampaign([{ role: 'user', content: sent }], direction) === 'agree')));
+}
 const contraryResponse = () => NextResponse.json({ error: 'not_available', reason: 'contrary_stance', message: 'This campaign is for people who share its position. To share a different view, write to your officials from the Write to Your Officials page.' }, { status: 409 });
 
 export async function draftCoreMessage(dataIn: CoreInput, campaignIn: CoreCampaign | null): Promise<NextResponse> {
@@ -514,7 +529,7 @@ Draft the core message.`;
       stanceSettled = true;
       personStance = await stanceTask;
       // Never refuse a supporter on the label alone: when the marker reads their own words as agreeing with the campaign, the label is overruled.
-      if (personStance === 'against_campaign' && campaign && hasFixedPosition(campaign) && detectViewOfCampaign(figureTurns.map((t) => ({ role: 'user', content: t })), campaign.direction as 'support' | 'oppose') === 'agree') {
+      if (personStance === 'against_campaign' && campaign && hasFixedPosition(campaign) && markerAgrees(figureTurns, campaign.direction as 'support' | 'oppose')) {
         console.warn('[generate-core] stance call said against_campaign but the marker reads agreement: treated as with_campaign');
         personStance = 'with_campaign';
       }
@@ -842,6 +857,8 @@ Draft the core message.`;
       if (repairedBody.trim().length >= 40) body = repairedBody;
     }
     if (!body) {
+      // Every attempt failed: a person the stance call reads as against the campaign gets the 409, never an error the page turns into a starter letter.
+      { const early = await settleStance(); if (early) return early; }
       console.warn('[generate-core] refused:', rejects.length ? rejects : ['empty or short body on every attempt']);
       return NextResponse.json({ error: 'Could not draft a message. Please try again' }, { status: 502 });
     }
@@ -1074,6 +1091,7 @@ Draft the core message.`;
     // The deliberate refusal: an official's drafting number or long title that survived the repairs is never sent.
     const finalText = [body, openingFinal, askFinal, subjectFinal].filter(Boolean).join(' ');
     if (/\bBDR\b/.test(finalText) || (billTitleClean && sharesVerbatimRun(billTitleClean, finalText, 6))) {
+      { const early = await settleStance(); if (early) return early; }
       console.warn('[generate-core] refused: an official title or drafting number is in the text after repair');
       return NextResponse.json({ error: 'Could not draft a message. Please try again' }, { status: 502 });
     }
