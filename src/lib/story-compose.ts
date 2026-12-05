@@ -114,10 +114,10 @@ export function shortAnswerContext(messages: Msg[]): string {
 
 const TITLE_JUDGE_SYSTEM = `You check the title of a first-person story that an advocacy organization will publish. You get what the storyteller typed (the only source of facts), the story, and the title, and sometimes a topic they pulled back from.
 The title is TRUE when every fact in it is something they said, attached to what they attached it to. A number keeps the noun they gave it: "95 miles each way" is true when they said it, "11 weeks" is true when it is the wait they described. A title may name a loss (a death, an illness, an eviction, a job loss) only when they stated it themselves and did not pull back from it.
-The title is at FAULT when it states something they did not say, moves a number to another event, states as what happened a figure they gave only as what they were told, names something they pulled back from, or adds a reason, an absence, an event or a party they did not state. Do not fault style, length, grammar or word choice. A faithful paraphrase is true ("sin reparar" for "no ha arreglado nada"); a title that repeats what they said is true ("died 16 days into waiting" when they said he died 16 days into the wait). Fault only a title that states something they did not say or contradicts them. The same fact in other words, or told from the teller's side, is true ("I won in small claims in March and still have not been paid" is true when he wrote that he won and "he still hasnt paid"). A comparison in the title ("the same as", "more than", "double", "half") must match their numbers: $1,360 is not "the same as" a $1,300 rent.
+The title is at FAULT when it states something they did not say, moves a number to another event, states as what happened a figure they gave only as what they were told, names something they pulled back from, or adds a reason, an absence, an event or a party they did not state. Do not fault style, length or word choice. Fault a title with no verb, a headline fragment ("I make $40 too much to qualify and $170 left for everything else" is not a complete thought), with that fragment as the fault. A faithful paraphrase is true ("sin reparar" for "no ha arreglado nada"); a title that repeats what they said is true ("died 16 days into waiting" when they said he died 16 days into the wait). Fault only a title that states something they did not say or contradicts them. The same fact in other words, or told from the teller's side, is true ("I won in small claims in March and still have not been paid" is true when he wrote that he won and "he still hasnt paid"). A comparison in the title ("the same as", "more than", "double", "half") must match their numbers: $1,360 is not "the same as" a $1,300 rent.
 Reply with only this JSON: {"true": true or false, "fault": "the exact words of the title that are at fault, or null", "plain": "a plain true title for this story, written as a sentence a person would say with its articles, not a headline, 10 words at most, in the story's language, using only their facts, with proper nouns and place names capitalised, numbers as numerals, and no person's name or town name"}`;
 
-const TITLE_RETRY_SYSTEM = `You write the title of a first-person story that an advocacy organization will publish. Plain, in the teller's own terms, sentence case, 12 words at most, no dash, no colon, no question, no cleverness. Write it as a plain sentence a person would say, with its articles ("My son's Medicaid stopped while the renewal sits unanswered"), not a newspaper headline. Use only facts the storyteller typed, in the language the story is written in, with numbers as numerals (never spelled out), and no person's name or town name. A number in the title keeps the noun they gave it. The earlier title was rejected for these words: do not use them or anything that says the same. Reply with only this JSON: {"title": "..."}`;
+const TITLE_RETRY_SYSTEM = `You write the title of a first-person story that an advocacy organization will publish. Plain, in the teller's own terms, sentence case, 12 words at most, no dash, no colon, no question, no cleverness. Write it as a plain sentence a person would say, with its articles ("My son's Medicaid stopped while the renewal sits unanswered"), not a newspaper headline. Use only facts the storyteller typed, in the language the story is written in, with numbers as numerals (never spelled out), and no person's name or town name. A number in the title keeps the noun they gave it, and money is written the way they wrote it ("$28 a week", not "28 dollars weekly"). Never a figure they did not state: no difference, total or ratio you work out ("went up $325" when they gave $1,250 and $1,575), and a number keeps the noun THEY attached it to ("$28" for bought water is not "$28 for the well"). The title has a verb and no period at the end. The earlier title was rejected for these words: do not use them or anything that says the same. Reply with only this JSON: {"title": "..."}`;
 
 const asJson = <T,>(raw: string): T | null => {
   try {
@@ -144,7 +144,9 @@ export function fixMoney(title: string, tellerText: string): string {
     const digits = m[0].replace(/[^\d.]/g, '');
     if (digits.replace('.', '').length >= 4 && !theirs.has(digits)) theirs.set(digits, m[0]);
   }
-  return title.replace(/\$?\d[\d,]*\d(?:\.\d+)?/g, (tok) => theirs.get(tok.replace(/[^\d.]/g, '')) ?? tok);
+  const out = title.replace(/\$?\d[\d,]*\d(?:\.\d+)?/g, (tok) => theirs.get(tok.replace(/[^\d.]/g, '')) ?? tok);
+  // Spelled-out money ("28 dollars") is their "$28" when that is how they wrote it.
+  return out.replace(/\b(\d[\d,]*(?:\.\d+)?)\s+dollars?\b/gi, (m, n: string) => (tellerText.includes(`$${n}`) ? `$${n}` : m));
 }
 
 export function fixCaps(title: string, body: string): string {
@@ -200,7 +202,7 @@ async function settleTitleRaw(
 
 /** The settled title, with money written the way the teller wrote it. This covers the first title too, not only a retried one. */
 export async function settleTitle(title: string, body: string, ctx: Parameters<typeof settleTitleRaw>[2]): Promise<string> {
-  return fixMoney(await settleTitleRaw(title, body, ctx), ctx.tellerText);
+  return fixMoney(await settleTitleRaw(title, body, ctx), ctx.tellerText).replace(/(?<!\.)\.$/, '');
 }
 
 /** The reply to the ask question, whole, when the model's judgement is missing (it is kept, never dropped). */

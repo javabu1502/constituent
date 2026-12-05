@@ -76,3 +76,29 @@ describe('an ask typed as a fragment reads as a want', () => {
     for (const g of [true, 'judge'] as const) expect(lengthNoteFor(30, g, 'x')).toContain('I want more daycares open, near work.');
   });
 });
+
+describe('titles: money, computed figures, verbs, trailing period', () => {
+  const teller = 'We pay $28 a week for bought water. The well went dry. Rent was $1,250 and now it is $1,575.';
+  it('spelled-out dollars become their form', () => {
+    expect(fixMoney('We pay 28 dollars a week for water', teller)).toBe('We pay $28 a week for water');
+    expect(fixMoney('We pay 30 dollars a week', teller)).toBe('We pay 30 dollars a week');
+  });
+  it('a trailing period is stripped on the first title too', async () => {
+    const judge = async () => JSON.stringify({ true: true, fault: null, plain: '' });
+    expect(await settleTitle('My well went dry and I pay $28 a week for water.', 'x', { judge, tellerText: teller, tellerMsgs: [teller], topic: [], declinedNote: '', log: [] })).toBe('My well went dry and I pay $28 a week for water');
+  });
+  it('the rules are in the compose prompt, the retry and the judge', async () => {
+    expect(STORY_COMPOSE_PROMPT).toContain('"$28 a week", not "28 dollars weekly"');
+    expect(STORY_COMPOSE_PROMPT).toMatch(/no difference, total or ratio you work out/);
+    expect(STORY_COMPOSE_PROMPT).toMatch(/THEY attached it to/);
+    expect(STORY_COMPOSE_PROMPT).toMatch(/has a verb and no period at the end/);
+    expect(STORY_COMPOSE_PROMPT).toContain('never "$140 dólares"');
+    const seen: string[] = [];
+    const judge = async (system: string) => (seen.push(system), JSON.stringify({ true: false, fault: '$325', plain: 'My rent went up' }));
+    await settleTitle('Rent went up $325', 'b', { judge, tellerText: teller, tellerMsgs: [teller], topic: [], declinedNote: '', log: [] });
+    const all = seen.join('\n');
+    expect(all).toMatch(/Fault a title with no verb/);
+    expect(all).toMatch(/no difference, total or ratio you work out/);
+    expect(all).toMatch(/THEY attached it to/);
+  });
+});
