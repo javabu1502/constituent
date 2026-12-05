@@ -1,6 +1,7 @@
 import { createHash } from 'crypto';
 import { createAdminClient } from '@/lib/supabase';
 import { createClient } from '@/lib/supabase/server';
+import { dbErr } from '@/lib/safe-log';
 
 /** Daily AI generation limits by action type (per user, or per anonymous IP). */
 // Per-IP. A conference room, a school, or an office shares one address, so
@@ -150,7 +151,7 @@ export async function checkDailyQuota(
   const { count, error } = await query;
 
   if (error) {
-    console.error('[usage-quota] Failed to check quota:', error);
+    console.error('[usage-quota] Failed to check quota:', dbErr(error));
     return { allowed: true, remaining: limit };
   }
 
@@ -170,7 +171,7 @@ export async function logUsage(
     action_type: actionType,
   });
   if (error) {
-    console.error('[usage-quota] Failed to log usage:', error);
+    console.error('[usage-quota] Failed to log usage:', dbErr(error));
   }
 }
 

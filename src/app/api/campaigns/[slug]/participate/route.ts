@@ -5,6 +5,7 @@ import { writeLimiter, getClientIp } from '@/lib/rate-limit';
 import { verifyTurnstile } from '@/lib/turnstile';
 import { captchaStrictFor } from '@/lib/campaign-captcha';
 import { resolveUsageIdentity } from '@/lib/usage-quota';
+import { dbErr } from '@/lib/safe-log';
 
 /**
  * POST /api/campaigns/[slug]/participate
@@ -84,7 +85,7 @@ export async function POST(
         .eq('id', action_id);
 
       if (updateError) {
-        console.error('[participate] Update error:', updateError);
+        console.error('[participate] Update error:', dbErr(updateError));
         return NextResponse.json({ error: 'Failed to record participation' }, { status: 500 });
       }
 
@@ -92,7 +93,7 @@ export async function POST(
         campaign_slug: slug,
       });
       if (rpcError) {
-        console.error('[participate] RPC error:', rpcError);
+        console.error('[participate] RPC error:', dbErr(rpcError));
       }
     }
 
@@ -116,7 +117,7 @@ export async function POST(
     .single();
 
   if (actionError) {
-    console.error('[participate] Insert error:', actionError);
+    console.error('[participate] Insert error:', dbErr(actionError));
     return NextResponse.json({ error: 'Failed to record participation' }, { status: 500 });
   }
 
@@ -126,7 +127,7 @@ export async function POST(
   });
 
   if (rpcError) {
-    console.error('[participate] RPC error:', rpcError);
+    console.error('[participate] RPC error:', dbErr(rpcError));
   }
 
   // Roll the stance into the public aggregate counters (atomic RPC)
@@ -136,7 +137,7 @@ export async function POST(
       stance_value: stance,
     });
     if (stanceRpcError) {
-      console.error('[participate] stance RPC error:', stanceRpcError);
+      console.error('[participate] stance RPC error:', dbErr(stanceRpcError));
     }
   }
 

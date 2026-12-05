@@ -138,7 +138,7 @@ export default function VoteClient() {
   useEffect(() => {
     if (!hasAddress) return;
     setCivicLoading(true);
-    fetch('/api/voter-info')
+    fetch('/api/voter-info', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (data) setCivicData(data);

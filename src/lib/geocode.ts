@@ -3,6 +3,7 @@
  * Uses free Census Geocoder API for address-to-district lookup
  */
 import { CURRENT_CONGRESS } from './bills';
+import { errInfo } from '@/lib/safe-log';
 
 /**
  * Census vintage that carries each Congress's district map.
@@ -307,7 +308,8 @@ export async function geocodeAddress(
     // Only warn when a chamber failed to resolve, so future misses are debuggable.
     if (!stateUpperDistrict || !stateLowerDistrict) {
       console.warn('[geocode] Unresolved state district', {
-        address: `${street}, ${city}, ${state}`,
+        state,
+        streetChars: street.length,
         availableLayers: slKeys,
         resolvedUpper: stateUpperDistrict ?? null,
         resolvedLower: stateLowerDistrict ?? null,
@@ -329,7 +331,7 @@ export async function geocodeAddress(
     };
 
   } catch (error) {
-    console.error('Geocoding error:', error);
+    console.error('Geocoding error:', errInfo(error));
     return { error: 'Failed to geocode address', code: 'API_ERROR' };
   }
 }

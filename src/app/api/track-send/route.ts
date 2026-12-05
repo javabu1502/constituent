@@ -19,6 +19,7 @@ import { CWC_MESSAGE_STATUS, WEBFORM_MESSAGE_STATUS, setMessageDeliveryStatus } 
 import { isStrongerStatus } from '@/lib/delivery-status';
 import { locTopicsForIssueArea } from '@/lib/cwc/topics';
 import { normalizeEmail } from '@/lib/return-link';
+import { errInfo, dbErr } from '@/lib/safe-log';
 
 // The CWC enqueue path (after()) reaches congressional endpoints through the
 // undici static-IP proxy — Node runtime required.
@@ -370,7 +371,7 @@ export async function POST(request: NextRequest) {
         const { data: found } = await q.maybeSingle();
         existing = (found as ExistingRow | null) ?? null;
       } catch (e) {
-        console.error('[track-send] dedupe lookup failed, inserting a new row:', (e as Error).message);
+        console.error('[track-send] dedupe lookup failed, inserting a new row:', errInfo(e));
       }
     }
 
@@ -418,7 +419,7 @@ export async function POST(request: NextRequest) {
         }).select('id').single();
 
     if (error) {
-      console.error('[track-send] Supabase insert error:', error);
+      console.error('[track-send] Supabase insert error:', dbErr(error));
       await recordSendRefusal('insert_failed', {
         status: 500, campaignId: body.campaign_id || null, userId: verifiedUserId,
         ipHash: identity.ipHash, legislatorId: body.legislator_id,
@@ -549,7 +550,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ success: true, shareId: data?.id, ...(cwc ? { cwc } : {}) });
   } catch (err) {
-    console.error('[track-send] Unexpected error:', err);
+    console.error('[track-send] Unexpected error:', errInfo(err));
     return NextResponse.json(
       { error: 'Internal server error' },
       { status: 500 }

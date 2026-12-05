@@ -9,6 +9,7 @@ import { env } from './env';
 import { repairInnerQuotes } from './json-repair';
 import { toApiSystem, type SystemPrompt } from './system-blocks';
 import { logUsage } from './usage-log';
+import { apiErrorSummary } from '@/lib/safe-log';
 
 export function stripTags(text: string): string {
   let cleaned = text.replace(/<[^>]+\/>/g, '');
@@ -194,7 +195,7 @@ export async function callClaude(
 
   if (!response.ok) {
     const errText = await response.text();
-    console.error('Anthropic API error:', response.status, errText);
+    console.error('Anthropic API error:', response.status, apiErrorSummary(errText));
     throw new Error(`Claude API error ${response.status}`);
   }
 

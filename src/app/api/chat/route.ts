@@ -4,6 +4,7 @@ import { chatRequestSchema, parseBody } from '@/lib/schemas';
 import { chatLimiter, getClientIp } from '@/lib/rate-limit';
 import { verifyTurnstile } from '@/lib/turnstile';
 import { enforceDailyQuota, resolveUsageIdentity } from '@/lib/usage-quota';
+import { errInfo } from '@/lib/safe-log';
 
 export async function POST(request: Request) {
   const ip = getClientIp(request);
@@ -72,7 +73,7 @@ You have a web_search tool. Use it ONLY when the question depends on current, ti
       },
     });
   } catch (err) {
-    console.error('Chat API error:', err);
+    console.error('Chat API error:', errInfo(err));
     return new Response('Something went wrong', { status: 500 });
   }
 }

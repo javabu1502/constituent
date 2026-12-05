@@ -4,6 +4,7 @@ import { findLocalOfficials } from '@/lib/local-officials';
 import { lookupLimiter, getClientIp } from '@/lib/rate-limit';
 import { verifyTurnstile } from '@/lib/turnstile';
 import { resolveUsageIdentity } from '@/lib/usage-quota';
+import { errInfo } from '@/lib/safe-log';
 
 /**
  * POST /api/local-officials
@@ -48,7 +49,7 @@ export async function POST(request: Request) {
     const officials = await findLocalOfficials(geo.stateCode, geo);
     return NextResponse.json({ officials, coverage: officials.length > 0 ? 'roster' : 'none' });
   } catch (err) {
-    console.error('Local officials lookup failed:', err);
+    console.error('Local officials lookup failed:', errInfo(err));
     return NextResponse.json(
       { error: 'Unable to look up local officials right now. Please try again later.' },
       { status: 502 }

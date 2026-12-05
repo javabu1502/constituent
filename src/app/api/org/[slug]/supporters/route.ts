@@ -6,6 +6,7 @@ import { collectSupporters, type SupporterSource } from '@/lib/org-supporters';
 import { US_STATES } from '@/lib/constants';
 import { nameSlug } from '@/lib/utils';
 import { verifyMapEmbedToken } from '@/lib/org-embed-token';
+import { errInfo } from '@/lib/safe-log';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -66,7 +67,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
   try {
     rollup = await collectSupporters(admin, org.user_id);
   } catch (e) {
-    console.error('[org/supporters] fetch failed:', e);
+    console.error('[org/supporters] fetch failed:', errInfo(e));
     return NextResponse.json({ error: 'Could not load supporters' }, { status: 500 });
   }
 

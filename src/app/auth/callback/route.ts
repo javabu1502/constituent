@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
 import { cookies } from 'next/headers';
 import { createAdminClient } from '@/lib/supabase';
+import { errInfo } from '@/lib/safe-log';
 
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);
@@ -58,7 +59,7 @@ export async function GET(request: Request) {
       );
     }
   } catch (e) {
-    console.error('Failed to ensure profile:', e);
+    console.error('Failed to ensure profile:', errInfo(e));
   }
 
   const response = NextResponse.redirect(new URL('/dashboard', origin));

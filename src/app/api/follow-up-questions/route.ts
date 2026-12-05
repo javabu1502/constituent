@@ -5,6 +5,7 @@ import { followUpQuestionsSchema, parseBody } from '@/lib/schemas';
 import { chatLimiter, getClientIp } from '@/lib/rate-limit';
 import { enforceDailyQuota, resolveUsageIdentity } from '@/lib/usage-quota';
 import { detectLanguage } from '@/lib/language';
+import { errInfo } from '@/lib/safe-log';
 
 /**
  * POST /api/follow-up-questions
@@ -79,7 +80,7 @@ export async function POST(request: Request) {
     const questions = capFollowUpQuestions(json?.questions).map((q) => deDash(q));
     return NextResponse.json({ questions });
   } catch (err) {
-    console.error('Follow-up questions API error:', err);
+    console.error('Follow-up questions API error:', errInfo(err));
     return NextResponse.json({ questions: [] });
   }
 }

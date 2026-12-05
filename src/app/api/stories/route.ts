@@ -15,6 +15,7 @@ import { renderStoryEnglish } from '@/lib/language';
 import { deriveStoryExtras } from '@/lib/story-extras';
 import { withOptionalColumns } from '@/lib/optional-columns';
 import { campaignSlugCandidates } from '@/lib/campaign-slug-redirects';
+import { errInfo, dbErr } from '@/lib/safe-log';
 
 // Redaction plus translation can run past the default function limit.
 export const maxDuration = 60;
@@ -279,7 +280,7 @@ export async function POST(request: NextRequest) {
       .from('story_subjects')
       .insert({ campaign_id: campaign.id, title: subjectTitle });
     if (subjectError) {
-      console.error('[stories] subject insert error:', subjectError);
+      console.error('[stories] subject insert error:', dbErr(subjectError));
     }
   }
 
@@ -303,7 +304,7 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: 'This campaign has received as many stories as it can take today. Please try again tomorrow.' }, { status: 429 });
       }
     } catch (err) {
-      console.error('[stories] campaign ceiling check failed:', err);
+      console.error('[stories] campaign ceiling check failed:', errInfo(err));
     }
 
     const isAnon = attribution_level === 'anonymous';
@@ -361,7 +362,7 @@ export async function POST(request: NextRequest) {
       admin.from('stories').insert(withExtra && hasExtras ? { ...storyRow, summary: extras.summary, pull_quote: extras.pull_quote } : storyRow).select('id').single(),
     );
     if (storyError) {
-      console.error('[stories] story insert error:', storyError);
+      console.error('[stories] story insert error:', dbErr(storyError));
       return NextResponse.json({ error: 'Could not save your story. Please try again.' }, { status: 500 });
     }
     storyId = (inserted?.id as string) ?? null;
@@ -379,13 +380,13 @@ export async function POST(request: NextRequest) {
           answer: qa.answer,
         }))
       );
-      if (answerError) console.error('[stories] question answers insert error:', answerError);
+      if (answerError) console.error('[stories] question answers insert error:', dbErr(answerError));
     }
 
     // Running count, only once the story is actually saved (a failed insert
     // used to leave the count one too high; audit 2026-10-23).
     const { error: rpcError } = await admin.rpc('increment_campaign_story_count', { campaign_slug: campaignSlug });
-    if (rpcError) console.error('[stories] story-count RPC error:', rpcError);
+    if (rpcError) console.error('[stories] story-count RPC error:', dbErr(rpcError));
   }
 
   return NextResponse.json({

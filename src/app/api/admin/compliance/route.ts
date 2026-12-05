@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase';
 import { resolveHeldMessage } from '@/lib/cwc/queue';
 import { isAdmin } from '@/lib/admin-auth';
+import { dbErr } from '@/lib/safe-log';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -210,7 +211,7 @@ export async function PATCH(request: NextRequest) {
     .eq('id', complianceId)
     .is('reviewed_at', null);
   if (updErr) {
-    console.error('[admin/compliance] review update failed:', updErr);
+    console.error('[admin/compliance] review update failed:', dbErr(updErr));
     return NextResponse.json({ error: 'Failed to record review' }, { status: 500 });
   }
 

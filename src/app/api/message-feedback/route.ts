@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase';
 import { messageFeedbackSchema, parseBody } from '@/lib/schemas';
 import { writeLimiter, getClientIp } from '@/lib/rate-limit';
+import { errInfo, dbErr } from '@/lib/safe-log';
 
 export async function POST(request: NextRequest) {
   const ip = getClientIp(request);
@@ -37,13 +38,13 @@ export async function POST(request: NextRequest) {
     });
 
     if (error) {
-      console.error('[message-feedback] Supabase insert error:', error);
+      console.error('[message-feedback] Supabase insert error:', dbErr(error));
       return NextResponse.json({ error: 'Failed to save feedback' }, { status: 500 });
     }
 
     return NextResponse.json({ success: true });
   } catch (err) {
-    console.error('[message-feedback] Unexpected error:', err);
+    console.error('[message-feedback] Unexpected error:', errInfo(err));
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }

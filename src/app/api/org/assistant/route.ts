@@ -9,6 +9,7 @@ import { orgAssistantModel } from '@/lib/org-assistant/model';
 import { logUsage, type RawUsage } from '@/lib/usage-log';
 import { ORG_ASSISTANT_PROMPT } from '@/lib/org-assistant/prompt';
 import { ORG_TOOLS, runOrgTool } from '@/lib/org-assistant/tools';
+import { apiErrorSummary, errInfo } from '@/lib/safe-log';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -116,8 +117,8 @@ export async function POST(req: NextRequest) {
       });
 
       if (!res.ok) {
-        const detail = (await res.text()).slice(0, 400);
-        console.error('[org-assistant] model call failed:', res.status, detail);
+        const detail = await res.text();
+        console.error('[org-assistant] model call failed:', res.status, apiErrorSummary(detail));
         return NextResponse.json({ error: 'The assistant is unavailable right now. Try again shortly.' }, { status: 502 });
       }
 
@@ -155,7 +156,7 @@ export async function POST(req: NextRequest) {
         try {
           out = await runOrgTool(call.name, call.input ?? {}, ctx);
         } catch (err) {
-          console.error('[org-assistant] tool failed:', call.name, err);
+          console.error('[org-assistant] tool failed:', call.name, errInfo(err));
           out = { error: 'That lookup failed.' };
         }
         results.push({
@@ -173,7 +174,7 @@ export async function POST(req: NextRequest) {
       toolsUsed,
     });
   } catch (err) {
-    console.error('[org-assistant] failed:', err);
+    console.error('[org-assistant] failed:', errInfo(err));
     return NextResponse.json({ error: 'The assistant is unavailable right now. Try again shortly.' }, { status: 502 });
   }
 }

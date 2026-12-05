@@ -15,6 +15,7 @@ import { draftProblemDetails, draftWordBudget, repairDraft, tellerNotes, titleCo
 import { cleanNotes, contentStems, tellerDraftMessages } from './story-faithful';
 import { askCandidate, draftHasAsk, isAskReply, restoredAskText } from './story-ask';
 import { isRatherNotSay, declinedQuestions, classifyAnswer } from './copy/storyteller';
+import {  } from '@/lib/safe-log';
 
 type Msg = { role: string; content: string };
 
@@ -305,7 +306,7 @@ export async function composeStory(input: ComposeInput): Promise<ComposeResult> 
     }
     json.title = await settleTitle(typeof json.title === 'string' ? json.title : '', json.body, { judge: input.judge, transcript, tellerText, tellerMsgs, topic, declinedNote: declined, log });
   }
-  if (remaining.length) console.warn('[stories/compose] draft kept problems after retry:', remaining.map((p) => p.message).join('; '));
+  if (remaining.length) console.warn('[stories/compose] draft kept problems after retry:', remaining.map((p) => p.code).join(', '));
 
   const modelNotes = Array.isArray(json.notes) ? (json.notes as unknown[]).filter((n): n is string => typeof n === 'string' && n.trim().length > 0).map((n) => deDash(n.trim()).slice(0, 240)) : [];
   const guideQuestions = messages.filter((m) => m.role === 'assistant' && /[?？]/.test(m.content)).map((m) => m.content);

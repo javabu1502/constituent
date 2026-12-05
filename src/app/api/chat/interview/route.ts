@@ -5,6 +5,7 @@ import { chatRequestSchema, parseBody } from '@/lib/schemas';
 import { chatLimiter, getClientIp } from '@/lib/rate-limit';
 import { verifyTurnstile } from '@/lib/turnstile';
 import { enforceDailyQuota, resolveUsageIdentity } from '@/lib/usage-quota';
+import { errInfo } from '@/lib/safe-log';
 
 export async function POST(request: Request) {
   const ip = getClientIp(request);
@@ -78,7 +79,7 @@ export async function POST(request: Request) {
     if (turn.text === null) return new Response(null, { status: 204 });
     return new Response(fixedTextStream(turn.text), { headers });
   } catch (err) {
-    console.error('Interview chat API error:', err);
+    console.error('Interview chat API error:', errInfo(err));
     return new Response('Something went wrong', { status: 500 });
   }
 }

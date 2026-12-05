@@ -13,6 +13,7 @@ import { senderAddress } from '@/lib/resend';
 import { Resend } from 'resend';
 import { signInHref } from '@/lib/return-link';
 import { signingSecret, verifyAgainstAny, hmacHex } from '@/lib/signing-secrets';
+import { errInfo, scrubMessage } from '@/lib/safe-log';
 
 export const UPDATES_LIST = 'campaign_updates';
 
@@ -119,10 +120,10 @@ export async function sendStageAdvanceEmails(args: {
     });
     try {
       const { error } = await resend.emails.send({ from, to: email, subject, html });
-      if (error) console.error('[campaign-updates] send failed:', email, error.message);
+      if (error) console.error('[campaign-updates] send failed:', scrubMessage(error.message));
       else result.sent += 1;
     } catch (err) {
-      console.error('[campaign-updates] send threw:', err);
+      console.error('[campaign-updates] send threw:', errInfo(err));
     }
   }
   console.log(`[campaign-updates] ${args.stageSlug}: eligible=${result.eligible} sent=${result.sent} suppressed=${result.suppressed} testSkipped=${result.skippedTestData}`);
