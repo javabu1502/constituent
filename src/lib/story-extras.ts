@@ -75,9 +75,12 @@ export function quoteInBody(quote: unknown, body: string): string | null {
   return squash(body).includes(q) ? q : null;
 }
 
+/** The limit on the summary call. The redaction pass that follows it for an anonymous story has its own limit
+ *  (EXTRAS_REDACT_TIMEOUT_MS): in round 9 one 4 second limit covered both calls in a row (about 1.5 s then about 3 s), so 8 of 12
+ *  anonymous stories came back with no summary and no pull quote. */
 export const EXTRAS_TIMEOUT_MS = 4000;
-const EXTRAS_MODEL = 'claude-haiku-4-5-20251001';
-
+export const EXTRAS_REDACT_TIMEOUT_MS = 8000;
+export const EXTRAS_MODEL = 'claude-haiku-4-5-20251001';
 export type ExtrasComplete = (system: string, user: string, signal: AbortSignal) => Promise<string>;
 const defaultComplete: ExtrasComplete = (system, user, signal) => callClaude(system, user, 500, { model: EXTRAS_MODEL, signal, temperature: 0, feature: 'story-extras' });
 
@@ -95,14 +98,16 @@ export async function deriveStoryExtras(
   finalBody: string,
   level: AttributionLevel,
   name: string | null | undefined,
-  opts: { complete?: ExtrasComplete; timeoutMs?: number } = {},
+  opts: { complete?: ExtrasComplete; timeoutMs?: number; redactTimeoutMs?: number } = {},
 ): Promise<{ summary: string | null; pull_quote: string | null }> {
   const nothing = { summary: null, pull_quote: null };
   const ms = opts.timeoutMs ?? EXTRAS_TIMEOUT_MS;
-  const ctl = new AbortController();
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const work = (async () => {
-    const out = await (opts.complete ?? defaultComplete)(EXTRAS_SYSTEM, finalBody, ctl.signal);
+  const redactMs = opts.redactTimeoutMs ?? Math.max(ms, EXTRAS_REDACT_TIMEOUT_MS);
+  try {
+    // Step 1: the model call, with its own limit.
+    const ctl = new AbortController();
+    const out = await within((opts.complete ?? defaultComplete)(EXTRAS_SYSTEM, finalBody, ctl.signal), ms, null, () => ctl.abort());
+    if (out === null) return nothing;
     const json = extractJSON(out) as { pull_quote?: unknown; summary?: unknown } | null;
     // The body already has the attribution applied. A quote that carries a
     // name the story is not credited with is never used.
@@ -111,21 +116,26 @@ export async function deriveStoryExtras(
     if (quote && !nameOk(quote)) quote = null;
     if (!quote && json) quote = pickQuoteFromBody(finalBody, nameOk);
     const rawSummary = typeof json?.summary === 'string' ? json.summary : null;
-    const { summary } = await attributedExtras(rawSummary, null, level, name);
+    // Step 2: the redaction pass on the summary (anonymous only), with its own limit. A summary it cannot finish in time is
+    // dropped, never stored raw; the quote is an exact sentence of the approved body and does not wait on it.
+    const { summary } = await within(attributedExtras(rawSummary, null, level, name), redactMs, nothing);
     return { summary: summary ? summary.slice(0, SUMMARY_CAP) : null, pull_quote: quote };
-  })();
-  try {
-    return await Promise.race([
-      work,
-      new Promise<typeof nothing>((resolve) => {
-        timer = setTimeout(() => { ctl.abort(); resolve(nothing); }, ms);
-      }),
-    ]);
   } catch (err) {
     console.error('[stories] summary/quote derivation failed:', err instanceof Error ? err.message : err);
     return nothing;
-  } finally {
-    if (timer) clearTimeout(timer);
-    work.catch(() => undefined);
   }
+}
+
+/** A promise with its own limit: the fallback when it is late or fails. */
+function within<T>(p: Promise<T>, ms: number, fallback: T, onLate?: () => void): Promise<T> {
+  return new Promise<T>((resolve) => {
+    const timer = setTimeout(() => {
+      onLate?.();
+      resolve(fallback);
+    }, ms);
+    p.then(
+      (v) => { clearTimeout(timer); resolve(v); },
+      (err) => { clearTimeout(timer); console.error('[stories] summary/quote step failed:', err instanceof Error ? err.message : err); resolve(fallback); },
+    );
+  });
 }
