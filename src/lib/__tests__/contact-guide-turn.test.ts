@@ -405,3 +405,19 @@ describe('round 9: a description in answer to the ask question is not the ask', 
     expect(none.t.kind).toBe('handoff');
   });
 });
+
+describe('round 9: the stake is not asked when the first message already says what it cost', () => {
+  it('the guide prompt and the needs check both carry the rule', async () => {
+    const { INTERVIEW_SYSTEM_PROMPT } = await import('../interview-system-prompt');
+    const { buildInterviewSystemPrompt } = await import('../interview-system-prompt');
+    expect(buildInterviewSystemPrompt(2)).toContain('If the first message already says what it cost them, do not ask the stake.');
+    expect(INTERVIEW_SYSTEM_PROMPT).toContain('do not ask the stake');
+    const { CONTACT_SYSTEM } = await import('../contact-guide-needs');
+    expect(CONTACT_SYSTEM).toContain('If the first message already says what it cost them, do not ask the stake');
+  });
+  it('a pool message the needs check reads as a stake goes straight to hand-off', async () => {
+    const msgs = [G, U('The county is planning to close the Sun Valley pool this summer to save $180,000. My three kids learned to swim there and it is the only public pool within 9 miles of us. I want the county commission to keep it open.')];
+    const { t } = await turn(msgs, { needs: needs({ ask: true, personal: true, stake: true, specific: true, quote: 'My three kids learned to swim there and it is the only public pool within 9 miles of us.' }), blocks: [block({ issue: 'Sun Valley pool closing', ask: 'keep it open' })] });
+    expect(t.kind).toBe('handoff');
+  });
+});
