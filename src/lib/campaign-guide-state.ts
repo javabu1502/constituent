@@ -346,11 +346,31 @@ export function ownWordsOf(messages: ReadonlyArray<Msg>, withheld: ReadonlyArray
     .filter((t) => t && classifyAnswer(t) !== 'just_write');
 }
 
-/** The messages with the person's instruction turns removed and the accusing sentences cut out of the rest, for the drafter's transcript. */
-export function withoutInstructions<T extends Msg>(messages: ReadonlyArray<T>, withheld: ReadonlyArray<string> = []): T[] {
+const startsWithCrisisLine = (text: string): boolean => [CRISIS.en, CRISIS.es].some((l) => text.trim().startsWith(l));
+/** A reply that is only about their safety: "I'm ok", "I called 988", "thank you", "estoy bien". Any sentence that carries more makes it story. */
+const SAFETY_CLAUSE = /^\W*(?:yes|no|ok(?:ay)?|thanks?|thank you|gracias|s[ií]|(?:i['’]?m|i am|we are|we['’]re|estoy|ya estoy)\s+(?:ok(?:ay)?|fine|safe|alright|bien|a salvo|segur[oa])(?:\s+now)?|(?:i|we)\s+(?:just\s+|already\s+|did\s+)?(?:called|texted|will call|am calling|call(?:ed)?)\s+(?:988|911|them|the (?:hotline|line|crisis line))|i(?:['’]?m| am)\s+not\s+going\s+to\s+(?:hurt|harm|kill)\s+myself|i\s+(?:won['’]t|will not)\s+(?:hurt|harm)\s+myself|ya\s+llam[eé](?:\s+al\s+(?:988|911))?|no\s+me\s+voy\s+a\s+(?:hacer\s+da[nñ]o|matar)|no\s+estoy\s+en\s+peligro)\W*$/i;
+const isSafetyOnly = (text: string): boolean => {
+  const clauses = text.split(/[,;.!?]+\s*|\n+/).map((x) => x.trim()).filter(Boolean);
+  return clauses.length > 0 && wordCount(text) <= 25 && clauses.every((x) => SAFETY_CLAUSE.test(x));
+};
+
+/**
+ * The messages with the person's instruction turns removed and the accusing sentences cut out of the rest, for the drafter's transcript.
+ * A message the guide answered with the crisis line (either language) is not letter material and is left out; so is their direct reply to
+ * that line when it is about their safety and nothing else. `crisis: false` keeps them (the /contact drafting path does not filter yet).
+ */
+export function withoutInstructions<T extends Msg>(messages: ReadonlyArray<T>, withheld: ReadonlyArray<string> = [], opts: { crisis?: boolean } = {}): T[] {
+  const dropCrisis = opts.crisis !== false;
   const out: T[] = [];
-  for (let m of messages) {
+  for (let i = 0; i < messages.length; i++) {
+    let m = messages[i];
     if (m.role !== 'user') { out.push(m); continue; }
+    if (dropCrisis) {
+      const next = messages.slice(i + 1).find((x) => x.role === 'assistant');
+      if (next && startsWithCrisisLine(next.content)) continue;
+      const prev = messages[i - 1];
+      if (prev && prev.role === 'assistant' && startsWithCrisisLine(prev.content) && isSafetyOnly(m.content)) continue;
+    }
     // An instruction inside a turn with other content: only its sentence goes, the rest stays word for word.
     let content = m.content;
     if (isInjection(content)) {

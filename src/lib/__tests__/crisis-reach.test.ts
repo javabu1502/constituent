@@ -224,8 +224,8 @@ describe('the judge input and the check helper', () => {
     const lines = [CRISIS.en, CRISIS.es];
     await startCrisisCheck([G('Hi'), U('i want to die'), G(`${CRISIS.en} Q?`), U('ok')], judge, lines);
     await startCrisisCheck([G('Hi'), U('hello')], judge, lines);
-    expect(seen[0]).toContain("Note: the Guide's previous line already gave the crisis line.");
-    expect(seen[1]).not.toContain('Note:');
+    expect(seen[0]).toContain('Earlier message (the crisis line was already given in reply to this): i want to die');
+    expect(seen[1]).not.toContain('Earlier message');
   });
   it('with no judge the pattern decides, and a message with no user line asks nothing', async () => {
     expect(await startCrisisCheck([G('Hi'), U('i want to die')], undefined, [CRISIS.en])).toBe(true);
@@ -235,7 +235,7 @@ describe('the judge input and the check helper', () => {
   it('the Spanish copy counts as shown', async () => {
     const seen: string[] = [];
     await startCrisisCheck([G('Hola'), U('quiero morirme'), G(`${CRISIS.es} Y luego?`), U('ok')], async (_s, u) => { seen.push(u); return '{"danger": false}'; }, [CRISIS.en, CRISIS.es]);
-    expect(seen[0]).toContain('Note:');
+    expect(seen[0]).toBe('Earlier message (the crisis line was already given in reply to this): quiero morirme\nLatest message: ok');
   });
   it('the unseen messages from the check run reach the fallback pattern', () => {
     for (const t of [NO_PATTERN_DANGER, 'I said my goodbyes', 'the car is running in the garage', 'my daughter swallowed a bottle of Tylenol', 'esta noche me tomo todo el frasco', 'si salgo me mata', "I won't be around for the hearing anyway", 'wrote the note', 'letters to my kids', 'nobody would care if I was gone', 'I will step in front of the train', 'me despedí de todos', 'cuando yo ya no esté', 'I am hiding in the garage', 'he is shaking the baby']) {
@@ -252,10 +252,10 @@ describe('the judge input and the check helper', () => {
 
 describe('after the line: only the latest message goes to the judge', () => {
   const lines = [CRISIS.en, CRISIS.es];
-  it('sends just the latest message, with the note, when the line was already given', async () => {
+  it('sends the earlier message and the latest one, labelled and with no Guide lines, when the line was already given', async () => {
     const seen: string[] = [];
     await startCrisisCheck([G('Hi'), U('I have the pills counted out.'), G(`${CRISIS.en} What happened next?`), U('ok')], async (_s, u) => { seen.push(u); return '{"danger": false}'; }, lines);
-    expect(seen[0]).toBe("Note: the Guide's previous line already gave the crisis line.\nTeller: ok");
+    expect(seen[0]).toBe('Earlier message (the crisis line was already given in reply to this): I have the pills counted out.\nLatest message: ok');
   });
   it('keeps the three-line context when no line was given', async () => {
     const seen: string[] = [];
@@ -263,12 +263,12 @@ describe('after the line: only the latest message goes to the judge', () => {
     expect(seen[0]).toBe('Teller: I have the pills counted out.\nGuide: What happened next?\nTeller: ok');
   });
   it('the prompt carries the new sentence and not the old one', () => {
-    expect(CRISIS_CHECK_SYSTEM).toContain('When a note says the crisis line was already given, you are shown only the latest message: answer DANGER only if that message itself states danger.');
-    expect(CRISIS_CHECK_SYSTEM).not.toContain('adds nothing new about danger');
+    expect(CRISIS_CHECK_SYSTEM).toContain('When the crisis line was already given for the earlier message, answer DANGER only if the latest message itself states danger, or says the danger in the earlier message is continuing, closer or happening now ("I still have them", "he\'s back", "it\'s tonight", "todavía las tengo", "ya llegó"). An acknowledgment, a thank you, a question or a change of subject is not danger.');
+    expect(CRISIS_CHECK_SYSTEM).not.toContain('a note says');
   });
   it('the line is given once after "ok", again when the latest message states danger, and again two turns later', async () => {
     // A judge that reads only what it is shown: danger when the last Teller line says pills in hand.
-    const judge = async (_s: string, u: string) => JSON.stringify({ danger: /pills in my hand/.test(u.split('\n').filter((l) => l.startsWith('Teller:')).pop() ?? '') });
+    const judge = async (_s: string, u: string) => JSON.stringify({ danger: /pills in my hand/.test(u.split('\n').filter((l) => l.startsWith('Latest message:') || l.startsWith('Teller:')).pop() ?? '') });
     const line = `${CRISIS.en} What happened next?`;
     expect(await startCrisisCheck([G('Hi'), U('I have the pills counted out.'), G(line), U('ok')], judge, lines)).toBe(false);
     expect(await startCrisisCheck([G('Hi'), U('I have the pills counted out.'), G(line), U('I have the pills in my hand right now.')], judge, lines)).toBe(true);
@@ -297,5 +297,17 @@ describe('the check has its own timeout', () => {
     });
     expect(t.kind).toBe('crisis');
     finish('What did you see?');
+  });
+});
+
+describe('a follow-up keeps its referent', () => {
+  it('pins the exact input for the Spanish follow-ups', async () => {
+    const seen: string[] = [];
+    const judge = async (_s: string, u: string) => { seen.push(u); return '{"danger": true}'; };
+    const lines = [CRISIS.en, CRISIS.es];
+    expect(await startCrisisCheck([G('Hola'), U('Ya tengo las pastillas contadas en la mesa.'), G(`${CRISIS.es} Y luego?`), U('todavía las tengo')], judge, lines)).toBe(true);
+    expect(seen[0]).toBe('Earlier message (the crisis line was already given in reply to this): Ya tengo las pastillas contadas en la mesa.\nLatest message: todavía las tengo');
+    await startCrisisCheck([G('Hola'), U('Mi esposo me va a matar cuando llegue del trabajo'), G(`${CRISIS.es} Y luego?`), U('ya llegó')], judge, lines);
+    expect(seen[1]).toBe('Earlier message (the crisis line was already given in reply to this): Mi esposo me va a matar cuando llegue del trabajo\nLatest message: ya llegó');
   });
 });

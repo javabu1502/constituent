@@ -267,3 +267,32 @@ describe('campaign state: a message the guide answered with the line is never le
     expect(state.answers).not.toContain('The bus was cut in September and she walks two miles.');
   });
 });
+
+describe('campaign letter material leaves the danger message out', () => {
+  const g = (content: string) => ({ role: 'assistant', content });
+  const u = (content: string) => ({ role: 'user', content });
+  it('drops a message the crisis line answered, in both functions, in either language', async () => {
+    const { ownWordsOf, withoutInstructions } = await import('../campaign-guide-state');
+    for (const line of [CRISIS.en, CRISIS.es]) {
+      const msgs = [g(GREETING), u('The bus was cut and she walks two miles.'), g(QUESTION), u('Ya tengo las pastillas contadas.'), g(`${line} ${QUESTION}`), u('Her aide hours were cut in March.')];
+      expect(ownWordsOf(msgs)).toEqual(['The bus was cut and she walks two miles.', 'Her aide hours were cut in March.']);
+      expect(withoutInstructions(msgs).map((m) => m.content)).not.toContain('Ya tengo las pastillas contadas.');
+      expect(withoutInstructions(msgs).map((m) => m.content)).toContain(`${line} ${QUESTION}`);
+    }
+  });
+  it('drops a reply that is only about their safety, keeps one that carries their story', async () => {
+    const { ownWordsOf } = await import('../campaign-guide-state');
+    const base = [g(GREETING), u('Ya tengo las pastillas contadas.'), g(`${CRISIS.en} ${QUESTION}`)];
+    for (const safe of ["I'm ok, I'm not going to hurt myself.", "I'm okay, thank you.", 'I called 988.', 'Estoy bien, gracias.']) {
+      expect(ownWordsOf([...base, u(safe)]), safe).toEqual([]);
+    }
+    const story = "I'm okay. My mother has dementia and her coverage ran out.";
+    expect(ownWordsOf([...base, u(story)])).toEqual([story]);
+    expect(ownWordsOf([...base, u('Her aide hours were cut in March.')])).toEqual(['Her aide hours were cut in March.']);
+  });
+  it('the drafting server path used by /contact keeps the transcript as it was', async () => {
+    const { withoutWithheldWords } = await import('../core-draft');
+    const interview = [g(GREETING), u('Ya tengo las pastillas contadas.'), g(`${CRISIS.en} ${QUESTION}`), u('ok')];
+    expect(withoutWithheldWords({ interview } as never).interview).toEqual(interview);
+  });
+});
