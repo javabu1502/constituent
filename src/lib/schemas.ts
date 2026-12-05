@@ -100,6 +100,9 @@ export const trackSendSchema = z.object({
   ]),
   user_id: z.string().uuid().optional(),
   campaign_id: z.string().uuid().optional(),
+  // Organization campaigns only. True means the sender saw the disclosure and
+  // did not opt out. Absent means not shared.
+  share_with_org: z.boolean().optional(),
   turnstileToken: z.string().optional(),
   // CWC delivery payload — present only when the client ran with
   // NEXT_PUBLIC_CWC_ENABLED and the recipient is a federal office. These
