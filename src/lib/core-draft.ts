@@ -258,11 +258,9 @@ export async function draftCoreMessage(dataIn: CoreInput, campaignIn: CoreCampai
             : ''
         }${hasStory ? '' : ' The constituent shared no words of their own. Do not invent reasons they hold this view. State the position plainly and ask the official to weigh it.'}`
       : 'The constituent has not stated a position. The letter states no position: it never says they support or oppose, are undecided, are still weighing or are still forming a view. Say who they are and what they told us, then ask the official to consider their experience.'
-    : `This campaign asks officials to ${campaign.direction === 'oppose' ? 'OPPOSE' : 'SUPPORT'} it. Argue that side clearly.${
-        doubt
-          ? ` The constituent is not certain ("${doubt.slice(0, 160)}"). Their letter supports the campaign's ask without claiming a certainty they did not express: state the position as what they think ("I think ${campaign.bill_ref || 'this'} would help", "I lean toward supporting it"), never "I strongly support" or "I am certain". Keep the doubt or concern they raised as their own, in their words. Never write that their concern "is addressed", "is answered" or "is resolved" unless they said so.`
-          : ''
-      }`;
+    : doubt
+    ? `The organization behind this campaign asks officials to ${campaign.direction === 'oppose' ? 'OPPOSE' : 'SUPPORT'} it. That is the organization's position, not the constituent's, and the letter does not take it for them. The constituent is unsure or agrees with only part of it ("${doubt.slice(0, 160)}"). The letter states their own position in their own words: the doubt they raised, the part they like and the part they do not, as they said it. Never write "I support", "I oppose", "I lean toward" or any other stance they did not state. The ask is what the constituent asked for when they gave one. When they gave none, the ask requests that the official weigh the concern they raised before voting. Never write "Please vote yes" or "Please vote no". Never write that their concern "is addressed", "is answered" or "is resolved" unless they said so.`
+    : `This campaign asks officials to ${campaign.direction === 'oppose' ? 'OPPOSE' : 'SUPPORT'} it. Argue that side clearly.`;
 
   // Length follows the reader. Congressional offices skim; state legislators
   // often read the letter themselves and have smaller staffs, so a state-only
@@ -391,7 +389,9 @@ Return ONLY JSON. Inside JSON string values, write any quotation marks as single
       : campaign && !campaign.is_official && !isNeutralAction(campaign)
       ? campaign.direction === 'oppose' ? 'oppose' : 'support'
       : null;
-  const askInstruction = buildAskInstruction({
+  // A person who is unsure has no side for the code to enforce: the ask is theirs, or a request to weigh their concern.
+  const askVerb = doubt ? null : stanceVerb;
+  const askInstruction = doubt ? '' : buildAskInstruction({
     ask: campaign?.ask,
     billRef: campaign?.bill_ref,
     stageGoal: campaign?.stage_goal,
@@ -560,12 +560,12 @@ Draft the core message.`;
         const verdict: ClaimVerdict | null = await judgeClaims({
           personTurns: figureTurns,
           material: [letterCtx.material, campaign?.ask ? `ASK: ${campaign.ask}` : '', points.length ? `TALKING POINTS:\n${points.join('\n')}` : ''].filter(Boolean).join('\n'),
-          position: campaign ? (stanceVerb ? `the constituent ${stanceVerb === 'oppose' ? 'opposes' : 'supports'} ${campaign.bill_ref || campaign.headline}` : 'no side taken; the campaign asks what they think') : `their goal: ${inputGoal || 'none stated'}`,
+          position: campaign ? (doubt ? 'the constituent is unsure or agrees with only part of it, and states no side' : stanceVerb ? `the constituent ${stanceVerb === 'oppose' ? 'opposes' : 'supports'} ${campaign.bill_ref || campaign.headline}` : 'no side taken; the campaign asks what they think') : `their goal: ${inputGoal || 'none stated'}`,
           letter: body,
           framing: [String(out?.opening ?? ''), String(out?.ask ?? '')].map((x) => x.trim()).filter(Boolean).join('\n'),
         });
         if (verdict) {
-          const v = { ...verdict, stanceOk: verdict.stanceOk || !stanceVerb };
+          const v = { ...verdict, stanceOk: verdict.stanceOk || !askVerb };
           if (v.flagged.length || !v.stanceOk || v.accusesCrime) claimNote = claimRedraftNote(v, { verb: stanceVerb === 'oppose' || stanceVerb === 'support' ? stanceVerb : null, billRef: campaign?.bill_ref });
           console.info('[generate-core] claim judge:', JSON.stringify({ flagged: v.flagged, stanceOk: v.stanceOk, accusesCrime: !!v.accusesCrime }));
           accusesCrime = !!v.accusesCrime;
@@ -725,7 +725,7 @@ Draft the core message.`;
       // Frame checks (retry once with a pointed correction; the body itself
       // is fine, so a second miss just drops the frame field to the pools).
       const askText = String(out?.ask ?? '').trim();
-      if (attempt === 0 && askText && campaign && !campaign.is_official && askContradictsStance(askText, stanceVerb)) {
+      if (attempt === 0 && askText && campaign && !campaign.is_official && askContradictsStance(askText, askVerb)) {
         correction = `YOUR PREVIOUS "ask" argued against the campaign's position ("${askText.slice(0, 120)}"). This campaign asks officials to ${stanceVerb?.toUpperCase()} it. Rewrite the ask on that side.`;
         rejects.push(`attempt ${attempt}: ${correction.slice(0, 120)}`);
         body = '';
@@ -935,15 +935,18 @@ Draft the core message.`;
         ? null
         : rawAsk.length >= 10 && askInEnglish && rawAsk.length <= 400 && !/^dear\b/i.test(rawAsk) && !askRepeatsBill(rawAsk, campaign?.bill_ref) && !askLeadRepeatsBody(rawAsk, body) && askBorrowedSentences(rawAsk, `${letterCtx.supporter} ${personalWhy} ${inputGoal}`, campaign?.ask ?? '').length === 0 && detectUnsourcedStats(rawAsk, statSource).length === 0 && askAddressesOfficial(rawAsk)
         ? campaign?.bill_ref
-          ? validateCampaignAsk(rawAsk, campaign.bill_ref, stanceVerb, campaign.stage_goal) ? rawAsk : null
-          : campaign && !campaign.is_official && askContradictsStance(rawAsk, stanceVerb)
+          ? doubt ? rawAsk : validateCampaignAsk(rawAsk, campaign.bill_ref, stanceVerb, campaign.stage_goal) ? rawAsk : null
+          : campaign && !campaign.is_official && askContradictsStance(rawAsk, askVerb)
           ? null
           : rawAsk
         : null;
     // Never lose the ask: when it is missing or failed a check, build it from the campaign's own ask and bill reference.
     let askFinal = ask;
     if (!askFinal && campaign && (campaign.bill_ref || campaign.ask)) {
-      askFinal = deterministicAsk({ ask: campaign.ask, billRef: campaign.bill_ref, stageGoal: campaign.stage_goal, stance: stanceVerb === 'oppose' ? 'oppose' : 'support' });
+      // An unsure person's fallback asks for their concern to be weighed; the campaign's vote line is never put in their mouth.
+      askFinal = doubt
+        ? campaign.bill_ref ? `Please weigh the concern I raised before you vote on ${campaign.bill_ref}.` : null
+        : deterministicAsk({ ask: campaign.ask, billRef: campaign.bill_ref, stageGoal: campaign.stage_goal, stance: stanceVerb === 'oppose' ? 'oppose' : 'support' });
       if (askFinal) repaired.push('ask');
     }
     // The sentence the ask opens with is the person's own, said once: the same sentence in the body is dropped from the body.
@@ -970,7 +973,7 @@ Draft the core message.`;
     if (!subjectFinal && campaign) {
       // A rebuilt subject is the bill reference or the topic alone, in the campaign's direction: never a fragment of the person's sentence.
       const verb = campaign.stage_goal === 'cosponsor' ? 'cosponsor' : stanceVerb === 'oppose' ? 'oppose' : 'support';
-      const made = campaign.bill_ref && !campaign.is_official && !isNeutralAction(campaign) ? `Please ${verb} ${campaign.bill_ref}` : clipAtSentence(deDash(campaign.headline), 90);
+      const made = campaign.bill_ref && !campaign.is_official && !isNeutralAction(campaign) ? (doubt ? `Constituent letter on ${campaign.bill_ref}` : `Please ${verb} ${campaign.bill_ref}`) : clipAtSentence(deDash(campaign.headline), 90);
       if (made && made.length >= 8) { subjectFinal = made; repaired.push('subject'); }
     }
     if (repaired.length) console.info('[generate-core] repaired in code:', repaired.join(', '));
@@ -1004,7 +1007,7 @@ Draft the core message.`;
       console.warn('[generate-core] refused: an official title or drafting number is in the text after repair');
       return NextResponse.json({ error: 'Could not draft a message. Please try again' }, { status: 502 });
     }
-    return NextResponse.json({ body, subject: subjectFinal, subject_drafted: subjectDrafted && !!subjectFinal, subject_personal: truth.subject, subject_reason: truth.reason, opening: openingFinal, ask: askFinal, jurisdiction, jurisdiction_reason, federal_chamber, jurisdiction_source: routingSource, body_es, original });
+    return NextResponse.json({ body, subject: subjectFinal, subject_drafted: subjectDrafted && !!subjectFinal, subject_personal: truth.subject ?? (doubt && campaign?.bill_ref ? `Constituent letter on ${campaign.bill_ref}` : null), subject_reason: truth.reason, opening: openingFinal, ask: askFinal, jurisdiction, jurisdiction_reason, federal_chamber, jurisdiction_source: routingSource, body_es, original });
   } catch (err) {
     console.error('[generate-core] failed:', err);
     return NextResponse.json({ error: 'Message drafting is unavailable right now' }, { status: 503 });

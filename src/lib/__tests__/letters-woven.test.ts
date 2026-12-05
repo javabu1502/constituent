@@ -143,11 +143,12 @@ describe('j: stance wording follows how firmly the person spoke', () => {
   const camp = { ...base, headline: 'Phones away during class: support SB 444', description: 'Ask your state legislators to support SB 444.', bill_ref: 'SB 444', ask: 'Vote yes on SB 444.', message_template: 'SB 444 keeps exceptions for medical needs and emergencies.' };
   const lines = ["I'm not totally sure about this but my daughter is on her phone all day.", 'A 40 minute lockdown last spring worries me, I want to reach her.'];
   const body = 'I think SB 444 would help my daughter, who is on her phone all day. A 40 minute lockdown last spring worries me because I want to reach her. SB 444 keeps exceptions for medical needs and emergencies.';
-  it('tells the model to state a view with the doubt they expressed', async () => {
+  it('tells the model to state their own doubt and no stance they did not state', async () => {
     queue.push(out({ body, subject: 'SB 444 and my daughter', opening: 'I am writing as your constituent about SB 444.', ask: 'Please vote yes on SB 444.' }));
     await run(camp, lines);
-    expect(systems[0]).toContain('not certain');
-    expect(systems[0]).toContain('"I think SB 444 would help"');
+    expect(systems[0]).toContain('unsure or agrees with only part of it');
+    expect(systems[0]).toContain('Never write "I support", "I oppose", "I lean toward"');
+    expect(systems[0]).not.toContain('"I think SB 444 would help"');
     expect(systems[0]).toMatch(/Never write that their concern/);
   });
   it('a certain person gets no hedging instruction', async () => {

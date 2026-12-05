@@ -27,6 +27,7 @@
  * Model calls per turn: the judge (1) and the wording (1, plus at most two retries).
  */
 import { extractJSON } from './claude';
+import { hasFixedPosition } from './campaign-stance';
 import { campaignCeiling, campaignGuideCtx, campaignGuideDef, campaignStop, SAYS_NOTHING_PERSONAL, VIEW_QUESTION_BROAD, isContraryToCampaign, withholdSentences, type GuideSurface, type StopReason } from './campaign-guide-state';
 import {
   checkCampaignReply, correctionText, declinedOf, hardOf, SIMPLE_INSTRUCTION, SIMPLE_VIEW_INSTRUCTION, styleOf,
@@ -284,6 +285,9 @@ async function runTurn(opts: CampaignTurnOptions, known: string[], preJudged: Ca
     }
   };
   // A turn that ends without the judge (a stop rule) still asks it about an accusation when the message is long enough to hold one.
+  // The judge reads a clear side opposite to the campaign's own: the same fixed line as an explicit "I oppose", no questions, no draft. Unsure, mixed or no side (view null) never counts.
+  const fixedSide = hasFixedPosition(campaign) ? (campaign.direction as 'support' | 'oppose') : null;
+  const judgedContrary = () => !!fixedSide && !!judged?.view && judged.view !== fixedSide && !!lines.contrary;
   if (stop && judge && lastUser && lastUser.kind !== 'redirect' && couldHoldAccusation(lastUser.text)) {
     await consult();
     if (judged?.accusation && !preJudged) return { flagged: judged };
@@ -295,6 +299,7 @@ async function runTurn(opts: CampaignTurnOptions, known: string[], preJudged: Ca
   // 3. The judge, the only rule that says "enough": every turn that reaches here, a short opening included.
   await consult();
   if (judged?.accusation && !preJudged) return { flagged: judged };
+  if (judgedContrary()) return done(lines.contrary!(ctx), 'say', 'contrary', 'fixed', 'contrary');
 
   // Where they stand, on an open weigh-in: said in their words, asked, or declined. The letter states no position without it, so the view is asked before the close when there is room.
   // The judge reads a side off their own lines on an open weigh-in ("members of Congress should not be trading stocks"), as well as the markers.
