@@ -37,6 +37,7 @@ import {
   type CampaignLink,
 } from '@/lib/campaign-counts';
 import { isTopic } from '@/lib/campaign-actions';
+import { fetchSharedLetters } from '@/lib/shared-letters';
 import { decidedLabel } from '@/lib/campaign-phase';
 
 interface PageProps {
@@ -343,6 +344,12 @@ export default async function CampaignAnalyticsPage({ params }: PageProps) {
   ];
   const analyticsCampaignIds = countLinks.map((l) => l.id);
 
+  // Which letters the sender chose to share with the organization. Only ids
+  // go to the page. The text is read one letter at a time, when the owner asks.
+  const sharedLetterIds = isOwner && campaign.is_official === false
+    ? await fetchSharedLetters(admin, analyticsCampaignIds, false)
+    : new Map<string, string>();
+
   // An action belongs to a bill. Its page should say which, and link back.
   const { data: parentCampaign } = campaign.parent_campaign_id
     ? await admin
@@ -489,6 +496,8 @@ export default async function CampaignAnalyticsPage({ params }: PageProps) {
       .sort((a, b) => String(b.created_at ?? '').localeCompare(String(a.created_at ?? '')))
       .map((m) => ({
       created_at: m.created_at as string,
+      id: String(m.id),
+      shared: sharedLetterIds.has(String(m.id)),
       name: m.advocate_name ?? null,
       city: m.advocate_city ?? null,
       state: m.advocate_state ?? null,
@@ -496,10 +505,8 @@ export default async function CampaignAnalyticsPage({ params }: PageProps) {
       party: m.legislator_party ?? null,
       method: m.delivery_method ?? null,
       status: m.delivery_status ?? null,
-      // The message text is deliberately NOT sent to the organization's
-      // browser. See the note in MessageBrowser: the privacy policy promises
-      // a constituent's letter is never handed to a political organization,
-      // and nothing at the point of collection says otherwise.
+      // The letter text is not sent with the page. A shared row gets a
+      // "Read letter" control that asks for that one letter.
     })),
   };
 

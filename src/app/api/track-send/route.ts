@@ -338,6 +338,8 @@ export async function POST(request: NextRequest) {
     // or already existed.
     let messageRowId: string | null = null;
 
+    const shareWithOrg = !!body.campaign_id && body.share_with_org === true;
+
     // One row per person per official per campaign, not one per click.
     //
     // She opens her mail app, copies the text, comes back and opens it again.
@@ -386,9 +388,7 @@ export async function POST(request: NextRequest) {
       messageRowId = existing.id;
     }
 
-    const { data, error } = messageRowId
-      ? { data: { id: messageRowId }, error: null }
-      : await supabase.from('messages').insert({
+    const messageRow: Record<string, unknown> = {
       advocate_name: body.advocate_name,
       advocate_email: normalizeEmail(body.advocate_email) || null,
       advocate_city: body.advocate_city,
@@ -409,13 +409,30 @@ export async function POST(request: NextRequest) {
       // Only retain the message text for signed-in users, so they can re-read it
       // in their dashboard. Anonymous sends keep the trend metadata above but we
       // do NOT store what they wrote (left empty).
-      message_body: verifiedUserId ? body.message_body : '',
+      // The one other case: a letter sent through an organization's campaign
+      // by someone who was shown the disclosure and did not opt out.
+      message_body: verifiedUserId || shareWithOrg ? body.message_body : '',
       delivery_method: body.delivery_method,
       delivery_status: body.delivery_status,
       message_intent: body.message_intent || null,
       user_id: verifiedUserId,
       campaign_id: body.campaign_id || null,
-        }).select('id').single();
+    };
+    // Only organization-campaign sends carry the flag. Absent means not
+    // shared, which is also the column default.
+    if (body.campaign_id) messageRow.share_with_org = shareWithOrg;
+    let inserted: { data: { id: string } | null; error: { code?: string; message?: string } | null } = messageRowId
+      ? { data: { id: messageRowId }, error: null }
+      : await supabase.from('messages').insert(messageRow).select('id').single();
+    // A database that has not had the share_with_org migration yet has no such
+    // column. Store the row without it, and without the letter text, so the
+    // send still records and nothing is shared.
+    if (inserted.error && body.campaign_id && /share_with_org/.test(inserted.error.message ?? '')) {
+      delete messageRow.share_with_org;
+      messageRow.message_body = verifiedUserId ? body.message_body : '';
+      inserted = await supabase.from('messages').insert(messageRow).select('id').single();
+    }
+    const { data, error } = inserted;
 
     if (error) {
       console.error('[track-send] Supabase insert error:', error);

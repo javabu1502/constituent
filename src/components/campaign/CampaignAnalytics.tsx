@@ -56,6 +56,10 @@ interface AdvocacyAnalytics {
     party: string | null;
     method: string | null;
     status: string | null;
+    /** Message id, used to ask for the letter. */
+    id?: string;
+    /** The sender chose to share this letter with the organization. */
+    shared?: boolean;
     /** English rendering when the story was written in Spanish. */
     body_en?: string | null;
     language?: string;
@@ -740,6 +744,36 @@ function AdvocateOverview({
   );
 }
 
+function ReadLetter({ slug, messageId }: { slug: string; messageId: string }) {
+  const [state, setState] = useState<'closed' | 'loading' | 'open' | 'failed'>('closed');
+  const [text, setText] = useState('');
+  const open = async () => {
+    if (text) { setState('open'); return; }
+    setState('loading');
+    try {
+      const res = await fetch(`/api/campaigns/${slug}/participants?letter=${encodeURIComponent(messageId)}`);
+      const data = res.ok ? await res.json() : null;
+      if (typeof data?.letter === 'string' && data.letter) { setText(data.letter); setState('open'); }
+      else setState('failed');
+    } catch {
+      setState('failed');
+    }
+  };
+  return (
+    <div className="mt-2">
+      <button
+        type="button"
+        onClick={() => (state === 'open' ? setState('closed') : open())}
+        className="text-sm font-medium text-purple-700 dark:text-purple-300 hover:underline"
+      >
+        {state === 'open' ? 'Hide letter' : state === 'loading' ? 'Loading' : 'Read letter'}
+      </button>
+      {state === 'failed' && <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">We could not load this letter.</p>}
+      {state === 'open' && <p className="mt-2 whitespace-pre-wrap text-sm text-gray-800 dark:text-gray-200">{text}</p>}
+    </div>
+  );
+}
+
 function MessageBrowser({ messages, slug, isDemo = false }: { messages: NonNullable<AdvocacyAnalytics['messages']>; slug: string; isDemo?: boolean }) {
   const [q, setQ] = useState('');
   const [stateFilter, setStateFilter] = useState('');
@@ -794,7 +828,7 @@ function MessageBrowser({ messages, slug, isDemo = false }: { messages: NonNulla
         )}
       </div>
       <p className="text-xs text-gray-500 dark:text-gray-400 mb-3">
-        Who took part, to which official, and what happened. This list also holds calls, copied text, opened office forms and failed deliveries, so it is longer than Letters sent. The text of each letter is private to the person who wrote it. Showing {filtered.length.toLocaleString()} of {messages.length.toLocaleString()} rows.
+        Who took part, to which official, and what happened. This list also holds calls, copied text, opened office forms and failed deliveries, so it is longer than Letters sent. Open a row to read the letter when the person chose to share it. Showing {filtered.length.toLocaleString()} of {messages.length.toLocaleString()} rows.
       </p>
       <div className="flex flex-wrap gap-2 mb-4">
         <input
@@ -848,17 +882,12 @@ function MessageBrowser({ messages, slug, isDemo = false }: { messages: NonNulla
                 {m.created_at ? new Date(m.created_at).toLocaleDateString() : ''}
               </span>
             </summary>
-            {/* What they wrote is not shown. A constituent's letter to their
-                own representative is between them and that office; the
-                privacy policy promises it is never handed to a political
-                organization, and nothing at the point of collection tells
-                them otherwise. The campaign gets who took part, who they
-                reached, and whether it arrived. */}
             <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
               {[m.official && `To ${m.official}`, m.party, m.method && deliveryMethodLabel(m.method), m.status && deliveryStatusLabel(m.status)]
                 .filter(Boolean)
                 .join(' · ')}
             </p>
+            {m.shared && m.id && !isDemo && <ReadLetter slug={slug} messageId={m.id} />}
           </details>
         ))}
         {filtered.length > 300 && (

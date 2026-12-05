@@ -6,6 +6,11 @@ export const metadata: Metadata = {
   description: 'How My Democracy handles your data. What we store when you send a message, how we use it, and how to request deletion. We never sell your data.',
 };
 
+// The day the organization letter change takes effect. Replace before launch.
+const EFFECTIVE_DATE = 'EFFECTIVE_DATE';
+// Month shown at the top of the page.
+const LAST_UPDATED = 'December 2026';
+
 export default function PrivacyPage() {
   return (
     <div className="py-12 px-4">
@@ -14,7 +19,7 @@ export default function PrivacyPage() {
           Privacy Policy
         </h1>
         <p className="text-gray-500 dark:text-gray-400 mb-10">
-          Last updated: November 2026
+          Last updated: {LAST_UPDATED}
         </p>
 
         <div className="prose prose-gray dark:prose-invert max-w-none">
@@ -129,11 +134,11 @@ export default function PrivacyPage() {
                 <li>That your email is <strong className="text-gray-900 dark:text-white">linked to your account</strong>, so your message history is yours to read</li>
               </ul>
               <p className="bg-blue-50 dark:bg-blue-900/30 border border-blue-200 dark:border-blue-700 rounded-lg p-4 text-blue-800 dark:text-blue-300">
-                <strong>If you send a message without an account, we do not store the text of what you wrote with the trend information.</strong> The one exception is a message you send to a congressional office through this site, which is kept in our delivery records as described above.
+                <strong>If you send a message without an account, we do not store the text of what you wrote with the trend information.</strong> The one exception is a message you send to a congressional office through this site, which is kept in our delivery records as described above. The other exception is a letter you send through an organization&rsquo;s campaign without unticking the box at send. We keep that letter so the organization can read it.
               </p>
               <p className="bg-green-50 dark:bg-green-900/30 border border-green-200 dark:border-green-700 rounded-lg p-4 text-green-800 dark:text-green-300">
                 <strong>We never sell your messages or personal information, and we never give them to advertisers.</strong> When you send a message to an official through this site, we deliver your name, address, email, and message to that office, because that is what you asked us to do. Nothing goes to any office you did not choose.
-                {' '}If you took part through an organization&rsquo;s campaign, that organization can see that you took part: your name, your city and state, which official you wrote to, and whether it arrived. <strong className="text-gray-900 dark:text-white">It never sees what you wrote.</strong> Your message goes to the office, not to the campaign.
+                {' '}If you took part through an organization&rsquo;s campaign, that organization can see that you took part: your name, your city and state, which official you wrote to, and whether it arrived. <strong className="text-gray-900 dark:text-white">The organization can also read the letter you send through its campaign, unless you tick the box at send that says you do not want it to.</strong> Letters sent before {EFFECTIVE_DATE} are not shown to organizations.
               </p>
             </div>
           </section>
@@ -470,7 +475,7 @@ export default function PrivacyPage() {
                 <strong className="text-gray-900 dark:text-white">Account data</strong> (profile, address, matched representatives, dashboard preferences) is retained as long as your account is active.
               </p>
               <p>
-                <strong className="text-gray-900 dark:text-white">Message history</strong> (the full text of your messages) is retained only for account holders, so you can view it in your dashboard. For sends without an account, no message text is stored, only the aggregate trend information described above.
+                <strong className="text-gray-900 dark:text-white">Message history</strong> (the full text of your messages) is retained only for account holders, so you can view it in your dashboard. For sends without an account, no message text is stored, only the aggregate trend information described above. The exceptions are the two described in the section on sending a message.
               </p>
               <p>
                 <strong className="text-gray-900 dark:text-white">Cached representative data</strong> (voting records, campaign finance, lobbying, committees) is refreshed periodically from public sources and is not personal data.

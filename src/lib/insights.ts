@@ -118,6 +118,9 @@ async function gatherSources(campaignId: string, kind: InsightKind): Promise<Ins
       .from('messages')
       .select('id, message_body, advocate_name, created_at')
       .in('campaign_id', ids)
+      // Only letters whose sender saw the disclosure and did not opt out. If
+      // the column does not exist yet the read errors and nothing is used.
+      .eq('share_with_org', true)
       .order('created_at', { ascending: false })
       .limit(MAX_SOURCES);
     return (data ?? [])

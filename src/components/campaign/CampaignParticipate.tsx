@@ -192,6 +192,9 @@ export function CampaignParticipate({
   // Org campaigns collect email (with notice) so the campaign can re-engage
   // participants when the bill advances. Official weigh-ins stay email-free.
   const collectEmail = !campaign.is_official && campaign.campaign_type !== 'storytelling';
+  // Organization campaigns tell the sender the organization can read the
+  // letter. Ticking the box opts out. Shared is the default after the notice.
+  const [hideLetterFromOrg, setHideLetterFromOrg] = useState(false);
   const [email, setEmail] = useState('');
   const [street, setStreet] = useState('');
   const [city, setCity] = useState('');
@@ -1022,6 +1025,7 @@ export function CampaignParticipate({
         delivery_status: deliveryStatus,
         message_intent: intentByOfficial[official.id],
         campaign_id: campaign.id,
+        share_with_org: collectEmail ? !hideLetterFromOrg : undefined,
         user_id: userId || undefined,
         turnstileToken: turnstileToken || undefined,
         // CWC delivery payload: ONLY on the "Send to Congress" click (never on
@@ -1524,6 +1528,23 @@ export function CampaignParticipate({
                   : undefined,
               )}
             </p>
+          </div>
+        )}
+
+        {collectEmail && (
+          <div>
+            <p className="text-sm text-gray-700 dark:text-gray-300">
+              {x.shareNotice(campaign.org_name || t.organizerFallback)}
+            </p>
+            <label className="mt-2 flex items-start gap-2 text-sm text-gray-700 dark:text-gray-300">
+              <input
+                type="checkbox"
+                checked={hideLetterFromOrg}
+                onChange={(e) => setHideLetterFromOrg(e.target.checked)}
+                className="mt-0.5 h-4 w-4 rounded border-gray-300 text-purple-600 focus:ring-purple-600"
+              />
+              <span>{x.shareOptOut(campaign.org_name || t.organizerFallback)}</span>
+            </label>
           </div>
         )}
 
