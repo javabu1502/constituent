@@ -10,8 +10,6 @@ import { STORY_COMPOSE_PROMPT } from '../story-interview-prompt';
 import { lengthNoteFor, settleTitle, fixMoney } from '../story-compose';
 import { restoredAskText, draftHasAsk } from '../story-ask';
 import { renderStoryEnglish } from '../language';
-const g = (content: string) => ({ role: 'assistant' as const, content });
-const t = (content: string) => ({ role: 'user' as const, content });
 
 describe('the Spanish ask and the other voice rules', () => {
   it('the compose prompt names the Spanish frame and the subjunctive', () => {
