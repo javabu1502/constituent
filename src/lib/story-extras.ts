@@ -82,11 +82,72 @@ export const EXTRAS_TIMEOUT_MS = 4000;
 export const EXTRAS_REDACT_TIMEOUT_MS = 8000;
 export const EXTRAS_MODEL = 'claude-haiku-4-5-20251001';
 export type ExtrasComplete = (system: string, user: string, signal: AbortSignal) => Promise<string>;
+const defaultRedact: ExtrasComplete = (system, user, signal) => callClaude(system, user, 400, { model: EXTRAS_MODEL, signal, temperature: 0, feature: 'story-summary-redact' });
 const defaultComplete: ExtrasComplete = (system, user, signal) => callClaude(system, user, 500, { model: EXTRAS_MODEL, signal, temperature: 0, feature: 'story-extras' });
 
 const EXTRAS_SYSTEM = `You read a personal story that someone approved, for an advocacy organization. Return ONLY JSON: {"pull_quote": "...", "summary": "..."}.
 "pull_quote": ONE sentence copied EXACTLY, character for character, from the story, 6 to 40 words. Prefer the sentence that says what they want understood or done, else the hardest fact. Never edit it.
 "summary": one or two neutral third-person sentences, at most 350 characters, using only facts stated in the story. No name. No slogans, no feelings or outcomes the story does not state. Same language as the story.`;
+
+const SUMMARY_REDACT_SYSTEM = `You anonymize a short third-person summary of a personal story. Remove identifying details only: names of people (including children), employers, street addresses, small or specific place names, phone numbers, emails, case or ID numbers. Replace each with a neutral phrase ("an employer", "a town nearby") or simply leave it out.
+Keep it in the third person ("A parent...", "A worker...", never "I" or "my"). Keep the language it is written in. Keep every fact, number and who did what exactly as it is. Add nothing: no new sentence, no feeling, no consequence, no opinion. Do not lengthen it: the result is no longer than the input. If nothing identifies the person, return the input unchanged.
+Return ONLY JSON: {"summary": "..."}`;
+
+const FIRST_PERSON_EN = /\b(I|I'm|I've|I'd|I'll|me|my|mine|myself|we|we're|we've|our|ours|us)\b/;
+const FIRST_PERSON_ES = /(^|[^\p{L}])(yo|mi|mis|me|nos|nuestro|nuestra|nuestros|nuestras|conmigo)(?![\p{L}])/iu;
+
+/** A summary written in the first person, in either language. The summary prompt asks for the third. */
+export function isFirstPerson(text: string): boolean {
+  return FIRST_PERSON_EN.test(text) || FIRST_PERSON_ES.test(text);
+}
+
+/** The longest run of whole sentences that fits `cap`, or null. Never cuts inside a word. */
+export function cutAtSentence(text: string, cap: number): string | null {
+  const t = squash(text);
+  if (t.length <= cap) return t;
+  const sents = sentencesOf(t);
+  let out = '';
+  for (const s of sents) {
+    const next = out ? `${out} ${s}` : s;
+    if (next.length > cap) break;
+    out = next;
+  }
+  return out && /[.!?]$/.test(out) ? out : null;
+}
+
+/** A summary that passes the anonymous redaction, or null. The redaction has its own instruction (identifying details out, third
+ *  person, nothing added). The result is dropped, never stored, when it is in the first person, over the limit, or longer than
+ *  what went in by more than a few words: in round 9 the story redaction pass rewrote and lengthened summaries, and a hard cut
+ *  then landed mid-word. */
+async function redactedSummary(
+  summary: string | null,
+  level: AttributionLevel,
+  name: string | null | undefined,
+  redact: ExtrasComplete,
+): Promise<string | null> {
+  const pre = shortText(summary, SUMMARY_CAP * 3);
+  if (!pre || isFirstPerson(pre)) return null;
+  let text = pre;
+  if (level === 'anonymous') {
+    try {
+      const ctl = new AbortController();
+      const out = await redact(SUMMARY_REDACT_SYSTEM, pre, ctl.signal);
+      const j = extractJSON(out) as { summary?: unknown } | null;
+      if (!j || typeof j.summary !== 'string' || !j.summary.trim()) return null;
+      text = shortText(j.summary, SUMMARY_CAP * 3) ?? '';
+    } catch {
+      return null;
+    }
+    if (!text || isFirstPerson(text) || nWords(text) > nWords(pre) + 4) return null;
+  } else {
+    const r = await applyAttribution(pre, level, name);
+    if (r.failed) return null;
+    text = shortText(r.final_body, SUMMARY_CAP * 3) ?? '';
+  }
+  if (level !== 'named') text = stripName(text, name);
+  if (level !== 'named' && text.length > SUMMARY_CAP) return null;
+  return cutAtSentence(text, SUMMARY_CAP);
+}
 
 /**
  * The summary and pull quote the organization sees, derived at submission
@@ -98,7 +159,7 @@ export async function deriveStoryExtras(
   finalBody: string,
   level: AttributionLevel,
   name: string | null | undefined,
-  opts: { complete?: ExtrasComplete; timeoutMs?: number; redactTimeoutMs?: number } = {},
+  opts: { complete?: ExtrasComplete; redact?: ExtrasComplete; timeoutMs?: number; redactTimeoutMs?: number } = {},
 ): Promise<{ summary: string | null; pull_quote: string | null }> {
   const nothing = { summary: null, pull_quote: null };
   const ms = opts.timeoutMs ?? EXTRAS_TIMEOUT_MS;
@@ -118,8 +179,8 @@ export async function deriveStoryExtras(
     const rawSummary = typeof json?.summary === 'string' ? json.summary : null;
     // Step 2: the redaction pass on the summary (anonymous only), with its own limit. A summary it cannot finish in time is
     // dropped, never stored raw; the quote is an exact sentence of the approved body and does not wait on it.
-    const { summary } = await within(attributedExtras(rawSummary, null, level, name), redactMs, nothing);
-    return { summary: summary ? summary.slice(0, SUMMARY_CAP) : null, pull_quote: quote };
+    const summary = await within(redactedSummary(rawSummary, level, name, opts.redact ?? defaultRedact), redactMs, null);
+    return { summary, pull_quote: quote };
   } catch (err) {
     console.error('[stories] summary/quote derivation failed:', err instanceof Error ? err.message : err);
     return nothing;

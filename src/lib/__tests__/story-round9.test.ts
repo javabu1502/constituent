@@ -1,12 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 
 // Round 9 story faults. The model is always mocked: nothing here reaches the network.
-const mockCallClaude = vi.fn();
-vi.mock('@/lib/claude', async (orig) => ({
-  ...(await orig<typeof import('@/lib/claude')>()),
-  callClaude: (...a: unknown[]) => mockCallClaude(...a),
-}));
-
 import { isAskDecline, isAskReply, askCandidate } from '../story-ask';
 import { composeStory, shortAnswerContext } from '../story-compose';
 import { draftProblemDetails, tellerNotes, newProperNouns, titleCodeFaults } from '../story-draft-check';
@@ -212,27 +206,72 @@ describe('fix 5: the already-said guard needs the answer to THAT question', () =
 });
 
 describe('fix 6: the summary and quote get a limit each', () => {
+  const body = 'They cut the 18 bus at night. I pay about $22 a night for Uber to get home. I want decision-makers to bring back the late run.';
+  const quote = 'I want decision-makers to bring back the late run.';
   it('a summary call (30 ms) and a redaction call (60 ms) both finish inside a 50 ms limit per step', async () => {
-    mockCallClaude.mockImplementation(() => new Promise((res) => setTimeout(() => res(JSON.stringify({ redacted: 'A worker says the late bus was cut and she pays $22 a night to get home.', flagged: [] })), 60)));
-    const body = 'They cut the 18 bus at night. I pay about $22 a night for Uber to get home. I want decision-makers to bring back the late run.';
     const out = await deriveStoryExtras(body, 'anonymous', 'Ana Lopez', {
       timeoutMs: 50,
       redactTimeoutMs: 200,
-      complete: () => new Promise((res) => setTimeout(() => res(JSON.stringify({ pull_quote: 'I want decision-makers to bring back the late run.', summary: 'A worker says the late bus was cut.' })), 30)),
+      complete: () => new Promise((res) => setTimeout(() => res(JSON.stringify({ pull_quote: quote, summary: 'A worker says the late bus was cut.' })), 30)),
+      redact: () => new Promise((res) => setTimeout(() => res(JSON.stringify({ summary: 'A worker says the late bus was cut.' })), 60)),
     });
-    expect(out.pull_quote).toBe('I want decision-makers to bring back the late run.');
-    expect(out.summary).toMatch(/\$22 a night/);
+    expect(out.pull_quote).toBe(quote);
+    expect(out.summary).toBe('A worker says the late bus was cut.');
   });
   it('a redaction that is late costs the summary only, never the quote, and the raw summary is never stored', async () => {
-    mockCallClaude.mockImplementation(() => new Promise(() => undefined));
-    const body = 'They cut the 18 bus at night. I pay about $22 a night for Uber to get home. I want decision-makers to bring back the late run.';
     const out = await deriveStoryExtras(body, 'anonymous', null, {
       timeoutMs: 50,
       redactTimeoutMs: 40,
-      complete: async () => JSON.stringify({ pull_quote: 'I want decision-makers to bring back the late run.', summary: 'A worker says the late bus was cut.' }),
+      complete: async () => JSON.stringify({ pull_quote: quote, summary: 'A worker says the late bus was cut.' }),
+      redact: () => new Promise(() => undefined),
     });
     expect(out.summary).toBeNull();
-    expect(out.pull_quote).toBe('I want decision-makers to bring back the late run.');
+    expect(out.pull_quote).toBe(quote);
+  });
+});
+
+describe('summary redaction (PR 88 check): its own instruction, and a result that is wrong is dropped, never cut', () => {
+  const body = 'My husband has diabetes and we lost our insurance when the place where I worked closed. I want decision-makers to cap insulin costs.';
+  const run = (summary: string, redacted: string | null, level: 'anonymous' | 'named' = 'anonymous') => {
+    let sys = '';
+    return deriveStoryExtras(body, level, 'Ana Ruiz', {
+      complete: async () => JSON.stringify({ summary, pull_quote: 'I want decision-makers to cap insulin costs.' }),
+      redact: async (s) => ((sys = s), redacted === null ? 'not json' : JSON.stringify({ summary: redacted })),
+    }).then((o) => ({ ...o, sys }));
+  };
+  it('keeps a third-person redaction of the same length and gives the redaction its own instruction', async () => {
+    const o = await run('A woman whose husband has diabetes lost the family insurance when her workplace closed.', 'A woman whose husband has diabetes lost the family insurance when her employer closed.');
+    expect(o.summary).toBe('A woman whose husband has diabetes lost the family insurance when her employer closed.');
+    expect(o.sys).toMatch(/Remove identifying details only/);
+    expect(o.sys).toMatch(/Keep it in the third person/);
+    expect(o.sys).toMatch(/Add nothing/);
+  });
+  it('first person after redaction (p07, p03): null', async () => {
+    expect((await run('A parent pays $1,360 a month for child care.', 'I pay $1,360 a month for child care for my two children.')).summary).toBeNull();
+    expect((await run('A bus stop was removed and the child walks 2 miles.', 'A bus stop was removed, requiring my child to walk 2 miles each way.')).summary).toBeNull();
+  });
+  it('Spanish first person (p08, p09): null', async () => {
+    expect((await run('Una familia perdió el seguro médico cuando cerró el lugar de trabajo.', 'Mi esposo tiene diabetes y perdimos el seguro médico cuando cerró el lugar donde yo trabajaba.')).summary).toBeNull();
+    expect((await run('Una familia vive con moho en su apartamento.', 'Vivo en un apartamento con moho. Sigo buscando que se resuelva esta situación para proteger la salud de mi familia.')).summary).toBeNull();
+  });
+  it('lengthened by an invented sentence (p07): null', async () => {
+    const pre = 'A parent pays $1,360 a month for child care, more than the $1,300 rent.';
+    expect((await run(pre, `${pre} That increase has shaped every financial decision in the household and the family has felt it.`)).summary).toBeNull();
+  });
+  it('over the limit: whole sentences that fit, never a cut inside a word (p05)', async () => {
+    const s1 = 'A home care worker lost hours when the agency cut her shifts and now earns about $900 a month less than before the change.';
+    const long = `${s1} ${s1.replace('home care worker', 'worker')} ${s1.replace('home care worker', 'caregiver')}`;
+    const o = await run(long, long);
+    expect(o.summary === null || /[.!?]$/.test(o.summary!)).toBe(true);
+    expect(o.summary === null || o.summary!.length <= 400).toBe(true);
+  });
+  it('a failed redaction call: null, never the raw summary', async () => {
+    expect((await run('A parent pays $1,360 a month.', null)).summary).toBeNull();
+  });
+  it('named: no redaction call, the summary is kept', async () => {
+    const o = await run('Ana Ruiz pays $1,360 a month for child care.', 'x', 'named');
+    expect(o.summary).toBe('Ana Ruiz pays $1,360 a month for child care.');
+    expect(o.sys).toBe('');
   });
 });
 
