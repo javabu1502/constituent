@@ -7,6 +7,7 @@
  * Generic: the guide definition supplies the rubric, the examples and the piece ids.
  */
 import type { GuideCtx, GuideDef, JudgeRequest, JudgeVerdict, Msg, State } from './types';
+import { repairInnerQuotes } from '../json-repair';
 
 /** Room for the whole JSON: a verdict is about 80 tokens, and a cut-off one is a failure, not "everything missing". */
 export const JUDGE_MAX_TOKENS = 500;
@@ -54,7 +55,11 @@ export function parseVerdict(raw: string | null | undefined, def: GuideDef): Jud
   const b = raw.lastIndexOf('}');
   if (a < 0 || b <= a) return null;
   let o: unknown;
-  try { o = JSON.parse(raw.slice(a, b + 1)); } catch { return null; }
+  try { o = JSON.parse(raw.slice(a, b + 1)); } catch {
+    // A quote in the person's words that the model left unescaped inside "why" or "about".
+    const fixed = repairInnerQuotes(raw);
+    try { o = fixed ? JSON.parse(fixed) : null; } catch { return null; }
+  }
   if (!o || typeof o !== 'object') return null;
   const v = o as Record<string, unknown>;
   if (typeof v.enough !== 'boolean') return null;

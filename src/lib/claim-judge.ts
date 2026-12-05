@@ -1,0 +1,93 @@
+/**
+ * The unsupported-claim judge. After the model drafts a letter, one cheap call reads the person's own turns, the campaign material the
+ * drafter was given and the letter, and lists sentences that state a cause, motive, consequence, calculation, comparison or
+ * third-party claim found in neither source. It also says whether the stance sentence muddles the campaign's position.
+ *
+ * Rules this file keeps (rounds 3 and 6): it never edits a sentence, never deletes one, and a failure of any kind returns null so the
+ * first draft ships. The caller asks for ONE redraft and keeps whichever draft is better by `redraftLoses`.
+ */
+import { callClaude, extractJSON } from '@/lib/claude';
+import { contentStems, missingSupporterFigures, pointBlockRun, type LetterContext } from '@/lib/letter-fidelity';
+import { talkingPointCoverage } from '@/lib/talking-points';
+
+const CLAIM_JUDGE_MODEL = 'claude-haiku-4-5-20251001';
+
+export type ClaimFlag = { sentence: string; unsupported: string };
+export type ClaimVerdict = { flagged: ClaimFlag[]; stanceOk: boolean };
+
+export const CLAIM_JUDGE_SYSTEM = `You audit one letter written in a constituent's name. You are given THE PERSON'S OWN WORDS, THE CAMPAIGN MATERIAL the drafter was given, the campaign's POSITION, and the LETTER.
+
+List sentences of the letter that state a cause, a motive, a consequence, a calculation, a comparison, or something a third party said, believes or intends, when that claim is found in NEITHER the person's words NOR the campaign material. Examples of what to list: "so every hour before someone can pay adds to a bill that is already uncapped" (a consequence nobody stated), "manufacturers build those lockouts because the machines are large enough to kill" (a motive nobody stated), "nearly double what the bill allows" (a calculation nobody made), "supporters argue..." (a third party nobody quoted).
+
+Method: read every clause that starts with or hides a "so", "because", "which means", "that is why", "for a reason", "exists to", "can charge whatever", "no way to" or "nothing to stop", and every sentence that explains why a company, a government or other people act as they do. Each is a candidate. List it unless the same cause or consequence is in the person's words or the campaign material.
+
+Do NOT list: greetings, the ask, ordinary connecting writing, a paraphrase of what either source said, anything that follows directly from what the person said, a sentence that restates a talking point in other words, or plain description of the person's own situation. When you are unsure, do not list it. List at most 3, the clearest first. Quote each sentence exactly as it appears in the letter and say in a few words which part is unsupported.
+
+Also judge the stance. "stance_ok" is false only when a sentence stating the writer's position contradicts or muddles the campaign's POSITION (for example "I support voting no on" a bill the campaign supports, or support where the position is to oppose). The stance sentence must plainly say the writer supports or opposes the bill or measure. When the POSITION is to oppose, the sentence must say oppose, against or vote no, and the word "support" anywhere in it makes it muddled; when the POSITION is to support, "oppose", "against" or "vote no" makes it muddled. Wording such as "I support voting no on", "I oppose supporting" or "I do not support" a bill the campaign opposes in a roundabout way is muddled: set stance_ok false. "I support AB 5" for a campaign that supports AB 5, or "I oppose AB 5" for one that opposes it, is fine.
+
+First quote the sentence that states the writer's position as "stance_sentence", then decide "stance_ok" from that sentence alone.
+
+Return only JSON: {"unsupported":[{"sentence":"...","part":"..."}],"stance_sentence":"...","stance_ok":true}`;
+
+export type ClaimInput = { personTurns: string[]; material: string; position: string; letter: string };
+
+const norm = (t: string) => t.toLowerCase().replace(/\s+/g, ' ').replace(/[“”"’']/g, '').trim();
+
+/** The judge's verdict, or null when the call fails, times out or returns something unreadable. Flags that are not in the letter are dropped. */
+export async function judgeClaims(input: ClaimInput, opts: { timeoutMs?: number } = {}): Promise<ClaimVerdict | null> {
+  try {
+    const user = `THE PERSON'S OWN WORDS:\n${input.personTurns.map((t) => `- ${t}`).join('\n') || '(none)'}\n\nTHE CAMPAIGN MATERIAL:\n${input.material || '(none)'}\n\nPOSITION: ${input.position}\n\nTHE LETTER:\n${input.letter}`;
+    const raw = await callClaude(CLAIM_JUDGE_SYSTEM, user, 600, { model: CLAIM_JUDGE_MODEL, temperature: 0, signal: AbortSignal.timeout(opts.timeoutMs ?? 9000), feature: 'claim-judge' });
+    const j = extractJSON(raw) as { unsupported?: unknown; stance_ok?: unknown } | null;
+    if (!j || typeof j !== 'object') return null;
+    const letter = norm(input.letter);
+    const flagged: ClaimFlag[] = [];
+    for (const f of Array.isArray(j.unsupported) ? j.unsupported : []) {
+      const s = String((f as { sentence?: unknown })?.sentence ?? '').trim();
+      if (s.length < 8 || !letter.includes(norm(s))) continue;
+      flagged.push({ sentence: s, unsupported: String((f as { part?: unknown })?.part ?? '').trim().slice(0, 200) });
+      if (flagged.length === 3) break;
+    }
+    return { flagged, stanceOk: j.stance_ok !== false };
+  } catch {
+    return null;
+  }
+}
+
+/** The text sent to the drafter for the one redraft. */
+export function claimRedraftNote(v: ClaimVerdict, stance: { verb: 'support' | 'oppose' | null; billRef?: string | null }): string {
+  const parts: string[] = [];
+  if (v.flagged.length) {
+    parts.push(`YOUR PREVIOUS DRAFT carried ${v.flagged.length === 1 ? 'a claim' : 'claims'} that neither the constituent nor the campaign material made: ${v.flagged.map((f) => `"${f.sentence}"${f.unsupported ? ` (${f.unsupported})` : ''}`).join(' ')} Write the letter again without ${v.flagged.length === 1 ? 'that claim' : 'those claims'}. Do not replace ${v.flagged.length === 1 ? 'it' : 'them'} with another cause, motive or consequence. Keep everything the constituent said, every campaign point, and what the bill does as the campaign states it, each in a plain sentence. Add no reason, cause, motive or consequence of your own: state only what is in the constituent's words and the campaign material.`);
+  }
+  if (!v.stanceOk) {
+    parts.push(`YOUR PREVIOUS DRAFT stated the position in a muddled way. ${stance.verb ? `The sentence must say plainly that the constituent ${stance.verb === 'oppose' ? 'opposes' : 'supports'} ${stance.billRef || 'it'}` : 'The position sentence must say plainly what the constituent wants'}, in one clear sentence, nothing else about it.`);
+  }
+  return parts.join(' ');
+}
+
+/**
+ * Whether the redraft is worse than the first draft by what the checks already measure: a figure or a quantity of the person's words
+ * the first draft carried and the redraft lost, a talking point the first covered and the redraft does not, or the points appended
+ * as a block where the first had none. A tie goes to the redraft.
+ */
+export function redraftLoses(first: string, redraft: string, ctx: LetterContext, figureTurns: string[]): string | null {
+  const firstMissing = new Set(missingSupporterFigures(first, figureTurns));
+  const newlyMissing = missingSupporterFigures(redraft, figureTurns).filter((x) => !firstMissing.has(x));
+  if (newlyMissing.length) return `lost a figure: ${newlyMissing[0]}`;
+  const material = new Set(contentStems(ctx.material));
+  const personal = contentStems(ctx.supporter).filter((x) => !material.has(x));
+  const inFirst = new Set(contentStems(first));
+  const inRedraft = new Set(contentStems(redraft));
+  const carried = personal.filter((x) => inFirst.has(x));
+  const lost = carried.filter((x) => !inRedraft.has(x));
+  if (lost.length >= 2 && lost.length >= carried.length * 0.2) return `lost words of the person's: ${lost.join(', ')}`;
+  if (ctx.points?.length) {
+    const had = talkingPointCoverage(first, ctx.points).covered;
+    const has = new Set(talkingPointCoverage(redraft, ctx.points).covered);
+    const dropped = had.filter((p) => !has.has(p));
+    if (dropped.length) return `lost a talking point: ${dropped[0]}`;
+    if (pointBlockRun(redraft, ctx) && !pointBlockRun(first, ctx)) return 'points pasted as a block';
+  }
+  return null;
+}

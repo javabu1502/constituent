@@ -12,6 +12,7 @@ vi.mock('@/lib/claude', async () => {
     ...actual,
     callClaude: vi.fn(async (system: string, user: string, _m: number, opts: { feature?: string } = {}) => {
       if (opts.feature === 'point-check') return 'YES';
+      if (opts.feature === 'claim-judge') return '{"unsupported":[],"stance_ok":true}';
       calls.push({ system, user });
       return queue.length > 1 ? queue.shift()! : queue[0];
     }),

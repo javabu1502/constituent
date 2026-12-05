@@ -6,6 +6,7 @@
  */
 
 import { env } from './env';
+import { repairInnerQuotes } from './json-repair';
 import { toApiSystem, type SystemPrompt } from './system-blocks';
 import { logUsage } from './usage-log';
 
@@ -61,6 +62,12 @@ export function extractJSON(text: string): unknown {
         try { return JSON.parse(sub.slice(0, i + 1)); } catch { break; }
       }}
     }
+  }
+
+  // Last resort: a reply that is JSON except for unescaped quotes around a person's quoted words.
+  const repaired = repairInnerQuotes(cleaned);
+  if (repaired) {
+    try { return JSON.parse(repaired); } catch { /* ambiguous: fail as before */ }
   }
 
   return null;

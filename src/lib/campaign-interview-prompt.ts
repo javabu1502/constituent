@@ -13,6 +13,7 @@ import { isNeutralAction } from '@/lib/action-bill';
 import { classifyAnswer, wordCount } from './answer-kind';
 import { CAMPAIGN_GUIDE_HANDOFF } from './campaign-guide-state';
 import { parseTalkingPoints } from './talking-points';
+import { repairInnerQuotes } from './json-repair';
 import type { SystemBlock } from './system-blocks';
 
 export { CAMPAIGN_GUIDE_HANDOFF };
@@ -253,9 +254,15 @@ export function parseCampaignVerdict(raw: string | null | undefined): CampaignVe
     else if (ch === '{') depth++;
     else if (ch === '}' && --depth === 0) { end = i; break; }
   }
-  if (end < 0) return null;
   let o: unknown;
-  try { o = JSON.parse(raw.slice(a, end + 1)); } catch { return null; }
+  try {
+    if (end < 0) throw new Error('unclosed');
+    o = JSON.parse(raw.slice(a, end + 1));
+  } catch {
+    // A quote in the person's words that the model left unescaped inside "why" or "quote".
+    const fixed = repairInnerQuotes(raw);
+    try { o = fixed ? JSON.parse(fixed) : null; } catch { return null; }
+  }
   const v = o as Record<string, unknown>;
   if (!v || typeof v.enough !== 'boolean') return null;
   const next = typeof v.next === 'string' && v.next.trim() && v.next.trim().toLowerCase() !== 'null' ? v.next.trim().slice(0, 100) : null;
