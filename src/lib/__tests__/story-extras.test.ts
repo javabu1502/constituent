@@ -161,3 +161,12 @@ describe('a summary never gives the teller a gender the story does not state', (
     expect(n).toBe(1);
   });
 });
+
+describe('summary figures and death quotes (instruction)', () => {
+  it('says no worked-out figures, facts stay attached, and a death quote says what happened to the person', async () => {
+    let sys = '';
+    await deriveStoryExtras('My brother died in March while waiting. The letter came after.', 'named', 'Ana', { complete: async (s) => ((sys = s), '{}') });
+    expect(sys).toMatch(/no figures you work out \(ratios, totals\), and keep each fact attached to the thing they attached it to/);
+    expect(sys).toMatch(/When the story states a death, prefer the sentence that says what happened to the person over a sentence about logistics/);
+  });
+});
