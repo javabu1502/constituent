@@ -133,9 +133,3 @@ export function judgeInput(campaign: GuideCampaign, messages: ReadonlyArray<{ ro
   return `Campaign: ${campaign.headline}\n\n${transcript}${declined.length ? `\n\nQuestions the teller declined: ${declined.join(' | ')}` : ''}${gone.length ? `\n\nThe teller said this person died: ${gone.join(', ')}. Nothing about them in the present tense is missing.` : ''}`;
 }
 
-
-export const CRISIS_CHECK_SYSTEM = `A word pattern flagged the last message of a person telling a personal story to an advocacy organization. Decide which of two things it is.
-- DANGER: the person says they are in danger right now, or someone is about to hurt them, or they are thinking of killing or harming themselves.
-- STORY: the person describes something that happened in the past, or that is part of the story they are telling (caregiving for a parent with dementia who hit them, an assault long ago, a death, a person they lost). Describing it is not danger.
-When unsure, answer DANGER.
-Reply with only this JSON: {"danger": true or false}`;
