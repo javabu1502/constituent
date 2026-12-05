@@ -862,7 +862,7 @@ export function cosponsorToSupport(body: string): string {
 }
 
 // A request line is anything that asks the official to act; only plain statements ahead of it are the person's own sentences.
-const ASK_REQUEST = /\b(?:please|urge|vote|votes|voting|cosponsor|co-sponsor|sponsor|support|oppose|reject|pass|approve|back|ask|asking|request|hope|need you|want you|count on|call on|press|fund|stop|keep)\b|\b(?:H\.?\s?R\.?|S\.|[AHS]\.?B\.?|[AS]JR)\s?\d/i;
+const ASK_REQUEST = /\b(?:please|urge|vote|votes|voting|cosponsor|co-sponsor|sponsor|support|oppose|reject|approve|ask|asking|request|hope|need you|want you|count on|call on|press)\b|\b(?:H\.?\s?R\.?|S\.|[AHS]\.?B\.?|[AS]JR)\s?\d/i;
 
 /** The sentences at the front of an ask that are not the request line: the person's own sentence, when the ask carries one. */
 export function askLeadSentences(ask: string): string[] {
@@ -907,6 +907,23 @@ export function dropCoveredByOpening(body: string, opening: string): { body: str
     return true;
   }).join(' ')).filter(Boolean);
   return { body: removed.length ? paras.join('\n\n') : body, removed };
+}
+
+/**
+ * The ask's own sentence already sits inside a longer body sentence ("... so a state fund is the only way we can offer it." and an ask
+ * "A state fund is the only way we can offer it."): the same thing would be said twice. A body sentence that is exactly the lead is
+ * handled by dropRepeatedSentences instead. True means the ask should fall back to the plain request line.
+ */
+export function askLeadRepeatsBody(ask: string, body: string): boolean {
+  const flat = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/['\u2019\u2018`]/g, '');
+  const bodySentences = splitSentencesRaw(body, { loose: true }).map((x) => x.trim()).filter(Boolean);
+  for (const lead of askLeadSentences(ask)) {
+    const stems = contentStems(flat(lead));
+    if (stems.length < 3) continue;
+    if (bodySentences.some((b) => sameSentence(b, lead))) continue;
+    if (bodySentences.some((b) => { const have = new Set(contentStems(flat(b))); return stems.every((x) => have.has(x)); })) return true;
+  }
+  return false;
 }
 
 /**

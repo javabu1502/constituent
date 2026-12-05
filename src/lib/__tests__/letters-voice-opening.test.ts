@@ -99,17 +99,11 @@ describe('glue phrases trigger the one retry and are never deleted', () => {
     }
     expect(detectGlue('The drugstore closed in March.')).toEqual([]);
   });
-  it('a glued first draft is redrafted once and the clean one ships', async () => {
-    queue.push(out({ body: glued, opening: 'The drugstore in Lovelock closed.' }), JSON.stringify({ unsupported: [], stance_sentence: '', stance_ok: true }), out({ body: clean, opening: 'The drugstore in Lovelock closed.' }));
+  it('a glue-only first draft makes ONE draft call: glue starts no retry', async () => {
+    queue.push(out({ body: glued, opening: 'The drugstore in Lovelock closed.' }));
     const res = await draftCoreMessage({ campaignSlug: 'x', personalWhy: said, city: 'Lovelock' }, camp);
-    expect(systems.length).toBeGreaterThanOrEqual(2);
-    expect(systems.some((x) => x.includes('YOUR PREVIOUS DRAFT used machine-writing shapes'))).toBe(true);
-    expect(((await res.json()) as { body: string }).body).not.toContain('which is exactly');
-  });
-  it('a draft that still has the glue after the retry is kept whole, not edited', async () => {
-    queue.push(out({ body: glued, opening: 'The drugstore in Lovelock closed.' }), JSON.stringify({ unsupported: [], stance_sentence: '', stance_ok: true }), out({ body: glued, opening: 'The drugstore in Lovelock closed.' }));
-    const res = await draftCoreMessage({ campaignSlug: 'x', personalWhy: said, city: 'Lovelock' }, camp);
-    expect(((await res.json()) as { body: string }).body).toContain('which is exactly what AB 266 would fix');
+    expect(systems.filter((x) => x.startsWith('You draft the CORE')).length).toBe(1);
+    expect(((await res.json()) as { body: string }).body).toContain('which is exactly');
   });
   it('the prompt names the glue', async () => {
     queue.push(out({ body: clean, opening: 'The drugstore in Lovelock closed.' }));
@@ -248,5 +242,48 @@ describe('an ask that says the request twice', () => {
     queue.push(out({ opening: 'The drugstore in Lovelock closed in March.', ask: 'Vote yes on AB 266. Please vote yes on AB 266.' }));
     const j = (await (await draftCoreMessage({ campaignSlug: 'x', personalWhy: said, city: 'Lovelock' }, camp)).json()) as { ask: string };
     expect(j.ask).toBe('Please vote yes on AB 266.');
+  });
+});
+
+
+describe('round three', () => {
+  const said = 'The drugstore closed in March. It is 58 miles to a pharmacy now. I do not drive at night anymore and my wife needs her pills every month. A town this size needs a drugstore.';
+  const judge = JSON.stringify({ unsupported: [], stance_sentence: '', stance_ok: true });
+  it('every correction note ends with the standing line', async () => {
+    const { STANDING_NOTE } = await import('@/lib/core-draft');
+    const dashed = 'The drugstore closed in March \u2014 it is 58 miles to a pharmacy now. I do not drive at night anymore and my wife needs her pills every month. I support AB 266.';
+    queue.push(out({ body: dashed, opening: 'The drugstore in Lovelock closed.' }), judge, out({ body, opening: 'The drugstore in Lovelock closed.' }));
+    await draftCoreMessage({ campaignSlug: 'x', personalWhy: said, city: 'Lovelock' }, camp);
+    const retry = systems.filter((x) => x.startsWith('You draft the CORE')).slice(1);
+    expect(retry.length).toBeGreaterThan(0);
+    for (const r of retry) expect(r.endsWith(STANDING_NOTE)).toBe(true);
+    expect(STANDING_NOTE).toContain('Do not pass a verdict on an opposing argument.');
+  });
+  it('an ask whose lead sentence is already inside a body sentence falls back to the plain request line', async () => {
+    const fam: CoreCampaign = { ...camp, headline: 'Paid family leave', description: 'Ask legislators to support SB 219.', bill_ref: 'SB 219', ask: 'Vote yes on SB 219.' };
+    const b = 'I run a small shop and two of my people had babies last year. Right now Nevada has no paid family leave program at all, so a state fund is the only way we can offer it. I support SB 219 and I think about it every payroll.';
+    queue.push(out({ body: b, opening: 'I run a small shop in Elko.', ask: 'A state fund is the only way we can offer it. Please vote yes on SB 219.' }), judge);
+    const j = (await (await draftCoreMessage({ campaignSlug: 'x', personalWhy: 'I run a small shop and two of my people had babies last year. A state fund is the only way we can offer it.', city: 'Elko' }, fam)).json()) as { ask: string };
+    expect(j.ask).toBe('Please vote yes on SB 219.');
+  });
+  it('the prompt carries the thin-input, kids and position lines', async () => {
+    queue.push(out({ opening: 'The drugstore in Lovelock closed.' }));
+    await run('Lovelock');
+    const s = systems[0];
+    expect(s).toContain('WHEN THE CONSTITUENT SAID VERY LITTLE, write a very short letter. Say each thing they said once.');
+    expect(s).toContain('"Kids" never becomes "my kids"');
+    expect(s).toContain('If the position is not stated naturally in their story, leave it out of the body; the ask states it.');
+  });
+  it('"my kids" from "kids cant do homework" is an identity claim and gets its one retry', async () => {
+    const { detectUnsupportedIdentityClaims } = await import('@/lib/message-quality');
+    expect(detectUnsupportedIdentityClaims('The internet is bad and my kids can\'t do homework on it.', 'The internet here is bad. kids cant do homework on it')).toContain('parent');
+    expect(detectUnsupportedIdentityClaims('Kids can\'t do homework on it.', 'kids cant do homework on it')).toEqual([]);
+    const thin = 'The internet here is bad. kids cant do homework on it';
+    const camp2: CoreCampaign = { ...camp, headline: 'Rural broadband', description: 'Ask legislators to support AB 266 for rural internet.', bill_ref: 'AB 266' };
+    const bad = 'The internet here is bad and my kids cannot do homework on it. I support AB 266. Rural broadband should reach every home in the county that wants it.';
+    const good = 'The internet here is bad. Kids cannot do homework on it. I support AB 266 because rural broadband should reach every home in the county that wants it, and the county is where I live and where I write from today.';
+    queue.push(out({ body: bad, opening: 'The internet here is bad.' }), judge, out({ body: good, opening: 'The internet here is bad.' }));
+    const j = (await (await draftCoreMessage({ campaignSlug: 'x', personalWhy: thin, city: 'Eureka' }, camp2)).json()) as { body: string };
+    expect(j.body).not.toContain('my kids');
   });
 });
