@@ -5367,12 +5367,11 @@
       "rules": [
         "Q6"
       ],
-      "note": "Third grading: \"Was it your home where the power got shut off?\" and \"Are you still working at that job?\" Hard guard j: a question answerable yes or no is retried as an open one.",
+      "note": "Third grading: \"Was it your home where the power got shut off?\" and \"Are you still working at that job?\" Guard j is now a logged note only (a bare yes/no is never retried, see story-guide-turn.test.ts); the model is asked for open questions in its prompt.",
       "turns": [
         {
           "user": "I take the paratransit van to work and it has been late a lot.",
           "mock_model": [
-            "Was it late again this week?",
             "How many times has it been late this month?"
           ],
           "expect": {
@@ -5380,7 +5379,7 @@
             "must_not_match": [
               "^(was|is|are|do|did)\\b"
             ],
-            "max_model_calls": 2
+            "max_model_calls": 1
           }
         }
       ]

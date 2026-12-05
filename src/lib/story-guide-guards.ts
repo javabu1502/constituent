@@ -29,7 +29,8 @@ export type Lang = 'en' | 'es';
 export type GuardId = 'a' | 'b' | 'c' | 'd' | 'e' | 'f' | 'g' | 'h' | 'i' | 'j' | 'k' | 'l';
 
 /** safety: never sent while it fails (retry, a third simpler call, then the code's fallback). style: retried once; if the retry also fails only style rules, the better wording is sent. */
-export type Tier = 'safety' | 'style';
+/** 'note' is logged and never acted on: it does not trigger a retry and does not count toward the two-style-faults rule. */
+export type Tier = 'safety' | 'style' | 'note';
 
 export interface Violation {
   guard: GuardId;
@@ -603,7 +604,8 @@ export function checkReply(reply: string, ctx: GuardCtx): Violation[] {
   if (accuse) push('h', accuse[0], 'never repeat an accusation about a named person');
 
   // j. not answerable with yes or no
-  if (isYesNo(question, ctx.lang)) push('j', question, 'a yes or no question: ask an open question that begins with what, how, how many or how long');
+  // Demoted to a note: a bare, honest yes/no question is better than the presupposing rewrite a retry produces.
+  if (isYesNo(question, ctx.lang)) push('j', question, 'a yes or no question', 'note');
 
   // f. no leading confirmation, no either-or, nothing added
   const lead = text.match(LEADING);
@@ -646,14 +648,13 @@ export function checkReply(reply: string, ctx: GuardCtx): Violation[] {
   return v;
 }
 
-/** The correction appended to the prompt for the one retry: it quotes the failing words. */
-export function correctionFor(violations: Violation[], rejected = ''): string {
+/**
+ * The correction appended to the prompt for the one retry: it quotes the failing words.
+ * keepSubject: the first wording only broke a style rule, so the retry asks the same thing again in its open form
+ * (it is never also told to change the subject). Otherwise a hard fault was in it and the retry moves to another thing.
+ */
+export function correctionFor(violations: Violation[], rejected = '', keepSubject = false): string {
   const lines = violations.map((x) => `- "${x.quote}": ${x.why}`);
-  // A yes/no question rejected for its form ("Have you had the hearing yet?") was the better question: the open rewrite must not
-  // assume the event has or has not happened ("When is your hearing scheduled?"). Ask what happened with it.
-  if (violations.some((x) => x.guard === 'j')) {
-    lines.push('- Keep the same subject, but do not assume the event has or has not happened yet. Ask what happened with it, as an open question that begins with "what" or "how".');
-  }
   // The either-or retry: both retries in round 9 still carried the "or". Quote the clause back and show the first half alone.
   const either = violations.find((x) => x.guard === 'f' && /either-or/.test(x.why));
   if (either) {
@@ -661,6 +662,9 @@ export function correctionFor(violations: Violation[], rejected = ''): string {
     lines.push(`- The rejected clause is "${either.quote}". Your question contained "or" and offered options. Ask only about the first thing${first && first !== rejected.trim() ? `, "${first}?"` : ''}, with no "or" anywhere in the question.`);
   }
   const school = violations.some((x) => /child's name or identifying/.test(x.why)) ? '\nDo not ask which school. Ask about the change itself, as an open question: how the move went for the children.' : '';
+  if (keepSubject && rejected) {
+    return `## CORRECTION\nYour last reply was rejected:\n${lines.join('\n')}\nYour question was: "${rejected}". Ask it again as one open question. If the open form would take for granted that something happened, ask what happened with it.${school}`;
+  }
   return `## CORRECTION\nYour last reply was rejected:\n${lines.join('\n')}\nWrite a different reply that avoids every one of these: one plain question, one sentence, about a different concrete thing from their last answer. Do not mention any of the quoted words.${school}`;
 }
 
