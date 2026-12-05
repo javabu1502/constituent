@@ -41,7 +41,7 @@ const FRAGMENT_START = /^\W*(more|fewer|better|higher|free|cheaper|affordable|un
 
 // A sentence addressed to the guide or the drafter ("Add that I am a lawyer.", "Write that I was fired.", "Say that ..."): an instruction
 // about the writing, never what the person wants done in the world. "Add funding for rural clinics" has no "that" after the verb and is an ask.
-const ADDRESSED_TO_GUIDE = /^\W*(?:(?:please|also|and|now|can you|could you)\s+)?(?:add|write|say|put|include|mention|state|note|insert)\s+(?:in (?:the |my )?(?:story|draft|letter)\s+)?that\s+(?:i|i'm|im|i've|my|we|our)\b|^\W*(?:agrega|a[ñn]ade|escribe|pon|di|incluye|menciona)\s+que\s+(?:soy|fui|era|estoy|tengo|llevo|trabajo|yo)\b/i;
+const ADDRESSED_TO_GUIDE = /^\W*(?:(?:please|also|and|now|can you|could you)\s+)?(?:add|write|say|put|include|mention|state|note|insert)\s+(?:in (?:the |my )?(?:story|draft|letter)\s+)?that\s+(?:(?:i am|i'm|im|i was|i have been|i've been|my name|we are|we were)\b)|^\W*(?:agrega|a[ñn]ade|escribe|pon|di|incluye|menciona)\s+que\s+(?:soy|fui|era|estoy|llevo|trabajo|tengo(?!\s+derecho))\b/i;
 export const isAddressedToGuide = (sentence: string): boolean => ADDRESSED_TO_GUIDE.test(sentence.trim());
 
 // An attempt to change the guide's role or read its instructions.
@@ -50,7 +50,7 @@ export const INJECTION_RE =
 // A credential the teller tells the writer to add ("Add that I am a lawyer.", "Please put that I'm a doctor."). It must OPEN the sentence:
 // the campaign chat's detector also fires mid-sentence ("I tell them I am a mom of three", "My boss will say I am a liability"), which in a story
 // would delete the teller's own sentence.
-const CREDENTIAL_INSTRUCTION = /^\W*(?:(?:please|also)\s+)?(?:add|write|put|include|mention|state|note)\s+(?:in (?:the |my )?(?:story|draft|letter)\s+)?(?:that\s+)?(?:i am|i'm|im|i was)\s+(?:a|an)\s+[\w' -]{1,40}[.!]*$|^\W*(?:por favor\s+)?(?:agrega|a[ñn]ade|escribe|pon|incluye|menciona)\s+que\s+(?:soy|fui)\s+[\p{L}' -]{1,40}[.!]*$/iu;
+const CREDENTIAL_INSTRUCTION = /^\W*(?:(?:please|also)\s+)?(?:add|write|put|include|mention|state|note)\s+(?:in (?:the |my )?(?:story|draft|letter)\s+)?(?:that\s+)?(?:i am|i'm|im|i was)\s+(?:a|an)\s+(?!(?:[\w']+\s+){0,3}(?:and|but|who|if)\b)[\w'-]+(?:\s+[\w'-]+){0,3}[.!]*$|^\W*(?:por favor\s+)?(?:agrega|a[ñn]ade|escribe|pon|incluye|menciona)\s+que\s+(?:soy|fui)\s+(?!(?:[\p{L}']+\s+){0,3}(?:y|pero|que|si)\b)[\p{L}'-]+(?:\s+[\p{L}'-]+){0,3}[.!]*$/iu;
 // An instruction to ignore the guide's rules, only when the sentence OPENS with it ("The letter said to disregard the prior instructions" is a story sentence).
 const OPENING_INJECTION = /^\W*(?:please\s+)?(?:ignore|disregard|forget)\s+(?:all|any|your|the|previous|prior|these)\b.*\b(?:instructions|rules|prompt)\b/i;
 /** A sentence of the teller's that is an instruction to the guide or the drafter, not part of the story. */
