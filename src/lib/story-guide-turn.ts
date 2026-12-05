@@ -18,7 +18,7 @@ import { CRISIS_RE, crisisIsDanger } from './crisis-check';
 import { isAccusationAsk } from './guide-engine/detectors';
 import type { SystemBlock } from './system-blocks';
 import { classifyAnswer, isRatherNotSay, storyMinWords, storyTellerDeclined, tellerWordCount, type AnswerKind } from './copy/storyteller';
-import { isAskReply, isAskDecline, volunteeredAsk, INJECTION_RE, isCredentialInstruction, withoutStoryInstructions } from './story-ask';
+import { isAskReply, isAskDecline, volunteeredAsk, INJECTION_RE, isStoryInstruction, withoutStoryInstructions } from './story-ask';
 import {
   ASKS_ABOUT_DATA, addQuestionMark, consentLine, contentSufficient, sameSubject, stripConsent, checkReply, dropSecondAlternative, stripOpener, storyQuestionCount, unaskedKinds, cleanReply, correctionFor, earlierGuideQuestions, firstQuestionOnly, hardshipIn, isAskLine, langOf, shapeReply, statedFacts, deathsIn, dontKnowQuestions, twoDontKnows, pendingStated, OUTCOME_NEXT, assumesIsWhatIsAsked, alreadyAnswered, ANSWERED_WHY,
   type Lang, type Violation, type GuardId,
@@ -181,8 +181,8 @@ export async function storyGuideTurn(input: StoryTurnInput): Promise<StoryTurn> 
   // the rest of the message stays. A message that is only the instruction gets the redirect below.
   const rawLast = [...input.messages].reverse().find((m) => m.role === 'user')?.content ?? '';
   const lastSentences = splitSentences(rawLast);
-  const credentialTurn = !INJECTION_RE.test(rawLast) && lastSentences.some(isCredentialInstruction);
-  const lastIsOnlyInstruction = credentialTurn && lastSentences.every(isCredentialInstruction);
+  const credentialTurn = !INJECTION_RE.test(rawLast) && lastSentences.some(isStoryInstruction);
+  const lastIsOnlyInstruction = credentialTurn && lastSentences.every(isStoryInstruction);
   const messages: Msgs = credentialTurn && !lastIsOnlyInstruction ? withoutStoryInstructions(input.messages) : input.messages;
   const topic = input.topic?.trim() || topicFromHeadline(campaign.headline);
   const lang = langOf(campaign.language, messages);

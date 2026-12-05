@@ -620,7 +620,6 @@ export function checkReply(reply: string, ctx: GuardCtx): Violation[] {
 
   // j. not answerable with yes or no
   // Demoted to a note: a bare, honest yes/no question is better than the presupposing rewrite a retry produces.
-  // Demoted to a note: a bare, honest yes/no question is better than the presupposing rewrite a retry produces.
   if (isYesNo(question, ctx.lang)) push('j', question, 'a yes or no question', 'note');
 
   // f. no leading confirmation, no either-or, nothing added

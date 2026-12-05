@@ -115,7 +115,9 @@ describe('summary language and gender (Spanish audit)', () => {
     await deriveStoryExtras('Applied in May. Todavía no me contestan.', 'named', 'Ana', { complete: async (s) => ((sys = s), '{}') });
     expect(sys).toMatch(/mixes Spanish and English counts as Spanish/);
     expect(sys).toMatch(/"A parent", "A renter", "A veteran"/);
-    expect(sys).toMatch(/Never write mother, father, woman, man, wife, husband, he, she, him or her about the teller unless the story itself says that word/);
+    expect(sys).toMatch(/Never write mother, father, woman, man, wife, husband, he, she, him or her about the teller unless the story uses that word about the teller/);
+    expect(sys).toMatch(/uses that word about the teller/);
+    expect(sys).toMatch(/a duration is never turned into a distance or a place/);
     expect(sys).toMatch(/if the story says money was never paid, write that it was never paid/);
     expect(sys).toMatch(/a Spanish story never gets an English summary/);
     expect(sys).toMatch(/Add nothing the story does not say/);
@@ -183,7 +185,19 @@ describe('summary figures and death quotes (instruction)', () => {
   it('says no worked-out figures, facts stay attached, and a death quote says what happened to the person', async () => {
     let sys = '';
     await deriveStoryExtras('My brother died in March while waiting. The letter came after.', 'named', 'Ana', { complete: async (s) => ((sys = s), '{}') });
-    expect(sys).toMatch(/no figures you work out \(ratios, totals\), no time spans, no "later", no "nearby", and keep each fact attached to the thing they attached it to/);
+    expect(sys).toMatch(/no figures you work out \(ratios, totals\), no time spans, no "later", no "nearby", a duration is never turned into a distance or a place \(a 52 minute wait is not a town 52 minutes away\), and keep each fact attached to the thing they attached it to/);
     expect(sys).toMatch(/When the story states a death, prefer the sentence that says what happened to the person over a sentence about logistics/);
+  });
+});
+
+describe('the anonymous redaction instruction', () => {
+  it('uses "a town", never "a town nearby"', async () => {
+    const systems: string[] = [];
+    await deriveStoryExtras('I hurt my back at work in March. My boss did not file the claim.', 'anonymous', 'Ana', {
+      complete: async () => JSON.stringify({ pull_quote: 'I hurt my back at work in March.', summary: 'A worker hurt their back at work in March.' }),
+      redact: async (sys) => (systems.push(sys), JSON.stringify({ summary: 'A worker hurt their back at work in March.' })),
+    });
+    expect(systems[0]).toMatch(/\("an employer", "a town"\)/);
+    expect(systems[0]).not.toMatch(/a town nearby/);
   });
 });
