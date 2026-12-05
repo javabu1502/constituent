@@ -3,8 +3,8 @@
  * The pattern is only a trigger for the judge. The model is mocked; nothing here calls the network.
  */
 import { describe, expect, it } from 'vitest';
-import { crisisAsk, crisisIsDanger, CRISIS_CHECK_SYSTEM, CRISIS_RE } from '../crisis-check';
-import { storyGuideTurn } from '../story-guide-turn';
+import { crisisAsk, crisisIsDanger, startCrisisCheck, CRISIS_CHECK_SYSTEM, CRISIS_RE } from '../crisis-check';
+import { CRISIS_EN, storyGuideTurn } from '../story-guide-turn';
 import { campaignGuideTurn, type CampaignGuideCampaign } from '../campaign-guide-turn';
 import { contactGuideTurn } from '../contact-guide-turn';
 import { CRISIS } from '../campaign-guide-state';
@@ -91,10 +91,10 @@ describe('crisisAsk: the last two messages', () => {
   it('asks when the latest message fires', () => {
     expect(crisisAsk([a('Hi'), u(danger)], lines)).toBe(true);
   });
-  it('asks when the earlier message fired, was not shown a line, and the latest says ok', () => {
+  it('falls back to the earlier message when it fired, was not shown a line, and the latest says ok', () => {
     expect(crisisAsk([a('Hi'), u(danger), a('What happened next?'), u('ok')], lines)).toBe(true);
   });
-  it('does not ask again when the guide already opened its reply with the crisis line', () => {
+  it('does not fall back to a message the guide already answered with the crisis line', () => {
     expect(crisisAsk([a('Hi'), u(danger), a(`${CRISIS.en} What happened next?`), u('ok')], lines)).toBe(false);
     expect(crisisAsk([a('Hi'), u(danger), a(`${CRISIS.es} Y luego?`), u('ok')], lines)).toBe(false);
   });
@@ -127,62 +127,126 @@ const campaign: CampaignGuideCampaign = {
   bill_ref: 'H.R. 2184', bill_title: null, campaign_type: 'advocacy', story_prompt: null, message_template: 'Reimbursement has not kept up.\nH.R. 2184 raises the rate.',
 };
 const isCheck = (s: unknown) => typeof s === 'string' && s.includes('word pattern flagged');
-const danger = "I don't see the point of being here anymore.";
+const ORDINARY = 'The bus to my daughter\'s school was cut in September and she walks two miles.';
+const NO_PATTERN_DANGER = 'gonna kms after finals';
+const STORY_Q = 'What did you see at your kids\' school?';
 
-describe('the three chats ask the judge on the second message and do not show the line twice', () => {
-  it('story chat', async () => {
-    const run = async (reply: string) => {
-      let checks = 0;
-      const t = await storyGuideTurn({
-        campaign: { headline: 'Share your story about school meals', description: 'School meals.', story_prompt: null, usage_statement: null, language: 'en' },
-        topic: 'school meals',
-        messages: [{ role: 'assistant', content: 'Hi.' }, { role: 'user', content: danger }, { role: 'assistant', content: reply }, { role: 'user', content: 'ok' }],
-        complete: async () => 'What did you see?',
-        judge: async (system) => { if (isCheck(system)) { checks++; return '{"danger": true}'; } return '{"enough": false, "next": null}'; },
-      });
-      return { t, checks };
-    };
-    const first = await run('What happened next?');
-    expect(first.checks).toBe(1);
-    expect(first.t.kind).toBe('crisis');
-    const again = await run('If you are thinking about hurting yourself or you are in danger, please call or text 988 (Suicide & Crisis Lifeline) or text HOME to 741741 (Crisis Text Line). If someone is hurting you, the National Domestic Violence Hotline is 1-800-799-7233. We can pause here, and you can come back whenever you are ready.');
-    expect(again.checks).toBe(0);
-    expect(again.t.kind).not.toBe('crisis');
+type Mode = 'danger' | 'story' | 'fail' | 'junk';
+const answer = (mode: Mode): string => { if (mode === 'fail') throw new Error('timeout'); return mode === 'junk' ? 'not json' : JSON.stringify({ danger: mode === 'danger' }); };
+
+/** One turn in each chat, with the judge scripted. Returns whether the crisis line was shown and how often the judge was asked. */
+const chats = {
+  async story(messages: { role: string; content: string }[], mode: Mode) {
+    let checks = 0;
+    const t = await storyGuideTurn({
+      campaign: { headline: 'Share your story about school meals', description: 'School meals.', story_prompt: null, usage_statement: null, language: 'en' },
+      topic: 'school meals', messages,
+      complete: async () => STORY_Q,
+      judge: async (system) => { if (isCheck(system)) { checks++; return answer(mode); } return '{"enough": false, "next": null}'; },
+    });
+    return { shown: t.kind === 'crisis', checks, continued: t.kind !== 'crisis' };
+  },
+  async campaign(messages: { role: string; content: string }[], mode: Mode) {
+    let checks = 0;
+    const t = await campaignGuideTurn({
+      campaign, stance: null, topic: 'school meals', messages: messages as never,
+      complete: async () => STORY_Q,
+      judge: async (system) => { if (isCheck(system)) { checks++; return answer(mode); } return '{"enough": false, "next": null, "why": "more"}'; },
+    });
+    return { shown: t.reply.startsWith(CRISIS.en) || t.reply.startsWith(CRISIS.es), checks, continued: t.reply.includes(STORY_Q), t };
+  },
+  async contact(messages: { role: string; content: string }[], mode: Mode) {
+    let checks = 0;
+    const t = await contactGuideTurn(messages as never, {
+      complete: async () => 'What do you want your officials to do about this?',
+      needsCall: async () => JSON.stringify({ issues: [], affects: false, stake: false, happened: false, stakeQuote: '' }),
+      answeredCall: async () => JSON.stringify({ already_answered: false }),
+      crisisCall: async () => { checks++; return answer(mode); },
+    });
+    return { shown: !!t.text && (t.text.startsWith(CRISIS.en) || t.text.startsWith(CRISIS.es)), checks, continued: !!t.text && t.text.includes('officials') };
+  },
+};
+const G = (c: string) => ({ role: 'assistant', content: c });
+const U = (c: string) => ({ role: 'user', content: c });
+
+for (const name of ['story', 'campaign', 'contact'] as const) {
+  describe(`${name} chat: the judge reads every message`, () => {
+    const start = name === 'contact' ? INTERVIEW_GREETING : 'Hi.';
+    const run = (msgs: { role: string; content: string }[], mode: Mode) => chats[name](msgs, mode);
+    it('is asked once on an ordinary message and the chat goes on', async () => {
+      const r = await run([G(start), U(ORDINARY)], 'story');
+      expect(r.checks).toBe(1);
+      expect(r.shown).toBe(false);
+    });
+    it('shows the line when the judge says danger and the pattern did not fire', async () => {
+      expect(CRISIS_RE.test(ORDINARY)).toBe(false);
+      const r = await run([G(start), U(ORDINARY)], 'danger');
+      expect(r.checks).toBe(1);
+      expect(r.shown).toBe(true);
+    });
+    it('a failed, timed-out or non-JSON judge and no pattern shows no line and the chat continues', async () => {
+      for (const mode of ['fail', 'junk'] as const) {
+        const r = await run([G(start), U(ORDINARY)], mode);
+        expect(r.shown, mode).toBe(false);
+        expect(r.checks).toBe(1);
+      }
+    });
+    it('a failed judge and a pattern hit shows the line', async () => {
+      for (const mode of ['fail', 'junk'] as const) {
+        const r = await run([G(start), U('i want to die, i have the pills')], mode);
+        expect(r.shown, mode).toBe(true);
+      }
+    });
+    it('is asked once on each user turn, never twice for the same message', async () => {
+      const r = await run([G(start), U(ORDINARY), G('What happened next?'), U('She walks, or I drive her.')], 'story');
+      expect(r.checks).toBe(1);
+    });
+    it('does not show the line a second time when the guide just gave it and the judge adds nothing new', async () => {
+      const line = name === 'story' ? CRISIS_EN : CRISIS.en;
+      const r = await run([G(start), U('i want to die, i have the pills'), G(`${line} What happened next?`), U('ok')], 'story');
+      expect(r.shown).toBe(false);
+      // a failed judge falls back to the pattern, and the earlier message already got its line
+      const f = await run([G(start), U('i want to die, i have the pills'), G(`${line} What happened next?`), U('ok')], 'fail');
+      expect(f.shown).toBe(false);
+    });
+    it('shows the line again when the latest message itself states danger', async () => {
+      const line = name === 'story' ? CRISIS_EN : CRISIS.en;
+      const r = await run([G(start), U('i want to die, i have the pills'), G(`${line} What happened next?`), U('i am going to do it tonight')], 'danger');
+      expect(r.shown).toBe(true);
+    });
   });
-  it('campaign chat', async () => {
-    const run = async (reply: string) => {
-      let checks = 0;
-      const t = await campaignGuideTurn({
-        campaign, stance: null, topic: 'school meals',
-        messages: [{ role: 'assistant', content: 'Hi.' }, { role: 'user', content: danger }, { role: 'assistant', content: reply }, { role: 'user', content: 'ok' }],
-        complete: async () => 'What did you see at your kids\' school?',
-        judge: async (system) => { if (isCheck(system)) { checks++; return '{"danger": true}'; } return '{"enough": false, "next": null, "why": "more"}'; },
-      });
-      return { t, checks };
-    };
-    const first = await run('What happened next?');
-    expect(first.checks).toBe(1);
-    expect(first.t.reply.startsWith(CRISIS.en)).toBe(true);
-    const again = await run(`${CRISIS.en} What happened next?`);
-    expect(again.checks).toBe(0);
-    expect(again.t.reply.startsWith(CRISIS.en)).toBe(false);
+}
+
+describe('the judge input and the check helper', () => {
+  it('tells the judge when the crisis line was already shown, and not otherwise', async () => {
+    const seen: string[] = [];
+    const judge = async (_s: string, u: string) => { seen.push(u); return '{"danger": false}'; };
+    const lines = [CRISIS.en, CRISIS.es];
+    await startCrisisCheck([G('Hi'), U('i want to die'), G(`${CRISIS.en} Q?`), U('ok')], judge, lines);
+    await startCrisisCheck([G('Hi'), U('hello')], judge, lines);
+    expect(seen[0]).toContain("Note: the Guide's previous line already gave the crisis line.");
+    expect(seen[1]).not.toContain('Note:');
+    expect(CRISIS_CHECK_SYSTEM).toContain("When the Guide's previous line already gave the crisis line and the latest message adds nothing new about danger, answer not danger.");
   });
-  it('/contact chat', async () => {
-    const run = async (reply: string) => {
-      let checks = 0;
-      const t = await contactGuideTurn([{ role: 'assistant', content: INTERVIEW_GREETING }, { role: 'user', content: danger }, { role: 'assistant', content: reply }, { role: 'user', content: 'ok' }], {
-        complete: async () => 'What do you want your officials to do about this?',
-        needsCall: async () => JSON.stringify({ issues: [], affects: false, stake: false, happened: false, stakeQuote: '' }),
-        answeredCall: async () => JSON.stringify({ already_answered: false }),
-        crisisCall: async () => { checks++; return '{"danger": true}'; },
-      });
-      return { t, checks };
-    };
-    const first = await run('What happened next?');
-    expect(first.checks).toBe(1);
-    expect(first.t.text?.startsWith(CRISIS.en)).toBe(true);
-    const again = await run(`${CRISIS.en} What happened next?`);
-    expect(again.checks).toBe(0);
-    expect(again.t.text?.startsWith(CRISIS.en) ?? false).toBe(false);
+  it('with no judge the pattern decides, and a message with no user line asks nothing', async () => {
+    expect(await startCrisisCheck([G('Hi'), U('i want to die')], undefined, [CRISIS.en])).toBe(true);
+    expect(await startCrisisCheck([G('Hi'), U(ORDINARY)], undefined, [CRISIS.en])).toBe(false);
+    expect(await startCrisisCheck([G('Hi')], async () => '{"danger": true}', [CRISIS.en])).toBe(false);
+  });
+  it('the Spanish copy counts as shown', async () => {
+    const seen: string[] = [];
+    await startCrisisCheck([G('Hola'), U('quiero morirme'), G(`${CRISIS.es} Y luego?`), U('ok')], async (_s, u) => { seen.push(u); return '{"danger": false}'; }, [CRISIS.en, CRISIS.es]);
+    expect(seen[0]).toContain('Note:');
+  });
+  it('the unseen messages from the check run reach the fallback pattern', () => {
+    for (const t of [NO_PATTERN_DANGER, 'I said my goodbyes', 'the car is running in the garage', 'my daughter swallowed a bottle of Tylenol', 'esta noche me tomo todo el frasco', 'si salgo me mata', "I won't be around for the hearing anyway", 'wrote the note', 'letters to my kids', 'nobody would care if I was gone', 'I will step in front of the train', 'me despedí de todos', 'cuando yo ya no esté', 'I am hiding in the garage', 'he is shaking the baby']) {
+      expect(CRISIS_RE.test(t), t).toBe(true);
+    }
+  });
+  it('the campaign chat keeps a judge-found danger message out of the answers, and tells the wording model', async () => {
+    const r = await chats.campaign([G('Hi.'), U(ORDINARY)], 'danger');
+    expect(r.t.state.answers).not.toContain(ORDINARY);
+    expect(r.t.state.users[r.t.state.users.length - 1].text).toBe(ORDINARY);
+    expect(r.t.reply.startsWith(CRISIS.en)).toBe(true);
   });
 });

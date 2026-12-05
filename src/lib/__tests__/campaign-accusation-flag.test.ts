@@ -29,7 +29,7 @@ async function run(messages: Transcript[], judgeText: string | null, opts: { scr
   const turn = await campaignGuideTurn({
     campaign: opts.campaign ?? camp(), stance: null, topic: 'school bus stop arm cameras', messages, withheld: opts.withheld,
     complete: async (system) => { prompts.push(systemText(system)); return script[Math.min(n++, script.length - 1)]; },
-    judge: judgeText === null ? undefined : async (_s, u) => { judgeInputs.push(u); return judgeText; },
+    judge: judgeText === null ? undefined : async (s, u) => { if (s.includes('word pattern flagged')) return '{"danger": false}'; judgeInputs.push(u); return judgeText; },
   });
   return { turn, prompts, judgeInputs };
 }

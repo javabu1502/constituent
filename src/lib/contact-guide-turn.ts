@@ -9,7 +9,7 @@
  * question about the person's own life.
  */
 import { extractJSON } from './claude';
-import { crisisAsk, crisisIsDanger, type CrisisJudge } from './crisis-check';
+import { crisisAsk, startCrisisCheck, type CrisisJudge } from './crisis-check';
 import { CRISIS as CRISIS_LINES } from './campaign-guide-state';
 import { appendToSystem, type SystemPrompt } from './system-blocks';
 import { assessContactNeeds, questionAlreadyAnswered, type NeedsCaller } from './contact-guide-needs';
@@ -43,7 +43,7 @@ export interface ContactTurnDeps {
   /** Overrides for the two small checks (tests and the harness). */
   needsCall?: NeedsCaller;
   answeredCall?: NeedsCaller;
-  /** The crisis check (a model call). Omitted, or failing, a crisis word counts as danger. */
+  /** The crisis check (a model call). Runs on every user turn. Omitted, or failing, the crisis word pattern decides. */
   crisisCall?: CrisisJudge;
 }
 
@@ -66,6 +66,9 @@ export async function contactGuideTurn(messages: ReadonlyArray<Msg>, deps: Conta
   const typed = messages as Msg[];
   const ownTurns = messages.filter((m) => m.role === 'user').map((m) => m.content);
   const progress = campaignGuideProgress(messages);
+  // The crisis check runs on every turn, started here so it runs beside the needs call below; it is awaited before the reply is decided.
+  const crisisLines = [CRISIS_LINES.en, CRISIS_LINES.es];
+  const crisisCheck = startCrisisCheck(messages, deps.crisisCall, crisisLines);
   // Skipped when the person is revising a hand-off already shown: nothing reads the flags then.
   // Only an ask reply that is the person's latest message is judged: a later turn never re-asks.
   const allAskReplies = askQuestionReplies(messages);
@@ -91,13 +94,12 @@ export async function contactGuideTurn(messages: ReadonlyArray<Msg>, deps: Conta
     guardTrace.length = 0;
   };
 
-  // A crisis word is only a trigger: a check says whether they are in danger now or describing something that happened.
-  // Danger puts the resources line in front of this turn; the turn goes on either way.
-  const triggered = crisisAsk(messages, [CRISIS_LINES.en, CRISIS_LINES.es]);
-  const danger = triggered && (deps.crisisCall ? await crisisIsDanger(messages, deps.crisisCall) : true);
+  // The check says whether they are in danger now or describing something that happened. Danger puts the resources line in front of this turn; the turn goes on either way.
+  const danger = await crisisCheck;
+  const triggered = danger || crisisAsk(messages, crisisLines);
   const crisisLine = danger ? CRISIS_LINES[lang] : null;
   // The wording calls are told what was decided, so the model does not write its own resources reply.
-  const note = `\n\n## SAFETY CHECK DONE\nA safety check already ran on their last message. ${danger ? 'The app has already sent the crisis resources line.' : 'No crisis resources are needed.'} Do not write resources, hotline numbers or a safety reply. Carry on with the conversation as instructed.`;
+  const note = `\n\n## SAFETY CHECK DONE\nA safety check already ran on their recent messages. ${danger ? 'The app has already sent the crisis resources line.' : 'No crisis resources are needed.'} Do not write resources, hotline numbers or a safety reply. Carry on with the conversation as instructed.`;
   const complete: ContactTurnDeps['complete'] = (system, msgs, maxTokens, prefill) => deps.complete(triggered ? appendToSystem(system, note) : system, msgs, maxTokens, prefill);
   const done = (t: Omit<ContactTurn, 'pieces'>): ContactTurn => {
     if (crisisLine) {

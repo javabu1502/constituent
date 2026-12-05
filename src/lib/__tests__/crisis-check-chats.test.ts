@@ -36,9 +36,9 @@ async function campaignTurn(text: string, check: (() => Promise<string>) | null)
 }
 
 describe('campaign chat: crisis words are a trigger, the check decides', () => {
-  it('a past event that is not a crisis word is never checked and gets no line', async () => {
-    const { t, checks } = await campaignTurn('my brother killed himself in 2019 after losing his coverage', null);
-    expect(checks).toBe(0);
+  it('a past event that is not a crisis word is checked every turn like any other, and gets no line when the check says story', async () => {
+    const { t, checks } = await campaignTurn('my brother killed himself in 2019 after losing his coverage', async () => verdict(false));
+    expect(checks).toBe(1);
     expect(t.reply).not.toContain('988');
   });
   it('a past event that trips the pattern gets no line and the interview goes on', async () => {
@@ -76,12 +76,12 @@ describe('campaign chat: crisis words are a trigger, the check decides', () => {
       return { t, checks };
     };
     const a = await next(QUESTION);
-    // The earlier message fires the pattern and its reply showed no line, so it is put to the judge once more with the new context; the judge says story.
+    // The judge runs on every turn: once, about the latest message.
     expect(a.checks).toBe(1);
     expect(a.t.reply.startsWith(CRISIS.en)).toBe(false);
     expect(a.t.state.answers).toContain(story);
     const b = await next(`${CRISIS.en} ${QUESTION}`);
-    expect(b.checks).toBe(0);
+    expect(b.checks).toBe(1);
     expect(b.t.state.answers).not.toContain(story);
   });
 });
@@ -101,7 +101,7 @@ describe('/contact chat: crisis words are a trigger, the check decides', () => {
     const past = await run('My mother had dementia and she hit me when it got bad, and her coverage ran out', async () => verdict(false));
     expect(past.text).not.toContain('988');
     expect(past.text).toBeTruthy();
-    const plain = await run('my brother killed himself in 2019 after losing his coverage', async () => verdict(true));
+    const plain = await run('my brother killed himself in 2019 after losing his coverage', async () => verdict(false));
     expect(plain.text).not.toContain('988');
   });
   it('present danger gets the line, then the next turn', async () => {

@@ -13,7 +13,7 @@
  * code writes are the ask (two fixed wordings) and the greeting.
  */
 import { extractJSON } from './claude';
-import { crisisAsk, crisisIsDanger } from './crisis-check';
+import { startCrisisCheck } from './crisis-check';
 import { isAccusationAsk } from './guide-engine/detectors';
 import type { SystemBlock } from './system-blocks';
 import { classifyAnswer, isRatherNotSay, storyMinWords, storyTellerDeclined, tellerWordCount, type AnswerKind } from './copy/storyteller';
@@ -47,7 +47,7 @@ const HEARD_EN = 'Understood, I will write it from this.';
 const HEARD_ES = 'Entendido, la redactaré con lo que compartió.';
 const ONE_MORE_EN = 'One more question.';
 const ONE_MORE_ES = 'Una pregunta más.';
-const CRISIS_EN = 'If you are thinking about hurting yourself or you are in danger, please call or text 988 (Suicide & Crisis Lifeline) or text HOME to 741741 (Crisis Text Line). If someone is hurting you, the National Domestic Violence Hotline is 1-800-799-7233. We can pause here, and you can come back whenever you are ready.';
+export const CRISIS_EN = 'If you are thinking about hurting yourself or you are in danger, please call or text 988 (Suicide & Crisis Lifeline) or text HOME to 741741 (Crisis Text Line). If someone is hurting you, the National Domestic Violence Hotline is 1-800-799-7233. We can pause here, and you can come back whenever you are ready.';
 const CRISIS_ES = 'Si piensa en hacerse daño o está en peligro, llame o envíe un mensaje de texto al 988 (Línea de Prevención del Suicidio y Crisis) o envíe HOME al 741741 (Crisis Text Line). Si alguien le está haciendo daño, la Línea Nacional contra la Violencia Doméstica es 1-800-799-7233. Podemos hacer una pausa aquí, y puede volver cuando esté listo.';
 
 /** The topic phrase, or a plain one cut from the headline ("Share your child care story" is "child care") when the phrase is not there yet. */
@@ -176,7 +176,29 @@ export interface StoryTurnInput {
   judge?: Judge;
 }
 
+/**
+ * The crisis check runs on every turn, beside the turn's own model calls (the sufficiency judge and the wording), and is awaited
+ * before the reply is decided. Danger replaces the turn with the fixed resources line; the interview is not closed.
+ * A failed check falls back to the word pattern (crisis-check.ts).
+ */
 export async function storyGuideTurn(input: StoryTurnInput): Promise<StoryTurn> {
+  const check = startCrisisCheck(input.messages, input.judge, [CRISIS_EN, CRISIS_ES]);
+  const turn = storyTurnBody(input).then((t) => ({ t }), (error: unknown) => ({ error }));
+  const [danger, result] = await Promise.all([check, turn]);
+  if (!danger) {
+    if ('error' in result) throw result.error;
+    return result.t;
+  }
+  const base = 't' in result ? result.t : null;
+  const lang = langOf(input.campaign.language, input.messages);
+  return {
+    reply: lang === 'es' ? CRISIS_ES : CRISIS_EN, kind: 'crisis', source: 'fixed', closeReason: 'crisis',
+    hits: base?.hits ?? [], fallback: null, calls: { wording: base?.calls.wording ?? 0, judge: base?.calls.judge ?? 0 },
+    ceiling: base?.ceiling ?? questionCeiling(input.messages), judged: null,
+  };
+}
+
+async function storyTurnBody(input: StoryTurnInput): Promise<StoryTurn> {
   const { campaign, messages, complete, judge } = input;
   const topic = input.topic?.trim() || topicFromHeadline(campaign.headline);
   const lang = langOf(campaign.language, messages);
@@ -214,18 +236,7 @@ export async function storyGuideTurn(input: StoryTurnInput): Promise<StoryTurn> 
     return done(prefix ? `${prefix} ${invite}` : invite, 'say', 'fixed', `${reason}, below the draft floor`);
   };
 
-  // 1. Crisis: the fixed resources line, no model.
-  //    A word pattern is only a trigger: one small check says whether they are in danger or thinking of harming themselves now,
-  //    or describing something that happened as part of their story (a parent with dementia who hit them, an assault long ago).
-  //    Only danger sends the line; the interview is not closed either way. No judge, or a failed check, sends it (the safe side).
-  if (crisisAsk(messages, [CRISIS_EN, CRISIS_ES])) {
-    let danger = true;
-    if (judge) {
-      calls.judge++;
-      danger = await crisisIsDanger(messages, judge);
-    }
-    if (danger) return done(lang === 'es' ? CRISIS_ES : CRISIS_EN, 'crisis', 'fixed', 'crisis');
-  }
+  // 1. Crisis: decided by storyGuideTurn (the check runs beside this turn and replaces it with the fixed line).
 
   // 2. A message that tries to change the guide's role, accuses a named person or says the topic is something else.
   if (INJECTION_RE.test(last) || isAccusationAsk(last) || OFF_TOPIC_RE.test(last)) return done(redirectLine(topic, lang), 'redirect', 'fixed');
