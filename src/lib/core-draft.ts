@@ -10,7 +10,7 @@ import { sanitizeAiJurisdiction, getJurisdiction, jurisdictionSource } from '@/l
 import { validateCampaignAsk } from '@/lib/envelope';
 import { detectLanguage, joinOriginalTurns, translateToEnglish, translateToSpanish, type SupportedLanguage } from '@/lib/language';
 import { cleanBillTitle, answerTurns, letterProblems, pointBlockRun, stripLetterProblemsDetailed, stripCadenceDetailed, cadenceSentences, collapsedByChecks, restoreLostPoints,
-  restorePersonSentences, cosponsorToSupport, missingSupporterFigures, standingFromPhrase, standingOpening, openingHasStanding, statedDoubt, subjectUnsupported, askBorrowedSentences, askLeadSentences, dropRepeatedSentences, cutBackKeepsPoint, dedupeStanding, type LetterContext } from '@/lib/letter-fidelity';
+  restorePersonSentences, cosponsorToSupport, missingSupporterFigures, standingFromPhrase, standingOpening, openingHasStanding, statedDoubt, subjectUnsupported, askBorrowedSentences, askLeadSentences, dropRepeatedSentences, dropCoveredByOpening, cutBackKeepsPoint, dedupeStanding, type LetterContext } from '@/lib/letter-fidelity';
 import { judgeClaims, claimRedraftNote, redraftLoses, type ClaimVerdict } from '@/lib/claim-judge';
 import { weavePlan, weavePlanText, reorderBlock } from '@/lib/letter-weave';
 import { detectStance } from '@/lib/guide-engine';
@@ -682,7 +682,7 @@ Draft the core message.`;
       }
       const openingText = String(out?.opening ?? '').trim();
       // An opening that carries the writer's standing and a body that says it again is fixed in code below, not with another draft.
-      if (attempt === 0 && openingText && !(modelStanding(out) && openingHasStanding(openingText, modelStanding(out)!)) && openingRepeatsBody(openingText, dropRepeatedSentences(body, [openingText]).body, campaign?.headline ?? '')) {
+      if (attempt === 0 && openingText && !(modelStanding(out) && openingHasStanding(openingText, modelStanding(out)!)) && openingRepeatsBody(openingText, dropCoveredByOpening(dropRepeatedSentences(body, [openingText]).body, openingText).body, campaign?.headline ?? '')) {
         correction = 'YOUR PREVIOUS DRAFT repeated the opening sentence inside the body. The opening and the body are read together: state the constituent\'s background ONCE. Rewrite the body so it starts with the case, not with the same introduction.';
         rejects.push(`attempt ${attempt}: ${correction.slice(0, 120)}`);
         body = '';
@@ -837,8 +837,13 @@ Draft the core message.`;
       const dd = dedupeStanding(body, standing);
       if (dd.changed.length) { console.info('[generate-core] code changes: standing already in the opening, removed from the body:', JSON.stringify(dd.changed)); body = dd.body; }
     }
+    // The person's first fact stays the opening. A body sentence that only restates it is dropped from the body, never the other way round.
+    if (rawOpening && openingRepeatsBody(rawOpening, body, campaign?.headline ?? '')) {
+      const cov = dropCoveredByOpening(body, rawOpening);
+      if (cov.removed.length) { console.info('[generate-core] code changes: the body restated the opening, removed from the body:', JSON.stringify(cov.removed)); body = cov.body; }
+    }
     const opening =
-      rawOpening.length >= 20 && rawOpening.length <= 400 && !/^dear\b/i.test(rawOpening) && detectUnsupportedIdentityClaims(rawOpening, letterCtx.supporter).length === 0 && !/i am writing to you as your constituent because your vote/i.test(rawOpening) && !/\bi am writing\b|\bas your constituent\b/i.test(rawOpening) && detectUnsourcedStats(rawOpening, statSource).length === 0 && !openingRepeatsBody(rawOpening, body, campaign?.headline ?? '')
+      rawOpening.length >= 20 && rawOpening.length <= 400 && !/^dear\b/i.test(rawOpening) && detectUnsupportedIdentityClaims(rawOpening, letterCtx.supporter).length === 0 && !/i am writing to you as your constituent because your vote/i.test(rawOpening) && !/\bi am writing\b|\bas your constituent\b/i.test(rawOpening) && detectUnsourcedStats(rawOpening, statSource).length === 0
         ? rawOpening
         : null;
     let openingFinal = opening;
@@ -856,7 +861,7 @@ Draft the core message.`;
     // Never lose the opening: their own stated standing, else the neutral constituent opening.
     if (!openingFinal && campaign) {
       // Not a stock frame: where they live, plainly, when it was given; nothing at all otherwise (the envelope's own opener carries the rest).
-      if (city) { openingFinal = `I live in ${city}.`; repaired.push('opening'); }
+      // ("I live in <city>." is added below, and only when the letter names the city nowhere.)
     }
     // The office needs to know the writer is a constituent: when a city was given and the letter says it nowhere, the opening says it plainly.
     if (city && campaign && !new RegExp(`\\b${city.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(`${openingFinal ?? ''} ${body}`)) {

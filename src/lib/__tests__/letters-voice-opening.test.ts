@@ -186,3 +186,22 @@ describe('the ask compares their words without apostrophes or case', () => {
     expect(askBorrowedSentences('Every family deserves a pharmacy. Please vote yes on AB 266.', 'i dont want to drop the subsidy families').length).toBe(1);
   });
 });
+
+describe('the first fact stays the opening', () => {
+  const said = 'We put solar panels on our house in Minden in 2021. The net metering change would cut what we get paid for power. We were told the panels pay for themselves in nine years.';
+  const solar: CoreCampaign = { ...camp, headline: 'Protect rooftop solar', description: 'Ask legislators to oppose AB 266 on net metering.', direction: 'oppose', bill_ref: 'AB 266', ask: 'Vote no on AB 266.' };
+  const judge = JSON.stringify({ unsupported: [], stance_sentence: '', stance_ok: true });
+  it('a body sentence that only restates the opening is dropped from the body, and the opening is kept', async () => {
+    const b = 'We put solar panels on our house in Minden in 2021. The net metering change would cut what we get paid for power. We were told the panels pay for themselves in nine years. I oppose AB 266.';
+    queue.push(out({ body: b, opening: 'We put solar panels on our house in Minden in 2021.', ask: 'Please vote no on AB 266.' }), judge);
+    const j = (await (await draftCoreMessage({ campaignSlug: 'x', personalWhy: said, city: 'Minden' }, solar)).json()) as { opening: string; body: string };
+    expect(j.opening).toBe('We put solar panels on our house in Minden in 2021.');
+    expect(j.body).not.toContain('We put solar panels');
+  });
+  it('does not add "I live in <city>." when the body already names the city', async () => {
+    const b = 'The net metering change would cut what we get paid for power. We put solar panels on our house in Minden in 2021. We were told the panels pay for themselves in nine years. I oppose AB 266.';
+    queue.push(out({ body: b, opening: 'The net metering change would cut what we get paid for power.', ask: 'Please vote no on AB 266.' }), judge);
+    const j = (await (await draftCoreMessage({ campaignSlug: 'x', personalWhy: said, city: 'Minden' }, solar)).json()) as { opening: string };
+    expect(j.opening).not.toMatch(/I live in Minden/);
+  });
+});

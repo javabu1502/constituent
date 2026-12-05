@@ -893,6 +893,23 @@ export function dropRepeatedSentences(body: string, repeated: string[]): { body:
 }
 
 /**
+ * The opening is the person's first fact and stays the opening. A body sentence that says nothing the opening does not (every content
+ * word of it is already in the opening) is dropped from the body; a sentence with anything more in it is kept whole. At least two
+ * sentences always remain.
+ */
+export function dropCoveredByOpening(body: string, opening: string): { body: string; removed: string[] } {
+  const have = new Set(contentStems(opening));
+  const removed: string[] = [];
+  let remaining = splitSentencesRaw(body, { loose: true }).length;
+  const paras = body.split(/\n\s*\n/).map((para) => splitSentencesRaw(para, { loose: true }).filter((x) => {
+    const st = contentStems(x);
+    if (remaining > 2 && st.length >= 3 && st.every((w) => have.has(w))) { removed.push(x); remaining--; return false; }
+    return true;
+  }).join(' ')).filter(Boolean);
+  return { body: removed.length ? paras.join('\n\n') : body, removed };
+}
+
+/**
  * The closing ask may begin with the person's own sentence ("A town this size needs a drugstore.") followed by the request line
  * ("Please vote yes on AB 266."). Every sentence before the request line has to be made of the person's own words (or the
  * organization's own ask), so the model cannot put a sentence in their mouth. Returns the sentences that are not theirs; empty
