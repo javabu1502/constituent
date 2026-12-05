@@ -1,4 +1,20 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+
+// buildWebformQueueItem confirms the sender lives in the senator's state by
+// geocoding the address. Unmocked, every run of this file sent the fixture
+// address to the live geocoding service: slow or unreachable from CI, it timed
+// out three builds in a row (and failed outright when the service answered
+// with an error page). The geocoder has its own tests; here it answers from
+// the state the test passes in.
+vi.mock('@/lib/geocode', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/geocode')>();
+  return {
+    ...actual,
+    geocodeAddress: vi.fn(async (_street: string, _city: string, state: string) => ({
+      matchedAddress: 'test address', lat: 0, lng: 0, state, stateCode: state, congressionalDistrict: '1',
+    })),
+  };
+});
 import { hasWorkingRecipe, setRecipeResults, resetRecipeCache } from '@/lib/webform/recipe-eligibility';
 import { buildWebformQueueItem, enqueueWebformDelivery, setWebformQueueClientFactory, setWebformGate } from '../webform/queue';
 
@@ -9,10 +25,7 @@ const body = {
 const cwc = { prefix: 'Mr.', street: '770 W Golden Valley Rd', zip: '89506', email: 'jared@mydemocracy.app', subject: 'Head Start' };
 const active = new Set(['SNV01']); // Rosen on CWC, Cortez Masto not
 
-// These tests build a full queue item (content screen, recipe lookup). They take about
-// two seconds locally and have crossed vitest's default 5s limit on CI runners, failing
-// unrelated merges. The limit is raised for this block only; nothing under test changes.
-describe('webform delivery gate (dark unless WEBFORM_DELIVERY_ENABLED)', { timeout: 20000 }, () => {
+describe('webform delivery gate (dark unless WEBFORM_DELIVERY_ENABLED)', () => {
   beforeEach(() => { process.env.WEBFORM_DELIVERY_ENABLED = 'true'; });
   afterEach(() => { delete process.env.WEBFORM_DELIVERY_ENABLED; });
 
