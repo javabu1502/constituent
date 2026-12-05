@@ -241,3 +241,12 @@ describe('round two: glue, reasons, asks, repeated points', () => {
     expect(j.body).not.toContain('because it reflects');
   });
 });
+
+describe('an ask that says the request twice', () => {
+  it('is replaced by the plain request line', async () => {
+    const said = 'The drugstore closed in March and now it is 58 miles to the nearest pharmacy. A town this size needs a drugstore.';
+    queue.push(out({ opening: 'The drugstore in Lovelock closed in March.', ask: 'Vote yes on AB 266. Please vote yes on AB 266.' }));
+    const j = (await (await draftCoreMessage({ campaignSlug: 'x', personalWhy: said, city: 'Lovelock' }, camp)).json()) as { ask: string };
+    expect(j.ask).toBe('Please vote yes on AB 266.');
+  });
+});

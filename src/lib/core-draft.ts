@@ -76,6 +76,12 @@ export function billNumbers(text: string): string[] {
   const found = (text || '').match(/\b(?:H\.?\s?R\.?|H\.?\s?J\.?\s?Res\.?|S\.?\s?J\.?\s?Res\.?|S\.|[AHS]\.?B\.?|[AS]JR|[AS]CR)\s?\d{1,5}\b/gi) ?? [];
   return [...new Set(found.map((b) => b.toLowerCase().replace(/[.\s]/g, '')))];
 }
+/** An ask that names the bill twice ("Vote yes on SB 302. Please vote yes on SB 302.") says the request twice. */
+function askRepeatsBill(ask: string, billRef: string | null | undefined): boolean {
+  const norm = (t: string) => t.toLowerCase().replace(/[.\s]+/g, '');
+  const ref = norm(billRef ?? '');
+  return !!ref && norm(ask).split(ref).length > 2;
+}
 /** The cheapest model this codebase already uses for small checks. */
 export const POINT_JUDGE_MODEL = 'claude-haiku-4-5-20251001';
 
@@ -876,7 +882,7 @@ Draft the core message.`;
     const ask =
       !campaign && !inputGoal
         ? null
-        : rawAsk.length >= 10 && askInEnglish && rawAsk.length <= 400 && !/^dear\b/i.test(rawAsk) && askBorrowedSentences(rawAsk, `${letterCtx.supporter} ${personalWhy} ${inputGoal}`, campaign?.ask ?? '').length === 0 && detectUnsourcedStats(rawAsk, statSource).length === 0 && askAddressesOfficial(rawAsk)
+        : rawAsk.length >= 10 && askInEnglish && rawAsk.length <= 400 && !/^dear\b/i.test(rawAsk) && !askRepeatsBill(rawAsk, campaign?.bill_ref) && askBorrowedSentences(rawAsk, `${letterCtx.supporter} ${personalWhy} ${inputGoal}`, campaign?.ask ?? '').length === 0 && detectUnsourcedStats(rawAsk, statSource).length === 0 && askAddressesOfficial(rawAsk)
         ? campaign?.bill_ref
           ? validateCampaignAsk(rawAsk, campaign.bill_ref, stanceVerb, campaign.stage_goal) ? rawAsk : null
           : campaign && !campaign.is_official && askContradictsStance(rawAsk, stanceVerb)
