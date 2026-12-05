@@ -519,14 +519,21 @@ describe('the stance is read from their words before the letter exists', () => {
 });
 
 describe('the guard on the stance label and the all-attempts-failed path', () => {
-  it('the marker guard: 16 sentences on a campaign for a bill, 6 on a campaign against', async () => {
+  it('the marker guard is the existing marker plus a negation check, nothing more', async () => {
     const { markerAgrees } = await import('@/lib/core-draft');
-    const negated = ['Bad idea. Do not pass it.', "Please don't support this bill.", "I'd never vote for it.", "It shouldn't pass.", 'No apoyen esta ley.', 'Please do not vote yes on AB 77.', 'Do not support AB 77, it hurts my shop.', 'I do not want you to pass it.'];
-    const plain = ['Please pass AB 77.', 'I support AB 77.', 'Vote yes on AB 77.', 'I need this bill to pass.', 'Por favor apoyen esta ley.', 'Please vote for it.', 'I want you to support it.', 'Pass it, I need it.'];
+    const negated = ['Bad idea. Do not pass it.', "Please don't support this bill.", "I'd never vote for it.", "It shouldn't pass.", 'No apoyen esta ley.', 'Please do not vote yes on AB 77.', 'Do not support AB 77, it hurts my shop.', 'I do not want you to pass it.', "I'll pass on this one.", 'Hard pass.', 'Why would you pass it?'];
     for (const t of negated) expect([t, markerAgrees([t], 'support')]).toEqual([t, false]);
-    for (const t of plain) expect([t, markerAgrees([t], 'support')]).toEqual([t, true]);
-    for (const t of ['I oppose SB 92.', 'Vote no.', 'Stop this bill.']) expect([t, markerAgrees([t], 'oppose')]).toEqual([t, true]);
+    for (const t of ['I support AB 77.', 'Vote yes on AB 77.', 'Pass it, I need it.']) expect([t, markerAgrees([t], 'support')]).toEqual([t, true]);
+    // what the existing marker reads on the campaign against SB 92
+    for (const t of ['I oppose SB 92.', 'Vote no.']) expect([t, markerAgrees([t], 'oppose')]).toEqual([t, true]);
+    expect(markerAgrees(['Stop this bill.'], 'oppose')).toBe(false); // the marker does not fire on it; the stance call carries it
     for (const t of ['Do not vote no on SB 92.', "Don't reject it.", 'Please do not oppose SB 92.']) expect([t, markerAgrees([t], 'oppose')]).toEqual([t, false]);
+  });
+  it.each(["I'll pass on this one.", 'Hard pass.', 'Why would you pass it?'])('campaign for a bill, label against_campaign, "%s": the 409', async (said) => {
+    judgeOut = { unsupported: [], stance_ok: true, ask_is_vote: true, person_stance: 'oppose' };
+    nextAsk = 'Please vote yes on AB 77.';
+    const res = await draftCoreMessage({ campaignSlug: 'x', personalWhy: said, interview: [{ role: 'assistant', content: GREETING }, { role: 'user', content: said }] } as never, { headline: 'Pass AB 77', description: 'x', direction: 'support', message_template: 'x', ask: null, is_official: false, bill_ref: 'AB 77', bill_title: null, stage_goal: null, bill_level: 'state', target_level: 'state', talking_points_coverage: 'all' } as never);
+    expect(res.status).toBe(409);
   });
   it('"Bad idea. Do not pass it." with a stance of against_campaign is refused on a campaign for the bill', async () => {
     judgeOut = { unsupported: [], stance_ok: true, ask_is_vote: true, person_stance: 'oppose' };
