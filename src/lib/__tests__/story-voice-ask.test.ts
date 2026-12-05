@@ -11,7 +11,7 @@ const ASKQ = 'What do you want decision-makers to understand or do about this?';
 describe('the ask is in their words, with no frame', () => {
   it('the compose prompt and the ask note no longer mandate "I want decision-makers to"', () => {
     expect(STORY_COMPOSE_PROMPT).not.toMatch(/restates it in their terms only/);
-    expect(STORY_COMPOSE_PROMPT).toMatch(/Do not put a frame in front of it/);
+    expect(STORY_COMPOSE_PROMPT).toMatch(/do not put a frame in front of it/);
     expect(STORY_COMPOSE_PROMPT).toMatch(/Open the library on Saturdays again\./);
     expect(STORY_COMPOSE_PROMPT).toMatch(/I want the library open on Saturdays again\./);
     for (const gave of [true, 'judge'] as const) {
