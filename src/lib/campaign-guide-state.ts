@@ -136,7 +136,7 @@ const pieces: PieceDef[] = [
   },
 ];
 
-const CRISIS: Record<Lang, string> = {
+export const CRISIS: Record<Lang, string> = {
   en: 'If you are in danger or thinking about hurting yourself, call or text 988, the Suicide and Crisis Lifeline, or call 911 now. I cannot help with an emergency.',
   es: 'Si está en peligro o piensa en hacerse daño, llame o envíe un mensaje de texto al 988, la línea de ayuda para crisis y suicidio, o llame al 911 ahora. No puedo ayudar con una emergencia.',
 };
@@ -323,9 +323,9 @@ export type StopReason = 'write_it' | 'declines' | 'nothing_personal' | 'ceiling
  * Why the questions end now, from the transcript alone, or null. The same rule the server hands off by and the
  * Draft button reads. The sufficiency judge (a model call) is separate: it can only end the questions sooner.
  */
-export function campaignStop(messages: ReadonlyArray<Msg>): StopReason | null {
+export function campaignStop(messages: ReadonlyArray<Msg>, lastIsStory = false): StopReason | null {
   const ctx = campaignGuideCtx({ lang: 'en', subject: null, flags: {} });
-  const s = deriveState(campaignGuideDef, ctx, messages);
+  const s = deriveState(campaignGuideDef, ctx, messages, { lastIsStory });
   if (s.counters.wroteIt) return 'write_it';
   if (s.counters.declines >= 2) return 'declines';
   const nothing = s.users.filter((u) => u.kind === 'decline' || (u.kind === 'answer' && SAYS_NOTHING_PERSONAL.test(u.text))).length;

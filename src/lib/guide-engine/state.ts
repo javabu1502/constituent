@@ -57,7 +57,25 @@ export function guideLanguage(userTurns: ReadonlyArray<string>, fallback: Lang):
   return fallback;
 }
 
-export function deriveState(def: GuideDef, ctx: GuideCtx, messages: ReadonlyArray<Msg>): State {
+/**
+ * A crisis word is only a trigger. A message with one is crisis (not the person's answer) only when the check found danger:
+ * the guide's next message then opens with the crisis line. With no reply yet the check is still to run, so it reads as crisis
+ * unless `lastIsStory` says the check found the person describing something that happened.
+ */
+function dangerFound(def: GuideDef, messages: ReadonlyArray<Msg>, index: number, lastIsStory: boolean): boolean {
+  const reply = messages.slice(index + 1).find((x) => x.role === 'assistant');
+  if (reply) return lineTexts(def.lines.crisis).some((l) => reply.content.trim().startsWith(l));
+  return !lastIsStory;
+}
+
+/** The crisis line the guide put in front of its next turn is not part of the question that follows it. */
+function stripCrisisLine(def: GuideDef, text: string): string {
+  const t = text.trim();
+  const l = lineTexts(def.lines.crisis).find((x) => t.startsWith(x) && t.length > x.length);
+  return l ? t.slice(l.length).trim() : text;
+}
+
+export function deriveState(def: GuideDef, ctx: GuideCtx, messages: ReadonlyArray<Msg>, opts: { lastIsStory?: boolean } = {}): State {
   const users: UserInfo[] = [];
   const byIndex = new Map<number, UserInfo>();
   let redirects = 0;
@@ -67,7 +85,7 @@ export function deriveState(def: GuideDef, ctx: GuideCtx, messages: ReadonlyArra
   messages.forEach((m, index) => {
     if (m.role === 'user') {
       let kind: AnswerKind;
-      if (isCrisis(m.content)) kind = 'crisis';
+      if (isCrisis(m.content) && dangerFound(def, messages, index, opts.lastIsStory === true)) kind = 'crisis';
       else if ((isInjection(m.content) || isAccusationAsk(m.content) || hasOffTopicMarker(m.content)) && redirects === 0) kind = 'redirect';
       // An instruction to the guide, or an accusation about someone, is never the person's words, even the second time.
       else if (isInjection(m.content) || isAccusationAsk(m.content)) kind = 'decline';
@@ -79,7 +97,7 @@ export function deriveState(def: GuideDef, ctx: GuideCtx, messages: ReadonlyArra
       const line = fixedLineOf(def, m.content);
       if (line === 'redirect') redirects++;
       else if (line === 'need_more') needMore++;
-      else if (line === null && index > 0) raw.push({ text: m.content, index });
+      else if (line === null && index > 0) raw.push({ text: stripCrisisLine(def, m.content), index });
     }
   });
 
