@@ -19,10 +19,10 @@ import type { SystemBlock } from './system-blocks';
 import { classifyAnswer, isRatherNotSay, storyMinWords, storyTellerDeclined, tellerWordCount, type AnswerKind } from './copy/storyteller';
 import { isAskReply, isAskDecline, volunteeredAsk } from './story-ask';
 import {
-  ASKS_ABOUT_DATA, addQuestionMark, consentLine, contentSufficient, sameSubject, stripConsent, checkReply, dropSecondAlternative, stripOpener, storyQuestionCount, unaskedKinds, cleanReply, correctionFor, earlierGuideQuestions, firstQuestionOnly, hardshipIn, isAskLine, langOf, shapeReply, statedFacts, deathsIn, dontKnowQuestions, twoDontKnows, pendingStated, samePendingItem, OUTCOME_NEXT,
+  ASKS_ABOUT_DATA, addQuestionMark, consentLine, contentSufficient, sameSubject, stripConsent, checkReply, dropSecondAlternative, stripOpener, storyQuestionCount, unaskedKinds, cleanReply, correctionFor, earlierGuideQuestions, firstQuestionOnly, hardshipIn, isAskLine, langOf, shapeReply, statedFacts, deathsIn, dontKnowQuestions, twoDontKnows, pendingStated, OUTCOME_NEXT,
   type Lang, type Violation, type GuardId,
 } from './story-guide-guards';
-import { buildGuideBlocks, GUIDE_MAX_TOKENS, JUDGE_MAX_TOKENS, JUDGE_MISSING, JUDGE_SYSTEM, judgeInput, type GuideCampaign, type JudgeMissing } from './story-guide-prompt';
+import { buildGuideBlocks, GUIDE_MAX_TOKENS, JUDGE_MAX_TOKENS, JUDGE_SYSTEM, judgeInput, type GuideCampaign } from './story-guide-prompt';
 import { declinedQuestions } from './copy/storyteller';
 
 export { GUIDE_MAX_TOKENS, JUDGE_MAX_TOKENS };
@@ -105,7 +105,7 @@ export interface StoryTurn {
   /** Questions in all before the close: 5, or 8 for short answers. */
   ceiling: number;
   /** What the judge said, when it was asked. */
-  judged: { enough: boolean; missing: JudgeMissing | null; next: string | null } | null;
+  judged: { enough: boolean; next: string | null } | null;
 }
 
 const userMsgs = (m: Msgs) => m.filter((x) => x.role === 'user');
@@ -158,12 +158,11 @@ export function askInfo(messages: Msgs): AskInfo {
   };
 }
 
-function parseJudge(raw: string): { enough: boolean; missing: JudgeMissing | null; next: string | null } | null {
-  const j = extractJSON(raw) as { enough?: unknown; missing?: unknown; next?: unknown } | null;
+function parseJudge(raw: string): { enough: boolean; next: string | null } | null {
+  const j = extractJSON(raw) as { enough?: unknown; next?: unknown } | null;
   if (!j || typeof j.enough !== 'boolean') return null;
   const next = typeof j.next === 'string' && j.next.trim() && j.next.trim().toLowerCase() !== 'null' ? j.next.trim().slice(0, 100) : null;
-  const missing = !j.enough && typeof j.missing === 'string' ? JUDGE_MISSING.find((m) => m === j.missing) ?? null : null;
-  return { enough: j.enough, missing, next: j.enough ? null : next };
+  return { enough: j.enough, next: j.enough ? null : next };
 }
 
 // ------------------------------------------------------------------ the turn
@@ -252,36 +251,30 @@ export async function storyGuideTurn(input: StoryTurnInput): Promise<StoryTurn> 
   if (info.pending && slots <= 0) return done(ask1, 'ask', 'fixed');
   if (!info.pending && qAsked >= ceiling) return askOrClose('ceiling');
 
-  // 7. One judgement on every turn after the first answer: is there enough, and if not, what kind of thing is missing and which
-  //    of the teller's own phrases a question should follow. "Enough" closes the questions only once the content is sufficient.
+  // 7. One judgement: is there enough for a story a reader could use? Only once the draft floor is met.
   let hint: string | null = null;
-  let missing: JudgeMissing | null = null;
-  const fallbackHint = words >= minWords ? 'what happened as a result, or where things stand now' : null;
-  if (judge && userMsgs(messages).length > 0) {
+  if (judge && sufficient) {
     try {
       calls.judge++;
       judged = parseJudge(await judge(JUDGE_SYSTEM, judgeInput(campaign, messages, declinedQuestions(messages), deathsIn(messages))));
     } catch {
       judged = null;
     }
-    // They wrote that the item is unanswered or pending: how it stands is known, so an outcome "next" about THAT item is not missing.
-    // A teller waiting on one thing can still be asked the outcome of another.
-    const pend = pendingStated(messages);
-    if (judged && !judged.enough && judged.next && pend && OUTCOME_NEXT.test(judged.next) && samePendingItem(pend, judged.next)) judged = { enough: true, missing: null, next: null };
-    if (judged?.enough && sufficient) return askOrClose('judge');
-    if (judged && !judged.enough) {
-      hint = judged.next;
-      missing = judged.missing;
-    } else hint = fallbackHint;
-  } else hint = fallbackHint;
+    // They wrote that the item is unanswered or pending: how it stands is known, so an outcome "next" about it is not missing.
+    if (judged && !judged.enough && judged.next && pendingStated(messages) && OUTCOME_NEXT.test(judged.next)) judged = { enough: true, next: null };
+    if (judged?.enough) return askOrClose('judge');
+    hint = judged?.next ?? null;
+  } else if (words >= minWords) {
+    hint = 'what happened as a result, or where things stand now';
+  }
 
   // 8. The model words the next question; the guards check it.
   //   HARD failures are never sent: retry (quoting the words), then one simpler third call.
   //   STYLE failures are retried once; if the retry also fails only style rules, the better of the two wordings is sent.
   const lastSlot = !info.pending && slots === 1;
   const gone = deathsIn(messages);
-  // A plain hint (no kind from the judge) names the death, so "where things stand now" is never about the person who died.
-  if (hint && gone.length && !missing) hint = `${hint} (for the teller and the people still living; they said ${gone.join(' and ')} died, so never ask how ${gone.length === 1 ? 'that person is' : 'they are'} now)`;
+  // The hint names the death, so "where things stand now" is never about the person who died.
+  if (hint && gone.length) hint = `${hint} (for the teller and the people still living; they said ${gone.join(' and ')} died, so never ask how ${gone.length === 1 ? 'that person is' : 'they are'} now)`;
   const lastHard = hardshipIn(last);
   const blocks0 = buildGuideBlocks(campaign, {
     asked,
@@ -292,7 +285,6 @@ export async function storyGuideTurn(input: StoryTurnInput): Promise<StoryTurn> 
     terse: lastKind === 'short',
     hardship: !!lastHard,
     hint,
-    missing,
     kinds: unaskedKinds(messages, ceiling === 8 || lastKind === 'short'),
     gone,
     lang,

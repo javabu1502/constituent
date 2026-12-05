@@ -19,9 +19,6 @@ export interface GuideCampaign {
   language?: 'en' | 'es' | null;
 }
 
-export type JudgeMissing = 'who' | 'specific' | 'result' | 'now' | 'outcome';
-export const JUDGE_MISSING: readonly JudgeMissing[] = ['who', 'specific', 'result', 'now', 'outcome'];
-
 export const GUIDE_MAX_TOKENS = 200;
 export const JUDGE_MAX_TOKENS = 500;
 
@@ -83,10 +80,8 @@ export interface TurnContext {
   terse: boolean;
   /** Their last answer disclosed a hardship. */
   hardship: boolean;
-  /** The teller's own phrase the judge says a question should follow (or, with no kind, what is still obvious and unasked). */
+  /** What the sufficiency check says is still obvious and unasked. */
   hint: string | null;
-  /** The kind of thing the judge says is missing. */
-  missing?: JudgeMissing | null;
   /** Kinds of question not yet asked or answered (a hint list for a terse teller). */
   kinds?: string[];
   /** People the teller said died ("your daughter"): no question about them in the present tense. */
@@ -103,13 +98,7 @@ export function buildGuideBlocks(campaign: GuideCampaign, ctx: TurnContext): Sys
   if (ctx.hardship) notes.push('They just told you about a hardship. It is the story: follow it plainly and concretely (what happened in practical terms, what help was or was not there, what would have made a difference), with no sympathy words.');
   if (ctx.gone?.length) notes.push(goneNote(ctx.gone, ctx.lang));
   if (ctx.kinds?.length) notes.push(`Things a reader would want that have not come up yet (choose one that fits what they just said, as a plain question; never recite): ${ctx.kinds.join('; ')}.`);
-  const on = ctx.hint ? `, built on their own words "${ctx.hint}"` : '';
-  if (ctx.missing === 'who') notes.push('What a reader still lacks is what the teller\'s own part in this is. Ask it in their own terms, never their name, and not by repeating the greeting.');
-  else if (ctx.missing === 'specific') notes.push(`What a reader still lacks is one concrete thing they could repeat: a number, a length of time, a date, a cost or what was done${on}. Ask for it, and do not ask for what they already gave.`);
-  else if (ctx.missing === 'result') notes.push(`What a reader still lacks is what happened to them or to others as a result${on}. Ask what happened, in the open form.`);
-  else if (ctx.missing === 'now') notes.push(`What a reader still lacks is where things stand now for the teller and for the people in the story who are living${on}. Ask that, plainly.`);
-  else if (ctx.missing === 'outcome') notes.push(`What a reader still lacks is how the case, claim, filing or application ended: the decision, or what happened with it${on}. Ask that first, in the open form.`);
-  else if (ctx.hint) notes.push(`A reader would still want to know: ${ctx.hint}. Ask about it only if it fits what they just said and has not been answered.`);
+  if (ctx.hint) notes.push(`A reader would still want to know: ${ctx.hint}. Ask about it only if it fits what they just said and has not been answered.`);
   return [
     { text: RULES, cache: true },
     {
@@ -135,24 +124,15 @@ ${notes.length ? notes.join('\n') + '\n' : ''}Write only the next question.`,
 }
 
 export const JUDGE_SYSTEM = `You read an interview in which a person tells an advocacy organization a personal story. Decide whether there is already enough for a story that an organization, a legislative office and a reporter could each use. Enough means all of these are present (the fifth only when the story turns on one):
-1. Who the teller is in this (their role or connection: parent, provider, worker, grandparent and so on). "My son's coverage", "our bus stop" or "I was a roofer" already say it: "who" is missing only when a reader could not tell whose story this is or what their part in it is.
+1. Who the teller is in this (their role or connection: parent, provider, worker, grandparent and so on).
 2. A concrete situation with at least one specific a reader could repeat (a number, a length of time, a date, a count, a cost, an action taken).
 3. What happened to them or to others as a result.
 4. Where things stand now, for the teller and for anyone in the story who is living.
 5. If the story turns on a case, a claim, a filing, an eviction record, a lawsuit, a charge or an application: how it ended (the decision, whether it was dismissed, granted, denied or settled, or that it is still open). An eviction or other record the teller says they carry is such a filing: until they have said what became of the case, this is missing and "enough" is false, however much else is known. EXCEPTION, which settles item 5: when the teller has written that they have not heard back, are still waiting, got no answer, or that it is pending, how it stands is KNOWN (still open). Item 5 is then met, "next" never asks what they have heard about it or what became of it, and "enough" depends on items 1 to 4 only.
 Never ask where things stand for a person who died or is gone: a death the teller stated is complete as it is. Until how a case, claim, filing or application ended has been said, the answer is not enough and "next" names it, as what became of the case.
 Do not count what they want decision-makers to do: the system asks that separately. Never count as missing an income figure, a private person's name, a street address or a diagnosis: those are off limits.
-Be strict about a concrete specific and about where things stand. Do not suggest anything the person declined.
-When something is missing, say which in "missing": "who" (item 1), "specific" (item 2), "result" (item 3), "now" (item 4) or "outcome" (item 5). Choose "outcome" first when the story turns on a case; otherwise the first missing in that order. Then, in "next", give a short phrase copied word for word from the teller's messages: the thing they mentioned that a question should follow. Never something they have finished telling, never a person's death itself or their last days, and never a phrase the teller did not write. "missing" and "next" are null when "enough" is true.
-
-Worked verdicts (teller lines, then the verdict):
-- "they cut our bus stop" / "in august" -> {"enough": false, "missing": "result", "next": "they cut our bus stop"}. A terse teller: who and a date are there, nothing about what happened to them; the question follows the stop.
-- "landlord kept my deposit. took him to small claims" / "$1,400" -> {"enough": false, "missing": "outcome", "next": "took him to small claims"}. The story turns on a case and nobody has said how it ended: that comes before anything else.
-- "Our clinic in Gerlach closed in April. My husband had chest pain in October and died before we reached Reno." -> {"enough": false, "missing": "specific", "next": "closed in April"}. The death is complete as it is: next is never the death or his last days, and nothing is missing about where he stands now. What is missing is a figure a reader could repeat about the closure.
-- "I applied in June 2023 after my back surgery. It was denied twice, then a judge approved it in August 2025, 26 months after I applied. We had already given up our rental house." -> {"enough": false, "missing": "now", "next": "given up our rental house"}. The outcome is stated, so it is never "next"; what is not known is where the family lives now.
-- "His coverage stopped October 1 and I still have not heard back about the renewal." / "He is 7 and has asthma, we paid $212 for inhalers in November, I am his mother" -> {"enough": true, "missing": null, "next": null}. Still waiting is where it stands: the pending item is known and never "next".
-- "Landlord kept my $1,400 deposit. I won in small claims in March and he still has not paid." -> {"enough": true, "missing": null, "next": null}. The result is already given, so no question asks for it again.
-Reply with only this JSON: {"enough": true or false, "missing": "who" or "specific" or "result" or "now" or "outcome" or null, "next": "a short phrase copied from the teller's words, or null when enough"}`;
+Be strict about a concrete specific and about where things stand. If something obvious is missing, name it in a short phrase ("what happened to the families", "where the room stands now") in "next". Do not suggest anything the person declined.
+Reply with only this JSON: {"enough": true or false, "next": "a short phrase, or null when enough"}`;
 
 export function judgeInput(campaign: GuideCampaign, messages: ReadonlyArray<{ role: string; content: string }>, declined: string[], gone: string[] = []): string {
   const transcript = messages.map((m) => `${m.role === 'user' ? 'Teller' : 'Guide'}: ${m.content}`).join('\n');

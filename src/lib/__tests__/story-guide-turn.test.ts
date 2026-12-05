@@ -202,10 +202,9 @@ describe('what the code decides', () => {
     }
   });
 
-  it('the judge steers from the first answer, below the draft floor too, but "enough" never closes before the content is sufficient', async () => {
-    const { r } = await turn([GREETING, t('Our day care closed last spring.')], ['What did you do for care after it closed?'], ENOUGH);
-    expect(r.calls.judge).toBe(1);
-    expect(r.kind).toBe('question');
+  it('no judge call before the draft floor', async () => {
+    const { r } = await turn([GREETING, t('Our day care closed last spring.')], ['What did you do for care after it closed?']);
+    expect(r.calls.judge).toBe(0);
   });
 
   it('the ceiling: 5 questions, 8 for short answers; the ask takes the last slot', () => {
@@ -313,7 +312,7 @@ describe('no template question is ever sent, and the ask is never skipped (simul
         const model = rnd() < 0.3 ? pick(BAD) : pick(GOOD);
         const judge = rnd() < 0.5 ? ENOUGH : rnd() < 0.8 ? NOT : (async () => 'broken');
         const { r, calls } = await turn(msgs, [model], judge as never);
-        expect(calls + r.calls.judge, 'calls per turn').toBeLessThanOrEqual(4);
+        expect(calls + r.calls.judge, 'calls per turn').toBeLessThanOrEqual(3);
         if (r.kind === 'question') {
           // a question is the model's own wording or a fixed ask, nothing else
           const body = r.reply.replace(/^One more question\. /, '');
