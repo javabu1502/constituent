@@ -18,7 +18,7 @@ const campaign: CampaignGuideCampaign = {
 };
 const GREETING = 'Hi. To start: when it comes to school meals, how does it affect you or people you know? Where you live, what you have seen, what it would change.';
 const QUESTION = 'What did you see at your kids\' school?';
-const isCheck = (system: unknown) => typeof system === 'string' && system.includes('word pattern flagged');
+const isCheck = (system: unknown) => typeof system === 'string' && system.includes('which of two things the latest message is');
 const verdict = (danger: boolean) => JSON.stringify({ danger });
 
 async function campaignTurn(text: string, check: (() => Promise<string>) | null) {

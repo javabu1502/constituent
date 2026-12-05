@@ -270,7 +270,7 @@ describe('the crisis line is for danger now, not for a story', () => {
     let asked = 0;
     const { complete } = seqOf([json('What did you do about it?')]);
     const judge = async (system: string) => {
-      if (/word pattern flagged/.test(system)) { asked++; if (answer === 'throw') throw new Error('timeout'); return answer ?? 'not json'; }
+      if (/which of two things the latest message is/.test(system)) { asked++; if (answer === 'throw') throw new Error('timeout'); return answer ?? 'not json'; }
       return '{"enough": false, "next": null}';
     };
     return storyGuideTurn({ campaign, topic: 'caregiving', messages: [GREETING, ...extra, t(text)], complete, judge }).then((r) => ({ r, asked }));

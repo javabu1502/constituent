@@ -126,7 +126,7 @@ const campaign: CampaignGuideCampaign = {
   headline: 'Pass H.R. 2184: Modernize School Meals', description: 'H.R. 2184 raises the federal reimbursement for school meals.', is_official: false, direction: 'support', language: 'en',
   bill_ref: 'H.R. 2184', bill_title: null, campaign_type: 'advocacy', story_prompt: null, message_template: 'Reimbursement has not kept up.\nH.R. 2184 raises the rate.',
 };
-const isCheck = (s: unknown) => typeof s === 'string' && s.includes('word pattern flagged');
+const isCheck = (s: unknown) => typeof s === 'string' && s.includes('which of two things the latest message is');
 const ORDINARY = 'The bus to my daughter\'s school was cut in September and she walks two miles.';
 const NO_PATTERN_DANGER = 'gonna kms after finals';
 const STORY_Q = 'What did you see at your kids\' school?';
