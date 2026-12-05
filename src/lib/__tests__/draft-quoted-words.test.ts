@@ -14,6 +14,7 @@ vi.mock('@/lib/claude', async () => {
   return {
     ...actual,
     callClaude: vi.fn(async (_s: string, _u: string, _m: number, opts: { feature?: string } = {}) => {
+      if (opts.feature === 'person-stance') return '{}';
       if (opts.feature === 'point-check') return 'NO';
       calls++;
       return replies[Math.min(calls - 1, replies.length - 1)];

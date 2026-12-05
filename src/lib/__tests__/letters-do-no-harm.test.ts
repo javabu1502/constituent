@@ -12,6 +12,7 @@ vi.mock('@/lib/claude', async () => {
     ...actual,
     callClaude: vi.fn(async (_s: string, u: string, _m: number, opts: { feature?: string } = {}) => {
       features.push(opts.feature ?? '');
+      if (opts.feature === 'person-stance') return '{}';
       if (opts.feature === 'point-check') return u.includes('35 veces') && !/35 times/.test(u.split('LETTER:')[1] ?? '') ? 'NO' : 'YES';
       if (opts.feature === 'translate-story') return JSON.stringify({ english: u.includes('35 veces') ? 'Farmworkers are 35 times more likely to die from heat than other workers.' : 'I work ten hours a day in the row and it is over one hundred degrees. We need water closer and paid breaks.' });
       if (opts.feature === 'translate-letter-es') return JSON.stringify({ spanish: 'Copia en español hecha de la carta final.' });

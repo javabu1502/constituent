@@ -5,7 +5,7 @@ const queue: string[] = [];
 const systems: string[] = [];
 vi.mock('@/lib/claude', async () => {
   const actual = await vi.importActual<typeof import('@/lib/claude')>('@/lib/claude');
-  return { ...actual, callClaude: vi.fn(async (system: string) => { systems.push(system); return queue.shift() ?? ''; }) };
+  return { ...actual, callClaude: vi.fn(async (system: string, _u?: string, _m?: number, o: { feature?: string } = {}) => { if (o.feature === 'person-stance') return '{}'; systems.push(system); return queue.shift() ?? ''; }) };
 });
 import { draftCoreMessage, type CoreCampaign } from '@/lib/core-draft';
 
