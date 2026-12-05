@@ -14,7 +14,7 @@
  */
 import { extractJSON } from './claude';
 import { splitSentences } from './sentences';
-import { CRISIS_RE, crisisIsDanger } from './crisis-check';
+import { crisisAsk, crisisIsDanger } from './crisis-check';
 import { isAccusationAsk } from './guide-engine/detectors';
 import type { SystemBlock } from './system-blocks';
 import { classifyAnswer, isRatherNotSay, storyMinWords, storyTellerDeclined, tellerWordCount, type AnswerKind } from './copy/storyteller';
@@ -224,7 +224,7 @@ export async function storyGuideTurn(input: StoryTurnInput): Promise<StoryTurn> 
   //    A word pattern is only a trigger: one small check says whether they are in danger or thinking of harming themselves now,
   //    or describing something that happened as part of their story (a parent with dementia who hit them, an assault long ago).
   //    Only danger sends the line; the interview is not closed either way. No judge, or a failed check, sends it (the safe side).
-  if (CRISIS_RE.test(last)) {
+  if (crisisAsk(messages, [CRISIS_EN, CRISIS_ES])) {
     let danger = true;
     if (judge) {
       calls.judge++;

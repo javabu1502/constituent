@@ -9,7 +9,7 @@
  * question about the person's own life.
  */
 import { extractJSON } from './claude';
-import { CRISIS_RE, crisisIsDanger, type CrisisJudge } from './crisis-check';
+import { crisisAsk, crisisIsDanger, type CrisisJudge } from './crisis-check';
 import { CRISIS as CRISIS_LINES } from './campaign-guide-state';
 import { appendToSystem, type SystemPrompt } from './system-blocks';
 import { assessContactNeeds, questionAlreadyAnswered, type NeedsCaller } from './contact-guide-needs';
@@ -93,8 +93,7 @@ export async function contactGuideTurn(messages: ReadonlyArray<Msg>, deps: Conta
 
   // A crisis word is only a trigger: a check says whether they are in danger now or describing something that happened.
   // Danger puts the resources line in front of this turn; the turn goes on either way.
-  const lastOwn = ownTurns[ownTurns.length - 1] ?? '';
-  const triggered = CRISIS_RE.test(lastOwn);
+  const triggered = crisisAsk(messages, [CRISIS_LINES.en, CRISIS_LINES.es]);
   const danger = triggered && (deps.crisisCall ? await crisisIsDanger(messages, deps.crisisCall) : true);
   const crisisLine = danger ? CRISIS_LINES[lang] : null;
   // The wording calls are told what was decided, so the model does not write its own resources reply.
