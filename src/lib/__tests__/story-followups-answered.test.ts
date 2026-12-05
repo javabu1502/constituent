@@ -29,7 +29,8 @@ describe('a yes/no question they already answered gets the one style retry', () 
     expect(alreadyAnswered('no. fixed in august', 'Are you back in your apartment now?', MOTEL, 'en')?.tier).toBe('style');
   });
   it('ignores an open question, a note with nothing they said, and nothing', () => {
-    expect(alreadyAnswered('there is still no bus', 'How has she gotten to school?', BUS, 'en')).toBeNull();
+    // An open question is flagged only when the model says it was answered AND those words are in what they said.
+    expect(alreadyAnswered('there is a free shuttle', 'How has she gotten to school?', BUS, 'en')).toBeNull();
     expect(alreadyAnswered('the bus is running again', 'Is the bus running for her now?', BUS, 'en')).toBeNull();
     expect(alreadyAnswered(null, 'Is the bus running for her now?', BUS, 'en')).toBeNull();
   });
