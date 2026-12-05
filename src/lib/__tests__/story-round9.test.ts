@@ -299,8 +299,12 @@ describe('fix 7: the guide prompt lines', () => {
 });
 
 describe('PR 88 check: item 2, a review still pending is open, not missing', () => {
+  it('the guide prompt says a no-answer is the answer', () => {
+    const text = buildGuideBlocks({ headline: 'x', description: 'y', story_prompt: 'z', usage_statement: null }, { asked: [], declined: [], facts: [], words: 10, left: 3, terse: false, hardship: false, hint: null, lang: 'en' }).map((b) => b.text).join('\n');
+    expect(text).toMatch(/have not heard back, are still waiting or got no answer about something, that is the answer/);
+  });
   it('the judge line says so', () => {
-    expect(JUDGE_SYSTEM).toMatch(/heard nothing back on, or that is still pending, is "still open"/);
+    expect(JUDGE_SYSTEM).toMatch(/have not heard back, are still waiting, got no answer, or that it is pending, how it stands is KNOWN \(still open\)/);
     expect(JUDGE_SYSTEM).toMatch(/never asks what they have heard about it/);
   });
 });

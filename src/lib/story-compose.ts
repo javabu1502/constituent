@@ -115,9 +115,9 @@ export function shortAnswerContext(messages: Msg[]): string {
 const TITLE_JUDGE_SYSTEM = `You check the title of a first-person story that an advocacy organization will publish. You get what the storyteller typed (the only source of facts), the story, and the title, and sometimes a topic they pulled back from.
 The title is TRUE when every fact in it is something they said, attached to what they attached it to. A number keeps the noun they gave it: "95 miles each way" is true when they said it, "11 weeks" is true when it is the wait they described. A title may name a loss (a death, an illness, an eviction, a job loss) only when they stated it themselves and did not pull back from it.
 The title is at FAULT when it states something they did not say, moves a number to another event, states as what happened a figure they gave only as what they were told, names something they pulled back from, or adds a reason, an absence, an event or a party they did not state. Do not fault style, length, grammar or word choice. A faithful paraphrase is true ("sin reparar" for "no ha arreglado nada"); a title that repeats what they said is true ("died 16 days into waiting" when they said he died 16 days into the wait). Fault only a title that states something they did not say or contradicts them. A comparison in the title ("the same as", "more than", "double", "half") must match their numbers: $1,360 is not "the same as" a $1,300 rent.
-Reply with only this JSON: {"true": true or false, "fault": "the exact words of the title that are at fault, or null", "plain": "a plain true title for this story, 10 words at most, in the story's language, using only their facts, with proper nouns and place names capitalised"}`;
+Reply with only this JSON: {"true": true or false, "fault": "the exact words of the title that are at fault, or null", "plain": "a plain true title for this story, 10 words at most, in the story's language, using only their facts, with proper nouns and place names capitalised, numbers as numerals, and no person's name or town name"}`;
 
-const TITLE_RETRY_SYSTEM = `You write the title of a first-person story that an advocacy organization will publish. Plain, in the teller's own terms, sentence case, 12 words at most, no dash, no colon, no question, no cleverness. Use only facts the storyteller typed, in the language the story is written in, with proper nouns and place names capitalised. A number in the title keeps the noun they gave it. The earlier title was rejected for these words: do not use them or anything that says the same. Reply with only this JSON: {"title": "..."}`;
+const TITLE_RETRY_SYSTEM = `You write the title of a first-person story that an advocacy organization will publish. Plain, in the teller's own terms, sentence case, 12 words at most, no dash, no colon, no question, no cleverness. Use only facts the storyteller typed, in the language the story is written in, with numbers as numerals (never spelled out), and no person's name or town name. A number in the title keeps the noun they gave it. The earlier title was rejected for these words: do not use them or anything that says the same. Reply with only this JSON: {"title": "..."}`;
 
 const asJson = <T,>(raw: string): T | null => {
   try {
@@ -142,9 +142,9 @@ export function fixCaps(title: string, body: string): string {
 
 interface TitleVerdict { ok: boolean; fault: string | null; plain: string }
 
-async function judgeTitle(judge: ComposeJudge, title: string, body: string, tellerText: string, declinedNote: string): Promise<TitleVerdict | null> {
+async function judgeTitle(judge: ComposeJudge, title: string, body: string, tellerText: string, declinedNote: string, transcript = ''): Promise<TitleVerdict | null> {
   try {
-    const user = `WHAT THE STORYTELLER TYPED:\n${tellerText.slice(0, 6000)}\n\nTHE STORY:\n${body.slice(0, 4000)}\n\nTHE TITLE:\n${title}${declinedNote ? `\n\n${declinedNote.trim().slice(0, 1500)}` : ''}`;
+    const user = `WHAT THE STORYTELLER TYPED (a short answer takes its meaning from the guide question before it):\n${(transcript || tellerText).slice(0, 7000)}\n\nTHE STORY:\n${body.slice(0, 4000)}\n\nTHE TITLE:\n${title}${declinedNote ? `\n\n${declinedNote.trim().slice(0, 1500)}` : ''}`;
     const j = asJson<{ true?: unknown; fault?: unknown; plain?: unknown }>(await judge(TITLE_JUDGE_SYSTEM, user));
     if (!j || typeof j.true !== 'boolean') return null;
     const fault = typeof j.fault === 'string' && j.fault.trim() && j.fault.trim().toLowerCase() !== 'null' ? j.fault.trim().slice(0, 120) : null;
@@ -160,24 +160,24 @@ async function judgeTitle(judge: ComposeJudge, title: string, body: string, tell
 export async function settleTitle(
   title: string,
   body: string,
-  ctx: { judge?: ComposeJudge; tellerText: string; tellerMsgs: string[]; topic: string[]; declinedNote: string; log: string[] },
+  ctx: { judge?: ComposeJudge; transcript?: string; tellerText: string; tellerMsgs: string[]; topic: string[]; declinedNote: string; log: string[] },
 ): Promise<string> {
   if (!ctx.judge || !title.trim()) return title;
   const faultsOf = (t: string) => titleCodeFaults(t, ctx.tellerMsgs, ctx.topic);
   const code1 = faultsOf(title);
-  const v1 = await judgeTitle(ctx.judge, title, body, ctx.tellerText, ctx.declinedNote);
+  const v1 = await judgeTitle(ctx.judge, title, body, ctx.tellerText, ctx.declinedNote, ctx.transcript);
   const fault1 = v1 && !v1.ok ? v1.fault || title : code1[0] ?? null;
   if (!fault1) return title;
   ctx.log.push(`title fault: ${fault1} | title: ${title}`);
   let second = '';
   try {
-    const user = `WHAT THE STORYTELLER TYPED:\n${ctx.tellerText.slice(0, 6000)}\n\nTHE STORY:\n${body.slice(0, 4000)}\n\nREJECTED TITLE: ${title}\nWORDS AT FAULT: "${fault1}"${ctx.declinedNote ? `\n\n${ctx.declinedNote.trim().slice(0, 1500)}` : ''}`;
+    const user = `WHAT THE STORYTELLER TYPED (a short answer takes its meaning from the guide question before it):\n${(ctx.transcript || ctx.tellerText).slice(0, 7000)}\n\nTHE STORY:\n${body.slice(0, 4000)}\n\nREJECTED TITLE: ${title}\nWORDS AT FAULT: "${fault1}"${ctx.declinedNote ? `\n\n${ctx.declinedNote.trim().slice(0, 1500)}` : ''}`;
     second = cleanTitle(asJson<{ title?: unknown }>(await ctx.judge(TITLE_RETRY_SYSTEM, user))?.title);
   } catch {
     second = '';
   }
   if (!second) return v1?.plain && !v1.ok ? fixCaps(v1.plain, body) : title;
-  const v2 = await judgeTitle(ctx.judge, second, body, ctx.tellerText, ctx.declinedNote);
+  const v2 = await judgeTitle(ctx.judge, second, body, ctx.tellerText, ctx.declinedNote, ctx.transcript);
   second = fixCaps(second, body);
   if (faultsOf(second).length === 0 && (v2 === null || v2.ok)) return second;
   ctx.log.push(`title retry fault: ${v2?.fault ?? faultsOf(second)[0]} | title: ${second}`);
@@ -290,7 +290,7 @@ export async function composeStory(input: ComposeInput): Promise<ComposeResult> 
         log.push(`restored the ask in the teller's words: ${back}`);
       }
     }
-    json.title = await settleTitle(typeof json.title === 'string' ? json.title : '', json.body, { judge: input.judge, tellerText, tellerMsgs, topic, declinedNote: declined, log });
+    json.title = await settleTitle(typeof json.title === 'string' ? json.title : '', json.body, { judge: input.judge, transcript, tellerText, tellerMsgs, topic, declinedNote: declined, log });
   }
   if (remaining.length) console.warn('[stories/compose] draft kept problems after retry:', remaining.map((p) => p.message).join('; '));
 
