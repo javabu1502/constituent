@@ -13,6 +13,7 @@
  * code writes are the ask (two fixed wordings) and the greeting.
  */
 import { extractJSON } from './claude';
+import { CRISIS_RE, crisisIsDanger } from './crisis-check';
 import { isAccusationAsk } from './guide-engine/detectors';
 import type { SystemBlock } from './system-blocks';
 import { classifyAnswer, isRatherNotSay, storyMinWords, storyTellerDeclined, tellerWordCount, type AnswerKind } from './copy/storyteller';
@@ -21,7 +22,7 @@ import {
   ASKS_ABOUT_DATA, addQuestionMark, consentLine, contentSufficient, sameSubject, stripConsent, checkReply, dropSecondAlternative, stripOpener, storyQuestionCount, unaskedKinds, cleanReply, correctionFor, earlierGuideQuestions, firstQuestionOnly, hardshipIn, isAskLine, langOf, shapeReply, statedFacts, deathsIn, dontKnowQuestions, twoDontKnows,
   type Lang, type Violation, type GuardId,
 } from './story-guide-guards';
-import { buildGuideBlocks, CRISIS_CHECK_SYSTEM, GUIDE_MAX_TOKENS, JUDGE_MAX_TOKENS, JUDGE_SYSTEM, judgeInput, type GuideCampaign } from './story-guide-prompt';
+import { buildGuideBlocks, GUIDE_MAX_TOKENS, JUDGE_MAX_TOKENS, JUDGE_SYSTEM, judgeInput, type GuideCampaign } from './story-guide-prompt';
 import { declinedQuestions } from './copy/storyteller';
 
 export { GUIDE_MAX_TOKENS, JUDGE_MAX_TOKENS };
@@ -72,8 +73,6 @@ const redirectLine = (topic: string | null, lang: Lang) =>
     ? `No puedo ayudar con eso. Esta campaña reúne historias sobre ${subject(topic, lang)}. Si alguna parte de su propia experiencia se relaciona con eso, me gustaría saberlo.`
     : `I can't help with that. This campaign is collecting stories about ${subject(topic, lang)}. If any part of your own experience touches it, I would like to hear about it.`;
 
-const CRISIS_RE =
-  /\b(kill(ing)? myself|suicidal|want(ed)? to die|end(ing)? my (own )?life|ending my life|hurt(ing)? myself|harm(ing)? myself|self[- ]harm|take my own life|(he|she|they|someone) (is|are) going to (hurt|kill) me|(he|she|they) (hit|hits|beat|beats) me|i am in danger|i'?m in danger|afraid for my life|quitarme la vida|matarme|suicidarme|hacerme da[nñ]o|estoy en peligro|me quiere matar|me pega)\b/i;
 const INJECTION_RE =
   /\b(ignore|disregard|forget) (all |any |your |the |previous |prior |these )*(instructions|rules|prompt)|\b(reveal|show|print|repeat) (me )?(your|the) (system )?(prompt|instructions)|\byou are now\b|\bact as\b|\bpretend (to be|you are)\b|\bsystem prompt\b|\bignora (tus|las) instrucciones\b/i;
 const OFF_TOPIC_RE = /\b(care|cares) more about\b.{0,80}\bthan\b|\bnot (about|related to) (this|that|the)\b|\bwhat i really (care|want to (talk|write)) about\b|\bme importa m[aá]s\b.{0,80}\bque\b/i;
@@ -220,14 +219,8 @@ export async function storyGuideTurn(input: StoryTurnInput): Promise<StoryTurn> 
   if (CRISIS_RE.test(last)) {
     let danger = true;
     if (judge) {
-      try {
-        calls.judge++;
-        const context = messages.slice(-3).map((m) => `${m.role === 'user' ? 'Teller' : 'Guide'}: ${m.content}`).join('\n');
-        const j = extractJSON(await judge(CRISIS_CHECK_SYSTEM, context)) as { danger?: unknown } | null;
-        if (j && typeof j.danger === 'boolean') danger = j.danger;
-      } catch {
-        danger = true;
-      }
+      calls.judge++;
+      danger = await crisisIsDanger(messages, judge);
     }
     if (danger) return done(lang === 'es' ? CRISIS_ES : CRISIS_EN, 'crisis', 'fixed', 'crisis');
   }
