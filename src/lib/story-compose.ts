@@ -197,7 +197,11 @@ async function settleTitleRaw(
   if (faultsOf(second).length === 0 && (v2 === null || v2.ok)) return second;
   ctx.log.push(`title retry fault: ${v2?.fault ?? faultsOf(second)[0]} | title: ${second}`);
   const plain = [v1?.plain, v2?.plain].find((x) => x && faultsOf(x).length === 0);
-  return plain ? fixMoney(fixCaps(plain, body), ctx.tellerText) : title;
+  if (plain) return fixMoney(fixCaps(plain, body), ctx.tellerText);
+  // The judge faulted the title and the rewrite failed: never ship the faulted original while the judge has given a plain title.
+  // A code check does not override the judge's own title. With no plain title at all, the last resort is the original title.
+  const judged = v1 && !v1.ok ? [v1.plain, v2 && !v2.ok ? v2.plain : ''].find((x) => x) : '';
+  return judged ? fixMoney(fixCaps(judged, body), ctx.tellerText) : title;
 }
 
 /** The settled title, with money written the way the teller wrote it. This covers the first title too, not only a retried one. */

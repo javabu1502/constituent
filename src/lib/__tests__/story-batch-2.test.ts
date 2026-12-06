@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { storyGuideTurn, type Complete } from '../story-guide-turn';
-import { composeStory } from '../story-compose';
+import { composeStory, settleTitle } from '../story-compose';
+import { titleProblems } from '../story-faithful';
 import { assumedGender } from '../story-extras';
 import { withoutWithheldWords, type CoreInput } from '../core-draft';
 import { CRISIS as CRISIS_LINES } from '../campaign-guide-state';
@@ -101,5 +102,46 @@ describe('6. a raw campaign post drops the crisis turn from personalWhy too', ()
   it('a short ordinary turn never removes a word from a sentence', () => {
     const out = withoutWithheldWords(base({ campaignSlug: 'x', personalWhy: 'My mother lost her aide hours. She said ok when I asked. ok' }));
     expect(out.personalWhy).toContain('She said ok when I asked.');
+  });
+});
+
+describe('6b. a dropped turn is matched only as a whole paragraph', () => {
+  const CRISIS = CRISIS_LINES.en;
+  it('the story sentence that contains the danger words is untouched, the standalone line goes', () => {
+    const story = 'My son told me I want to die when the school called. He is 9.';
+    const interview = [g('Hi.'), t(story), g('What else?'), t('I want to die'), g(`${CRISIS} What next?`), t('ok')];
+    const out = withoutWithheldWords({ issue: 'x', campaignSlug: 'c', interview, personalWhy: `${story}\n\nI want to die\n\nok` } as unknown as CoreInput);
+    expect(out.personalWhy).toContain(story);
+    expect(out.personalWhy).not.toMatch(/(^|\n)I want to die(\n|$)/);
+    expect(out.personalWhy).not.toMatch(/(^|\n)ok(\n|$)/);
+  });
+  it('a dropped turn not found as a paragraph removes nothing', () => {
+    const interview = [g('Hi.'), t('My mother lost her hours.'), g('What else?'), t('I want to die'), g(`${CRISIS} What next?`)];
+    const pw = 'My mother lost her hours. I want to die some days when the bus is late.';
+    expect(withoutWithheldWords({ issue: 'x', campaignSlug: 'c', interview, personalWhy: pw } as unknown as CoreInput).personalWhy).toBe(pw);
+  });
+});
+
+describe('2. a faulted title is never shipped when the judge gave a plain one', () => {
+  const body = 'El autobús de educación especial no llegó. Nadie me avisó.';
+  const teller = ['El autobús de educación especial no llegó nueve veces, dos veces y una vez. Nadie me avisó.'];
+  const PLAIN = 'El autobús de educación especial no llegó nueve veces sin avisar';
+  it('the code check accepts a word whose stem the teller used', () => {
+    expect(titleProblems('El autobús de educación especial no llegó sin avisarme', teller)).toEqual([]);
+  });
+  it('a rejected rewrite falls to the judge plain title, not the faulted original', async () => {
+    const calls: string[] = [];
+    const judge = async (system: string) => {
+      calls.push(system);
+      if (/You write the title/.test(system)) return JSON.stringify({ title: 'El autobús no llegó doce veces sin avisarme y sin nada' });
+      return JSON.stringify({ true: false, fault: 'once veces', plain: PLAIN });
+    };
+    const out = await settleTitle('El autobús de educación especial no llegó once veces', body, { judge, transcript: '', tellerText: teller.join('\n'), tellerMsgs: teller, topic: [], declinedNote: '', log: [] });
+    expect(out).toBe(PLAIN);
+  });
+  it('with no plain title the last resort is the original title', async () => {
+    const judge = async (system: string) => (/You write the title/.test(system) ? JSON.stringify({ title: '' }) : JSON.stringify({ true: false, fault: 'x', plain: '' }));
+    const out = await settleTitle('El autobús no llegó once veces', body, { judge, transcript: '', tellerText: teller.join('\n'), tellerMsgs: teller, topic: [], declinedNote: '', log: [] });
+    expect(out).toBe('El autobús no llegó once veces');
   });
 });

@@ -111,7 +111,7 @@ export type CoreCampaign = {
 export type CoreInput = z.infer<typeof coreSchema>;
 
 /** personalWhy with the exact text of each user turn the crisis filter dropped from the interview taken out, and a trimmed turn
- *  replaced by the trimmed text. A short turn is matched only as a whole line, so "ok" never leaves a word of the story. */
+ *  replaced by the trimmed text. Every turn is matched only as a whole paragraph, so a dropped turn never takes words out of a story sentence. */
 function withoutCrisisTurns(personalWhy: string, interview: NonNullable<CoreInput['interview']>): string {
   const base = withoutInstructions(interview, [], { crisis: false });
   const kept = withoutInstructions(interview, [], { crisis: true });
@@ -129,8 +129,8 @@ function withoutCrisisTurns(personalWhy: string, interview: NonNullable<CoreInpu
     const t = from.trim();
     if (!t) continue;
     const esc = t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const short = t.split(/\s+/).length < 4;
-    const re = short ? new RegExp(`(?<=^|\\n)${esc}(?=$|\\n)`) : new RegExp(`(?<=^|\\s)${esc}(?=$|\\s)`);
+    // Only a whole paragraph: a turn is never matched inside another sentence, and a turn not found as one is left alone.
+    const re = new RegExp(`(?<=^|\\n)${esc}(?=$|\\n)`);
     text = text.replace(re, to.trim());
   }
   return text.replace(/[ \t]{2,}/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
