@@ -250,7 +250,7 @@ async function runTurn(opts: CampaignTurnOptions, known: string[], preJudged: Ca
   let lastIsStory = false;
   const latestCrisis = state.users[state.users.length - 1]?.kind === 'crisis';
   const danger = await crisis;
-  if (danger || latestCrisis || crisisAsk(messages, [lines.crisis.en, lines.crisis.es])) {
+  if (danger || latestCrisis || crisisAsk(messages)) {
     // The wording call is told what was decided, so the model does not write its own resources reply.
     checkNote = `## SAFETY CHECK DONE\nA safety check already ran on their recent messages. ${danger ? 'The app has already sent the crisis resources line.' : 'No crisis resources are needed.'} Do not write resources, hotline numbers or a safety reply. Carry on with the conversation as instructed.`;
   }
