@@ -265,6 +265,9 @@ describe('after the line: only the latest message goes to the judge', () => {
   it('two prompts from shared parts: the shown rule only after the line', async () => {
     const RULE = 'When the crisis line was already given for the earlier message, answer DANGER only if the latest message itself states danger, or says the danger in the earlier message is continuing, closer or happening now ("I still have them", "he\'s back", "it\'s tonight", "todavía las tengo", "ya llegó"). An acknowledgment, a thank you, a question or a change of subject is not danger.';
     expect(CRISIS_CHECK_SYSTEM).not.toContain('crisis line was already given');
+    const MEDICAL = 'A person who depends on medical equipment, medicine or care (oxygen, dialysis, insulin, a ventilator, a home aide), described as part of what happened or as their situation, is STORY. It is DANGER only when they say the person is without it right now and in immediate danger.';
+    expect(CRISIS_CHECK_SYSTEM).toContain(MEDICAL);
+    expect(CRISIS_CHECK_SYSTEM_SHOWN).toContain(MEDICAL);
     expect(CRISIS_CHECK_SYSTEM_SHOWN).toContain(RULE);
     expect(CRISIS_CHECK_SYSTEM_SHOWN.replace(` ${RULE}`, '')).toBe(CRISIS_CHECK_SYSTEM);
     expect(CRISIS_CHECK_SYSTEM).toContain('answer DANGER then, even when the latest message is about work');
