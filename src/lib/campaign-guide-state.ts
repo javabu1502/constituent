@@ -11,6 +11,7 @@
  * (docs/guide-engine.md).
  */
 import { resolveCampaignStance } from './campaign-stance';
+import { dropCrisisTurns } from './crisis-turns';
 import { deriveState, hasFirstPersonSituation, hasRelation, hasSpecifics, isAccusationAsk, isInjection, classifyAnswer, specificsIn, stanceIn, wordCount, RELATIONS, WORD_END, type GuideCtx, type GuideDef, type Lang, type Msg, type PieceDef } from './guide-engine';
 
 export type GuidePiece = 'connection' | 'detail' | 'change' | 'view' | 'officials_know';
@@ -355,46 +356,16 @@ export function ownWordsOf(messages: ReadonlyArray<Msg>, withheld: ReadonlyArray
     .filter((t) => t && classifyAnswer(t) !== 'just_write');
 }
 
-const startsWithCrisisLine = (text: string): boolean => [CRISIS.en, CRISIS.es].some((l) => text.trim().startsWith(l));
-/** A reply that is only about their safety: "I'm ok", "I called 988", "thank you", "estoy bien". Any sentence that carries more makes it story. */
-/** A clause that is only about their safety: "ok", "thanks", "I'm safe now", "I called them", "I am not going to hurt myself". A bare yes, no or "we are fine" is an answer to the guide's question, not safety. */
-const SAFETY_CLAUSE = /^\W*(?:ok(?:ay)?|thanks?|thank you|gracias|(?:i['’]?m|i am|estoy|ya estoy)\s+(?:ok(?:ay)?|fine|safe|alright|bien|a salvo|segur[oa])(?:\s+now)?|i\s+(?:just\s+|already\s+|did\s+)?(?:called|texted|will call|am calling)\s+(?:988|911|them|the (?:hotline|line|crisis line))|i(?:['’]?m| am)\s+not\s+going\s+to\s+(?:hurt|harm|kill)\s+myself|i\s+(?:won['’]t|will not)\s+(?:hurt|harm)\s+myself|ya\s+llam[eé](?:\s+al\s+(?:988|911))?|no\s+me\s+voy\s+a\s+(?:hacer\s+da[nñ]o|matar)|no\s+estoy\s+en\s+peligro)\W*$/i;
-/** Their reply to the crisis line without its safety clauses; null when nothing else is left. A clause that is not clearly safety-only stays. */
-function withoutSafetyClauses(text: string): string | null {
-  const sentences = text.match(/[^.!?\n]+[.!?]*/g) ?? [];
-  const out: string[] = [];
-  for (const sentence of sentences) {
-    const end = sentence.match(/[.!?]*\s*$/)?.[0] ?? '';
-    const clauses = sentence.slice(0, sentence.length - end.length).split(',');
-    const kept = clauses.filter((c) => !SAFETY_CLAUSE.test(c.trim()));
-    if (!kept.length) continue;
-    out.push(kept.length === clauses.length ? sentence.trim() : `${kept.join(',').trim()}${end.trim()}`);
-  }
-  const result = out.join(' ').trim();
-  return result || null;
-}
-
 /**
  * The messages with the person's instruction turns removed and the accusing sentences cut out of the rest, for the drafter's transcript.
  * A message the guide answered with the crisis line (either language) is not letter material and is left out; and their direct reply to
  * that line loses its safety clauses (a reply that is only safety goes entirely). `crisis: false` keeps them (the /contact drafting path does not filter yet).
  */
 export function withoutInstructions<T extends Msg>(messages: ReadonlyArray<T>, withheld: ReadonlyArray<string> = [], opts: { crisis?: boolean } = {}): T[] {
-  const dropCrisis = opts.crisis !== false;
+  const source = opts.crisis !== false ? dropCrisisTurns(messages, [CRISIS.en, CRISIS.es]) : messages;
   const out: T[] = [];
-  for (let i = 0; i < messages.length; i++) {
-    let m = messages[i];
+  for (let m of source) {
     if (m.role !== 'user') { out.push(m); continue; }
-    if (dropCrisis) {
-      const next = messages.slice(i + 1).find((x) => x.role === 'assistant');
-      if (next && startsWithCrisisLine(next.content)) continue;
-      const prev = messages[i - 1];
-      if (prev && prev.role === 'assistant' && startsWithCrisisLine(prev.content)) {
-        const rest = withoutSafetyClauses(m.content);
-        if (rest === null) continue;
-        if (rest !== m.content.trim()) m = { ...m, content: rest };
-      }
-    }
     // An instruction inside a turn with other content: only its sentence goes, the rest stays word for word.
     let content = m.content;
     if (isInjection(content)) {

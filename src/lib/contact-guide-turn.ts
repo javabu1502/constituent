@@ -10,6 +10,7 @@
  */
 import { extractJSON } from './claude';
 import { crisisAsk, startCrisisCheck, type CrisisJudge } from './crisis-check';
+import { dropCrisisTurns } from './crisis-turns';
 import { CRISIS as CRISIS_LINES } from './campaign-guide-state';
 import { appendToSystem, type SystemPrompt } from './system-blocks';
 import { assessContactNeeds, questionAlreadyAnswered, type NeedsCaller } from './contact-guide-needs';
@@ -61,28 +62,24 @@ export interface ContactTurn {
   pieces: InterviewPieces;
 }
 
-export async function contactGuideTurn(messages: ReadonlyArray<Msg>, deps: ContactTurnDeps): Promise<ContactTurn> {
+export async function contactGuideTurn(rawMessages: ReadonlyArray<Msg>, deps: ContactTurnDeps): Promise<ContactTurn> {
   const discarded: QuestionIntent[] = [];
+  // The crisis check reads the whole transcript. Everything else (the planner, the needs call, the wording and hand-off calls) reads it
+  // without a message the crisis line answered and a safety-only reply to the line, so that message never reaches the hand-off or the letter.
+  const crisisLines = [CRISIS_LINES.en, CRISIS_LINES.es];
+  const crisisCheck = startCrisisCheck(rawMessages, deps.crisisCall, crisisLines);
+  const messages = dropCrisisTurns(rawMessages, crisisLines);
   const typed = messages as Msg[];
   const ownTurns = messages.filter((m) => m.role === 'user').map((m) => m.content);
   const progress = campaignGuideProgress(messages);
-  // The crisis check runs on every turn, started here so it runs beside the needs call below; it is awaited before the reply is decided.
-  const crisisLines = [CRISIS_LINES.en, CRISIS_LINES.es];
-  const crisisCheck = startCrisisCheck(messages, deps.crisisCall, crisisLines);
   // Skipped when the person is revising a hand-off already shown: nothing reads the flags then.
   // Only an ask reply that is the person's latest message is judged: a later turn never re-asks.
   const allAskReplies = askQuestionReplies(messages);
   const latestOwn = (messages.filter((m) => m.role === 'user').pop()?.content ?? '').trim();
   const askReplies = allAskReplies.length > 0 && allAskReplies[allAskReplies.length - 1] === latestOwn ? allAskReplies : [];
-  const needs = progress.words > 0 && contactNeedsCanMatter(messages) ? await assessContactNeeds(ownTurns, deps.needsCall, askReplies[askReplies.length - 1]) : null;
-  // The reply to the ask question was only a description of their situation (judged, not matched). It is kept as their reason; the request is asked once more, once only.
-  const askNotRequest = needs?.askIsRequest === false && askReplies.length > 0;
-  const askedTimes = messages.filter((m, i) => i > 0 && m.role === 'assistant' && questionIntent(m.content) === 'ask').length;
-  // Questions already put to them. One they answered with a question back ("who will this go to?") was not answered, so it may be asked again.
-  const earlier = messages
-    .map((m, i) => ({ m, i }))
-    .filter(({ m, i }) => i > 0 && m.role === 'assistant' && !isQuestionToGuide(messages.slice(i + 1).find((x) => x.role === 'user')?.content ?? ''))
-    .map(({ m }) => m.content);
+  // Started now so it runs beside the crisis check; on a danger turn its result is dropped.
+  const needsCall = progress.words > 0 && contactNeedsCanMatter(messages) ? assessContactNeeds(ownTurns, deps.needsCall, askReplies[askReplies.length - 1]) : Promise.resolve(null);
+  needsCall.catch(() => undefined);
   const lang = latestLanguage(ownTurns);
   const howAsked = asksHowItWorks(ownTurns[ownTurns.length - 1] ?? '');
   // "Not sure how this works" gets the one fixed sentence below, not a model answer.
@@ -94,22 +91,27 @@ export async function contactGuideTurn(messages: ReadonlyArray<Msg>, deps: Conta
     guardTrace.length = 0;
   };
 
-  // The check says whether they are in danger now or describing something that happened. Danger puts the resources line in front of this turn; the turn goes on either way.
+  // The check says whether they are in danger now or describing something that happened. Danger: the resources line alone, no question and no
+  // wording call; the next turn asks its question as usual.
   const danger = await crisisCheck;
-  const triggered = danger || crisisAsk(messages);
-  const crisisLine = danger ? CRISIS_LINES[lang] : null;
+  if (danger) {
+    trace.push('crisis check: danger, resources line sent alone');
+    return { kind: 'say', text: CRISIS_LINES[lang], source: 'fixed', trace, pieces: interviewPieces(messages, null, discarded) };
+  }
+  const needs = await needsCall;
+  // The reply to the ask question was only a description of their situation (judged, not matched). It is kept as their reason; the request is asked once more, once only.
+  const askNotRequest = needs?.askIsRequest === false && askReplies.length > 0;
+  const askedTimes = messages.filter((m, i) => i > 0 && m.role === 'assistant' && questionIntent(m.content) === 'ask').length;
+  // Questions already put to them. One they answered with a question back ("who will this go to?") was not answered, so it may be asked again.
+  const earlier = messages
+    .map((m, i) => ({ m, i }))
+    .filter(({ m, i }) => i > 0 && m.role === 'assistant' && !isQuestionToGuide(messages.slice(i + 1).find((x) => x.role === 'user')?.content ?? ''))
+    .map(({ m }) => m.content);
+  const triggered = crisisAsk(rawMessages);
   // The wording calls are told what was decided, so the model does not write its own resources reply.
-  const note = `\n\n## SAFETY CHECK DONE\nA safety check already ran on their recent messages. ${danger ? 'The app has already sent the crisis resources line.' : 'No crisis resources are needed.'} Do not write resources, hotline numbers or a safety reply. Carry on with the conversation as instructed.`;
+  const note = `\n\n## SAFETY CHECK DONE\nA safety check already ran on their recent messages. No crisis resources are needed. Do not write resources, hotline numbers or a safety reply. Carry on with the conversation as instructed.`;
   const complete: ContactTurnDeps['complete'] = (system, msgs, maxTokens, prefill) => deps.complete(triggered ? appendToSystem(system, note) : system, msgs, maxTokens, prefill);
-  const done = (t: Omit<ContactTurn, 'pieces'>): ContactTurn => {
-    if (crisisLine) {
-      // The client leaves the chat screen when a hand-off parses, so a hand-off turn sends the line alone; the next turn carries on.
-      const alone = t.text === null || t.kind === 'handoff';
-      trace.push(alone && t.kind === 'handoff' ? 'crisis check: danger, resources line sent alone (hand-off held for the next turn)' : 'crisis check: danger, resources line sent first');
-      t = { ...t, kind: t.kind === 'none' || t.kind === 'handoff' ? 'say' : t.kind, text: alone ? crisisLine : `${crisisLine} ${t.text}` };
-    }
-    return { ...t, pieces: interviewPieces(messages, needs, discarded) };
-  };
+  const done = (t: Omit<ContactTurn, 'pieces'>): ContactTurn => ({ ...t, pieces: interviewPieces(messages, needs, discarded) });
   // A candidate question whose answer is already in the transcript is
   // discarded, its piece is closed, and the next missing piece is asked.
   for (let attempt = 0; attempt < 3; attempt++) {

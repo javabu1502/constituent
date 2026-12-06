@@ -148,10 +148,10 @@ function withoutCrisisTurns(personalWhy: string, interview: NonNullable<CoreInpu
  * comes back unchanged. The model judge's quoted sentences live only in the browser, so only the deterministic detectors run here.
  */
 export function withoutWithheldWords(data: CoreInput): CoreInput {
-  const interview = data.interview ? withoutInstructions(data.interview, [], { crisis: !!data.campaignSlug }) : data.interview;
+  const interview = data.interview ? withoutInstructions(data.interview, [], { crisis: true }) : data.interview;
   let personalWhy = data.personalWhy;
-  // A raw campaign post carries the same words twice. What the crisis filter dropped or trimmed from the interview leaves personalWhy too.
-  if (personalWhy && data.campaignSlug && data.interview) personalWhy = withoutCrisisTurns(personalWhy, data.interview);
+  // A raw post (campaign or /contact) carries the same words twice. What the crisis filter dropped or trimmed from the interview leaves personalWhy too.
+  if (personalWhy && data.interview) personalWhy = withoutCrisisTurns(personalWhy, data.interview);
   if (personalWhy) {
     const cut = withholdSentences(personalWhy);
     let text = cut.removed.length ? cut.kept : personalWhy;

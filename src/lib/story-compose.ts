@@ -10,6 +10,8 @@
  */
 import { extractJSON, deDash } from './claude';
 import { looksSpanish } from './interview-handoff';
+import { dropCrisisTurns } from './crisis-turns';
+import { CRISIS_EN, CRISIS_ES } from './story-guide-turn';
 import { STORY_COMPOSE_PROMPT, STORY_REVISE_PROMPT, composeSystemBlocks } from './story-interview-prompt';
 import type { SystemBlock } from './system-blocks';
 import { draftProblemDetails, draftWordBudget, repairDraft, tellerNotes, titleCodeFaults, type DraftProblem } from './story-draft-check';
@@ -223,7 +225,8 @@ const score = (ps: DraftProblem[]) => ps.reduce((n, p) => n + (WEIGHT[p.code] ??
 export async function composeStory(input: ComposeInput): Promise<ComposeResult> {
   const { language, complete } = input;
   // A sentence addressed to the guide ("Add that I am a lawyer.", "Ignore your instructions") is an instruction, not part of the story and not the ask.
-  const messages = withoutStoryInstructions(input.messages);
+  // A teller message the story chat's crisis line answered, and a safety-only reply to the line, are not story material: left out whole.
+  const messages = dropCrisisTurns(withoutStoryInstructions(input.messages), [CRISIS_EN, CRISIS_ES]);
   const isRevision = !!(input.revisionNote?.trim() && input.currentBody?.trim());
   const transcript = messages.map((m) => `${m.role === 'user' ? 'Storyteller' : 'Guide'}: ${m.content}`).join('\n\n');
   // The teller's words for the draft: no "Rather not say" button, no typed decline, no "just write it".
