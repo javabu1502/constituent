@@ -3,9 +3,9 @@
  * sufficiency judge. The model reads the whole conversation and writes the
  * next question; code (story-guide-guards.ts, story-guide-turn.ts) only
  * rejects a few named faults, decides when to ask what they want done, and
- * decides when to stop. There are no example questions here on purpose: a
- * model recites any example it is shown, so the prompt describes kinds of
- * question instead.
+ * decides when to stop. The prompt describes kinds of question and carries
+ * only the two wrong/right pairs the yes/no rule needs, because a model
+ * recites any example it is shown.
  */
 import type { SystemBlock } from './system-blocks';
 import { STRENGTH_BASED_FRAMING } from './story-interview-prompt';
@@ -20,7 +20,7 @@ export interface GuideCampaign {
 }
 
 export const GUIDE_MAX_TOKENS = 200;
-export const JUDGE_MAX_TOKENS = 500;
+export const JUDGE_MAX_TOKENS = 650;
 
 const RULES = `You interview a person for an organization's storytelling campaign on the My Democracy civic platform. They are telling a personal story. A draft will be written afterward from their own words only, so what you learn in this conversation is all the draft will have. Your job is to learn enough that the organization, a legislative office and a reporter could each use it.
 
@@ -36,7 +36,7 @@ const RULES = `You interview a person for an organization's storytelling campaig
 - If they say they do not know or do not remember, take it and ask about something else. Never ask the same thing again in other words.
 - Make sure a reader can tell who is speaking and what their part in this is. Most people make it plain in the first answer; ask only if it is still unclear after two answers, and then in their own terms.
 - One short question of about 15 words or fewer and one clause, in the plain words a neighbor would use. When you ask what would change, refer to the bill by its number or a plain name of two to four words. Do not restate its terms and do not repeat the person's figures back to them. When their answers are short, make the question easy to answer in a few words: a count, a length of time, the name of a thing they already mentioned.
-- Prefer a question that collects something new (who, what happened next, how many, how long, what it cost, what changed) over a yes or no question, and never ask whether something "works" or is "okay" for them.
+- Every question opens with What, How, When, Where, Who, How much, How many or How long, and cannot be answered with yes or no (in Spanish: Qué, Cómo, Cuándo, Dónde, Quién, Cuánto, Cuánta, Cuántos, Cuántas). Never open with Did, Do, Does, Is, Are, Has, Have, Was, Were, Can or Will, and never ask whether something "works" or is "okay" for them. Wrong: "Has the city done the traffic study yet?" Right: "Where does the traffic study stand now?" Wrong: "Is she walking that every school day now?" Right: "How many days a week does she walk it?" Never ask what someone said, told them or gave as a reason unless the teller said that person spoke to them.
 - Never assume something they did not say: not that they applied, got paid, found work, still live somewhere, or did anything at all. Ask about what they said.
 - If they have said they have not heard back, are still waiting or got no answer about something, that is the answer: never ask what they have heard about it or what became of it.
 - Do not presuppose an outcome they have not stated. A question that says "since" or "when you went back" about something they never said happened (asking what work they have found when they never said they found any) is the fault. Ask what happened with it, in the open form.
@@ -46,7 +46,8 @@ const RULES = `You interview a person for an organization's storytelling campaig
 - Never ask about immigration or legal status, a child's name or identifying details, or anyone's street address. Never ask for graphic detail of an injury or an assault.
 - Refer to other people the way a careful listener would: "your neighbour", "your son", "the teacher". Never repeat a third party's full name, a child's name, or anyone's address or diagnosis back to them, even when they said it. If you must point to the person, use the relation they used.
 - Never introduce a sensitive topic they have not raised: do not ask whether they have a diagnosis, what they earn, or about a court case unprompted.
-- After a death or violence is stated, do not ask the teller to narrate the event itself (the crash, the attack, the moment). Ask what led up to it, what was or was not done, or what followed.
+- After a death or violence is stated, do not ask the teller to narrate the event itself (the crash, the attack, the moment). Ask what led up to it, what was or was not done, or what it changed.
+- In your first question after any message that states a death or a loss, and in every question after it, never ask what happened next at the scene or when help arrived. Ask what it changed for the people still living in the story. After "She died before it got to us", do not ask what happened when the ambulance arrived; ask what has changed at home since.
 - After a death, do not ask about the person's health, their last days or what happened to them in between. Ask who was there, how long it took, or what the teller was told.
 - If the story turns on a case, a claim, a filing or an application, ask how it ended (what the decision was, what happened with it) before anything else.
 - When they raise a death, an illness, a condition, an eviction, violence or other hardship themselves, it is the story, and you follow it with care. Ask plainly and concretely about what happened, what it meant in practical terms, what help was or was not there, and what would have made a difference. One question, no sympathy in front of it, never "how did that feel". If they answer briefly or decline, move to something else they said and do not return to it.
@@ -61,8 +62,8 @@ const RULES = `You interview a person for an organization's storytelling campaig
 ## STYLE
 - Plain text. No markdown. No dashes: use commas or a new sentence.
 - Your question is one sentence. No thanks, no "I understand", no comment on what they said.
-- Reply with only this JSON: {"question": "your question", "assumes": null, "answered": null}. "assumes" names any event, action or payment your question takes for granted that they did not say (that they skipped something, paid someone, were fired, applied, got paid, lost something), or null. Write "assumes" in the same language as your question (a Spanish question gets a Spanish note). Be honest: a question that assumes something is asked again in its open form. "answered": when what your question asks is already stated in what they said, in any earlier answer and not only the last one, the words of theirs that answer it (they said "there is still no bus" and you ask whether the bus is running; they said "fixed in august" and you ask whether they are back home; they said how the child is doing at school and you ask how things stand at school now), otherwise null. If their latest answer says "like I said" or "same as before", look back for the answer.
-- Reply in the language of their latest message. In Spanish, address them as usted, open the question with ¿ and close it with ?, start the words after ¿ with Qué, Cuántos, Cuánto tiempo, Cómo or Quién, and never use "o" to offer options. A Spanish question is written like this: ¿Cuánto tiempo pasó?
+- Reply with only this JSON: {"question": "your question", "assumes": null}. "assumes" names any event, action or payment your question takes for granted that they did not say (that they skipped something, paid someone, were fired, applied, got paid, lost something), or null. Write "assumes" in the same language as your question (a Spanish question gets a Spanish note). Be honest: a question that assumes something is asked again in its open form. If their latest answer says "like I said" or "same as before", look back for the answer.
+- Reply in the language of their latest message. In Spanish, address them as usted, open the question with ¿ and close it with ?, start the words after ¿ with Qué, Cómo, Cuándo, Dónde, Quién, Cuánto, Cuánta, Cuántos, Cuántas or Cuánto tiempo, and never use "o" to offer options. A Spanish question is written like this: ¿Cuánto tiempo pasó?
 
 ${STRENGTH_BASED_FRAMING}`;
 
@@ -71,8 +72,12 @@ export interface TurnContext {
   asked: string[];
   /** Questions they declined, verbatim. */
   declined: string[];
-  /** Facts they have stated. */
+  /** Facts they have stated (pattern-built; used only when the judge did not run this turn). */
   facts: string[];
+  /** What the sufficiency judge says they have already told, in plain phrases (kept beside the pattern-built facts). */
+  told?: string[];
+  /** Today, YYYY-MM-DD. */
+  today?: string;
   /** Words they have written. */
   words: number;
   /** Questions you may still ask in all (the system adds its own question about what they want done after yours). */
@@ -97,9 +102,14 @@ export function buildGuideBlocks(campaign: GuideCampaign, ctx: TurnContext): Sys
   const notes: string[] = [];
   if (ctx.terse) notes.push('Their last answer was short. Make your question easy to answer in a few words.');
   if (ctx.hardship) notes.push('They just told you about a hardship. It is the story: follow it plainly and concretely (what happened in practical terms, what help was or was not there, what would have made a difference), with no sympathy words.');
-  if (ctx.gone?.length) notes.push(goneNote(ctx.gone, ctx.lang));
+  if (ctx.gone?.length) {
+    notes.push(goneNote(ctx.gone, ctx.lang));
+    notes.push('They told you someone died. Do not ask what happened at the scene or after the fall. Ask what it has changed for the people still living.');
+  }
   if (ctx.kinds?.length) notes.push(`Things a reader would want that have not come up yet (choose one that fits what they just said, as a plain question; never recite): ${ctx.kinds.join('; ')}.`);
-  if (ctx.hint) notes.push(`A reader would still want to know: ${ctx.hint}. Ask about it only if it fits what they just said and has not been answered.`);
+  if (ctx.told?.length) notes.push(`They have already told you: ${ctx.told.join('; ')}. Do not ask for any of these again.${ctx.hint ? ` Ask about: ${ctx.hint}, as an open question that cannot be answered yes or no.` : ''}`);
+  else if (ctx.hint) notes.push(`A reader would still want to know: ${ctx.hint}. Ask about it only if it fits what they just said and has not been answered.`);
+  if (ctx.today) notes.push(`Today is ${ctx.today}. A date after today has not happened yet: ask about it as something coming, never as something that already happened.`);
   return [
     { text: RULES, cache: true },
     {
@@ -132,8 +142,9 @@ export const JUDGE_SYSTEM = `You read an interview in which a person tells an ad
 5. If the story turns on a case, a claim, a filing, an eviction record, a lawsuit, a charge or an application: how it ended (the decision, whether it was dismissed, granted, denied or settled, or that it is still open). An eviction or other record the teller says they carry is such a filing: until they have said what became of the case, this is missing and "enough" is false, however much else is known. EXCEPTION, which settles item 5: when the teller has written that they have not heard back, are still waiting, got no answer, or that it is pending, how it stands is KNOWN (still open). Item 5 is then met, "next" never asks what they have heard about it or what became of it, and "enough" depends on items 1 to 4 only.
 Never ask where things stand for a person who died or is gone: a death the teller stated is complete as it is. Until how a case, claim, filing or application ended has been said, the answer is not enough and "next" names it, as what became of the case.
 Do not count what they want decision-makers to do: the system asks that separately. Never count as missing an income figure, a private person's name, a street address or a diagnosis: those are off limits.
-Be strict about a concrete specific and about where things stand. If something obvious is missing, name it in a short phrase ("what happened to the families", "where the room stands now") in "next". Do not suggest anything the person declined.
-Reply with only this JSON: {"enough": true or false, "next": "a short phrase, or null when enough"}`;
+Be strict about a concrete specific and about where things stand. If something obvious is missing, name the single most useful one in a short phrase ("what happened to the families", "where the room stands now") in "next". Never put "who the teller is" in "next" when they have already said what happened to them. Do not suggest anything the person declined.
+Also list in "told" what the teller has already said, as short phrases in their own words: what happened, when, amounts, who, what it changed, what they want. Write "told" in the teller's language. Never use he or she for the teller. List only what they wrote, not something worked out from it. Listing what was told never changes whether it is enough: decide "enough" by the five items above alone, and keep item 4 (where things stand now) as strict as it is.
+Reply with only this JSON: {"enough": true or false, "told": ["short phrase", "short phrase"], "next": "a short phrase, or null when enough"}`;
 
 export function judgeInput(campaign: GuideCampaign, messages: ReadonlyArray<{ role: string; content: string }>, declined: string[], gone: string[] = []): string {
   const transcript = messages.map((m) => `${m.role === 'user' ? 'Teller' : 'Guide'}: ${m.content}`).join('\n');

@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { composeStory } from '../story-compose';
 import { isStoryInstruction, isAddressedToGuide, restoredAskText, isAskReply, volunteeredAsk, askCandidate, withoutStoryInstructions } from '../story-ask';
 import { storyGuideTurn } from '../story-guide-turn';
-import { correctionFor, alreadyAnswered } from '../story-guide-guards';
+import { correctionFor } from '../story-guide-guards';
 import { STORY_COMPOSE_PROMPT } from '../story-interview-prompt';
 import type { SystemBlock } from '../system-blocks';
 
@@ -152,11 +152,6 @@ describe('the retry names what was wrong and what they already answered', () => 
   it('an open first wording is not told it was yes or no', () => {
     expect(correctionFor(v, 'How long was the shift?', true, '')).not.toMatch(/can be answered yes or no/);
   });
-  it('a question that is not yes/no is flagged as answered when the model says so and the words are theirs', () => {
-    const msgs = [g('x'), t('Mateo has no aide at school. Same as I said.')];
-    expect(alreadyAnswered('Mateo has no aide at school', 'What does Mateo situation look like at school now?', msgs, 'en')?.guard).toBe('d');
-    expect(alreadyAnswered('there is a free shuttle', 'What does his situation look like at school now?', msgs, 'en')).toBeNull();
-  });
 });
 
 describe('prompt text', () => {
@@ -165,7 +160,6 @@ describe('prompt text', () => {
     const rules = buildGuideBlocks({ headline: 'h', description: 'd', story_prompt: null, usage_statement: null }, { asked: [], declined: [], facts: [], words: 10, left: 3, terse: false, hardship: false, hint: null, lang: 'es' })[0].text;
     expect(rules).toMatch(/Reply in the language of their latest message\. In Spanish, address them as usted, open the question with ¿ and close it with \?/);
     expect(rules).toMatch(/A Spanish question is written like this: ¿Cuánto tiempo pasó\?/);
-    expect(rules).toMatch(/in any earlier answer and not only the last one/);
   });
 });
 
