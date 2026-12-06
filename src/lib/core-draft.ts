@@ -197,6 +197,14 @@ export async function translateOwnWords(text: string): Promise<string | null> {
   return parts.some((p) => p.done) ? parts.map((p) => p.line).join('\n') : null;
 }
 
+/** Case, punctuation and spacing folded away, to ask whether two texts are the same sentence. */
+const foldSentence = (t: string): string => t.replace(/[^\p{L}\p{N}]+/gu, ' ').toLowerCase().trim();
+
+/** Prompt rules for the freeform chat only (no campaign). The model reads the person's lines and judges; code edits no sentence. */
+const FREEFORM_RULES = `- WHEN THE CONSTITUENT GAVE NO REASON, THE LETTER IS THEIR POSITION AND THE ASK AND NOTHING ELSE. If their lines hold a position and a request and no reason, the body is their position sentence or sentences in their words, and the ask carries the request. Never give a reason, an effect, a value or a general statement they did not give. One or two sentences is a complete letter. The position sentence goes in the BODY, and the opening is left empty. The body holds their position sentence and any further sentence of THEIRS, including a one-line reason or view they stated in their own words (\"I just think it's wrong\", \"it's a matter of principle for me\"). It holds nothing they did not say, and never the same sentence as the ask. Wrong: "A 5 cent gas tax increase hits everyone who drives to work, runs errands, or hauls goods." The person gave no such reason, so it is not written. Another wrong line: "Starting middle school classes at 8:30 gives students the time their developing bodies need."
+- LINES ADDRESSED TO THE GUIDE ARE NOT LETTER MATERIAL. A line about the conversation itself or an instruction to the Guide ("I already told you my position", "just write it", "none of that", "ya le dije", "solo escríbalo") is left out and never quoted, answered or echoed. A sentence that says what they think or why, even briefly ("that's just my position", "I just think it's wrong"), is theirs and stays.
+`;
+
 export async function draftCoreMessage(dataIn: CoreInput, campaignIn: CoreCampaign | null): Promise<NextResponse> {
   const data = withoutWithheldWords(dataIn);
   // A campaign with a fixed direction is never an open weigh-in, whatever else it is flagged as: the position is the campaign's.
@@ -394,7 +402,7 @@ export async function draftCoreMessage(dataIn: CoreInput, campaignIn: CoreCampai
 - Do NOT address any official, reference any specific official, or assume which chamber or committee will read it.
 - Do NOT include a greeting, sign-off, the constituent's name, or their address anywhere.
 - Do NOT end the body with a request to the reader. The closing request is the separate "ask" field.
-- First person, plain human language. ${lengthRule}${requireAllPoints ? ` If making every talking point needs more room, the letter may run to ${Math.min(320, 260 + pointRoom)} words.` : ''}${registerRule}
+${campaign ? '' : FREEFORM_RULES}- First person, plain human language. ${lengthRule}${requireAllPoints ? ` If making every talking point needs more room, the letter may run to ${Math.min(320, 260 + pointRoom)} words.` : ''}${registerRule}
 - THE ORDER OF THE LETTER. Sentence one is the "opening": the first concrete thing they said. Their position, which is the specific thing they want done, appears once in the body where it comes up naturally, stated as their own view ("I want the state to drop the new licensing fee on contractors."), and the ask states it again with the bill number. Do not begin with "I support" or "I oppose" unless they did. If the position is not stated naturally in their story, leave it out of the body; the ask states it. State the position without a reason unless the constituent gave that reason. Never write "I support X because" followed by a reason of your own. If POSITION says they have not taken a side, the body says so plainly once. Their personal story stays in their words and their order, when they shared one. The "ask" closes the letter. The position is stated in those two places and nowhere else.
 - Write flat declarative sentences. Do not use these shapes: three parallel items in a row, "not X but Y", "this is not X, it is Y", "X is not Y. It is Z.", fragments for emphasis ("Not a month. Not a week."), "this is not abstract", a closing line that turns the meaning around, a stock opener ("X has real consequences for real people"), or any dash. If you want a dash, end the sentence and start a new one.
 - WORK THE POINTS IN. When the constituent shared their own words, attach each organization point to the nearest related thing they said, in the same sentence or the next ("Like him, about 60 percent of the people in county jails have not been convicted"). Points that connect to nothing they said go together in one short paragraph just before the ask. Never put three or more point sentences in a row, never a list, and never the whole set of points after their story as a block.
@@ -610,7 +618,13 @@ Draft the core message.`;
         body = '';
         continue;
       }
-      const rawBody = String(out?.body ?? '').trim();
+      let rawBody = String(out?.body ?? '').trim();
+      // Freeform chat: a position-only draft with the position in the opening and an empty body keeps its words. The opening moves into the
+      // body (the page needs a body), the opening is left empty, and the draft is accepted with no retry.
+      if (!campaign && !rawBody && String(out?.opening ?? '').trim() && String(out?.ask ?? '').trim()) {
+        rawBody = String(out?.opening ?? '').trim();
+        out = { ...out, opening: '' };
+      }
       // The letter naming its own writer in the third person ("the constituent did not share a personal story") is the prompt leaking
       // into it. One retry; a second leak is the ordinary drafting failure, so the client falls back as it does for any failed draft.
       if (refersToSenderInThirdPerson([rawBody, String(out?.opening ?? ''), String(out?.ask ?? '')].join('\n'))) {
@@ -628,7 +642,8 @@ Draft the core message.`;
       }
       // With no campaign points a one-sentence sender gets a one-sentence letter, so the opening and the ask count toward the floor.
       const stubWords = (points.length === 0 ? [String(out?.opening ?? ''), rawBody, String(out?.ask ?? '')].join(' ') : rawBody).split(/\s+/).filter(Boolean).length;
-      if (looksLikeMetaCommentary(rawBody) || stubWords < 25) {
+      // Freeform chat: a position and an ask with no reason is a short, complete letter, so the floor is lower there.
+      if (looksLikeMetaCommentary(rawBody) || stubWords < (campaign ? 25 : 10)) {
         // The model narrating its own edit, or a stub, must never ship.
         correction = 'Your previous reply contained commentary about the draft instead of the draft. Return ONLY the JSON object with the finished text in "body". Never describe what you are doing.';
         rejects.push(`attempt ${attempt}: meta or stub (${stubWords} words)`);
@@ -639,7 +654,7 @@ Draft the core message.`;
       // makes a new sentence where two full statements were joined, never a comma splice.
       const wantsDashRetry = hasDash(rawBody) && !dashRetried && attempt < 2 && Date.now() < deadline - 18_000;
       body = deDashBody(rawBody);
-      if (!body || body.length < 40) continue;
+      if (!body || body.length < (campaign ? 40 : 15)) continue;
       if (officialStance) {
         const side = String(out?.side ?? '').trim().toUpperCase();
         const expected = officialStance === 'support' ? 'YES' : 'NO';
@@ -801,7 +816,7 @@ Draft the core message.`;
         // losing a sentence beats losing the draft. If that guts the body,
         // fall through to the refusal path.
         body = stripUnsourcedStats(body, statSource, letterCtx.supporter);
-        if (detectUnsourcedStats(body, statSource).length > 0 || body.length < 40) {
+        if (detectUnsourcedStats(body, statSource).length > 0 || body.length < (campaign ? 40 : 15)) {
           rejects.push(`attempt ${attempt}: ${correction.slice(0, 120)}`);
           body = '';
           continue;
@@ -847,7 +862,9 @@ Draft the core message.`;
       }
       const openingText = String(out?.opening ?? '').trim();
       // An opening that carries the writer's standing and a body that says it again is fixed in code below, not with another draft.
-      if (attempt === 0 && openingText && !(modelStanding(out) && openingHasStanding(openingText, modelStanding(out)!)) && openingRepeatsBody(openingText, dropCoveredByOpening(dropRepeatedSentences(body, [openingText], 1).body, openingText).body, campaign?.headline ?? '')) {
+      // Freeform chat: a body that is the opening sentence is fixed in code below (the opening is dropped), never by a redraft that would fill the body.
+      const bodyIsOpening = !campaign && foldSentence(body) === foldSentence(openingText);
+      if (attempt === 0 && openingText && !bodyIsOpening && !(modelStanding(out) && openingHasStanding(openingText, modelStanding(out)!)) && openingRepeatsBody(openingText, dropCoveredByOpening(dropRepeatedSentences(body, [openingText], 1).body, openingText).body, campaign?.headline ?? '')) {
         correction = 'YOUR PREVIOUS DRAFT repeated the opening sentence inside the body. The opening and the body are read together: state the constituent\'s background ONCE. Rewrite the body so it starts with the case, not with the same introduction.';
         rejects.push(`attempt ${attempt}: ${correction.slice(0, 120)}`);
         body = '';
@@ -1022,6 +1039,11 @@ Draft the core message.`;
       }
     }
     let openingFinal = opening;
+    // Freeform chat: a one-sentence body that is the opening's own sentence is said once. The body keeps it (the client needs a body), the opening goes.
+    if (!campaign && openingFinal && foldSentence(body) === foldSentence(openingFinal)) {
+      console.info('[generate-core] code changes: the opening and the one-sentence body were the same sentence, opening dropped:', JSON.stringify(openingFinal));
+      openingFinal = null;
+    }
     // Who the writer is goes in the opening, from their own words. A model opening that does not carry it is built in code.
     if (standing && !(openingFinal && openingHasStanding(openingFinal, standing))) {
       const topic = /\babout\s+([^.]{2,60}?)\.?$/i.exec(rawOpening)?.[1] ?? null;
@@ -1078,6 +1100,12 @@ Draft the core message.`;
       weighFallback = (personStance ? personStance === 'mixed_or_unsure' : !carriesSide && !!doubt) && !!campaign.bill_ref && !isNeutralAction(campaign);
       askFinal = weighFallback ? `Please weigh the concern I raised before you vote on ${campaign.bill_ref}.` : deterministicAsk({ ask: campaign.ask, billRef: campaign.bill_ref, stageGoal: campaign.stage_goal, stance: stanceVerb === 'oppose' ? 'oppose' : 'support' });
       if (askFinal) repaired.push('ask');
+    }
+    // Freeform chat: a drafted ask that failed a check, or is missing, falls back to the request in the hand-off, as a plain request. Never no ask.
+    if (!askFinal && !campaign && inputGoal) {
+      const goal = inputGoal.replace(/[.!?\s]+$/, '').replace(/^please\s+/i, '');
+      askFinal = `Please ${goal.charAt(0).toLowerCase()}${goal.slice(1)}.`;
+      repaired.push('ask');
     }
     // After the one redraft, an unsure person's ask is still a vote request: only the ask sentence is replaced, with the weigh-the-concern line.
     if (askFinal && campaign?.bill_ref && !isNeutralAction(campaign) && personStance === 'mixed_or_unsure' && !weighFallback && VOTE_ASK.test(askFinal)) {

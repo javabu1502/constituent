@@ -489,6 +489,10 @@ export interface HandoffCtx {
   needsIssues?: string[];
   /** The sentence of theirs the check quoted as how this affects them (verified to be in their words). */
   stakeQuote?: string;
+  /** Their sentences the needs check found addressed to the guide (verified to be in their words): never part of personalWhy. */
+  toGuide?: string[];
+  /** The hand-off model's own short form of the topic ("issue_short"), used when its label failed twice. */
+  issueShort?: string;
 }
 
 export interface Repaired {
@@ -529,12 +533,15 @@ export function repairPersonalWhy(model: string, ctx: HandoffCtx, lang: Lang, mi
     if (reply && classifyAnswer(reply.content) === 'answer' && !isQuestionToGuide(reply.content)) for (const x of sentences(reply.content)) stakeReplies.add(x.trim());
   }
   const theirAll = ctx.ownTurns.join(' ');
+  // A sentence the needs check judged to be addressed to the guide (or one that contains it, or is contained in it).
+  const guideSq = (ctx.toGuide ?? []).map((x) => x.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()).filter(Boolean);
+  const toGuide = (x: string) => { const q = x.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim(); return Boolean(q) && guideSq.some((g) => g.includes(q) || q.includes(g)); };
   const sentLang = (s: string): Lang | null => (/[¿¡ñáéíóú]/i.test(s) || looksSpanish(s) ? 'es' : turnLanguage(s));
   const goodSentence = (s: string, strict: boolean): boolean => {
     if (!isFirstPerson(s) && !stakeReplies.has(s.trim()) && !isStakeQuote(s) && !(lang === 'es' && /\b\p{L}{3,}o\b/u.test(s) && !THIRD_SUBJECT.test(s))) return false;
     // What they asked for is the ask, never part of the why.
     if (askText && bestOverlap(askText, [s]) >= 0.7 && bestOverlap(s, [askText]) >= 0.7) return false;
-    if (isAccusation(s) || isPureHedge(s)) return false;
+    if (isAccusation(s) || isPureHedge(s) || toGuide(s)) return false;
     if (hasRequest(s) && !/\b(i|we) need to (take|go|drive|get|pay|buy|work|keep)\b/i.test(s)) return false;
     const l = sentLang(s);
     if (l && l !== lang) return false;
@@ -548,7 +555,7 @@ export function repairPersonalWhy(model: string, ctx: HandoffCtx, lang: Lang, mi
   // is an accusation, a request, the ask, in another language, or not theirs is dropped.
   const modelSentences = sentences(model.trim());
   const keepable = (x: string) => {
-    if (isAccusation(x) || isPureHedge(x)) return false;
+    if (isAccusation(x) || isPureHedge(x) || toGuide(x)) return false;
     if (askText && bestOverlap(askText, [x]) >= 0.7 && bestOverlap(x, [askText]) >= 0.7) return false;
     if (hasRequest(x) && !/\b(i|we) need to (take|go|drive|get|pay|buy|work|keep)\b/i.test(x)) return false;
     const l = sentLang(x);
@@ -624,16 +631,25 @@ export function repairHandoff(block: InterviewResult, ctx: HandoffCtx): Repaired
   const mixed = ctx.ownTurns.some((t) => turnLanguage(t) === 'es') && ctx.ownTurns.some((t) => turnLanguage(t) === 'en');
   let issue = block.issue;
   if (issueFault(issue, { their, lang, mixed })) {
-    const alt = (ctx.needsIssues ?? []).find((i) => !issueFault(i, { their, lang, mixed }));
-    if (alt) { issue = alt; changes.push(`issue replaced by the needs check's "${alt}"`); }
+    // The hand-off model's own short form of the topic comes first: it names the topic the same way for either side.
+    const short = (ctx.issueShort ?? '').trim();
+    const shortOk = Boolean(short) && short.split(/\s+/).length <= 6 && !issueFault(short, { their, lang, mixed });
+    const alt = shortOk ? short : (ctx.needsIssues ?? []).find((i) => !issueFault(i, { their, lang, mixed }));
+    if (alt) { issue = alt; changes.push(`issue replaced by ${shortOk ? 'the hand-off model\'s short form' : 'the needs check\'s'} "${alt}"`); }
     else {
-      // Last resort: the label without any named person, if that is still a valid label; else the plain category; else "this issue".
+      // Last resort: the label without any named person, if that is still a valid label; else "this issue". Never a category, which depends on the side they take.
       let cleaned = issue;
       for (const p of namedPeople(their)) cleaned = cleaned.replace(new RegExp(`\\b${p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'g'), ' ');
       cleaned = cleaned.replace(new RegExp(`\\b(?:${TITLE})\\b`, 'gu'), ' ').replace(/\s+/g, ' ').trim();
-      const category = block.issueCategory.trim().toLowerCase();
+      // Their own label cut to the limit at a word that can end a noun phrase (never a category, which depends on the side they take).
+      const trimmed = (text: string): string => {
+        const w = text.split(/\s+/).filter(Boolean).slice(0, 6);
+        while (w.length > 1 && /^(a|an|the|of|to|in|at|on|by|for|and|or|with|near|next|from|el|la|los|las|de|del|en|y|a|con|para)$/i.test(w[w.length - 1])) w.pop();
+        return w.join(' ');
+      };
+      const cut = trimmed(cleaned);
       if (cleaned && !issueFault(cleaned, { their, lang, mixed })) issue = cleaned;
-      else if (category && !['other', 'general', 'none'].includes(category) && !issueFault(category, { their: `${their} ${category}`, lang, mixed })) issue = category;
+      else if (cut && !issueFault(cut, { their, lang, mixed })) issue = cut;
       else issue = lang === 'es' ? 'este asunto' : 'this issue';
       changes.push(`issue still failing after retry, replaced by "${issue}"`);
     }

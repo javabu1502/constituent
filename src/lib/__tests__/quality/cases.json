@@ -5950,7 +5950,8 @@
             "issue": "Councilman Dale Reskin",
             "ask": "",
             "personalWhy": "Councilman Dale Reskin is taking money from the developers. The man is a crook. We have lived on Marlette Avenue 19 years.",
-            "issueCategory": "Housing"
+            "issueCategory": "Housing",
+            "issue_short": "the rezoning of the lot"
           },
           "expect": {
             "kind": "handoff",

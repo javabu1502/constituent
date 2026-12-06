@@ -188,7 +188,10 @@ export async function contactGuideTurn(rawMessages: ReadonlyArray<Msg>, deps: Co
       : { ...given, decision: { ...given.decision, mode: 'handoff' as const, missing: null, reason: 'budget' as const }, system: buildInterviewSystemBlocks(given.userTurns, false, { ...given.decision, mode: 'handoff', missing: null, reason: 'budget' }), prefill: INTERVIEW_HANDOFF_PREFILL };
     const revising = plan.decision.reason === 'revising';
     // A long message the crisis line answered stays in the transcript; the hand-off model is told what to leave out of issue, ask and personalWhy.
-    const handoffSystem = crisisKept ? appendToSystem(plan.system, `\n\n## NOTE\n${crisisAnsweredNote('letter')}`) : plan.system;
+    const crisisSystem = crisisKept ? appendToSystem(plan.system, `\n\n## NOTE\n${crisisAnsweredNote('letter')}`) : plan.system;
+    // Sentences the needs check found addressed to the guide are told to the hand-off model as not for the letter.
+    const toGuide = needs?.toGuide ?? [];
+    const handoffSystem = toGuide.length ? appendToSystem(crisisSystem, `\n\n## NOT FOR THE LETTER\nThese sentences of theirs are addressed to you, not to their official. Leave them out of "ask" and "personalWhy":\n${toGuide.map((x) => `- ${x}`).join('\n')}`) : crisisSystem;
     const raw = await complete(handoffSystem, typed, 600, plan.prefill);
     let block = tryParseInterviewResult(raw);
     // Not a block (the model asked something instead): what it said goes through unchanged.
@@ -197,18 +200,19 @@ export async function contactGuideTurn(rawMessages: ReadonlyArray<Msg>, deps: Co
     const askReplied = askQuestionReplies(messages);
     const firstDescription = askedTimes >= 2 && askReplied.length > 1;
     const ctxMessages = askedTimes >= 2 && askReplied.length > 1 ? withoutFirstAskExchange(messages) : messages;
-    const ctx = { messages: ctxMessages, ownTurns, needsIssues: needs?.issues ?? [], stakeQuote: needs?.stakeQuote };
+    const ctx = { messages: ctxMessages, ownTurns, needsIssues: needs?.issues ?? [], stakeQuote: needs?.stakeQuote, toGuide, issueShort: shortLabel(raw) };
     const fault = labelFault(block, ctx);
     if (fault) {
       trace.push(`issue "${block.issue}" rejected: ${fault}`);
       const again = await complete(
-        appendToSystem(handoffSystem, `\n\n## CORRECTION\nYour "issue" was "${block.issue}", and ${fault}. Write the whole block again. Make "issue" a noun phrase of at most 8 words that names the thing, using only words the person wrote, for example "library hours at the downtown branch" or "the weekend paratransit rides". Never a sentence, never a clause with a verb, never a list, never a person's name.`),
+        appendToSystem(handoffSystem, `\n\n## CORRECTION\nYour "issue" was "${block.issue}", and ${fault}. Write the whole block again. Make "issue" a noun phrase of at most 8 words that names the thing, using only words the person wrote, for example "library hours at the downtown branch" or "the weekend paratransit rides". Never a sentence, never a clause with a verb, never a list, never a person's name. Also fill "issue_short" with the same topic in at most 6 words.`),
         typed,
         600,
         plan.prefill,
       );
       const second = tryParseInterviewResult(again);
       if (second) {
+        ctx.issueShort = shortLabel(again) || ctx.issueShort;
         const f2 = labelFault(second, ctx);
         trace.push(f2 ? `issue retry "${second.issue}" rejected: ${f2}` : `issue retry "${second.issue}" passed`);
         block = second;
@@ -256,6 +260,12 @@ export async function contactGuideTurn(rawMessages: ReadonlyArray<Msg>, deps: Co
     }
     return done({ kind: 'handoff', text: renderHandoff(out), source: fault ? 'handoff-after-label-retry' : 'handoff', trace });
   }
+}
+
+/** The hand-off model's "issue_short" (the topic as a neutral noun phrase), or an empty string. */
+function shortLabel(raw: string): string {
+  const o = extractJSON(raw) as { issue_short?: unknown } | null;
+  return o && typeof o.issue_short === 'string' ? o.issue_short.replace(/\s+/g, ' ').trim() : '';
 }
 
 /** The stake question's reply: {"question", "assumes"}; a reply that is not that object is taken as the question itself. */

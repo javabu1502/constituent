@@ -33,7 +33,7 @@ Method: read every clause that starts with or hides a "so", "because", "which me
 
 Also list a reason given for the writer's own position ("I support SB 302 because it reflects that reality", "I oppose it because I don't want to be one of them") when that reason is in neither the person's words nor the campaign material: a position stated with a reason of the drafter's own is unsupported.
 
-When THE CAMPAIGN MATERIAL says that no campaign talking points were given, the letter may hold only what the person said, their ask and the bill's name. Then also list any sentence that states a general fact about the issue, how a law or rule works, what supporters or opponents say, or what happens to people in general, unless the person said it. Always list a statistic, a share, a count or a study ("one in five requests is denied", "most tenants") that the person did not give.
+When THE CAMPAIGN MATERIAL says that no campaign talking points were given, the letter may hold only what the person said, their ask and the bill's name. Then also list any sentence that states a general fact about the issue, how a law or rule works, what supporters or opponents say, or what happens to people in general, unless the person said it. THE CAMPAIGN MATERIAL in the input is support. A campaign talking point, or a sentence that restates one, is never listed. The next rule applies ONLY when the input says NO CAMPAIGN TALKING POINTS WERE GIVEN: then any sentence that makes an argument, states an effect on people in general, or gives a reason the person did not give is listed, however plain and likely it sounds. Examples to list: "A 5 cent gas tax increase hits everyone who drives to work, runs errands, or hauls goods." and "Starting middle school classes at 8:30 gives students the time their developing bodies need." In that case being unsure does not apply to these: a sentence that gives a reason the person did not give is listed. Always list a statistic, a share, a count or a study ("one in five requests is denied", "most tenants") that the person did not give.
 
 Do NOT list: greetings, the ask, ordinary connecting writing, a paraphrase of what either source said, anything that follows directly from what the person said, a sentence that restates a talking point in other words, or plain description of the person's own situation. When you are unsure, do not list it. List at most 3, the clearest first. Quote each sentence exactly as it appears in the letter and say in a few words which part is unsupported.
 
@@ -63,12 +63,17 @@ export async function judgeClaims(input: ClaimInput, opts: { timeoutMs?: number 
     if (!j || typeof j !== 'object') return null;
     const letter = norm(input.letter);
     const ownText = ` ${input.personTurns.map(plain).join(' ')} `.replace(/^ /, '');
+    // A campaign talking point is support: the points block of the material, one point per line.
+    const pointsAt = input.material.indexOf('TALKING POINTS:');
+    const pointsText = pointsAt >= 0 ? ` ${plain(input.material.slice(pointsAt + 'TALKING POINTS:'.length))} ` : '';
     const flagged: ClaimFlag[] = [];
     for (const f of Array.isArray(j.unsupported) ? j.unsupported : []) {
       const s = String((f as { sentence?: unknown })?.sentence ?? '').trim();
       if (s.length < 8 || !letter.includes(norm(s))) continue;
       // The person's own sentence is never unsupported. Nothing is deleted: this only keeps a redraft from being told to remove it.
       if (ownText.includes(plain(s))) continue;
+      // A sentence that is itself a campaign talking point is never unsupported either.
+      if (pointsText && pointsText.includes(` ${plain(s)} `)) continue;
       flagged.push({ sentence: s, unsupported: String((f as { part?: unknown })?.part ?? '').trim().slice(0, 200) });
       if (flagged.length === 3) break;
     }

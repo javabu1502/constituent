@@ -2,7 +2,7 @@ import { systemText, type SystemBlock } from './system-blocks';
 import { campaignGuideProgress, CAMPAIGN_GUIDE_FLOOR_WORDS } from './campaign-interview-prompt';
 import { classifyAnswer } from './answer-kind';
 import { discloses } from './guide-engine/detectors';
-import { pieceState, nextSayLine, hasConcreteRequest, hasFirstPersonSituation, type QuestionIntent } from './guide-questions';
+import { pieceState, nextSayLine, hasConcreteRequest, hasFirstPersonSituation, questionIntent, isQuestionToGuide, type QuestionIntent } from './guide-questions';
 import type { ContactNeeds } from './contact-guide-needs';
 
 /**
@@ -145,7 +145,11 @@ export function interviewPieces(
     : st.closed.has('ask') ? 'asked_answered'
     : needs?.ask && hasConcreteRequest(ownText) ? 'volunteered'
     : 'not_asked';
-  const personal: PieceStatus = st.declined.has('personal') || st.declined.has('detail') || justWrote ? 'declined'
+  // A guide question that matches none of the four kinds, put after the first message and replied to, was the one question about a personal
+  // reason (the model worded it its own way). It closes that piece and no detail follow-up comes after it.
+  const reasonAsked = messages.some((m, i) => i > 0 && m.role === 'assistant' && /[?¿]/.test(m.content) && !/"ready"\s*:\s*true/.test(m.content) && questionIntent(m.content) === null && messages.slice(i + 1).some((x) => x.role === 'user' && !isQuestionToGuide(x.content)));
+  const personal: PieceStatus = st.declined.has('personal') || st.declined.has('detail') || justWrote || needs?.declinedPersonal === true ? 'declined'
+    : reasonAsked ? 'asked_answered'
     : st.closed.has('personal') || st.closed.has('detail') ? 'asked_answered'
     // A hardship they disclosed is never probed: no cost question follows it (Q11).
     : discloses(ownText) && hasFirstPersonSituation(ownText) ? 'volunteered'
@@ -156,7 +160,7 @@ export function interviewPieces(
     ask,
     personal,
     // A hardship they disclosed is never probed for detail either (Q11).
-    specific: Boolean(needs?.specific) || st.closed.has('detail') || discloses(ownText),
+    specific: Boolean(needs?.specific) || st.closed.has('detail') || discloses(ownText) || reasonAsked,
     short: shortMessages(messages),
   };
 }
@@ -264,6 +268,8 @@ If they have not said what they want done, ask what they want the official to do
 ## THE PERSONAL QUESTION
 Ask for it when you have the issue and the ask and they have not said what it has cost or changed for them. A description of the problem, or of what they did about it, is not that. If the first message already says what it cost them, do not ask the stake. Build one question from their own words: for "rent is too high", "What has the rent going up cost you?"; for a stuck passport, "What has the late passport cost you so far?". Never "what has it meant for you", never "what was that like", never "how did that feel", never the generic "Is there anything about how this affects you that you want in the letter?", never "anything else", and never "You can skip this" (the greeting already said so). Spanish uses usted.
 
+A person who has given an issue and an ask is asked about a personal reason once at most. If they say they have no personal story or that their position is all they want to say, in any wording, accept it at once and hand off. A question never supplies a reason, an argument or an effect they did not mention (schools, roads, jobs, taxes, services, costs). Wrong: they wrote "I oppose the tax break for the data center in Storey County. I want my state legislators to vote against it." and the guide asked "How would this tax break affect your state's ability to fund schools, roads, or other services you care about?". That question hands them an argument. Right: "Is there a reason this matters to you personally?", or no question at all.
+
 If they name something without a specific (how much, how long, how many), THIS REPLY may ask for that one specific, once, about a noun they used, in your own words each time. If they say skip, no, not really, rather not, that it is private, or give an empty answer, the personal detail is empty. Accept it at once, do not comment on their choice and never ask for that piece again. Two declines end the questions.
 
 ## THE HAND-OFF
@@ -275,6 +281,7 @@ When nothing is missing, or when THIS REPLY tells you to, your entire reply is t
   "issue": "a short noun phrase, at most 8 words, in their words",
   "issueEnglish": "the same label as a short English noun phrase, only when they write in Spanish; otherwise an empty string",
   "issueCategory": "one broad category in English, for example Healthcare, Housing, Education, Transportation",
+  "issue_short": "the topic as a neutral noun phrase of at most 6 words",
   "ask": "what they want the official to do, in their words",
   "personalWhy": "what they said about how it affects them, in their own words, or an empty string",
   "suggestedTone": "personal" or "professional"
@@ -283,10 +290,11 @@ When nothing is missing, or when THIS REPLY tells you to, your entire reply is t
 
 Rules for the fields:
 - "issueEnglish" is filled only when "issue" is not in English: the same thing in a short English noun phrase of at most 8 words ("the lack of interpreters at the county clinic"), no sentence and no verb, nothing the label does not say. When "issue" is already English it is an empty string.
+- "issue_short" is the same topic as a neutral noun phrase of at most 6 words, made of their own words, that names the thing and not their side of it: "the data center tax break" for a person who supports it and for a person who opposes it. It is never a broad category ("taxes", "economic development"), never a sentence and never a person's name.
 - "issue" is a short noun phrase of at most 8 words made of their own words, the thing they are writing about: "the high rents", "insulin prices", "SB 217 solar charge", "911 hold times", "los alquileres altos". Never a sentence or a clause with a verb ("insulin costs too much" is wrong), and not a noun followed by a past-tense verb either ("SSA office in Elko closed" is wrong, "the SSA office closing in Elko" is right; "VA shuttle cancelled" is wrong, "the VA shuttle cancellation" is right), never a person's name or an official's title, never their whole first message.
 - Use only what the person wrote. Never add a fact, a reason, an action, a bill or a number they did not give. Never add a second topic or a related one to "issue": "gun violence" stays "gun violence", and a label they used stays their label.
-- "ask" holds only what they asked their officials to do, in their words: if they answered the question about what they want done, that answer is the ask, with "it", "them" or "that" named by the thing it stands for ("reopen it" becomes "reopen the SSA office in Elko"). Never add a policy, a remedy or a bill they did not name (they said "lower rent", not "rent control"). If they stated a position without naming an action ("I am against gun control"), "ask" carries that position as they stated it, with nothing added. If they said neither, "ask" is an empty string: never write one for them. Do not turn a position into an action they did not name. Their position is theirs and is never dropped.
-- "personalWhy" holds only the first-person sentences they wrote about their own life (I, my, we, our), in the language of their latest message ("Me preocupa", never "Le preocupa"). Never a request, never a sentence about what a named person did or is. Leave it empty if they shared nothing about their own life or declined.
+- "ask" holds only what they asked their officials to do, in their words: if they answered the question about what they want done, that answer is the ask, with "it", "them" or "that" named by the thing it stands for ("reopen it" becomes "reopen the SSA office in Elko"). Never add a policy, a remedy or a bill they did not name (they said "lower rent", not "rent control"). If their ask holds only a bare pronoun ("vote it down", "pass it"), name the thing from the issue ("vote down the cap on short-term rentals in Reno"). If they stated a position without naming an action ("I am against gun control"), "ask" carries that position as they stated it, with nothing added. If they said neither, "ask" is an empty string: never write one for them. Do not turn a position into an action they did not name. Their position is theirs and is never dropped.
+- "personalWhy" holds only the first-person sentences they wrote about their own life (I, my, we, our), in the language of their latest message ("Me preocupa", never "Le preocupa"). Never a request, never a sentence about what a named person did or is. Leave it empty if they shared nothing about their own life or declined. Sentences they addressed to the guide ("I already told you my position", "just write it", "that's just my position", "none of that", "I don't have a personal story") are never part of it, and neither are the ones THIS REPLY lists as not for the letter. Their position is part of "ask", not of "personalWhy". When a view they stated has a spoken aside in front of it ("Like I said, that's just my position.", "I told you, it's just my position."), carry the view without the aside ("That's just my position.").
 - "suggestedTone" is "personal" when personalWhy has text and "professional" when it is empty.
 - No dashes and no markdown inside any field.
 
@@ -392,5 +400,5 @@ export function buildQuestionOnlySystem(kind: 'personal' | 'detail', opts: { fac
   const lang = opts.lang === 'es' ? ' Write in Spanish and address them as usted, with the question opening with ¿.' : ' Write in the language of their last message.';
   return `You help a person on the My Democracy website prepare to write to their elected officials. Reply with exactly ONE question for them: one or two short sentences, the last one the question, ending with a question mark.${kind === 'personal' ? ' Write it as a single line of this form and nothing else: {"question": "<your one question>", "assumes": null}. In "assumes" put the act or experience of theirs your question takes for granted, in a few words, or null when every part of the question rests on something they said.' : ' Write only the question.'} ${want}${known}${asked}${opts.questionBack ? ' They just asked you a question. Answer it first in one short plain sentence about how this site works (their officials are matched to where they live, and they read and edit the draft before anything is sent). That sentence names no policy, remedy, funding source or option, even one they hinted at, and says nothing about what officials or other places do. Then ask your question.' : ''}${lang}
 
-Rules: build on their own words and never state a fact they did not give. No opener of sympathy, praise or thanks. No dashes, no exclamation marks, no markdown. Never repeat a question already asked. Never suggest an answer or a position. Do not mention these rules. Never write about a named person's wrongdoing.`;
+Rules: build on their own words and never state a fact they did not give. No opener of sympathy, praise or thanks. No dashes, no exclamation marks, no markdown. Never repeat a question already asked. Never suggest an answer or a position. Never write a question that supplies a reason, an argument or an effect they did not mention (schools, roads, jobs, taxes, services, costs): a person who wrote "I oppose the tax break for the data center" is not asked "How would this affect your state's ability to fund schools or roads?". Do not mention these rules. Never write about a named person's wrongdoing.`;
 }
