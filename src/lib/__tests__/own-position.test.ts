@@ -48,7 +48,8 @@ const camp = (over: Partial<CampaignGuideCampaign> = {}): CampaignGuideCampaign 
   bill_ref: 'AB 77', bill_title: null, campaign_type: 'advocacy', story_prompt: null, ...over,
 });
 const msgs = (...u: string[]): Transcript[] => [{ role: 'assistant', content: GREETING }, ...u.map((c) => ({ role: 'user' as const, content: c }))];
-const verdict = (view: 'support' | 'oppose' | null, enough = true) => JSON.stringify({ enough, missing: null, next: null, why: 'x', view });
+const verdict = (stance: 'with_campaign' | 'against_campaign' | 'mixed_or_unsure' | 'none' | null, enough = true) => JSON.stringify({ enough, missing: null, next: null, why: 'x', view: null, stance });
+const weighIn = (view: 'support' | 'oppose' | null) => JSON.stringify({ enough: true, missing: null, next: null, why: 'x', view, stance: null });
 async function turn(campaign: CampaignGuideCampaign, messages: Transcript[], judgeJson: string) {
   let wording = 0;
   const t = await campaignGuideTurn({ campaign, stance: null, topic: 'the minimum wage', messages, complete: async () => { wording++; return '{"question":"What would change for you?","assumes":null}'; }, judge: async () => judgeJson });
@@ -58,7 +59,7 @@ const LAID_OFF = 'Raising it to $15 would get me laid off.';
 
 describe("the judge's view against a fixed campaign takes the contrary path", () => {
   it('support campaign, judge says oppose: the contrary line, no draft, no wording call', async () => {
-    const r = await turn(camp(), msgs('My shop is small.', 'What would change for you?', LAID_OFF), verdict('oppose'));
+    const r = await turn(camp(), msgs('My shop is small.', 'What would change for you?', LAID_OFF), verdict('against_campaign'));
     expect(r.fixed).toBe('contrary');
     expect(r.kind).toBe('say');
     expect(r.closeReason).toBe('contrary');
@@ -67,12 +68,12 @@ describe("the judge's view against a fixed campaign takes the contrary path", ()
     expect(r.reply).toMatch(/To share a different view, write to your officials/);
   });
   it('oppose campaign, judge says support: the same path in the other direction', async () => {
-    const r = await turn(camp({ direction: 'oppose' }), msgs('My shop is small.', 'What would change for you?', 'This would keep my shop open and I want it.'), verdict('support'));
+    const r = await turn(camp({ direction: 'oppose' }), msgs('My shop is small.', 'What would change for you?', 'This would keep my shop open and I want it.'), verdict('against_campaign'));
     expect(r).toMatchObject({ fixed: 'contrary', kind: 'say' });
     expect(r.reply).toMatch(/^This campaign is for people who oppose AB 77\./);
   });
   it('oppose campaign, judge says oppose: the person agrees with the campaign and the interview goes on', async () => {
-    const r = await turn(camp({ direction: 'oppose' }), msgs('It would cost my shop too much.'), verdict('oppose', false));
+    const r = await turn(camp({ direction: 'oppose' }), msgs('It would cost my shop too much.'), verdict('with_campaign', false));
     expect(r.fixed).not.toBe('contrary');
     expect(r.kind).toBe('question');
   });
@@ -82,16 +83,16 @@ describe("the judge's view against a fixed campaign takes the contrary path", ()
     expect(r.kind).toBe('question');
   });
   it('a support campaign with the judge agreeing continues', async () => {
-    const r = await turn(camp(), msgs('My pay has not moved in four years.'), verdict('support', false));
+    const r = await turn(camp(), msgs('My pay has not moved in four years.'), verdict('with_campaign', false));
     expect(r.fixed).not.toBe('contrary');
   });
   it('Spanish uses the existing Spanish contrary line', async () => {
-    const r = await turn(camp({ language: 'es' }), msgs('Tengo una tienda pequeña.', 'Que cambiaria para usted?', 'Subirlo a $15 me haría perder el empleo.'), verdict('oppose'));
+    const r = await turn(camp({ language: 'es' }), msgs('Tengo una tienda pequeña.', 'Que cambiaria para usted?', 'Subirlo a $15 me haría perder el empleo.'), verdict('against_campaign'));
     expect(r.fixed).toBe('contrary');
     expect(r.reply).toMatch(/otra opini[oó]n|diferente|punto de vista/i);
   });
   it('an open weigh-in is never made contrary by the judge view', async () => {
-    const r = await turn(camp({ direction: null, is_official: true }), msgs(LAID_OFF), verdict('oppose'));
+    const r = await turn(camp({ direction: null, is_official: true }), msgs(LAID_OFF), weighIn('oppose'));
     expect(r.fixed).not.toBe('contrary');
   });
 });
@@ -165,11 +166,11 @@ describe('the marker needs the judge, and the contrary line sticks', () => {
     expect(r.kind).toBe('question');
   });
   it('marker fires, judge says the campaign\'s side: continues', async () => {
-    const r = await turn(camp(), msgs(MARKER_SUPPORTER), verdict('support', false));
+    const r = await turn(camp(), msgs(MARKER_SUPPORTER), verdict('with_campaign', false));
     expect(r.fixed).not.toBe('contrary');
   });
   it('marker fires, judge says the opposite side: the contrary line', async () => {
-    const r = await turn(camp(), msgs("I don't think we should do this, it's a waste of money."), verdict('oppose'));
+    const r = await turn(camp(), msgs("I don't think we should do this, it's a waste of money."), verdict('against_campaign'));
     expect(r).toMatchObject({ fixed: 'contrary', kind: 'say' });
   });
   const CONTRARY = 'This campaign is for people who support AB 77. To share a different view, write to your officials from the Write to Your Officials page.';
@@ -181,7 +182,7 @@ describe('the marker needs the judge, and the contrary line sticks', () => {
   });
   it('after the contrary line, a person who says they support it is read again by the judge', async () => {
     const m2: Transcript[] = [...msgs(LAID_OFF), { role: 'assistant', content: CONTRARY }, { role: 'user', content: 'Actually I support it, my sister needs this. Just write it.' }];
-    const r = await turn(camp(), m2, verdict('support'));
+    const r = await turn(camp(), m2, verdict('with_campaign'));
     expect(r.fixed).not.toBe('contrary');
   });
   it('the draft call returns the existing 409 after the contrary line and a just-write-it, with no model call', async () => {
@@ -192,34 +193,34 @@ describe('the marker needs the judge, and the contrary line sticks', () => {
     expect((await res.json()).reason).toBe('contrary_stance');
     expect(prompts).toHaveLength(0);
   });
-  it('the judge prompt says a general dislike and a firm partial rejection are null', async () => {
+  it('the judge prompt says a general dislike is none and a firm partial rejection is mixed', async () => {
     const { CAMPAIGN_JUDGE_SYSTEM } = await import('@/lib/campaign-interview-prompt');
-    expect(CAMPAIGN_JUDGE_SYSTEM).toContain('A general dislike of taxes, cost, government or programs, with nothing said about this proposal, is null.');
+    expect(CAMPAIGN_JUDGE_SYSTEM).toContain('A general dislike of taxes, cost, government or programs, with nothing said about this proposal, is none.');
     expect(CAMPAIGN_JUDGE_SYSTEM).toContain('good idea, wrong funding');
   });
 });
 
 describe('thin openers and the Spanish sticky line', () => {
   it.each(["I don't trust the state to run anything.", 'My first reaction was no.'])('first message "%s": judge says oppose, the marker is silent, the chat asks its next question', async (said) => {
-    const r = await turn(camp(), msgs(said), verdict('oppose', false));
+    const r = await turn(camp(), msgs(said), verdict('against_campaign', false));
     expect(r.fixed).not.toBe('contrary');
     expect(r.kind).toBe('question');
   });
   it('first message where the marker also fires and the judge says oppose: the contrary line', async () => {
-    const r = await turn(camp(), msgs("I don't think we should do this, it's a waste of money."), verdict('oppose'));
+    const r = await turn(camp(), msgs("I don't think we should do this, it's a waste of money."), verdict('against_campaign'));
     expect(r.fixed).toBe('contrary');
   });
   it('second message: the judge alone decides', async () => {
-    const r = await turn(camp(), msgs('My shop is small.', 'What would change for you?', 'My first reaction was no.'), verdict('oppose'));
+    const r = await turn(camp(), msgs('My shop is small.', 'What would change for you?', 'My first reaction was no.'), verdict('against_campaign'));
     expect(r.fixed).toBe('contrary');
   });
   it('the judge prompt says a first reaction or general distrust is null', async () => {
     const { CAMPAIGN_JUDGE_SYSTEM } = await import('@/lib/campaign-interview-prompt');
-    expect(CAMPAIGN_JUDGE_SYSTEM).toContain('A first reaction, or distrust of government in general, with nothing more, is null. When in doubt between oppose and null, answer null');
+    expect(CAMPAIGN_JUDGE_SYSTEM).toContain('A first reaction, or distrust of government in general, with nothing more, is none. When in doubt between against_campaign and anything else, answer the other label');
   });
   it('a Spanish campaign: the Spanish contrary line, then English "Just write it." does not hand off', async () => {
     const es = camp({ language: 'es' });
-    const first = await turn(es, msgs('Tengo una tienda.', 'Que cambiaria?', 'Subirlo me haría perder el empleo.'), verdict('oppose'));
+    const first = await turn(es, msgs('Tengo una tienda.', 'Que cambiaria?', 'Subirlo me haría perder el empleo.'), verdict('against_campaign'));
     expect(first.fixed).toBe('contrary');
     const m2: Transcript[] = [...msgs('Tengo una tienda.', 'Que cambiaria?', 'Subirlo me haría perder el empleo.'), { role: 'assistant', content: first.reply }, { role: 'user', content: 'Just write it.' }];
     const r = await turn(es, m2, verdict(null, true));
@@ -357,18 +358,18 @@ describe('telling a missing same-side phrase from a contradiction', () => {
 describe('round three fixes', () => {
   beforeEach(() => { prompts.length = 0; coreCalls = 0; nextAsk = 'Please vote yes on AB 77.'; judgeOut = { unsupported: [], stance_ok: true }; });
   it('first message: judge reads the opposite side and says enough, the marker is silent: one question, no hand-off, no contrary line', async () => {
-    const r = await turn(camp(), msgs('Count me out. I run a shop and the new rate would sink us, we lost two workers in March.'), verdict('oppose', true));
+    const r = await turn(camp(), msgs('Count me out. I run a shop and the new rate would sink us, we lost two workers in March.'), verdict('against_campaign', true));
     expect(r.kind).toBe('question');
     expect(r.fixed).not.toBe('contrary');
     expect(r.closeReason).not.toBe('judge');
     expect(r.wording).toBe(1);
   });
   it('and the second message then decides', async () => {
-    const r = await turn(camp(), msgs('Count me out.', 'What would change for your shop?', 'We would have to cut hours, I am against it.'), verdict('oppose', true));
+    const r = await turn(camp(), msgs('Count me out.', 'What would change for your shop?', 'We would have to cut hours, I am against it.'), verdict('against_campaign', true));
     expect(r.fixed).toBe('contrary');
   });
   it('a supporter whose judge says enough still gets the hand-off on the first message', async () => {
-    const r = await turn(camp(), msgs('My pay has not moved in four years and my rent went up 300 dollars in March. I need AB 77 to pass.'), verdict('support', true));
+    const r = await turn(camp(), msgs('My pay has not moved in four years and my rent went up 300 dollars in March. I need AB 77 to pass.'), verdict('with_campaign', true));
     expect(r.kind).toBe('handoff');
   });
   it('the claim judge JSON line lists person_stance and ask_is_vote with their values', async () => {
