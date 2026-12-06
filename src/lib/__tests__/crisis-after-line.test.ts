@@ -225,10 +225,10 @@ describe('Spanish posts: the verbatim original-words block and the translation',
     for (const extra of [{ issue: 'la eliminación de la ruta 12', ask: 'que la comisión de transporte regrese la ruta 12' }, { campaignSlug: 'x' }]) {
       const post = 'campaignSlug' in extra ? { ...extra, interview, personalWhy: `${LONG_ES}\n${ASK_ES}` } : { ...extra, interview };
       const res = await draftCoreMessage(post as never, 'campaignSlug' in extra ? camp : null);
-      const out = (await res.json()) as Record<string, any>;
+      const out = (await res.json()) as { original?: { text?: string }; ask?: string | null; subject?: string | null };
       expect(res.status, JSON.stringify(extra)).toBe(200);
       expect(out.original?.text, JSON.stringify(extra)).toBe(ASK_ES);
-      expect(out.original.text).not.toContain('frasco');
+      expect(out.original?.text).not.toContain('frasco');
       if (!('campaignSlug' in extra)) {
         // K-D's shape: the ask is stated in a LATER message and the answered message is long and mixed. The ask and the subject are carried as on main.
         expect(out.ask, 'ask').toBeTruthy();
