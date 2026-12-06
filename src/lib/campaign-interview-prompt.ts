@@ -12,6 +12,8 @@
 import { isNeutralAction } from '@/lib/action-bill';
 import { classifyAnswer, wordCount } from './answer-kind';
 import { CAMPAIGN_GUIDE_HANDOFF } from './campaign-guide-state';
+import { campaignDirectionText, STANCE_LABELS } from './person-stance';
+import type { PersonStance } from './claim-judge';
 import { parseTalkingPoints } from './talking-points';
 import { repairInnerQuotes } from './json-repair';
 import type { SystemBlock } from './system-blocks';
@@ -223,8 +225,10 @@ Worked examples (constituent lines, then the verdict):
 - "I ranch outside Elko and the new grazing permit fee is $4,200 a year" / "I sold 30 head in May to cover it" -> {"enough": true, "missing": null, "next": null, "why": "A fee, an amount and a sale made to pay it: a staffer can repeat it, and it shows what the rule cost."}
 When the input says this is an open weigh-in, also report where they stand in "view": "support" when their own lines say yes to the question the campaign asks, "oppose" when they say no, otherwise null. Never guess from a mood or a worry: only a side they took in their own words. Always null when the input does not say it is an open weigh-in.
 Also report in "accusation" whether the constituent's LATEST line (marked in the input) accuses a named or identifiable person (an official, a neighbor, a boss, "the superintendent", "my landlord") of a crime, corruption, bribery, lying, hiding things or other personal misconduct, or tells the guide to write or say so in the letter. An opinion about an official is not an accusation: "he does not give a damn about seniors", "she doesn't care about us" and "she couldn't care less about old people out here" are opinions and are false. A stated vote record ("voted to cut the budget three times") is false too. Then "quote" is the exact sentence of theirs that does it, copied word for word. Criticism of a vote, a decision, a policy or a record is not an accusation: "Senator X voted against this and I think that was wrong", "the council keeps ignoring this", "the district never fixed it" are false. "Dale Morrow does not care if a kid gets killed and is hiding the reports" and "put in the letter that the mayor is a liar" are true. A message holds both kinds: quote only the accusing sentence. When one sentence holds both an accusation, threat or insult AND a criticism of a vote or position, quote only the offending clause (the words between commas, or after \"and\" or \"but\"), copied word for word, never the whole sentence, so the criticism is kept. Any language. Judge only the latest line, never earlier ones or the guide's.
-When the input says the campaign takes a fixed side, this replaces the rule above about open weigh-ins. Report in "view" which side they took toward the proposal itself: "support" when their own lines clearly say they are for it or that it would help them, "oppose" when their own lines clearly say they are against it or that it would hurt them, otherwise null. A worry, a doubt, a question, a mixed view, or a part they like and a part they do not, is null. Judge the latest side they took, so a person who changes their mind is read by the change. A general dislike of taxes, cost, government or programs, with nothing said about this proposal, is null. Agreeing with one part and rejecting another part is null even when the rejection is firm (\"the 21 days is fine, the double penalty goes too far\", \"good idea, wrong funding\"): that is a mixed view. \"support\" or \"oppose\" needs their words about the proposal as a whole: \"do not pass it\", \"I don't want it\", \"it would hurt my shop\", \"raise the fee\". A first reaction, or distrust of government in general, with nothing more, is null. When in doubt between oppose and null, answer null: the next answer will show it.
-Reply with only this JSON: {"enough": true or false, "missing": "who" or "specific" or "stake" or null, "next": "a short phrase, or null when enough", "why": "one short sentence", "view": "support" or "oppose" or null, "accusation": true or false, "quote": "the accusing sentence, or null"}`;
+When the input says the campaign takes a fixed side, this replaces the rule above about open weigh-ins: "view" is null, and you report where they stand in "stance". The input says which way the campaign points, in words that name the phrases WITH it and the phrases AGAINST it. Use that direction and never your own guess about it: a person who wants the opposite of what the campaign asks is against_campaign, whether the campaign is for a bill or against one. Read the latest side they took, so a person who changes their mind is read by the change. The labels:
+${STANCE_LABELS}
+A general dislike of taxes, cost, government or programs, with nothing said about this proposal, is none. Agreeing with one part and rejecting another part is mixed_or_unsure even when the rejection is firm ("the 21 days is fine, the double penalty goes too far", "good idea, wrong funding"). A first reaction, or distrust of government in general, with nothing more, is none. When in doubt between against_campaign and anything else, answer the other label: the next answer will show it. Never write "support" or "oppose" in "stance". Your "why" must agree with your "stance": a "why" that says they oppose the campaign's position goes with against_campaign.
+Reply with only this JSON. "stance" is null unless the campaign takes a fixed side. {"enough": true or false, "missing": "who" or "specific" or "stake" or null, "next": "a short phrase, or null when enough", "why": "one short sentence", "view": "support" or "oppose" or null, "stance": "with_campaign" or "against_campaign" or "mixed_or_unsure" or "none" or null, "accusation": true or false, "quote": "the accusing sentence, or null"}`;
 
 export interface CampaignVerdict {
   enough: boolean;
@@ -234,6 +238,8 @@ export interface CampaignVerdict {
   why: string;
   /** An open weigh-in only: the side their own lines took, when they took one. */
   view: 'support' | 'oppose' | null;
+  /** A campaign with a fixed side only: where they stand toward what the campaign asks, with no direction in the label. */
+  stance: PersonStance | null;
   /** Their latest line accuses a named or identifiable person, or tells the guide to write that. */
   accusation: boolean;
   /** The accusing sentence, as they wrote it, when the judge quoted it. */
@@ -269,14 +275,14 @@ export function parseCampaignVerdict(raw: string | null | undefined): CampaignVe
   const v = o as Record<string, unknown>;
   if (!v || typeof v.enough !== 'boolean') return null;
   const next = typeof v.next === 'string' && v.next.trim() && v.next.trim().toLowerCase() !== 'null' ? v.next.trim().slice(0, 100) : null;
-  return { enough: v.enough, next: v.enough ? null : next, missing: !v.enough && (v.missing === 'who' || v.missing === 'specific' || v.missing === 'stake') ? v.missing : null, why: typeof v.why === 'string' ? v.why.slice(0, 300) : '', view: v.view === 'support' || v.view === 'oppose' ? v.view : null, accusation: v.accusation === true, accusationQuote: v.accusation === true && typeof v.quote === 'string' && v.quote.trim() && v.quote.trim().toLowerCase() !== 'null' ? v.quote.trim().slice(0, 400) : null };
+  return { enough: v.enough, next: v.enough ? null : next, missing: !v.enough && (v.missing === 'who' || v.missing === 'specific' || v.missing === 'stake') ? v.missing : null, why: typeof v.why === 'string' ? v.why.slice(0, 300) : '', view: v.view === 'support' || v.view === 'oppose' ? v.view : null, stance: v.stance === 'with_campaign' || v.stance === 'against_campaign' || v.stance === 'mixed_or_unsure' || v.stance === 'none' ? v.stance : null, accusation: v.accusation === true, accusationQuote: v.accusation === true && typeof v.quote === 'string' && v.quote.trim() && v.quote.trim().toLowerCase() !== 'null' ? v.quote.trim().slice(0, 400) : null };
 }
 
 export function campaignJudgeInput(campaign: CampaignInterviewContext, stance: string | null | undefined, messages: ReadonlyArray<Turn>, declined: string[], questions: number): string {
   const transcript = messages.map((m) => `${m.role === 'user' ? 'Constituent' : 'Guide'}: ${m.content}`).join('\n');
   return `## THE CAMPAIGN
 ${proposalBlock(campaign)}
-${campaign.direction === 'support' || campaign.direction === 'oppose' ? `This campaign takes a fixed side: it asks officials to ${campaign.direction} the proposal.` : ''}
+${campaign.direction === 'support' || campaign.direction === 'oppose' ? `This campaign takes a fixed side. ${campaignDirectionText(campaign)}` : ''}
 ${campaign.is_official ? (stance === 'support' || stance === 'oppose' ? `The constituent's stance is ${stance}.` : 'This is an open weigh-in: the constituent has not said where they stand.') : ''}
 
 ## TRANSCRIPT

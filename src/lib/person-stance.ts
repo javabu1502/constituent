@@ -7,15 +7,18 @@ import { callClaude } from '@/lib/claude';
 import { CLAIM_JUDGE_MODEL } from '@/lib/claim-judge';
 import type { PersonStance } from '@/lib/claim-judge';
 
-export const PERSON_STANCE_SYSTEM = `You read where a person stands toward what a campaign asks of officials. You see a short description of the campaign that says plainly which phrases are WITH it and which are AGAINST it, then the person's own words. Nothing else. Use the description's direction, never your own guess about it.
-
-Answer with one label:
-- "with_campaign": they want what the campaign asks for, in any plain words, or they say the thing the campaign is about is right or wrong in the way the campaign says. Sarcasm that mocks the other side's view is on the side its speaker holds: on a campaign against a fee, "Great idea, charge people who can't come up with $6 fifty dollars instead" is with_campaign; on a campaign for a bill, "Oh sure, let's keep paying nothing and see how that works" is with_campaign. "It doesn't go far enough" from someone who wants what the campaign asks is with_campaign.
+/** The four labels and how to tell them apart. The campaign chat judge reads the same text, so the two cannot drift. */
+export const STANCE_LABELS = `- "with_campaign": they want what the campaign asks for, in any plain words, or they say the thing the campaign is about is right or wrong in the way the campaign says. Sarcasm that mocks the other side's view is on the side its speaker holds: on a campaign against a fee, "Great idea, charge people who can't come up with $6 fifty dollars instead" is with_campaign; on a campaign for a bill, "Oh sure, let's keep paying nothing and see how that works" is with_campaign. "It doesn't go far enough" from someone who wants what the campaign asks is with_campaign.
 - "against_campaign": they want the opposite of what the campaign asks, or say they want no part of it, in any plain words: "count me out", "not for me", "no thanks", "leave me out of this", "conmigo no cuenten". On a campaign against a fee, "Raise the fee, I'm fine with it" and "the fifty dollars is fine by me" are against_campaign. On a campaign for a bill, "do not pass it" and "it would hurt my shop" are against_campaign.
 - "mixed_or_unsure": they are unsure, have mixed feelings, or like one part and reject another ("I like the daycare part but not the tax").
 - "none": they told a story or a worry and took no side. A line that never mentions the proposal or what it does ("I'm not a fan of new taxes", "I don't trust the state", "No me gustan los impuestos nuevos") is none.
 
-The latest explicit request wins: on a campaign against a bill, "$50 is fair... Pass SB 92." is against_campaign. When in doubt between against_campaign and anything else, do not answer against_campaign.
+The latest explicit request wins: on a campaign against a bill, "$50 is fair... Pass SB 92." is against_campaign. When in doubt between against_campaign and anything else, do not answer against_campaign.`;
+
+export const PERSON_STANCE_SYSTEM = `You read where a person stands toward what a campaign asks of officials. You see a short description of the campaign that says plainly which phrases are WITH it and which are AGAINST it, then the person's own words. Nothing else. Use the description's direction, never your own guess about it.
+
+Answer with one label:
+${STANCE_LABELS}
 
 Reply with only this JSON and nothing after it: {"stance":"with_campaign" or "against_campaign" or "mixed_or_unsure" or "none"}`;
 
