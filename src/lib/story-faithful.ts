@@ -250,11 +250,25 @@ const HARDSHIP_CLAIMS: { label: string; re: RegExp }[] = [
 const ABSENCE_NEG = /(?<![\p{L}-])(without|no|nadie|sin)(?![\p{L}-])/giu;
 const ABSENCE_SKIP = new Set(['longer', 'more', 'matter', 'doubt', 'sooner', 'one', 'other']);
 
+/** What may follow the first four letters of a Spanish verb form: a vowel and an ending ("avis" + "arme", "o", "aron"). */
+const VERB_TAIL = /^(?:[aeio]|[aeio]?(?:r|rme|rnos|rse|rlo|rla|ron|ndo|do|da|dos|das|mos|n|s|ban|ba|cion))?$/;
+/** Two Spanish words that are forms of the same word: five shared leading letters, or four with only a verb ending after them on both. */
+export function spanishRelated(a: string, b: string): boolean {
+  const x = a.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+  const y = b.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+  if (x.length < 4 || y.length < 4) return false;
+  let i = 0;
+  while (i < x.length && i < y.length && x[i] === y[i]) i++;
+  if (i >= 5) return true;
+  return i === 4 && VERB_TAIL.test(x.slice(4)) && VERB_TAIL.test(y.slice(4));
+}
+
 /** "Without warning", "no help", "nadie lo sabía", "sin aviso": an absence the title claims. Each is returned with the clause it
  *  sits in (to the next comma or the end) and whether the teller's words hold the thing it says is missing. */
 export function absenceClaims(title: string, tellerText: string): { shape: string; clause: string; supported: boolean }[] {
   const out: { shape: string; clause: string; supported: boolean }[] = [];
   const theirStems = new Set(contentStems(tellerText));
+  const theirWords = wordsOf(tellerText);
   const spanish = looksSpanish(title) || /[áéíóúñ¿¡]/i.test(title);
   for (const m of (title || '').matchAll(ABSENCE_NEG)) {
     const neg = m[1].toLowerCase();
@@ -266,8 +280,9 @@ export function absenceClaims(title: string, tellerText: string): { shape: strin
     if (next.some((x) => ABSENCE_SKIP.has(x.toLowerCase()))) continue;
     const stems = contentStems(next.join(' '));
     if (!stems.length) continue;
-    // Spanish verbs change their ending with the person ("avisó", "avisarme"): a stem the teller used with the same first four letters is theirs.
-    const supported = stems.every((st) => hasNear(theirStems, st) || (spanish && st.length >= 5 && [...theirStems].some((x) => x.length >= 4 && x.slice(0, 4) === st.slice(0, 4))));
+    // Spanish verbs change their ending with the person ("avisó", "avisarme"): a word of the title is theirs when a word they typed
+    // shares five leading letters, or four letters and nothing after them but a verb ending on both ("sin contar" is not "contrato").
+    const supported = stems.every((st) => hasNear(theirStems, st) || (spanish && next.filter((w) => contentStems(w)[0] === st).some((w) => theirWords.some((x) => spanishRelated(w, x)))));
     out.push({ shape: clause.slice(0, 60), clause, supported });
   }
   return out;

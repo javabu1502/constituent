@@ -63,7 +63,7 @@ const RULES = `You interview a person for an organization's storytelling campaig
 - Plain text. No markdown. No dashes: use commas or a new sentence.
 - Your question is one sentence. No thanks, no "I understand", no comment on what they said.
 - Reply with only this JSON: {"question": "your question", "assumes": null}. "assumes" names any event, action or payment your question takes for granted that they did not say (that they skipped something, paid someone, were fired, applied, got paid, lost something), or null. Write "assumes" in the same language as your question (a Spanish question gets a Spanish note). Be honest: a question that assumes something is asked again in its open form. If their latest answer says "like I said" or "same as before", look back for the answer.
-- Reply in the language of their latest message. In Spanish, address them as usted, open the question with ¿ and close it with ?, start the words after ¿ with Qué, Cómo, Cuándo, Dónde, Quién, Cuánto, Cuánta, Cuántos, Cuántas or Cuánto tiempo, and never use "o" to offer options. A Spanish question is written like this: ¿Cuánto tiempo pasó?
+- Reply in the language of their latest message. In Spanish, address them as usted, open the question with ¿ and close it with ?, start the words after ¿ with Qué, Cómo, Cuándo, Dónde, Quién, Cuánto, Cuánta, Cuántos, Cuántas or Cuánto tiempo, and never use "o" to offer options. A Spanish question is written like this: ¿Cuánto tiempo pasó? To ask where things stand in Spanish, write: Wrong: "¿Dónde está su situación de vivienda ahora?" Right: "¿Cómo está su situación de vivienda ahora?"
 
 ${STRENGTH_BASED_FRAMING}`;
 
