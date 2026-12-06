@@ -110,6 +110,32 @@ export type CoreCampaign = {
 
 export type CoreInput = z.infer<typeof coreSchema>;
 
+/** personalWhy with the exact text of each user turn the crisis filter dropped from the interview taken out, and a trimmed turn
+ *  replaced by the trimmed text. Every turn is matched only as a whole paragraph, so a dropped turn never takes words out of a story sentence. */
+function withoutCrisisTurns(personalWhy: string, interview: NonNullable<CoreInput['interview']>): string {
+  const base = withoutInstructions(interview, [], { crisis: false });
+  const kept = withoutInstructions(interview, [], { crisis: true });
+  const swaps: Array<[string, string]> = [];
+  let j = 0;
+  for (const m of base) {
+    const k = kept[j];
+    if (m.role !== 'user') { j++; continue; }
+    if (k && k.role === 'user' && k.content === m.content) { j++; continue; }
+    if (k && k.role === 'user' && m.content.includes(k.content)) { swaps.push([m.content, k.content]); j++; continue; }
+    swaps.push([m.content, '']);
+  }
+  let text = personalWhy;
+  for (const [from, to] of swaps) {
+    const t = from.trim();
+    if (!t) continue;
+    const esc = t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    // Only a whole paragraph: a turn is never matched inside another sentence, and a turn not found as one is left alone.
+    const re = new RegExp(`(?<=^|\\n)${esc}(?=$|\\n)`);
+    text = text.replace(re, to.trim());
+  }
+  return text.replace(/[ \t]{2,}/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+}
+
 /**
  * Pass one, after the request is authorised and the campaign is loaded: build
  * the prompt, draft, gate, and return the response. Split out of the route so
@@ -124,6 +150,8 @@ export type CoreInput = z.infer<typeof coreSchema>;
 export function withoutWithheldWords(data: CoreInput): CoreInput {
   const interview = data.interview ? withoutInstructions(data.interview, [], { crisis: !!data.campaignSlug }) : data.interview;
   let personalWhy = data.personalWhy;
+  // A raw campaign post carries the same words twice. What the crisis filter dropped or trimmed from the interview leaves personalWhy too.
+  if (personalWhy && data.campaignSlug && data.interview) personalWhy = withoutCrisisTurns(personalWhy, data.interview);
   if (personalWhy) {
     const cut = withholdSentences(personalWhy);
     let text = cut.removed.length ? cut.kept : personalWhy;

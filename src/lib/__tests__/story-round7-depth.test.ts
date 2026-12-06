@@ -338,7 +338,7 @@ describe('"I don\'t know" twice in a row ends the story questions; the same thin
   it('one "I don\'t know" is only one: the questions go on, and the unanswerable one is named as never to ask again', async () => {
     const one = base.slice(0, 4);
     expect(dontKnowQuestions(one)).toEqual(['How long had you been behind?']);
-    const { complete, seen } = seqOf([json('What did the city tell you?')]);
+    const { complete, seen } = seqOf([json('What happened to the water service?')]);
     const r = await storyGuideTurn({ campaign, topic: 'water shutoffs', messages: one, complete });
     expect(r.kind).toBe('question');
     expect(seen[0]).toContain('- How long had you been behind?');

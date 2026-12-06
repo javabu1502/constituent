@@ -266,7 +266,8 @@ export function absenceClaims(title: string, tellerText: string): { shape: strin
     if (next.some((x) => ABSENCE_SKIP.has(x.toLowerCase()))) continue;
     const stems = contentStems(next.join(' '));
     if (!stems.length) continue;
-    const supported = stems.every((st) => hasNear(theirStems, st));
+    // Spanish verbs change their ending with the person ("avisó", "avisarme"): a stem the teller used with the same first four letters is theirs.
+    const supported = stems.every((st) => hasNear(theirStems, st) || (spanish && st.length >= 5 && [...theirStems].some((x) => x.length >= 4 && x.slice(0, 4) === st.slice(0, 4))));
     out.push({ shape: clause.slice(0, 60), clause, supported });
   }
   return out;

@@ -605,7 +605,7 @@
         {
           "user": "skip",
           "mock_model": [
-            "What did your manager say about the nine days of work you missed?"
+            "How much did your hours drop after that?"
           ],
           "expect": {
             "kind": "decline_accepted",

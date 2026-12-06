@@ -105,7 +105,7 @@ describe('the judge runs only once the draft floor is met', () => {
   it('a stated death adds the one-line note to the writer input', async () => {
     const msgs = [GREETING, t('My mother died in April at the nursing home after a fall in March.')];
     const { prompts } = await run(msgs, '{"enough": false, "next": null}');
-    expect(prompts[0]).toMatch(/They told you someone died\. Do not ask what happened at the scene or after the fall\. Ask what it has changed for the people still living\./);
+    expect(prompts[0]).toMatch(/They told you someone died\. Do not ask what happened at the scene or after the fall, and do not ask them to retell the days or weeks before the death\. Ask what it has changed for the people still living\./);
   });
   it('the judge prompt keeps "who the teller is" out of next once they said what happened', () => {
     expect(JUDGE_SYSTEM).toMatch(/Never put "who the teller is" in "next"/);

@@ -71,7 +71,7 @@ export function stems(t: string, dropGeneric = false): string[] {
 }
 
 /** A question that asks what someone said, told them or gave as a reason. */
-const SAID_SHAPE_RE = /\bwhat (?:did|has|have|does|do) .{0,60}\b(?:say|said|tell|told)\b|\bwhat (?:was the |is the )?reason\b.{0,40}\b(?:give|gave|given)\b|\bwhat reason did\b|\bqu[eé] (?:le |les |te )?(?:dijo|dijeron|han dicho)\b|\bqu[eé] raz[oó]n (?:le |les |te )?(?:dieron|dio|han dado)\b/i;
+const SAID_SHAPE_RE = /\bwhat (?:did|has|have|does|do) .{0,60}\b(?:say|said|tell|told)\b|\bwhat (?:was the |is the )?reason\b.{0,40}\b(?:give|gave|given)\b|\bwhat reason did\b|\bqu[eé] (?:le |les |te )?(?:dijo|dijeron|han dicho)\b|\bqu[eé] raz[oó]n (?:le |les |te )?(?:dieron|dio|han dado)\b|\bwhat (?:were|was|have|had) (?:you|they|he|she|we) (?:been )?told\b|\bqu[eé] (?:le|les|te) (?:han dicho|hab[ií]an dicho|informaron)\b/i;
 /** The teller wrote that someone spoke or replied to them. */
 const SPEECH_VERB_RE = /\b(?:said|says|told|tell me|replied|answered|explained|promised|claimed|wrote back|emailed|called me|let me know|notified|dijo|dijeron|me avis[oó]|me avisaron|me contest[oó]|contestaron|respondi[oó]|respondieron|explic[oó]|explicaron|prometieron)\b/i;
 export const SAID_WHY = 'They did not say anyone told them this. Ask what happened or where it stands now instead.';
