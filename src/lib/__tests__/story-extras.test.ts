@@ -115,7 +115,7 @@ describe('summary language and gender (Spanish audit)', () => {
     await deriveStoryExtras('Applied in May. Todavía no me contestan.', 'named', 'Ana', { complete: async (s) => ((sys = s), '{}') });
     expect(sys).toMatch(/mixes Spanish and English counts as Spanish/);
     expect(sys).toMatch(/"A parent", "A renter", "A veteran"/);
-    expect(sys).toMatch(/Never write mother, father, woman, man, wife, husband, he, she, him or her about the teller unless the story uses that word about the teller/);
+    expect(sys).toMatch(/Never write mother, father, woman, man, wife, husband, widow, widower, he, she, him or her about the teller unless the story uses that word about the teller/);
     expect(sys).toMatch(/uses that word about the teller/);
     expect(sys).toMatch(/a duration is never turned into a distance or a place/);
     expect(sys).toMatch(/if the story says money was never paid, write that it was never paid/);

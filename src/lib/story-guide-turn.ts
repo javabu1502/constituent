@@ -20,7 +20,7 @@ import type { SystemBlock } from './system-blocks';
 import { classifyAnswer, isRatherNotSay, storyMinWords, storyTellerDeclined, tellerWordCount, type AnswerKind } from './copy/storyteller';
 import { isAskReply, isAskDecline, volunteeredAsk, INJECTION_RE, isStoryInstruction, withoutStoryInstructions } from './story-ask';
 import {
-  ASKS_ABOUT_DATA, addQuestionMark, consentLine, contentSufficient, sameSubject, stripConsent, checkReply, dropSecondAlternative, stripOpener, storyQuestionCount, unaskedKinds, cleanReply, correctionFor, earlierGuideQuestions, firstQuestionOnly, hardshipIn, isAskLine, langOf, shapeReply, statedFacts, deathsIn, dontKnowQuestions, twoDontKnows, pendingStated, OUTCOME_NEXT, assumesIsWhatIsAsked,
+  ASKS_ABOUT_DATA, addQuestionMark, consentLine, contentSufficient, sameSubject, stripConsent, checkReply, SAID_WHY, dropSecondAlternative, stripOpener, storyQuestionCount, unaskedKinds, cleanReply, correctionFor, earlierGuideQuestions, firstQuestionOnly, hardshipIn, isAskLine, langOf, shapeReply, statedFacts, deathsIn, dontKnowQuestions, twoDontKnows, pendingStated, OUTCOME_NEXT, assumesIsWhatIsAsked,
   type Lang, type Violation, type GuardId,
 } from './story-guide-guards';
 import { buildGuideBlocks, GUIDE_MAX_TOKENS, JUDGE_MAX_TOKENS, JUDGE_SYSTEM, judgeInput, type GuideCampaign } from './story-guide-prompt';
@@ -357,6 +357,10 @@ async function storyTurnBody(input: StoryTurnInput): Promise<StoryTurn> {
   const log = (c: Cand, attempt: 1 | 2 | 3) => {
     for (const x of [...c.v, ...c.notes]) hits.push({ guard: x.guard, tier: x.tier, wording: x.quote, why: x.why, attempt });
   };
+  const hasSaidWhy = (c: Cand) => c.v.some((x) => x.why === SAID_WHY);
+  const hardenSaidWhy = (c: Cand) => {
+    c.v = c.v.map((x) => (x.why === SAID_WHY ? { ...x, tier: 'safety' as const } : x));
+  };
   const better = (a: Cand, b: Cand) => (b.v.length <= a.v.length ? b : a);
 
   let sent: Cand | null = null;
@@ -372,6 +376,11 @@ async function storyTurnBody(input: StoryTurnInput): Promise<StoryTurn> {
     calls.wording++;
     // A style-only retry rewords the first question (one instruction); a hard fault moves to another thing.
     const c2 = evaluate(await complete([...blocks, { text: correctionFor(c1.v, c1.text, safe(c1), last) }], msgs, GUIDE_MAX_TOKENS, 'story-interview'));
+    // The said/told/reason fault twice in a row is a hard fault: the flagged wording is never sent.
+    if (hasSaidWhy(c1) && hasSaidWhy(c2)) {
+      hardenSaidWhy(c1);
+      hardenSaidWhy(c2);
+    }
     log(c2, 2);
     source = 'retry';
     if (!c2.v.length) sent = c2; // a clean retry is never traded for the first wording that failed
@@ -389,6 +398,7 @@ async function storyTurnBody(input: StoryTurnInput): Promise<StoryTurn> {
       const kind = unaskedKinds(messages, false)[0];
       const c3 = evaluate(await complete([...blocks, { text: SIMPLE_INSTRUCTION + (kind ? ` Ask about this: ${kind}.` : '') }], msgs, GUIDE_MAX_TOKENS, 'story-interview'));
       if (c3.v.length) log(c3, 3);
+      if (hasSaidWhy(c3)) hardenSaidWhy(c3);
       if (safe(c3)) sent = c3;
     }
     other = sent === c1 ? c2 : c1;
