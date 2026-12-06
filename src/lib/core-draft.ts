@@ -198,7 +198,7 @@ export async function translateOwnWords(text: string): Promise<string | null> {
 }
 
 /** Prompt rules for the freeform chat only (no campaign). The model reads the person's lines and judges; code edits no sentence. */
-const FREEFORM_RULES = `- WHEN THE CONSTITUENT GAVE NO REASON, THE LETTER IS THEIR POSITION AND THE ASK AND NOTHING ELSE. If their lines hold a position and a request and no reason, the body is their position sentence or sentences in their words, and the ask carries the request. Never give a reason, an effect, a value or a general statement they did not give. One or two sentences is a complete letter. The opening is their position sentence. The body is empty of repeats: it holds only a further sentence of theirs, and never the same sentence as the opening or the ask. Wrong: "A 5 cent gas tax increase hits everyone who drives to work, runs errands, or hauls goods." The person gave no such reason, so it is not written. Another wrong line: "Starting middle school classes at 8:30 gives students the time their developing bodies need."
+const FREEFORM_RULES = `- WHEN THE CONSTITUENT GAVE NO REASON, THE LETTER IS THEIR POSITION AND THE ASK AND NOTHING ELSE. If their lines hold a position and a request and no reason, the body is their position sentence or sentences in their words, and the ask carries the request. Never give a reason, an effect, a value or a general statement they did not give. One or two sentences is a complete letter. The position sentence goes in the BODY, and the opening is left empty. The body holds their position sentence and any further sentence of theirs, and never the same sentence as the ask. Wrong: "A 5 cent gas tax increase hits everyone who drives to work, runs errands, or hauls goods." The person gave no such reason, so it is not written. Another wrong line: "Starting middle school classes at 8:30 gives students the time their developing bodies need."
 - LINES ADDRESSED TO THE GUIDE ARE NOT LETTER MATERIAL. A line about the conversation itself or an instruction to the Guide ("I already told you my position", "just write it", "none of that", "ya le dije", "solo escríbalo") is left out and never quoted, answered or echoed. A sentence that says what they think or why, even briefly ("that's just my position", "I just think it's wrong"), is theirs and stays.
 `;
 
@@ -615,7 +615,13 @@ Draft the core message.`;
         body = '';
         continue;
       }
-      const rawBody = String(out?.body ?? '').trim();
+      let rawBody = String(out?.body ?? '').trim();
+      // Freeform chat: a position-only draft with the position in the opening and an empty body keeps its words. The opening moves into the
+      // body (the page needs a body), the opening is left empty, and the draft is accepted with no retry.
+      if (!campaign && !rawBody && String(out?.opening ?? '').trim() && String(out?.ask ?? '').trim()) {
+        rawBody = String(out?.opening ?? '').trim();
+        out = { ...out, opening: '' };
+      }
       // The letter naming its own writer in the third person ("the constituent did not share a personal story") is the prompt leaking
       // into it. One retry; a second leak is the ordinary drafting failure, so the client falls back as it does for any failed draft.
       if (refersToSenderInThirdPerson([rawBody, String(out?.opening ?? ''), String(out?.ask ?? '')].join('\n'))) {
@@ -645,7 +651,7 @@ Draft the core message.`;
       // makes a new sentence where two full statements were joined, never a comma splice.
       const wantsDashRetry = hasDash(rawBody) && !dashRetried && attempt < 2 && Date.now() < deadline - 18_000;
       body = deDashBody(rawBody);
-      if (!body || body.length < 40) continue;
+      if (!body || body.length < (campaign ? 40 : 15)) continue;
       if (officialStance) {
         const side = String(out?.side ?? '').trim().toUpperCase();
         const expected = officialStance === 'support' ? 'YES' : 'NO';
@@ -807,7 +813,7 @@ Draft the core message.`;
         // losing a sentence beats losing the draft. If that guts the body,
         // fall through to the refusal path.
         body = stripUnsourcedStats(body, statSource, letterCtx.supporter);
-        if (detectUnsourcedStats(body, statSource).length > 0 || body.length < 40) {
+        if (detectUnsourcedStats(body, statSource).length > 0 || body.length < (campaign ? 40 : 15)) {
           rejects.push(`attempt ${attempt}: ${correction.slice(0, 120)}`);
           body = '';
           continue;

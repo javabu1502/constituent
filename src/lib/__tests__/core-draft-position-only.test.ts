@@ -30,7 +30,7 @@ describe('freeform drafter (no campaign)', () => {
     expect(CLAIM_JUDGE_SYSTEM).toContain('A 5 cent gas tax increase hits everyone');
   });
   it('the position-only rule says the opening is the position sentence and nothing is said twice; a duplicate one-sentence body drops the opening, not the body', () => {
-    expect(src).toContain('The opening is their position sentence.');
+    expect(src).toContain('The position sentence goes in the BODY, and the opening is left empty.');
     expect(src).toContain('the opening and the one-sentence body were the same sentence, opening dropped');
   });
 });

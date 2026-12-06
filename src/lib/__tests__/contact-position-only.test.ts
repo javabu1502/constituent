@@ -181,3 +181,16 @@ describe('declining and keeping are separate outputs', () => {
     expect(buildInterviewSystemPrompt(1)).toContain('carry the view without the aside');
   });
 });
+
+describe('needs and hand-off prompt wording', () => {
+  it('declined_personal is by meaning with examples in both languages, including a line that also states a view', () => {
+    for (const x of ["nothing personal, I just think it's wrong", 'es mi opinión y nada más', 'no me afecta, es mi opinión', "it's just my opinion"]) expect(CONTACT_SYSTEM).toContain(x);
+    expect(CONTACT_SYSTEM).toContain('also when the same line states a view');
+  });
+  it('the hand-off fills a bare pronoun ask from the issue and drops "I told you," as an aside', () => {
+    const p = buildInterviewSystemPrompt(1);
+    expect(p).toContain('"vote it down"');
+    expect(p).toContain('vote down the cap on short-term rentals in Reno');
+    expect(p).toContain('"I told you, it\'s just my position."');
+  });
+});
