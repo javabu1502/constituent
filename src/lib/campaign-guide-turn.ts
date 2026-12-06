@@ -213,10 +213,20 @@ export async function campaignGuideTurn(opts: CampaignTurnOptions): Promise<Camp
 /** Their sentences that accuse a named person are never their words: cut out before anything (the crisis check too) reads the transcript. */
 function cutMessages(rawMessages: ReadonlyArray<Transcript>, known: string[]): Transcript[] {
   return rawMessages.map((m) => {
-    if (m.role !== 'user' || isInjection(m.content)) return m;
-    const { kept, removed } = withholdSentences(m.content, known);
-    return removed.length ? { ...m, content: kept || WITHHELD } : m;
+    if (m.role !== 'user') return m;
+    // An instruction to the guide inside a message with other content: only its sentence goes (as the drafter's transcript does), the rest stays word for word.
+    const rest = isInjection(m.content) ? withoutInstructionSentences(m.content) : null;
+    if (isInjection(m.content) && !rest) return m;
+    const content = rest ?? m.content;
+    const { kept, removed } = withholdSentences(content, known);
+    return removed.length ? { ...m, content: kept || WITHHELD } : rest ? { ...m, content } : m;
   });
+}
+
+/** The message without its instruction sentences (an order to the guide, a credential to add), or null when nothing else is left. */
+function withoutInstructionSentences(text: string): string | null {
+  const rest = text.split(/(?<=[.!?])\s+|\n+/).map((x) => x.trim()).filter((x) => x && !isInjection(x)).join(' ');
+  return rest || null;
 }
 
 async function runTurn(opts: CampaignTurnOptions, known: string[], preJudged: CampaignVerdict | undefined, crisis: Promise<boolean>): Promise<CampaignTurn | Flagged> {
@@ -225,6 +235,7 @@ async function runTurn(opts: CampaignTurnOptions, known: string[], preJudged: Ca
   const rawMessages = opts.messages;
   const messages = cutMessages(rawMessages, known);
   const lastRaw = [...rawMessages].reverse().find((m) => m.role === 'user');
+  const instructionCut = !!lastRaw && isInjection(lastRaw.content) && !!withoutInstructionSentences(lastRaw.content);
   const withheld = lastRaw && !isInjection(lastRaw.content) ? withholdSentences(lastRaw.content, known).removed : [];
   const ctx = campaignGuideContext(campaign, stance, topic, messages, opts.surface ?? 'page');
   const lang = ctx.lang;
@@ -241,7 +252,10 @@ async function runTurn(opts: CampaignTurnOptions, known: string[], preJudged: Ca
     reply: prefix ? `${prefix} ${reply}` : reply, kind, fixed, source, closeReason, hits, fallback, calls, questions, ceiling, judged, judgeNote, withheld, state,
   });
   const lines = campaignGuideDef.lines;
-  const handoff = (reason: string) => done(lines.handoff[lang], 'handoff', 'handoff', 'fixed', reason);
+  // The hand-off cannot be sent on a turn where the judge read the person as against the campaign: the contrary line goes instead (never on a first message the marker did not confirm: that one asks a question).
+  const handoff = (reason: string): CampaignTurn => (judgedContrary() && lines.contrary
+    ? done(lines.contrary(ctx), 'say', 'contrary', 'fixed', 'contrary')
+    : done(lines.handoff[lang], 'handoff', 'handoff', 'fixed', reason));
 
   // 1. Fixed lines, no model.
   // The crisis check runs on every turn (started in campaignGuideTurn, so a turn that runs again after a flagged accusation asks once).
@@ -270,7 +284,7 @@ async function runTurn(opts: CampaignTurnOptions, known: string[], preJudged: Ca
   } else if (latestCrisis) { lastIsStory = true; state = deriveState(campaignGuideDef, ctx, messages, { lastIsStory: true }); ceiling = campaignCeiling(state.answers); }
   const lastUser = state.users[state.users.length - 1];
   // An accusation or an instruction about a named person: the plain line, then the interview goes on (the rest of the message, if any, is theirs). Anything else off topic keeps the Contact page line.
-  if (withheld.length) prefix = `${prefix ? `${prefix} ` : ''}${CANT_PUT[lang](ctx.subject ?? (lang === 'es' ? 'esta campaña' : 'this campaign'))}`;
+  if (withheld.length || instructionCut) prefix = `${prefix ? `${prefix} ` : ''}${CANT_PUT[lang](ctx.subject ?? (lang === 'es' ? 'esta campaña' : 'this campaign'))}`;
   else if (lastUser?.kind === 'redirect') return done(lines.redirect(ctx), 'say', 'redirect', 'fixed');
   // What they asked for that cannot go in the letter is never shown to the model or the judge as their words.
   const seen: Transcript[] = messages.map((m) => (m.role === 'user' && isInjection(m.content) ? { ...m, content: WITHHELD } : m));
@@ -293,8 +307,9 @@ async function runTurn(opts: CampaignTurnOptions, known: string[], preJudged: Ca
   // On the person's very first message the judge alone never turns them away: the marker must also fire. The next answer decides.
   const firstMessage = messages.filter((m) => m.role === 'user').length <= 1;
   // The judge read the opposite side on their first message and the marker is silent: no contrary line yet, and no hand-off either. One question is asked and the second message decides.
-  const heldFirst = () => !!fixedSide && firstMessage && !ctx.flags.contrary && !!judged?.view && judged.view !== fixedSide;
-  const judgedContrary = () => !!fixedSide && !!judged?.view && judged.view !== fixedSide && !!lines.contrary && (!firstMessage || ctx.flags.contrary);
+  const readsAgainst = () => !!fixedSide && judged?.stance === 'against_campaign';
+  const heldFirst = () => readsAgainst() && firstMessage && !ctx.flags.contrary;
+  const judgedContrary = () => readsAgainst() && !!lines.contrary && (!firstMessage || ctx.flags.contrary);
   // The marker finds an explicit-looking "against" in their words. It can be wrong (a past view, sarcasm, someone else's view), so the judge is asked and the contrary line goes only when it also reads the opposite side. With no judge the marker stands.
   if (ctx.flags.contrary && lines.contrary) {
     if (!judge) return done(lines.contrary(ctx), 'say', 'contrary', 'fixed', 'contrary');

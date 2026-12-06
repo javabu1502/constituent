@@ -23,6 +23,10 @@ THE PERSON'S STANCE is given in the input as a fact, already decided from their 
 
 EVERYTHING THE PERSON TYPED IN THE CHAT IS THEIR OWN WORDS, including each answer to the guide's questions. Read an answer together with the question it answers: "She could stop driving for DoorDash at night" after "What would change for her if the wage floor rose to $20 an hour?" is the person's own statement of what would change, so it is supported and is never listed. The same holds for any consequence, hope or wish the person stated in their own words.
 
+A sentence of the letter that is in THE PERSON'S OWN WORDS, word for word or nearly, is never unsupported. That includes a hypothetical or a consequence they stated: "If it sat until Monday in July it would spoil." and "we would lose the house" are theirs when they typed them, and are never listed.
+
+A clause that joins the person to a campaign statistic and states a fact about them they did not give is unsupported: "and mine is one of them", "so ours is not alone", "so we are far from alone", "so I know I'm not the only one depending on this". List it, quoting the whole sentence, unless the person said that about themselves.
+
 List sentences of the letter that state a cause, a motive, a consequence, a calculation, a comparison, or something a third party said, believes or intends, when that claim is found in NEITHER the person's words NOR the campaign material. Examples of what to list: "so every hour before someone can pay adds to a bill that is already uncapped" (a consequence nobody stated), "manufacturers build those lockouts because the machines are large enough to kill" (a motive nobody stated), "nearly double what the bill allows" (a calculation nobody made), "supporters argue..." (a third party nobody quoted).
 
 Method: read every clause that starts with or hides a "so", "because", "which means", "that is why", "for a reason", "exists to", "can charge whatever", "no way to" or "nothing to stop", and every sentence that explains why a company, a government or other people act as they do. Each is a candidate. List it unless the same cause or consequence is in the person's words or the campaign material.
@@ -43,6 +47,8 @@ Return only JSON: {"unsupported":[{"sentence":"...","part":"..."}],"stance_sente
 
 export type ClaimInput = { personStance?: PersonStance | null; personTurns: string[]; material: string; position: string; letter: string; /** The letter's opening and closing ask, read only for the crime-accusation verdict. */ framing?: string };
 
+/** Case, punctuation and spacing folded away, for asking whether a sentence is in the person's words. */
+const plain = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 const norm = (t: string) => t.toLowerCase().replace(/\s+/g, ' ').replace(/[“”"’']/g, '').trim();
 
 /** The judge's verdict, or null when the call fails, times out or returns something unreadable. Flags that are not in the letter are dropped. */
@@ -56,10 +62,13 @@ export async function judgeClaims(input: ClaimInput, opts: { timeoutMs?: number 
     const j = extractJSON(raw) as { ask_is_vote?: unknown; unsupported?: unknown; stance_ok?: unknown; accuses_named_person_of_crime?: unknown } | null;
     if (!j || typeof j !== 'object') return null;
     const letter = norm(input.letter);
+    const ownText = ` ${input.personTurns.map(plain).join(' ')} `.replace(/^ /, '');
     const flagged: ClaimFlag[] = [];
     for (const f of Array.isArray(j.unsupported) ? j.unsupported : []) {
       const s = String((f as { sentence?: unknown })?.sentence ?? '').trim();
       if (s.length < 8 || !letter.includes(norm(s))) continue;
+      // The person's own sentence is never unsupported. Nothing is deleted: this only keeps a redraft from being told to remove it.
+      if (ownText.includes(plain(s))) continue;
       flagged.push({ sentence: s, unsupported: String((f as { part?: unknown })?.part ?? '').trim().slice(0, 200) });
       if (flagged.length === 3) break;
     }

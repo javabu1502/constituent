@@ -170,7 +170,7 @@ describe('criticism of someone\'s vote is not the person\'s own stance', () => {
     expect(turn.reply).toBe('How many children ride your bus each morning?');
   });
   it('their own opposition still is', async () => {
-    const { turn } = await run(m(OPEN, 'Q?', 'I am against this.'), verdict({ view: 'oppose' }));
+    const { turn } = await run(m(OPEN, 'Q?', 'I am against this.'), verdict({ stance: 'against_campaign' }));
     expect(turn.fixed).toBe('contrary');
   });
 });
