@@ -8,12 +8,25 @@ describe('freeform drafter (no campaign)', () => {
   it('carries the guide-addressed and position-only rules only when there is no campaign', () => {
     expect(src).toContain("${campaign ? '' : FREEFORM_RULES}");
     expect(src).toContain('LINES ADDRESSED TO THE GUIDE ARE NOT LETTER MATERIAL');
-    expect(src).toContain('A POSITION AND AN ASK WITH NO REASON IS A SHORT LETTER');
+    expect(src).toContain('THE LETTER IS THEIR POSITION AND THE ASK AND NOTHING ELSE');
+    expect(src).toContain('A 5 cent gas tax increase hits everyone who drives to work');
+    // placed with the output requirements, before the first-person bullet
+    expect(src.indexOf("${campaign ? '' : FREEFORM_RULES}- First person")).toBeGreaterThan(0);
   });
   it('the stub floor is 25 words with a campaign and 10 without one, so a short position letter is not retried', () => {
     expect(src).toContain('stubWords < (campaign ? 25 : 10)');
     const ask = 'I oppose the tax break for the data center in Storey County. Please vote against it.';
     expect(ask.split(/\s+/).length).toBeGreaterThanOrEqual(10);
     expect(ask.split(/\s+/).length).toBeLessThan(25);
+  });
+  it('a drafted ask that fails its checks falls back to the hand-off ask as a plain request, never to nothing', () => {
+    expect(src).toContain('if (!askFinal && !campaign && inputGoal)');
+    expect(src).toContain("askFinal = `Please ${goal.charAt(0).toLowerCase()}${goal.slice(1)}.`");
+  });
+  it('the claim judge is told that any invented argument is listed, with the two lines as examples', async () => {
+    const { CLAIM_JUDGE_SYSTEM } = await import('../claim-judge');
+    expect(CLAIM_JUDGE_SYSTEM).toContain('gives a reason the person did not give is listed');
+    expect(CLAIM_JUDGE_SYSTEM).toContain('Starting middle school classes at 8:30');
+    expect(CLAIM_JUDGE_SYSTEM).toContain('A 5 cent gas tax increase hits everyone');
   });
 });

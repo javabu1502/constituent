@@ -641,7 +641,15 @@ export function repairHandoff(block: InterviewResult, ctx: HandoffCtx): Repaired
       let cleaned = issue;
       for (const p of namedPeople(their)) cleaned = cleaned.replace(new RegExp(`\\b${p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'g'), ' ');
       cleaned = cleaned.replace(new RegExp(`\\b(?:${TITLE})\\b`, 'gu'), ' ').replace(/\s+/g, ' ').trim();
+      // Their own label cut to the limit at a word that can end a noun phrase (never a category, which depends on the side they take).
+      const trimmed = (text: string): string => {
+        const w = text.split(/\s+/).filter(Boolean).slice(0, 6);
+        while (w.length > 1 && /^(a|an|the|of|to|in|at|on|by|for|and|or|with|near|next|from|el|la|los|las|de|del|en|y|a|con|para)$/i.test(w[w.length - 1])) w.pop();
+        return w.join(' ');
+      };
+      const cut = trimmed(cleaned);
       if (cleaned && !issueFault(cleaned, { their, lang, mixed })) issue = cleaned;
+      else if (cut && !issueFault(cut, { their, lang, mixed })) issue = cut;
       else issue = lang === 'es' ? 'este asunto' : 'this issue';
       changes.push(`issue still failing after retry, replaced by "${issue}"`);
     }

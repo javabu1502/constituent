@@ -205,7 +205,7 @@ export async function contactGuideTurn(rawMessages: ReadonlyArray<Msg>, deps: Co
     if (fault) {
       trace.push(`issue "${block.issue}" rejected: ${fault}`);
       const again = await complete(
-        appendToSystem(handoffSystem, `\n\n## CORRECTION\nYour "issue" was "${block.issue}", and ${fault}. Write the whole block again. Make "issue" a noun phrase of at most 8 words that names the thing, using only words the person wrote, for example "library hours at the downtown branch" or "the weekend paratransit rides". Never a sentence, never a clause with a verb, never a list, never a person's name.`),
+        appendToSystem(handoffSystem, `\n\n## CORRECTION\nYour "issue" was "${block.issue}", and ${fault}. Write the whole block again. Make "issue" a noun phrase of at most 8 words that names the thing, using only words the person wrote, for example "library hours at the downtown branch" or "the weekend paratransit rides". Never a sentence, never a clause with a verb, never a list, never a person's name. Also fill "issue_short" with the same topic in at most 6 words.`),
         typed,
         600,
         plan.prefill,

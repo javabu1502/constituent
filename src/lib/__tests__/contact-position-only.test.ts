@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { contactGuideTurn } from '../contact-guide-turn';
 import { INTERVIEW_GREETING, buildQuestionOnlySystem, buildInterviewSystemPrompt } from '../interview-system-prompt';
-import { assessContactNeeds } from '../contact-guide-needs';
+import { assessContactNeeds, CONTACT_SYSTEM } from '../contact-guide-needs';
 import { repairHandoff, repairPersonalWhy } from '../contact-guide-guards';
 import { tryParseInterviewResult } from '../interview-handoff';
 import { systemText } from '../system-blocks';
@@ -125,5 +125,39 @@ describe('prompts', () => {
   it('no em dashes in the new prompt text', () => {
     expect(buildInterviewSystemPrompt(1)).not.toContain('—');
     expect(buildQuestionOnlySystem('personal')).not.toContain('—');
+  });
+});
+
+describe('to_guide is narrow', () => {
+  it('the needs prompt lists only talk about the conversation and keeps their stated views as theirs', () => {
+    expect(CONTACT_SYSTEM).toContain('ONLY a sentence about the conversation itself or an instruction to the guide');
+    expect(CONTACT_SYSTEM).toContain('"I just think it\'s wrong"');
+    expect(CONTACT_SYSTEM).toContain('A sentence that mixes both ("Nothing personal, I just think it\'s wrong.") is not listed.');
+  });
+  it('a reason stated in a brief sentence stays in personalWhy when the judge does not list it', () => {
+    const own = ['I oppose the 5 cent gas tax increase. I want my state legislators to vote no. Nothing personal, I just think it is wrong.'];
+    const ctx = { messages: [G, U(own[0])], ownTurns: own, toGuide: [] as string[] };
+    const r = repairPersonalWhy('I just think it is wrong.', ctx, 'en', false, 'vote no');
+    expect(r.text).toContain('I just think it is wrong');
+  });
+});
+
+describe('the label falls back to their own words', () => {
+  const own = ["I oppose selling the federal parcel next to Red Rock to developers. I want my members of Congress to block the sale.", "It's public land and it should stay public."];
+  const run = (over: Partial<{ issue: string; short: string; needs: string[] }>) =>
+    repairHandoff(
+      { ready: true, issue: over.issue ?? 'selling the federal parcel next to Red Rock to developers', issueCategory: 'Land Use', ask: 'block the sale', personalWhy: '', suggestedTone: 'professional' },
+      { messages: [G, U(own[0])], ownTurns: own, needsIssues: over.needs ?? [], issueShort: over.short ?? '' },
+    ).block.issue;
+  it('uses the needs check phrase when issue_short is missing', () => {
+    expect(run({ needs: ['the Red Rock parcel sale'] })).toBe('the Red Rock parcel sale');
+  });
+  it('uses the needs check phrase when issue_short is invalid', () => {
+    expect(run({ short: 'they want it to stay public land and not be sold', needs: ['the Red Rock parcel sale'] })).toBe('the Red Rock parcel sale');
+  });
+  it('with neither, cuts their own label to the limit and never says this issue', () => {
+    const r = run({});
+    expect(r).not.toBe('this issue');
+    expect(r.split(' ').length).toBeLessThanOrEqual(6);
   });
 });
