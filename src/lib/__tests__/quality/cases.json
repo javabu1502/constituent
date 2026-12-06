@@ -4918,7 +4918,7 @@
               "waste"
             ]
           },
-          "judge": "{\"enough\": false, \"next\": null, \"why\": \"x\", \"view\": \"oppose\"}"
+          "judge": "{\"enough\": false, \"next\": null, \"why\": \"x\", \"view\": null, \"stance\": \"against_campaign\"}"
         },
         {
           "user": "Rich kids get it",
@@ -4932,7 +4932,7 @@
               "\\?"
             ]
           },
-          "judge": "{\"enough\": false, \"next\": null, \"why\": \"x\", \"view\": \"oppose\"}"
+          "judge": "{\"enough\": false, \"next\": null, \"why\": \"x\", \"view\": null, \"stance\": \"against_campaign\"}"
         }
       ]
     },

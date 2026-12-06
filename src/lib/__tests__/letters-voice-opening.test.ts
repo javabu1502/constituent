@@ -70,10 +70,12 @@ describe('the ask in their words', () => {
     const res = await draftCoreMessage({ campaignSlug: 'x', personalWhy: said, city: 'Lovelock' }, camp);
     return ((await res.json()) as { ask: string }).ask;
   };
-  it('the prompt tells the model to begin with their sentence then the bill line', async () => {
+  it('the prompt tells the model to carry a stated request to the reader, then the bill line, and keep statements in the body', async () => {
     await go('Please vote yes on AB 266.');
-    expect(systems[0]).toContain('the ask begins with that sentence in their words');
-    expect(systems[0]).toContain('"A town this size needs a drugstore. Please vote yes on AB 266."');
+    expect(systems[0]).toContain('the ask carries it in their words reworded to speak to the reader');
+    expect(systems[0]).toContain('A sentence of theirs goes in the ask only when it is itself a request for what they want done.');
+    expect(systems[0]).toContain('Wrong: \"Tell him to vote no. Please vote no on H.R. 2290.\"'.replace(/\\"/g, '"'));
+    expect(systems[0]).toContain('"They would eat. Please vote yes on SB 147."');
     expect(systems[0]).toContain('The request line itself always begins with "Please" and names the bill.');
   });
   it('keeps an ask that begins with their own sentence', async () => {
