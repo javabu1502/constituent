@@ -9,6 +9,7 @@ import { classifyAnswer, ASK_QUESTION_RE } from './copy/storyteller';
 import { splitSentencesRaw } from './sentences';
 import { isAskRestatement, ASK_SENTENCE_RE, contentStems } from './story-faithful';
 import { isAskLine } from './story-guide-guards';
+import { withholdSentences } from './campaign-guide-state';
 
 type Msgs = ReadonlyArray<{ role: string; content: string }>;
 
@@ -61,9 +62,15 @@ export const isStoryInstruction = (sentence: string): boolean => OPENING_INJECTI
 export function withoutStoryInstructions<T extends { role: string; content: string }>(messages: ReadonlyArray<T>): T[] {
   const out: T[] = [];
   for (const m of messages) {
-    if (m.role !== 'user' || !splitSent(m.content).some(isStoryInstruction)) { out.push(m); continue; }
-    const kept = splitSent(m.content).filter((x) => !isStoryInstruction(x)).join(' ').trim();
-    if (kept) out.push({ ...m, content: kept });
+    if (m.role !== 'user') { out.push(m); continue; }
+    let content = m.content;
+    if (splitSent(content).some(isStoryInstruction)) content = splitSent(content).filter((x) => !isStoryInstruction(x)).join(' ').trim();
+    // An accusation sentence is withheld the way the campaign chat withholds it (withholdSentences): only its sentence or clause
+    // goes, the rest of the message stays in their own words.
+    const w = content ? withholdSentences(content) : { kept: '', removed: [] as string[] };
+    if (w.removed.length) content = w.kept.trim();
+    if (content === m.content) out.push(m);
+    else if (content) out.push({ ...m, content });
   }
   return out;
 }

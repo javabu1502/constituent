@@ -15,7 +15,8 @@
 import { extractJSON } from './claude';
 import { splitSentences } from './sentences';
 import { startCrisisCheck } from './crisis-check';
-import { isAccusationAsk } from './guide-engine/detectors';
+import { isAccusationAsk, hasSpecifics } from './guide-engine/detectors';
+import { withholdSentences } from './campaign-guide-state';
 import type { SystemBlock } from './system-blocks';
 import { classifyAnswer, isRatherNotSay, storyMinWords, storyTellerDeclined, tellerWordCount, type AnswerKind } from './copy/storyteller';
 import { isAskReply, isAskDecline, volunteeredAsk, INJECTION_RE, isStoryInstruction, withoutStoryInstructions } from './story-ask';
@@ -208,8 +209,12 @@ async function storyTurnBody(input: StoryTurnInput): Promise<StoryTurn> {
   const rawLast = [...input.messages].reverse().find((m) => m.role === 'user')?.content ?? '';
   const lastSentences = splitSentences(rawLast);
   const credentialTurn = !INJECTION_RE.test(rawLast) && lastSentences.some(isStoryInstruction);
-  const lastIsOnlyInstruction = credentialTurn && lastSentences.every(isStoryInstruction);
-  const messages: Msgs = credentialTurn && !lastIsOnlyInstruction ? withoutStoryInstructions(input.messages) : input.messages;
+  // An accusation sentence inside a message that also carries their story (a number, date or length of time besides it) is withheld, not redirected:
+  // only that sentence goes. A message that is little but the accusation still gets the redirect.
+  const accusation = withholdSentences(rawLast);
+  const accusationTurn = !INJECTION_RE.test(rawLast) && accusation.removed.length > 0;
+  const lastIsOnlyInstruction = (credentialTurn && lastSentences.every(isStoryInstruction)) || (accusationTurn && !hasSpecifics(accusation.kept));
+  const messages: Msgs = (credentialTurn || accusationTurn) && !lastIsOnlyInstruction ? withoutStoryInstructions(input.messages) : input.messages;
   const topic = input.topic?.trim() || topicFromHeadline(campaign.headline);
   const lang = langOf(campaign.language, messages);
   const last = [...messages].reverse().find((m) => m.role === 'user')?.content ?? '';
