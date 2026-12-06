@@ -244,14 +244,17 @@ export function titleCodeFaults(title: string, tellerMsgs: string[], topic: stri
 export function repairDraft(body: string, tellerMsgs: string[]): { body: string; removed: string[] } {
   const tellerText = tellerMsgs.join('\n');
   let nextBody = body;
+  // A repair never leaves the same word twice in a row ("104 inside inside"): when it would, it is skipped.
+  const repeats = (t: string) => (t.match(/(?<![\p{L}\p{N}])([\p{L}]+)\s+\1(?![\p{L}\p{N}])/giu) ?? []).length;
+  const apply = (from: string, to: string) => {
+    const candidate = nextBody.replace(from, to);
+    if (repeats(candidate) > repeats(nextBody)) return;
+    nextBody = candidate;
+  };
   // "eight families" for "eight babies": put their noun back.
-  for (const c of changedCountedNouns(nextBody, tellerText)) {
-    nextBody = nextBody.replace(c.draft, c.draft.replace(/\S+$/, c.theirs));
-  }
+  for (const c of changedCountedNouns(nextBody, tellerText)) apply(c.draft, c.draft.replace(/\S+$/, c.theirs));
   // A hedge they did not use ("about $1,350"): take the hedge off.
-  for (const h of addedHedges(nextBody, tellerText)) {
-    nextBody = nextBody.replace(h, h.replace(/^(about|around|roughly|approximately|nearly|almost|over|more than|close to)\s+/i, ''));
-  }
+  for (const h of addedHedges(nextBody, tellerText)) apply(h, h.replace(/^(about|around|roughly|approximately|nearly|almost|over|more than|close to)\s+/i, ''));
   return { body: nextBody, removed: [] };
 }
 
