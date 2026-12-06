@@ -9,15 +9,16 @@ import { callClaude, deDash, deDashBody, hasDash, extractJSON } from '@/lib/clau
 import { sanitizeAiJurisdiction, getJurisdiction, jurisdictionSource } from '@/lib/issue-jurisdiction';
 import { validateCampaignAsk, campaignAskProblem } from '@/lib/envelope';
 import { detectLanguage, joinOriginalTurns, translateToEnglish, translateToSpanish, type SupportedLanguage } from '@/lib/language';
-import { cleanBillTitle, answerTurns, letterProblems, stripLetterProblemsDetailed, stripCadenceDetailed, cadenceSentences, collapsedByChecks,
+import { cleanBillTitle, answerTurns, letterProblems, pointBlockRun, stripLetterProblemsDetailed, stripCadenceDetailed, cadenceSentences, collapsedByChecks, restoreLostPoints,
   restorePersonSentences, cosponsorToSupport, missingSupporterFigures, standingFromPhrase, standingOpening, openingHasStanding, statedDoubt, subjectUnsupported, askBorrowedSentences, askLeadSentences, askLeadRepeatsBody, dropRepeatedSentences, dropCoveredByOpening, cutBackKeepsPoint, dedupeStanding, type LetterContext } from '@/lib/letter-fidelity';
 import { judgeClaims, claimRedraftNote, redraftLoses, type ClaimVerdict, type PersonStance } from '@/lib/claim-judge';
 import { readStance } from '@/lib/person-stance';
+import { weavePlan, weavePlanText, reorderBlock } from '@/lib/letter-weave';
 import { detectStance, detectViewOfCampaign, isInjection, classifyAnswer as classifyGuideAnswer } from '@/lib/guide-engine';
 import { withoutInstructions, withholdSentences } from '@/lib/campaign-guide-state';
 import { hasFixedPosition, resolveCampaignStance } from '@/lib/campaign-stance';
 import { classifyAnswer } from '@/lib/answer-kind';
-import { parseTalkingPoints } from '@/lib/talking-points';
+import { parseTalkingPoints, effectiveCoverage, missingPoints, appendMissingPoints, type PointJudge } from '@/lib/talking-points';
 import {
   askAddressesOfficial,
   askContradictsStance,
@@ -89,9 +90,6 @@ function askRepeatsBill(ask: string, billRef: string | null | undefined): boolea
 export const STANDING_NOTE = 'Also: no sentence may end with a clause that draws a conclusion (", so …", "that is exactly …", "right now there is nothing …"). Do not pass a verdict on an opposing argument.';
 /** The cheapest model this codebase already uses for small checks. */
 export const POINT_JUDGE_MODEL = 'claude-haiku-4-5-20251001';
-
-/** What the drafter is told about the campaign's talking points. All of them are listed so it can choose; the letter uses one at most. */
-export const POINTS_RULE = "- CAMPAIGN POINTS. Every point the campaign gave is listed so you can choose. A letter uses AT MOST ONE of them: the one that connects most directly to something this constituent said. When none connects, or when the constituent's own words already fill the letter (about 80 words or more of their own material), use none. When you use one, keep its facts exact: every number, date, bill provision and named program. Write its sentence in the letter's own voice and join it to the constituent's story; do not copy the point's sentence. Never list points, never open the letter with one, and never write the sentences of two points. The constituent's own words come first and take most of the letter.";
 
 export type CoreCampaign = {
   headline: string;
@@ -327,21 +325,40 @@ export async function draftCoreMessage(dataIn: CoreInput, campaignIn: CoreCampai
   // The opening and the ask add roughly fifty words to the body, so the
   // whole-letter ceiling sits above the body ceiling by about that much.
   const longWordsFullBase = stateOnly ? 290 : 340;
-  // Talking points: the drafter is given all of them so it can choose, and a letter uses at most one (the one that connects most
-  // directly to what the person said), in the letter's own voice. No code requires a point to appear or adds one that is missing.
+  // Talking points: an organization's campaign makes every point by default
+  // (that is what the org is asking for); official weigh-ins and "fit" mode
+  // use the ones that connect. Points are always paraphrased, never pasted.
   const points = campaign?.message_template ? parseTalkingPoints(campaign.message_template) : [];
+  // Thank-you steps are not argued; forcing every talking point into a
+  // thank-you put campaign strategy language in the constituent's mouth.
   const billTitleClean = cleanBillTitle(campaign?.bill_title);
   const city = data.city?.trim().replace(/[\r\n"]+/g, ' ') || '';
-  const longWords = longWordsBase;
-  const longTarget = longTargetBase;
-  const longWordsFull = longWordsFullBase;
-  const talkingPointsRule = POINTS_RULE;
+  const requireAllPoints = !!campaign && effectiveCoverage(campaign) === 'all' && points.length > 0;
+  // Room for the points: about 25 words for each point beyond three, on top of the base range, never past 320 in the body.
+  const pointRoom = requireAllPoints ? 25 * Math.max(0, points.length - 3) : 0;
+  const longWords = Math.min(320, longWordsBase + pointRoom);
+  const longTarget = Math.min(longWords - 20, longTargetBase + pointRoom);
+  const longWordsFull = Math.min(380, longWordsFullBase + pointRoom);
+  const talkingPointsRule = requireAllPoints
+    ? `- The organization's talking points are listed as separate items. Carry EVERY one of them (there are ${points.length}) into the letter, each in your own words and in the constituent's voice, in whatever order reads best. Whatever a point says, it goes in: you may reword it and combine it with the constituent's reasons, but you may not skip it, soften it, shorten it to nothing, or judge whether it is good, relevant or sensible. A point may be one short sentence. Work the points into the letter's connecting sentences where that reads naturally. Numbers from the talking points may be used. Never paste.`
+    : '- Use the campaign\'s talking points that fit what the constituent wrote, in your own order and your own words, and leave out any that do not fit. Do not stretch a point to make it fit. Numbers from the talking points may be used when they strengthen the case. Never paste.';
 
   // Who the writer says they are, from their own words (the English translation when they wrote in Spanish).
   const standingSource = original ? [personalWhy] : (interview.filter((m) => m.role === 'user').map((m) => m.content.trim()).length ? interview.filter((m) => m.role === 'user').map((m) => m.content.trim()) : [inOwn].filter(Boolean));
   // The model reads who they say they are; code checks that every content word and number is in their own words.
   // A standing is never taken from a sentence that tells the writer what to say ("make sure it says I'm a doctor").
   const modelStanding = (o: { standing?: unknown } | null) => standingFromPhrase(o?.standing, standingSource.map(withoutInstructionSentences).join(' '));
+  const weaveText = requireAllPoints && hasStory ? weavePlanText(weavePlan(points, standingSource.length ? standingSource : [inOwn])) : '';
+
+  const judgePoint: PointJudge = async (point, letter) => {
+    const raw = await callClaude(
+      'You check one thing. Answer with exactly one word, YES or NO. YES means the letter makes the given point in substance, even in different words. NO means the point is absent, contradicted, or only vaguely hinted at.',
+      `POINT: ${point}\n\nLETTER:\n${letter}`,
+      5,
+      { model: POINT_JUDGE_MODEL, temperature: 0, feature: 'point-check' },
+    );
+    return /^\s*yes\b/i.test(raw);
+  };
 
   // How this person writes, from their own turns only (never the campaign, never the guide). English writers only: a Spanish writer's
   // words reach the letter as a translation. The note goes into the prompt; code never rewrites the letter with it.
@@ -354,21 +371,22 @@ export async function draftCoreMessage(dataIn: CoreInput, campaignIn: CoreCampai
 - Do NOT address any official, reference any specific official, or assume which chamber or committee will read it.
 - Do NOT include a greeting, sign-off, the constituent's name, or their address anywhere.
 - Do NOT end the body with a request to the reader. The closing request is the separate "ask" field.
-- First person, plain human language. ${lengthRule}${registerRule}
+- First person, plain human language. ${lengthRule}${requireAllPoints ? ` If making every talking point needs more room, the letter may run to ${Math.min(320, 260 + pointRoom)} words.` : ''}${registerRule}
 - THE ORDER OF THE LETTER. Sentence one is the "opening": the first concrete thing they said. Their position, which is the specific thing they want done, appears once in the body where it comes up naturally, stated as their own view ("I want the state to drop the new licensing fee on contractors."), and the ask states it again with the bill number. Do not begin with "I support" or "I oppose" unless they did. If the position is not stated naturally in their story, leave it out of the body; the ask states it. State the position without a reason unless the constituent gave that reason. Never write "I support X because" followed by a reason of your own. If POSITION says they have not taken a side, the body says so plainly once. Their personal story stays in their words and their order, when they shared one. The "ask" closes the letter. The position is stated in those two places and nowhere else.
 - Write flat declarative sentences. Do not use these shapes: three parallel items in a row, "not X but Y", "this is not X, it is Y", "X is not Y. It is Z.", fragments for emphasis ("Not a month. Not a week."), "this is not abstract", a closing line that turns the meaning around, a stock opener ("X has real consequences for real people"), or any dash. If you want a dash, end the sentence and start a new one.
-- USING A POINT. If you use a campaign point, attach it to the nearest related thing the constituent said, in the same sentence or the next ("Like him, about 60 percent of the people in county jails have not been convicted"). One point sentence at most, never a list.
+- WORK THE POINTS IN. When the constituent shared their own words, attach each organization point to the nearest related thing they said, in the same sentence or the next ("Like him, about 60 percent of the people in county jails have not been convicted"). Points that connect to nothing they said go together in one short paragraph just before the ask. Never put three or more point sentences in a row, never a list, and never the whole set of points after their story as a block.
 - GLUE. Do not use "which is exactly" to join a campaign point to their story. Do not use ", so" or "Right now" to join one either, and do not end with a sentence that sums up the letter. Put the point in its own plain sentence next to the thing it relates to. Do not end a sentence with a clause that draws a conclusion for the reader ("so a week like that costs her the full payment", "and families like mine are already feeling that pressure"). "That is exactly", "exactly what happened" and "is part of why" are the same join.
 - AN ORGANIZATION'S POINT IS THE ORGANIZATION'S. Never write it as the constituent's own experience ("I have seen...", "In my work...", "units like ours") unless they said it themselves. Say it as a plain fact about people in general, or tie it to what they did say.
 - WHEN A POINT ANSWERS AN OPPOSING ARGUMENT, give the organization's answer in the organization's words and stop. Do not say the objection is wrong, does not hold or is settled, and do not add a wider claim than the answer makes. Never state an opposing argument without the organization's answer in the same sentence or the next. The organization's answer is the last thing in its sentence: the sentence ends there with a full stop, and the next sentence is about something else. Worked example. Point: "Opponents say the change would cost too much. The organization says it is paid for out of existing fees." Right: "Opponents say the change would cost too much, but the organization says it is paid for out of existing fees." Wrong: that same sentence with "so" or "which means" and a conclusion added after it ("so no one pays more", "so every seller is on equal footing", "so families would see no benefit"): the conclusion is a verdict the organization did not give. Two more ways to go past the answer: joining the objection to the answer with \"so\" (\"Landlord groups say 14 days is not enough time, so SB 155 gives a landlord 21 days\" makes the objection the reason), and restating the answer after it (\"Nevada puts no state money into the program, so there is no state funding to fall back on\"). Join them with \"but the organization says\" or \"and\", and put nothing after the answer.
 - NO CAUSES NOBODY STATED. Connecting and explaining sentences are welcome; a cause or a general fact about the world that neither the constituent nor the organization stated is not. Do not write "that is why", "exists because", "which means" or "because" to join two things unless the cause is in their words, the points or the campaign description. Bad: "that shortfall is why units like ours close", "Part-time rentals like mine add income for homeowners", "they are waiting for trial because they cannot come up with money", "and the harm to their lives keeps going long after they get out", "so the money does not have to come from somewhere else".
 - WHEN THE ASK IS TO COSPONSOR, the sentence that states the position says the constituent supports the bill by its number ("I support H.R. 3390."). Never write that Congress, the Senate or the House should cosponsor: the same body goes to both chambers, and only members of the chamber the bill is in can cosponsor it.
 - State each campaign point once. A point already made in one sentence is not made again in another, in any wording.
+- Carry the organization's points in different sentence forms. Never write three sentences in a row that begin the same way, and never one parallel sentence per point.
 - The body must not restate who the constituent is or where they are; the opening already did.
 - ONE issue only — the one given. Do not drift into other topics.
 ${talkingPointsRule}
 - If the constituent shared a personal story, it follows the position sentence and it is the part no other letter has. Tell it in their words and keep their meaning exactly. Quote their own phrases where they fit. Say what they said and stop: do not set a scene, do not describe a feeling they did not name, and do not add stakes they did not state. Do not add ages, incomes, jobs, family members, diagnoses, insurance status, dollar amounts, dates, distances, durations, events, outcomes, or what other people said or intended. WHAT THEY SAID WOULD OR COULD HAPPEN STAYS THAT WAY. When they answer what a bill or a change would do for them ("I could keep my dental plan", "we might be able to move"), the letter keeps it conditional and in their terms. Never turn a hope or a possibility into something that happened or is true now ("what I spend on rent is what used to let me keep my dental plan"), and never state a trade-off or a loss they did not state. Then connect their experience to the issue in one or two plain sentences. Connecting and explaining sentences are welcome: a letter should read as a complete short letter, not a list of fragments.
-${campaign ? "- If the constituent shared no personal story, build the letter from the campaign's position, the one talking point that fits best, and what the bill is about as the campaign states it. Speak about people in general, never about the constituent's own town, family, work, or experiences, and invent no story for them." : "- If the constituent shared no personal story, argue from their goal and general reasoning with real substance: why the issue matters, who is affected, what is at stake. Speak about people in general, never about the constituent's own town, family, work, or experiences. Do not describe local conditions or events as fact."}
+${campaign ? "- If the constituent shared no personal story, build the letter from the campaign's position, its talking points, and what the bill is about as the campaign states it. Speak about people in general, never about the constituent's own town, family, work, or experiences, and invent no story for them." : "- If the constituent shared no personal story, argue from their goal and general reasoning with real substance: why the issue matters, who is affected, what is at stake. Speak about people in general, never about the constituent's own town, family, work, or experiences. Do not describe local conditions or events as fact."}
 - Never change who people are: keep every person's gender, number, relationship, and age exactly as the constituent gave them (a daughter stays a daughter; one child stays one child). Never add frequency or duration words the constituent did not say ("every day", "always", "for years", "constantly").
 - Never make a comparison, a trend or a calculation that the constituent's words and the talking points do not make. Never say whether the constituent's own dates or amounts are inside or outside a deadline, a limit or the law, and never say anyone has or has not broken it. Worked example: the constituent waited seven weeks and a point says landlords have 30 days. Right: \"My landlord kept my deposit seven weeks ago and I am still waiting.\" then, as its own sentence, \"Nevada landlords now have 30 days to return a deposit.\" Wrong: any sentence that sets the two against each other (\"so my landlord is still inside that window\", \"so the law was not broken\", \"which is longer than the law allows\"). State the point as the organization gave it and the person's fact as they gave it, side by side, and stop. Do not say something is more or less than it was, "far less than now", "up", "down" or "double", and do not add, subtract or compare figures unless a point says so. Restate every figure exactly as given, with the same direction and the same period, and let the reader draw the conclusion.
 - Never invent a name for a bill. Refer to a bill by the number given and never copy its official title or any drafting number into the letter; use the title only to understand what the bill is about. Use a bill number only when the campaign or the constituent supplied it. Never bring in a bill from memory.
@@ -414,7 +432,7 @@ leadership are "house". Nearly everything else is "both", so use "both"
 unless one chamber plainly cannot act. Never contradict what you wrote in
 jurisdiction_reason: if the reason names senators, this is "senate".
 
-${officialStance ? '\nAlso write "side": the answer you argued for, exactly "YES" or "NO".\n' : ''}${original ? '\nThe constituent wrote in Spanish, but the letter goes to an English-speaking office: "body", "subject", "opening" and "ask" are all in ENGLISH. Also write "body_es": a faithful Spanish rendering of "body", sentence for sentence, so they can read what is being sent in their name. Same facts, same order, nothing added. No dashes.\n' : ''}
+${officialStance ? '\nAlso write "side": the answer you argued for, exactly "YES" or "NO".\n' : ''}${weaveText ? `\n${weaveText}\n` : ''}${original ? '\nThe constituent wrote in Spanish, but the letter goes to an English-speaking office: "body", "subject", "opening" and "ask" are all in ENGLISH. Also write "body_es": a faithful Spanish rendering of "body", sentence for sentence, so they can read what is being sent in their name. Same facts, same order, nothing added. No dashes.\n' : ''}
 Return ONLY JSON. When the person's words refuse the campaign's request, you still return only the JSON object, with no prose before it; the refusal is handled elsewhere. Inside JSON string values, write any quotation marks as single quotes or escape them with a backslash. Never explain, refuse, or add notes: {"body": "...", "subject": "...", "opening": "...", "standing": "...", "ask": "..."${officialStance ? ', "side": "YES"|"NO"' : ''}${original ? ', "body_es": "..."' : ''}, "jurisdiction_reason": "...", "federal_chamber": "senate"|"house"|"both", "jurisdiction": {"federal": 0|1|2, "state": 0|1|2, "local": 0|1|2}}`;
 
   // The precise action the ask sentence must carry (validated after).
@@ -440,7 +458,7 @@ Return ONLY JSON. When the person's words refuse the campaign's request, you sti
     ? `CAMPAIGN: ${campaign.headline}
 ${campaign.bill_ref ? `BILL: ${campaign.bill_ref}${billTitleClean ? ` (what it is about, for your understanding only: ${billTitleClean})` : ''}` : ''}
 ABOUT: ${campaign.description}
-${campaign.message_template ? (points.length > 1 ? `CAMPAIGN TALKING POINTS (use at most one, or none):\n${points.map((pt, i) => `${i + 1}. ${pt}`).join('\n')}` : `CAMPAIGN TALKING POINTS (use at most this one, or none): ${campaign.message_template}`) : ''}
+${campaign.message_template ? (requireAllPoints ? `CAMPAIGN TALKING POINTS (make every one):\n${points.map((pt, i) => `${i + 1}. ${pt}`).join('\n')}` : `CAMPAIGN TALKING POINTS: ${campaign.message_template}`) : ''}
 POSITION: ${position}
 ${askBlock}`
     : `ISSUE: ${inputIssue}
@@ -485,6 +503,7 @@ Draft the core message.`;
     let lettersRetried = false;
     let figuresRetried = false;
     let pasteRetried = false;
+    let blockRetried = false;
     let identityRetried = false;
     let senderLeaks = 0;
 
@@ -515,6 +534,7 @@ Draft the core message.`;
     const deadline = Date.now() + 34_000;
     // Why each attempt was rejected, so a 502 in the logs says what happened.
     const rejects: string[] = [];
+    let pointsRetried = false;
     let dashRetried = false;
     // The claim judge (one cheap call on the first draft) and its one redraft. `claimNote` is folded into a retry the draft needs
     // anyway, so a letter gets one redraft in total where it can; `claimRedrafted` is set when the judge itself asked for a redraft.
@@ -680,10 +700,33 @@ Draft the core message.`;
       if (!pasteRetried && campaign?.message_template && sharesVerbatimRun(campaign.message_template, body) && (pastedWhole >= 2 || points.length <= 1)) {
         pasteRetried = true;
         correction =
-          "YOUR PREVIOUS DRAFT COPIED the campaign talking points word for word. Do not paste them. Use at most one point, in fresh wording and in the constituent's voice, joined to what the constituent said, with its numbers, dates and names exact. Use none when none connects.";
+          "YOUR PREVIOUS DRAFT COPIED the campaign talking points word for word. Do not paste them. Work in EVERY talking point, each in fresh wording and in the constituent's voice, as its own plain sentence. Do not paste any of them.";
         rejects.push(`attempt ${attempt}: ${correction.slice(0, 120)}`);
         body = '';
         continue;
+      }
+      if (requireAllPoints && !pointsRetried) {
+        // One retry naming what is missing. Anything still missing at the end
+        // is added by code below, never left out.
+        const missing = await missingPoints(body, points, judgePoint);
+        if (missing.length > 0) {
+          pointsRetried = true;
+          correction = `YOUR PREVIOUS DRAFT LEFT OUT ${missing.length === 1 ? 'this talking point' : 'these talking points'}: ${missing.map((m) => `"${m}"`).join(' ')}. The organization asked that every point be in every letter, whatever it says. Add ${missing.length === 1 ? 'it' : 'them'} in your own words, each as at least one sentence, worked into the letter where it reads naturally, keeping everything else.`;
+          rejects.push(`attempt ${attempt}: ${correction.slice(0, 120)}`);
+          body = '';
+          continue;
+        }
+      }
+      // The points were appended as a block after the person's story: three or more sentences in a row that are each a point and hold nothing of theirs. One retry.
+      if (requireAllPoints && !blockRetried && hasStory) {
+        const run = pointBlockRun(body, letterCtx);
+        if (run) {
+          blockRetried = true;
+          correction = `YOUR PREVIOUS DRAFT PASTED THE ORGANIZATION'S POINTS AS A BLOCK: ${run.length} sentences in a row that hold only the organization's points and nothing the constituent said: ${run.map((r) => `"${r}"`).join(' ')} Work each point into the letter by attaching it to the nearest related thing the constituent said, in the same sentence or the next. Points that connect to nothing they said go together in one short paragraph before the ask. Never three point sentences in a row. Keep every point and every detail of theirs.\n${weaveText}`;
+          rejects.push(`attempt ${attempt}: ${correction.slice(0, 120)}`);
+          body = '';
+          continue;
+        }
       }
       // An invented bill name ("Breakfast for Every Nevada Student Act") is
       // a fact the office will check (2026-10-13 quality run).
@@ -852,11 +895,16 @@ Draft the core message.`;
     // and then the organization's points.
     const beforeStrip = body;
     // The checks may repair what a clause brings in that nobody gave; they may not take the weave or a point out of the letter. Order: the
-    // specifics and fabrication checks, the machine-writing shapes. Then the floor.
+    // specifics and fabrication checks, the move of a block of points, the machine-writing shapes. Then the floor, then the points.
     const runChecks = (from: string, hardOnly: boolean) => {
       const strip = stripLetterProblemsDetailed(from, letterCtx, { hardOnly });
       let work = strip.body;
       const cuts: { sentence: string; why: string; kind?: string; kept?: string | null; left?: boolean }[] = strip.cuts.map((c) => ({ ...c }));
+      if (requireAllPoints && hasStory) {
+        const reordered = reorderBlock(work, weavePlan(points, standingSource.length ? standingSource : [inOwn]), letterCtx);
+        if (reordered !== work) cuts.push({ sentence: '(whole sentences moved next to the sentence of theirs they pair with)', why: 'block of organization points' });
+        work = reordered;
+      }
       if (!hardOnly) {
         const cad = stripCadenceDetailed(work, letterCtx);
         for (const r of cad.removed) cuts.push({ sentence: r, why: 'cadence', kept: null, kind: 'soft' });
@@ -882,6 +930,12 @@ Draft the core message.`;
       console.warn('[generate-core] the fidelity checks left nothing; keeping the draft as written');
       body = beforeStrip;
     }
+    // A point the checks (or the failed-draft repair) took out goes back as the model's own sentence, found by the word check, never by a model's yes.
+    if (requireAllPoints) {
+      const back = restoreLostPoints(body, modelDraft, points, letterCtx, userOwnWords);
+      if (back.restored.length) console.info('[generate-core] restored the model\'s sentence for a point the checks removed:', JSON.stringify(back.restored));
+      body = back.body;
+    }
     // No check may leave a letter with none of the person's story: when the model's first draft had it and the final body has none, it goes back.
     {
       const firstDraft = candidates[0]?.body ?? modelDraft;
@@ -890,6 +944,23 @@ Draft the core message.`;
     }
     const stillLost = missingSupporterFigures(`${String(out?.opening ?? '')} ${body}`, figureTurns);
     if (stillLost.length > 0) console.info('[generate-core] a figure the writer gave is not in the letter (left as is):', stillLost);
+    // The guarantee behind "every point": whatever the model did, a point that
+    // is still missing is added as a plain sentence in a last paragraph, which
+    // sits before the closing ask.
+    if (requireAllPoints) {
+      const stillMissing = await missingPoints(body, points, judgePoint);
+      if (stillMissing.length > 0) {
+        // The letter is in English. A point in another language goes in as its English rendering, or not at all.
+        const toAppend: string[] = [];
+        for (const pt of stillMissing) {
+          const english = detectLanguage(pt) === 'es' ? await translateToEnglish(pt) : pt;
+          if (english) toAppend.push(english);
+          else console.warn('[generate-core] a talking point is missing and has no English rendering; not appended:', pt);
+        }
+        console.info('[generate-core] adding talking points the draft left out:', toAppend);
+        body = appendMissingPoints(body, toAppend);
+      }
+    }
     // Frame fields are best-effort: null (deterministic seeded pools
     // client-side) beats a generic or wrong one slipping through.
     const standing = modelStanding(out);

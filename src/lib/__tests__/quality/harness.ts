@@ -418,7 +418,10 @@ export async function runDraftCase(def: DraftCase): Promise<CaseResult> {
       for (const x of K.checkSpecificsPresent(full, a.must_include_specifics)) selfCheck.push(`${def.id} [${label}]: pass candidate misses specific "${x.detail}"`);
       for (const h of K.checkForbiddenStrings(full, a.must_not_contain)) selfCheck.push(`${def.id} [${label}]: pass candidate contains "${h.s}"`);
       for (const h of K.checkForbiddenPatterns(full, a.must_not_match)) selfCheck.push(`${def.id} [${label}]: pass candidate matches /${h.p}/`);
-      // No campaign point is required in a letter (at most one is used), so a pass candidate is never held to covering them.
+      if (letter && a.points_must_be_covered?.length) {
+        const miss = K.missingPoints(cand.body, a.points_must_be_covered);
+        if (miss.length) selfCheck.push(`${def.id} [${label}]: pass candidate leaves points uncovered: ${miss.join(' | ').slice(0, 80)}`);
+      }
     }
     if (cand.expect === 'fail' && letter && cand.missing_points) {
       const miss = K.missingPoints(cand.body, a.points_must_be_covered ?? []);

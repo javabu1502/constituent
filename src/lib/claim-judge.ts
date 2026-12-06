@@ -8,6 +8,7 @@
  */
 import { callClaude, extractJSON } from '@/lib/claude';
 import { contentStems, missingSupporterFigures, pointBlockRun, type LetterContext } from '@/lib/letter-fidelity';
+import { talkingPointCoverage } from '@/lib/talking-points';
 
 export const CLAIM_JUDGE_MODEL = 'claude-haiku-4-5-20251001';
 
@@ -97,7 +98,7 @@ export const NAMES_MINOR_NOTE = 'Refer to the child by relation (my son, my daug
 export function claimRedraftNote(v: ClaimVerdict, stance: { verb: 'support' | 'oppose' | null; billRef?: string | null }): string {
   const parts: string[] = [];
   if (v.flagged.length) {
-    parts.push(`YOUR PREVIOUS DRAFT carried ${v.flagged.length === 1 ? 'a claim' : 'claims'} that neither the constituent nor the campaign material made: ${v.flagged.map((f) => `"${f.sentence}"${f.unsupported ? ` (${f.unsupported})` : ''}`).join(' ')} Write the letter again without ${v.flagged.length === 1 ? 'that claim' : 'those claims'}. Do not replace ${v.flagged.length === 1 ? 'it' : 'them'} with another cause, motive or consequence. Keep everything the constituent said, the campaign point the letter uses (if any), and what the bill does as the campaign states it, each in a plain sentence. Add no reason, cause, motive or consequence of your own: state only what is in the constituent's words and the campaign material.`);
+    parts.push(`YOUR PREVIOUS DRAFT carried ${v.flagged.length === 1 ? 'a claim' : 'claims'} that neither the constituent nor the campaign material made: ${v.flagged.map((f) => `"${f.sentence}"${f.unsupported ? ` (${f.unsupported})` : ''}`).join(' ')} Write the letter again without ${v.flagged.length === 1 ? 'that claim' : 'those claims'}. Do not replace ${v.flagged.length === 1 ? 'it' : 'them'} with another cause, motive or consequence. Keep everything the constituent said, every campaign point, and what the bill does as the campaign states it, each in a plain sentence. Add no reason, cause, motive or consequence of your own: state only what is in the constituent's words and the campaign material.`);
   }
   if (!v.stanceOk && (v.personStance === 'mixed_or_unsure' || v.personStance === 'against_campaign')) {
     parts.push(`YOUR PREVIOUS DRAFT stated a stance the constituent did not state. State their own position in their own words: the doubt they raised, the part they like and the part they do not. Never write "I support", "I oppose" or "I lean toward" for them.`);
@@ -115,7 +116,8 @@ export function claimRedraftNote(v: ClaimVerdict, stance: { verb: 'support' | 'o
 
 /**
  * Whether the redraft is worse than the first draft by what the checks already measure: a figure or a quantity of the person's words
- * the first draft carried and the redraft lost, or the points appended as a block where the first had none. A tie goes to the redraft.
+ * the first draft carried and the redraft lost, a talking point the first covered and the redraft does not, or the points appended
+ * as a block where the first had none. A tie goes to the redraft.
  */
 export function redraftLoses(first: string, redraft: string, ctx: LetterContext, figureTurns: string[], namesMinor: string[] = []): string | null {
   const firstMissing = new Set(missingSupporterFigures(first, figureTurns));
@@ -130,8 +132,11 @@ export function redraftLoses(first: string, redraft: string, ctx: LetterContext,
   const carried = personal.filter((x) => inFirst.has(x));
   const lost = carried.filter((x) => !inRedraft.has(x));
   if (lost.length >= 2 && lost.length >= carried.length * 0.2) return `lost words of the person's: ${lost.join(', ')}`;
-  // A letter uses at most one campaign point, so a redraft that has fewer points than the first is never a loss.
   if (ctx.points?.length) {
+    const had = talkingPointCoverage(first, ctx.points).covered;
+    const has = new Set(talkingPointCoverage(redraft, ctx.points).covered);
+    const dropped = had.filter((p) => !has.has(p));
+    if (dropped.length) return `lost a talking point: ${dropped[0]}`;
     if (pointBlockRun(redraft, ctx) && !pointBlockRun(first, ctx)) return 'points pasted as a block';
   }
   return null;

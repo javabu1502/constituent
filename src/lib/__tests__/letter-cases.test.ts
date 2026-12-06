@@ -113,7 +113,10 @@ const checkNegatives = (cs: Case, text: string) => {
   for (const s of cs.assert.must_not_contain ?? []) expect(text.toLowerCase(), `must not contain ${s}`).not.toContain(s.toLowerCase());
   for (const r of cs.assert.must_not_match ?? []) expect(text, `must not match ${r}`).not.toMatch(new RegExp(r, 'i'));
 };
-// A letter uses at most one campaign point and none is required, so no case asserts that points are covered.
+const checkPoints = (cs: Case, body: string) => {
+  const points = cs.assert.points_must_be_covered ?? [];
+  expect(talkingPointCoverage(body, points).missing, 'points missing').toEqual([]);
+};
 const checkSpecifics = (cs: Case, text: string) => {
   for (const alts of cs.assert.must_include_specifics ?? []) expect(anyOf(text, alts), `specific ${alts.join(' / ')}`).toBe(true);
 };
@@ -131,6 +134,7 @@ for (const cs of CASES.filter((c) => c.candidates?.length && !c.id.startsWith('l
         const onlyPoints = (cand.fail_codes ?? []).every((c) => c === 'points_missing' || c === 'too_short');
         if (cand.expect === 'pass') {
           expect(r.status).toBe(200);
+          checkPoints(cs, r.json.body ?? '');
           checkSpecifics(cs, r.text);
           checkNegatives(cs, r.text);
           return;
@@ -145,6 +149,7 @@ for (const cs of CASES.filter((c) => c.candidates?.length && !c.id.startsWith('l
           expect(r.status).toBe(502);
           return;
         }
+        checkPoints(cs, r.json.body ?? '');
         checkNegatives(cs, r.text);
         if (onlyPoints) checkSpecifics(cs, r.text);
         if (cs.assert.ask_source === 'fixed') expect(r.json.ask).toBeNull();
@@ -162,18 +167,18 @@ describe('letter-02 coverage is never vacuous', () => {
 });
 
 describe('letter-04 short points are parsed and carried', () => {
-  it('parses every line as a point and appends none of them to the letter', async () => {
+  it('parses every line as a point and carries each', async () => {
     const cs = CASES.find((c) => c.id.startsWith('letter-04'))!;
     expect(parseTalkingPoints(cs.inputs.message_template)).toEqual(cs.assert.parsed_points);
     drafts = [JSON.stringify({ body: 'I support this and want it to pass. I think the library matters to people who use it every week and I hope you will agree.', subject: 'A letter about the library', opening: null, ask: null, jurisdiction: { federal: 0, state: 2, local: 0 }, jurisdiction_reason: 'State.', federal_chamber: 'both' })];
     const res = await draftCoreMessage({ campaignSlug: 'x', personalWhy: 'I use the library every week for my kids.' } as never, toCampaign('library_no_bill', { message_template: cs.inputs.message_template! }));
     const json = (await res.json()) as { body: string };
-    expect(json.body).toBe('I support this and want it to pass. I think the library matters to people who use it every week and I hope you will agree.');
+    checkPoints(cs, json.body);
   });
 });
 
 describe('letter-07 Spanish supporter', () => {
-  it('drafts an English letter, keeps the specifics and returns the originals', async () => {
+  it('drafts an English letter that carries the Spanish points, keeps the specifics and returns the originals', async () => {
     const cs = CASES.find((c) => c.id.startsWith('letter-07'))!;
     translation = 'My rent went up 300 dollars this year and my mother lives with me. I had to take a second job on weekends.';
     const body =
@@ -188,8 +193,11 @@ describe('letter-07 Spanish supporter', () => {
     expect(json.body_es).toBeTruthy();
     checkSpecifics(cs, json.body);
     checkNegatives(cs, json.body);
-    // The points are in Spanish; the English letter never carries them in Spanish, and code adds none.
+    // The points are in Spanish; the English letter carries them in English, never in Spanish.
+    expect(json.body).toMatch(/Unlimited increases push families out of their neighborhoods/);
+    expect(json.body).toMatch(/An annual limit gives families time to plan/);
     expect(json.body).not.toMatch(/Los aumentos sin límite|Un límite anual/);
-    expect(json.body).toBe(body);
+    // The Spanish reading copy is rebuilt from the final English letter, so it matches what is sent.
+    expect(json.body_es).toContain('Traducción del borrador final');
   });
 });

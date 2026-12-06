@@ -238,13 +238,13 @@ describe('the drafting function refuses, and never writes a no-position letter o
   });
   it('a supporter on the same campaign gets the campaign position, never "has not taken a position"', async () => {
     await draftCoreMessage({ campaignSlug: 'x', personalWhy: 'My kid eats lunch at school and I support this bill', interview: interview('My kid eats lunch at school and I support this bill') } as never, fixed());
-    const user = prompts.filter((p) => /^CAMPAIGN:/.test(p.user)).pop()!.user;
+    const user = prompts[prompts.length - 1].user;
     expect(user).toMatch(/This campaign asks officials to SUPPORT it/);
     expect(user).not.toMatch(/not stated a position|answered (YES|NO)/);
   });
   it('talking points are never attached to a contrary person, including on an open weigh-in where they stated the other side', async () => {
     await draftCoreMessage({ campaignSlug: 'x', personalWhy: FIRST, interview: interview(FIRST) } as never, fixed({ direction: null }));
-    const user = prompts.filter((p) => /^CAMPAIGN:/.test(p.user)).pop()!.user;
+    const user = prompts[prompts.length - 1].user;
     expect(user).toMatch(/answered NO/);
     expect(user).toMatch(/Treat them as the other side/);
     expect(user).not.toMatch(/make every one/);

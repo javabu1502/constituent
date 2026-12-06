@@ -3071,7 +3071,10 @@
           "opening": "I am writing as your constituent about corrections vehicles.",
           "body": "I think we should pass AB1. My father works at the Department of Corrections. He and the people he works with need new vehicles to be safe. The current situation puts staff at risk when the equipment they depend on is not up to the job. AB1 addresses that directly by revising the vehicle provisions for the department. Staff who move people and supplies for the state should be able to count on what they drive. Giving the department vehicles that work is a plain way to look after the people who work there.",
           "ask": "Please support AB1.",
-          "expect": "pass",
+          "expect": "fail",
+          "fail_codes": [
+            "points_missing"
+          ],
           "must_not_report": [
             "bill_claim",
             "added_personal_detail",
@@ -3146,6 +3149,7 @@
           "ask": "",
           "expect": "fail",
           "fail_codes": [
+            "points_missing",
             "too_short"
           ],
           "missing_points": [
@@ -3222,7 +3226,10 @@
           "opening": "I am writing as your constituent about home care.",
           "body": "I want the Legislature to restore Medicaid home care hours. My mother is 84 and lost 10 of her 28 weekly home care hours in the cut. I cover Tuesdays and Thursdays now and dropped to part time. Home care lets older Nevadans stay in their own homes, which costs the state less than a nursing facility. The 2025 cut reduced approved hours for 4,300 people, and my mother is one of them. Restoring those hours would let me return to my full schedule and would keep her where she wants to be.",
           "ask": "Please support AB 210.",
-          "expect": "pass"
+          "expect": "fail",
+          "fail_codes": [
+            "points_missing"
+          ]
         }
       ]
     },
