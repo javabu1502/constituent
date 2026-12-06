@@ -60,31 +60,27 @@ describe('B2: an 8-point letter is not cut for length', () => {
   const pts = ['Most Nevada workers have no paid family leave through their job.', 'AB 164 provides up to 12 weeks of paid leave for a new child or a serious illness.', 'The program is funded by a small payroll contribution shared by workers and employers.', 'Businesses with fewer than 50 employees get help covering a worker who is on leave.', 'Fathers who take leave stay more involved in caring for their children for years afterward.', 'Mothers recover better after birth when a partner can be home.', 'Thirteen states already run paid leave programs.', 'Workers who have paid leave are more likely to return to the same employer.'];
   const camp = { ...base, bill_level: 'state', target_level: 'state', headline: 'Paid family leave', description: 'Ask your state legislators to support AB 164.', bill_ref: 'AB 164', ask: 'Vote yes on AB 164.', message_template: pts.join('\n') };
   const long = 'My daughter was born in September and I was back at work five days later, with only five vacation days. Most Nevada workers have no paid family leave through their jobs, and I was one of them. My wife had a C-section and could not lift anything heavier than the baby for six weeks. Her mother drove up from Las Vegas to help for two weeks, and I did what I could in the evenings. AB 164 would give up to 12 weeks of paid leave for a new child or a serious illness. It would be funded by a small payroll contribution that workers and employers share. Businesses with fewer than 50 employees would get help covering a worker who is out, which matters because my company has 22 people. Fathers who take leave stay more involved in caring for their children for years afterward. My wife could have used exactly that kind of help at home. Mothers also recover better after birth when a partner can be home. I stayed back from work only five days, yet thirteen states already run paid leave programs. This is not untested. Workers who have paid leave are more likely to return to the same employer, and I would rather give my employer that loyalty than leave when a baby comes. Later our daughter was readmitted with jaundice, and I took one unpaid week, which cost us about $1,900 in pay that we do not have to spare. I would have stayed home for the first six weeks if I could have.';
-  it('accepts a 250-word first draft that carries every point and his story, in one draft', async () => {
-    const words = long.split(/\s+/).length;
-    expect(words).toBeGreaterThan(235);
-    queue.push(out({ body: long, subject: 'Five days after my daughter was born I was back at work', opening: 'I am writing as your constituent about family leave.', ask: 'Please vote yes on AB 164.' }));
-    const r = await run(camp, ['My daughter was born in September and I was back at work five days later.', 'My wife had a C-section and could not lift anything heavier than the baby for six weeks, and I used five vacation days. Her mother drove up from Las Vegas to help for two weeks.', 'My company has 22 people. Later our daughter was readmitted with jaundice and I took one unpaid week, which cost us about $1,900. I would have stayed home the first six weeks.']);
+  it('an 8-point letter gets no extra room and no weaving plan: at most one point is used', async () => {
+    queue.push(out({ body: 'My daughter was born in September and I was back at work five days later, with only five vacation days. Most Nevada workers have no paid family leave through their job, and I was one of them.', subject: 'Five days after my daughter was born I was back at work', opening: 'I am writing as your constituent about family leave.', ask: 'Please vote yes on AB 164.' }));
+    const r = await run(camp, ['My daughter was born in September and I was back at work five days later.']);
     expect(r.status).toBe(200);
     expect(calls.length).toBe(1);
-    expect(r.json.body).toContain('thirteen states');
-  });
-  it('the prompt allows more room for the points, up to 320', async () => {
-    queue.push(out({ body: long, subject: 'x subject here', opening: 'I am writing as your constituent about family leave.', ask: 'Please vote yes on AB 164.' }));
-    await run(camp, ['My daughter was born in September and I was back at work five days later.']);
-    expect(calls[0].system).toMatch(/may run to 320 words/);
+    expect(calls[0].system).not.toMatch(/may run to \d+ words/);
+    expect(calls[0].system).not.toContain('WEAVING PLAN');
+    expect(calls[0].user).toContain('8. Workers who have paid leave');
+    expect(calls[0].user).toContain('use at most one, or none');
   });
 });
 
-describe('B1: points pasted as a block are sent back once', () => {
+describe('B1: a block of points is no longer sent back', () => {
   const camp = { ...base, bill_level: 'state', target_level: 'state', headline: 'End cash bail', description: 'Ask your state legislators to support AB 88.', bill_ref: 'AB 88', ask: 'Vote yes on AB 88.', message_template: 'About 60 percent of the people in Nevada county jails have not been convicted and are waiting for trial.\nHolding one person in a county jail costs taxpayers about $145 a day.\nIn places that ended cash bail for low-level charges, 92 percent of people still came back for their court dates.' };
   const block = 'My brother sat in jail for 23 days because we could not pay his bail and he lost his job at a tire shop. Roughly 60 percent of those in Nevada county jails are unconvicted and wait for trial. A county jail bed costs taxpayers about $145 a day. Where low-level cash bail ended, 92 percent of people returned for court.';
   const woven = 'My brother sat in jail for 23 days because we could not pay his bail. Around 60 percent of the people held in Nevada county jails have not been convicted and wait for trial, as he did. He lost his job at a tire shop in that time, and holding one person costs taxpayers about $145 a day. Where cash bail ended for low-level charges, 92 percent of people still came back to court.';
-  it('retries with a correction naming the block, then takes the woven draft', async () => {
+  it('takes the first draft with no block retry: points are not required, so a block is not sent back', async () => {
     queue.push(out({ body: block, subject: 'My brother sat in jail 23 days', opening: 'I am writing as your constituent about bail.', ask: 'Please vote yes on AB 88.' }), out({ body: woven, subject: 'My brother sat in jail 23 days', opening: 'I am writing as your constituent about bail.', ask: 'Please vote yes on AB 88.' }));
     const r = await run(camp, ['My brother sat in jail for 23 days because we could not pay his bail.', 'He wouldn\'t have lost his job. He was working at a tire shop and couldn\'t keep the position once he was inside.']);
-    expect(calls.length).toBe(2);
-    expect(calls[1].system).toMatch(/PASTED THE ORGANIZATION'S POINTS AS A BLOCK/);
-    expect(r.json.body).toBe(woven);
+    expect(calls.length).toBe(1);
+    expect(calls[0].system).not.toMatch(/PASTED THE ORGANIZATION'S POINTS AS A BLOCK/);
+    expect(r.json.body).toBe(block);
   });
 });

@@ -147,15 +147,15 @@ describe('d: the causal check and the trailing cut keep what the organization or
 describe('e: a point is never appended in a language other than the letter\'s', () => {
   const es = { ...baseCamp, bill_level: 'state', target_level: 'state', headline: 'Agua, sombra y descanso', description: 'Pida a sus legisladores que apoyen el AB 318.', bill_ref: 'AB 318', ask: 'Voten sí al AB 318.', message_template: 'Los trabajadores del campo tienen 35 veces más probabilidad de morir por el calor que otros trabajadores.', language: 'es' };
   const draft = 'I want Nevada to pass AB 318. I work ten hours a day in the row and it is over one hundred degrees. We need water closer to the row and paid breaks.';
-  it('appends the English rendering and rebuilds the Spanish reading copy from the final English letter', async () => {
+  it('appends nothing: a Spanish point never reaches the English letter, and the model\'s own Spanish reading copy stays', async () => {
     queue.push(out({ body: draft, body_es: 'Quiero que Nevada apruebe el AB 318. Trabajo diez horas.', subject: 'Diez horas en el surco', opening: 'I am writing as your constituent about farmworker heat.', ask: 'Please vote yes on AB 318.' }));
     const interview = [G, { role: 'user' as const, content: 'Trabajo diez horas al día en el surco y hace más de cien grados. Necesitamos agua más cerca y descansos pagados.' }];
     const res = await draftCoreMessage({ campaignSlug: 'x', personalWhy: interview[1].content, interview } as never, es as never);
     const j = (await res.json()) as { body: string; body_es: string };
     expect(res.status).toBe(200);
-    expect(j.body).toContain('Farmworkers are 35 times more likely to die from heat than other workers.');
+    expect(j.body).toBe(draft);
     expect(j.body).not.toMatch(/veces/);
-    expect(j.body_es).toBe('Copia en español hecha de la carta final.');
+    expect(j.body_es).toBe('Quiero que Nevada apruebe el AB 318. Trabajo diez horas.');
   });
 });
 

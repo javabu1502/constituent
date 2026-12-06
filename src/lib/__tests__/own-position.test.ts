@@ -374,7 +374,7 @@ describe('round three fixes', () => {
   it('the claim judge JSON line lists person_stance and ask_is_vote with their values', async () => {
     const { CLAIM_JUDGE_SYSTEM } = await import('@/lib/claim-judge');
     expect(CLAIM_JUDGE_SYSTEM).not.toContain('"person_stance"');
-    expect(CLAIM_JUDGE_SYSTEM).toContain('"ask_is_vote":true or false}');
+    expect(CLAIM_JUDGE_SYSTEM).toContain('"ask_is_vote":true or false,');
   });
   it('the claim judge is shown the campaign position, not the person\'s, and told to read theirs from their words', async () => {
     judgeOut = { unsupported: [], stance_ok: true, person_stance: 'support', ask_is_vote: true };
