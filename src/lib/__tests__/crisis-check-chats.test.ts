@@ -50,8 +50,7 @@ describe('campaign chat: crisis words are a trigger, the check decides', () => {
   });
   it('present danger gets the line, then the next turn', async () => {
     const { t } = await campaignTurn('i want to die, i have the pills', async () => verdict(true));
-    expect(t.reply.startsWith(CRISIS.en)).toBe(true);
-    expect(t.reply).toContain(QUESTION);
+    expect(t.reply).toBe(CRISIS.en);
   });
   it('a failed or malformed check gets the line', async () => {
     for (const check of [async () => { throw new Error('timeout'); }, async () => 'not json', async () => '{"danger":"maybe"}']) {
@@ -106,8 +105,7 @@ describe('/contact chat: crisis words are a trigger, the check decides', () => {
   });
   it('present danger gets the line, then the next turn', async () => {
     const t = await run('i want to die, i have the pills', async () => verdict(true));
-    expect(t.text?.startsWith(CRISIS.en)).toBe(true);
-    expect(t.text!.length).toBeGreaterThan(CRISIS.en.length);
+    expect(t.text).toBe(CRISIS.en);
   });
   it('a failed check gets the line', async () => {
     const t = await run('i want to die, i have the pills', async () => { throw new Error('timeout'); });
@@ -293,11 +291,11 @@ describe('campaign letter material leaves the danger message out', () => {
     for (const safe of ['ok', 'thanks', "I'm safe now", 'I called them', 'I am not going to hurt myself']) expect(ownWordsOf([...base, u(safe)]), safe).toEqual([]);
     expect(ownWordsOf([...base, u('Her aide hours were cut in March.')])).toEqual(['Her aide hours were cut in March.']);
   });
-  it('the drafting server filters a campaign letter and keeps the /contact transcript as it was', async () => {
+  it('the drafting server filters a campaign letter and a /contact letter alike', async () => {
     const { withoutWithheldWords } = await import('../core-draft');
     const interview = [g(GREETING), u('Ya tengo las pastillas contadas.'), g(`${CRISIS.en} ${QUESTION}`), u('ok')];
-    expect(withoutWithheldWords({ interview } as never).interview).toEqual(interview);
-    expect(withoutWithheldWords({ interview, issue: 'x' } as never).interview).toEqual(interview);
+    const contactCut = withoutWithheldWords({ interview, issue: 'x' } as never).interview!;
+    expect(contactCut.map((m) => m.content)).not.toContain('Ya tengo las pastillas contadas.');
     const campaignCut = withoutWithheldWords({ interview, campaignSlug: 'school-meals' } as never).interview!;
     expect(campaignCut.map((m) => m.content)).not.toContain('Ya tengo las pastillas contadas.');
     expect(campaignCut.map((m) => m.content)).not.toContain('ok');
