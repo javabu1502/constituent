@@ -26,19 +26,12 @@ export const CRISIS_CHECK_SYSTEM_SHOWN = CRISIS_PROMPT_HEAD + CRISIS_PROMPT_SHOW
 const isCrisisLine = (text: string, crisisLines: ReadonlyArray<string>): boolean => crisisLines.some((l) => text.trim().startsWith(l));
 
 /**
- * The word pattern as a fallback: it fires on the person's latest message, or on the one before it when the guide's reply to that
- * one did not open with the crisis line (so no line was shown for it). Used only when the judge cannot answer.
+ * The word pattern as the fallback: it fires on the person's LATEST message only. Every message is judged on its own turn, so an earlier
+ * message that matched the pattern was already put to the judge; it is not raised again when a later judge call fails.
  */
-export function crisisAsk(messages: ReadonlyArray<{ role: string; content: string }>, crisisLines: ReadonlyArray<string>): boolean {
-  const users: number[] = [];
-  messages.forEach((m, i) => { if (m.role === 'user') users.push(i); });
-  const latest = users[users.length - 1];
-  if (latest === undefined) return false;
-  if (CRISIS_RE.test(messages[latest].content)) return true;
-  const prev = users[users.length - 2];
-  if (prev === undefined || !CRISIS_RE.test(messages[prev].content)) return false;
-  const reply = messages.slice(prev + 1, latest).find((m) => m.role === 'assistant');
-  return !(reply && isCrisisLine(reply.content, crisisLines));
+export function crisisAsk(messages: ReadonlyArray<{ role: string; content: string }>): boolean {
+  const latest = [...messages].reverse().find((m) => m.role === 'user');
+  return !!latest && CRISIS_RE.test(latest.content);
 }
 
 /** How long a turn waits for the crisis check before the word pattern decides. */
@@ -81,7 +74,7 @@ export async function crisisIsDanger(messages: ReadonlyArray<{ role: string; con
  */
 export function startCrisisCheck(messages: ReadonlyArray<{ role: string; content: string }>, judge: CrisisJudge | undefined, crisisLines: ReadonlyArray<string>, timeoutMs: number = CRISIS_CHECK_TIMEOUT_MS): Promise<boolean> {
   if (!messages.some((m) => m.role === 'user')) return Promise.resolve(false);
-  const fallback = crisisAsk(messages, crisisLines);
+  const fallback = crisisAsk(messages);
   if (!judge) return Promise.resolve(fallback);
   const lastGuide = [...messages].reverse().find((m) => m.role === 'assistant');
   const call = crisisIsDanger(messages, judge, { shown: !!lastGuide && isCrisisLine(lastGuide.content, crisisLines), fallback });

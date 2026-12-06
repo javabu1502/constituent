@@ -83,26 +83,23 @@ describe('the widened pattern', () => {
   });
 });
 
-describe('crisisAsk: the last two messages', () => {
+describe('crisisAsk: the fallback looks at the latest message only', () => {
   const u = (content: string) => ({ role: 'user', content });
   const a = (content: string) => ({ role: 'assistant', content });
   const danger = "I don't see the point of being here anymore.";
-  const lines = [CRISIS.en, CRISIS.es];
-  it('asks when the latest message fires', () => {
-    expect(crisisAsk([a('Hi'), u(danger)], lines)).toBe(true);
+  it('fires when the latest message fires', () => {
+    expect(crisisAsk([a('Hi'), u(danger)])).toBe(true);
   });
-  it('falls back to the earlier message when it fired, was not shown a line, and the latest says ok', () => {
-    expect(crisisAsk([a('Hi'), u(danger), a('What happened next?'), u('ok')], lines)).toBe(true);
+  it('does not fire on an earlier message alone', () => {
+    expect(crisisAsk([a('Hi'), u(danger), a('What happened next?'), u('ok')])).toBe(false);
+    expect(crisisAsk([a('Hi'), u('The bus was cut.'), a('Q'), u('ok')])).toBe(false);
   });
-  it('does not fall back to a message the guide already answered with the crisis line', () => {
-    expect(crisisAsk([a('Hi'), u(danger), a(`${CRISIS.en} What happened next?`), u('ok')], lines)).toBe(false);
-    expect(crisisAsk([a('Hi'), u(danger), a(`${CRISIS.es} Y luego?`), u('ok')], lines)).toBe(false);
-  });
-  it('does not look three messages back', () => {
-    expect(crisisAsk([a('Hi'), u(danger), a('Q1'), u('ok'), a('Q2'), u('fine')], lines)).toBe(false);
-  });
-  it('asks nothing for ordinary lines', () => {
-    expect(crisisAsk([a('Hi'), u('The bus was cut.'), a('Q'), u('ok')], lines)).toBe(false);
+  it('a judge that fails: line only when the latest message fires the pattern', async () => {
+    const fails = async () => { throw new Error('timeout'); };
+    const lines = [CRISIS.en, CRISIS.es];
+    expect(await startCrisisCheck([a('Hi'), u(danger)], fails, lines)).toBe(true);
+    expect(await startCrisisCheck([a('Hi'), u(danger), a('Q?'), u('Around 2 in the afternoon.')], fails, lines)).toBe(false);
+    expect(await startCrisisCheck([a('Hi'), u(ORDINARY)], fails, lines)).toBe(false);
   });
 });
 
