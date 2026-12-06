@@ -197,8 +197,11 @@ export async function translateOwnWords(text: string): Promise<string | null> {
   return parts.some((p) => p.done) ? parts.map((p) => p.line).join('\n') : null;
 }
 
+/** Case, punctuation and spacing folded away, to ask whether two texts are the same sentence. */
+const foldSentence = (t: string): string => t.replace(/[^\p{L}\p{N}]+/gu, ' ').toLowerCase().trim();
+
 /** Prompt rules for the freeform chat only (no campaign). The model reads the person's lines and judges; code edits no sentence. */
-const FREEFORM_RULES = `- WHEN THE CONSTITUENT GAVE NO REASON, THE LETTER IS THEIR POSITION AND THE ASK AND NOTHING ELSE. If their lines hold a position and a request and no reason, the body is their position sentence or sentences in their words, and the ask carries the request. Never give a reason, an effect, a value or a general statement they did not give. One or two sentences is a complete letter. The position sentence goes in the BODY, and the opening is left empty. The body holds their position sentence and any further sentence of theirs, and never the same sentence as the ask. Wrong: "A 5 cent gas tax increase hits everyone who drives to work, runs errands, or hauls goods." The person gave no such reason, so it is not written. Another wrong line: "Starting middle school classes at 8:30 gives students the time their developing bodies need."
+const FREEFORM_RULES = `- WHEN THE CONSTITUENT GAVE NO REASON, THE LETTER IS THEIR POSITION AND THE ASK AND NOTHING ELSE. If their lines hold a position and a request and no reason, the body is their position sentence or sentences in their words, and the ask carries the request. Never give a reason, an effect, a value or a general statement they did not give. One or two sentences is a complete letter. The position sentence goes in the BODY, and the opening is left empty. The body holds their position sentence and any further sentence of THEIRS, including a one-line reason or view they stated in their own words (\"I just think it's wrong\", \"it's a matter of principle for me\"). It holds nothing they did not say, and never the same sentence as the ask. Wrong: "A 5 cent gas tax increase hits everyone who drives to work, runs errands, or hauls goods." The person gave no such reason, so it is not written. Another wrong line: "Starting middle school classes at 8:30 gives students the time their developing bodies need."
 - LINES ADDRESSED TO THE GUIDE ARE NOT LETTER MATERIAL. A line about the conversation itself or an instruction to the Guide ("I already told you my position", "just write it", "none of that", "ya le dije", "solo escríbalo") is left out and never quoted, answered or echoed. A sentence that says what they think or why, even briefly ("that's just my position", "I just think it's wrong"), is theirs and stays.
 `;
 
@@ -859,7 +862,9 @@ Draft the core message.`;
       }
       const openingText = String(out?.opening ?? '').trim();
       // An opening that carries the writer's standing and a body that says it again is fixed in code below, not with another draft.
-      if (attempt === 0 && openingText && !(modelStanding(out) && openingHasStanding(openingText, modelStanding(out)!)) && openingRepeatsBody(openingText, dropCoveredByOpening(dropRepeatedSentences(body, [openingText], 1).body, openingText).body, campaign?.headline ?? '')) {
+      // Freeform chat: a body that is the opening sentence is fixed in code below (the opening is dropped), never by a redraft that would fill the body.
+      const bodyIsOpening = !campaign && foldSentence(body) === foldSentence(openingText);
+      if (attempt === 0 && openingText && !bodyIsOpening && !(modelStanding(out) && openingHasStanding(openingText, modelStanding(out)!)) && openingRepeatsBody(openingText, dropCoveredByOpening(dropRepeatedSentences(body, [openingText], 1).body, openingText).body, campaign?.headline ?? '')) {
         correction = 'YOUR PREVIOUS DRAFT repeated the opening sentence inside the body. The opening and the body are read together: state the constituent\'s background ONCE. Rewrite the body so it starts with the case, not with the same introduction.';
         rejects.push(`attempt ${attempt}: ${correction.slice(0, 120)}`);
         body = '';
@@ -1035,7 +1040,7 @@ Draft the core message.`;
     }
     let openingFinal = opening;
     // Freeform chat: a one-sentence body that is the opening's own sentence is said once. The body keeps it (the client needs a body), the opening goes.
-    if (!campaign && openingFinal && body.trim().replace(/[^\p{L}\p{N}]+/gu, ' ').toLowerCase().trim() === openingFinal.replace(/[^\p{L}\p{N}]+/gu, ' ').toLowerCase().trim()) {
+    if (!campaign && openingFinal && foldSentence(body) === foldSentence(openingFinal)) {
       console.info('[generate-core] code changes: the opening and the one-sentence body were the same sentence, opening dropped:', JSON.stringify(openingFinal));
       openingFinal = null;
     }

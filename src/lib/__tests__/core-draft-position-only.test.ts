@@ -33,4 +33,8 @@ describe('freeform drafter (no campaign)', () => {
     expect(src).toContain('The position sentence goes in the BODY, and the opening is left empty.');
     expect(src).toContain('the opening and the one-sentence body were the same sentence, opening dropped');
   });
+  it('the body may hold a one-line view they stated, and the opening-repeat redraft is gated off for a freeform body equal to the opening', () => {
+    expect(src).toContain('including a one-line reason or view they stated in their own words');
+    expect(src).toContain('!bodyIsOpening');
+  });
 });
