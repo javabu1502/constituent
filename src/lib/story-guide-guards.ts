@@ -15,7 +15,7 @@
  *   h  no closing line, no grading of the story
  *   i  the language of their latest message, usted in Spanish
  *   j  not a yes or no question: an open what, how, how many, how long or who
- *   l  (style) asks what they heard or whether it is resolved, after they said they have not heard back
+ *   l  (style) asks what they heard or whether it is resolved, after they said they have not heard back; or asks what someone said, told them or gave as a reason when nothing they wrote says anyone spoke to them
  *   k  the question assumes an event, action or payment they did not state (the model's own "assumes" flag)
  */
 import { deDash } from './claude';
@@ -69,6 +69,12 @@ export function stems(t: string, dropGeneric = false): string[] {
     .map(stem)
     .filter((w) => !(dropGeneric && GENERIC.has(w)));
 }
+
+/** A question that asks what someone said, told them or gave as a reason. */
+const SAID_SHAPE_RE = /\bwhat (?:did|has|have|does|do) .{0,60}\b(?:say|said|tell|told)\b|\bwhat (?:was the |is the )?reason\b.{0,40}\b(?:give|gave|given)\b|\bwhat reason did\b|\bqu[eé] (?:le |les |te )?(?:dijo|dijeron|han dicho)\b|\bqu[eé] raz[oó]n (?:le |les |te )?(?:dieron|dio|han dado)\b/i;
+/** The teller wrote that someone spoke or replied to them. */
+const SPEECH_VERB_RE = /\b(?:said|says|told|tell me|replied|answered|explained|promised|claimed|wrote back|emailed|called me|let me know|notified|dijo|dijeron|me avis[oó]|me avisaron|me contest[oó]|contestaron|respondi[oó]|respondieron|explic[oó]|explicaron|prometieron)\b/i;
+export const SAID_WHY = 'They did not say anyone told them this. Ask what happened or where it stands now instead.';
 
 export const wordCount = (t: string) => t.split(/\s+/).filter(Boolean).length;
 
@@ -626,6 +632,10 @@ export function checkReply(reply: string, ctx: GuardCtx): Violation[] {
   const pending = pendingStated(messages);
   if (pending && ASKS_HEARD.test(question)) push('l', question, 'They said they have not heard back. Do not ask what they heard or whether it is resolved.', 'style');
 
+  // m. a said/told/reason question when the teller never wrote that anyone spoke to them. Style: the one existing retry.
+  const saidShape = question.match(SAID_SHAPE_RE);
+  if (saidShape && !SPEECH_VERB_RE.test(theirText) && !(pending && ASKS_HEARD.test(question))) push('l', saidShape[0], SAID_WHY, 'style');
+
   // g. no sympathy or praise, no banned shape, no dash
   const sym = text.match(SYMPATHY) ?? text.match(SYMPATHY_ANYWHERE);
   if (sym) push('g', sym[0], 'no sympathy, praise or comment on what they said');
@@ -661,7 +671,7 @@ export function correctionFor(violations: Violation[], rejected = '', keepSubjec
     lines.push(`- The rejected clause is "${either.quote}". Your question contained "or" and offered options. Ask only about the first thing${first && first !== rejected.trim() ? `, "${first}?"` : ''}, with no "or" anywhere in the question.`);
   }
   const school = violations.some((x) => /child's name or identifying/.test(x.why)) ? '\nDo not ask which school. Ask about the change itself, as an open question: how the move went for the children.' : '';
-  if (keepSubject && rejected) {
+  if (keepSubject && rejected && !violations.some((x) => x.why === SAID_WHY)) {
     // The retry must not come back as a yes or no question: say what the person already answered and name the open openers.
     const said = lastAnswer.trim().replace(/\s+/g, ' ').slice(0, 240);
     const open = isYesNo(rejected, /[¿áéíóúñ]/i.test(rejected) ? 'es' : 'en') ? ' Your question can be answered yes or no. The retry must not be: begin it with what, how many, how long or how much (in Spanish Qué, Cuántos, Cuánto tiempo, Cómo).' : ' The new question must not be answerable yes or no: begin it with what, how many, how long or how much.';
