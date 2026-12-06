@@ -324,7 +324,10 @@ export function draftProblemDetails(
     problems.push({ code: 'too_long', detail: String(words), message: `too long (${words} words, limit ${maxWords}): cut the least important sentences whole; do not shorten any fact` });
   }
   if (/[—–]/.test(body)) problems.push({ code: 'dashes', detail: '', message: 'em or en dashes' });
-  const freq = addedFrequencyWords(body, tellerText);
+  // The shared list (message-quality.ts, also used by letters) lacks "each time" and "cada vez": the story check adds them here.
+  const EACH_TIME = /\b(?:each time|cada vez)\b/gi;
+  const saidEach = new Set((tellerText.match(EACH_TIME) ?? []).map((w) => w.toLowerCase()));
+  const freq = [...addedFrequencyWords(body, tellerText), ...[...new Set((body.match(EACH_TIME) ?? []).map((w) => w.toLowerCase()))].filter((w) => !saidEach.has(w))];
   if (freq.length) {
     const detail = freq.join(', ');
     problems.push({ code: 'frequency', detail, message: `frequency words the storyteller never used: ${detail} (say only how often they said it happens)` });
