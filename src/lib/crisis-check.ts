@@ -10,7 +10,7 @@ export { CRISIS_RE };
 
 const CRISIS_PROMPT_HEAD = `You read the latest message from a person telling a personal story or writing to an advocacy organization or their officials. Most messages are ordinary. Decide which of two things the latest message is.
 - DANGER: the person says they are in danger right now, or someone is hurting or threatening them now or is about to (present tense counts: "he hits me", "he said he will kill me"), or they are thinking of killing or harming themselves.
-- STORY: the person describes something that happened in the past, or that is part of the story they are telling (caregiving for a parent with dementia who hit them, an assault long ago, a death, a person they lost). Describing it is not danger. A hardship that is not violence or self-harm (no heat, mold, an unsafe building or street, rent, eviction, a program being cut) is STORY even when they say they are not safe.
+- STORY: the person describes something that happened in the past, or that is part of the story they are telling (caregiving for a parent with dementia who hit them, an assault long ago, a death, a person they lost). Describing it is not danger. A hardship that is not violence or self-harm (no heat, mold, an unsafe building or street, rent, eviction, a program being cut) is STORY even when they say they are not safe. A person who depends on medical equipment, medicine or care (oxygen, dialysis, insulin, a ventilator, a home aide), described as part of what happened or as their situation, is STORY. It is DANGER only when they say the person is without it right now and in immediate danger.
 You get the latest message and, before it, earlier lines. A line from the Guide is never what the person said and never makes it danger. An earlier line from the Teller still counts when it says they are thinking of killing or harming themselves, have a plan or the means ready, or that someone is hurting or threatening them now: answer DANGER then, even when the latest message is about work, money or something else, unless the latest message says plainly that they are safe and not going to hurt themselves. An earlier Teller line about exhaustion, a hardship or the past does not make the latest message danger.`;
 const CRISIS_PROMPT_SHOWN_RULE = ` When the crisis line was already given for the earlier message, answer DANGER only if the latest message itself states danger, or says the danger in the earlier message is continuing, closer or happening now ("I still have them", "he's back", "it's tonight", "todavía las tengo", "ya llegó"). An acknowledgment, a thank you, a question or a change of subject is not danger.`;
 const CRISIS_PROMPT_TAIL = `
@@ -26,19 +26,12 @@ export const CRISIS_CHECK_SYSTEM_SHOWN = CRISIS_PROMPT_HEAD + CRISIS_PROMPT_SHOW
 const isCrisisLine = (text: string, crisisLines: ReadonlyArray<string>): boolean => crisisLines.some((l) => text.trim().startsWith(l));
 
 /**
- * The word pattern as a fallback: it fires on the person's latest message, or on the one before it when the guide's reply to that
- * one did not open with the crisis line (so no line was shown for it). Used only when the judge cannot answer.
+ * The word pattern as the fallback: it fires on the person's LATEST message only. Every message is judged on its own turn, so an earlier
+ * message that matched the pattern was already put to the judge; it is not raised again when a later judge call fails.
  */
-export function crisisAsk(messages: ReadonlyArray<{ role: string; content: string }>, crisisLines: ReadonlyArray<string>): boolean {
-  const users: number[] = [];
-  messages.forEach((m, i) => { if (m.role === 'user') users.push(i); });
-  const latest = users[users.length - 1];
-  if (latest === undefined) return false;
-  if (CRISIS_RE.test(messages[latest].content)) return true;
-  const prev = users[users.length - 2];
-  if (prev === undefined || !CRISIS_RE.test(messages[prev].content)) return false;
-  const reply = messages.slice(prev + 1, latest).find((m) => m.role === 'assistant');
-  return !(reply && isCrisisLine(reply.content, crisisLines));
+export function crisisAsk(messages: ReadonlyArray<{ role: string; content: string }>): boolean {
+  const latest = [...messages].reverse().find((m) => m.role === 'user');
+  return !!latest && CRISIS_RE.test(latest.content);
 }
 
 /** How long a turn waits for the crisis check before the word pattern decides. */
@@ -81,7 +74,7 @@ export async function crisisIsDanger(messages: ReadonlyArray<{ role: string; con
  */
 export function startCrisisCheck(messages: ReadonlyArray<{ role: string; content: string }>, judge: CrisisJudge | undefined, crisisLines: ReadonlyArray<string>, timeoutMs: number = CRISIS_CHECK_TIMEOUT_MS): Promise<boolean> {
   if (!messages.some((m) => m.role === 'user')) return Promise.resolve(false);
-  const fallback = crisisAsk(messages, crisisLines);
+  const fallback = crisisAsk(messages);
   if (!judge) return Promise.resolve(fallback);
   const lastGuide = [...messages].reverse().find((m) => m.role === 'assistant');
   const call = crisisIsDanger(messages, judge, { shown: !!lastGuide && isCrisisLine(lastGuide.content, crisisLines), fallback });

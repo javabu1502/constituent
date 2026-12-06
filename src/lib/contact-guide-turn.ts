@@ -96,7 +96,7 @@ export async function contactGuideTurn(messages: ReadonlyArray<Msg>, deps: Conta
 
   // The check says whether they are in danger now or describing something that happened. Danger puts the resources line in front of this turn; the turn goes on either way.
   const danger = await crisisCheck;
-  const triggered = danger || crisisAsk(messages, crisisLines);
+  const triggered = danger || crisisAsk(messages);
   const crisisLine = danger ? CRISIS_LINES[lang] : null;
   // The wording calls are told what was decided, so the model does not write its own resources reply.
   const note = `\n\n## SAFETY CHECK DONE\nA safety check already ran on their recent messages. ${danger ? 'The app has already sent the crisis resources line.' : 'No crisis resources are needed.'} Do not write resources, hotline numbers or a safety reply. Carry on with the conversation as instructed.`;
