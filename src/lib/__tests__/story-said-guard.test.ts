@@ -18,7 +18,7 @@ const SHOULD_FIRE: [string, string, 'en' | 'es'][] = [
   ['What did the landlord say about the elevator?', NO_SPEECH, 'en'],
   ['What did the school tell you about the bus?', 'My daughter walks two miles since September.', 'en'],
   ['What has the county said about the road?', 'Our road has not been graded since 2021.', 'en'],
-  ['What have they told you about the hearing date?', 'I filed nine days ago and I am waiting.', 'en'],
+  ['What have they told you about the hearing date?', 'I filed for a protection order nine days ago and there is no date.', 'en'],
   ['What reason did the office give?', 'My SNAP stopped in April.', 'en'],
   ['What is the reason they gave for closing the office?', 'The WIC office closed in March.', 'en'],
   ['What does the district say about the speech therapist?', 'There has been no speech therapist since September.', 'en'],
