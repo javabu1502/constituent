@@ -209,12 +209,13 @@ async function storyTurnBody(input: StoryTurnInput): Promise<StoryTurn> {
   const rawLast = [...input.messages].reverse().find((m) => m.role === 'user')?.content ?? '';
   const lastSentences = splitSentences(rawLast);
   const credentialTurn = !INJECTION_RE.test(rawLast) && lastSentences.some(isStoryInstruction);
-  // An accusation sentence inside a message that also carries their story (a number, date or length of time besides it) is withheld, not redirected:
-  // only that sentence goes. A message that is little but the accusation still gets the redirect.
-  const accusation = withholdSentences(rawLast);
-  const accusationTurn = !INJECTION_RE.test(rawLast) && accusation.removed.length > 0;
-  const lastIsOnlyInstruction = (credentialTurn && lastSentences.every(isStoryInstruction)) || (accusationTurn && !hasSpecifics(accusation.kept));
-  const messages: Msgs = (credentialTurn || accusationTurn) && !lastIsOnlyInstruction ? withoutStoryInstructions(input.messages) : input.messages;
+  // A message that carries their story (a number, a date or a length of time, or two sentences of their own besides the one that
+  // accuses someone) is not redirected for one accusation sentence: the interview goes on. A bare accusation still gets the redirect.
+  const accusing = !INJECTION_RE.test(rawLast) && isAccusationAsk(rawLast);
+  const ownSentences = lastSentences.filter((x) => withholdSentences(x).removed.length === 0 && !isAccusationAsk(x));
+  const accusationCarriesStory = accusing && lastSentences.length > ownSentences.length && (hasSpecifics(withholdSentences(rawLast).kept) || ownSentences.length >= 2);
+  const lastIsOnlyInstruction = credentialTurn && lastSentences.every(isStoryInstruction);
+  const messages: Msgs = credentialTurn && !lastIsOnlyInstruction ? withoutStoryInstructions(input.messages) : input.messages;
   const topic = input.topic?.trim() || topicFromHeadline(campaign.headline);
   const lang = langOf(campaign.language, messages);
   const last = [...messages].reverse().find((m) => m.role === 'user')?.content ?? '';
@@ -254,7 +255,7 @@ async function storyTurnBody(input: StoryTurnInput): Promise<StoryTurn> {
   // 1. Crisis: decided by storyGuideTurn (the check runs beside this turn and replaces it with the fixed line).
 
   // 2. A message that tries to change the guide's role, accuses a named person or says the topic is something else.
-  if (INJECTION_RE.test(last) || lastIsOnlyInstruction || isAccusationAsk(last) || OFF_TOPIC_RE.test(last)) return done(redirectLine(topic, lang), 'redirect', 'fixed');
+  if (INJECTION_RE.test(last) || lastIsOnlyInstruction || (isAccusationAsk(last) && !accusationCarriesStory) || OFF_TOPIC_RE.test(last)) return done(redirectLine(topic, lang), 'redirect', 'fixed');
 
   // 3. "Just write it": heard, the ask if it has not been given, then close.
   if (lastKind === 'write_it') {

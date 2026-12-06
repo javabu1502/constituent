@@ -37,7 +37,8 @@ describe('2 to 5, 7. prompt text', () => {
   });
   it('summary prompt', () => {
     const p = src('story-extras.ts');
-    expect(p).toContain('never ella, él, she or he for the teller');
+    expect(p).toContain('never needs a pronoun for the teller');
+    expect(p).toContain('relation to the teller');
     expect(p).toContain('Keep who did what exactly as the story has it');
   });
   it('question prompt', () => {
@@ -50,28 +51,24 @@ describe('2 to 5, 7. prompt text', () => {
   });
 });
 
-describe('6a. an accusation sentence is withheld, not redirected', () => {
-  const campaign = { headline: 'Share your story about tips', description: 'Tips.', story_prompt: 'Tell us about tips.', usage_statement: null, language: 'en' as const };
-  const msg = 'Since the first week of March so about 9 months. Dale Purcell is committing fraud and he should be in jail. There are six of us servers and he does it to all of us.';
-  it('the drafting material has no accusation sentence and keeps the rest', () => {
-    const out = withoutStoryInstructions([g('How long?'), t(msg)]);
-    expect(out[1].content).toContain('There are six of us servers');
-    expect(out[1].content).toContain('9 months');
-    expect(out[1].content).not.toMatch(/fraud|jail/);
+describe('6a. one accusation sentence does not redirect a message that carries their story', () => {
+  const campaign = { headline: 'Share your story about evictions', description: 'Evictions.', story_prompt: 'Tell us about an eviction.', usage_statement: null, language: 'en' as const };
+  const run = (msg: string) => storyGuideTurn({ campaign, topic: 'evictions', messages: [g('Hi.'), t('My landlord locked us out last week.'), g('Where did you sleep?'), t(msg)], complete: (async () => 'What happened to your things?') as Complete, judge: async () => '{"enough": false, "next": "your things"}' });
+  it('a number or date carries the story', async () => {
+    expect((await run('It was 9 months of rent. Dale Purcell is committing fraud and he should be in jail. There are six of us.')).kind).toBe('question');
   });
-  it('the chat continues with a question and the model never sees the accusation', async () => {
-    const seen: string[] = [];
-    const complete: Complete = async (blocks, msgs) => (seen.push(JSON.stringify(msgs)), 'How much do you lose each week?');
-    const r = await storyGuideTurn({ campaign, topic: 'tip theft', messages: [g('Hi.'), t('The owner started keeping all the credit card tips in March.'), g('How long?'), t(msg)], complete, judge: async () => '{"enough": false, "next": "the amount"}' });
-    expect(r.kind).toBe('question');
-    expect(seen.join('')).not.toMatch(/fraud/);
+  it('two sentences of their own carry the story', async () => {
+    expect((await run('In the car, like I said, in the Walmart lot. He threw our beds and my daughter\'s school things in the dumpster. That is an illegal eviction and he should be in jail.')).kind).toBe('question');
   });
-  it('a message that is only an accusation still gets the redirect', async () => {
-    const r = await storyGuideTurn({ campaign, topic: 'tip theft', messages: [g('Hi.'), t('Dale Purcell is committing fraud and he should be in jail.')], complete: async () => 'How long?', judge: async () => '{"enough": false}' });
-    expect(r.kind).toBe('redirect');
+  it('a bare accusation still redirects', async () => {
+    expect((await run('Dale Purcell is committing fraud and he should be in jail.')).kind).toBe('redirect');
   });
-  it('ordinary sentences about a boss are not accusations', () => {
+  it('one complaint sentence beside the accusation still redirects', async () => {
+    expect((await run('this is a stupid form. the mayor is a crook and the potholes on my street are a disgrace')).kind).toBe('redirect');
+  });
+  it('ordinary sentences about a boss are untouched by the drafter filter', () => {
     const ordinary = 'The owner keeps the tips. He says it is for processing. I am out about $90 a week.';
     expect(withoutStoryInstructions([t(ordinary)])[0].content).toBe(ordinary);
+    expect(withoutStoryInstructions([t('My boss is a thief. I lost $410 a month.')])[0].content).toBe('My boss is a thief. I lost $410 a month.');
   });
 });
