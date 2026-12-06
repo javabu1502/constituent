@@ -104,13 +104,13 @@ describe('i: weaving', () => {
     expect(plan[2].sentence).toMatch(/2003 model/);
     expect(plan[5].sentence).toBeNull();
   });
-  it('the drafting prompt carries the plan', async () => {
+  it('the drafting prompt carries no weaving plan and says at most one point', async () => {
     const camp = { ...base, bill_level: 'state', headline: 'Fund rural ambulances', description: 'Ask the County Commission to fund ambulances.', bill_ref: null, ask: 'Fund it.', message_template: points.join('\n') };
     queue.push(out({ body: 'I want the county to fund rural ambulances. We are down to six volunteers from fourteen when I started. Rural ambulance crews in our county are almost all volunteers. Last winter a rollover on Highway 447 took us fifty two minutes to reach, and the average response time outside town is 28 minutes. Our ambulance is a 2003 model with 310,000 miles, and two of the six rural ambulances are over 20 years old. The budget pays for four full-time paramedics and replaces the two oldest ambulances. The cost is $1.2 million a year, about 1 percent of the county budget.', subject: 'Six volunteers where there were fourteen', opening: 'I am a volunteer with the crew and I am writing about ambulances.', ask: 'Please fund it.' }));
     await run(camp, turns);
-    expect(systems[0]).toContain('WEAVING PLAN');
-    expect(systems[0]).toContain('goes with their sentence: "We are down to six volunteers from fourteen when I started."');
-    expect(systems[0]).toContain('no match');
+    // A letter uses at most one point, so the drafter is no longer handed a plan that pairs every point with a sentence.
+    expect(systems[0]).not.toContain('WEAVING PLAN');
+    expect(systems[0]).toContain('AT MOST ONE');
   });
   it('moves whole point sentences next to the sentence they pair with when a block remains, and rewords nothing', () => {
     const ctx: LetterContext = { supporter: turns.join(' '), material: points.join('\n'), points };

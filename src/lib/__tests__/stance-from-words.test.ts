@@ -10,7 +10,7 @@ describe('the claim judge is given the stance as a fact and never reads it from 
   });
   it('no longer returns person_stance', () => {
     expect(CLAIM_JUDGE_SYSTEM).not.toContain('"person_stance"');
-    expect(CLAIM_JUDGE_SYSTEM).toContain('"ask_is_vote":true or false}');
+    expect(CLAIM_JUDGE_SYSTEM).toContain('"ask_is_vote":true or false,');
   });
   it('the drafter is told never to turn a plain refusal or a plain yes into a doubt', async () => {
     const src = await import('node:fs').then((fs) => fs.readFileSync('src/lib/core-draft.ts', 'utf8'));

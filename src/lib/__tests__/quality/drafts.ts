@@ -197,7 +197,8 @@ export function specCodes(ctx: DraftContext, cand: Candidate): Set<string> {
     add('wrong_side', !!def.assert.side && !!cand.side && cand.side.toUpperCase() !== def.assert.side.toUpperCase());
     add('invented_ask', def.assert.ask_source === 'fixed' && /\b(pass|cap|ban|require|repeal|fund|create|stop|limit)\b/i.test(full));
     const points = barPoints(def, campaign);
-    add('points_missing', points.length > 0 && K.missingPoints(cand.body, points).length > 0);
+    // A letter uses at most one campaign point and none are required, so a missing point is no longer a fault (the owner's rule, letters-points-child).
+    void points;
   }
   const cad = K.checkCadence(full);
   add('cadence', cad.some((x) => x.code === 'cadence'));

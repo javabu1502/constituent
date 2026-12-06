@@ -86,87 +86,96 @@ beforeEach(() => {
   judgeAnswer = 'NO';
 });
 
-describe("coverage 'all': the owner's example", () => {
-  it('carries all three points even when the model keeps dropping them', async () => {
+describe('campaign points: all are given, a letter uses at most one, none is required', () => {
+  it('a letter that carries no point is shipped as it is, with one drafting call and no appended point', async () => {
     drafts = [reply(BAD_LETTER)];
     const { status, json } = await run(campaign());
     expect(status).toBe(200);
-    for (const re of POINT_RES) expect(json.body).toMatch(re);
-    // One retry naming the missing points, then code adds them.
-    const drafting = calls.filter((c) => c.feature === 'core-message');
-    expect(drafting.length).toBe(2);
-    expect(drafting[1].system).toContain('LEFT OUT');
-    expect(drafting[1].system).toContain('Cars are really good');
-    // The supporter's own sentences and the connecting sentences stay.
-    expect(json.body).toContain('My father works at the Department of Corrections');
-    expect(json.body).toContain('AB1 addresses that directly');
-    // The points sit in a last paragraph, which comes before the closing ask.
-    expect(json.body.split('\n\n').pop()).toMatch(/Cars are good/);
-  });
-
-  it('keeps a letter that already makes the points in other words, and makes no extra additions', async () => {
-    const good =
-      'I support AB1 and want to see it pass. Cars are good, and cars are really good for the people who rely on them. We love cars. My father works at the Department of Corrections, and the people there need new vehicles to be safe.';
-    drafts = [reply(good)];
-    const { json } = await run(campaign());
-    expect(json.body).toBe(good);
+    expect(json.body).toBe(BAD_LETTER);
+    for (const re of POINT_RES) expect(json.body).not.toMatch(re);
     expect(calls.filter((c) => c.feature === 'core-message').length).toBe(1);
     expect(calls.filter((c) => c.feature === 'point-check').length).toBe(0);
   });
 
-  it('asks the cheap judge about a reworded point and accepts its yes', async () => {
-    judgeAnswer = 'YES';
-    const reworded =
-      'I support AB1 and want to see it pass. In my view cars are great and cars are excellent. Nobody can say they do not love cars. My father works at the Department of Corrections, and the people there need new vehicles to be safe.';
-    drafts = [reply(reworded)];
+  it('the same holds when the campaign says coverage is all, fit, or nothing at all', async () => {
+    for (const coverage of ['all', 'fit', null]) {
+      calls.length = 0;
+      drafts = [reply(BAD_LETTER)];
+      const { json } = await run(campaign({ talking_points_coverage: coverage }));
+      expect(json.body).toBe(BAD_LETTER);
+      expect(calls.filter((c) => c.feature === 'core-message').length).toBe(1);
+    }
+  });
+
+  it('keeps a letter that uses one point in its own words', async () => {
+    const one = 'I support AB1 and want to see it pass. My father works at the Department of Corrections, and the people there need new vehicles to be safe. The vehicles they depend on are not up to the job, and AB1 revises the vehicle provisions for the department.';
+    drafts = [reply(one)];
     const { json } = await run(campaign());
-    expect(json.body).toBe(reworded);
-    expect(calls.some((c) => c.feature === 'point-check')).toBe(true);
+    expect(json.body).toBe(one);
     expect(calls.filter((c) => c.feature === 'core-message').length).toBe(1);
   });
 
-  it('puts the points in the prompt without any judgement of them', async () => {
+  it('lists every point for the drafter and tells it to use at most one, or none', async () => {
     drafts = [reply(BAD_LETTER)];
     await run(campaign());
     const first = calls.find((c) => c.feature === 'core-message')!;
-    expect(first.system).toContain('Carry EVERY one of them (there are 3)');
-    expect(first.system).toContain('judge whether it is good, relevant or sensible');
+    expect(first.system).toContain('A letter uses AT MOST ONE of them');
+    expect(first.system).toContain('the one that connects most directly to something this constituent said');
+    expect(first.system).toContain('use none');
+    expect(first.system).toContain('about 80 words or more of their own material');
+    expect(first.system).toContain('every number, date, bill provision and named program');
+    expect(first.system).toContain('in the letter\'s own voice');
+    expect(first.system).toContain('Never list points, never open the letter with one');
+    expect(first.system).toContain('The constituent\'s own words come first and take most of the letter');
+    expect(first.system).not.toContain('Carry EVERY');
+    expect(first.system).not.toContain('WEAVING PLAN');
+    expect(first.user).toContain('use at most one, or none');
     expect(first.user).toContain('1. Cars are good');
     expect(first.user).toContain('3. We love Cars');
   });
 
-  it('is the default when the row has no coverage set', async () => {
+  it('gives no extra room for many points: the length rule is the same with eight points as with three', async () => {
+    const eight = Array.from({ length: 8 }, (_, i) => `Point number ${i + 1} about vehicles`).join('\n');
     drafts = [reply(BAD_LETTER)];
-    const { json } = await run(campaign({ talking_points_coverage: null }));
-    for (const re of POINT_RES) expect(json.body).toMatch(re);
+    await run(campaign({ message_template: eight }));
+    const first = calls.find((c) => c.feature === 'core-message')!;
+    expect(first.system).not.toMatch(/may run to \d+ words/);
+    expect(first.user).toContain('8. Point number 8 about vehicles');
   });
 
-  it('carries more than five points too: all means all', async () => {
-    const six = ['Cars are good', 'Cars are really good', 'We love Cars', 'Trucks are fine', 'Vans are great', 'Buses are fun'];
+  it('a short point per line is still parsed and listed', async () => {
     drafts = [reply(BAD_LETTER)];
-    const { json } = await run(campaign({ message_template: six.join('\n') }));
-    for (const p of six) expect(json.body.toLowerCase()).toContain(p.toLowerCase());
+    await run(campaign({ message_template: 'Cars rock\nVans roll' }));
+    const first = calls.find((c) => c.feature === 'core-message')!;
+    expect(first.user).toContain('1. Cars rock');
+    expect(first.user).toContain('2. Vans roll');
   });
 
-  it('a one-word-per-line short point is not dropped by the parser', async () => {
-    drafts = [reply(BAD_LETTER)];
-    const { json } = await run(campaign({ message_template: 'Cars rock\nVans roll' }));
-    expect(json.body).toMatch(/Cars rock/);
-    expect(json.body).toMatch(/Vans roll/);
+  it('a draft that pastes the one point whole is sent back once, asked for at most one in the letter\'s voice', async () => {
+    const p1 = 'Corrections vehicles wear out after ten years of daily use, and the state has no schedule for replacing them before they fail on the road with staff aboard.';
+    const p2 = 'Every year the department spends more on repairs to its oldest vehicles than it would spend on a planned replacement schedule for the whole fleet.';
+    const pasted = `I support AB1. My father works at the Department of Corrections and the people there need new vehicles to be safe. ${p1} ${p2}`;
+    // The mock hands out replies in call order: the stance read, the first draft, the claim judge, then the second draft.
+    drafts = [reply(BAD_LETTER), reply(pasted), reply(BAD_LETTER), reply(BAD_LETTER)];
+    await run(campaign({ message_template: `${p1}\n${p2}` }));
+    const drafting = calls.filter((c) => c.feature === 'core-message');
+    expect(drafting.length).toBe(2);
+    expect(drafting[1].system).toContain('COPIED the campaign talking points word for word');
+    expect(drafting[1].system).toContain('Use at most one point');
+    expect(drafting[1].system).not.toContain('EVERY talking point');
+  });
+
+  it('the cosponsor ask comes from the campaign ask and not from any point', async () => {
+    drafts = [reply(BAD_LETTER, { ask: 'Please cosponsor AB1.' })];
+    const withPoints = await (await draftCoreMessage({ campaignSlug: 'ab1', personalWhy: 'I think we should pass this bill my father works at the department of corrections. they need new vehicles to be safe', interview: INTERVIEW } as never, campaign())).json() as { ask: string };
+    drafts = [reply(BAD_LETTER, { ask: 'Please cosponsor AB1.' })];
+    const noPoints = await (await draftCoreMessage({ campaignSlug: 'ab1', personalWhy: 'I think we should pass this bill my father works at the department of corrections. they need new vehicles to be safe', interview: INTERVIEW } as never, campaign({ message_template: '' }))).json() as { ask: string };
+    expect(withPoints.ask).toBe('Please cosponsor AB1.');
+    expect(noPoints.ask).toBe(withPoints.ask);
   });
 });
 
-describe("coverage 'fit'", () => {
-  it('lets the model leave points out and adds nothing', async () => {
-    drafts = [reply(BAD_LETTER)];
-    const { json } = await run(campaign({ talking_points_coverage: 'fit' }));
-    expect(json.body).toBe(BAD_LETTER);
-    const first = calls.find((c) => c.feature === 'core-message')!;
-    expect(first.system).toContain('leave out any that do not fit');
-    expect(first.system).not.toContain('Carry EVERY');
-    expect(calls.filter((c) => c.feature === 'core-message').length).toBe(1);
-  });
-
+describe("coverage settings still resolve as before (the page reads them)", () => {
   it('thank-you steps and official weigh-ins behave as fit', async () => {
     const { effectiveCoverage } = await import('../talking-points');
     expect(effectiveCoverage({ talking_points_coverage: 'all', stage_goal: 'thank_you' })).toBe('fit');
@@ -199,7 +208,7 @@ describe('the sentence on the page', () => {
 });
 
 describe('Spanish campaign path', () => {
-  it('still carries every point when the supporter writes in Spanish', async () => {
+  it('adds no point to an English letter when the supporter writes in Spanish', async () => {
     drafts = [reply(BAD_LETTER, { body_es: 'Apoyo AB1 y quiero que se apruebe. Mi padre trabaja en el Departamento de Correcciones y necesitan vehiculos nuevos.' })];
     const { status, json } = await run(campaign(), {
       personalWhy: 'Creo que debemos aprobar este proyecto. Mi padre trabaja en el departamento de correcciones y necesitan vehiculos nuevos para estar seguros.',
@@ -209,7 +218,8 @@ describe('Spanish campaign path', () => {
       ],
     });
     expect(status).toBe(200);
-    for (const re of POINT_RES) expect(json.body).toMatch(re);
+    for (const re of POINT_RES) expect(json.body).not.toMatch(re);
+    expect(json.body).not.toMatch(/veces|Cars/);
   });
 });
 
