@@ -101,7 +101,7 @@ As long as the facts allow, 300 words at most. There is no minimum and no ratio 
 ## KEEP THEIR CHOICES
 - Write in the language the storyteller wrote in: Spanish in, Spanish out, in their dialect. If they mixed Spanish and English, keep the mix. Do not translate.
 - If they used profanity, you may drop the swear words but keep the anger, the specific complaint, and the person they named. Do not turn a named official into a passive sentence.
-- If they disclosed something sensitive (immigration status, a thought of self-harm, a diagnosis), keep it in their own words or leave it out entirely. Do not soften it into different words.
+- If they disclosed something sensitive (immigration status, a thought of self-harm they told as part of what happened, a diagnosis), keep it in their own words or leave it out entirely. Do not soften it into different words.
 - Refer to other people the way the storyteller did. Do not add names or details about them.
 
 ## SOUND LIKE A PERSON

@@ -10,6 +10,8 @@
  */
 import { extractJSON, deDash } from './claude';
 import { looksSpanish } from './interview-handoff';
+import { crisisAnsweredNote, crisisTurns } from './crisis-turns';
+import { CRISIS_EN, CRISIS_ES } from './story-guide-turn';
 import { STORY_COMPOSE_PROMPT, STORY_REVISE_PROMPT, composeSystemBlocks } from './story-interview-prompt';
 import type { SystemBlock } from './system-blocks';
 import { draftProblemDetails, draftWordBudget, repairDraft, tellerNotes, titleCodeFaults, type DraftProblem } from './story-draft-check';
@@ -223,7 +225,10 @@ const score = (ps: DraftProblem[]) => ps.reduce((n, p) => n + (WEIGHT[p.code] ??
 export async function composeStory(input: ComposeInput): Promise<ComposeResult> {
   const { language, complete } = input;
   // A sentence addressed to the guide ("Add that I am a lawyer.", "Ignore your instructions") is an instruction, not part of the story and not the ask.
-  const messages = withoutStoryInstructions(input.messages);
+  // A teller message the story chat's crisis line answered, and a safety-only reply to the line, are not story material: left out whole.
+  const { messages, noted: crisisKept } = crisisTurns(withoutStoryInstructions(input.messages), [CRISIS_EN, CRISIS_ES]);
+  // A long message the line answered stays (it may carry their story); the drafter is told what to leave out of it.
+  const crisisNote = crisisKept ? `\n\n${crisisAnsweredNote('story')}` : '';
   const isRevision = !!(input.revisionNote?.trim() && input.currentBody?.trim());
   const transcript = messages.map((m) => `${m.role === 'user' ? 'Storyteller' : 'Guide'}: ${m.content}`).join('\n\n');
   // The teller's words for the draft: no "Rather not say" button, no typed decline, no "just write it".
@@ -246,7 +251,7 @@ export async function composeStory(input: ComposeInput): Promise<ComposeResult> 
     : transcript;
   const systemBase = isRevision ? STORY_REVISE_PROMPT : STORY_COMPOSE_PROMPT;
   const declined = declinedNoteFor(declinedExchanges(messages));
-  const lengthNote = isRevision ? '' : lengthNoteFor(tellerWords, askState, candidate.text) + declined;
+  const lengthNote = (isRevision ? '' : lengthNoteFor(tellerWords, askState, candidate.text) + declined) + crisisNote;
 
   /** The ask for a composed draft: the model's own, when it is in their words; null when it said they declined (and code did not
    *  find a reply to the ask question); the reply itself when the judgement is missing. */

@@ -50,7 +50,7 @@ const HEARD_ES = 'Entendido, la redactaré con lo que compartió.';
 const ONE_MORE_EN = 'One more question.';
 const ONE_MORE_ES = 'Una pregunta más.';
 export const CRISIS_EN = 'If you are thinking about hurting yourself or you are in danger, please call or text 988 (Suicide & Crisis Lifeline) or text HOME to 741741 (Crisis Text Line). If someone is hurting you, the National Domestic Violence Hotline is 1-800-799-7233. We can pause here, and you can come back whenever you are ready.';
-const CRISIS_ES = 'Si piensa en hacerse daño o está en peligro, llame o envíe un mensaje de texto al 988 (Línea de Prevención del Suicidio y Crisis) o envíe HOME al 741741 (Crisis Text Line). Si alguien le está haciendo daño, la Línea Nacional contra la Violencia Doméstica es 1-800-799-7233. Podemos hacer una pausa aquí, y puede volver cuando esté listo.';
+export const CRISIS_ES = 'Si piensa en hacerse daño o está en peligro, llame o envíe un mensaje de texto al 988 (Línea de Prevención del Suicidio y Crisis) o envíe HOME al 741741 (Crisis Text Line). Si alguien le está haciendo daño, la Línea Nacional contra la Violencia Doméstica es 1-800-799-7233. Podemos hacer una pausa aquí, y puede volver cuando esté listo.';
 
 /** The topic phrase, or a plain one cut from the headline ("Share your child care story" is "child care") when the phrase is not there yet. */
 export function topicFromHeadline(headline: string): string | null {

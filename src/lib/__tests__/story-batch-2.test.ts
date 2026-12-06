@@ -95,9 +95,9 @@ describe('6. a raw campaign post drops the crisis turn from personalWhy too', ()
     expect(out.personalWhy).toContain('She is alone all day now.');
     expect(out.personalWhy).not.toMatch(/(^|\n)ok(\n|$)/);
   });
-  it('without a campaign slug nothing changes', () => {
+  it('a /contact post (no campaign slug) is filtered the same way', () => {
     const out = withoutWithheldWords(base({}));
-    expect(out.personalWhy).toContain('pastillas');
+    expect(out.personalWhy).not.toContain('pastillas');
   });
   it('a short ordinary turn never removes a word from a sentence', () => {
     const out = withoutWithheldWords(base({ campaignSlug: 'x', personalWhy: 'My mother lost her aide hours. She said ok when I asked. ok' }));

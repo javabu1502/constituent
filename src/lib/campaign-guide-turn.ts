@@ -252,10 +252,9 @@ async function runTurn(opts: CampaignTurnOptions, known: string[], preJudged: Ca
   const danger = await crisis;
   if (danger || latestCrisis || crisisAsk(messages)) {
     // The wording call is told what was decided, so the model does not write its own resources reply.
-    checkNote = `## SAFETY CHECK DONE\nA safety check already ran on their recent messages. ${danger ? 'The app has already sent the crisis resources line.' : 'No crisis resources are needed.'} Do not write resources, hotline numbers or a safety reply. Carry on with the conversation as instructed.`;
+    checkNote = `## SAFETY CHECK DONE\nA safety check already ran on their recent messages. No crisis resources are needed. Do not write resources, hotline numbers or a safety reply. Carry on with the conversation as instructed.`;
   }
   if (danger) {
-    prefix = lines.crisis[lang];
     if (!latestCrisis) {
       // The judge found danger the word pattern did not: their latest message is kept out of the answers, as when the pattern fires.
       const at = messages.length - 1 - [...messages].reverse().findIndex((m) => m.role === 'user');
@@ -266,6 +265,8 @@ async function runTurn(opts: CampaignTurnOptions, known: string[], preJudged: Ca
       state.users[state.users.length - 1] = { ...u, text: real, words: wordCount(real) };
       ceiling = campaignCeiling(state.answers);
     }
+    // The line goes alone: no question and no wording or sufficiency call this turn. The next turn asks as usual.
+    return done(lines.crisis[lang], 'say', 'crisis', 'fixed');
   } else if (latestCrisis) { lastIsStory = true; state = deriveState(campaignGuideDef, ctx, messages, { lastIsStory: true }); ceiling = campaignCeiling(state.answers); }
   const lastUser = state.users[state.users.length - 1];
   // An accusation or an instruction about a named person: the plain line, then the interview goes on (the rest of the message, if any, is theirs). Anything else off topic keeps the Contact page line.
