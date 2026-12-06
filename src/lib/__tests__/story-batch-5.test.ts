@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
+import { draftProblemDetails } from '../story-draft-check';
 import { composeStory } from '../story-compose';
 
 const src = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
@@ -54,5 +55,23 @@ describe('3 to 5. prompt text', () => {
   });
   it('title judge: cause and effect without because', () => {
     expect(src('story-compose.ts')).toContain('even without the word "because"');
+  });
+});
+
+describe('fix-ups', () => {
+  const p = src('story-interview-prompt.ts');
+  it('the campaign text is not the teller\'s, and no cause join is invited', () => {
+    expect(p).toContain("the campaign's text is never the teller's words and is never a fact about them");
+    expect(p).toContain('Never join two of their facts with a cause, a reason or an amount they did not state');
+    expect(p).not.toContain('Me da coraje, porque');
+  });
+  it('both blunt sentences stay', () => {
+    expect(p).toContain('are two separate sentences of theirs and both stay; one is not a repeat of the other');
+  });
+  it('"each time" and "cada vez" are flagged only when the teller did not write them', () => {
+    const body = 'Each time I called, they said August. Cada vez era lo mismo.';
+    const none = (teller: string) => draftProblemDetails(body, teller, null).some((x) => x.code === 'frequency');
+    expect(none('I called four times and they said August was the first opening. Era lo mismo.')).toBe(true);
+    expect(none('Each time I called, they said August. Cada vez era lo mismo.')).toBe(false);
   });
 });
