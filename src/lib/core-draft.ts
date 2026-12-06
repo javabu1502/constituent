@@ -15,7 +15,8 @@ import { judgeClaims, claimRedraftNote, redraftLoses, type ClaimVerdict, type Pe
 import { readStance } from '@/lib/person-stance';
 import { weavePlan, weavePlanText, reorderBlock } from '@/lib/letter-weave';
 import { detectStance, detectViewOfCampaign, isInjection, classifyAnswer as classifyGuideAnswer } from '@/lib/guide-engine';
-import { withoutInstructions, withholdSentences } from '@/lib/campaign-guide-state';
+import { CRISIS, withoutInstructions, withholdSentences } from '@/lib/campaign-guide-state';
+import { crisisAnsweredNote, crisisTurns } from '@/lib/crisis-turns';
 import { hasFixedPosition, resolveCampaignStance } from '@/lib/campaign-stance';
 import { classifyAnswer } from '@/lib/answer-kind';
 import { parseTalkingPoints, effectiveCoverage, missingPoints, appendMissingPoints, type PointJudge } from '@/lib/talking-points';
@@ -366,6 +367,8 @@ export async function draftCoreMessage(dataIn: CoreInput, campaignIn: CoreCampai
   const ownRegister = original ? [] : registerTurns.length ? registerTurns : [inOwn].filter(Boolean);
   const registerRule = ownRegister.length ? `\n- ${registerNote(senderRegister(ownRegister))}` : '';
 
+  // A long message the crisis line answered stays in the interview (it may carry their story); the drafter is told what to leave out of it.
+  const crisisNote = crisisTurns(dataIn.interview ?? [], [CRISIS.en, CRISIS.es]).noted ? `\n\n${crisisAnsweredNote('letter')}` : '';
   const system = `You draft the CORE of a constituent's message to elected officials. The core is the constituent's own case — it will later be wrapped with a greeting, an official-specific opening, a closing ask, and a signature. Because of that:
 
 - Do NOT address any official, reference any specific official, or assume which chamber or committee will read it.
@@ -433,7 +436,7 @@ unless one chamber plainly cannot act. Never contradict what you wrote in
 jurisdiction_reason: if the reason names senators, this is "senate".
 
 ${officialStance ? '\nAlso write "side": the answer you argued for, exactly "YES" or "NO".\n' : ''}${weaveText ? `\n${weaveText}\n` : ''}${original ? '\nThe constituent wrote in Spanish, but the letter goes to an English-speaking office: "body", "subject", "opening" and "ask" are all in ENGLISH. Also write "body_es": a faithful Spanish rendering of "body", sentence for sentence, so they can read what is being sent in their name. Same facts, same order, nothing added. No dashes.\n' : ''}
-Return ONLY JSON. When the person's words refuse the campaign's request, you still return only the JSON object, with no prose before it; the refusal is handled elsewhere. Inside JSON string values, write any quotation marks as single quotes or escape them with a backslash. Never explain, refuse, or add notes: {"body": "...", "subject": "...", "opening": "...", "standing": "...", "ask": "..."${officialStance ? ', "side": "YES"|"NO"' : ''}${original ? ', "body_es": "..."' : ''}, "jurisdiction_reason": "...", "federal_chamber": "senate"|"house"|"both", "jurisdiction": {"federal": 0|1|2, "state": 0|1|2, "local": 0|1|2}}`;
+Return ONLY JSON. When the person's words refuse the campaign's request, you still return only the JSON object, with no prose before it; the refusal is handled elsewhere. Inside JSON string values, write any quotation marks as single quotes or escape them with a backslash. Never explain, refuse, or add notes: {"body": "...", "subject": "...", "opening": "...", "standing": "...", "ask": "..."${officialStance ? ', "side": "YES"|"NO"' : ''}${original ? ', "body_es": "..."' : ''}, "jurisdiction_reason": "...", "federal_chamber": "senate"|"house"|"both", "jurisdiction": {"federal": 0|1|2, "state": 0|1|2, "local": 0|1|2}}${crisisNote}`;
 
   // The precise action the ask sentence must carry (validated after).
   const stanceVerb =

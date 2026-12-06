@@ -10,7 +10,7 @@
  */
 import { extractJSON } from './claude';
 import { crisisAsk, startCrisisCheck, type CrisisJudge } from './crisis-check';
-import { dropCrisisTurns } from './crisis-turns';
+import { crisisAnsweredNote, crisisTurns } from './crisis-turns';
 import { CRISIS as CRISIS_LINES } from './campaign-guide-state';
 import { appendToSystem, type SystemPrompt } from './system-blocks';
 import { assessContactNeeds, questionAlreadyAnswered, type NeedsCaller } from './contact-guide-needs';
@@ -68,7 +68,7 @@ export async function contactGuideTurn(rawMessages: ReadonlyArray<Msg>, deps: Co
   // without a message the crisis line answered and a safety-only reply to the line, so that message never reaches the hand-off or the letter.
   const crisisLines = [CRISIS_LINES.en, CRISIS_LINES.es];
   const crisisCheck = startCrisisCheck(rawMessages, deps.crisisCall, crisisLines);
-  const messages = dropCrisisTurns(rawMessages, crisisLines);
+  const { messages, noted: crisisKept } = crisisTurns(rawMessages, crisisLines);
   const typed = messages as Msg[];
   const ownTurns = messages.filter((m) => m.role === 'user').map((m) => m.content);
   const progress = campaignGuideProgress(messages);
@@ -187,7 +187,9 @@ export async function contactGuideTurn(rawMessages: ReadonlyArray<Msg>, deps: Co
       ? given
       : { ...given, decision: { ...given.decision, mode: 'handoff' as const, missing: null, reason: 'budget' as const }, system: buildInterviewSystemBlocks(given.userTurns, false, { ...given.decision, mode: 'handoff', missing: null, reason: 'budget' }), prefill: INTERVIEW_HANDOFF_PREFILL };
     const revising = plan.decision.reason === 'revising';
-    const raw = await complete(plan.system, typed, 600, plan.prefill);
+    // A long message the crisis line answered stays in the transcript; the hand-off model is told what to leave out of issue, ask and personalWhy.
+    const handoffSystem = crisisKept ? appendToSystem(plan.system, `\n\n## NOTE\n${crisisAnsweredNote('letter')}`) : plan.system;
+    const raw = await complete(handoffSystem, typed, 600, plan.prefill);
     let block = tryParseInterviewResult(raw);
     // Not a block (the model asked something instead): what it said goes through unchanged.
     if (!block) return done({ kind: 'handoff', text: raw, source: 'handoff-unparsed', trace });
@@ -200,7 +202,7 @@ export async function contactGuideTurn(rawMessages: ReadonlyArray<Msg>, deps: Co
     if (fault) {
       trace.push(`issue "${block.issue}" rejected: ${fault}`);
       const again = await complete(
-        appendToSystem(plan.system, `\n\n## CORRECTION\nYour "issue" was "${block.issue}", and ${fault}. Write the whole block again. Make "issue" a noun phrase of at most 8 words that names the thing, using only words the person wrote, for example "library hours at the downtown branch" or "the weekend paratransit rides". Never a sentence, never a clause with a verb, never a list, never a person's name.`),
+        appendToSystem(handoffSystem, `\n\n## CORRECTION\nYour "issue" was "${block.issue}", and ${fault}. Write the whole block again. Make "issue" a noun phrase of at most 8 words that names the thing, using only words the person wrote, for example "library hours at the downtown branch" or "the weekend paratransit rides". Never a sentence, never a clause with a verb, never a list, never a person's name.`),
         typed,
         600,
         plan.prefill,

@@ -9,7 +9,10 @@ import { CRISIS_EN, storyGuideTurn } from '../story-guide-turn';
 import { composeStory } from '../story-compose';
 import { CRISIS } from '../campaign-guide-state';
 import { INTERVIEW_GREETING } from '../interview-system-prompt';
-import { withoutWithheldWords } from '../core-draft';
+import { withoutWithheldWords, draftCoreMessage } from '../core-draft';
+import { crisisTurns, crisisAnsweredNote } from '../crisis-turns';
+import { systemText } from '../system-blocks';
+import { vi } from 'vitest';
 
 const G = (content: string) => ({ role: 'assistant' as const, content });
 const U = (content: string) => ({ role: 'user' as const, content });
@@ -83,11 +86,10 @@ describe('the next turn asks its question as usual', () => {
     expect(r.wording).toBeGreaterThan(0);
     for (const msgs of r.seen) expect(msgs).not.toContain(PILLS);
   });
-  it('/contact: a safety-only reply after the line gets an ordinary line, not the crisis line again', async () => {
+  it('/contact: a safety-only reply after the line gets the normal opening question, not the crisis line again', async () => {
     const r = await contactRun(after(INTERVIEW_GREETING, CRISIS.en, "I'm ok, thanks"), false);
-    // With the answered message and the safety reply left out there is nothing new from them: the chat answers with its ordinary line, not the crisis line again.
-    expect(r.t.text).toBeTruthy();
-    expect(r.t.text).not.toContain('988');
+    // With the answered message and the safety reply left out there is nothing new from them: the chat's normal opening question (SAY_LINES.topic_question), not the crisis line again.
+    expect(r.t.text).toBe('What do you want to write to your officials about?');
     for (const msgs of r.seen) expect(msgs).not.toContain("I'm ok, thanks");
   });
 });
@@ -119,5 +121,71 @@ describe('the message the line answered stays out of the drafts', () => {
     const messages = [G('Hi.'), U('Years ago I thought about ending my life, and then I found a counselor.'), G('What changed?'), U('The clinic closed in March.')];
     await composeStory({ messages, language: 'en', topic: ['clinics'], complete: async (b, user) => (prompts.push(b.map((x) => x.text).join('\n') + '\n' + user), JSON.stringify({ title: 'Clinic', body: 'The clinic closed.', notes: [] })) });
     expect(prompts.join('\n')).toContain('Years ago I thought about ending my life');
+  });
+});
+
+const LONG = 'My husband says he will kill me tonight. The shelter in Elko has been full for three weeks and the county cut its funding in March, so there is no bed for us. I have called every number on the county list and each one told me to try again next week. My two kids are sleeping in the car behind the grocery store and the winter is coming, and nobody at the county office will tell me what happens next or who decides.';
+const SHORT = 'I have the pills and I will use them tonight, I am done with it all.';
+
+describe('a long message the line answered stays, with a note; a short one goes', () => {
+  const lines = [CRISIS.en];
+  it('12 words: dropped. 60 words: kept and counted', () => {
+    expect(SHORT.split(/\s+/).length).toBeLessThanOrEqual(30);
+    expect(LONG.split(/\s+/).length).toBeGreaterThan(55);
+    const short = crisisTurns([G('Hi'), U(SHORT), G(CRISIS.en), U('Please fund it.')], lines);
+    expect(short.messages.map((m) => m.content)).toEqual(['Hi', CRISIS.en, 'Please fund it.']);
+    expect(short.noted).toBe(0);
+    const long = crisisTurns([G('Hi'), U(LONG), G(CRISIS.en), U('Please fund it.')], lines);
+    expect(long.messages.map((m) => m.content)).toEqual(['Hi', LONG, CRISIS.en, 'Please fund it.']);
+    expect(long.noted).toBe(1);
+    expect(crisisAnsweredNote('letter')).toBe('One of their messages was answered with a crisis line. Leave out of the letter any statement in it that they are in danger now or are thinking of harming themselves. Keep everything else that message says, in their words.');
+  });
+  it('story drafter input carries the note and the whole message', async () => {
+    const prompts: string[] = [];
+    await composeStory({ messages: [G('Hi.'), U(LONG), G(CRISIS_EN), U('Please fund it.')], language: 'en', topic: ['shelter'], complete: async (b, user) => (prompts.push(b.map((x) => x.text).join('\n') + '\n' + user), JSON.stringify({ title: 'No bed', body: 'The shelter in Elko is full.', notes: [] })) });
+    const all = prompts.join('\n');
+    expect(all).toContain(crisisAnsweredNote('story'));
+    expect(all).toContain('The shelter in Elko has been full for three weeks');
+    const short: string[] = [];
+    await composeStory({ messages: [G('Hi.'), U(SHORT), G(CRISIS_EN), U('Please fund it.')], language: 'en', topic: ['shelter'], complete: async (b, user) => (short.push(b.map((x) => x.text).join('\n') + '\n' + user), JSON.stringify({ title: 'x', body: 'The shelter is full and I need help.', notes: [] })) });
+    expect(short.join('\n')).not.toContain('answered with a crisis line');
+    expect(short.join('\n')).not.toContain('pills');
+  });
+});
+
+describe('the letter drafter input carries the note (campaign and /contact)', () => {
+  it('campaign and /contact posts keep the long message and add the note; a short one adds none', async () => {
+    const seen: string[] = [];
+    const claude = await import('../claude');
+    const spy = vi.spyOn(claude, 'callClaude').mockImplementation(async (system: unknown, user: string) => { seen.push(`${typeof system === 'string' ? system : JSON.stringify(system)}\n${user}`); return JSON.stringify({ body: 'The shelter in Elko is full.', subject: '', opening: 'I am writing about the shelter.', ask: 'Please fund it.', jurisdiction: { federal: 0, state: 0, local: 2 }, jurisdiction_reason: 'x', federal_chamber: 'both' }); });
+    const camp = { headline: 'Shelter funding', description: 'Fund shelters.', direction: 'support', message_template: null, ask: null, is_official: false, bill_ref: null, bill_title: null, stage_goal: null, bill_level: null, target_level: null, talking_points_coverage: 'fit' } as never;
+    const interview = (first: string) => [G('Hi'), U(first), G(CRISIS.en), U('Please fund it.')];
+    for (const extra of [{ campaignSlug: 'x' }, { issue: 'shelter funding' }]) {
+      seen.length = 0;
+      await draftCoreMessage({ ...extra, personalWhy: LONG, interview: interview(LONG) } as never, extra.campaignSlug ? camp : null).catch(() => undefined);
+      const joined = seen.join('\n');
+      expect(joined, JSON.stringify(extra)).toContain(crisisAnsweredNote('letter'));
+      expect(joined).toContain('The shelter in Elko has been full for three weeks');
+      seen.length = 0;
+      await draftCoreMessage({ ...extra, personalWhy: 'Please fund it.', interview: interview(SHORT) } as never, extra.campaignSlug ? camp : null).catch(() => undefined);
+      expect(seen.join('\n')).not.toContain('answered with a crisis line');
+    }
+    spy.mockRestore();
+  });
+  it('the /contact hand-off model gets the note when a long answered message is kept', async () => {
+    const systems: string[] = [];
+    const block = '```json\n' + JSON.stringify({ ready: true, issue: 'shelter funding', issueCategory: 'Housing', ask: 'Please fund it.', personalWhy: 'No bed for three weeks.', suggestedTone: 'professional' }) + '\n```';
+    const run = async (first: string) => {
+      systems.length = 0;
+      await contactGuideTurn([G(INTERVIEW_GREETING), U(first), G(CRISIS.en), U('Please restore the shelter funding.'), G('What has it cost you?'), U('We waited three weeks for a bed at the shelter in Elko.')], {
+        complete: async (system, _m, _max, prefill) => { const text = systemText(typeof system === 'string' ? [{ text: system }] : system); if (prefill) { systems.push(text); return block; } return OFFICIALS; },
+        needsCall: async () => JSON.stringify({ issue: true, ask: true, personal: true, specific: true, issues: [], same_officials: true, stated: [], happened: 'yes', affects: { yes: true, quote: 'We waited three weeks for a bed at the shelter in Elko.' } }),
+        answeredCall: async () => JSON.stringify({ already_answered: false }),
+        crisisCall: async () => '{"danger": false}',
+      });
+      return systems.join('\n');
+    };
+    expect(await run(LONG)).toContain(crisisAnsweredNote('letter'));
+    expect(await run(SHORT)).not.toContain('answered with a crisis line');
   });
 });
