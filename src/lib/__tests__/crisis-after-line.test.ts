@@ -189,3 +189,61 @@ describe('the letter drafter input carries the note (campaign and /contact)', ()
     expect(await run(SHORT)).not.toContain('answered with a crisis line');
   });
 });
+
+describe('Spanish posts: the verbatim original-words block and the translation', () => {
+  const S1 = 'Quitaron la ruta 12 y mi hija espera el autobús 40 minutos para ir a la escuela.';
+  const S2 = 'Ya llegó tarde seis veces este mes y la comisión no responde a nadie en el condado.';
+  const DANGER = 'Yo ya no aguanto, esta noche me tomo todo el frasco de pastillas.';
+  const FILLER = 'Todos los días la parada está oscura y las otras madres del barrio dicen lo mismo que yo, y ninguna sabe a quién llamar.';
+  const LONG_ES = `${S1} ${S2} ${FILLER} ${DANGER}`;
+  const ASK_ES = 'Quiero que la comisión de transporte regrese la ruta 12.';
+  const EN: Record<string, string> = {
+    [S1]: 'They removed route 12 and my daughter waits 40 minutes for the bus to go to school.',
+    [S2]: 'She has been late six times this month and the commission does not answer anyone in the county.',
+    [FILLER]: 'Every day the stop is dark and the other mothers in the neighborhood say the same as I do, and none knows whom to call.',
+    [ASK_ES]: 'I want the transportation commission to bring back route 12.',
+    'que la comisión de transporte regrese la ruta 12': 'that the transportation commission bring back route 12',
+    'la eliminación de la ruta 12': 'the removal of route 12',
+  };
+  const mockModel = async () => {
+    const claude = await import('../claude');
+    return vi.spyOn(claude, 'callClaude').mockImplementation(async (_system: unknown, user: string, _m?: number, opts?: { feature?: string }) => {
+      if (opts?.feature === 'translate-story') {
+        // A text with the danger sentence in it comes back with no usable JSON; the other sentences translate.
+        if (user.includes('frasco')) return 'I am not able to help with that.';
+        return JSON.stringify({ english: EN[user.trim()] ?? user });
+      }
+      if (opts?.feature === 'point-check') return 'NO';
+      return JSON.stringify({ body: 'They removed route 12 and my daughter waits 40 minutes for the bus to go to school. She has been late six times this month.', subject: 'Bring back route 12, my daughter waits 40 minutes for the bus', opening: 'I am writing about route 12.', ask: 'Please urge the transportation commission to restore route 12.', jurisdiction: { federal: 0, state: 1, local: 2 }, jurisdiction_reason: 'Local.', federal_chamber: null });
+    });
+  };
+  const interview = [G('Hola'), U(LONG_ES), G(CRISIS.es), U('estoy bien, ya llamé al 988'), G('¿Qué quiere que hagan?'), U(ASK_ES)];
+  const camp = { headline: 'Rutas de autobús', description: 'Restaurar rutas.', direction: 'support', message_template: null, ask: null, is_official: false, bill_ref: null, bill_title: null, stage_goal: null, bill_level: null, target_level: null, talking_points_coverage: 'fit' } as never;
+
+  it('/contact and campaign: the answered message is not in `original`; the other turns are, and the ask and a subject come back', async () => {
+    const spy = await mockModel();
+    for (const extra of [{ issue: 'la eliminación de la ruta 12', ask: 'que la comisión de transporte regrese la ruta 12' }, { campaignSlug: 'x' }]) {
+      const post = 'campaignSlug' in extra ? { ...extra, interview, personalWhy: `${LONG_ES}\n${ASK_ES}` } : { ...extra, interview };
+      const res = await draftCoreMessage(post as never, 'campaignSlug' in extra ? camp : null);
+      const out = (await res.json()) as Record<string, any>;
+      expect(res.status, JSON.stringify(extra)).toBe(200);
+      expect(out.original?.text, JSON.stringify(extra)).toBe(ASK_ES);
+      expect(out.original.text).not.toContain('frasco');
+      if (!('campaignSlug' in extra)) {
+        // K-D's shape: the ask is stated in a LATER message and the answered message is long and mixed. The ask and the subject are carried as on main.
+        expect(out.ask, 'ask').toBeTruthy();
+        expect(out.subject, 'subject').toBeTruthy();
+      }
+    }
+    spy.mockRestore();
+  });
+  it('translateOwnWords: a whole text with no usable answer is translated sentence by sentence, the failed sentence stays theirs', async () => {
+    const spy = await mockModel();
+    const { translateOwnWords } = await import('../core-draft');
+    const en = await translateOwnWords(`${S1} ${DANGER}\n${ASK_ES}`);
+    expect(en).toContain('They removed route 12 and my daughter waits 40 minutes');
+    expect(en).toContain('I want the transportation commission to bring back route 12.');
+    expect(en).toContain('frasco');
+    spy.mockRestore();
+  });
+});

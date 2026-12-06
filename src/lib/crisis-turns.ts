@@ -32,7 +32,7 @@ export const crisisAnsweredNote = (kind: 'letter' | 'story'): string =>
   `One of their messages was answered with a crisis line. Leave out of the ${kind} any statement in it that they are in danger now or are thinking of harming themselves. Keep everything else that message says, in their words.`;
 
 /** The messages without the short ones the line answered and without safety-only replies; `noted` counts long answered messages kept (they need the note). */
-export function crisisTurns<T extends Msg>(messages: ReadonlyArray<T>, crisisLines: ReadonlyArray<string>): { messages: T[]; noted: number } {
+export function crisisTurns<T extends Msg>(messages: ReadonlyArray<T>, crisisLines: ReadonlyArray<string>, opts: { dropLong?: boolean } = {}): { messages: T[]; noted: number } {
   const isLine = (text: string) => crisisLines.some((l) => text.trim().startsWith(l));
   const out: T[] = [];
   let noted = 0;
@@ -41,7 +41,8 @@ export function crisisTurns<T extends Msg>(messages: ReadonlyArray<T>, crisisLin
     if (m.role !== 'user') { out.push(m); continue; }
     const next = messages.slice(i + 1).find((x) => x.role === 'assistant');
     if (next && isLine(next.content)) {
-      if (words(m.content) <= CRISIS_SHORT_WORDS) continue;
+      // `dropLong`: for text that is reproduced word for word (the original-words block), where no note can reach it.
+      if (opts.dropLong || words(m.content) <= CRISIS_SHORT_WORDS) continue;
       noted++;
     }
     const prev = messages[i - 1];

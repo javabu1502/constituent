@@ -113,9 +113,10 @@ export type CoreInput = z.infer<typeof coreSchema>;
 
 /** personalWhy with the exact text of each user turn the crisis filter dropped from the interview taken out, and a trimmed turn
  *  replaced by the trimmed text. Every turn is matched only as a whole paragraph, so a dropped turn never takes words out of a story sentence. */
-function withoutCrisisTurns(personalWhy: string, interview: NonNullable<CoreInput['interview']>): string {
+function withoutCrisisTurns(personalWhy: string, interview: NonNullable<CoreInput['interview']>, dropLong = false): string {
   const base = withoutInstructions(interview, [], { crisis: false });
-  const kept = withoutInstructions(interview, [], { crisis: true });
+  // `dropLong`: for the verbatim original-words block, where a long answered message goes too (no note can reach that text).
+  const kept = dropLong ? crisisTurns(base, [CRISIS.en, CRISIS.es], { dropLong: true }).messages : withoutInstructions(interview, [], { crisis: true });
   const swaps: Array<[string, string]> = [];
   let j = 0;
   for (const m of base) {
@@ -178,6 +179,24 @@ export function markerAgrees(turns: string[], direction: 'support' | 'oppose'): 
 }
 const contraryResponse = () => NextResponse.json({ error: 'not_available', reason: 'contrary_stance', message: 'This campaign is for people who share its position. To share a different view, write to your officials from the Write to Your Officials page.' }, { status: 409 });
 
+/**
+ * Their own words into English. When the whole text comes back empty (the translator gave no usable JSON, which happens when a message
+ * states a danger and nothing around it reassures), each sentence is translated alone and a sentence that still fails stays as they wrote it.
+ * Without this the letter was drafted with no English source for its subject and ask, and both were dropped as "not theirs".
+ */
+export async function translateOwnWords(text: string): Promise<string | null> {
+  const whole = await translateToEnglish(text);
+  if (whole) return whole;
+  const lines = text.split('\n');
+  const parts = await Promise.all(lines.map(async (line) => {
+    if (!line.trim()) return { line, done: false };
+    const sentences = line.match(/[^.!?]+[.!?]*\s*/g) ?? [line];
+    const out = await Promise.all(sentences.map((x) => translateToEnglish(x.trim())));
+    return { line: sentences.map((x, i) => out[i] ?? x.trim()).join(' '), done: out.some(Boolean) };
+  }));
+  return parts.some((p) => p.done) ? parts.map((p) => p.line).join('\n') : null;
+}
+
 export async function draftCoreMessage(dataIn: CoreInput, campaignIn: CoreCampaign | null): Promise<NextResponse> {
   const data = withoutWithheldWords(dataIn);
   // A campaign with a fixed direction is never an open weigh-in, whatever else it is flagged as: the position is the campaign's.
@@ -233,7 +252,7 @@ export async function draftCoreMessage(dataIn: CoreInput, campaignIn: CoreCampai
   let original: { language: SupportedLanguage; text: string } | null = null;
   if (inputLanguage === 'es') {
     const [whyEn, issueEn, askEn] = await Promise.all([
-      inOwn ? translateToEnglish(inOwn) : Promise.resolve(null),
+      inOwn ? translateOwnWords(inOwn) : Promise.resolve(null),
       inIssue && detectLanguage(inIssue) === 'es' ? translateToEnglish(inIssue) : Promise.resolve(null),
       inGoal && detectLanguage(inGoal) === 'es' ? translateToEnglish(inGoal) : Promise.resolve(null),
     ]);
@@ -249,8 +268,9 @@ export async function draftCoreMessage(dataIn: CoreInput, campaignIn: CoreCampai
     // Each turn is its own sentence in the block, never run together.
     const theirWords = joinOriginalTurns(
       fromInterview
-        ? interview.filter((m) => m.role === 'user').map((m) => m.content)
-        : inWhy ? (data.personalWhy ?? '').split(/\n+/).filter((l) => !declined.includes(l.trim())) : [],
+        // Reproduced word for word, so a note cannot reach it: any message the crisis line answered (long or short) stays out of this block.
+        ? crisisTurns(interview, [CRISIS.en, CRISIS.es], { dropLong: true }).messages.filter((m) => m.role === 'user').map((m) => m.content)
+        : inWhy ? (data.interview && data.personalWhy ? withoutCrisisTurns(data.personalWhy, data.interview, true) : (data.personalWhy ?? '')).split(/\n+/).filter((l) => !declined.includes(l.trim())) : [],
     );
     if (theirWords) original = { language: 'es', text: theirWords };
   }
@@ -436,7 +456,9 @@ unless one chamber plainly cannot act. Never contradict what you wrote in
 jurisdiction_reason: if the reason names senators, this is "senate".
 
 ${officialStance ? '\nAlso write "side": the answer you argued for, exactly "YES" or "NO".\n' : ''}${weaveText ? `\n${weaveText}\n` : ''}${original ? '\nThe constituent wrote in Spanish, but the letter goes to an English-speaking office: "body", "subject", "opening" and "ask" are all in ENGLISH. Also write "body_es": a faithful Spanish rendering of "body", sentence for sentence, so they can read what is being sent in their name. Same facts, same order, nothing added. No dashes.\n' : ''}
-Return ONLY JSON. When the person's words refuse the campaign's request, you still return only the JSON object, with no prose before it; the refusal is handled elsewhere. Inside JSON string values, write any quotation marks as single quotes or escape them with a backslash. Never explain, refuse, or add notes: {"body": "...", "subject": "...", "opening": "...", "standing": "...", "ask": "..."${officialStance ? ', "side": "YES"|"NO"' : ''}${original ? ', "body_es": "..."' : ''}, "jurisdiction_reason": "...", "federal_chamber": "senate"|"house"|"both", "jurisdiction": {"federal": 0|1|2, "state": 0|1|2, "local": 0|1|2}}${crisisNote}`;
+${crisisNote}
+
+Return ONLY JSON. When the person's words refuse the campaign's request, you still return only the JSON object, with no prose before it; the refusal is handled elsewhere. Inside JSON string values, write any quotation marks as single quotes or escape them with a backslash. Never explain, refuse, or add notes: {"body": "...", "subject": "...", "opening": "...", "standing": "...", "ask": "..."${officialStance ? ', "side": "YES"|"NO"' : ''}${original ? ', "body_es": "..."' : ''}, "jurisdiction_reason": "...", "federal_chamber": "senate"|"house"|"both", "jurisdiction": {"federal": 0|1|2, "state": 0|1|2, "local": 0|1|2}}`;
 
   // The precise action the ask sentence must carry (validated after).
   const stanceVerb =
