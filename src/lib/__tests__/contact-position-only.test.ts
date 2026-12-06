@@ -161,3 +161,23 @@ describe('the label falls back to their own words', () => {
     expect(r.split(' ').length).toBeLessThanOrEqual(6);
   });
 });
+
+describe('declining and keeping are separate outputs', () => {
+  const LINE = "I support the proposed cap on short-term rentals in Reno. I want the city council to pass it. That's just my position.";
+  it('a first-message decline hands off with zero questions and the line stays available to personalWhy', async () => {
+    const { t, questionCalls, payload } = await turn([G, U(LINE)], needs({ declined_personal: true, to_guide: [] }), {
+      blocks: ['```json\n{"ready": true, "issue": "the rental cap", "issueCategory": "Housing", "ask": "pass the cap", "personalWhy": "That\'s just my position.", "suggestedTone": "personal"}\n```'],
+    });
+    expect(t.kind).toBe('handoff');
+    expect(questionCalls).toBe(0);
+    expect(payload?.personalWhy).toContain("just my position");
+  });
+  it('the needs prompt states both outputs with the example line, and lists "I don\'t have a personal story" as to_guide', () => {
+    expect(CONTACT_SYSTEM).toContain('to_guide is a separate output from declined_personal');
+    expect(CONTACT_SYSTEM).toContain("in the first message as well as in a reply");
+    expect(CONTACT_SYSTEM).toContain('"I don\'t have a personal story" (it adds nothing to a letter)');
+  });
+  it('the hand-off prompt tells the model to carry a view without the spoken aside', () => {
+    expect(buildInterviewSystemPrompt(1)).toContain('carry the view without the aside');
+  });
+});

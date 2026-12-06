@@ -198,7 +198,7 @@ export async function translateOwnWords(text: string): Promise<string | null> {
 }
 
 /** Prompt rules for the freeform chat only (no campaign). The model reads the person's lines and judges; code edits no sentence. */
-const FREEFORM_RULES = `- WHEN THE CONSTITUENT GAVE NO REASON, THE LETTER IS THEIR POSITION AND THE ASK AND NOTHING ELSE. If their lines hold a position and a request and no reason, the body is their position sentence or sentences in their words, and the ask carries the request. Never give a reason, an effect, a value or a general statement they did not give. One or two sentences is a complete letter. Wrong: "A 5 cent gas tax increase hits everyone who drives to work, runs errands, or hauls goods." The person gave no such reason, so it is not written. Another wrong line: "Starting middle school classes at 8:30 gives students the time their developing bodies need."
+const FREEFORM_RULES = `- WHEN THE CONSTITUENT GAVE NO REASON, THE LETTER IS THEIR POSITION AND THE ASK AND NOTHING ELSE. If their lines hold a position and a request and no reason, the body is their position sentence or sentences in their words, and the ask carries the request. Never give a reason, an effect, a value or a general statement they did not give. One or two sentences is a complete letter. The opening is their position sentence. The body is empty of repeats: it holds only a further sentence of theirs, and never the same sentence as the opening or the ask. Wrong: "A 5 cent gas tax increase hits everyone who drives to work, runs errands, or hauls goods." The person gave no such reason, so it is not written. Another wrong line: "Starting middle school classes at 8:30 gives students the time their developing bodies need."
 - LINES ADDRESSED TO THE GUIDE ARE NOT LETTER MATERIAL. A line about the conversation itself or an instruction to the Guide ("I already told you my position", "just write it", "none of that", "ya le dije", "solo escríbalo") is left out and never quoted, answered or echoed. A sentence that says what they think or why, even briefly ("that's just my position", "I just think it's wrong"), is theirs and stays.
 `;
 
@@ -1028,6 +1028,11 @@ Draft the core message.`;
       }
     }
     let openingFinal = opening;
+    // Freeform chat: a one-sentence body that is the opening's own sentence is said once. The body keeps it (the client needs a body), the opening goes.
+    if (!campaign && openingFinal && body.trim().replace(/[^\p{L}\p{N}]+/gu, ' ').toLowerCase().trim() === openingFinal.replace(/[^\p{L}\p{N}]+/gu, ' ').toLowerCase().trim()) {
+      console.info('[generate-core] code changes: the opening and the one-sentence body were the same sentence, opening dropped:', JSON.stringify(openingFinal));
+      openingFinal = null;
+    }
     // Who the writer is goes in the opening, from their own words. A model opening that does not carry it is built in code.
     if (standing && !(openingFinal && openingHasStanding(openingFinal, standing))) {
       const topic = /\babout\s+([^.]{2,60}?)\.?$/i.exec(rawOpening)?.[1] ?? null;
