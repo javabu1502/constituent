@@ -140,7 +140,7 @@ export async function contactGuideTurn(rawMessages: ReadonlyArray<Msg>, deps: Co
       // A stake or detail question is written with its own short prompt that never mentions the hand-off, so the model cannot answer with the block.
       call: (extra) => {
         const base: SystemPrompt = decision.missing === 'personal' || decision.missing === 'detail'
-          ? buildQuestionOnlySystem(decision.missing, { facts: decision.facts, happened: needs?.happened, questionBack, lang, asked: earlier.slice(-3) })
+          ? buildQuestionOnlySystem(decision.missing, { facts: decision.facts, happened: needs?.happened, questionBack, lang, asked: earlier.slice(-3), positionAsk: needs?.ask === true && askedTimes === 0 && !needs.personal && !needs.stake })
           : system;
         return complete(extra ? appendToSystem(base, `\n\n## CORRECTION\n${extra}`) : base, typed, 300);
       },
@@ -205,7 +205,7 @@ export async function contactGuideTurn(rawMessages: ReadonlyArray<Msg>, deps: Co
     if (fault) {
       trace.push(`issue "${block.issue}" rejected: ${fault}`);
       const again = await complete(
-        appendToSystem(handoffSystem, `\n\n## CORRECTION\nYour "issue" was "${block.issue}", and ${fault}. Write the whole block again. Make "issue" a noun phrase of at most 8 words that names the thing, using only words the person wrote, for example "library hours at the downtown branch" or "the weekend paratransit rides". Never a sentence, never a clause with a verb, never a list, never a person's name. Also fill "issue_short" with the same topic in at most 6 words.`),
+        appendToSystem(handoffSystem, `\n\n## CORRECTION\nYour "issue" was "${block.issue}", and ${fault}. Write the whole block again. Make "issue" a noun phrase of at most 10 words that names the thing, using only words the person wrote, for example "library hours at the downtown branch", "the weekend paratransit rides" or "the new roundabout at Lemmon Drive and Sky Vista". Never a sentence, never a clause with a verb, never a list, never a person's name. Also fill "issue_short" with the same topic in at most 6 words.`),
         typed,
         600,
         plan.prefill,

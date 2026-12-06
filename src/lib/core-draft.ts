@@ -19,7 +19,7 @@ import { CRISIS, withoutInstructions, withholdSentences } from '@/lib/campaign-g
 import { crisisAnsweredNote, crisisTurns } from '@/lib/crisis-turns';
 import { hasFixedPosition, resolveCampaignStance } from '@/lib/campaign-stance';
 import { classifyAnswer } from '@/lib/answer-kind';
-import { parseTalkingPoints, effectiveCoverage, missingPoints, appendMissingPoints, type PointJudge } from '@/lib/talking-points';
+import { parseTalkingPoints, splitSentences, effectiveCoverage, missingPoints, appendMissingPoints, type PointJudge } from '@/lib/talking-points';
 import {
   askAddressesOfficial,
   askContradictsStance,
@@ -201,6 +201,67 @@ export async function translateOwnWords(text: string): Promise<string | null> {
 const foldSentence = (t: string): string => t.replace(/[^\p{L}\p{N}]+/gu, ' ').toLowerCase().trim();
 
 /** Prompt rules for the freeform chat only (no campaign). The model reads the person's lines and judges; code edits no sentence. */
+/**
+ * Words that carry a sentence's facts: lower-case, three or more letters, a light stem, no function words. "The 6:15 morning bus from
+ * Fernley to Reno was how I got to work." gives bus, 615, morning, fernley, reno, got, work.
+ */
+const FUNCTION_WORDS = new Set('the and but for from with that this these those was were are been being has have had not you your our its they them their his her she him who how what when where which than then there here also just very too can could would should will did does doing into onto over out off per via'.split(' '));
+export function factWords(sentence: string): Set<string> {
+  const out = new Set<string>();
+  for (const w of (sentence || '').toLowerCase().replace(/(\d)[:.,](?=\d)/g, '$1').match(/[\p{L}\p{N}]+/gu) ?? []) {
+    if (w.length < 3 || FUNCTION_WORDS.has(w)) continue;
+    out.add(/^\d/.test(w) ? w : w.replace(/(?:ing|ed|es|s)$/, '') || w);
+  }
+  return out;
+}
+
+/**
+ * Whether two sentences say the same thing: at least two content words are shared and the shared words are at least three quarters of
+ * the shorter sentence's content words. Three quarters is the line that keeps "I take the bus to work" (take, bus, work) apart from
+ * "The bus to work was late" (bus, work, late): two shared of three is 0.67 and stays distinct, while a sentence and its restatement
+ * ("That bus was how I got to work" / "The 6:15 morning bus from Fernley to Reno was how I got to work") share every word of the shorter.
+ */
+export function sameFacts(a: string, b: string): boolean {
+  const x = factWords(a);
+  const y = factWords(b);
+  if (!x.size || !y.size) return false;
+  let shared = 0;
+  for (const w of x) if (y.has(w)) shared++;
+  return shared >= 2 && shared / Math.min(x.size, y.size) >= 0.75;
+}
+
+const bodySentences = (t: string): string[] => t.split(/\n\s*\n/).flatMap((para) => splitSentences(para).map((x) => x.trim())).filter(Boolean);
+
+/**
+ * A kin or job word in the person's other language or in a nearby English form ("mamá", "mom", "mother"): the check that a letter names
+ * no relative the person did not name compares word stems, so "mi mamá" and "my mother" read as two different people. These words are
+ * added to what the person is licensed to have said, on a line of their own so they never join a phrase of theirs. Nothing is added to the letter.
+ */
+const KIN_GROUPS: [RegExp, string][] = [
+  [/(?<![\p{L}])(?:mam[aá]|mami|mamita|madre|mom|mommy|mum|mother)(?![\p{L}])/iu, 'mother mom'],
+  [/(?<![\p{L}])(?:pap[aá]|papi|papito|padre|dad|daddy|father)(?![\p{L}])/iu, 'father dad'],
+  [/(?<![\p{L}])(?:hermano|brother)(?![\p{L}])/iu, 'brother'],
+  [/(?<![\p{L}])(?:hermana|sister)(?![\p{L}])/iu, 'sister'],
+  [/(?<![\p{L}])(?:esposo|marido|husband)(?![\p{L}])/iu, 'husband'],
+  [/(?<![\p{L}])(?:esposa|wife)(?![\p{L}])/iu, 'wife'],
+  [/(?<![\p{L}])hijo(?![\p{L}])|(?<![\p{L}])son(?![\p{L}])/iu, 'son'],
+  [/(?<![\p{L}])hija(?![\p{L}])|(?<![\p{L}])daughter(?![\p{L}])/iu, 'daughter'],
+  [/(?<![\p{L}])(?:hijos|hijas|ni[ñn]os|ni[ñn]as|chamac[oa]s?|kids?|children|child)(?![\p{L}])/iu, 'children kids child'],
+  [/(?<![\p{L}])(?:abuela|abuelita|grandma|grandmother)(?![\p{L}])/iu, 'grandmother grandma'],
+  [/(?<![\p{L}])(?:abuelo|abuelito|grandpa|grandfather)(?![\p{L}])/iu, 'grandfather grandpa'],
+  [/(?<![\p{L}])t[ií][oa](?![\p{L}])|(?<![\p{L}])(?:uncle|aunt)(?![\p{L}])/iu, 'uncle aunt'],
+  [/(?<![\p{L}])prim[oa]s?(?![\p{L}])|(?<![\p{L}])cousins?(?![\p{L}])/iu, 'cousin'],
+  [/(?<![\p{L}])(?:jefe|jefa|patr[oó]n|patrona|boss)(?![\p{L}])/iu, 'boss'],
+  [/(?<![\p{L}])vecin[oa]s?(?![\p{L}])|(?<![\p{L}])neighbou?rs?(?![\p{L}])/iu, 'neighbor neighbors'],
+  [/(?<![\p{L}])(?:trabajo|trabaj[eé]|trabajaba|trabajaban|trabaja|trabajamos)(?![\p{L}])/iu, 'worked works'],
+  [/(?<![\p{L}])(?:manejo|manej[eé]|manejaba|conduzco|conduc[ií]a)(?![\p{L}])/iu, 'drove drive drives'],
+  [/(?<![\p{L}])(?:despedido|despedida|despidieron)(?![\p{L}])/iu, 'fired laid off'],
+  [/(?<![\p{L}])(?:jubilado|jubilada|jubilaron)(?![\p{L}])/iu, 'retired'],
+];
+export function kinLicence(text: string): string {
+  return KIN_GROUPS.filter(([re]) => re.test(text)).map(([, add]) => add).join(' ');
+}
+
 const FREEFORM_RULES = `- WHEN THE CONSTITUENT GAVE NO REASON, THE LETTER IS THEIR POSITION AND THE ASK AND NOTHING ELSE. If their lines hold a position and a request and no reason, the body is their position sentence or sentences in their words, and the ask carries the request. Never give a reason, an effect, a value or a general statement they did not give. One or two sentences is a complete letter. The position sentence goes in the BODY, and the opening is left empty. The body holds their position sentence and any further sentence of THEIRS, including a one-line reason or view they stated in their own words (\"I just think it's wrong\", \"it's a matter of principle for me\"). It holds nothing they did not say, and never the same sentence as the ask. Wrong: "A 5 cent gas tax increase hits everyone who drives to work, runs errands, or hauls goods." The person gave no such reason, so it is not written. Another wrong line: "Starting middle school classes at 8:30 gives students the time their developing bodies need."
 - LINES ADDRESSED TO THE GUIDE ARE NOT LETTER MATERIAL. A line about the conversation itself or an instruction to the Guide ("I already told you my position", "just write it", "none of that", "ya le dije", "solo escríbalo") is left out and never quoted, answered or echoed. A sentence that says what they think or why, even briefly ("that's just my position", "I just think it's wrong"), is theirs and stays.
 `;
@@ -408,7 +469,10 @@ ${campaign ? '' : FREEFORM_RULES}- First person, plain human language. ${lengthR
 - WORK THE POINTS IN. When the constituent shared their own words, attach each organization point to the nearest related thing they said, in the same sentence or the next ("Like him, about 60 percent of the people in county jails have not been convicted"). Points that connect to nothing they said go together in one short paragraph just before the ask. Never put three or more point sentences in a row, never a list, and never the whole set of points after their story as a block.
 - GLUE. Do not use "which is exactly" to join a campaign point to their story. Do not use ", so" or "Right now" to join one either, and do not end with a sentence that sums up the letter. Put the point in its own plain sentence next to the thing it relates to. Do not end a sentence with a clause that draws a conclusion for the reader ("so a week like that costs her the full payment", "and families like mine are already feeling that pressure"). "That is exactly", "exactly what happened" and "is part of why" are the same join.
 - AN ORGANIZATION'S POINT IS THE ORGANIZATION'S. Never write it as the constituent's own experience ("I have seen...", "In my work...", "units like ours") unless they said it themselves. Say it as a plain fact about people in general, or tie it to what they did say. NEVER JOIN THE CONSTITUENT TO A POINT. Never write that the constituent, their family, their town or their workplace is one of the cases in a point, and never write that they are "not alone" or "not the only one", unless they said so. A point and the constituent's own story sit side by side as separate sentences with no clause joining them. Wrong: "More than 1,300 rural post offices serve fewer than 500 addresses, and mine is one of them." Wrong: "Nevada families owe more than $3 million in unpaid school meal debt, so we are far from alone." Right: the same point as its own sentence, and the constituent's sentence as its own.
-- WHEN A POINT ANSWERS AN OPPOSING ARGUMENT, give the organization's answer in the organization's words and stop. Do not say the objection is wrong, does not hold or is settled, and do not add a wider claim than the answer makes. Never state an opposing argument without the organization's answer in the same sentence or the next. The organization's answer is the last thing in its sentence: the sentence ends there with a full stop, and the next sentence is about something else. Worked example. Point: "Opponents say the change would cost too much. The organization says it is paid for out of existing fees." Right: "Opponents say the change would cost too much, but the organization says it is paid for out of existing fees." Wrong: that same sentence with "so" or "which means" and a conclusion added after it ("so no one pays more", "so every seller is on equal footing", "so families would see no benefit"): the conclusion is a verdict the organization did not give. Two more ways to go past the answer: joining the objection to the answer with \"so\" (\"Landlord groups say 14 days is not enough time, so SB 155 gives a landlord 21 days\" makes the objection the reason), and restating the answer after it (\"Nevada puts no state money into the program, so there is no state funding to fall back on\"). Join them with \"but the organization says\" or \"and\", and put nothing after the answer.
+- A POINT IS STATED ON ITS OWN. The letter never writes what opponents, employers, businesses, critics or "some" say, argue, claim, worry or have raised, unless the campaign point itself says it or the constituent did. A point that is a plain claim stays a plain claim and gets no objection written in front of it. Wrong: "Opponents sometimes say paid sick day laws hurt restaurant jobs, but restaurants in cities with paid sick days saw no drop in jobs." Wrong: "Some employers worry that a law like this would cost jobs, but restaurants in cities with paid sick days saw no drop in jobs." Right, for the point "Restaurants in cities with paid sick days saw no drop in jobs.": "Restaurants in cities with paid sick days saw no drop in jobs."
+- A CAMPAIGN STATISTIC IS STATED AS GIVEN. Its sentence keeps the subject, the number, the period and the place the point gives, with no word of it changed and no clause added to it that says what it means, what it depends on or how much it matters. Wrong: "Hunters and anglers spend more than $400 million a year in Nevada, and that access depends on this land staying public." Wrong: "More than 300 ranching families hold grazing permits on the land that would be sold, and that is a lot of livelihoods tied to this question." Wrong: "$400 million a year in Nevada on land like this" for the point "Hunters and anglers spend more than $400 million a year in Nevada." Right: "Hunters and anglers spend more than $400 million a year in Nevada." as its own sentence.
+- A POINT THE CONSTITUENT ALREADY SAID IN THEIR OWN WORDS IS NOT STATED A SECOND TIME. When a point gives the same fact the constituent gave, the letter uses the constituent's sentence and leaves out the point's version of that fact. A point that gives something the constituent did not say is still carried, and only that part is written. Wrong: "The next pool is seven miles and I don't have a car. The nearest public pool is seven miles away and no bus goes there." Right: "The next pool is seven miles and I don't have a car. No bus goes there."
+- WHEN A POINT ITSELF NAMES AN OPPOSING ARGUMENT AND ANSWERS IT, give the organization's answer in the organization's words and stop. Do not say the objection is wrong, does not hold or is settled, and do not add a wider claim than the answer makes. A point that names an objection states it with the organization's answer in the same sentence or the next. The organization's answer is the last thing in its sentence: the sentence ends there with a full stop, and the next sentence is about something else. Worked example. Point: "Opponents say the change would cost too much. The organization says it is paid for out of existing fees." Right: "Opponents say the change would cost too much, but the organization says it is paid for out of existing fees." Wrong: that same sentence with "so" or "which means" and a conclusion added after it ("so no one pays more", "so every seller is on equal footing", "so families would see no benefit"): the conclusion is a verdict the organization did not give. Two more ways to go past the answer: joining the objection to the answer with \"so\" (\"Landlord groups say 14 days is not enough time, so SB 155 gives a landlord 21 days\" makes the objection the reason), and restating the answer after it (\"Nevada puts no state money into the program, so there is no state funding to fall back on\"). Join them with \"but the organization says\" or \"and\", and put nothing after the answer.
 - NO CAUSES NOBODY STATED. Connecting and explaining sentences are welcome; a cause or a general fact about the world that neither the constituent nor the organization stated is not. Do not write "that is why", "exists because", "which means" or "because" to join two things unless the cause is in their words, the points or the campaign description. Bad: "that shortfall is why units like ours close", "Part-time rentals like mine add income for homeowners", "they are waiting for trial because they cannot come up with money", "and the harm to their lives keeps going long after they get out", "so the money does not have to come from somewhere else".
 - WHEN THE ASK IS TO COSPONSOR, the sentence that states the position says the constituent supports the bill by its number ("I support H.R. 3390."). Never write that Congress, the Senate or the House should cosponsor: the same body goes to both chambers, and only members of the chamber the bill is in can cosponsor it.
 - State each campaign point once. A point already made in one sentence is not made again in another, in any wording.
@@ -525,7 +589,7 @@ Draft the core message.`;
     const supporterTurns = interview.filter((m) => m.role === 'user').map((m) => m.content.trim());
     const figureTurns = supporterTurns.length ? supporterTurns : [inOwn].filter(Boolean);
     const letterCtx: LetterContext = {
-      supporter: [userOwnWords, inOwn, inWhy, ...supporterTurns, original?.text ?? ''].filter(Boolean).join(' '),
+      supporter: [[userOwnWords, inOwn, inWhy, ...supporterTurns, original?.text ?? ''].filter(Boolean).join(' '), kinLicence([inOwn, inWhy, userOwnWords, ...supporterTurns, original?.text ?? ''].join(' '))].filter(Boolean).join('\n'),
       material: [campaign?.headline, campaign?.description, billTitleClean, campaign?.message_template].filter(Boolean).join('\n'),
       billRef: campaign?.bill_ref ?? null,
       points,
@@ -757,7 +821,17 @@ Draft the core message.`;
       }
       // The points were appended as a block after the person's story: three or more sentences in a row that are each a point and hold nothing of theirs. One retry.
       if (requireAllPoints && !blockRetried && hasStory) {
-        const run = pointBlockRun(body, letterCtx);
+        // The body the reader gets: a sentence the opening already says leaves it. Three point sentences in a row are the usual block. A campaign
+        // with two points can never make three, and the bill's own description is no point, so a body of two or more sentences with nothing of theirs
+        // in it counts too (the person's one sentence had gone to the opening and the body was all organization).
+        const afterOpening = (() => {
+          const o = String(out?.opening ?? '').trim();
+          const rest = o ? dropRepeatedSentences(body, [o], 1).body : body;
+          const ss = bodySentences(rest);
+          const org = [letterCtx.material, ...points].join(' ');
+          return ss.length >= 2 && letterCtx.supporter.trim().split(/\s+/).length >= 8 && !ss.some((x) => carriesPersonFact(x, letterCtx.supporter, org, 1)) ? ss : null;
+        })();
+        const run = pointBlockRun(body, letterCtx) ?? afterOpening;
         if (run) {
           blockRetried = true;
           correction = `YOUR PREVIOUS DRAFT PASTED THE ORGANIZATION'S POINTS AS A BLOCK: ${run.length} sentences in a row that hold only the organization's points and nothing the constituent said: ${run.map((r) => `"${r}"`).join(' ')} Work each point into the letter by attaching it to the nearest related thing the constituent said, in the same sentence or the next. Points that connect to nothing they said go together in one short paragraph before the ask. Never three point sentences in a row. Keep every point and every detail of theirs.\n${weaveText}`;
@@ -979,7 +1053,14 @@ Draft the core message.`;
     // No check may leave a letter with none of the person's story: when the model's first draft had it and the final body has none, it goes back.
     {
       const firstDraft = candidates[0]?.body ?? modelDraft;
-      const kept = restorePersonSentences(body, firstDraft, letterCtx.supporter, letterCtx);
+      // The check inside restorePersonSentences reads a sentence as theirs only when it holds a number, a name or two words of five letters
+      // or more, so a short plain sentence of theirs ("That bus was how I got to work.") did not count and its first-draft version was appended
+      // beside it. A body sentence that says what one of their sentences says is theirs, and a first-draft sentence whose facts the body has is not added.
+      const theirSentences = letterCtx.supporter.split(/\n+/).flatMap((t) => splitSentences(t).map((x) => x.trim())).filter(Boolean);
+      const bodyNow = bodySentences(body);
+      const bodyHasTheirs = bodyNow.some((b) => theirSentences.some((t) => sameFacts(b, t)));
+      const fresh = bodySentences(firstDraft).filter((f) => !bodyNow.some((b) => sameFacts(f, b))).join(' ');
+      const kept = bodyHasTheirs || !fresh ? { body, restored: [] as string[] } : restorePersonSentences(body, fresh, letterCtx.supporter, letterCtx);
       if (kept.restored.length) { console.warn('[generate-core] the checks left none of the person\'s own sentences; restored the model\'s first draft sentences:', JSON.stringify(kept.restored)); body = kept.body; }
     }
     const stillLost = missingSupporterFigures(`${String(out?.opening ?? '')} ${body}`, figureTurns);

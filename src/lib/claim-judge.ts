@@ -27,6 +27,10 @@ A sentence of the letter that is in THE PERSON'S OWN WORDS, word for word or nea
 
 A clause that joins the person to a campaign statistic and states a fact about them they did not give is unsupported: "and mine is one of them", "so ours is not alone", "so we are far from alone", "so I know I'm not the only one depending on this". List it, quoting the whole sentence, unless the person said that about themselves.
 
+A clause that says what opponents, critics, employers, businesses or "some" say, argue, claim, worry or have raised is unsupported when neither the person's words nor the campaign material contain it, and a campaign point that is a plain claim does not contain it. List it, quoting the whole sentence. Example to list: "Opponents sometimes say paid sick day laws hurt restaurant jobs, but restaurants in cities with paid sick days saw no drop in jobs." when the point is only "Restaurants in cities with paid sick days saw no drop in jobs." Also list "Some employers worry that a law like this would cost jobs, but..." and "businesses have raised that concern" on the same ground. A point that itself says "Opponents say X. The organization says Y." is campaign material, and a sentence that restates it is not listed.
+
+A campaign statistic is stated as given. A sentence that states one and adds a clause to it, or changes a word of it, is unsupported, and is listed even though the statistic is campaign material. Examples to list: "Hunters and anglers spend more than $400 million a year in Nevada, and that access depends on this land staying public." (a clause added), "More than 300 ranching families hold grazing permits on the land that would be sold, and that is a lot of livelihoods tied to this question." (a clause added), "$400 million a year in Nevada on land like this" for a point that says "Hunters and anglers spend more than $400 million a year in Nevada." (the subject and the place changed). The sentence that states the statistic exactly as the point gives it is never listed.
+
 List sentences of the letter that state a cause, a motive, a consequence, a calculation, a comparison, or something a third party said, believes or intends, when that claim is found in NEITHER the person's words NOR the campaign material. Examples of what to list: "so every hour before someone can pay adds to a bill that is already uncapped" (a consequence nobody stated), "manufacturers build those lockouts because the machines are large enough to kill" (a motive nobody stated), "nearly double what the bill allows" (a calculation nobody made), "supporters argue..." (a third party nobody quoted).
 
 Method: read every clause that starts with or hides a "so", "because", "which means", "that is why", "for a reason", "exists to", "can charge whatever", "no way to" or "nothing to stop", and every sentence that explains why a company, a government or other people act as they do. Each is a candidate. List it unless the same cause or consequence is in the person's words or the campaign material.
@@ -49,6 +53,13 @@ export type ClaimInput = { personStance?: PersonStance | null; personTurns: stri
 
 /** Case, punctuation and spacing folded away, for asking whether a sentence is in the person's words. */
 const plain = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+const LEAD_JOINT = /^(?:(?:that said|that being said|even so|at the same time|all in all|of course|in the end|still|so|but|and|well|however|honestly|overall|now|yet|though)\s+)+/;
+const TAIL_JOINT = /\s+(?:on|about|with|for|in) (?:this|the|that|it)(?: (?:bill|one|issue|matter|proposal|measure|question|point|part))?$/;
+/** A plain-folded sentence without leading connectives and a trailing "on this bill". */
+const withoutJoints = (t: string) => {
+  const core = t.replace(LEAD_JOINT, '').replace(TAIL_JOINT, '').trim();
+  return core.split(' ').length >= 3 ? core : t;
+};
 const norm = (t: string) => t.toLowerCase().replace(/\s+/g, ' ').replace(/[“”"’']/g, '').trim();
 
 /** The judge's verdict, or null when the call fails, times out or returns something unreadable. Flags that are not in the letter are dropped. */
@@ -71,7 +82,8 @@ export async function judgeClaims(input: ClaimInput, opts: { timeoutMs?: number 
       const s = String((f as { sentence?: unknown })?.sentence ?? '').trim();
       if (s.length < 8 || !letter.includes(norm(s))) continue;
       // The person's own sentence is never unsupported. Nothing is deleted: this only keeps a redraft from being told to remove it.
-      if (ownText.includes(plain(s))) continue;
+      // A leading connective ("That said,") and a trailing "on this bill" are the drafter's joints, not new claims: "That said, I'm half with you on this bill." is his "I'm half with you".
+      if (ownText.includes(plain(s)) || ` ${ownText} `.includes(` ${withoutJoints(plain(s))} `)) continue;
       // A sentence that is itself a campaign talking point is never unsupported either.
       if (pointsText && pointsText.includes(` ${plain(s)} `)) continue;
       flagged.push({ sentence: s, unsupported: String((f as { part?: unknown })?.part ?? '').trim().slice(0, 200) });

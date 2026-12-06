@@ -490,7 +490,7 @@ describe('round 4 item 6, 7, 8, 9', () => {
   it('9: Spanish labels do not count articles and prepositions', () => {
     const their = 'Las luces del alumbrado público están apagadas en la calle stewart';
     expect(issueFault('luces del alumbrado público apagadas en la calle Stewart', { their, lang: 'es', mixed: false })).toBeNull();
-    expect(issueFault('luces del alumbrado público apagadas en la calle Stewart de la ciudad de Reno en la noche', { their, lang: 'es', mixed: false })).toMatch(/words/);
+    expect(issueFault('luces del alumbrado público apagadas en la calle Stewart de la ciudad de Reno en la noche cada semana del año', { their, lang: 'es', mixed: false })).toMatch(/words/);
   });
 });
 

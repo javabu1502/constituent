@@ -294,7 +294,8 @@ describe('6. the stake and detail questions have their own prompt that cannot pr
   });
   it('is used for a stake question; the main prompt only for the issue and the ask', async () => {
     const msgs = [G, U('I want my senator to vote no on SB 217, the one that lets the power company add a fixed monthly charge for solar.')];
-    const a = await turn(msgs, { needs: needs({ ask: true, happened: 'no', stake: false }), questions: ['What would the new charge cost you?'] });
+    // personal: true keeps this a stake question; a first message with only a position and an ask gets the one add-why line (round 12).
+    const a = await turn(msgs, { needs: needs({ ask: true, personal: true, happened: 'no', stake: false }), questions: ['What would the new charge cost you?'] });
     expect(a.log[0].system).not.toMatch(/hand-off|JSON/i);
     expect(a.log[0].system).toMatch(/NOT happened to them yet/);
     expect(a.t.text).toBe('What would the new charge cost you?');
