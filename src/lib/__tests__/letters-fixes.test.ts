@@ -115,12 +115,12 @@ describe('5: the model reads the standing, code only checks it', () => {
   it('the opening is built from the model\'s standing', async () => {
     queue.push(out({ body: 'I support AB 77. Smoke days are the worst because I cannot see the ridge and I still have to work up there. Wildfire smoke harms outdoor workers, and I think that deserves a real answer from the state.', subject: 'AB 77', opening: 'I am writing as your constituent about smoke.', standing: "I've been roofing for 22 years", ask: 'Please vote yes on AB 77.' }));
     const r = await run(camp, [said]);
-    expect(r.json.opening).toBe("I've been roofing for 22 years and I am writing about smoke.");
+    expect(r.json.opening).toBe("I've been roofing for 22 years.");
   });
   it('a standing the person did not say is ignored', async () => {
     queue.push(out({ body: 'I support AB 77. Smoke days are the worst because I cannot see the ridge and I still have to work up there. Wildfire smoke harms outdoor workers, and I think that deserves a real answer from the state.', subject: 'AB 77', opening: 'I am writing as your constituent about smoke.', standing: 'I am a union foreman for 30 years', ask: 'Please vote yes on AB 77.' }));
     const r = await run(camp, [said]);
-    expect(r.json.opening).toBe('I am writing as your constituent about smoke.');
+    expect(r.json.opening).toBeNull();
   });
 });
 

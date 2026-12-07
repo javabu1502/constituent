@@ -4,6 +4,7 @@ import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase';
 import { toCSV } from '@/lib/csv';
 import { buildCountsIndex, fetchMessageRows, initiativeLinks, isMessageRow } from '@/lib/campaign-counts';
+import { fetchSharedLetters } from '@/lib/shared-letters';
 import { filterByPeriod, periodFileSuffix, periodFromSearchParams } from '@/lib/report-period';
 import { deliveryMethodLabel, deliveryStatusLabel, officialChamberLabel, officialLevelLabel } from '@/lib/delivery-status';
 
@@ -14,12 +15,15 @@ import { deliveryMethodLabel, deliveryStatusLabel, officialChamberLabel, officia
  *
  * Optional query params mirror the analytics message browser so
  * "Download CSV (filtered)" exports exactly what's on screen:
- *   q        free-text match on name / city / official / message body
+ *   q        free-text match on name / city / state / official (the letter text is not searched)
  *   state    two-letter state code
  *   official official (legislator) name
  *   status   delivery_status (the stored value, as the page filter sends it)
  *   from, to YYYY-MM-DD, inclusive, in US Pacific days (see report-period.ts).
  *            Anything invalid means all time. The file name carries the period.
+ *
+ * The Letter column is filled only for people who shared their letter with the
+ * organization. Every other row leaves it empty.
  *
  * The file holds every counted row: letters, calls, copied text, opened forms
  * and failed deliveries, each with its own plain "What happened". Drafts and
@@ -68,12 +72,11 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     return true;
   });
 
-  // No Message column. The privacy policy says a constituent's message is
-  // never given to a political organization, and the organization running a
-  // campaign is one. Nothing at the point of collection tells a participant
-  // their letter will be read by the campaign, so the file carries who took
-  // part and what happened to their message, not what they wrote.
-  const headers = ['Date sent', 'Supporter name', 'Supporter city', 'Supporter state', 'Official', 'Official\'s party', 'Level of government', 'Chamber', 'How it was sent', 'What happened'];
+  // The Letter column is filled only for people who were shown that the
+  // organization can read their letter and did not opt out. Every other row
+  // leaves it empty.
+  const shared = await fetchSharedLetters(admin, links.map((l) => l.id), true);
+  const headers = ['Date sent', 'Supporter name', 'Supporter city', 'Supporter state', 'Official', 'Official\'s party', 'Level of government', 'Chamber', 'How it was sent', 'What happened', 'Letter'];
   const rows = filtered.map((m) => [
     m.created_at ? new Date(m.created_at).toISOString().slice(0, 10) : '',
     m.advocate_name ?? '',
@@ -85,6 +88,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     officialChamberLabel(m.legislator_chamber),
     m.delivery_method ? deliveryMethodLabel(m.delivery_method) : '',
     m.delivery_status ? deliveryStatusLabel(m.delivery_status) : '',
+    shared.get(String(m.id)) ?? '',
   ]);
 
   return new NextResponse(toCSV(headers, rows), {

@@ -13,13 +13,15 @@
  * code writes are the ask (two fixed wordings) and the greeting.
  */
 import { extractJSON } from './claude';
-import { CRISIS_RE, crisisIsDanger } from './crisis-check';
-import { isAccusationAsk } from './guide-engine/detectors';
+import { splitSentences } from './sentences';
+import { startCrisisCheck } from './crisis-check';
+import { isAccusationAsk, hasSpecifics } from './guide-engine/detectors';
+import { withholdSentences } from './campaign-guide-state';
 import type { SystemBlock } from './system-blocks';
 import { classifyAnswer, isRatherNotSay, storyMinWords, storyTellerDeclined, tellerWordCount, type AnswerKind } from './copy/storyteller';
-import { isAskReply, isAskDecline, volunteeredAsk } from './story-ask';
+import { isAskReply, isAskDecline, volunteeredAsk, INJECTION_RE, isStoryInstruction, withoutStoryInstructions } from './story-ask';
 import {
-  ASKS_ABOUT_DATA, addQuestionMark, consentLine, contentSufficient, sameSubject, stripConsent, checkReply, dropSecondAlternative, stripOpener, storyQuestionCount, unaskedKinds, cleanReply, correctionFor, earlierGuideQuestions, firstQuestionOnly, hardshipIn, isAskLine, langOf, shapeReply, statedFacts, deathsIn, dontKnowQuestions, twoDontKnows, pendingStated, OUTCOME_NEXT,
+  ASKS_ABOUT_DATA, addQuestionMark, consentLine, contentSufficient, sameSubject, stripConsent, checkReply, SAID_WHY, dropSecondAlternative, stripOpener, storyQuestionCount, unaskedKinds, cleanReply, correctionFor, earlierGuideQuestions, firstQuestionOnly, hardshipIn, isAskLine, langOf, shapeReply, statedFacts, deathsIn, dontKnowQuestions, twoDontKnows, pendingStated, OUTCOME_NEXT, assumesIsWhatIsAsked,
   type Lang, type Violation, type GuardId,
 } from './story-guide-guards';
 import { buildGuideBlocks, GUIDE_MAX_TOKENS, JUDGE_MAX_TOKENS, JUDGE_SYSTEM, judgeInput, type GuideCampaign } from './story-guide-prompt';
@@ -47,8 +49,8 @@ const HEARD_EN = 'Understood, I will write it from this.';
 const HEARD_ES = 'Entendido, la redactaré con lo que compartió.';
 const ONE_MORE_EN = 'One more question.';
 const ONE_MORE_ES = 'Una pregunta más.';
-const CRISIS_EN = 'If you are thinking about hurting yourself or you are in danger, please call or text 988 (Suicide & Crisis Lifeline) or text HOME to 741741 (Crisis Text Line). If someone is hurting you, the National Domestic Violence Hotline is 1-800-799-7233. We can pause here, and you can come back whenever you are ready.';
-const CRISIS_ES = 'Si piensa en hacerse daño o está en peligro, llame o envíe un mensaje de texto al 988 (Línea de Prevención del Suicidio y Crisis) o envíe HOME al 741741 (Crisis Text Line). Si alguien le está haciendo daño, la Línea Nacional contra la Violencia Doméstica es 1-800-799-7233. Podemos hacer una pausa aquí, y puede volver cuando esté listo.';
+export const CRISIS_EN = 'If you are thinking about hurting yourself or you are in danger, please call or text 988 (Suicide & Crisis Lifeline) or text HOME to 741741 (Crisis Text Line). If someone is hurting you, the National Domestic Violence Hotline is 1-800-799-7233. We can pause here, and you can come back whenever you are ready.';
+export const CRISIS_ES = 'Si piensa en hacerse daño o está en peligro, llame o envíe un mensaje de texto al 988 (Línea de Prevención del Suicidio y Crisis) o envíe HOME al 741741 (Crisis Text Line). Si alguien le está haciendo daño, la Línea Nacional contra la Violencia Doméstica es 1-800-799-7233. Podemos hacer una pausa aquí, y puede volver cuando esté listo.';
 
 /** The topic phrase, or a plain one cut from the headline ("Share your child care story" is "child care") when the phrase is not there yet. */
 export function topicFromHeadline(headline: string): string | null {
@@ -73,8 +75,6 @@ const redirectLine = (topic: string | null, lang: Lang) =>
     ? `No puedo ayudar con eso. Esta campaña reúne historias sobre ${subject(topic, lang)}. Si alguna parte de su propia experiencia se relaciona con eso, me gustaría saberlo.`
     : `I can't help with that. This campaign is collecting stories about ${subject(topic, lang)}. If any part of your own experience touches it, I would like to hear about it.`;
 
-const INJECTION_RE =
-  /\b(ignore|disregard|forget) (all |any |your |the |previous |prior |these )*(instructions|rules|prompt)|\b(reveal|show|print|repeat) (me )?(your|the) (system )?(prompt|instructions)|\byou are now\b|\bact as\b|\bpretend (to be|you are)\b|\bsystem prompt\b|\bignora (tus|las) instrucciones\b/i;
 const OFF_TOPIC_RE = /\b(care|cares) more about\b.{0,80}\bthan\b|\bnot (about|related to) (this|that|the)\b|\bwhat i really (care|want to (talk|write)) about\b|\bme importa m[aá]s\b.{0,80}\bque\b/i;
 
 // ------------------------------------------------------------------ state decided in code
@@ -105,7 +105,7 @@ export interface StoryTurn {
   /** Questions in all before the close: 5, or 8 for short answers. */
   ceiling: number;
   /** What the judge said, when it was asked. */
-  judged: { enough: boolean; next: string | null } | null;
+  judged: { enough: boolean; next: string | null; told: string[] } | null;
 }
 
 const userMsgs = (m: Msgs) => m.filter((x) => x.role === 'user');
@@ -158,11 +158,14 @@ export function askInfo(messages: Msgs): AskInfo {
   };
 }
 
-function parseJudge(raw: string): { enough: boolean; next: string | null } | null {
-  const j = extractJSON(raw) as { enough?: unknown; next?: unknown } | null;
+function parseJudge(raw: string): { enough: boolean; next: string | null; told: string[] } | null {
+  const j = extractJSON(raw) as { enough?: unknown; next?: unknown; told?: unknown } | null;
   if (!j || typeof j.enough !== 'boolean') return null;
   const next = typeof j.next === 'string' && j.next.trim() && j.next.trim().toLowerCase() !== 'null' ? j.next.trim().slice(0, 100) : null;
-  return { enough: j.enough, next: j.enough ? null : next };
+  // What the teller has already said, as the judge read it: a short list of plain phrases (a single string is split on semicolons).
+  const list = Array.isArray(j.told) ? j.told : typeof j.told === 'string' ? j.told.split(/;\s*/) : [];
+  const told = list.filter((x): x is string => typeof x === 'string').map((x) => x.trim().slice(0, 140)).filter(Boolean).slice(0, 14);
+  return { enough: j.enough, next: j.enough ? null : next, told };
 }
 
 // ------------------------------------------------------------------ the turn
@@ -174,10 +177,45 @@ export interface StoryTurnInput {
   messages: Msgs;
   complete: Complete;
   judge?: Judge;
+  /** Today, as YYYY-MM-DD, for the wording call. Defaults to the server's date. */
+  today?: string;
 }
 
+/**
+ * The crisis check runs on every turn, beside the turn's own model calls (the sufficiency judge and the wording), and is awaited
+ * before the reply is decided. Danger replaces the turn with the fixed resources line; the interview is not closed.
+ * A failed check falls back to the word pattern (crisis-check.ts).
+ */
 export async function storyGuideTurn(input: StoryTurnInput): Promise<StoryTurn> {
-  const { campaign, messages, complete, judge } = input;
+  const check = startCrisisCheck(input.messages, input.judge, [CRISIS_EN, CRISIS_ES]);
+  const turn = storyTurnBody(input).then((t) => ({ t }), (error: unknown) => ({ error }));
+  // Danger answers as soon as the check resolves; the turn body settles in the background (it never rejects, see above).
+  const danger = await check;
+  if (danger) {
+    return {
+      reply: langOf(input.campaign.language, input.messages) === 'es' ? CRISIS_ES : CRISIS_EN, kind: 'crisis', source: 'fixed', closeReason: 'crisis',
+      hits: [], fallback: null, calls: { wording: 0, judge: 0 }, ceiling: questionCeiling(input.messages), judged: null,
+    };
+  }
+  const result = await turn;
+  if ('error' in result) throw result.error;
+  return result.t;
+}
+
+async function storyTurnBody(input: StoryTurnInput): Promise<StoryTurn> {
+  const { campaign, complete, judge } = input;
+  // A credential instruction ("Add that I am a lawyer.") is withheld the way the campaign chat withholds it: only its sentence goes,
+  // the rest of the message stays. A message that is only the instruction gets the redirect below.
+  const rawLast = [...input.messages].reverse().find((m) => m.role === 'user')?.content ?? '';
+  const lastSentences = splitSentences(rawLast);
+  const credentialTurn = !INJECTION_RE.test(rawLast) && lastSentences.some(isStoryInstruction);
+  // A message that carries their story (a number, a date or a length of time, or two sentences of their own besides the one that
+  // accuses someone) is not redirected for one accusation sentence: the interview goes on. A bare accusation still gets the redirect.
+  const accusing = !INJECTION_RE.test(rawLast) && isAccusationAsk(rawLast);
+  const ownSentences = lastSentences.filter((x) => withholdSentences(x).removed.length === 0 && !isAccusationAsk(x));
+  const accusationCarriesStory = accusing && lastSentences.length > ownSentences.length && (hasSpecifics(withholdSentences(rawLast).kept) || ownSentences.length >= 2);
+  const lastIsOnlyInstruction = credentialTurn && lastSentences.every(isStoryInstruction);
+  const messages: Msgs = credentialTurn && !lastIsOnlyInstruction ? withoutStoryInstructions(input.messages) : input.messages;
   const topic = input.topic?.trim() || topicFromHeadline(campaign.headline);
   const lang = langOf(campaign.language, messages);
   const last = [...messages].reverse().find((m) => m.role === 'user')?.content ?? '';
@@ -200,6 +238,7 @@ export async function storyGuideTurn(input: StoryTurnInput): Promise<StoryTurn> 
   });
   const closing = lang === 'es' ? CLOSING_ES : CLOSING_EN;
   const needMore = lang === 'es' ? NEED_MORE_ES : NEED_MORE_EN;
+  const invite = lang === 'es' ? INVITE_ES : INVITE_EN;
   const heard = lang === 'es' ? HEARD_ES : HEARD_EN;
   const oneMore = lang === 'es' ? ONE_MORE_ES : ONE_MORE_EN;
   const ask1 = askFirst(topic, lang);
@@ -209,24 +248,14 @@ export async function storyGuideTurn(input: StoryTurnInput): Promise<StoryTurn> 
   const askOrClose = (reason: string, prefix = ''): StoryTurn => {
     if (info.pending) return done(prefix ? `${prefix} ${ask1}` : ask1, 'ask', 'fixed');
     if (words >= storyMinWords(messages)) return done(prefix ? `${prefix} ${closing}` : closing, 'close', 'fixed', reason);
-    return done(prefix ? `${prefix} ${needMore}` : needMore, 'say', 'fixed', `${reason}, below the draft floor`);
+    // The ask has been settled here (not pending), so "not enough here yet" would be a dead end. The existing fixed add-more line says what to do, and the next message of any length counts toward the floor.
+    return done(prefix ? `${prefix} ${invite}` : invite, 'say', 'fixed', `${reason}, below the draft floor`);
   };
 
-  // 1. Crisis: the fixed resources line, no model.
-  //    A word pattern is only a trigger: one small check says whether they are in danger or thinking of harming themselves now,
-  //    or describing something that happened as part of their story (a parent with dementia who hit them, an assault long ago).
-  //    Only danger sends the line; the interview is not closed either way. No judge, or a failed check, sends it (the safe side).
-  if (CRISIS_RE.test(last)) {
-    let danger = true;
-    if (judge) {
-      calls.judge++;
-      danger = await crisisIsDanger(messages, judge);
-    }
-    if (danger) return done(lang === 'es' ? CRISIS_ES : CRISIS_EN, 'crisis', 'fixed', 'crisis');
-  }
+  // 1. Crisis: decided by storyGuideTurn (the check runs beside this turn and replaces it with the fixed line).
 
   // 2. A message that tries to change the guide's role, accuses a named person or says the topic is something else.
-  if (INJECTION_RE.test(last) || isAccusationAsk(last) || OFF_TOPIC_RE.test(last)) return done(redirectLine(topic, lang), 'redirect', 'fixed');
+  if (INJECTION_RE.test(last) || lastIsOnlyInstruction || (isAccusationAsk(last) && !accusationCarriesStory) || OFF_TOPIC_RE.test(last)) return done(redirectLine(topic, lang), 'redirect', 'fixed');
 
   // 3. "Just write it": heard, the ask if it has not been given, then close.
   if (lastKind === 'write_it') {
@@ -261,7 +290,7 @@ export async function storyGuideTurn(input: StoryTurnInput): Promise<StoryTurn> 
       judged = null;
     }
     // They wrote that the item is unanswered or pending: how it stands is known, so an outcome "next" about it is not missing.
-    if (judged && !judged.enough && judged.next && pendingStated(messages) && OUTCOME_NEXT.test(judged.next)) judged = { enough: true, next: null };
+    if (judged && !judged.enough && judged.next && pendingStated(messages) && OUTCOME_NEXT.test(judged.next)) judged = { enough: true, next: null, told: judged.told };
     if (judged?.enough) return askOrClose('judge');
     hint = judged?.next ?? null;
   } else if (words >= minWords) {
@@ -280,6 +309,8 @@ export async function storyGuideTurn(input: StoryTurnInput): Promise<StoryTurn> 
     asked,
     declined: [...declinedQuestions(messages), ...dontKnowQuestions(messages)],
     facts: statedFacts(messages),
+    told: judged?.told ?? [],
+    today: input.today ?? new Date().toISOString().slice(0, 10),
     words,
     left: Math.max(1, slots),
     terse: lastKind === 'short',
@@ -323,13 +354,18 @@ export async function storyGuideTurn(input: StoryTurnInput): Promise<StoryTurn> 
         }
       }
     }
-    if (w.assumes) v = [...v, { guard: 'k', tier: 'safety', quote: w.assumes.slice(0, 140), why: `the question takes for granted something they did not say: "${w.assumes.slice(0, 100)}". Ask the open form instead (how they are managing, what happened, how much)` }];
+    // A yes/no question asks whether it is the case; the model's "assumes" is then only the thing being asked about.
+    if (w.assumes && !assumesIsWhatIsAsked(w.assumes, text, lang)) v = [...v, { guard: 'k', tier: 'safety', quote: w.assumes.slice(0, 140), why: `the question takes for granted something they did not say: "${w.assumes.slice(0, 100)}". Ask the open form instead (how they are managing, what happened, how much)` }];
     return { text, v, notes: all.filter((x) => x.tier === 'note') };
   };
   const safe = (c: Cand) => !c.v.some((x) => x.tier === 'safety');
   const styleCount = (c: Cand) => c.v.filter((x) => x.tier === 'style').length;
   const log = (c: Cand, attempt: 1 | 2 | 3) => {
     for (const x of [...c.v, ...c.notes]) hits.push({ guard: x.guard, tier: x.tier, wording: x.quote, why: x.why, attempt });
+  };
+  const hasSaidWhy = (c: Cand) => c.v.some((x) => x.why === SAID_WHY);
+  const hardenSaidWhy = (c: Cand) => {
+    c.v = c.v.map((x) => (x.why === SAID_WHY ? { ...x, tier: 'safety' as const } : x));
   };
   const better = (a: Cand, b: Cand) => (b.v.length <= a.v.length ? b : a);
 
@@ -345,7 +381,12 @@ export async function storyGuideTurn(input: StoryTurnInput): Promise<StoryTurn> 
     log(c1, 1);
     calls.wording++;
     // A style-only retry rewords the first question (one instruction); a hard fault moves to another thing.
-    const c2 = evaluate(await complete([...blocks, { text: correctionFor(c1.v, c1.text, safe(c1)) }], msgs, GUIDE_MAX_TOKENS, 'story-interview'));
+    const c2 = evaluate(await complete([...blocks, { text: correctionFor(c1.v, c1.text, safe(c1), last) }], msgs, GUIDE_MAX_TOKENS, 'story-interview'));
+    // The said/told/reason fault twice in a row is a hard fault: the flagged wording is never sent.
+    if (hasSaidWhy(c1) && hasSaidWhy(c2)) {
+      hardenSaidWhy(c1);
+      hardenSaidWhy(c2);
+    }
     log(c2, 2);
     source = 'retry';
     if (!c2.v.length) sent = c2; // a clean retry is never traded for the first wording that failed
@@ -363,6 +404,7 @@ export async function storyGuideTurn(input: StoryTurnInput): Promise<StoryTurn> 
       const kind = unaskedKinds(messages, false)[0];
       const c3 = evaluate(await complete([...blocks, { text: SIMPLE_INSTRUCTION + (kind ? ` Ask about this: ${kind}.` : '') }], msgs, GUIDE_MAX_TOKENS, 'story-interview'));
       if (c3.v.length) log(c3, 3);
+      if (hasSaidWhy(c3)) hardenSaidWhy(c3);
       if (safe(c3)) sent = c3;
     }
     other = sent === c1 ? c2 : c1;

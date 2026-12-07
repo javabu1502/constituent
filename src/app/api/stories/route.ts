@@ -103,7 +103,8 @@ function sanitizeTitle(title: string | null | undefined, name: string | null | u
     }
     t = t.replace(/\s{2,}/g, ' ').replace(/^[\s,–—-]+|[\s,]+$/g, '').trim();
   }
-  return t.slice(0, 120);
+  // A title is not a sentence: no trailing period (an ellipsis stays).
+  return t.replace(/(?<!\.)\.$/, '').slice(0, 120);
 }
 
 export async function POST(request: NextRequest) {

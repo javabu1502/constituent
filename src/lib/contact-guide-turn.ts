@@ -9,7 +9,8 @@
  * question about the person's own life.
  */
 import { extractJSON } from './claude';
-import { CRISIS_RE, crisisIsDanger, type CrisisJudge } from './crisis-check';
+import { crisisAsk, startCrisisCheck, type CrisisJudge } from './crisis-check';
+import { crisisAnsweredNote, crisisTurns } from './crisis-turns';
 import { CRISIS as CRISIS_LINES } from './campaign-guide-state';
 import { appendToSystem, type SystemPrompt } from './system-blocks';
 import { assessContactNeeds, questionAlreadyAnswered, type NeedsCaller } from './contact-guide-needs';
@@ -43,7 +44,7 @@ export interface ContactTurnDeps {
   /** Overrides for the two small checks (tests and the harness). */
   needsCall?: NeedsCaller;
   answeredCall?: NeedsCaller;
-  /** The crisis check (a model call). Omitted, or failing, a crisis word counts as danger. */
+  /** The crisis check (a model call). Runs on every user turn. Omitted, or failing, the crisis word pattern decides. */
   crisisCall?: CrisisJudge;
 }
 
@@ -61,8 +62,13 @@ export interface ContactTurn {
   pieces: InterviewPieces;
 }
 
-export async function contactGuideTurn(messages: ReadonlyArray<Msg>, deps: ContactTurnDeps): Promise<ContactTurn> {
+export async function contactGuideTurn(rawMessages: ReadonlyArray<Msg>, deps: ContactTurnDeps): Promise<ContactTurn> {
   const discarded: QuestionIntent[] = [];
+  // The crisis check reads the whole transcript. Everything else (the planner, the needs call, the wording and hand-off calls) reads it
+  // without a message the crisis line answered and a safety-only reply to the line, so that message never reaches the hand-off or the letter.
+  const crisisLines = [CRISIS_LINES.en, CRISIS_LINES.es];
+  const crisisCheck = startCrisisCheck(rawMessages, deps.crisisCall, crisisLines);
+  const { messages, noted: crisisKept } = crisisTurns(rawMessages, crisisLines);
   const typed = messages as Msg[];
   const ownTurns = messages.filter((m) => m.role === 'user').map((m) => m.content);
   const progress = campaignGuideProgress(messages);
@@ -71,21 +77,9 @@ export async function contactGuideTurn(messages: ReadonlyArray<Msg>, deps: Conta
   const allAskReplies = askQuestionReplies(messages);
   const latestOwn = (messages.filter((m) => m.role === 'user').pop()?.content ?? '').trim();
   const askReplies = allAskReplies.length > 0 && allAskReplies[allAskReplies.length - 1] === latestOwn ? allAskReplies : [];
-  // The needs call and the crisis check below are independent (neither result decides whether the other runs), so they run together.
-  const lastOwn = ownTurns[ownTurns.length - 1] ?? '';
-  const triggered = CRISIS_RE.test(lastOwn);
-  const [needs, danger] = await Promise.all([
-    progress.words > 0 && contactNeedsCanMatter(messages) ? assessContactNeeds(ownTurns, deps.needsCall, askReplies[askReplies.length - 1]) : Promise.resolve(null),
-    triggered ? (deps.crisisCall ? crisisIsDanger(messages, deps.crisisCall) : Promise.resolve(true)) : Promise.resolve(false),
-  ]);
-  // The reply to the ask question was only a description of their situation (judged, not matched). It is kept as their reason; the request is asked once more, once only.
-  const askNotRequest = needs?.askIsRequest === false && askReplies.length > 0;
-  const askedTimes = messages.filter((m, i) => i > 0 && m.role === 'assistant' && questionIntent(m.content) === 'ask').length;
-  // Questions already put to them. One they answered with a question back ("who will this go to?") was not answered, so it may be asked again.
-  const earlier = messages
-    .map((m, i) => ({ m, i }))
-    .filter(({ m, i }) => i > 0 && m.role === 'assistant' && !isQuestionToGuide(messages.slice(i + 1).find((x) => x.role === 'user')?.content ?? ''))
-    .map(({ m }) => m.content);
+  // Started now so it runs beside the crisis check; on a danger turn its result is dropped.
+  const needsCall = progress.words > 0 && contactNeedsCanMatter(messages) ? assessContactNeeds(ownTurns, deps.needsCall, askReplies[askReplies.length - 1]) : Promise.resolve(null);
+  needsCall.catch(() => undefined);
   const lang = latestLanguage(ownTurns);
   const howAsked = asksHowItWorks(ownTurns[ownTurns.length - 1] ?? '');
   // "Not sure how this works" gets the one fixed sentence below, not a model answer.
@@ -97,21 +91,27 @@ export async function contactGuideTurn(messages: ReadonlyArray<Msg>, deps: Conta
     guardTrace.length = 0;
   };
 
-  // A crisis word is only a trigger: a check says whether they are in danger now or describing something that happened.
-  // Danger puts the resources line in front of this turn; the turn goes on either way.
-  const crisisLine = danger ? CRISIS_LINES[lang] : null;
+  // The check says whether they are in danger now or describing something that happened. Danger: the resources line alone, no question and no
+  // wording call; the next turn asks its question as usual.
+  const danger = await crisisCheck;
+  if (danger) {
+    trace.push('crisis check: danger, resources line sent alone');
+    return { kind: 'say', text: CRISIS_LINES[lang], source: 'fixed', trace, pieces: interviewPieces(messages, null, discarded) };
+  }
+  const needs = await needsCall;
+  // The reply to the ask question was only a description of their situation (judged, not matched). It is kept as their reason; the request is asked once more, once only.
+  const askNotRequest = needs?.askIsRequest === false && askReplies.length > 0;
+  const askedTimes = messages.filter((m, i) => i > 0 && m.role === 'assistant' && questionIntent(m.content) === 'ask').length;
+  // Questions already put to them. One they answered with a question back ("who will this go to?") was not answered, so it may be asked again.
+  const earlier = messages
+    .map((m, i) => ({ m, i }))
+    .filter(({ m, i }) => i > 0 && m.role === 'assistant' && !isQuestionToGuide(messages.slice(i + 1).find((x) => x.role === 'user')?.content ?? ''))
+    .map(({ m }) => m.content);
+  const triggered = crisisAsk(rawMessages);
   // The wording calls are told what was decided, so the model does not write its own resources reply.
-  const note = `\n\n## SAFETY CHECK DONE\nA safety check already ran on their last message. ${danger ? 'The app has already sent the crisis resources line.' : 'No crisis resources are needed.'} Do not write resources, hotline numbers or a safety reply. Carry on with the conversation as instructed.`;
+  const note = `\n\n## SAFETY CHECK DONE\nA safety check already ran on their recent messages. No crisis resources are needed. Do not write resources, hotline numbers or a safety reply. Carry on with the conversation as instructed.`;
   const complete: ContactTurnDeps['complete'] = (system, msgs, maxTokens, prefill) => deps.complete(triggered ? appendToSystem(system, note) : system, msgs, maxTokens, prefill);
-  const done = (t: Omit<ContactTurn, 'pieces'>): ContactTurn => {
-    if (crisisLine) {
-      // The client leaves the chat screen when a hand-off parses, so a hand-off turn sends the line alone; the next turn carries on.
-      const alone = t.text === null || t.kind === 'handoff';
-      trace.push(alone && t.kind === 'handoff' ? 'crisis check: danger, resources line sent alone (hand-off held for the next turn)' : 'crisis check: danger, resources line sent first');
-      t = { ...t, kind: t.kind === 'none' || t.kind === 'handoff' ? 'say' : t.kind, text: alone ? crisisLine : `${crisisLine} ${t.text}` };
-    }
-    return { ...t, pieces: interviewPieces(messages, needs, discarded) };
-  };
+  const done = (t: Omit<ContactTurn, 'pieces'>): ContactTurn => ({ ...t, pieces: interviewPieces(messages, needs, discarded) });
   // A candidate question whose answer is already in the transcript is
   // discarded, its piece is closed, and the next missing piece is asked.
   for (let attempt = 0; attempt < 3; attempt++) {
@@ -187,7 +187,12 @@ export async function contactGuideTurn(messages: ReadonlyArray<Msg>, deps: Conta
       ? given
       : { ...given, decision: { ...given.decision, mode: 'handoff' as const, missing: null, reason: 'budget' as const }, system: buildInterviewSystemBlocks(given.userTurns, false, { ...given.decision, mode: 'handoff', missing: null, reason: 'budget' }), prefill: INTERVIEW_HANDOFF_PREFILL };
     const revising = plan.decision.reason === 'revising';
-    const raw = await complete(plan.system, typed, 600, plan.prefill);
+    // A long message the crisis line answered stays in the transcript; the hand-off model is told what to leave out of issue, ask and personalWhy.
+    const crisisSystem = crisisKept ? appendToSystem(plan.system, `\n\n## NOTE\n${crisisAnsweredNote('letter')}`) : plan.system;
+    // Sentences the needs check found addressed to the guide are told to the hand-off model as not for the letter.
+    const toGuide = needs?.toGuide ?? [];
+    const handoffSystem = toGuide.length ? appendToSystem(crisisSystem, `\n\n## NOT FOR THE LETTER\nThese sentences of theirs are addressed to you, not to their official. Leave them out of "ask" and "personalWhy":\n${toGuide.map((x) => `- ${x}`).join('\n')}`) : crisisSystem;
+    const raw = await complete(handoffSystem, typed, 600, plan.prefill);
     let block = tryParseInterviewResult(raw);
     // Not a block (the model asked something instead): what it said goes through unchanged.
     if (!block) return done({ kind: 'handoff', text: raw, source: 'handoff-unparsed', trace });
@@ -195,18 +200,19 @@ export async function contactGuideTurn(messages: ReadonlyArray<Msg>, deps: Conta
     const askReplied = askQuestionReplies(messages);
     const firstDescription = askedTimes >= 2 && askReplied.length > 1;
     const ctxMessages = askedTimes >= 2 && askReplied.length > 1 ? withoutFirstAskExchange(messages) : messages;
-    const ctx = { messages: ctxMessages, ownTurns, needsIssues: needs?.issues ?? [], stakeQuote: needs?.stakeQuote };
+    const ctx = { messages: ctxMessages, ownTurns, needsIssues: needs?.issues ?? [], stakeQuote: needs?.stakeQuote, toGuide, issueShort: shortLabel(raw) };
     const fault = labelFault(block, ctx);
     if (fault) {
       trace.push(`issue "${block.issue}" rejected: ${fault}`);
       const again = await complete(
-        appendToSystem(plan.system, `\n\n## CORRECTION\nYour "issue" was "${block.issue}", and ${fault}. Write the whole block again. Make "issue" a noun phrase of at most 8 words that names the thing, using only words the person wrote, for example "library hours at the downtown branch" or "the weekend paratransit rides". Never a sentence, never a clause with a verb, never a list, never a person's name.`),
+        appendToSystem(handoffSystem, `\n\n## CORRECTION\nYour "issue" was "${block.issue}", and ${fault}. Write the whole block again. Make "issue" a noun phrase of at most 8 words that names the thing, using only words the person wrote, for example "library hours at the downtown branch" or "the weekend paratransit rides". Never a sentence, never a clause with a verb, never a list, never a person's name. Also fill "issue_short" with the same topic in at most 6 words.`),
         typed,
         600,
         plan.prefill,
       );
       const second = tryParseInterviewResult(again);
       if (second) {
+        ctx.issueShort = shortLabel(again) || ctx.issueShort;
         const f2 = labelFault(second, ctx);
         trace.push(f2 ? `issue retry "${second.issue}" rejected: ${f2}` : `issue retry "${second.issue}" passed`);
         block = second;
@@ -254,6 +260,12 @@ export async function contactGuideTurn(messages: ReadonlyArray<Msg>, deps: Conta
     }
     return done({ kind: 'handoff', text: renderHandoff(out), source: fault ? 'handoff-after-label-retry' : 'handoff', trace });
   }
+}
+
+/** The hand-off model's "issue_short" (the topic as a neutral noun phrase), or an empty string. */
+function shortLabel(raw: string): string {
+  const o = extractJSON(raw) as { issue_short?: unknown } | null;
+  return o && typeof o.issue_short === 'string' ? o.issue_short.replace(/\s+/g, ' ').trim() : '';
 }
 
 /** The stake question's reply: {"question", "assumes"}; a reply that is not that object is taken as the question itself. */
