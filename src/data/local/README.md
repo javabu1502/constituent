@@ -1,7 +1,8 @@
 # Local officials data
 
 Hand-verified rosters of elected county commissions, city councils, and school
-boards, one file per state (`nv.json`). Google's Civic Information
+boards, one file per state (`nv.json`, `wi.json`). District maps live in
+`<state>-boundaries/`. Google's Civic Information
 representatives endpoint shut down in April 2025, so this file IS the source.
 
 Resolution (`src/lib/local-officials.ts`): the Census geocoder returns the
@@ -19,3 +20,12 @@ confirmed on an official page this cycle; still shown, never emailed).
 
 Refresh after every general election (next: November 3, 2026; new terms start
 January 2027) and on resignations/appointments. Never invent an email.
+
+Wisconsin (`wi.json`, built 2026-12-07): the 10 largest cities, each with its
+county board and main school district (30 bodies, 507 seats). Every other WI
+address gets no local officials. Most district maps come from the state's
+LTSB statewide ward and supervisory-district layers (July 2026). WI local
+terms end in April after the spring election (next: April 6, 2027), so
+refresh in April. Waukesha County's executive is an interim appointee until
+the Dec 15, 2026 special election. Racine Unified is elected by district
+but has no published map, so all nine seats are shown.

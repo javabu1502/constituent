@@ -73,3 +73,37 @@ describe('normalizeDistrictLabel', () => {
     expect(normalizeDistrictLabel('At-Large District F')).toBe('f');
   });
 });
+
+describe('Wisconsin rosters', () => {
+  // 2400 W Wisconsin Ave, Milwaukee (Census geocoder, 2026-12-07).
+  const milwaukee = { countyGeoid: '55079', placeGeoid: '5553000', schoolDistrictGeoid: '5509600', latitude: 43.03874730953, longitude: -87.9429733879 };
+
+  it('returns the mayor, the county executive, and one district seat per districted body', async () => {
+    const offs = await findLocalOfficials('WI', milwaukee);
+    const by = (j: RegExp) => offs.filter((o) => j.test(o.jurisdiction));
+    expect(by(/City of Milwaukee/).map((o) => o.title).sort()).toEqual(['Alderperson', 'Mayor']);
+    expect(by(/Milwaukee County/).some((o) => /County Executive/.test(o.title))).toBe(true);
+    expect(by(/Milwaukee County/).filter((o) => /Supervisor/.test(o.title))).toHaveLength(1);
+    expect(by(/Milwaukee Public Schools/)).toHaveLength(1);
+  });
+
+  it('never returns a vacant seat and never an email for an unverified one', async () => {
+    const wi = localRosterFor('WI')!;
+    for (const b of wi.bodies) {
+      const geo = b.type === 'county' ? { countyGeoid: b.geoid } : b.type === 'city' ? { placeGeoid: b.geoid } : { schoolDistrictGeoid: b.geoid };
+      const offs = await findLocalOfficials('WI', geo);
+      for (const s of b.seats) {
+        const hit = offs.find((o) => o.name === s.name && o.jurisdiction === b.name);
+        if (s.vacant) expect(hit, `${b.name} ${s.name}`).toBeUndefined();
+        if (s.unverified && hit) expect(hit.email).toBeUndefined();
+      }
+    }
+  });
+
+  it('every districted seat in a body with a map has a district label', () => {
+    const wi = localRosterFor('WI')!;
+    for (const b of wi.bodies.filter((x) => x.boundaries)) {
+      for (const s of b.seats) expect(s.district, `${b.name} ${s.name}`).toBeTruthy();
+    }
+  });
+});
