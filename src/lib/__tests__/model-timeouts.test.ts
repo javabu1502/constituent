@@ -128,13 +128,14 @@ describe('parallel checks keep the same calls', () => {
     const c = await run('My landlord is evicting us and I want to kill myself over the stress of it all');
     expect(c.needs).toBe(1);
     expect(c.crisis).toBe(1);
-    expect(c.order).toEqual(['needs', 'crisis']);
+    // Both start before either is awaited; which starts first does not matter.
+    expect([...c.order].sort()).toEqual(['crisis', 'needs']);
   });
 
-  it('contact turn: no crisis word means no crisis call, as before', async () => {
+  it('contact turn: an ordinary message still gets one needs call and one crisis check (the judge reads every message)', async () => {
     const c = await run('The city has had my sign permit since June and I have called eleven times.');
     expect(c.needs).toBe(1);
-    expect(c.crisis).toBe(0);
+    expect(c.crisis).toBe(1);
   });
 
   it('point judges: one call per unconfirmed point, same inputs, result order kept', async () => {
