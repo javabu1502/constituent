@@ -9,7 +9,7 @@ import { callClaude, deDash, deDashBody, hasDash, extractJSON } from '@/lib/clau
 import { sanitizeAiJurisdiction, getJurisdiction, jurisdictionSource } from '@/lib/issue-jurisdiction';
 import { validateCampaignAsk, campaignAskProblem } from '@/lib/envelope';
 import { detectLanguage, joinOriginalTurns, translateToEnglish, translateToSpanish, type SupportedLanguage } from '@/lib/language';
-import { cleanBillTitle, answerTurns, letterProblems, pointBlockRun, stripLetterProblemsDetailed, stripCadenceDetailed, cadenceSentences, collapsedByChecks, restoreLostPoints,
+import { cleanBillTitle, officialTitleGuard, answerTurns, letterProblems, pointBlockRun, stripLetterProblemsDetailed, stripCadenceDetailed, cadenceSentences, collapsedByChecks, restoreLostPoints,
   restorePersonSentences, cosponsorToSupport, missingSupporterFigures, standingFromPhrase, standingOpening, openingHasStanding, statedDoubt, subjectUnsupported, askBorrowedSentences, askLeadSentences, askLeadRepeatsBody, dropRepeatedSentences, dropCoveredByOpening, cutBackKeepsPoint, dedupeStanding, type LetterContext } from '@/lib/letter-fidelity';
 import { judgeClaims, claimRedraftNote, redraftLoses, type ClaimVerdict, type PersonStance } from '@/lib/claim-judge';
 import { readStance } from '@/lib/person-stance';
@@ -362,6 +362,8 @@ export async function draftCoreMessage(dataIn: CoreInput, campaignIn: CoreCampai
   // Thank-you steps are not argued; forcing every talking point into a
   // thank-you put campaign strategy language in the constituent's mouth.
   const billTitleClean = cleanBillTitle(campaign?.bill_title);
+  // Guards against pasted official text use this; a title that is the bill's own name is not official text.
+  const billTitleGuard = officialTitleGuard(campaign?.bill_title);
   const city = data.city?.trim().replace(/[\r\n"]+/g, ' ') || '';
   const requireAllPoints = !!campaign && effectiveCoverage(campaign) === 'all' && points.length > 0;
   // Room for the points: about 25 words for each point beyond three, on top of the base range, never past 320 in the body.
@@ -530,7 +532,7 @@ Draft the core message.`;
       material: [campaign?.headline, campaign?.description, billTitleClean, campaign?.message_template].filter(Boolean).join('\n'),
       billRef: campaign?.bill_ref ?? null,
       points,
-      billTitle: billTitleClean,
+      billTitle: billTitleGuard,
       noGoal: !campaign && !inputGoal,
       foreignMaterial: detectLanguage([campaign?.description, campaign?.message_template].filter(Boolean).join(' ')) !== 'en',
     };
@@ -1173,7 +1175,7 @@ ${STANDING_NOTE}` : system, user2, original ? 2200 : 1400, { feature: 'core-mess
     const body_es = rawBodyEs.length >= 40 ? rawBodyEs : null;
     // The deliberate refusal: an official's drafting number or long title that survived the repairs is never sent.
     const finalText = [body, openingFinal, askFinal, subjectFinal].filter(Boolean).join(' ');
-    if (/\bBDR\b/.test(finalText) || (billTitleClean && sharesVerbatimRun(billTitleClean, finalText, 6))) {
+    if (/\bBDR\b/.test(finalText) || (billTitleGuard && sharesVerbatimRun(billTitleGuard, finalText, 6))) {
       { const early = await settleStance(); if (early) return early; }
       console.warn('[generate-core] refused: an official title or drafting number is in the text after repair');
       return NextResponse.json({ error: 'Could not draft a message. Please try again' }, { status: 502 });

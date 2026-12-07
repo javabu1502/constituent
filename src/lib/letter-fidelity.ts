@@ -46,6 +46,18 @@ export function cleanBillTitle(title: string | null | undefined): string | null 
   return t || null;
 }
 
+/**
+ * The title as a guard against pasting official text, or null when the title is the bill's own name.
+ * "Child Care for Working Families Act" is what people call the bill, so a letter may say it; a long title
+ * ("AN ACT relating to child care; revising...", "To amend title 42...") is official text a person never writes.
+ */
+export function officialTitleGuard(title: string | null | undefined): string | null {
+  const t = cleanBillTitle(title);
+  if (!t) return null;
+  const isName = /\bAct(?:\s+of\s+(?:19|20)\d{2})?$/i.test(t) && !/^(?:an act|a bill|to\s|relating|revis|making|concerning)/i.test(t) && t.split(/\s+/).length <= 14;
+  return isName ? null : t;
+}
+
 /** Supporter turns that are answers. Declines ("skip", "I'd rather not say") and "just write it" are not their words. */
 export function answerTurns<T extends { role: string; content: string }>(interview: T[]): T[] {
   return interview.filter((m) => m.role !== 'user' || classifyAnswer(m.content) === 'answer');
