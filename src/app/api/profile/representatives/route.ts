@@ -6,6 +6,7 @@ import { findSenators, findRepresentative } from '@/lib/legislators';
 import { findStateLegislators } from '@/lib/state-legislators';
 import { findLocalOfficials, toOfficial } from '@/lib/local-officials';
 import type { Official, LocalOfficial } from '@/lib/types';
+import { errInfo } from '@/lib/safe-log';
 
 /**
  * POST /api/profile/representatives
@@ -82,7 +83,7 @@ export async function POST() {
     localOfficials = await findLocalOfficials(geocodeResult.stateCode, geocodeResult);
     officials.push(...localOfficials.map(toOfficial));
   } catch (err) {
-    console.error('Local officials lookup failed (non-blocking):', err);
+    console.error('Local officials lookup failed (non-blocking):', errInfo(err));
   }
 
   // Save to profile

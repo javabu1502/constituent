@@ -9,7 +9,7 @@ import { callClaude, deDash, deDashBody, hasDash, extractJSON } from '@/lib/clau
 import { sanitizeAiJurisdiction, getJurisdiction, jurisdictionSource } from '@/lib/issue-jurisdiction';
 import { validateCampaignAsk, campaignAskProblem } from '@/lib/envelope';
 import { detectLanguage, joinOriginalTurns, translateToEnglish, translateToSpanish, type SupportedLanguage } from '@/lib/language';
-import { cleanBillTitle, answerTurns, letterProblems, pointBlockRun, stripLetterProblemsDetailed, stripCadenceDetailed, cadenceSentences, collapsedByChecks, restoreLostPoints,
+import { cleanBillTitle, officialTitleGuard, answerTurns, letterProblems, pointBlockRun, stripLetterProblemsDetailed, stripCadenceDetailed, cadenceSentences, collapsedByChecks, restoreLostPoints,
   restorePersonSentences, cosponsorToSupport, missingSupporterFigures, standingFromPhrase, standingOpening, openingHasStanding, statedDoubt, subjectUnsupported, askBorrowedSentences, askLeadSentences, askLeadRepeatsBody, dropRepeatedSentences, dropCoveredByOpening, cutBackKeepsPoint, dedupeStanding, type LetterContext } from '@/lib/letter-fidelity';
 import { judgeClaims, claimRedraftNote, redraftLoses, type ClaimVerdict, type PersonStance } from '@/lib/claim-judge';
 import { readStance } from '@/lib/person-stance';
@@ -20,6 +20,7 @@ import { crisisAnsweredNote, crisisTurns } from '@/lib/crisis-turns';
 import { hasFixedPosition, resolveCampaignStance } from '@/lib/campaign-stance';
 import { classifyAnswer } from '@/lib/answer-kind';
 import { parseTalkingPoints, splitSentences, effectiveCoverage, missingPoints, appendMissingPoints, type PointJudge } from '@/lib/talking-points';
+import { errInfo, ruleOfCorrection, cutsForLog, reasonCode } from '@/lib/safe-log';
 import {
   askAddressesOfficial,
   askContradictsStance,
@@ -422,6 +423,8 @@ export async function draftCoreMessage(dataIn: CoreInput, campaignIn: CoreCampai
   // Thank-you steps are not argued; forcing every talking point into a
   // thank-you put campaign strategy language in the constituent's mouth.
   const billTitleClean = cleanBillTitle(campaign?.bill_title);
+  // Guards against pasted official text use this; a title that is the bill's own name is not official text.
+  const billTitleGuard = officialTitleGuard(campaign?.bill_title);
   const city = data.city?.trim().replace(/[\r\n"]+/g, ' ') || '';
   const requireAllPoints = !!campaign && effectiveCoverage(campaign) === 'all' && points.length > 0;
   // Room for the points: about 25 words for each point beyond three, on top of the base range, never past 320 in the body.
@@ -593,7 +596,7 @@ Draft the core message.`;
       material: [campaign?.headline, campaign?.description, billTitleClean, campaign?.message_template].filter(Boolean).join('\n'),
       billRef: campaign?.bill_ref ?? null,
       points,
-      billTitle: billTitleClean,
+      billTitle: billTitleGuard,
       noGoal: !campaign && !inputGoal,
       foreignMaterial: detectLanguage([campaign?.description, campaign?.message_template].filter(Boolean).join(' ')) !== 'en',
     };
@@ -662,7 +665,8 @@ Draft the core message.`;
     // Three attempts. They are for a model that returned prose instead of
     // JSON, or narrated its own edit. Punctuation is not worth an attempt.
     for (let attempt = 0; attempt < 3; attempt++) {
-      if (attempt > 0 && Date.now() > deadline) {
+      // A retry starts only if a full call (35 s cap below) still fits inside the route's budget.
+      if (attempt > 0 && Date.now() > deadline - 10_000) {
         rejects.push(`attempt ${attempt}: skipped, not enough time left to finish`);
         break;
       }
@@ -670,7 +674,11 @@ Draft the core message.`;
         claimFolded = true;
         correction = `${correction}\n\n${claimNote}`;
       }
-      const rawOut = await callClaude(correction ? `${system}\n\n${correction}\n\n${STANDING_NOTE}` : system, user2, original ? 2200 : 1400, { feature: 'core-message' });
+      const rawOut = await callClaude(correction ? `${system}
+
+${correction}
+
+${STANDING_NOTE}` : system, user2, original ? 2200 : 1400, { feature: 'core-message', timeoutMs: 35_000 });
       out = extractJSON(rawOut) as CoreOut;
       if (!out) {
         // Prose instead of JSON is almost always the model arguing with the
@@ -678,7 +686,7 @@ Draft the core message.`;
         correction = looksLikeRefusal(rawOut)
           ? 'Your previous reply was prose, not the JSON object. POSITION is the constituent\'s own choice and is not up for debate. Write the case for it as instructed and return the JSON object and nothing else.'
           : 'Return the JSON object and nothing else. Do not explain.';
-        rejects.push(`attempt ${attempt}: ${correction.slice(0, 120)}`);
+        rejects.push(`attempt ${attempt}: ${ruleOfCorrection(correction)}`);
         body = '';
         continue;
       }
@@ -726,7 +734,7 @@ Draft the core message.`;
           // Wrong side in a constituent's name is the one thing worse than
           // no draft. The second miss falls through to the 502.
           correction = `YOUR PREVIOUS DRAFT argued the ${side || 'wrong'} side. The constituent answered ${expected}. Write the case for ${expected} and set "side" to "${expected}".`;
-          rejects.push(`attempt ${attempt}: ${correction.slice(0, 120)}`);
+          rejects.push(`attempt ${attempt}: ${ruleOfCorrection(correction)}`);
           body = '';
           continue;
         }
@@ -750,7 +758,7 @@ Draft the core message.`;
         if (verdict) {
           const v = { ...verdict, stanceOk: verdict.stanceOk || !stanceVerb };
           if (v.flagged.length || !v.stanceOk || v.accusesCrime) claimNote = claimRedraftNote(v, { verb: stanceVerb === 'oppose' || stanceVerb === 'support' ? stanceVerb : null, billRef: campaign?.bill_ref });
-          console.info('[generate-core] claim judge:', JSON.stringify({ flagged: v.flagged, stanceOk: v.stanceOk, accusesCrime: !!v.accusesCrime, personStance, askIsVote: v.askIsVote }));
+          console.info('[generate-core] claim judge:', JSON.stringify({ flagged: v.flagged.length, stanceOk: v.stanceOk, accusesCrime: !!v.accusesCrime, personStance, askIsVote: v.askIsVote }));
           // An unsure person's letter that asks for a yes/no vote gets the one redraft, with a note that the ask must be theirs.
           if (campaign && personStance === 'mixed_or_unsure' && v.askIsVote) {
             claimNote = `${claimNote ? `${claimNote}\n\n` : ''}YOUR PREVIOUS DRAFT asked the official for a yes or no vote, but the constituent is unsure or agrees with only part of it. The ask must be what they asked for, or ask the official to weigh the concern they raised before voting. Do not ask for a yes or no vote. Keep everything else.`;
@@ -771,7 +779,7 @@ Draft the core message.`;
         if (wantsDashRetry) dashRetried = true;
         const named = cadenceSentences(body).slice(0, 3);
         correction = `YOUR PREVIOUS DRAFT used machine-writing shapes: ${cadence.slice(0, 3).map((c) => `"${c}"`).join(', ')}.${named.length ? ` They are in ${named.length === 1 ? 'this sentence' : 'these sentences'}: ${named.map((n) => `"${n}"`).join(' ')}` : ''} Rewrite ${named.length ? 'only those sentences' : 'the draft'} in flat declarative sentences with none of them, and keep every fact of the constituent's and every talking point they carry.${wantsDashRetry ? ` ${DASH_NOTE}` : ''}`;
-        rejects.push(`attempt ${attempt}: ${correction.slice(0, 120)}`);
+        rejects.push(`attempt ${attempt}: ${ruleOfCorrection(correction)}`);
         body = '';
         continue;
       }
@@ -791,7 +799,7 @@ Draft the core message.`;
       const fullWords = draftFull.split(/\s+/).filter(Boolean).length;
       if (body.split(/\s+/).length > longWords || fullWords > longWordsFull) {
         correction = `Your previous draft ran long. Rewrite it UNDER ${longTarget} words, keeping the strongest details of the story.`;
-        rejects.push(`attempt ${attempt}: ${correction.slice(0, 120)} (body ${body.split(/\s+/).length}w, whole letter ${fullWords}w)`);
+        rejects.push(`attempt ${attempt}: ${ruleOfCorrection(correction)} (body ${body.split(/\s+/).length}w, whole letter ${fullWords}w)`);
         body = '';
         continue;
       }
@@ -803,7 +811,7 @@ Draft the core message.`;
         pasteRetried = true;
         correction =
           "YOUR PREVIOUS DRAFT COPIED the campaign talking points word for word. Do not paste them. Work in EVERY talking point, each in fresh wording and in the constituent's voice, as its own plain sentence. Do not paste any of them.";
-        rejects.push(`attempt ${attempt}: ${correction.slice(0, 120)}`);
+        rejects.push(`attempt ${attempt}: ${ruleOfCorrection(correction)}`);
         body = '';
         continue;
       }
@@ -814,7 +822,7 @@ Draft the core message.`;
         if (missing.length > 0) {
           pointsRetried = true;
           correction = `YOUR PREVIOUS DRAFT LEFT OUT ${missing.length === 1 ? 'this talking point' : 'these talking points'}: ${missing.map((m) => `"${m}"`).join(' ')}. The organization asked that every point be in every letter, whatever it says. Add ${missing.length === 1 ? 'it' : 'them'} in your own words, each as at least one sentence, worked into the letter where it reads naturally, keeping everything else.`;
-          rejects.push(`attempt ${attempt}: ${correction.slice(0, 120)}`);
+          rejects.push(`attempt ${attempt}: ${ruleOfCorrection(correction)}`);
           body = '';
           continue;
         }
@@ -835,7 +843,7 @@ Draft the core message.`;
         if (run) {
           blockRetried = true;
           correction = `YOUR PREVIOUS DRAFT PASTED THE ORGANIZATION'S POINTS AS A BLOCK: ${run.length} sentences in a row that hold only the organization's points and nothing the constituent said: ${run.map((r) => `"${r}"`).join(' ')} Work each point into the letter by attaching it to the nearest related thing the constituent said, in the same sentence or the next. Points that connect to nothing they said go together in one short paragraph before the ask. Never three point sentences in a row. Keep every point and every detail of theirs.\n${weaveText}`;
-          rejects.push(`attempt ${attempt}: ${correction.slice(0, 120)}`);
+          rejects.push(`attempt ${attempt}: ${ruleOfCorrection(correction)}`);
           body = '';
           continue;
         }
@@ -846,7 +854,7 @@ Draft the core message.`;
       const inventedAct = actNames.find((n) => !statSource.toLowerCase().includes(n.toLowerCase()));
       if (inventedAct) {
         correction = `YOUR PREVIOUS DRAFT NAMED a bill "${inventedAct}" that nothing in the campaign material names. Never invent a bill's name. Refer to it only as ${campaign?.bill_ref ? campaign.bill_ref : 'the bill'}.`;
-        rejects.push(`attempt ${attempt}: invented act name ${inventedAct}`);
+        rejects.push(`attempt ${attempt}: invented act name`);
         body = '';
         continue;
       }
@@ -862,7 +870,7 @@ Draft the core message.`;
       const freq = addedFrequencyWords(draftFull, `${userOwnWords} ${campaign?.message_template ?? ''}`);
       if (freq.length > 0 && attempt < 2) {
         correction = `YOUR PREVIOUS DRAFT ADDED frequency words the constituent never used: ${freq.map((f) => `"${f}"`).join(', ')}. Remove them. Say only how often they said it happens, or leave frequency out.`;
-        rejects.push(`attempt ${attempt}: ${correction.slice(0, 120)}`);
+        rejects.push(`attempt ${attempt}: ${ruleOfCorrection(correction)}`);
         body = '';
         continue;
       }
@@ -873,7 +881,7 @@ Draft the core message.`;
         // Retry with the specific correction — this is the one failure the
         // system can never ship (a false "I'm a veteran" in someone's name).
         correction = `YOUR PREVIOUS DRAFT FALSELY CLAIMED the constituent has this identity/experience: ${fabricated.join('; ')}. They said no such thing. Remove that claim. Keep every fact the constituent actually wrote, and speak about the people affected rather than as one of them for anything they did not say.`;
-        rejects.push(`attempt ${attempt}: ${correction.slice(0, 120)}`);
+        rejects.push(`attempt ${attempt}: ${ruleOfCorrection(correction)}`);
         body = '';
         continue;
       }
@@ -882,7 +890,7 @@ Draft the core message.`;
         if (attempt === 0) {
           const offending = sentencesWithUnsourcedStats(body, statSource).slice(0, 3);
           correction = `YOUR PREVIOUS DRAFT ASSERTED figures the source material does not contain: ${unsourced.join('; ')}. Do not recall numbers from memory. Remove ${offending.length === 1 ? 'this sentence' : 'these sentences'} entirely and do not replace ${offending.length === 1 ? 'it' : 'them'} with other figures: ${offending.map((o) => `"${o}"`).join(' ')}`;
-          rejects.push(`attempt ${attempt}: ${correction.slice(0, 120)}`);
+          rejects.push(`attempt ${attempt}: ${ruleOfCorrection(correction)}`);
           body = '';
           continue;
         }
@@ -891,7 +899,7 @@ Draft the core message.`;
         // fall through to the refusal path.
         body = stripUnsourcedStats(body, statSource, letterCtx.supporter);
         if (detectUnsourcedStats(body, statSource).length > 0 || body.length < (campaign ? 40 : 15)) {
-          rejects.push(`attempt ${attempt}: ${correction.slice(0, 120)}`);
+          rejects.push(`attempt ${attempt}: ${ruleOfCorrection(correction)}`);
           body = '';
           continue;
         }
@@ -902,7 +910,7 @@ Draft the core message.`;
         if (problems.length > 0) {
           lettersRetried = true;
           correction = `YOUR PREVIOUS DRAFT said things nobody gave you. Remove ${problems.length === 1 ? 'this sentence' : 'these sentences'} and do not replace ${problems.length === 1 ? 'it' : 'them'} with other claims: ${problems.slice(0, 4).map((x) => `"${x.sentence}" (${x.why})`).join(' ')} Connecting sentences that explain what the constituent said, the talking points, or what the bill is about as the campaign states it are fine. Invented numbers, dates, quotes, relatives, jobs, events, claims about what the bill does beyond the campaign material, and claims about the official are not.`;
-          rejects.push(`attempt ${attempt}: ${correction.slice(0, 120)}`);
+          rejects.push(`attempt ${attempt}: ${ruleOfCorrection(correction)}`);
           body = '';
           continue;
         }
@@ -914,7 +922,7 @@ Draft the core message.`;
         if (lost.length > 0) {
           figuresRetried = true;
           correction = `YOUR PREVIOUS DRAFT LEFT OUT ${lost.length === 1 ? 'a fact' : 'facts'} the constituent gave, with ${lost.length === 1 ? 'its figure' : 'their figures'}: ${lost.slice(0, 3).map((x) => `"${x}"`).join(' ')} Put ${lost.length === 1 ? 'it' : 'them'} in the letter in the constituent's own terms, with the figure exactly as they gave it, and keep everything else.`;
-          rejects.push(`attempt ${attempt}: ${correction.slice(0, 120)}`);
+          rejects.push(`attempt ${attempt}: ${ruleOfCorrection(correction)}`);
           body = '';
           continue;
         }
@@ -924,13 +932,13 @@ Draft the core message.`;
       const askText = String(out?.ask ?? '').trim();
       if (attempt === 0 && askText && campaign && !campaign.is_official && askContradictsStance(askText, stanceVerb)) {
         correction = `YOUR PREVIOUS "ask" argued against the campaign's position ("${askText.slice(0, 120)}"). This campaign asks officials to ${stanceVerb?.toUpperCase()} it. Rewrite the ask on that side.`;
-        rejects.push(`attempt ${attempt}: ${correction.slice(0, 120)}`);
+        rejects.push(`attempt ${attempt}: ${ruleOfCorrection(correction)}`);
         body = '';
         continue;
       }
       if (attempt === 0 && askText && !askAddressesOfficial(askText)) {
         correction = `YOUR PREVIOUS "ask" was addressed past the reader ("${askText.slice(0, 120)}"). The reader is the elected official. Rewrite the ask so it asks THEM to act, e.g. "Please urge [the agency] to..." or "Please work with...". Keep every part of the constituent's goal.`;
-        rejects.push(`attempt ${attempt}: ${correction.slice(0, 120)}`);
+        rejects.push(`attempt ${attempt}: ${ruleOfCorrection(correction)}`);
         body = '';
         continue;
       }
@@ -940,7 +948,7 @@ Draft the core message.`;
       const bodyIsOpening = !campaign && foldSentence(body) === foldSentence(openingText);
       if (attempt === 0 && openingText && !bodyIsOpening && !(modelStanding(out) && openingHasStanding(openingText, modelStanding(out)!)) && openingRepeatsBody(openingText, dropCoveredByOpening(dropRepeatedSentences(body, [openingText], 1).body, openingText).body, campaign?.headline ?? '')) {
         correction = 'YOUR PREVIOUS DRAFT repeated the opening sentence inside the body. The opening and the body are read together: state the constituent\'s background ONCE. Rewrite the body so it starts with the case, not with the same introduction.';
-        rejects.push(`attempt ${attempt}: ${correction.slice(0, 120)}`);
+        rejects.push(`attempt ${attempt}: ${ruleOfCorrection(correction)}`);
         body = '';
         continue;
       }
@@ -951,14 +959,14 @@ Draft the core message.`;
           claimRedrafted = true;
           firstPassed = { body, out, hard: candidates[candidates.length - 1]?.hard ?? 0 };
           correction = claimNote;
-          rejects.push(`attempt ${attempt}: claim judge: ${claimNote.slice(0, 120)}`);
+          rejects.push(`attempt ${attempt}: claim judge: ${ruleOfCorrection(claimNote)}`);
           body = '';
           continue;
         }
         break;
       }
       rejects.push(`attempt ${attempt}: blocking ${blocking.map((i) => i.code).join(',')}`);
-      rejects.push(`attempt ${attempt}: ${correction.slice(0, 120)}`);
+      rejects.push(`attempt ${attempt}: ${ruleOfCorrection(correction)}`);
       body = '';
     }
     // The one redraft, judged against the first draft by what the fidelity checks measure. A redraft that never produced a usable
@@ -970,7 +978,7 @@ Draft the core message.`;
       // A letter that states a named person committed a crime is the worse of the two: its redraft ships whenever there is one.
       const loss = body ? (accusesCrime ? null : redraftLoses(whole(fp), whole({ body, out }), letterCtx, figureTurns)) : 'no usable redraft';
       if (loss) {
-        console.info('[generate-core] claim redraft not used, first draft kept:', loss);
+        console.info('[generate-core] claim redraft not used, first draft kept:', reasonCode(loss));
         body = fp.body;
         out = fp.out;
       } else console.info('[generate-core] claim redraft used');
@@ -1031,12 +1039,12 @@ Draft the core message.`;
     const draftWords = modelDraft.split(/\s+/).filter(Boolean).length;
     if (checked.body.trim() && collapsedByChecks(modelDraft, checked.body)) {
       const hard = runChecks(body, true);
-      console.warn('[generate-core] the checks would have cut the draft from', draftWords, 'to', checked.body.split(/\s+/).filter(Boolean).length, 'words; keeping the model draft with only the invented specifics removed:', JSON.stringify(checked.cuts));
+      console.warn('[generate-core] the checks would have cut the draft from', draftWords, 'to', checked.body.split(/\s+/).filter(Boolean).length, 'words; keeping the model draft with only the invented specifics removed:', JSON.stringify(cutsForLog(checked.cuts)));
       checked = { body: hard.body, cuts: [...hard.cuts, { sentence: '(floor: every other removal discarded)', why: 'collapse floor' }] };
     }
     const codeChanges = checked.cuts;
     body = checked.body;
-    if (codeChanges.length) console.info('[generate-core] code changes:', JSON.stringify(codeChanges));
+    if (codeChanges.length) console.info('[generate-core] code changes:', JSON.stringify(cutsForLog(codeChanges)));
     // "I want Congress to cosponsor H.R. 3390": members cosponsor, bodies do not, and this body goes to both chambers.
     body = cosponsorToSupport(body);
     if (body.trim().length < 15) {
@@ -1047,7 +1055,7 @@ Draft the core message.`;
     // A point the checks (or the failed-draft repair) took out goes back as the model's own sentence, found by the word check, never by a model's yes.
     if (requireAllPoints) {
       const back = restoreLostPoints(body, modelDraft, points, letterCtx, userOwnWords);
-      if (back.restored.length) console.info('[generate-core] restored the model\'s sentence for a point the checks removed:', JSON.stringify(back.restored));
+      if (back.restored.length) console.info('[generate-core] restored the model\'s sentence for a point the checks removed:', back.restored.length, 'restored');
       body = back.body;
     }
     // No check may leave a letter with none of the person's story: when the model's first draft had it and the final body has none, it goes back.
@@ -1061,10 +1069,10 @@ Draft the core message.`;
       const bodyHasTheirs = bodyNow.some((b) => theirSentences.some((t) => sameFacts(b, t)));
       const fresh = bodySentences(firstDraft).filter((f) => !bodyNow.some((b) => sameFacts(f, b))).join(' ');
       const kept = bodyHasTheirs || !fresh ? { body, restored: [] as string[] } : restorePersonSentences(body, fresh, letterCtx.supporter, letterCtx);
-      if (kept.restored.length) { console.warn('[generate-core] the checks left none of the person\'s own sentences; restored the model\'s first draft sentences:', JSON.stringify(kept.restored)); body = kept.body; }
+      if (kept.restored.length) { console.warn('[generate-core] the checks left none of the person\'s own sentences; restored the model\'s first draft sentences:', kept.restored.length, 'restored'); body = kept.body; }
     }
     const stillLost = missingSupporterFigures(`${String(out?.opening ?? '')} ${body}`, figureTurns);
-    if (stillLost.length > 0) console.info('[generate-core] a figure the writer gave is not in the letter (left as is):', stillLost);
+    if (stillLost.length > 0) console.info('[generate-core] a figure the writer gave is not in the letter (left as is):', stillLost.length);
     // The guarantee behind "every point": whatever the model did, a point that
     // is still missing is added as a plain sentence in a last paragraph, which
     // sits before the closing ask.
@@ -1076,9 +1084,9 @@ Draft the core message.`;
         for (const pt of stillMissing) {
           const english = detectLanguage(pt) === 'es' ? await translateToEnglish(pt) : pt;
           if (english) toAppend.push(english);
-          else console.warn('[generate-core] a talking point is missing and has no English rendering; not appended:', pt);
+          else console.warn('[generate-core] a talking point is missing and has no English rendering; not appended');
         }
-        console.info('[generate-core] adding talking points the draft left out:', toAppend);
+        console.info('[generate-core] adding talking points the draft left out:', toAppend.length);
         body = appendMissingPoints(body, toAppend);
       }
     }
@@ -1090,7 +1098,7 @@ Draft the core message.`;
     const rawSubject = deDash(String(out?.subject ?? '')).replace(/^["'\s]+|["'\s]+$/g, '');
     // The subject goes through the same supported-claim check as the body: the bill reference, the topic and facts they stated.
     const subjectClaims = subjectUnsupported(rawSubject, { supporter: letterCtx.supporter, allowed: [campaign?.bill_ref, campaign?.headline, campaign?.description, campaign?.message_template, campaign?.ask, inputIssue, inputGoal].filter(Boolean).join(' ') });
-    if (subjectClaims.length > 0) console.info('[generate-core] subject states what they did not give; rebuilt:', rawSubject, subjectClaims);
+    if (subjectClaims.length > 0) console.info('[generate-core] subject states what they did not give; rebuilt:', { subjectChars: rawSubject.length, claims: subjectClaims.length });
     const subject =
       rawSubject.length >= 8 && english(rawSubject) && subjectClaims.length === 0 && !/constituent message/i.test(rawSubject) && detectUnsourcedStats(rawSubject, statSource).length === 0
         ? rawSubject.slice(0, 90)
@@ -1107,22 +1115,22 @@ Draft the core message.`;
       // The opening is the letter's first sentence: the same sentence, word for word, in the body is said once.
       // A word-for-word copy of the kept opening leaves the body, even when one sentence is all that remains (a one-sentence sender).
       const dupOpening = dropRepeatedSentences(body, [rawOpening], 1);
-      if (dupOpening.removed.length) { console.info('[generate-core] code changes: the opening sentence was also in the body, removed from the body:', JSON.stringify(dupOpening.removed)); body = dupOpening.body; }
+      if (dupOpening.removed.length) { console.info('[generate-core] code changes: the opening sentence was also in the body, removed from the body:', dupOpening.removed.length, 'sentences'); body = dupOpening.body; }
       // The opening says who the writer is; a body that says it again keeps what follows (whole clauses of theirs, never reworded).
       if (standing && rawOpening && openingHasStanding(rawOpening, standing)) {
         const dd = dedupeStanding(body, standing);
-        if (dd.changed.length) { console.info('[generate-core] code changes: standing already in the opening, removed from the body:', JSON.stringify(dd.changed)); body = dd.body; }
+        if (dd.changed.length) { console.info('[generate-core] code changes: standing already in the opening, removed from the body:', dd.changed.length, 'sentences'); body = dd.body; }
       }
       // The person's first fact stays the opening. A body sentence that only restates it is dropped from the body, never the other way round.
       if (rawOpening && openingRepeatsBody(rawOpening, body, campaign?.headline ?? '')) {
         const cov = dropCoveredByOpening(body, rawOpening);
-        if (cov.removed.length) { console.info('[generate-core] code changes: the body restated the opening, removed from the body:', JSON.stringify(cov.removed)); body = cov.body; }
+        if (cov.removed.length) { console.info('[generate-core] code changes: the body restated the opening, removed from the body:', cov.removed.length, 'sentences'); body = cov.body; }
       }
     }
     let openingFinal = opening;
     // Freeform chat: a one-sentence body that is the opening's own sentence is said once. The body keeps it (the client needs a body), the opening goes.
     if (!campaign && openingFinal && foldSentence(body) === foldSentence(openingFinal)) {
-      console.info('[generate-core] code changes: the opening and the one-sentence body were the same sentence, opening dropped:', JSON.stringify(openingFinal));
+      console.info('[generate-core] code changes: the opening and the one-sentence body were the same sentence, opening dropped:', openingFinal.length, 'chars');
       openingFinal = null;
     }
     // Who the writer is goes in the opening, from their own words. A model opening that does not carry it is built in code.
@@ -1132,13 +1140,13 @@ Draft the core message.`;
       const dd = dedupeStanding(body, standing);
       if (built.length <= 400 && !openingRepeatsBody(built, dd.body, campaign?.headline ?? '')) {
         openingFinal = built;
-        if (dd.changed.length) { console.info('[generate-core] code changes: standing already in the opening, removed from the body:', JSON.stringify(dd.changed)); body = dd.body; }
+        if (dd.changed.length) { console.info('[generate-core] code changes: standing already in the opening, removed from the body:', dd.changed.length, 'sentences'); body = dd.body; }
       }
     }
     // The built opening was declined and the model's own opening is the one kept: a word-for-word copy of it leaves the body now.
     if (openingFinal && openingFinal === opening && standing && !openingHasStanding(openingFinal, standing)) {
       const dupKept = dropRepeatedSentences(body, [openingFinal], 1);
-      if (dupKept.removed.length) { console.info('[generate-core] code changes: the kept opening was also in the body, removed from the body:', JSON.stringify(dupKept.removed)); body = dupKept.body; }
+      if (dupKept.removed.length) { console.info('[generate-core] code changes: the kept opening was also in the body, removed from the body:', dupKept.removed.length, 'sentences'); body = dupKept.body; }
     }
     const repaired: string[] = [];
     // Never lose the opening: their own stated standing, else the neutral constituent opening.
@@ -1197,7 +1205,7 @@ Draft the core message.`;
     // The sentence the ask opens with is the person's own, said once: the same sentence in the body is dropped from the body.
     if (askFinal) {
       const dupAsk = dropRepeatedSentences(body, askLeadSentences(askFinal));
-      if (dupAsk.removed.length) { console.info('[generate-core] code changes: the ask opens with a sentence the body also had, removed from the body:', JSON.stringify(dupAsk.removed)); body = dupAsk.body; }
+      if (dupAsk.removed.length) { console.info('[generate-core] code changes: the ask opens with a sentence the body also had, removed from the body:', dupAsk.removed.length, 'sentences'); body = dupAsk.body; }
     }
     // Never lose the subject: the bill reference or the topic, alone.
     let subjectFinal: string | null = subject;
@@ -1214,7 +1222,7 @@ Draft the core message.`;
       city,
     });
     const subjectDrafted = !!subject;
-    if (!truth.subject) console.info('[generate-core] subject not kept as theirs:', rawSubject, truth.reason);
+    if (!truth.subject) console.info('[generate-core] subject not kept as theirs:', { subjectChars: rawSubject.length, reason: reasonCode(truth.reason) });
     if (!subjectFinal && campaign) {
       // A rebuilt subject is the bill reference or the topic alone, in the campaign's direction: never a fragment of the person's sentence.
       const verb = campaign.stage_goal === 'cosponsor' ? 'cosponsor' : stanceVerb === 'oppose' ? 'oppose' : 'support';
@@ -1235,7 +1243,7 @@ Draft the core message.`;
       rawChamber === 'senate' ? 'senate' : rawChamber === 'house' ? 'house' : null;
     // Routing audit trail: what the rules said, what the model said, and why.
     if (!campaign) {
-      console.info('[jurisdiction]', JSON.stringify({ text: routingText.slice(0, 160), hint: routingHint ? routingHintWeights : null, source: routingSource, ai: jurisdiction, reason: jurisdiction_reason }));
+      console.info('[jurisdiction]', JSON.stringify({ textChars: routingText.length, hint: routingHint ? routingHintWeights : null, source: routingSource, ai: jurisdiction, reasonChars: jurisdiction_reason?.length ?? 0 }));
     }
     // Spanish reading copy of the core: for the participant's eyes, never sent.
     // The reading copy is of the letter that is sent. When code changed the English after the model translated it, the Spanish is
@@ -1248,14 +1256,14 @@ Draft the core message.`;
     const body_es = rawBodyEs.length >= 40 ? rawBodyEs : null;
     // The deliberate refusal: an official's drafting number or long title that survived the repairs is never sent.
     const finalText = [body, openingFinal, askFinal, subjectFinal].filter(Boolean).join(' ');
-    if (/\bBDR\b/.test(finalText) || (billTitleClean && sharesVerbatimRun(billTitleClean, finalText, 6))) {
+    if (/\bBDR\b/.test(finalText) || (billTitleGuard && sharesVerbatimRun(billTitleGuard, finalText, 6))) {
       { const early = await settleStance(); if (early) return early; }
       console.warn('[generate-core] refused: an official title or drafting number is in the text after repair');
       return NextResponse.json({ error: 'Could not draft a message. Please try again' }, { status: 502 });
     }
     return NextResponse.json({ body, subject: subjectFinal, subject_drafted: subjectDrafted && !!subjectFinal, subject_personal: truth.subject ?? ((weighFallback || personStance === 'mixed_or_unsure') && campaign?.bill_ref ? `Constituent letter on ${campaign.bill_ref}` : null), subject_reason: truth.reason, opening: openingFinal, ask: askFinal, jurisdiction, jurisdiction_reason, federal_chamber, jurisdiction_source: routingSource, body_es, original });
   } catch (err) {
-    console.error('[generate-core] failed:', err);
+    console.error('[generate-core] failed:', errInfo(err));
     return NextResponse.json({ error: 'Message drafting is unavailable right now' }, { status: 503 });
   }
 }

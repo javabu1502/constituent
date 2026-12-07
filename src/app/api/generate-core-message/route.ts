@@ -9,10 +9,10 @@ import { campaignSlugCandidates } from '@/lib/campaign-slug-redirects';
 import { coreSchema, draftCoreMessage, type CoreCampaign } from '@/lib/core-draft';
 
 export const runtime = 'nodejs';
-// Drafting is one model call of roughly twelve seconds, twice if the first
-// reply comes back as prose instead of JSON. Stated rather than inherited, so
-// a change to the platform default cannot quietly cut a draft off mid-write.
-export const maxDuration = 60;
+// Drafting is one model call of roughly twenty seconds, up to three attempts (a retry starts only in the first 24 s, each call is
+// capped at 35 s), plus the claim judge (9 s) and, for a Spanish letter, a translation (about 45 s). That worst case is about 113 s,
+// so the limit is 120, the longest used anywhere in the app. Stated rather than inherited.
+export const maxDuration = 120;
 
 export async function POST(request: NextRequest) {
   let raw: unknown;

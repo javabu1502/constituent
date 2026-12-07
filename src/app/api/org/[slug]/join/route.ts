@@ -4,6 +4,7 @@ import { orgJoinSchema, parseBody } from '@/lib/schemas';
 import { writeLimiter, getClientIp } from '@/lib/rate-limit';
 import { verifyTurnstile } from '@/lib/turnstile';
 import { geocodeAddress } from '@/lib/geocode';
+import { errInfo, dbErr } from '@/lib/safe-log';
 
 export const runtime = 'nodejs';
 
@@ -69,7 +70,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       resolved = !!(upper || lower);
     }
   } catch (e) {
-    console.error('[org/join] geocode failed:', (e as Error).message);
+    console.error('[org/join] geocode failed:', errInfo(e));
   }
 
   // Signing up twice updates the row. Two rows for one person would inflate
@@ -102,7 +103,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     );
 
   if (error) {
-    console.error('[org/join] insert failed:', error);
+    console.error('[org/join] insert failed:', dbErr(error));
     return NextResponse.json({ error: 'We could not add you just now. Please try again.' }, { status: 500 });
   }
 

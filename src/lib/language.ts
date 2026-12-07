@@ -9,6 +9,7 @@
  * are carried through untouched and appended to the letter.
  */
 import { callClaude, extractJSON } from './claude';
+import { errInfo } from '@/lib/safe-log';
 
 export type SupportedLanguage = 'en' | 'es';
 
@@ -74,7 +75,7 @@ Return ONLY JSON: {"english": "..."}`;
     const english = typeof out?.english === 'string' ? out.english.trim() : '';
     return english.length >= 3 ? english : null;
   } catch (err) {
-    console.error('[language] translate failed:', err);
+    console.error('[language] translate failed:', errInfo(err));
     return null;
   }
 }
@@ -95,7 +96,7 @@ Return ONLY JSON: {"spanish": "..."}`;
     const spanish = typeof out?.spanish === 'string' ? out.spanish.trim() : '';
     return spanish.length >= 3 ? spanish : null;
   } catch (err) {
-    console.error('[language] translate to Spanish failed:', err);
+    console.error('[language] translate to Spanish failed:', errInfo(err));
     return null;
   }
 }

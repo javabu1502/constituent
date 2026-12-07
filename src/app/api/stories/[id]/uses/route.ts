@@ -5,6 +5,7 @@ import { createAdminClient } from '@/lib/supabase';
 import { STORY_USAGE_OPTIONS } from '@/lib/story-usage';
 import { permissionRequestEmail } from '@/lib/story-permission';
 import { isEmailConfigured, sendDigestEmail } from '@/lib/resend';
+import { errInfo } from '@/lib/safe-log';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -115,7 +116,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   try {
     await sendDigestEmail(email, mail.subject, mail.html);
   } catch (err) {
-    console.error('[story-uses] permission email failed:', err);
+    console.error('[story-uses] permission email failed:', errInfo(err));
     await admin.from('story_uses').delete().eq('id', row.id);
     return NextResponse.json({ error: 'The request email could not be sent. Please try again.' }, { status: 502 });
   }

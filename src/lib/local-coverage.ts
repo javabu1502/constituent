@@ -11,7 +11,7 @@
  * it. Offering "local" as a target in a state with no roster ends the flow
  * with nobody to write to, which is worse than not offering it.
  */
-export const LOCAL_ROSTER_STATES: readonly string[] = ['NV'];
+export const LOCAL_ROSTER_STATES: readonly string[] = ['NV', 'WI'];
 
 export function hasLocalRosters(stateCode: string | null | undefined): boolean {
   if (!stateCode) return false;

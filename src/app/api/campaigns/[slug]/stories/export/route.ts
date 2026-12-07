@@ -25,6 +25,7 @@ interface StoryExportRow {
   shared_reps: unknown;
 }
 import { filterByPeriod, periodFileSuffix, periodFromSearchParams } from '@/lib/report-period';
+import { dbErr } from '@/lib/safe-log';
 
 /** Normalize "NV" / "Nevada" (any case) to a two-letter code. */
 function stateCodeOf(raw: string | null): string | null {
@@ -96,7 +97,7 @@ export async function GET(
   const stories = storyData as unknown as StoryExportRow[] | null;
 
   if (storiesError) {
-    console.error('[stories/export] query error:', storiesError);
+    console.error('[stories/export] query error:', dbErr(storiesError));
     return NextResponse.json({ error: 'Failed to load stories' }, { status: 500 });
   }
 

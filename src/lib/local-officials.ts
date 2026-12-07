@@ -1,5 +1,6 @@
 import type { Official, JurisdictionLevel, LocalOfficial } from '@/lib/types';
 import nv from '@/data/local/nv.json';
+import wi from '@/data/local/wi.json';
 import { findContainingFeature, type GeoFeatureCollection } from '@/lib/geo/point-in-polygon';
 export { LOCAL_ROSTER_STATES, hasLocalRosters } from '@/lib/local-coverage';
 
@@ -40,7 +41,7 @@ export interface LocalBody {
   geoidVerified?: boolean;
   electionBasis?: string;
   website?: string | null;
-  /** Key of a district boundary file in src/data/local/nv-boundaries. When
+  /** Key of a district boundary file in src/data/local/<state>-boundaries. When
    *  present and the address has coordinates, only the seat for the matched
    *  district (plus at-large seats and the mayor) is returned. */
   boundaries?: BoundaryKey | null;
@@ -49,7 +50,30 @@ export interface LocalBody {
 
 export type BoundaryKey =
   | 'clark-commission' | 'ccsd-trustees' | 'las-vegas-wards' | 'henderson-wards' | 'north-las-vegas-wards'
-  | 'washoe-commission' | 'wcsd-trustees' | 'reno-wards' | 'sparks-wards';
+  | 'washoe-commission' | 'wcsd-trustees' | 'reno-wards' | 'sparks-wards'
+  | WiBoundaryKey;
+// WI_KEYS_START
+type WiBoundaryKey =
+  | 'eauclaire-aldermanic'
+  | 'eauclaire-county-supervisors'
+  | 'greenbay-aldermanic'
+  | 'brown-county-supervisors'
+  | 'appleton-aldermanic'
+  | 'outagamie-county-supervisors'
+  | 'kenosha-aldermanic'
+  | 'kenosha-county-supervisors'
+  | 'racine-aldermanic'
+  | 'racine-county-supervisors'
+  | 'madison-aldermanic'
+  | 'dane-county-supervisors'
+  | 'rock-county-supervisors'
+  | 'milwaukee-aldermanic'
+  | 'milwaukee-county-supervisors'
+  | 'mps-board'
+  | 'waukesha-aldermanic'
+  | 'waukesha-county-supervisors'
+  | 'winnebago-county-supervisors';
+// WI_KEYS_END
 
 type BoundaryFc = GeoFeatureCollection<{ district: string }>;
 // Static import map so the bundler can see every boundary file; each loads
@@ -64,6 +88,27 @@ const BOUNDARY_LOADERS: Record<BoundaryKey, () => Promise<{ default: unknown }>>
   'wcsd-trustees': () => import('@/data/local/nv-boundaries/wcsd-trustees.json'),
   'reno-wards': () => import('@/data/local/nv-boundaries/reno-wards.json'),
   'sparks-wards': () => import('@/data/local/nv-boundaries/sparks-wards.json'),
+  // WI_LOADERS_START
+  'eauclaire-aldermanic': () => import('@/data/local/wi-boundaries/eauclaire-aldermanic.json'),
+  'eauclaire-county-supervisors': () => import('@/data/local/wi-boundaries/eauclaire-county-supervisors.json'),
+  'greenbay-aldermanic': () => import('@/data/local/wi-boundaries/greenbay-aldermanic.json'),
+  'brown-county-supervisors': () => import('@/data/local/wi-boundaries/brown-county-supervisors.json'),
+  'appleton-aldermanic': () => import('@/data/local/wi-boundaries/appleton-aldermanic.json'),
+  'outagamie-county-supervisors': () => import('@/data/local/wi-boundaries/outagamie-county-supervisors.json'),
+  'kenosha-aldermanic': () => import('@/data/local/wi-boundaries/kenosha-aldermanic.json'),
+  'kenosha-county-supervisors': () => import('@/data/local/wi-boundaries/kenosha-county-supervisors.json'),
+  'racine-aldermanic': () => import('@/data/local/wi-boundaries/racine-aldermanic.json'),
+  'racine-county-supervisors': () => import('@/data/local/wi-boundaries/racine-county-supervisors.json'),
+  'madison-aldermanic': () => import('@/data/local/wi-boundaries/madison-aldermanic.json'),
+  'dane-county-supervisors': () => import('@/data/local/wi-boundaries/dane-county-supervisors.json'),
+  'rock-county-supervisors': () => import('@/data/local/wi-boundaries/rock-county-supervisors.json'),
+  'milwaukee-aldermanic': () => import('@/data/local/wi-boundaries/milwaukee-aldermanic.json'),
+  'milwaukee-county-supervisors': () => import('@/data/local/wi-boundaries/milwaukee-county-supervisors.json'),
+  'mps-board': () => import('@/data/local/wi-boundaries/mps-board.json'),
+  'waukesha-aldermanic': () => import('@/data/local/wi-boundaries/waukesha-aldermanic.json'),
+  'waukesha-county-supervisors': () => import('@/data/local/wi-boundaries/waukesha-county-supervisors.json'),
+  'winnebago-county-supervisors': () => import('@/data/local/wi-boundaries/winnebago-county-supervisors.json'),
+  // WI_LOADERS_END
 };
 const boundaryCache = new Map<BoundaryKey, Promise<BoundaryFc>>();
 export function loadBoundary(key: BoundaryKey): Promise<BoundaryFc> {
@@ -83,9 +128,10 @@ export function normalizeDistrictLabel(label: string | null | undefined): string
   return ROMAN[last] ?? last;
 }
 
-/** The body's executive (mayor / supervisor chair), shown alongside a district seat. */
+/** The body's executive (mayor, or an elected county executive), shown alongside a district seat. */
 function isExecutiveSeat(seat: LocalSeat): boolean {
-  return /mayor/i.test(seat.title) || /^mayor$/i.test((seat.district ?? '').trim());
+  const district = (seat.district ?? '').trim();
+  return /mayor|county executive/i.test(seat.title) || /^(mayor|county executive)$/i.test(district);
 }
 
 /**
@@ -107,7 +153,7 @@ export interface LocalRoster {
   bodies: LocalBody[];
 }
 
-const ROSTERS: Record<string, LocalRoster> = { NV: nv as LocalRoster };
+const ROSTERS: Record<string, LocalRoster> = { NV: nv as LocalRoster, WI: wi as LocalRoster };
 
 export function localRosterFor(stateCode: string): LocalRoster | null {
   return ROSTERS[stateCode.toUpperCase()] ?? null;

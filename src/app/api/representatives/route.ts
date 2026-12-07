@@ -9,6 +9,7 @@ import { findStateLegislators } from '@/lib/state-legislators';
 import { findLocalOfficials, toOfficial } from '@/lib/local-officials';
 import { lookupLimiter, getClientIp } from '@/lib/rate-limit';
 import type { Official, LookupResult, ApiError } from '@/lib/types';
+import { errInfo } from '@/lib/safe-log';
 
 /**
  * POST /api/representatives
@@ -143,7 +144,7 @@ export async function POST(request: NextRequest): Promise<NextResponse<LookupRes
         officials.push(toOfficial(local));
       }
     } catch (err) {
-      console.warn('[representatives] Local officials lookup failed:', err);
+      console.warn('[representatives] Local officials lookup failed:', errInfo(err));
     }
 
     const result: LookupResult = {
@@ -170,7 +171,7 @@ export async function POST(request: NextRequest): Promise<NextResponse<LookupRes
     return NextResponse.json(result);
 
   } catch (error) {
-    console.error('Error looking up representatives:', error);
+    console.error('Error looking up representatives:', errInfo(error));
     return NextResponse.json(
       { error: 'We could not look up your officials just now. Try again in a minute.', code: 'INTERNAL_ERROR' },
       { status: 500 }

@@ -14,6 +14,7 @@
  */
 import { createAdminClient } from '@/lib/supabase';
 import { callClaude, extractJSON, deDash } from '@/lib/claude';
+import { errInfo } from '@/lib/safe-log';
 
 export type InsightKind = 'stories' | 'messages';
 
@@ -238,7 +239,7 @@ export async function generateCampaignInsights(campaignId: string, kind: Insight
     // the JSON truncates and parsing fails.
     raw = await callClaude(SYSTEM_PROMPT, `${sources.length} ${noun} for this campaign:\n\n${numbered}\n\nProduce the themed read.`, 4000, { feature: 'campaign-insights' });
   } catch (err) {
-    console.error('[insights] generation failed:', err);
+    console.error('[insights] generation failed:', errInfo(err));
     return null;
   }
 

@@ -8,6 +8,7 @@
 import { env } from './env';
 import { toApiSystem, type SystemPrompt } from './system-blocks';
 import { logUsage, mergeStreamUsage, type RawUsage } from './usage-log';
+import { apiErrorSummary } from '@/lib/safe-log';
 
 interface Message {
   role: 'user' | 'assistant';
@@ -133,7 +134,7 @@ export function callClaudeStreamWithSearch(
 
         if (!response.ok) {
           const errText = await response.text();
-          console.error('Anthropic search-stream API error:', response.status, errText);
+          console.error('Anthropic search-stream API error:', response.status, apiErrorSummary(errText));
           controller.error(new Error(`Claude API error ${response.status}`));
           return;
         }
@@ -209,6 +210,10 @@ export function callClaudeStreamWithSearch(
   });
 }
 
+/** Longest wait for the first text from the model, and longest the whole reply may take. */
+export const STREAM_FIRST_BYTE_TIMEOUT_MS = 20_000;
+export const STREAM_TOTAL_TIMEOUT_MS = 60_000;
+
 function callClaudeStreamWithModel(
   systemPrompt: SystemPrompt,
   messages: Message[],
@@ -229,9 +234,15 @@ function callClaudeStreamWithModel(
 
   return new ReadableStream({
     async start(controller) {
+      // One abort covers both limits: the first-byte timer is cleared once text arrives, the total timer runs to the end.
+      const abort = new AbortController();
+      let firstByteTimer: ReturnType<typeof setTimeout> | undefined = setTimeout(() => abort.abort(new Error('Claude stream timed out waiting for first byte')), STREAM_FIRST_BYTE_TIMEOUT_MS);
+      const totalTimer = setTimeout(() => abort.abort(new Error('Claude stream timed out')), STREAM_TOTAL_TIMEOUT_MS);
+      const clearFirstByte = () => { if (firstByteTimer) { clearTimeout(firstByteTimer); firstByteTimer = undefined; } };
       try {
         const response = await fetch('https://api.anthropic.com/v1/messages', {
           method: 'POST',
+          signal: abort.signal,
           headers: {
             'Content-Type': 'application/json',
             'x-api-key': ANTHROPIC_API_KEY,
@@ -248,7 +259,7 @@ function callClaudeStreamWithModel(
 
         if (!response.ok) {
           const errText = await response.text();
-          console.error('Anthropic streaming API error:', response.status, errText);
+          console.error('Anthropic streaming API error:', response.status, apiErrorSummary(errText));
           controller.error(new Error(`Claude API error ${response.status}`));
           return;
         }
@@ -285,6 +296,7 @@ function callClaudeStreamWithModel(
                 event.delta?.type === 'text_delta' &&
                 event.delta.text
               ) {
+                clearFirstByte();
                 controller.enqueue(encoder.encode(event.delta.text));
               } else if (event.type === 'message_stop') {
                 break;
@@ -299,6 +311,9 @@ function callClaudeStreamWithModel(
         controller.close();
       } catch (err) {
         controller.error(err);
+      } finally {
+        clearFirstByte();
+        clearTimeout(totalTimer);
       }
     },
   });

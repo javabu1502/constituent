@@ -9,6 +9,7 @@ import { env } from './env';
 import { repairInnerQuotes } from './json-repair';
 import { toApiSystem, type SystemPrompt } from './system-blocks';
 import { logUsage } from './usage-log';
+import { apiErrorSummary } from '@/lib/safe-log';
 
 export function stripTags(text: string): string {
   let cleaned = text.replace(/<[^>]+\/>/g, '');
@@ -158,6 +159,15 @@ export function deDashBody(text: string): string {
 export const hasDash = (text: string): boolean => /[\u2014\u2013]/.test(text);
 
 /**
+ * A call with no signal of its own is cut off here, so a hung connection fails like any other failed call. Never under 25 s,
+ * and longer for a big reply (about 12 ms a token over a 15 s base) so a legitimately long answer is not cut mid-write.
+ */
+export const MIN_CALL_TIMEOUT_MS = 25_000;
+export function defaultCallTimeoutMs(maxTokens: number): number {
+  return Math.min(90_000, Math.max(MIN_CALL_TIMEOUT_MS, 15_000 + maxTokens * 12));
+}
+
+/**
  * Call the Anthropic Claude API with a system prompt and user prompt.
  * Returns the raw text response.
  */
@@ -169,7 +179,7 @@ export async function callClaude(
    *  answer should be the same every time, as the compliance screener needs:
    *  at the default, the same borderline message was held on one run and
    *  refused outright on the next. */
-  options: { temperature?: number; model?: string; signal?: AbortSignal; /** Name for the usage log line. */ feature?: string } = {}
+  options: { temperature?: number; model?: string; signal?: AbortSignal; /** Abort after this many ms. Ignored when a signal is passed. */ timeoutMs?: number; /** Name for the usage log line. */ feature?: string } = {}
 ): Promise<string> {
   const { ANTHROPIC_API_KEY, CLAUDE_MODEL } = env();
   const model = options.model || CLAUDE_MODEL || 'claude-sonnet-4-6';
@@ -177,7 +187,7 @@ export async function callClaude(
 
   const response = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
-    signal: options.signal,
+    signal: options.signal ?? AbortSignal.timeout(options.timeoutMs ?? defaultCallTimeoutMs(maxTokens)),
     headers: {
       'Content-Type': 'application/json',
       'x-api-key': ANTHROPIC_API_KEY,
@@ -194,7 +204,7 @@ export async function callClaude(
 
   if (!response.ok) {
     const errText = await response.text();
-    console.error('Anthropic API error:', response.status, errText);
+    console.error('Anthropic API error:', response.status, apiErrorSummary(errText));
     throw new Error(`Claude API error ${response.status}`);
   }
 

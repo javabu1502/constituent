@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase';
 import { isDemoCampaign } from '@/lib/demo';
+import { dbErr } from '@/lib/safe-log';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -90,7 +91,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ slu
     .select('id, name, side, statement, created_at')
     .single();
   if (error) {
-    console.error('[stakeholders] insert failed:', error);
+    console.error('[stakeholders] insert failed:', dbErr(error));
     return NextResponse.json({ error: 'Failed to save' }, { status: 500 });
   }
   return NextResponse.json({ stakeholder: data });

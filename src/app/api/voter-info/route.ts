@@ -8,18 +8,25 @@ import { resolveUsageIdentity } from '@/lib/usage-quota';
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
 
 /**
- * GET /api/voter-info
+ * POST /api/voter-info
+ * The address travels in the JSON body, never the URL (URLs are logged by the host and browsers).
+ * With no address in the body, a signed-in user's profile address is used.
  * Fetches address-specific voter info from Google Civic Information API.
  * Only returns data near elections. Returns { available: false } otherwise.
  */
-export async function GET(request: NextRequest) {
+export async function POST(request: NextRequest) {
   const ip = getClientIp(request);
   const { success, retryAfter } = lookupLimiter.check(ip);
   if (!success) {
     return NextResponse.json({ error: 'Too many requests' }, { status: 429, headers: { 'Retry-After': String(retryAfter) } });
   }
 
-  const address = request.nextUrl.searchParams.get('address');
+  let payload: { address?: unknown; turnstileToken?: unknown } = {};
+  try {
+    const parsed = await request.json();
+    if (parsed && typeof parsed === 'object') payload = parsed;
+  } catch { /* no body: fall back to the profile address */ }
+  const address = typeof payload.address === 'string' ? payload.address.trim().slice(0, 300) : '';
 
   if (!address) {
     // Try to get address from user profile
@@ -47,7 +54,7 @@ export async function GET(request: NextRequest) {
 
   const identity = await resolveUsageIdentity(ip);
   if (process.env.TURNSTILE_SECRET_KEY) {
-    const valid = await verifyTurnstile(request.nextUrl.searchParams.get('turnstileToken') || '', { strict: !identity.userId });
+    const valid = await verifyTurnstile(typeof payload.turnstileToken === 'string' ? payload.turnstileToken : '', { strict: !identity.userId });
     if (!valid) {
       return NextResponse.json({ error: 'CAPTCHA verification failed' }, { status: 403 });
     }

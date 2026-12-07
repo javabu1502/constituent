@@ -92,3 +92,53 @@ describe('the rules answer in the language of the person', () => {
     expect(classifyByRules({ issue: 'x', ask: 'AB 164', lang: 'es' })?.reason).toMatch(/legislatura/);
   });
 });
+
+describe('named federal programs and agencies', () => {
+  const fires = (issue: string, ask = '') => expect(r(issue, ask)).toMatchObject({ rule: 'federal_topic', bodies: ['us_congress'], confidence: 'high' });
+  it('fires for programs that exist only at the federal level', () => {
+    fires('Children and families', 'Fund Head Start');
+    fires('Early Head Start', 'expand it');
+    fires('Immigration', 'Reduce the immigration court backlog');
+    fires('Immigration', 'More immigration judges at EOIR');
+    fires('Immigration', 'ICE detention conditions');
+    fires('Border', 'CBP agents need oversight');
+    fires('Disaster', 'FEMA aid is too slow');
+    fires('Mail', 'The USPS needs more funding');
+    fires('College', 'Increase Pell grants');
+    fires('Disability', 'Protect SSI and SSDI benefits');
+  });
+  it('fires for federal-state programs only with a federal word and no state or local word', () => {
+    fires('Health care', 'Oppose federal Medicaid funding cuts in the budget bill');
+    fires('Food', 'Protect federal SNAP funding');
+    fires('Nutrition', 'Fully fund WIC with federal dollars');
+    fires('Education', 'Increase federal Title I and IDEA funding');
+    fires('Child care', 'Raise federal CCDBG funding');
+    fires('Children', 'Reauthorize federal CHIP');
+    fires('Families', 'Federal TANF block grant is frozen');
+  });
+  it('does not fire for a federal-state program without a federal word', () => {
+    expect(r('Health care', 'Protect Medicaid')).toBeNull();
+    expect(r('Food', 'Protect SNAP benefits')).toBeNull();
+    expect(r('Nutrition', 'Expand WIC')).toBeNull();
+    expect(r('Education', 'Fund Title I and IDEA')).toBeNull();
+  });
+  it('does not treat ordinary words as acronyms', () => {
+    expect(r('Winter', 'ice on the road is not cleared')).toBeNull();
+    expect(r('Schools', 'I have an idea for the federal budget process')).toMatchObject({ rule: 'federal_topic' });
+    expect(r('Schools', 'a federal idea about lunches')).toBeNull();
+  });
+  it('state office casework stays with the state', () => {
+    expect(r('the state Medicaid office lost my renewal paperwork', 'please help me')).toMatchObject({ rule: 'casework_state', bodies: ['state_legislature'] });
+    expect(r('Health care', 'The state Medicaid office lost my renewal paperwork')).not.toMatchObject({ rule: 'federal_topic' });
+  });
+  it('a county Head Start center is local: the state or local word keeps it off the rule', () => {
+    expect(r('my county Head Start center closed a classroom')).toBeNull();
+  });
+  it('local police cooperation with ICE is a local policy, not federal on the rule alone', () => {
+    expect(r('city police cooperation with ICE')).toBeNull();
+    expect(r('Immigration', 'Our city council should stop police cooperation with ICE')).toMatchObject({ bodies: ['city_council'] });
+  });
+  it('a state program ask is not federal', () => {
+    expect(r('Nevada Medicaid', 'The state should expand federal Medicaid dental coverage')).toBeNull();
+  });
+});

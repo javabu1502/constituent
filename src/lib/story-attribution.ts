@@ -14,6 +14,7 @@
 import { callClaude, extractJSON } from '@/lib/claude';
 import { STRENGTH_BASED_FRAMING } from '@/lib/story-interview-prompt';
 import type { AttributionLevel } from '@/lib/types';
+import { errInfo } from '@/lib/safe-log';
 
 export interface AttributionResult {
   final_body: string;
@@ -84,7 +85,7 @@ export async function applyAttribution(
       };
     }
   } catch (err) {
-    console.error('[story-attribution] redaction failed:', err);
+    console.error('[story-attribution] redaction failed:', errInfo(err));
   }
 
   // Fail safe: if redaction is unavailable, strip the provided name and flag

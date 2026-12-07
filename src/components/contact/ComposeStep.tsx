@@ -4,6 +4,7 @@ import { useState } from 'react';
 import type { ContactState, ContactAction } from './ContactFlow';
 import { Button } from '@/components/ui/Button';
 import { useTurnstile } from '@/components/ui/Turnstile';
+import { readDraftReply } from '@/lib/draft-response';
 
 /**
  * Message-first compose step for the general contact flow: draft ONE core
@@ -38,8 +39,8 @@ export function ComposeStep({
           turnstileToken: turnstileToken || undefined,
         }),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Drafting failed');
+      const { data, ok, error: serverError } = await readDraftReply(res);
+      if (!ok) throw new Error(serverError || 'Drafting failed');
       dispatch({ type: 'SET_CORE', payload: data.body });
       dispatch({
         type: 'SET_CORE_FRAME',

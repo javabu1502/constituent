@@ -8,6 +8,7 @@ import { verifyTurnstile } from '@/lib/turnstile';
 import { enforceDailyQuota, resolveUsageIdentity } from '@/lib/usage-quota';
 import { createAdminClient } from '@/lib/supabase';
 import { campaignSlugCandidates } from '@/lib/campaign-slug-redirects';
+import { errInfo } from '@/lib/safe-log';
 
 /**
  * POST /api/chat/story-interview
@@ -15,6 +16,10 @@ import { campaignSlugCandidates } from '@/lib/campaign-slug-redirects';
  * storytelling campaign. Mirrors /api/chat/interview but is scoped to a
  * specific (approved, storytelling) campaign and uses its prompt + usage terms.
  */
+// Up to three wording calls (20 s to first text each, 60 s overall cap) plus a judge and a crisis check (12 s each). Stated, so the
+// platform default cannot cut a turn off; 120 is the longest limit used anywhere in the app.
+export const maxDuration = 120;
+
 export async function POST(request: Request) {
   const ip = getClientIp(request);
   const { success, retryAfter } = chatLimiter.check(ip);
@@ -101,7 +106,7 @@ export async function POST(request: Request) {
     });
     return new Response(fixedTextStream(turn.reply), { headers });
   } catch (err) {
-    console.error('Story interview chat API error:', err);
+    console.error('Story interview chat API error:', errInfo(err));
     return new Response('Something went wrong', { status: 500 });
   }
 }

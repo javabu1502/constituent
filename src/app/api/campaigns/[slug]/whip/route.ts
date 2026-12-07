@@ -10,6 +10,7 @@ import { getCommittee, getCommitteeMembers } from '@/lib/committees';
 import { openstatesRestFetch } from '@/lib/openstates-api';
 import { isDemoCampaign } from '@/lib/demo';
 import { buildCountsIndex, fetchMessageRows, isLetterBucket } from '@/lib/campaign-counts';
+import { dbErr } from '@/lib/safe-log';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -220,7 +221,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ slu
     { onConflict: 'campaign_id,legislator_id' }
   );
   if (error) {
-    console.error('[whip] upsert failed:', error);
+    console.error('[whip] upsert failed:', dbErr(error));
     return NextResponse.json({ error: 'Failed to save position' }, { status: 500 });
   }
   return NextResponse.json({ ok: true });

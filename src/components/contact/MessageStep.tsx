@@ -15,6 +15,7 @@ import { contactSendCopy, type ContactSendCopy } from '@/lib/copy/contact-send';
 import { extraCopy } from '@/lib/copy/participate-extra';
 import { clipAtSentence } from '@/lib/clip-sentence';
 import { routingLine } from '@/lib/routing/copy';
+import { readDraftReply } from '@/lib/draft-response';
 
 interface MessageStepProps {
   state: ContactState;
@@ -504,8 +505,8 @@ export function MessageStep({ state, dispatch, onBack }: MessageStepProps) {
               turnstileToken: turnstileToken || undefined,
             }),
           });
-          const data = await res.json();
-          if (!res.ok || !data.body) throw new Error(data.error || c.draftFailedLetters);
+          const { data, ok, error: serverError } = await readDraftReply(res);
+          if (!ok) throw new Error(serverError || c.draftFailedLetters);
           dispatch({ type: 'SET_CORE', payload: data.body });
           dispatch({
             type: 'SET_CORE_FRAME',
