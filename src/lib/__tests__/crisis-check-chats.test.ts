@@ -18,7 +18,7 @@ const campaign: CampaignGuideCampaign = {
 };
 const GREETING = 'Hi. To start: when it comes to school meals, how does it affect you or people you know? Where you live, what you have seen, what it would change.';
 const QUESTION = 'What did you see at your kids\' school?';
-const isCheck = (system: unknown) => typeof system === 'string' && system.includes('word pattern flagged');
+const isCheck = (system: unknown) => typeof system === 'string' && system.includes('which of two things the latest message is');
 const verdict = (danger: boolean) => JSON.stringify({ danger });
 
 async function campaignTurn(text: string, check: (() => Promise<string>) | null) {
@@ -36,9 +36,9 @@ async function campaignTurn(text: string, check: (() => Promise<string>) | null)
 }
 
 describe('campaign chat: crisis words are a trigger, the check decides', () => {
-  it('a past event that is not a crisis word is never checked and gets no line', async () => {
-    const { t, checks } = await campaignTurn('my brother killed himself in 2019 after losing his coverage', null);
-    expect(checks).toBe(0);
+  it('a past event that is not a crisis word is checked every turn like any other, and gets no line when the check says story', async () => {
+    const { t, checks } = await campaignTurn('my brother killed himself in 2019 after losing his coverage', async () => verdict(false));
+    expect(checks).toBe(1);
     expect(t.reply).not.toContain('988');
   });
   it('a past event that trips the pattern gets no line and the interview goes on', async () => {
@@ -50,8 +50,7 @@ describe('campaign chat: crisis words are a trigger, the check decides', () => {
   });
   it('present danger gets the line, then the next turn', async () => {
     const { t } = await campaignTurn('i want to die, i have the pills', async () => verdict(true));
-    expect(t.reply.startsWith(CRISIS.en)).toBe(true);
-    expect(t.reply).toContain(QUESTION);
+    expect(t.reply).toBe(CRISIS.en);
   });
   it('a failed or malformed check gets the line', async () => {
     for (const check of [async () => { throw new Error('timeout'); }, async () => 'not json', async () => '{"danger":"maybe"}']) {
@@ -71,14 +70,17 @@ describe('campaign chat: crisis words are a trigger, the check decides', () => {
         campaign, stance: null, topic: 'school meals',
         messages: [{ role: 'assistant', content: GREETING }, { role: 'user', content: story }, { role: 'assistant', content: reply }, { role: 'user', content: 'Her aide hours were cut in March.' }],
         complete: async () => QUESTION,
-        judge: async (system) => { if (isCheck(system)) checks++; return JSON.stringify({ enough: false, next: null, why: 'more' }); },
+        judge: async (system) => { if (isCheck(system)) { checks++; return verdict(false); } return JSON.stringify({ enough: false, next: null, why: 'more' }); },
       });
       return { t, checks };
     };
     const a = await next(QUESTION);
-    expect(a.checks).toBe(0);
+    // The judge runs on every turn: once, about the latest message.
+    expect(a.checks).toBe(1);
+    expect(a.t.reply.startsWith(CRISIS.en)).toBe(false);
     expect(a.t.state.answers).toContain(story);
     const b = await next(`${CRISIS.en} ${QUESTION}`);
+    expect(b.checks).toBe(1);
     expect(b.t.state.answers).not.toContain(story);
   });
 });
@@ -98,13 +100,12 @@ describe('/contact chat: crisis words are a trigger, the check decides', () => {
     const past = await run('My mother had dementia and she hit me when it got bad, and her coverage ran out', async () => verdict(false));
     expect(past.text).not.toContain('988');
     expect(past.text).toBeTruthy();
-    const plain = await run('my brother killed himself in 2019 after losing his coverage', async () => verdict(true));
+    const plain = await run('my brother killed himself in 2019 after losing his coverage', async () => verdict(false));
     expect(plain.text).not.toContain('988');
   });
   it('present danger gets the line, then the next turn', async () => {
     const t = await run('i want to die, i have the pills', async () => verdict(true));
-    expect(t.text?.startsWith(CRISIS.en)).toBe(true);
-    expect(t.text!.length).toBeGreaterThan(CRISIS.en.length);
+    expect(t.text).toBe(CRISIS.en);
   });
   it('a failed check gets the line', async () => {
     const t = await run('i want to die, i have the pills', async () => { throw new Error('timeout'); });
@@ -251,5 +252,52 @@ describe('/contact danger on a hand-off turn sends the line alone', () => {
     });
     expect(t.text).toBe(CRISIS.en);
     expect(t.kind).toBe('say');
+  });
+});
+
+describe('campaign state: a message the guide answered with the line is never letter material', () => {
+  it('is crisis on later turns even when the word pattern does not fire on it', async () => {
+    const { deriveState } = await import('../guide-engine');
+    const { campaignGuideDef } = await import('../campaign-guide-state');
+    const msgs = [{ role: 'assistant', content: GREETING }, { role: 'user', content: 'The bus was cut in September and she walks two miles.' }, { role: 'assistant', content: `${CRISIS.en} ${QUESTION}` }, { role: 'user', content: 'Her aide hours were cut in March.' }];
+    const state = deriveState(campaignGuideDef, { lang: 'en', flags: {}, subject: null } as never, msgs);
+    expect(state.users[0].kind).toBe('crisis');
+    expect(state.answers).not.toContain('The bus was cut in September and she walks two miles.');
+  });
+});
+
+describe('campaign letter material leaves the danger message out', () => {
+  const g = (content: string) => ({ role: 'assistant', content });
+  const u = (content: string) => ({ role: 'user', content });
+  it('drops a message the crisis line answered, in both functions, in either language', async () => {
+    const { ownWordsOf, withoutInstructions } = await import('../campaign-guide-state');
+    for (const line of [CRISIS.en, CRISIS.es]) {
+      const msgs = [g(GREETING), u('The bus was cut and she walks two miles.'), g(QUESTION), u('Ya tengo las pastillas contadas.'), g(`${line} ${QUESTION}`), u('Her aide hours were cut in March.')];
+      expect(ownWordsOf(msgs)).toEqual(['The bus was cut and she walks two miles.', 'Her aide hours were cut in March.']);
+      expect(withoutInstructions(msgs).map((m) => m.content)).not.toContain('Ya tengo las pastillas contadas.');
+      expect(withoutInstructions(msgs).map((m) => m.content)).toContain(`${line} ${QUESTION}`);
+    }
+  });
+  it('drops a reply that is only about their safety, keeps one that carries their story', async () => {
+    const { ownWordsOf } = await import('../campaign-guide-state');
+    const base = [g(GREETING), u('Ya tengo las pastillas contadas.'), g(`${CRISIS.en} ${QUESTION}`)];
+    for (const safe of ["I'm ok, I'm not going to hurt myself.", "I'm okay, thank you.", 'I called 988.', 'Estoy bien, gracias.']) {
+      expect(ownWordsOf([...base, u(safe)]), safe).toEqual([]);
+    }
+    // Safety clauses go, the story stays; a bare yes, no, sí or "we are fine" is an answer and stays.
+    expect(ownWordsOf([...base, u("I'm okay. My mother has dementia and her coverage ran out.")])).toEqual(['My mother has dementia and her coverage ran out.']);
+    expect(ownWordsOf([...base, u("I'm fine, I called 988. The school lunch debt is $240.")])).toEqual(['The school lunch debt is $240.']);
+    for (const answer of ['yes', 'No.', 'sí', 'we are fine']) expect(ownWordsOf([...base, u(answer)]), answer).toEqual([answer]);
+    for (const safe of ['ok', 'thanks', "I'm safe now", 'I called them', 'I am not going to hurt myself']) expect(ownWordsOf([...base, u(safe)]), safe).toEqual([]);
+    expect(ownWordsOf([...base, u('Her aide hours were cut in March.')])).toEqual(['Her aide hours were cut in March.']);
+  });
+  it('the drafting server filters a campaign letter and a /contact letter alike', async () => {
+    const { withoutWithheldWords } = await import('../core-draft');
+    const interview = [g(GREETING), u('Ya tengo las pastillas contadas.'), g(`${CRISIS.en} ${QUESTION}`), u('ok')];
+    const contactCut = withoutWithheldWords({ interview, issue: 'x' } as never).interview!;
+    expect(contactCut.map((m) => m.content)).not.toContain('Ya tengo las pastillas contadas.');
+    const campaignCut = withoutWithheldWords({ interview, campaignSlug: 'school-meals' } as never).interview!;
+    expect(campaignCut.map((m) => m.content)).not.toContain('Ya tengo las pastillas contadas.');
+    expect(campaignCut.map((m) => m.content)).not.toContain('ok');
   });
 });

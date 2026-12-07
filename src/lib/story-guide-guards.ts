@@ -15,7 +15,7 @@
  *   h  no closing line, no grading of the story
  *   i  the language of their latest message, usted in Spanish
  *   j  not a yes or no question: an open what, how, how many, how long or who
- *   l  (style) asks what they heard or whether it is resolved, after they said they have not heard back
+ *   l  (style) asks what they heard or whether it is resolved, after they said they have not heard back; or asks what someone said, told them or gave as a reason when nothing they wrote says anyone spoke to them
  *   k  the question assumes an event, action or payment they did not state (the model's own "assumes" flag)
  */
 import { deDash } from './claude';
@@ -70,19 +70,11 @@ export function stems(t: string, dropGeneric = false): string[] {
     .filter((w) => !(dropGeneric && GENERIC.has(w)));
 }
 
-/** A yes/no question the teller already answered in their last three messages. `answered` is the model's own note of the words that answer it
- *  (the same kind of flag as "assumes"); it counts only when those words really are in what they just said. Style: one retry, never a hard block.
- *  The existing "already stated" guard (d) only sees how-long, how-much, how-many, when and who questions, never a yes/no one. */
-export const ANSWERED_WHY = 'they already answered this in their last answers';
-export function alreadyAnswered(answered: string | null | undefined, question: string, messages: Msgs, lang: Lang): Violation | null {
-  const a = (answered ?? '').trim();
-  if (!a || !isYesNo(question, lang)) return null;
-  const recent = messages.filter((m) => m.role === 'user').slice(-3).map((m) => m.content).join(' ');
-  const said = new Set(stems(recent));
-  const mine = stems(a);
-  if (!mine.length || mine.filter((w) => said.has(w)).length / mine.length < 0.5) return null;
-  return { guard: 'd', tier: 'style', quote: a, why: `${ANSWERED_WHY}: "${a.slice(0, 100)}". Do not ask whether it is so; ask about something else they said` };
-}
+/** A question that asks what someone said, told them or gave as a reason. */
+const SAID_SHAPE_RE = /\bwhat (?:did|has|have|does|do) .{0,60}\b(?:say|said|tell|told)\b|\bwhat (?:was the |is the )?reason\b.{0,40}\b(?:give|gave|given)\b|\bwhat reason did\b|\bqu[eé] (?:le |les |te )?(?:dijo|dijeron|han dicho)\b|\bqu[eé] raz[oó]n (?:le |les |te )?(?:dieron|dio|han dado)\b|\bwhat (?:were|was|have|had) (?:you|they|he|she|we) (?:been )?told\b|\bwhat (?:explanation|reason|answer) (?:were|was) (?:you|they|he|she|we) given\b|\bqu[eé] (?:le|les|te) (?:han dicho|hab[ií]an dicho|informaron)\b/i;
+/** The teller wrote that someone spoke or replied to them. */
+const SPEECH_VERB_RE = /\b(?:said|says|told|tell me|replied|answered|explained|promised|claimed|wrote back|emailed|called me|let me know|notified|dijo|dijeron|me avis[oó]|me avisaron|me contest[oó]|contestaron|respondi[oó]|respondieron|explic[oó]|explicaron|prometieron)\b/i;
+export const SAID_WHY = 'They did not say anyone told them this. Ask what happened or where it stands now instead.';
 
 export const wordCount = (t: string) => t.split(/\s+/).filter(Boolean).length;
 
@@ -640,6 +632,10 @@ export function checkReply(reply: string, ctx: GuardCtx): Violation[] {
   const pending = pendingStated(messages);
   if (pending && ASKS_HEARD.test(question)) push('l', question, 'They said they have not heard back. Do not ask what they heard or whether it is resolved.', 'style');
 
+  // m. a said/told/reason question when the teller never wrote that anyone spoke to them. Style: the one existing retry.
+  const saidShape = question.match(SAID_SHAPE_RE);
+  if (saidShape && !SPEECH_VERB_RE.test(theirText) && !(pending && ASKS_HEARD.test(question))) push('l', saidShape[0], SAID_WHY, 'style');
+
   // g. no sympathy or praise, no banned shape, no dash
   const sym = text.match(SYMPATHY) ?? text.match(SYMPATHY_ANYWHERE);
   if (sym) push('g', sym[0], 'no sympathy, praise or comment on what they said');
@@ -666,7 +662,7 @@ export function checkReply(reply: string, ctx: GuardCtx): Violation[] {
  * keepSubject: the first wording only broke a style rule, so the retry asks the same thing again in its open form
  * (it is never also told to change the subject). Otherwise a hard fault was in it and the retry moves to another thing.
  */
-export function correctionFor(violations: Violation[], rejected = '', keepSubject = false): string {
+export function correctionFor(violations: Violation[], rejected = '', keepSubject = false, lastAnswer = ''): string {
   const lines = violations.map((x) => `- "${x.quote}": ${x.why}`);
   // The either-or retry: both retries in round 9 still carried the "or". Quote the clause back and show the first half alone.
   const either = violations.find((x) => x.guard === 'f' && /either-or/.test(x.why));
@@ -675,8 +671,11 @@ export function correctionFor(violations: Violation[], rejected = '', keepSubjec
     lines.push(`- The rejected clause is "${either.quote}". Your question contained "or" and offered options. Ask only about the first thing${first && first !== rejected.trim() ? `, "${first}?"` : ''}, with no "or" anywhere in the question.`);
   }
   const school = violations.some((x) => /child's name or identifying/.test(x.why)) ? '\nDo not ask which school. Ask about the change itself, as an open question: how the move went for the children.' : '';
-  if (keepSubject && rejected && !violations.some((x) => x.why.startsWith(ANSWERED_WHY))) {
-    return `## CORRECTION\nYour last reply was rejected:\n${lines.join('\n')}\nYour question was: "${rejected}". Ask it again as one open question. If the open form would take for granted that something happened, ask what happened with it.${school}`;
+  if (keepSubject && rejected && !violations.some((x) => x.why === SAID_WHY)) {
+    // The retry must not come back as a yes or no question: say what the person already answered and name the open openers.
+    const said = lastAnswer.trim().replace(/\s+/g, ' ').slice(0, 240);
+    const open = isYesNo(rejected, /[¿áéíóúñ]/i.test(rejected) ? 'es' : 'en') ? ' Your question can be answered yes or no. The retry must not be: begin it with what, how many, how long or how much (in Spanish Qué, Cuántos, Cuánto tiempo, Cómo).' : ' The new question must not be answerable yes or no: begin it with what, how many, how long or how much.';
+    return `## CORRECTION\nYour last reply was rejected:\n${lines.join('\n')}\nYour question was: "${rejected}". Ask it again as one open question. If the open form would take for granted that something happened, ask what happened with it.${open}${said ? ` They have already answered this much: "${said}". Do not ask for it again.` : ''}${school}`;
   }
   return `## CORRECTION\nYour last reply was rejected:\n${lines.join('\n')}\nWrite a different reply that avoids every one of these: one open question, one sentence, with no "or" anywhere in it, about a different concrete thing from their last answer. Do not mention any of the quoted words.${school}`;
 }

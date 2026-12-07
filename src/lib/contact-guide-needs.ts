@@ -54,6 +54,10 @@ export interface ContactNeeds {
   stated: string[];
   /** The reply to the ask question is a request (true), only a description of their situation (false), or not judged (undefined). */
   askIsRequest?: boolean;
+  /** They have said, in any wording, that they have no personal reason or story to give. A position and an ask without one is a complete request. */
+  declinedPersonal?: boolean;
+  /** Their sentences addressed to the guide ("I already told you", "just write it"), each found word for word in their lines. Not letter material. */
+  toGuide?: string[];
 }
 
 export const CONTACT_SYSTEM = `You check what a person has already said, in their own words, to a guide who helps them write to their elected officials. Answer three yes/no questions about the PERSON'S lines only. Never count what a guide asked.
@@ -70,7 +74,11 @@ export const CONTACT_SYSTEM = `You check what a person has already said, in thei
 - stated: the concrete facts they already gave, as short phrases ("stuck for 14 months", "rent up 20%"). An empty list if none.
 - same_officials: when there are two or more issues, could the same elected officials act on all of them? Rent and eviction rules: yes. School funding and gas prices: no. Use true when there is only one issue.
 
-Reply with JSON only: {"issue": true|false, "ask": true|false, "personal": true|false, "affects": {"yes": true|false, "quote": string}, "happened": "yes"|"no"|"unclear", "specific": true|false, "issues": [string], "same_officials": true|false, "stated": [string], "ask_is_request": true|false|null}`;
+- declined_personal: judge it by meaning. It is true when a line of theirs says there is nothing personal to add, that their position is all they want to say, or that it is only their opinion, in any wording and language, in the first message as well as in a reply, and also when the same line states a view. Examples: "that's just my position", "nothing personal, I just think it's wrong", "that is all I have to say", "it's just my opinion", "I don't have a personal story", "none of that", "I'd rather not make one up", "no tengo una historia personal", "es mi posición y ya", "es mi opinión y nada más", "no me afecta, es mi opinión", "eso es todo lo que tengo que decir". Example: "I support the proposed cap on short-term rentals in Reno. I want the city council to pass it. That's just my position." is declined_personal: true. A person who only states a position and an ask, with no such line, has NOT declined. A person who gave a personal reason has not declined.
+- to_guide is a separate output from declined_personal. A line can be one, the other or both. "That's just my position." makes declined_personal true and is NOT to_guide, because it states a view and stays theirs for the letter.
+- to_guide: ONLY a sentence about the conversation itself or an instruction to the guide: "I already told you my position", "just write it", "none of that", "stop asking", "I don't have a personal story" (it adds nothing to a letter), "ya le dije", "solo escríbalo". Copy each exactly as written, one sentence each. A sentence that states what they think or why, however brief, is THEIRS and is never listed: "that's just my position", "I just think it's wrong", "it's public land and it should stay public", "es mi opinión y nada más". A sentence that mixes both ("Nothing personal, I just think it's wrong.") is not listed. A sentence that states their position or their request is never listed. An empty list when there are none.
+
+Reply with JSON only: {"issue": true|false, "ask": true|false, "personal": true|false, "affects": {"yes": true|false, "quote": string}, "happened": "yes"|"no"|"unclear", "specific": true|false, "issues": [string], "same_officials": true|false, "stated": [string], "ask_is_request": true|false|null, "declined_personal": true|false, "to_guide": [string]}`;
 
 const squash = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N}$%]+/gu, ' ').trim();
 
@@ -82,6 +90,13 @@ export function affectsFrom(out: { affects?: unknown }, ownTurns: string[]): { s
   if (q.length < 6) return { stake: false };
   const found = ownTurns.some((t) => squash(t).includes(q));
   return found ? { stake: true, stakeQuote: a.quote.trim() } : { stake: false };
+}
+
+/** The listed sentences that are found word for word in their own lines (a quote that is not theirs is dropped). */
+export function toGuideFrom(out: { to_guide?: unknown }, ownTurns: string[]): string[] {
+  if (!Array.isArray(out.to_guide)) return [];
+  const all = ownTurns.map(squash);
+  return out.to_guide.filter((x): x is string => typeof x === 'string' && squash(x).length >= 6 && all.some((t) => t.includes(squash(x)))).map((x) => x.trim()).slice(0, 8);
 }
 
 /** The three flags for /contact, or null when the check fails. */
@@ -100,6 +115,8 @@ export async function assessContactNeeds(ownTurns: string[], call: NeedsCaller =
       issues: Array.isArray(out.issues) ? out.issues.filter((i): i is string => typeof i === 'string').slice(0, 4) : [],
       sameOfficials: out.same_officials !== false,
       askIsRequest: askReply && typeof (out as { ask_is_request?: unknown }).ask_is_request === 'boolean' ? (out as { ask_is_request: boolean }).ask_is_request : undefined,
+      declinedPersonal: (out as { declined_personal?: unknown }).declined_personal === true,
+      toGuide: toGuideFrom(out as { to_guide?: unknown }, ownTurns),
       stated: Array.isArray((out as { stated?: unknown }).stated) ? ((out as { stated: unknown[] }).stated.filter((x): x is string => typeof x === 'string').slice(0, 6)) : [],
     };
   } catch {

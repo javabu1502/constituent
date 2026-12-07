@@ -10,6 +10,7 @@ vi.mock('@/lib/claude', async () => {
   return {
     ...actual,
     callClaude: vi.fn(async (s: string, u: string, _m: number, opts: { feature?: string } = {}) => {
+      if (opts.feature === 'person-stance') return '{}';
       if (opts.feature === 'point-check') return 'YES';
       systems.push(`${s}\n${u}`);
       return queue.length > 1 ? queue.shift()! : queue[0];
@@ -143,17 +144,18 @@ describe('j: stance wording follows how firmly the person spoke', () => {
   const camp = { ...base, headline: 'Phones away during class: support SB 444', description: 'Ask your state legislators to support SB 444.', bill_ref: 'SB 444', ask: 'Vote yes on SB 444.', message_template: 'SB 444 keeps exceptions for medical needs and emergencies.' };
   const lines = ["I'm not totally sure about this but my daughter is on her phone all day.", 'A 40 minute lockdown last spring worries me, I want to reach her.'];
   const body = 'I think SB 444 would help my daughter, who is on her phone all day. A 40 minute lockdown last spring worries me because I want to reach her. SB 444 keeps exceptions for medical needs and emergencies.';
-  it('tells the model to state a view with the doubt they expressed', async () => {
+  it('tells the model to state their own doubt and no stance they did not state', async () => {
     queue.push(out({ body, subject: 'SB 444 and my daughter', opening: 'I am writing as your constituent about SB 444.', ask: 'Please vote yes on SB 444.' }));
     await run(camp, lines);
-    expect(systems[0]).toContain('not certain');
-    expect(systems[0]).toContain('"I think SB 444 would help"');
-    expect(systems[0]).toMatch(/Never write that their concern/);
+    expect(systems[0]).toContain('unsure, or agree with one part and reject another');
+    expect(systems[0]).toContain('never write "I support", "I oppose" or "I lean toward" for them');
+    expect(systems[0]).not.toContain('"I think SB 444 would help"');
+    expect(systems[0]).toMatch(/Never write that a concern they raised/);
   });
-  it('a certain person gets no hedging instruction', async () => {
+  it('the same instruction is sent to a certain person too: the model reads their words', async () => {
     queue.push(out({ body, subject: 'SB 444 and my daughter', opening: 'I am writing as your constituent about SB 444.', ask: 'Please vote yes on SB 444.' }));
     await run(camp, ['I want phones put away in class. My daughter is on hers all day.']);
-    expect(systems[0]).not.toContain('is not certain');
+    expect(systems[0]).toContain('When they said they support or oppose it, say so in their words and ask for the vote');
   });
   it('"so that concern is addressed" is cut unless they said it', () => {
     const ctx: LetterContext = { supporter: lines.join(' '), material: 'SB 444 keeps exceptions for medical needs and emergencies.', points: ['SB 444 keeps exceptions for medical needs and emergencies.'] };

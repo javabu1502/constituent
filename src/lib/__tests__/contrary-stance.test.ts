@@ -219,11 +219,22 @@ describe('the drafting function refuses, and never writes a no-position letter o
     ask: 'Cosponsor H.R. 2184.', is_official: true, bill_ref: 'H.R. 2184', bill_title: null, stage_goal: 'cosponsor', bill_level: 'federal', target_level: 'federal', talking_points_coverage: 'all', ...over,
   } as never);
   const interview = (...u: string[]) => u.flatMap((c, i) => [{ role: 'assistant' as const, content: i === 0 ? GREETING : 'What have you seen?' }, { role: 'user' as const, content: c }]);
-  it('returns not available for the owner transcript, with no model call and no talking points', async () => {
-    const res = await draftCoreMessage({ campaignSlug: 'x', personalWhy: `${FIRST} Rich kids get it`, interview: interview(FIRST, 'Rich kids get it') } as never, fixed());
+  const CONTRARY = 'This campaign is for people who support H.R. 2184. To share a different view, write to your officials from the Write to Your Officials page.';
+  it('returns not available when the guide sent the contrary line and only "just write it" follows, with no model call', async () => {
+    const iv = [...interview(FIRST), { role: 'assistant' as const, content: CONTRARY }, { role: 'user' as const, content: 'Just write it.' }];
+    const res = await draftCoreMessage({ campaignSlug: 'x', personalWhy: FIRST, interview: iv } as never, fixed());
     expect(res.status).toBe(409);
     expect(await res.json()).toMatchObject({ error: 'not_available', reason: 'contrary_stance' });
     expect(prompts).toHaveLength(0);
+  });
+  it('a marker alone does not refuse the draft: the guide and its judge decide who is turned away', async () => {
+    const res = await draftCoreMessage({ campaignSlug: 'x', personalWhy: `${FIRST} Rich kids get it`, interview: interview(FIRST, 'Rich kids get it') } as never, fixed());
+    expect(res.status).not.toBe(409);
+  });
+  it('a person who answers after the contrary line with a real message is not refused', async () => {
+    const iv = [...interview(FIRST), { role: 'assistant' as const, content: CONTRARY }, { role: 'user' as const, content: 'Actually I support it. My kids need these meals.' }];
+    const res = await draftCoreMessage({ campaignSlug: 'x', personalWhy: 'Actually I support it. My kids need these meals.', interview: iv } as never, fixed());
+    expect(res.status).not.toBe(409);
   });
   it('a supporter on the same campaign gets the campaign position, never "has not taken a position"', async () => {
     await draftCoreMessage({ campaignSlug: 'x', personalWhy: 'My kid eats lunch at school and I support this bill', interview: interview('My kid eats lunch at school and I support this bill') } as never, fixed());
