@@ -12,6 +12,8 @@
  * code the page does.
  */
 
+import { looksSpanishText } from './spanish-detect';
+
 export interface InterviewResult {
   ready: boolean;
   issue: string;
@@ -168,9 +170,5 @@ export function cleanChatText(text: string): string {
  * client-safe; the server has its own detector for drafting.
  */
 export function looksSpanish(text: string): boolean {
-  const t = ` ${text.toLowerCase()} `;
-  if (/[¿¡ñ]/.test(t)) return true;
-  const es = (t.match(/\s(que|de|la|el|en|los|las|por|para|mi|es|con|una|un|quiero|no|se|me|muy|pero|porque|está|renta|ayuda)(?=[\s.,;!?])/g) ?? []).length;
-  const en = (t.match(/\s(the|and|you|my|to|of|is|in|for|that|this|with|it|want|i|not|are|they)(?=[\s.,;!?])/g) ?? []).length;
-  return es >= 2 && es > en;
+  return looksSpanishText(text);
 }

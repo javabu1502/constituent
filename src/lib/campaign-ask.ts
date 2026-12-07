@@ -43,7 +43,7 @@ export function buildAskInstruction(input: AskInput): string {
   if (own) {
     // Quoted so the model treats it as the request to convey, and told not to
     // soften it: an organization that wrote "before Friday" means Friday.
-    return `THE ASK SENTENCE MUST make this request, in the constituent's own voice: "${own}". Keep what is being asked for exactly, including any deadline or condition. Do not broaden or soften it.`;
+    return `THE ASK SENTENCE MUST make this request, in the constituent's own voice: "${own}". Keep what is being asked for exactly, including any deadline or condition. Do not broaden or soften it. When the constituent said in their own words what they want done, the ask sentence uses their words for it and names the bill once. The request above is only the fallback for a constituent who gave none.`;
   }
 
   const ref = String(input.billRef ?? '').trim();
@@ -55,7 +55,7 @@ export function buildAskInstruction(input: AskInput): string {
       : input.stance === 'oppose'
         ? 'oppose it / vote no'
         : 'support it / vote yes';
-  return `THE ASK SENTENCE MUST: name ${ref} and ask them to ${verb}.`;
+  return `THE ASK SENTENCE MUST: name ${ref} and ask them to ${verb}. When the constituent said in their own words what they want done, use their words for the request and name ${ref} once. The plain request is only the fallback for a constituent who gave none.`;
 }
 
 /**
@@ -74,4 +74,15 @@ export function deterministicAsk(input: AskInput): string | null {
   if (!ref) return null;
   if (input.stageGoal === 'cosponsor') return `Please cosponsor ${ref}.`;
   return input.stance === 'oppose' ? `Please vote no on ${ref}.` : `Please vote yes on ${ref}.`;
+}
+
+/**
+ * Whether an ask is a yes or no vote request: an imperative to the official to vote yes or no, or to pass, support, oppose or reject
+ * the bill as the main request. A verb inside a subordinate clause ("before you pass it", "before voting", "if it passes") is not the
+ * request, and an ask that says "weigh" is the person's own.
+ */
+export function isVoteRequest(ask: string): boolean {
+  if (/\bweigh\b/i.test(ask)) return false;
+  const main = ask.replace(/\b(?:before|until|after|when|whenever|once|while|whether|if|unless|as)\b[^.,;!?]*/gi, ' ');
+  return /\b(?:vote\s+(?:yes|no|for|against|in favor)\b|(?:support|oppose|pass|back|approve|co-?sponsor|reject|defeat|block|kill)\s+(?:it\b|this\b|the bill\b|[A-Za-z.]*\s?\d))/i.test(main);
 }

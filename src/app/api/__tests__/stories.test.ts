@@ -229,6 +229,17 @@ describe('POST /api/stories', () => {
     expect(data.revoke_token).toMatch(/^[0-9a-f]{64}$/);
   });
 
+  it('strips a trailing period from the title on the named and the anonymous path', async () => {
+    const { POST } = await import('../stories/route');
+    await POST(makeReq({ ...validBody, title: 'My well went dry and I pay $28 a week.' }));
+    expect(mockSubjectInsert.mock.calls[0][0].title).toBe('My well went dry and I pay $28 a week');
+    vi.clearAllMocks();
+    mockInsertResult.mockResolvedValue({ data: { id: 'story-1' }, error: null });
+    mockApply.mockImplementation(async (text: unknown) => ({ final_body: String(text), flagged: [] }));
+    await POST(makeReq({ ...validBody, attribution_level: 'anonymous', storyteller_name: null, title: 'My well went dry.' }));
+    expect(mockSubjectInsert.mock.calls[0][0].title).toBe('My well went dry');
+  });
+
   it('strips the storyteller name out of the stored subject title', async () => {
     const { POST } = await import('../stories/route');
     const res = await POST(makeReq({ ...validBody, title: 'Why Jane Doe is closing her daycare' }));

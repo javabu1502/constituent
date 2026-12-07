@@ -29,7 +29,7 @@ async function run(messages: Transcript[], judgeText: string | null, opts: { scr
   const turn = await campaignGuideTurn({
     campaign: opts.campaign ?? camp(), stance: null, topic: 'school bus stop arm cameras', messages, withheld: opts.withheld,
     complete: async (system) => { prompts.push(systemText(system)); return script[Math.min(n++, script.length - 1)]; },
-    judge: judgeText === null ? undefined : async (_s, u) => { judgeInputs.push(u); return judgeText; },
+    judge: judgeText === null ? undefined : async (s, u) => { if (s.includes('which of two things the latest message is')) return '{"danger": false}'; judgeInputs.push(u); return judgeText; },
   });
   return { turn, prompts, judgeInputs };
 }
@@ -170,7 +170,7 @@ describe('criticism of someone\'s vote is not the person\'s own stance', () => {
     expect(turn.reply).toBe('How many children ride your bus each morning?');
   });
   it('their own opposition still is', async () => {
-    const { turn } = await run(m(OPEN, 'Q?', 'I am against this.'), verdict());
+    const { turn } = await run(m(OPEN, 'Q?', 'I am against this.'), verdict({ stance: 'against_campaign' }));
     expect(turn.fixed).toBe('contrary');
   });
 });

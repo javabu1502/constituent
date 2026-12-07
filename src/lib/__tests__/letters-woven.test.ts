@@ -10,6 +10,7 @@ vi.mock('@/lib/claude', async () => {
   return {
     ...actual,
     callClaude: vi.fn(async (s: string, u: string, _m: number, opts: { feature?: string } = {}) => {
+      if (opts.feature === 'person-stance') return '{}';
       if (opts.feature === 'point-check') return 'YES';
       systems.push(`${s}\n${u}`);
       return queue.length > 1 ? queue.shift()! : queue[0];
@@ -47,23 +48,23 @@ describe('h: the opening names who the writer is, from their own words', () => {
   it('does not read "I drive my mom to the VA" or "I ride the bus" as a job', () => {
     expect(writerStandings(['I drive my mom to the VA every week.', 'I ride the 11 bus to my job.'])).toEqual([]);
   });
-  it('builds "I teach high school English in Reno and I am writing about ..."', () => {
+  it('builds "I teach high school English in Reno." with no stock frame', () => {
     const st = writerStandings(['I teach high school English and our counselors are stretched too thin.'])[0];
-    expect(standingOpening(st, { city: 'Reno', topic: 'school counselors' })).toBe('I teach high school English in Reno and I am writing about school counselors.');
+    expect(standingOpening(st, { city: 'Reno', topic: 'school counselors' })).toBe('I teach high school English in Reno.');
     const rel = writerStandings(['My dad served two tours in Iraq.'])[0];
-    expect(standingOpening(rel, { city: 'Elko', topic: 'S. 1972' })).toBe('I live in Elko, and my dad served two tours in Iraq and I am writing about S. 1972.');
+    expect(standingOpening(rel, { city: 'Elko', topic: 'S. 1972' })).toBe('I live in Elko, and my dad served two tours in Iraq.');
   });
   const camp = { ...base, headline: 'More counselors in Nevada schools', description: 'Ask your state legislators to support SB 121, which funds more school counselors.', bill_ref: 'SB 121', ask: 'Vote yes on SB 121.', message_template: 'SB 121 pays for 300 more school counselors over two years.' };
   const body = 'I support SB 121. Our counselors are stretched too thin and students end up talking to me after class. SB 121 pays for 300 more school counselors over two years.';
   it('replaces the generic opening a model wrote with one built from the standing', async () => {
     queue.push(out({ body, subject: 'SB 121 and our counselors', opening: 'I am writing as your constituent about school counselors.', standing: 'I teach high school English', ask: 'Please vote yes on SB 121.' }));
     const r = await run(camp, ['I teach high school English and our counselors are stretched too thin. Students end up talking to me after class.'], { city: 'Reno' });
-    expect(r.json.opening).toBe('I teach high school English in Reno and I am writing about school counselors.');
+    expect(r.json.opening).toBe('I teach high school English in Reno.');
   });
   it('keeps a model opening that already carries it', async () => {
-    queue.push(out({ body, subject: 'SB 121 and our counselors', opening: 'I teach high school English in Reno and I am writing about school counselors.', standing: 'I teach high school English', ask: 'Please vote yes on SB 121.' }));
+    queue.push(out({ body, subject: 'SB 121 and our counselors', opening: 'I teach high school English in Reno.', standing: 'I teach high school English', ask: 'Please vote yes on SB 121.' }));
     const r = await run(camp, ['I teach high school English and our counselors are stretched too thin.']);
-    expect(r.json.opening).toBe('I teach high school English in Reno and I am writing about school counselors.');
+    expect(r.json.opening).toBe('I teach high school English in Reno.');
     expect(systems[0]).toContain('"standing"');
   });
   it('a local official gets where they live and who they are in one opening', () => {
@@ -143,17 +144,18 @@ describe('j: stance wording follows how firmly the person spoke', () => {
   const camp = { ...base, headline: 'Phones away during class: support SB 444', description: 'Ask your state legislators to support SB 444.', bill_ref: 'SB 444', ask: 'Vote yes on SB 444.', message_template: 'SB 444 keeps exceptions for medical needs and emergencies.' };
   const lines = ["I'm not totally sure about this but my daughter is on her phone all day.", 'A 40 minute lockdown last spring worries me, I want to reach her.'];
   const body = 'I think SB 444 would help my daughter, who is on her phone all day. A 40 minute lockdown last spring worries me because I want to reach her. SB 444 keeps exceptions for medical needs and emergencies.';
-  it('tells the model to state a view with the doubt they expressed', async () => {
+  it('tells the model to state their own doubt and no stance they did not state', async () => {
     queue.push(out({ body, subject: 'SB 444 and my daughter', opening: 'I am writing as your constituent about SB 444.', ask: 'Please vote yes on SB 444.' }));
     await run(camp, lines);
-    expect(systems[0]).toContain('not certain');
-    expect(systems[0]).toContain('"I think SB 444 would help"');
-    expect(systems[0]).toMatch(/Never write that their concern/);
+    expect(systems[0]).toContain('unsure, or agree with one part and reject another');
+    expect(systems[0]).toContain('never write "I support", "I oppose" or "I lean toward" for them');
+    expect(systems[0]).not.toContain('"I think SB 444 would help"');
+    expect(systems[0]).toMatch(/Never write that a concern they raised/);
   });
-  it('a certain person gets no hedging instruction', async () => {
+  it('the same instruction is sent to a certain person too: the model reads their words', async () => {
     queue.push(out({ body, subject: 'SB 444 and my daughter', opening: 'I am writing as your constituent about SB 444.', ask: 'Please vote yes on SB 444.' }));
     await run(camp, ['I want phones put away in class. My daughter is on hers all day.']);
-    expect(systems[0]).not.toContain('is not certain');
+    expect(systems[0]).toContain('When they said they support or oppose it, say so in their words and ask for the vote');
   });
   it('"so that concern is addressed" is cut unless they said it', () => {
     const ctx: LetterContext = { supporter: lines.join(' '), material: 'SB 444 keeps exceptions for medical needs and emergencies.', points: ['SB 444 keeps exceptions for medical needs and emergencies.'] };
@@ -200,7 +202,7 @@ describe('found in the replay: standing said twice, a date spoken, Spanish frame
     const es = { ...base, headline: 'Agua, sombra y descanso', description: 'Pida a sus legisladores que apoyen el AB 318.', bill_ref: 'AB 318', ask: 'Voten sí al AB 318.', message_template: null, language: 'es' };
     queue.push(out({ body: 'I support AB 318. I work ten hours a day in the row and it is over one hundred degrees. We need water closer to the row and paid breaks.', subject: 'Apoye el AB 318: descansos pagados y agua', opening: 'Soy su constituyente y le escribo sobre el calor en el campo.', ask: 'Por favor, voten sí al AB 318.', body_es: 'Apoyo el AB 318. Trabajo diez horas al día en el surco y hace más de cien grados. Necesitamos agua más cerca y descansos pagados.' }));
     const r = await run(es, ['Trabajo diez horas al día en el surco y hace más de cien grados. Necesitamos agua más cerca y descansos pagados.']);
-    expect(r.json.opening).toBe('I am writing as your constituent about AB 318.');
+    expect(r.json.opening).toBeNull();
     expect(r.json.subject).not.toMatch(/Apoye/);
     expect(r.json.ask).toMatch(/^Please/);
   });

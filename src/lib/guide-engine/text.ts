@@ -40,3 +40,22 @@ export function contentStems(t: string, extraStop: Set<string> = new Set()): str
 /** Sentences, split after . ! ? when a capital, digit, quote or inverted mark follows. Never cuts a bill number or abbreviation (see sentences.ts). */
 
 export const sentences = splitSentences;
+
+/** Words that make the clause before an instruction a report of someone's speech ("I told the clerk, just write it down"). */
+const REPORTED_SPEECH = /\b(told|tell|tells|telling|said|says|say|asked|ask|asks|wrote|write|begged|replied|answered|dijo|dije|dice|pidi[oó]|ped[ií]|le dije|me dijo)\b[^,;.!?]*$/i;
+
+/**
+ * The only place an instruction to "just write it" counts: the whole reply, or its final clause
+ * (after the last sentence break or comma), at most `maxWords` long, with trailing thanks ignored.
+ * A clause in the middle of a story, or one that quotes what the person told someone else, is not an instruction.
+ * Returns that clause, or null.
+ */
+export function instructionClause(text: string, maxWords = 8): string | null {
+  const frags = text.split(/[.!?;,\n]+/).map((f) => f.trim()).filter(Boolean);
+  while (frags.length > 1 && /^(thanks|thank you|please|gracias|por favor)$/i.test(frags[frags.length - 1])) frags.pop();
+  const tail = frags[frags.length - 1];
+  if (!tail || wordCount(tail) > maxWords) return null;
+  const before = frags[frags.length - 2];
+  if (before && REPORTED_SPEECH.test(before)) return null;
+  return tail;
+}

@@ -9,7 +9,7 @@
  */
 import { hasRelation } from './detectors';
 import { hasSpecifics } from './detectors';
-import { wordCount } from './text';
+import { instructionClause, wordCount } from './text';
 
 export { wordCount };
 
@@ -40,6 +40,8 @@ const JUST_WRITE = [
   /\b(escr[ií]ba|redacte)l[ao] (usted|ya|ahora)\b/,
   /\bescr[ií]bala\b/,
   /\bsin (m[aá]s )?preguntas\b/,
+  // The whole message is the instruction ("escribelo tu", "escríbalo usted"). Inside a longer sentence it is not.
+  /^\W*(por favor,? )?(escr[ií]b[ea]l[oa]|redact[ae]l[oa]|red[aá]ct[ea]l[oa])( (t[uú]|usted|ya|ahora|por m[ií]))?\W*$/,
 ];
 // Phrases that are often part of an answer: only a request when the message is short and holds no detail.
 const JUST_WRITE_WEAK = [
@@ -68,6 +70,11 @@ const DECLINE = [
   /\bdemasiado personal\b/,
   /\bsin comentarios?\b/,
   /^\s*(saltar|omitir|paso|no|no gracias|nada|nada m[aá]s)\s*[.!]*\s*$/,
+  // A short reply that is itself the decline ("ya dije todo", "eso es todo"). "Es todo lo que tengo para mis hijos" is an answer.
+  /^\W*(ya )?(lo )?(dije|he dicho) (todo|lo que (tengo|quer[ií]a|ten[ií]a)|suficiente)\W*$/,
+  /^\W*(pues |bueno )?(eso )?es todo\W*$/,
+  /^\W*(pues |bueno )?no tengo nada (m[aá]s )?(que )?(decir|agregar|a[nñ]adir|contar)\W*$/,
+  /^\W*(pues |bueno )?(ya )?no hay nada m[aá]s( que (decir|agregar))?\W*$/,
 ];
 
 // A reply that opens with a refusal is one, however much follows it.
@@ -78,7 +85,9 @@ export function classifyAnswer(text: string): AnswerClass {
   if (!t) return 'decline';
   const n = wordCount(t);
   const holdsDetail = hasSpecifics(t) || hasRelation(t);
-  if (JUST_WRITE.some((r) => r.test(t))) return 'just_write';
+  // The instruction is the whole reply or its final clause. "I told the clerk, just write it down, and she did..." is a story.
+  const tail = instructionClause(t, 10);
+  if (tail !== null && JUST_WRITE.some((r) => r.test(tail))) return 'just_write';
   if (n <= 8 && !holdsDetail && JUST_WRITE_WEAK.some((r) => r.test(t))) return 'just_write';
   if (OPENS_WITH_REFUSAL.test(t)) return 'decline';
   if (holdsDetail) return 'answer';

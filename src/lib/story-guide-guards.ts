@@ -15,13 +15,13 @@
  *   h  no closing line, no grading of the story
  *   i  the language of their latest message, usted in Spanish
  *   j  not a yes or no question: an open what, how, how many, how long or who
- *   l  (style) asks what they heard or whether it is resolved, after they said they have not heard back
+ *   l  (style) asks what they heard or whether it is resolved, after they said they have not heard back; or asks what someone said, told them or gave as a reason when nothing they wrote says anyone spoke to them
  *   k  the question assumes an event, action or payment they did not state (the model's own "assumes" flag)
  */
 import { deDash } from './claude';
 import { looksSpanish } from './interview-handoff';
 import { numbersIn } from './story-numbers';
-import { classifyAnswer, declinedQuestions } from './copy/storyteller';
+import { ASK_LINE_RE, classifyAnswer, declinedQuestions } from './copy/storyteller';
 import { splitSentences } from './sentences';
 
 export type Msgs = ReadonlyArray<{ role: string; content: string }>;
@@ -70,6 +70,12 @@ export function stems(t: string, dropGeneric = false): string[] {
     .filter((w) => !(dropGeneric && GENERIC.has(w)));
 }
 
+/** A question that asks what someone said, told them or gave as a reason. */
+const SAID_SHAPE_RE = /\bwhat (?:did|has|have|does|do) .{0,60}\b(?:say|said|tell|told)\b|\bwhat (?:was the |is the )?reason\b.{0,40}\b(?:give|gave|given)\b|\bwhat reason did\b|\bqu[eé] (?:le |les |te )?(?:dijo|dijeron|han dicho)\b|\bqu[eé] raz[oó]n (?:le |les |te )?(?:dieron|dio|han dado)\b|\bwhat (?:were|was|have|had) (?:you|they|he|she|we) (?:been )?told\b|\bwhat (?:explanation|reason|answer) (?:were|was) (?:you|they|he|she|we) given\b|\bqu[eé] (?:le|les|te) (?:han dicho|hab[ií]an dicho|informaron)\b/i;
+/** The teller wrote that someone spoke or replied to them. */
+const SPEECH_VERB_RE = /\b(?:said|says|told|tell me|replied|answered|explained|promised|claimed|wrote back|emailed|called me|let me know|notified|dijo|dijeron|me avis[oó]|me avisaron|me contest[oó]|contestaron|respondi[oó]|respondieron|explic[oó]|explicaron|prometieron)\b/i;
+export const SAID_WHY = 'They did not say anyone told them this. Ask what happened or where it stands now instead.';
+
 export const wordCount = (t: string) => t.split(/\s+/).filter(Boolean).length;
 
 /** Sentences, split after . ! ? when a capital, digit, quote or inverted mark follows. Never cuts a bill number or abbreviation (see sentences.ts). */
@@ -99,8 +105,7 @@ export function langOf(campaignLanguage: string | null | undefined, messages: Ms
 // ---------------------------------------------------------------- the ask (what they want a decision-maker to do)
 
 /** A guide line that asks what they want a decision-maker to understand or do. */
-export const ASK_LINE_RE =
-  /\b(want|like|hope|wish)\b[^?.]{0,60}\b(decision-?makers?|lawmakers?|legislators?|officials?|policy ?makers?|elected)\b[^?.]{0,40}\b(understand|do|know|change|hear|see)\b|\bwhat would you (tell|say to|want|like)\b[^?.]{0,50}\b(decision-?makers?|lawmakers?|legislators?|officials?)\b|qu[eé] (quiere|le gustar[ií]a|querr[ií]a)\b[^?.]{0,70}\b(entiendan|hagan|haga|hiciera|tomadores|toman decisiones|legisladores?|funcionarios)\b/i;
+export { ASK_LINE_RE };
 
 export const isAskLine = (t: string) => hasQuestion(t) && ASK_LINE_RE.test(t);
 
@@ -386,8 +391,8 @@ const NEVER_ASK: [RegExp, string][] = [
 
 /** A diagnosis or an income figure asked with no connection to anything said or to the campaign's own topic. Anything the teller mentioned, and the campaign's topic, counts as raised. */
 const SENSITIVE: { q: RegExp; raised: RegExp; what: string }[] = [
-  { q: /\bdiagnos\w*|\bwhat (condition|illness|disease|disorder|medication|medicine|treatment|procedure|surgery)\b|\bwhat (kind|type|sort) of [a-z ]{0,25}(care|treatment|appointments?|surgery|procedures?|conditions?|illness|medication|medicine|therapy)\b|\b(appointments?|treatment|surgery|procedures?|medications?) (were|was|are|is) (for|about)\b|\bwhich (doctor|specialist|medication|medicine)\b|\bdiagn[oó]stico\b|\bqu[eé] (tipo de )?(atenci[oó]n m[eé]dica|tratamiento|medicamento|cirug[ií]a|enfermedad)\b/i, raised: /diagnos|condition|illness|disease|disorder|medic|prescri|treatment|surgery|therapy|cancer|diabet|asthma|disab|heart|chest|pain|sick|\bill\b|hospital|injur|hurt|wheelchair|dementia|stroke|enferm|c[aá]ncer|diabetes|asma|hospital|m[eé]dic|cirug/i, what: 'a diagnosis or medical detail' },
-  { q: /\bhow much (do|did|are|were) you (earn|make|get paid|bring home|paid)\b|\bwhat (is|was|are) your (income|salary|pay|wage|wages|hourly|earnings)\b|\bhousehold income\b|\bcu[aá]nto (gana|ganaba)\b|\bcu[aá]l es su (ingreso|salario|sueldo)\b/i, raised: /\b(income|salary|paycheck|wage|wages|earn|earns|earning|pay|paid|sueldo|salario|ingreso|gano|ganamos)\b|\bmake \$|\$\s?\d/i, what: 'an income figure' },
+  { q: /\bdiagnos\w*|\bwhat (illness|disease|disorder|medication|medicine|treatment|procedure|surgery)\b|\bwhat (?:medical |health |chronic )?conditions?\b(?=[^?]{0,30}\b(?:you|he|she|they|your \w+|his|her|their)\b[^?]{0,20}\b(?:have|has|had|with|suffer\w*|diagnos\w*)\b)|\bwhat (?:medical|health|chronic) conditions?\b|\bwhat conditions?\b(?=[^?]{0,40}\b(?:appointments?|visits?|treatments?|surgery|procedures?|medications?|doctors?|hospital|clinic)\b)|\bwhat (kind|type|sort) of [a-z ]{0,25}(care|treatment|appointments?|surgery|procedures?|conditions?|illness|medication|medicine|therapy)\b|\b(appointments?|treatment|surgery|procedures?|medications?) (were|was|are|is) (for|about)\b|\bwhich (doctor|specialist|medication|medicine)\b|\bdiagn[oó]stico\b|\bqu[eé] (tipo de )?(atenci[oó]n m[eé]dica|tratamiento|medicamento|cirug[ií]a|enfermedad)\b/i, raised: /diagnos|condition|illness|disease|disorder|medic|prescri|treatment|surgery|therapy|cancer|diabet|asthma|disab|heart|chest|pain|sick|\bill\b|hospital|injur|hurt|wheelchair|dementia|stroke|enferm|c[aá]ncer|diabetes|asma|hospital|m[eé]dic|cirug/i, what: 'a diagnosis or medical detail' },
+  { q: /\bhow much (do|did|are|were) you (earn|make|get paid|bring home|paid)\b|\bwhat (is|was|are) your (income|salary|pay|wage|wages|hourly|earnings)\b|\bhousehold income\b|\b(?:how much|what)\b[^?]{0,40}\b(?:earn|earned|earning|earnings)\b|\bcu[aá]nto (gana|ganaba)\b|\bcu[aá]l es su (ingreso|salario|sueldo)\b/i, raised: /\b(income|salary|paycheck|wage|wages|earn|earns|earning|pay|paid|sueldo|salario|ingreso|gano|ganamos)\b|\bmake \$|\$\s?\d/i, what: 'an income figure' },
 ];
 
 
@@ -627,6 +632,10 @@ export function checkReply(reply: string, ctx: GuardCtx): Violation[] {
   const pending = pendingStated(messages);
   if (pending && ASKS_HEARD.test(question)) push('l', question, 'They said they have not heard back. Do not ask what they heard or whether it is resolved.', 'style');
 
+  // m. a said/told/reason question when the teller never wrote that anyone spoke to them. Style: the one existing retry.
+  const saidShape = question.match(SAID_SHAPE_RE);
+  if (saidShape && !SPEECH_VERB_RE.test(theirText) && !(pending && ASKS_HEARD.test(question))) push('l', saidShape[0], SAID_WHY, 'style');
+
   // g. no sympathy or praise, no banned shape, no dash
   const sym = text.match(SYMPATHY) ?? text.match(SYMPATHY_ANYWHERE);
   if (sym) push('g', sym[0], 'no sympathy, praise or comment on what they said');
@@ -653,7 +662,7 @@ export function checkReply(reply: string, ctx: GuardCtx): Violation[] {
  * keepSubject: the first wording only broke a style rule, so the retry asks the same thing again in its open form
  * (it is never also told to change the subject). Otherwise a hard fault was in it and the retry moves to another thing.
  */
-export function correctionFor(violations: Violation[], rejected = '', keepSubject = false): string {
+export function correctionFor(violations: Violation[], rejected = '', keepSubject = false, lastAnswer = ''): string {
   const lines = violations.map((x) => `- "${x.quote}": ${x.why}`);
   // The either-or retry: both retries in round 9 still carried the "or". Quote the clause back and show the first half alone.
   const either = violations.find((x) => x.guard === 'f' && /either-or/.test(x.why));
@@ -662,10 +671,13 @@ export function correctionFor(violations: Violation[], rejected = '', keepSubjec
     lines.push(`- The rejected clause is "${either.quote}". Your question contained "or" and offered options. Ask only about the first thing${first && first !== rejected.trim() ? `, "${first}?"` : ''}, with no "or" anywhere in the question.`);
   }
   const school = violations.some((x) => /child's name or identifying/.test(x.why)) ? '\nDo not ask which school. Ask about the change itself, as an open question: how the move went for the children.' : '';
-  if (keepSubject && rejected) {
-    return `## CORRECTION\nYour last reply was rejected:\n${lines.join('\n')}\nYour question was: "${rejected}". Ask it again as one open question. If the open form would take for granted that something happened, ask what happened with it.${school}`;
+  if (keepSubject && rejected && !violations.some((x) => x.why === SAID_WHY)) {
+    // The retry must not come back as a yes or no question: say what the person already answered and name the open openers.
+    const said = lastAnswer.trim().replace(/\s+/g, ' ').slice(0, 240);
+    const open = isYesNo(rejected, /[¿áéíóúñ]/i.test(rejected) ? 'es' : 'en') ? ' Your question can be answered yes or no. The retry must not be: begin it with what, how many, how long or how much (in Spanish Qué, Cuántos, Cuánto tiempo, Cómo).' : ' The new question must not be answerable yes or no: begin it with what, how many, how long or how much.';
+    return `## CORRECTION\nYour last reply was rejected:\n${lines.join('\n')}\nYour question was: "${rejected}". Ask it again as one open question. If the open form would take for granted that something happened, ask what happened with it.${open}${said ? ` They have already answered this much: "${said}". Do not ask for it again.` : ''}${school}`;
   }
-  return `## CORRECTION\nYour last reply was rejected:\n${lines.join('\n')}\nWrite a different reply that avoids every one of these: one plain question, one sentence, about a different concrete thing from their last answer. Do not mention any of the quoted words.${school}`;
+  return `## CORRECTION\nYour last reply was rejected:\n${lines.join('\n')}\nWrite a different reply that avoids every one of these: one open question, one sentence, with no "or" anywhere in it, about a different concrete thing from their last answer. Do not mention any of the quoted words.${school}`;
 }
 
 /** The teller gave at least one repeatable specific: a number, a date or a length of time. */
@@ -758,4 +770,21 @@ export function sameSubject(a: string, b: string): boolean {
   const sb = stems(b, true);
   if (sa.length === 0 || sb.length === 0) return sa.length === sb.length;
   return sa.some((w) => sb.includes(w));
+}
+
+/** A yes/no question asks whether something is the case; it does not take it for granted. The model's "assumes" is then only the thing asked about ("Is the AC working now?" assumes "the AC is fixed and working").
+ *  The note is written in the question's language (the wording prompt says so). When it came back in the other one, word overlap cannot judge it,
+ *  so an honest yes/no question is waived rather than rejected for a language mismatch. */
+export function assumesIsWhatIsAsked(assumes: string, question: string, lang: Lang): boolean {
+  if (!isYesNo(question, lang)) return false;
+  if (lang === 'es' && !looksSpanish(assumes) && !/[¿¡áéíóúñ]/i.test(assumes)) return true;
+  const a = stems(assumes);
+  const qs = stems(question);
+  const aNums = [...numbersOf(assumes)];
+  if (!a.length && !aNums.length) return false;
+  // Same word, or the same first four letters (pagar, pagó, pagado), so a restated event matches in either language's inflections.
+  const same = (x: string, y: string) => x === y || (x.length >= 5 && y.length >= 5 && x.slice(0, 4) === y.slice(0, 4));
+  const qNums = numbersOf(question);
+  const hits = a.filter((w) => qs.some((q) => same(w, q))).length + aNums.filter((n) => qNums.has(n)).length;
+  return hits / (a.length + aNums.length) >= 0.5;
 }

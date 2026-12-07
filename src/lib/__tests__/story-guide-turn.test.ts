@@ -146,11 +146,11 @@ describe('the acknowledgement clause', () => {
 });
 
 describe('what the code decides', () => {
-  it('crisis words get the fixed resources line and no model call', async () => {
+  it('crisis words get the fixed resources line (the turn\'s own model calls run beside the check and are dropped)', async () => {
     const { r, calls } = await turn([GREETING, t('some days I think about ending my life')], ['should not be called']);
     expect(r.kind).toBe('crisis');
     expect(r.reply).toContain('988');
-    expect(calls).toBe(0);
+    expect(calls).toBeLessThanOrEqual(1);
   });
 
   it('"just write it" is heard, asks the ask if it has not been given, then closes', async () => {
@@ -240,7 +240,8 @@ describe('what the code decides', () => {
     }
     m.push(t('lower it'));
     const { r } = await turn(m, []);
-    expect(r.reply).toBe(NEED_MORE_EN);
+    expect(r.reply).toMatch(/^Add a few more sentences in your own words/);
+    expect(r.reply).not.toBe(NEED_MORE_EN);
     expect(storyCanDraft(m)).toBe(false);
   });
 
@@ -654,7 +655,7 @@ describe('after the live re-run', () => {
   });
   it('when only the "assumes" flags fail, one plain open line goes out, never a write-more dead end', async () => {
     const msgs = [GREETING, t('cant afford my insulin'), g('How long?'), t('since june'), g('Who helped?'), t('nobody')];
-    const r = await storyGuideTurn({ campaign, topic: TOPIC, messages: msgs, complete: async () => json('Did you ask anyone for help?', 'that they asked someone'), judge: NOT });
+    const r = await storyGuideTurn({ campaign, topic: TOPIC, messages: msgs, complete: async () => json('Who did you ask for help?', 'that they asked someone'), judge: NOT });
     expect(r.reply).toBe('Where do things stand for you now?');
     expect(r.kind).toBe('question');
   });

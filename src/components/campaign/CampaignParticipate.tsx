@@ -17,7 +17,7 @@ import { participateCopy, type ParticipateCopy } from '@/lib/copy/participate';
 import { extraCopy, type ExtraStrings } from '@/lib/copy/participate-extra';
 import { campaignPageCopy } from '@/lib/copy/campaign-page';
 import { MicButton } from '@/components/chat/MicButton';
-import { canDraftFromGuide, isContraryToCampaign, contraryLinks, CONTRARY_HINT, CONTRARY_PAGE, ownWordsOf, withoutInstructions, type GuideSurface } from '@/lib/campaign-guide-state';
+import { canDraftFromGuide, lastGuideIsContrary, contraryLinks, CONTRARY_HINT, CONTRARY_PAGE, ownWordsOf, withoutInstructions, type GuideSurface } from '@/lib/campaign-guide-state';
 import { openingQuestion } from '@/lib/opening-question';
 import { cleanChatText } from '@/lib/interview-handoff';
 import { detectBillReferences, CURRENT_CONGRESS } from '@/lib/bills';
@@ -192,6 +192,9 @@ export function CampaignParticipate({
   // Org campaigns collect email (with notice) so the campaign can re-engage
   // participants when the bill advances. Official weigh-ins stay email-free.
   const collectEmail = !campaign.is_official && campaign.campaign_type !== 'storytelling';
+  // Organization campaigns show one checkbox, ticked by default, that lets the
+  // organization read the letter. Unticking it opts out.
+  const [shareLetter, setShareLetter] = useState(true);
   const [email, setEmail] = useState('');
   const [street, setStreet] = useState('');
   const [city, setCity] = useState('');
@@ -202,6 +205,8 @@ export function CampaignParticipate({
   // never passed to drafting: only the participant's messages become their
   // "why", so nothing we asked can be mistaken for something they said.
   const [composeMode, setComposeMode] = useState<'chat' | 'write'>('chat');
+  // The draft function refused with contrary_stance (a write-it-myself text, or a draft after the guide's line): the page shows what it shows for a contrary view.
+  const [contraryRefused, setContraryRefused] = useState(false);
   const [chatMessages, setChatMessages] = useState<{ role: 'user' | 'assistant'; content: string }[]>(() => [
     { role: 'assistant', content: t.guideGreeting(topic, { openingQuestion: openingQuestion(campaign), billRef: campaign.bill_ref }) },
   ]);
@@ -301,6 +306,12 @@ export function CampaignParticipate({
         }),
       });
       const data = await res.json();
+      // A refusal for a contrary view builds no starter letter under this campaign's ask: back to the chat panel, with its hint and its link.
+      if (res.status === 409 && data.reason === 'contrary_stance') {
+        setContraryRefused(true);
+        setComposeMode('chat');
+        return;
+      }
       if (!res.ok) throw new FriendlyError(data.error || 'Drafting failed');
       setCoreDraft(data.body);
       setCoreSubject(typeof data.subject === 'string' ? data.subject : null);
@@ -344,6 +355,7 @@ export function CampaignParticipate({
     const text = chatInput.trim();
     if (!text || chatStreaming) return;
     setError(null);
+    setContraryRefused(false);
     setChatInput('');
     const next = [...chatMessages, { role: 'user' as const, content: text }];
     setChatMessages(next);
@@ -407,7 +419,8 @@ export function CampaignParticipate({
   // same two facts about the campaign, so the button is never enabled before
   // the rule and never disabled after a hand-off.
   // Their stated view is against a fixed-position campaign: no draft under this campaign's ask (the latest statement wins, so it can resume).
-  const contraryView = isContraryToCampaign(chatMessages, { is_official: isOfficial, direction: campaign.direction });
+  // It is the chat's own verdict (the last guide line is the contrary line), or the draft function's refusal. The word marker alone never disables the button.
+  const contraryView = lastGuideIsContrary(chatMessages) || contraryRefused;
   const canDraftFromChat = canDraftFromGuide(chatMessages, {
     open: (isOfficial || isNeutralAction(campaign)) && !campaign.direction && stance !== 'support' && stance !== 'oppose',
     openingQuestion: !!openingQuestion(campaign),
@@ -1022,6 +1035,7 @@ export function CampaignParticipate({
         delivery_status: deliveryStatus,
         message_intent: intentByOfficial[official.id],
         campaign_id: campaign.id,
+        share_with_org: collectEmail ? shareLetter : undefined,
         user_id: userId || undefined,
         turnstileToken: turnstileToken || undefined,
         // CWC delivery payload: ONLY on the "Send to Congress" click (never on
@@ -1525,6 +1539,18 @@ export function CampaignParticipate({
               )}
             </p>
           </div>
+        )}
+
+        {collectEmail && (
+          <label className="flex items-start gap-2 text-sm text-gray-700 dark:text-gray-300">
+            <input
+              type="checkbox"
+              checked={shareLetter}
+              onChange={(e) => setShareLetter(e.target.checked)}
+              className="mt-0.5 h-4 w-4 rounded border-gray-300 text-purple-600 focus:ring-purple-600"
+            />
+            <span>{x.shareLetter(campaign.org_name || t.organizerFallback)}</span>
+          </label>
         )}
 
         {/* The signup form has had address autocomplete all along; this step
