@@ -11,6 +11,7 @@ import { callClaude, extractJSON } from '@/lib/claude';
 import { env } from '@/lib/env';
 import { COMPLIANCE_SYSTEM_PROMPT, PROMPT_VERSION } from './prompt';
 import { assessFederalJurisdiction } from './jurisdiction';
+import { errInfo } from '@/lib/safe-log';
 
 export type ComplianceDecision = 'pass' | 'review' | 'block';
 
@@ -243,7 +244,7 @@ export async function runComplianceCheck(input: ComplianceInput): Promise<Compli
       console.info(
         `[compliance] uncategorised ${decision} verdict became ${grounded}` +
           `${wellFormed ? '' : ' (categories unreadable)'}:`,
-        reasons.slice(0, 2),
+        `(${reasons.length} reasons, not logged)`,
       );
     }
 
@@ -259,7 +260,7 @@ export async function runComplianceCheck(input: ComplianceInput): Promise<Compli
       promptVersion: PROMPT_VERSION,
     });
   } catch (err) {
-    console.error('[compliance] Screening failed, defaulting to review:', err);
+    console.error('[compliance] Screening failed, defaulting to review:', errInfo(err));
     return {
       decision: 'review',
       reasons: ['Automated screening failed to run; routed to human review.'],

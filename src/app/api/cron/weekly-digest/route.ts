@@ -3,6 +3,7 @@ import { createAdminClient } from '@/lib/supabase';
 import { buildWeeklyDigest, renderDigestHtml, generateUnsubscribeToken } from '@/lib/digest';
 import { sendDigestEmail } from '@/lib/resend';
 import { isCronRequest } from '@/lib/admin-auth';
+import { errInfo } from '@/lib/safe-log';
 
 const BATCH_SIZE = 10;
 const BATCH_DELAY_MS = 1000; // Stay within Resend rate limits
@@ -71,7 +72,7 @@ export async function POST(request: NextRequest) {
 
           sent++;
         } catch (err) {
-          console.error(`[weekly-digest] Failed for user ${sub.user_id}:`, err);
+          console.error(`[weekly-digest] Failed for user ${sub.user_id}:`, errInfo(err));
           failed++;
         }
       })

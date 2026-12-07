@@ -5,6 +5,7 @@ import { writeLimiter, getClientIp } from '@/lib/rate-limit';
 import { verifyTurnstile } from '@/lib/turnstile';
 import { geocodeAddress } from '@/lib/geocode';
 import { signonConsentText } from '@/lib/signon';
+import { errInfo, dbErr } from '@/lib/safe-log';
 
 export const runtime = 'nodejs';
 
@@ -76,7 +77,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       resolved = !!(congressional || upper || lower);
     }
   } catch (e) {
-    console.error('[campaigns/sign] geocode failed:', (e as Error).message);
+    console.error('[campaigns/sign] geocode failed:', errInfo(e));
   }
 
   const { error } = await admin
@@ -108,7 +109,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     );
 
   if (error) {
-    console.error('[campaigns/sign] insert failed:', error);
+    console.error('[campaigns/sign] insert failed:', dbErr(error));
     return NextResponse.json({ error: 'We could not add your name just now. Please try again.' }, { status: 500 });
   }
 

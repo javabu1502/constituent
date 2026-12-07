@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase';
 import { profileLimiter, getClientIp } from '@/lib/rate-limit';
+import { dbErr } from '@/lib/safe-log';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -94,7 +95,7 @@ export async function POST(req: NextRequest) {
       body: body.trim(),
     });
     if (error) {
-      console.error('[org-assistant/confirm] note insert failed:', error);
+      console.error('[org-assistant/confirm] note insert failed:', dbErr(error));
       return NextResponse.json({ error: 'Could not save that meeting.' }, { status: 500 });
     }
 
@@ -114,7 +115,7 @@ export async function POST(req: NextRequest) {
         { onConflict: 'campaign_id,legislator_id' },
       );
       positionSaved = !pErr;
-      if (pErr) console.error('[org-assistant/confirm] position upsert failed:', pErr);
+      if (pErr) console.error('[org-assistant/confirm] position upsert failed:', dbErr(pErr));
     }
     return NextResponse.json({ ok: true, saved: 'meeting', positionSaved, slug });
   }
@@ -150,7 +151,7 @@ export async function POST(req: NextRequest) {
     approval_status: 'approved',
   });
   if (error) {
-    console.error('[org-assistant/confirm] campaign insert failed:', error);
+    console.error('[org-assistant/confirm] campaign insert failed:', dbErr(error));
     return NextResponse.json({ error: 'Could not create that campaign.' }, { status: 500 });
   }
   return NextResponse.json({ ok: true, saved: 'campaign', slug, draft: true });

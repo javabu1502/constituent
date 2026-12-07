@@ -11,6 +11,7 @@ import { CLOSED_STATUS } from '@/lib/campaign-close';
 import { revalidateCampaignViews } from '@/lib/revalidate-campaign';
 import { actionBill, billColumns, propagateParentBill, propagateParentPosition, targetLevelForBill } from '@/lib/action-bill';
 import { buildCountsIndex, fetchInitiativeSources, initiativeLinks, personKey } from '@/lib/campaign-counts';
+import { dbErr } from '@/lib/safe-log';
 
 function publicCampaign(campaign: Record<string, unknown>) {
   return {
@@ -390,7 +391,7 @@ export async function PATCH(
     if (error.code === '23505' && error.message?.includes('custom_domain')) {
       return NextResponse.json({ error: 'That custom domain is already in use by another campaign' }, { status: 409 });
     }
-    console.error('[campaigns] Update error:', error);
+    console.error('[campaigns] Update error:', dbErr(error));
     return NextResponse.json({ error: 'Failed to update campaign' }, { status: 500 });
   }
 

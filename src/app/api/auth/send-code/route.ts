@@ -3,6 +3,7 @@ import { createAdminClient } from '@/lib/supabase';
 import { verifyTurnstile } from '@/lib/turnstile';
 import { rateLimit, getClientIp } from '@/lib/rate-limit';
 import { Resend } from 'resend';
+import { errInfo, dbErr } from '@/lib/safe-log';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -130,11 +131,11 @@ export async function POST(req: Request) {
       text: mail.text,
     });
     if (sendError) {
-      console.error('[send-code] Resend refused the message:', sendError);
+      console.error('[send-code] Resend refused the message:', dbErr(sendError));
       return NextResponse.json({ error: 'Could not send a code to that address.' }, { status: 502 });
     }
   } catch (e) {
-    console.error('[send-code] send threw:', (e as Error).message);
+    console.error('[send-code] send threw:', errInfo(e));
     return NextResponse.json({ error: 'Could not send a code to that address.' }, { status: 502 });
   }
 

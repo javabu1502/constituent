@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase';
 import { profileLimiter, getClientIp } from '@/lib/rate-limit';
 import { sniffImage, SNIFFED_CONTENT_TYPE } from '@/lib/image-sniff';
+import { dbErr } from '@/lib/safe-log';
 
 /**
  * POST /api/campaigns/logo
@@ -68,7 +69,7 @@ export async function POST(request: NextRequest) {
     .upload(path, bytes, { contentType: SNIFFED_CONTENT_TYPE[ext], upsert: false });
 
   if (uploadError) {
-    console.error('[campaigns/logo] upload error:', uploadError);
+    console.error('[campaigns/logo] upload error:', dbErr(uploadError));
     return NextResponse.json({ error: 'Upload failed' }, { status: 500 });
   }
 

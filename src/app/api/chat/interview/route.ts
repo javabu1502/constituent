@@ -5,6 +5,7 @@ import { chatRequestSchema, parseBody } from '@/lib/schemas';
 import { chatLimiter, getClientIp } from '@/lib/rate-limit';
 import { verifyTurnstile } from '@/lib/turnstile';
 import { enforceDailyQuota, resolveUsageIdentity } from '@/lib/usage-quota';
+import { errInfo } from '@/lib/safe-log';
 
 // Up to three wording calls (20 s to first text each, 60 s overall cap) plus a judge and a crisis check (12 s each). Stated, so the
 // platform default cannot cut a turn off; 120 is the longest limit used anywhere in the app.
@@ -82,7 +83,7 @@ export async function POST(request: Request) {
     if (turn.text === null) return new Response(null, { status: 204 });
     return new Response(fixedTextStream(turn.text), { headers });
   } catch (err) {
-    console.error('Interview chat API error:', err);
+    console.error('Interview chat API error:', errInfo(err));
     return new Response('Something went wrong', { status: 500 });
   }
 }

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import { dbErr } from '@/lib/safe-log';
 
 export async function GET() {
   const supabase = await createClient();
@@ -65,7 +66,7 @@ export async function PUT(request: Request) {
     .single();
 
   if (error) {
-    console.error('[notifications/preferences] Error:', error);
+    console.error('[notifications/preferences] Error:', dbErr(error));
     return NextResponse.json({ error: 'Failed to update preferences' }, { status: 500 });
   }
 

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase';
 import { verifyUnsubscribeToken } from '@/lib/digest';
+import { dbErr } from '@/lib/safe-log';
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
@@ -36,7 +37,7 @@ export async function GET(request: NextRequest) {
     .eq('user_id', userId);
 
   if (error) {
-    console.error('[unsubscribe] Error:', error);
+    console.error('[unsubscribe] Error:', dbErr(error));
     return new NextResponse(renderHtml('Something went wrong. Please try again.', false), {
       status: 500,
       headers: { 'Content-Type': 'text/html' },

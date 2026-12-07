@@ -11,6 +11,7 @@ import { enforceDailyQuota, resolveUsageIdentity } from '@/lib/usage-quota';
 import { getCampaignTopicWithParent, type ParentTopicInput } from '@/lib/campaign-topic';
 import { createAdminClient } from '@/lib/supabase';
 import { campaignSlugCandidates } from '@/lib/campaign-slug-redirects';
+import { errInfo } from '@/lib/safe-log';
 
 /**
  * POST /api/chat/campaign-interview
@@ -139,7 +140,7 @@ export async function POST(request: Request) {
     // Sentences of theirs the letter must never carry travel back in a header, so the client can keep them out of every later request and the draft.
     return new Response(fixedTextStream(turn.reply), { headers: turn.withheld.length ? { ...headers, 'X-Guide-Withheld': encodeURIComponent(JSON.stringify(turn.withheld)) } : headers });
   } catch (err) {
-    console.error('Campaign interview chat API error:', err);
+    console.error('Campaign interview chat API error:', errInfo(err));
     return new Response('Something went wrong', { status: 500 });
   }
 }

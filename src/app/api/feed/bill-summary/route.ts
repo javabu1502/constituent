@@ -5,6 +5,7 @@ import type { BillSummary } from '@/lib/types';
 import { summaryLimiter, getClientIp } from '@/lib/rate-limit';
 import { verifyTurnstile } from '@/lib/turnstile';
 import { enforceDailyQuota, resolveUsageIdentity } from '@/lib/usage-quota';
+import { errInfo } from '@/lib/safe-log';
 
 interface BillSummaryRequest {
   bill_number: string;
@@ -97,7 +98,7 @@ export async function POST(request: NextRequest) {
           cachedSummary.personal_relevance = parsed.personal_relevance;
         }
       } catch (err) {
-        console.error('Error generating personal relevance:', err);
+        console.error('Error generating personal relevance:', errInfo(err));
       }
       return NextResponse.json({ summary: cachedSummary, cached: true });
     }
@@ -155,7 +156,7 @@ export async function POST(request: NextRequest) {
           billSummary.personal_relevance = parsedRelevance.personal_relevance;
         }
       } catch (err) {
-        console.error('Error generating personal relevance:', err);
+        console.error('Error generating personal relevance:', errInfo(err));
       }
     }
 
@@ -171,7 +172,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ summary: billSummary, cached: false });
   } catch (error) {
-    console.error('Error generating bill summary:', error);
+    console.error('Error generating bill summary:', errInfo(error));
     return NextResponse.json({ error: 'Failed to generate bill summary' }, { status: 500 });
   }
 }

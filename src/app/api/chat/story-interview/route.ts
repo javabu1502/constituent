@@ -8,6 +8,7 @@ import { verifyTurnstile } from '@/lib/turnstile';
 import { enforceDailyQuota, resolveUsageIdentity } from '@/lib/usage-quota';
 import { createAdminClient } from '@/lib/supabase';
 import { campaignSlugCandidates } from '@/lib/campaign-slug-redirects';
+import { errInfo } from '@/lib/safe-log';
 
 /**
  * POST /api/chat/story-interview
@@ -105,7 +106,7 @@ export async function POST(request: Request) {
     });
     return new Response(fixedTextStream(turn.reply), { headers });
   } catch (err) {
-    console.error('Story interview chat API error:', err);
+    console.error('Story interview chat API error:', errInfo(err));
     return new Response('Something went wrong', { status: 500 });
   }
 }
