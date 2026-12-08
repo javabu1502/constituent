@@ -220,10 +220,14 @@ export const CWC_SUBMITTED_STATUS = 'cwc_submitted';
  */
 export const CWC_HELD_STATUS = 'cwc_held';
 
+/** Client-only marker: the letter waits for the sender to confirm their email. Keeps the card across a refresh. */
+export const CWC_CONFIRM_STATUS = 'cwc_awaiting_confirmation';
+
 /** Statuses that mean the message already left this card once. */
 export const SENT_STATUSES: ReadonlySet<string> = new Set([
   CWC_SUBMITTED_STATUS,
   CWC_HELD_STATUS,
+  CWC_CONFIRM_STATUS,
   WEBFORM_SUBMITTED_STATUS,
   'email_opened',
   'email_copied',
@@ -239,7 +243,7 @@ export function isSentStatus(status: string | null | undefined): boolean {
 
 /** True when the queue took the message (queued or held for review). */
 export function cwcAccepted(outcome: SendOutcome | void | undefined): boolean {
-  return !!outcome && outcome.ok && (outcome.cwc?.status === 'queued' || outcome.cwc?.status === 'held' || outcome.cwc?.status === 'already_delivered' || outcome.cwc?.status === 'already_in_progress');
+  return !!outcome && outcome.ok && (outcome.cwc?.status === 'queued' || outcome.cwc?.status === 'held' || outcome.cwc?.status === 'already_delivered' || outcome.cwc?.status === 'already_in_progress' || outcome.cwc?.status === 'awaiting_confirmation');
 }
 
 /** What a send click learned from /api/track-send. */
@@ -247,7 +251,7 @@ export interface SendOutcome {
   ok: boolean;
   /** Server-provided error text (cooldown, validation), shown to the user. */
   error?: string;
-  cwc?: { status: 'queued' | 'held' | 'blocked' | 'skipped' | 'error' | 'already_delivered' | 'already_in_progress' | 'not_federal'; reason?: string };
+  cwc?: { status: 'queued' | 'held' | 'blocked' | 'skipped' | 'error' | 'already_delivered' | 'already_in_progress' | 'not_federal' | 'awaiting_confirmation'; reason?: string };
 }
 
 /**
@@ -258,7 +262,7 @@ export interface SendOutcome {
  *  - blocked: the content gate refused it; no email fallback.
  *  - cooldown: this person already wrote this office recently; no actions.
  */
-export type CwcButtonState = 'idle' | 'sending' | 'sent' | 'held' | 'failed' | 'blocked' | 'cooldown';
+export type CwcButtonState = 'idle' | 'sending' | 'sent' | 'held' | 'confirm' | 'failed' | 'blocked' | 'cooldown';
 
 /** Copy for the CWC card after a send attempt. Flat sentences, no em dashes. */
 export const WEBFORM_COPY = {
@@ -273,6 +277,7 @@ export const CWC_COPY = {
   sending: 'Sending your letter.',
   sent: 'On its way. It usually reaches the office within minutes. A letter sent overnight can arrive the next morning. Sign in with this email address to see when it has arrived.',
   held: 'We check some letters before they go to the office. This usually takes less than a day. Sign in with this email address to see where it stands.',
+  confirmEmail: 'Check your email. We sent you a link to confirm your address. We send this letter after you press Confirm. The link works for 7 days.',
   alreadyDelivered: 'We already delivered this letter to the office. There is nothing more to send.',
   alreadyInProgress: 'We already have this letter and are delivering it. There is nothing more to send.',
   blocked: 'We could not deliver this letter. You can copy it and send it from your own email.',
@@ -315,6 +320,8 @@ export function describeCwcOutcome(outcome: SendOutcome | void, lang: string | n
   const c = lang === 'es' ? participateCopy('es') : null;
   if (status === 'queued') return { state: 'sent', note: c ? c.cwcSent : CWC_COPY.sent };
   if (status === 'held') return { state: 'held', note: c ? c.cwcHeld : CWC_COPY.held };
+  // Not signed in as this email: nothing goes until they press Confirm in our email.
+  if (status === 'awaiting_confirmation') return { state: 'confirm', note: c ? c.cwcConfirmEmail : CWC_COPY.confirmEmail, already: true };
   // Already in the queue: say which, and show the card as done. Nothing new was queued.
   if (status === 'already_delivered') return { state: 'sent', note: c ? c.cwcAlreadyDelivered : CWC_COPY.alreadyDelivered, already: true };
   if (status === 'already_in_progress') return { state: 'sent', note: c ? c.cwcAlreadyInProgress : CWC_COPY.alreadyInProgress, already: true };
@@ -331,5 +338,6 @@ export function describeCwcOutcome(outcome: SendOutcome | void, lang: string | n
 export function cwcStateFromStatus(status: string | null | undefined): CwcButtonState {
   if (status === CWC_SUBMITTED_STATUS || status === WEBFORM_SUBMITTED_STATUS) return 'sent';
   if (status === CWC_HELD_STATUS) return 'held';
+  if (status === CWC_CONFIRM_STATUS) return 'confirm';
   return 'idle';
 }

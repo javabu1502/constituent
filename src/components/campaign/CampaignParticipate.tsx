@@ -30,7 +30,7 @@ import { useTurnstile } from '@/components/ui/Turnstile';
 import { SupportNudge } from '@/components/ui/SupportNudge';
 import { SocialShare } from '@/components/ui/SocialShare';
 import { CWC_PREFIXES, CWC_ENABLED } from '@/lib/cwc-prefixes';
-import { useCwcActiveOffices, loadCwcActiveOffices, isCwcDeliverable, congressChannel, isNonParticipatingSenator, participatingSenateCount, cwcOfficeCodeFor, submitAdoptionSignature, CWC_SUBMITTED_STATUS, WEBFORM_SUBMITTED_STATUS, CWC_HELD_STATUS, CWC_COPY, describeCwcOutcome, deliveryUndecided, isSentStatus, cwcStateFromStatus, cwcAccepted, streetLooksUndeliverable, districtResolvedFrom, type SendOutcome, type CwcButtonState } from '@/lib/cwc-client';
+import { useCwcActiveOffices, loadCwcActiveOffices, isCwcDeliverable, congressChannel, isNonParticipatingSenator, participatingSenateCount, cwcOfficeCodeFor, submitAdoptionSignature, CWC_SUBMITTED_STATUS, WEBFORM_SUBMITTED_STATUS, CWC_HELD_STATUS, CWC_CONFIRM_STATUS, CWC_COPY, describeCwcOutcome, deliveryUndecided, isSentStatus, cwcStateFromStatus, cwcAccepted, streetLooksUndeliverable, districtResolvedFrom, type SendOutcome, type CwcButtonState } from '@/lib/cwc-client';
 import { CwcAdoptionAsk } from '@/components/ui/CwcAdoptionAsk';
 import { readParticipateSession, writeParticipateSession, clearParticipateSession } from '@/hooks/useAutoSave';
 import { capFollowUpQuestions } from '@/lib/follow-up-questions';
@@ -1025,6 +1025,7 @@ export function CampaignParticipate({
       body: JSON.stringify({
         advocate_name: name.trim(),
         advocate_email: collectEmail && email.trim() ? email.trim() : undefined,
+        lang,
         advocate_city: city.trim(),
         advocate_state: state,
         advocate_district: official.level === 'federal' && official.chamber === 'house' ? official.district || undefined : undefined,
@@ -1081,7 +1082,7 @@ export function CampaignParticipate({
     }
     // Held is remembered as its own client-side status so a refresh brings
     // the card back held, not green. Still an engagement.
-    setSentStatus((m) => ({ ...m, [official.id]: isCwc && outcome.cwc?.status === 'held' ? CWC_HELD_STATUS : deliveryStatus }));
+    setSentStatus((m) => ({ ...m, [official.id]: isCwc && outcome.cwc?.status === 'held' ? CWC_HELD_STATUS : isCwc && outcome.cwc?.status === 'awaiting_confirmation' ? CWC_CONFIRM_STATUS : deliveryStatus }));
 
     // Opened-into-mail counts as sent: record this official's engagement
     // now, while the user (and the Turnstile widget) are on the review step.
@@ -2061,7 +2062,7 @@ function OfficialSendCard({
     : { idle: ui.cwcIdle, sending: ui.cwcSending, sent: ui.cwcSent, held: ui.cwcHeld };
   const submitStatus = cwcDelivery === 'webform' ? WEBFORM_SUBMITTED_STATUS : CWC_SUBMITTED_STATUS;
   const noteFor = (state: CwcButtonState, fallback: string) =>
-    state === 'sent' ? copy.sent : state === 'held' ? copy.held : state === 'blocked' ? ui.cwcBlocked : fallback;
+    state === 'sent' ? copy.sent : state === 'held' ? copy.held : state === 'confirm' ? ui.cwcConfirmEmail : state === 'blocked' ? ui.cwcBlocked : fallback;
   const restored = cwcStateFromStatus(priorStatus);
   const [cwcState, setCwcState] = useState<CwcButtonState>(restored);
   const [cwcNote, setCwcNote] = useState<string>(noteFor(restored, copy.idle));
@@ -2077,7 +2078,7 @@ function OfficialSendCard({
   // 'blocked' and 'cooldown' deliberately do not: a message the screen
   // refused, or a duplicate inside the cooldown, should not be mailed instead.
   const showCwc = cwcDelivery && cwcState !== 'failed';
-  const cwcDone = cwcState === 'sent' || cwcState === 'held';
+  const cwcDone = cwcState === 'sent' || cwcState === 'held' || cwcState === 'confirm';
   // A starter draft still carrying its bracketed prompt is not a message yet.
   const placeholderBlocked = !cwcDone && hasStarterPlaceholder(message.body);
   // Starter drafts open ready to write; AI drafts start collapsed. Track
@@ -2175,7 +2176,7 @@ function OfficialSendCard({
                 setCwcState(d.state);
                 setCwcNote(d.already ? d.note : noteFor(d.state, d.note));
               }}
-              className={`flex items-center justify-center gap-2 w-full py-2.5 rounded-lg text-sm font-medium transition-colors ${cwcState === 'sent' ? 'bg-green-600 text-white cursor-default' : cwcState === 'held' ? 'bg-gray-500 text-white cursor-default' : cwcState === 'blocked' || cwcState === 'cooldown' ? 'bg-gray-300 dark:bg-gray-700 text-gray-600 dark:text-gray-300 cursor-default' : cwcState === 'sending' ? 'bg-purple-400 text-white cursor-wait' : 'bg-purple-600 hover:bg-purple-700 text-white'}`}
+              className={`flex items-center justify-center gap-2 w-full py-2.5 rounded-lg text-sm font-medium transition-colors ${cwcState === 'sent' ? 'bg-green-600 text-white cursor-default' : cwcState === 'held' || cwcState === 'confirm' ? 'bg-gray-500 text-white cursor-default' : cwcState === 'blocked' || cwcState === 'cooldown' ? 'bg-gray-300 dark:bg-gray-700 text-gray-600 dark:text-gray-300 cursor-default' : cwcState === 'sending' ? 'bg-purple-400 text-white cursor-wait' : 'bg-purple-600 hover:bg-purple-700 text-white'}`}
             >
               {cwcDone ? (
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>
@@ -2186,6 +2187,8 @@ function OfficialSendCard({
                 ? ui.sentToCongress
                 : cwcState === 'held'
                   ? extra.heldButton
+                  : cwcState === 'confirm'
+                  ? extra.confirmButton
                   : cwcState === 'sending'
                     ? ui.sending
                     : ui.deliverSend}

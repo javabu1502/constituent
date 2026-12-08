@@ -11,6 +11,7 @@ import { dispatchWebformDrain } from '@/lib/webform/dispatch';
 import { rerouteToWebform } from '@/lib/webform/reroute';
 import { notifyAdminOutcome, notifyConstituent, type DeliveryRef } from './notify';
 import { offJurisdictionLevel } from '@/lib/issue-jurisdiction';
+import { findDuplicate, senderHash } from './duplicates';
 import type { CwcEnvironment } from './delivery-log';
 import type { CwcDelivery } from './types';
 
@@ -60,6 +61,8 @@ export interface QueueItem {
   billLevel: 'federal' | 'none';
   /** Positive evidence the matter is federal. Without it the item is never queued. */
   federalBasis?: FederalBasis;
+  /** campaigns.id when the letter belongs to a campaign. Drives the one-per-office rule. */
+  campaignRef?: string | null;
 }
 
 export interface SendQueueJob {
@@ -87,6 +90,8 @@ export function cwcQueueRow(item: QueueItem, environment: CwcEnvironment, status
     delivery: item.delivery,
     bill_level: item.billLevel,
     status,
+    sender_hash: item.delivery.constituent?.email ? senderHash(item.delivery.constituent.email) : null,
+    campaign_ref: item.campaignRef ?? null,
   };
 }
 
@@ -193,8 +198,32 @@ export async function enqueueCwcDeliveries(
   for (const item of items) {
     const row = rowFor(item);
     const ref = { messageKey: item.messageKey, officeCode: item.delivery.officeCode };
-    if (!row || RETRYABLE.includes(row.status)) toScreen.push(item);
-    else existing.push({ ...ref, outcome: row.status === 'sent' ? 'already_delivered' : 'already_in_progress' });
+    if (row && !RETRYABLE.includes(row.status)) {
+      existing.push({ ...ref, outcome: row.status === 'sent' ? 'already_delivered' : 'already_in_progress' });
+      continue;
+    }
+    // A different letter from the same person that the office already has
+    // under this campaign, or nearly the same letter within a week (see
+    // duplicates.ts). Nothing is screened or queued, and this message row
+    // says it was not sent, so it is never counted as a second letter.
+    const email = item.delivery.constituent?.email;
+    const dup = email
+      ? await findDuplicate(db, {
+          messageKey: item.messageKey,
+          officeCode: item.delivery.officeCode,
+          environment,
+          senderHash: senderHash(email),
+          campaignRef: item.campaignRef ?? null,
+          body: item.delivery.message.constituentMessage ?? item.delivery.message.organizationStatement ?? '',
+        })
+      : null;
+    if (dup) {
+      existing.push({ ...ref, outcome: dup.status === 'sent' ? 'already_delivered' : 'already_in_progress' });
+      await setMessageDeliveryStatus(db, item.delivery.messageId, CWC_MESSAGE_STATUS.duplicate);
+      console.log(`[cwc-queue] duplicate (${dup.reason}) to ${item.delivery.officeCode}; not queued`);
+      continue;
+    }
+    toScreen.push(item);
   }
 
   // One content screen per logical message, not per office.
@@ -412,6 +441,9 @@ export interface ProcessQueueSummary {
   failed: number;
 }
 
+/** How long a paused office's letter waits before the drainer looks again. */
+const OFFICE_PAUSE_RECHECK_MS = 60 * 60_000;
+
 /** Exponential backoff for transient errors: 1m, 2m, 4m… capped at 15m. */
 function backoffMs(attempts: number): number {
   return Math.min(60_000 * 2 ** Math.max(0, attempts - 1), 15 * 60_000);
@@ -467,6 +499,19 @@ export async function processCwcSendQueue(opts: ProcessQueueOptions): Promise<Pr
   }
   summary.claimed = jobs.length;
 
+  // Offices we must not deliver to right now (cwc_office_pause). Fail closed:
+  // if the list cannot be read, nothing goes out this run.
+  let paused = new Map<string, string>();
+  if (jobs.length > 0) {
+    const { data: pauseRows, error: pauseErr } = await db.from('cwc_office_pause').select('office_code, reason');
+    if (pauseErr) {
+      console.error('[cwc-queue] office pause list unreadable; deferring this batch:', pauseErr.message);
+      paused = new Map(jobs.map((j) => [j.office_code, 'pause list unreadable']));
+    } else {
+      for (const r of (pauseRows ?? []) as Array<{ office_code: string; reason: string }>) paused.set(r.office_code, r.reason);
+    }
+  }
+
   for (const job of jobs) {
     const finish = async (patch: Record<string, unknown>) => {
       const { error: updErr } = await db
@@ -511,6 +556,20 @@ export async function processCwcSendQueue(opts: ProcessQueueOptions): Promise<Pr
         status: 'held',
         attempts: job.attempts - 1,
         last_error: `environment mismatch: row is '${job.environment}', worker drains '${opts.environment}'`,
+      });
+      continue;
+    }
+
+    // A paused office keeps its letters. They wait, without using an attempt,
+    // and go out on the first run after the office is taken off the list.
+    const pauseReason = paused.get(job.office_code);
+    if (pauseReason !== undefined) {
+      summary.deferred++;
+      await finish({
+        status: 'queued',
+        attempts: job.attempts - 1,
+        run_after: new Date(now() + OFFICE_PAUSE_RECHECK_MS).toISOString(),
+        last_error: `office paused: ${pauseReason}`,
       });
       continue;
     }

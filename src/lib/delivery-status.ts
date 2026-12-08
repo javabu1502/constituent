@@ -55,6 +55,16 @@ const STATUSES: Record<string, DeliveryStatusInfo> = {
   // the two files have to agree or every build failure vanishes from the
   // not-delivered column on an organization's report.
   cwc_skipped: { label: 'We could not send this', outcome: 'not_delivered' },
+  // A second letter to an office that already has one from this person for
+  // the same campaign, or nearly the same letter that week. The first one
+  // counts; this one is not sent and not counted.
+  cwc_duplicate: { label: 'Already sent to this office', outcome: 'not_delivered' },
+  // Sent by someone not signed in: it waits until they confirm their email.
+  // The office does not have it, so it is not counted as sent until then.
+  cwc_awaiting_confirmation: { label: 'Waiting for email confirmation', outcome: 'not_delivered' },
+  webform_awaiting_confirmation: { label: 'Waiting for email confirmation', outcome: 'not_delivered' },
+  cwc_unconfirmed: { label: 'Email never confirmed', outcome: 'not_delivered' },
+  webform_unconfirmed: { label: 'Email never confirmed', outcome: 'not_delivered' },
   webform_skipped: { label: 'We could not send this', outcome: 'not_delivered' },
 
   // The person sent it themselves, so we cannot know whether it arrived.

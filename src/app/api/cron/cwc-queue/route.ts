@@ -1,3 +1,4 @@
+import { expireUnconfirmed } from '@/lib/send-confirmation';
 import { NextRequest, NextResponse } from 'next/server';
 import { processCwcSendQueue } from '@/lib/cwc';
 import { createAdminClient } from '@/lib/supabase';
@@ -59,6 +60,15 @@ export async function GET(request: NextRequest) {
     });
     if (summary.claimed > 0) {
       console.log('[cwc-queue] drained batch:', JSON.stringify(summary));
+    }
+
+    // Letters whose email-confirmation link expired unused: mark them not
+    // sent and delete the stored copy. Never blocks the drain.
+    try {
+      const expired = await expireUnconfirmed();
+      if (expired > 0) console.log(`[cwc-queue] ${expired} unconfirmed letter(s) expired`);
+    } catch (e) {
+      console.error('[cwc-queue] expiring unconfirmed letters failed:', (e as Error).message);
     }
 
     const db = createAdminClient();
