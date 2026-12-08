@@ -147,8 +147,14 @@ Be strict about a concrete specific and about where things stand. If something o
 Also list in "told" what the teller has already said, as short phrases in their own words: what happened, when, amounts, who, what it changed, what they want. Write "told" in the teller's language. Never use he or she for the teller. List only what they wrote, not something worked out from it. Listing what was told never changes whether it is enough: decide "enough" by the five items above alone, and keep item 4 (where things stand now) as strict as it is.
 Reply with only this JSON: {"enough": true or false, "told": ["short phrase", "short phrase"], "next": "a short phrase, or null when enough"}`;
 
-export function judgeInput(campaign: GuideCampaign, messages: ReadonlyArray<{ role: string; content: string }>, declined: string[], gone: string[] = []): string {
+/** Added for a teller who has said very little in all. The five items can be covered in ninety words, and a story of
+ *  ninety words is thin. The judge still decides; this tells it what a short total means. */
+export function thinNote(tellerWords: number): string {
+  return `\n\nThe teller has written ${tellerWords} words in all, which makes a very short story. Unless they have declined or said they have nothing to add, "enough" is false: put in "next" the one thing a reader would most want that the Guide has not asked about (a moment they remember, what an ordinary day looks like now, what it cost them, who else it touched, what they tried). The rule against re-asking still holds.`;
+}
+
+export function judgeInput(campaign: GuideCampaign, messages: ReadonlyArray<{ role: string; content: string }>, declined: string[], gone: string[] = [], thin = ''): string {
   const transcript = messages.map((m) => `${m.role === 'user' ? 'Teller' : 'Guide'}: ${m.content}`).join('\n');
-  return `Campaign: ${campaign.headline}\n\n${transcript}${declined.length ? `\n\nQuestions the teller declined: ${declined.join(' | ')}` : ''}${gone.length ? `\n\nThe teller said this person died: ${gone.join(', ')}. Nothing about them in the present tense is missing.` : ''}`;
+  return `Campaign: ${campaign.headline}\n\n${transcript}${thin}${declined.length ? `\n\nQuestions the teller declined: ${declined.join(' | ')}` : ''}${gone.length ? `\n\nThe teller said this person died: ${gone.join(', ')}. Nothing about them in the present tense is missing.` : ''}`;
 }
 

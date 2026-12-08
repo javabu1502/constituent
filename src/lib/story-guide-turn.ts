@@ -24,7 +24,7 @@ import {
   ASKS_ABOUT_DATA, addQuestionMark, consentLine, contentSufficient, sameSubject, stripConsent, checkReply, SAID_WHY, dropSecondAlternative, stripOpener, storyQuestionCount, unaskedKinds, cleanReply, correctionFor, earlierGuideQuestions, firstQuestionOnly, hardshipIn, isAskLine, langOf, shapeReply, statedFacts, deathsIn, dontKnowQuestions, twoDontKnows, pendingStated, OUTCOME_NEXT, assumesIsWhatIsAsked,
   type Lang, type Violation, type GuardId,
 } from './story-guide-guards';
-import { buildGuideBlocks, GUIDE_MAX_TOKENS, JUDGE_MAX_TOKENS, JUDGE_SYSTEM, judgeInput, type GuideCampaign } from './story-guide-prompt';
+import { buildGuideBlocks, GUIDE_MAX_TOKENS, JUDGE_MAX_TOKENS, JUDGE_SYSTEM, judgeInput, thinNote, type GuideCampaign } from './story-guide-prompt';
 import { declinedQuestions } from './copy/storyteller';
 
 export { GUIDE_MAX_TOKENS, JUDGE_MAX_TOKENS };
@@ -111,10 +111,16 @@ export interface StoryTurn {
 const userMsgs = (m: Msgs) => m.filter((x) => x.role === 'user');
 
 /** 5 questions, or 8 for a teller whose answers average under 12 words. */
+/** A teller who has said less than this in total is asked more, up to the higher ceiling. A story is only as long as
+ *  what the teller said, so five answers of fifteen words made a sixty-word story (Jared's own test, 2026-12-08). */
+export const THIN_STORY_WORDS = 150;
+
 export function questionCeiling(messages: Msgs): number {
   const answers = userMsgs(messages).filter((m) => !isRatherNotSay(m.content));
   if (!answers.length) return 5;
-  return tellerWordCount(messages) / answers.length < 12 ? 8 : 5;
+  const total = tellerWordCount(messages);
+  // Short answers, or not much said overall: three more questions. Never added sentences.
+  return total / answers.length < 12 || total < THIN_STORY_WORDS ? 8 : 5;
 }
 
 interface AskInfo {
@@ -285,7 +291,7 @@ async function storyTurnBody(input: StoryTurnInput): Promise<StoryTurn> {
   if (judge && sufficient) {
     try {
       calls.judge++;
-      judged = parseJudge(await judge(JUDGE_SYSTEM, judgeInput(campaign, messages, declinedQuestions(messages), deathsIn(messages))));
+      judged = parseJudge(await judge(JUDGE_SYSTEM, judgeInput(campaign, messages, declinedQuestions(messages), deathsIn(messages), words < THIN_STORY_WORDS ? thinNote(words) : '')));
     } catch {
       judged = null;
     }
