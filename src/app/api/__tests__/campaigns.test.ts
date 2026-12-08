@@ -3,6 +3,11 @@ import { NextRequest } from 'next/server';
 
 vi.mock('@/lib/committees', () => ({ getCommitteeMembers: () => [{ bioguide: 'X000001' }] }));
 
+// The campaign's general action. Present by default, so only the tests about
+// the first-action rule have to say otherwise.
+const mockGeneral = vi.fn(async () => ({ slug: 'general', headline: 'General', campaign_type: 'advocacy' }) as unknown);
+vi.mock('@/lib/general-action-server', () => ({ fetchGeneralAction: () => mockGeneral() }));
+
 const mockGetUser = vi.fn();
 const mockInsert = vi.fn();
 const mockSelect = vi.fn();
@@ -252,6 +257,46 @@ describe('POST /api/campaigns: an action under a campaign', () => {
     const res = await post({ ...validCampaign, parent_campaign_id: PARENT, stage_goal: 'committee', extra_recipients: [extra], recipients_mode: 'when_no_member' });
     expect(res.status).toBe(400);
     expect(mockInsert).not.toHaveBeenCalled();
+  });
+
+  describe('the first letter action has to be one every supporter can use', () => {
+    const noGeneral = () => mockGeneral.mockResolvedValueOnce(null);
+
+    it('refuses a committee action with no address when the campaign has no general action', async () => {
+      noGeneral();
+      const res = await post({ ...validCampaign, parent_campaign_id: PARENT, stage_goal: 'committee', target_committee: 'HSED' });
+      expect(res.status).toBe(400);
+      expect((await res.json()).code).toBe('needs_general_action');
+      expect(mockInsert).not.toHaveBeenCalled();
+    });
+
+    it('refuses named officials first as well', async () => {
+      noGeneral();
+      const res = await post({ ...validCampaign, parent_campaign_id: PARENT, stage_goal: 'floor_house', target_officials: [{ id: 'X000001', name: 'Rep. X', level: 'federal', state: 'NV' }] });
+      expect(res.status).toBe(400);
+      expect((await res.json()).code).toBe('needs_general_action');
+      expect(mockInsert).not.toHaveBeenCalled();
+    });
+
+    it('takes the same committee action once the campaign has a general action', async () => {
+      const res = await post({ ...validCampaign, parent_campaign_id: PARENT, stage_goal: 'committee', target_committee: 'HSED' });
+      expect(res.status).toBeLessThan(300);
+      expect(mockInsert).toHaveBeenCalled();
+    });
+
+    it('takes a committee action with an address first: nobody is turned away from it', async () => {
+      noGeneral();
+      const extra = { name: 'Assembly Committee on Education', email: 'comment@example.org' };
+      const res = await post({ ...validCampaign, parent_campaign_id: PARENT, stage_goal: 'committee', target_committee: 'HSED', extra_recipients: [extra] });
+      expect(res.status).toBeLessThan(300);
+      expect(mockGeneral).not.toHaveBeenCalled();
+    });
+
+    it('takes a general action first without looking anything up', async () => {
+      const res = await post({ ...validCampaign, parent_campaign_id: PARENT, stage_goal: 'floor_house' });
+      expect(res.status).toBeLessThan(300);
+      expect(mockGeneral).not.toHaveBeenCalled();
+    });
   });
 
   it('rejects an action under an action', async () => {

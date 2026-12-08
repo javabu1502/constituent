@@ -62,6 +62,8 @@ vi.mock('@/lib/resend', () => ({ sendAdminNotification: async () => {} }));
 vi.mock('@/lib/revalidate-campaign', () => ({ revalidateCampaignViews: () => {} }));
 vi.mock('@/lib/campaign-updates', () => ({ sendStageAdvanceEmails: async () => ({ eligible: 0, sent: 0 }) }));
 vi.mock('@/lib/committees', () => ({ getCommitteeMembers: () => ['X000001'] }));
+// The campaign already has an action every supporter can use.
+vi.mock('@/lib/general-action-server', () => ({ fetchGeneralAction: async () => ({ slug: 'general', headline: 'General', campaign_type: 'advocacy' }) }));
 vi.mock('@/lib/state-committees', () => ({ getStateCommitteeMembers: () => ['NV-1'] }));
 
 const STATE = { bill_level: 'state', bill_state: 'NV', bill_ref: 'AB 1', bill_title: 'The budget act', bill_url: 'https://x/ab1' };

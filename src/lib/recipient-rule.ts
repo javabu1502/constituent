@@ -31,7 +31,7 @@ export interface RecipientRule {
 /** What a supporter sees when none of their officials match. */
 export function othersNote(hasParent: boolean): string {
   return hasParent
-    ? 'Anyone else cannot send a letter in this action. They see a link back to the main campaign and a way to share this action.'
+    ? 'Anyone else cannot send a letter in this action. They are sent to the campaign\'s general action, where they write to their own officials.'
     : 'Anyone else cannot send a letter here. They are asked to share the campaign.';
 }
 

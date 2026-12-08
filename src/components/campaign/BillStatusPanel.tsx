@@ -1,3 +1,5 @@
+import { createAdminClient } from '@/lib/supabase';
+import { fetchGeneralAction } from '@/lib/general-action-server';
 import Link from 'next/link';
 import { fetchBillStatus } from '@/lib/bill-status';
 import { STAGE_GOAL_LABELS } from '@/lib/stages';
@@ -60,10 +62,12 @@ export async function BillStatusPanel({
     if (match) committeeParam = `&committee=${encodeURIComponent(match.id)}`;
   }
 
+  // The form asks for the general action first when the campaign has none.
+  const needsGeneral = !!suggestion && !(await fetchGeneralAction(createAdminClient(), campaign.id));
   const addStageHref = suggestion
     ? `/campaign/create?type=advocacy&parent=${campaign.id}&parent_slug=${campaign.slug}&parent_name=${encodeURIComponent(campaign.headline)}&target=${campaign.target_level ?? 'federal'}&goal=${suggestion.goal}${
         legislatureState ? `&state=${legislatureState}` : ''
-      }${committeeParam}`
+      }${committeeParam}${needsGeneral ? '&general=0' : ''}`
     : '';
 
   return (

@@ -647,7 +647,7 @@ export default async function CampaignAnalyticsPage({ params }: PageProps) {
             hasParent={false}
             slug={slug}
             readOnly
-            caption="For letters sent from this campaign's own link. Each action above has its own list on its page."
+            caption="For the general action. Each other action has its own list on its page."
           />
         </div>
       )}
