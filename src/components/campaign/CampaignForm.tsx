@@ -7,7 +7,10 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { trackEvent } from '@/lib/analytics';
 import { Button } from '@/components/ui/Button';
-import { parseTalkingPoints, MAX_REQUIRED_POINTS } from '@/lib/talking-points';
+import { parseTalkingPoints, MAX_REQUIRED_POINTS, templateToPointBoxes, pointBoxesToTemplate } from '@/lib/talking-points';
+import { TalkingPointBoxes } from '@/components/campaign/TalkingPointBoxes';
+import { recipientsModePayload, COMMITTEE_ADDRESS_RULES } from '@/lib/committee-recipients';
+import { LetterAnatomyPanel } from '@/components/campaign/LetterAnatomyPanel';
 import { LOCAL_ROSTER_STATES } from '@/lib/local-coverage';
 import { IssuePicker } from '@/components/ui/IssuePicker';
 import { US_STATES } from '@/lib/constants';
@@ -99,7 +102,14 @@ export function CampaignForm({
   const [targetOfficials, setTargetOfficials] = useState<TargetOfficial[]>([]);
   const [targetParty, setTargetParty] = useState<TargetParty>({ party: 'D', chamber: 'both', level: 'federal' });
   const [direction, setDirection] = useState<'support' | 'oppose' | ''>(edit?.initial.direction ?? (searchParams.get('parent') ? parentDirection ?? '' : ''));
-  const [messageTemplate, setMessageTemplate] = useState(edit?.initial.messageTemplate ?? '');
+  // One box per talking point. Stored as before: the points joined by newlines.
+  const boxesFrom = (template: string) => {
+    const boxes = templateToPointBoxes(template);
+    return boxes.length > 0 ? boxes : [''];
+  };
+  const [pointBoxes, setPointBoxes] = useState<string[]>(() => boxesFrom(edit?.initial.messageTemplate ?? ''));
+  const messageTemplate = pointBoxesToTemplate(pointBoxes);
+  const setMessageTemplate = (template: string) => setPointBoxes(boxesFrom(template));
   // The one sentence saying what the official should DO. Empty falls back to
   // the sentence stage_goal implies, which is what every campaign did before.
   const [ask, setAsk] = useState(edit?.initial.ask ?? '');
@@ -173,6 +183,9 @@ export function CampaignForm({
   // picker then offers that state legislature's committees instead of Congress.
   const stageState = (searchParams.get('state') || '').toUpperCase().slice(0, 2);
   const [stageGoal, setStageGoal] = useState<string>(searchParams.get('goal') || '');
+  // A committee action writes to the supporter's legislators on the committee,
+  // and its added address follows the rule chosen below.
+  const committeeAction = !!parentCampaignId && stageGoal === 'committee';
   const supportersReachable = Number(searchParams.get('supporters') || '0') || 0;
   const parentSlug = searchParams.get('parent_slug') || '';
   // A letter action takes the campaign's position. When the campaign has none,
@@ -246,6 +259,12 @@ export function CampaignForm({
   const actionTarget = ownLevel ?? targetLevel;
   const committeeState = ownBillActive ? (ownBillState ?? '') : stageState;
   const ownLevelKey = ownLevel ? `${ownLevel}:${ownBillState ?? ''}` : '';
+  // The bill the sample letter names: the action's own, else its campaign's.
+  const sampleBillRef = ownBillActive
+    ? resolvedBill!.ref
+    : actionBillMode
+      ? (parentBill ? parentBill.split(',')[0].trim() : null)
+      : resolvedBill?.ref ?? null;
   // An action about its own bill has its own position, which starts as the campaign's.
   const showOwnStand = actionBillMode && pickerOpen;
   const resetToCampaignBill = () => {
@@ -677,9 +696,11 @@ export function CampaignForm({
             // The same list the edit form sends, so an address can be set
             // when the campaign is created and not only afterwards.
             extra_recipients: extraRecipientsPayload(extraRecipients),
-            ...(parentCampaignId && stageGoal === 'committee' && !edit && extraRecipientsPayload(extraRecipients).length > 0
-              ? { recipients_mode: recipientsModeSel }
-              : {}),
+            ...recipientsModePayload({
+              committeeAction: committeeAction,
+              addressCount: extraRecipientsPayload(extraRecipients).length,
+              mode: recipientsModeSel,
+            }),
             ...(parentCampaignId
               ? {
                   parent_campaign_id: parentCampaignId,
@@ -1168,7 +1189,29 @@ export function CampaignForm({
       {/* An address the organization supplies, for a body we cannot look up. */}
       {campaignType === 'advocacy' && !isTopic && (
         <div data-field="extraRecipients">
-          {extraRecipients.length > 0 && (
+          {committeeAction ? (
+            <fieldset className="mb-3" data-field="recipientsMode">
+              <legend className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                The committee&apos;s address <span className="text-gray-400 dark:text-gray-500 font-normal">(optional)</span>
+              </legend>
+              <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">
+                Supporters whose own legislators sit on the committee write to those legislators.
+              </p>
+              {COMMITTEE_ADDRESS_RULES.map(([value, label]) => (
+                <label key={value} className="flex items-start gap-2 py-1 text-sm text-gray-700 dark:text-gray-300 cursor-pointer">
+                  <input
+                    type="radio"
+                    name="recipientsMode"
+                    value={value}
+                    checked={recipientsModeSel === value}
+                    onChange={() => setRecipientsModeSel(value)}
+                    className="mt-0.5"
+                  />
+                  <span>{label}</span>
+                </label>
+              ))}
+            </fieldset>
+          ) : extraRecipients.length > 0 && (
             <p className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
               Each letter also goes to this address
             </p>
@@ -1204,27 +1247,6 @@ export function CampaignForm({
             );
           })}
 
-          {parentCampaignId && stageGoal === 'committee' && !edit && extraRecipients.some((r) => r.email.trim()) && (
-            <fieldset className="mb-3" data-field="recipientsMode">
-              <legend className="sr-only">When letters go to this address</legend>
-              {([
-                ['when_no_member', 'Send here only when the supporter has no legislator on the committee'],
-                ['always', 'Send every letter here as well'],
-              ] as const).map(([value, label]) => (
-                <label key={value} className="flex items-start gap-2 py-1 text-sm text-gray-700 dark:text-gray-300 cursor-pointer">
-                  <input
-                    type="radio"
-                    name="recipientsMode"
-                    value={value}
-                    checked={recipientsModeSel === value}
-                    onChange={() => setRecipientsModeSel(value)}
-                    className="mt-0.5"
-                  />
-                  <span>{label}</span>
-                </label>
-              ))}
-            </fieldset>
-          )}
 
           {extraRecipients.length < MAX_EXTRA_RECIPIENTS ? (
             extraRecipients.length === 0 ? (
@@ -1526,16 +1548,9 @@ export function CampaignForm({
           </p>
         )}
         <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">
-          The points you want every letter to make. Write one per line, up to {MAX_REQUIRED_POINTS}.
+          The points you want every letter to make, up to {MAX_REQUIRED_POINTS}. Put each point in its own box.
         </p>
-        <textarea
-          id="campaign-talking-points"
-          value={messageTemplate}
-          onChange={(e) => setMessageTemplate(e.target.value)}
-          placeholder={'Child care now costs more than rent for many families here\nProviders are closing faster than new ones open\nPlease fund the state child care assistance program'}
-          rows={4}
-          className="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-600 focus:border-transparent resize-none bg-surface dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500"
-        />
+        <TalkingPointBoxes boxes={pointBoxes} onChange={setPointBoxes} max={MAX_REQUIRED_POINTS} />
         <p className="text-xs text-gray-500 dark:text-gray-400 mt-2">
           Each supporter writes their own letter. Your points are added to the reasons they give.
         </p>
@@ -1563,6 +1578,24 @@ export function CampaignForm({
             )}
           </div>
         )}
+
+        <div className="mt-6">
+          <LetterAnatomyPanel
+            campaign={{
+              headline,
+              ask,
+              stage_goal: stageGoal || null,
+              bill_ref: sampleBillRef,
+              bill_level: ownLevel ?? (billLevel || null),
+              bill_state: ownBillState ?? (stageState || (targetLevel === 'local' ? localState : billState) || resolvedBill?.state || null),
+              target_level: actionTarget === 'both' ? 'federal' : actionTarget,
+              direction: direction || null,
+              committee_name: stageGoal === 'committee' ? committees.find((c) => c.id === targetCommittee)?.name ?? null : null,
+              talking_points: parseTalkingPoints(messageTemplate),
+              coverage: talkingPointsCoverage,
+            }}
+          />
+        </div>
 
         {edit && (
           <div className="mt-6">

@@ -3,6 +3,8 @@ import { getStateCommittee } from '@/lib/state-committees';
 import { STAGE_GOAL_LABELS, type StageGoal } from '@/lib/stages';
 import { parseTalkingPoints } from '@/lib/talking-points';
 import { buildAskInstruction } from '@/lib/campaign-ask';
+import { recipientsMode } from '@/lib/committee-recipients';
+import { CommitteeAddressRule } from '@/components/campaign/CommitteeAddressRule';
 
 export interface ActionTargetFilter {
   type?: string;
@@ -12,6 +14,8 @@ export interface ActionTargetFilter {
   level?: string;
   chamber?: string;
   officials?: { id: string; name?: string }[];
+  recipients?: { name?: string; email?: string }[];
+  recipients_mode?: string;
 }
 
 function Label({ children }: { children: React.ReactNode }) {
@@ -38,7 +42,13 @@ function Label({ children }: { children: React.ReactNode }) {
 export function ActionSetupPanel({
   campaign,
   parentBillRef,
+  slug,
+  readOnly = false,
 }: {
+  /** The action's slug, for changing its committee address rule. */
+  slug?: string;
+  /** The demo shows the rule without letting anyone change it. */
+  readOnly?: boolean;
   campaign: {
     headline?: string | null;
     ask?: string | null;
@@ -65,6 +75,7 @@ export function ActionSetupPanel({
   });
 
   const tf = campaign.target_filter ?? null;
+  const addresses = (tf?.recipients ?? []).filter((r) => r?.email);
   const committee =
     tf?.type === 'committee' && tf.committee_id
       ? tf.state
@@ -131,6 +142,18 @@ export function ActionSetupPanel({
           <p className="text-sm font-semibold text-gray-900 dark:text-white mb-1.5">{reachTitle}</p>
           <p className="text-sm text-gray-600 dark:text-gray-400 leading-relaxed">{reachBody}</p>
         </div>
+        {addresses.length > 0 && (
+          <div className="mt-3 rounded-lg border border-rule dark:border-gray-700 bg-gray-50 dark:bg-gray-900/40 p-4">
+            <p className="text-sm font-semibold text-gray-900 dark:text-white mb-1.5">
+              {addresses.map((r) => r.name || r.email).join(', ')}
+            </p>
+            {tf?.type === 'committee' && slug ? (
+              <CommitteeAddressRule slug={slug} initial={recipientsMode(tf)} readOnly={readOnly} />
+            ) : (
+              <p className="text-sm text-gray-600 dark:text-gray-400 leading-relaxed">Every letter also goes to this address.</p>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );

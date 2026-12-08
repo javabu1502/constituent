@@ -101,6 +101,35 @@ describe('PATCH /api/campaigns/[slug]', () => {
     expect(res.status).toBe(400);
   });
 
+  describe('the address rule of a committee action', () => {
+    const extra = { name: 'Assembly Committee on Education', email: 'comment@example.org' };
+    const committeeAction = (filter: Record<string, unknown>) =>
+      mockSelectSingle.mockResolvedValue({
+        data: { ...ownedCampaign, parent_campaign_id: 'parent-1', target_filter: { type: 'committee', committee_id: 'HSED', recipients: [extra], ...filter } },
+        error: null,
+      });
+
+    it('can change to sending every letter, keeping the committee and its address', async () => {
+      committeeAction({ recipients_mode: 'when_no_member' });
+      const res = await callPatch({ recipients_mode: 'always' });
+      expect(res.status).toBe(200);
+      expect(mockUpdatePayload.value?.target_filter).toEqual({ type: 'committee', committee_id: 'HSED', recipients: [extra] });
+    });
+
+    it('can change back to only when no legislator sits on the committee', async () => {
+      committeeAction({});
+      const res = await callPatch({ recipients_mode: 'when_no_member' });
+      expect(res.status).toBe(200);
+      expect(mockUpdatePayload.value?.target_filter).toEqual({ type: 'committee', committee_id: 'HSED', recipients: [extra], recipients_mode: 'when_no_member' });
+    });
+
+    it('is still the only thing besides the bill a letter action can change', async () => {
+      committeeAction({});
+      const res = await callPatch({ recipients_mode: 'always', headline: 'New headline' });
+      expect(res.status).toBe(400);
+    });
+  });
+
   it('lets a story action be edited, and leaves its issue to its campaign', async () => {
     mockSelectSingle.mockResolvedValue({
       data: { ...ownedCampaign, campaign_type: 'storytelling', parent_campaign_id: 'parent-1' },

@@ -192,8 +192,10 @@ export function CampaignCard({
         </div>
       )}
 
-      <div className="mt-auto flex items-center gap-2 pt-3 border-t border-rule dark:border-gray-700 text-sm text-gray-600 dark:text-gray-400">
-        <span className="min-w-0 flex-1">
+      {/* The counts keep one line when they fit. When they do not, the link
+          drops below them instead of squeezing the last count onto its own row. */}
+      <div className="mt-auto flex flex-wrap items-center gap-x-2 gap-y-1 pt-3 border-t border-rule dark:border-gray-700 text-sm text-gray-600 dark:text-gray-400">
+        <span className="flex flex-wrap gap-x-1.5">
           {counts == null ? (
             <span>Counts unavailable</span>
           ) : (
@@ -210,7 +212,7 @@ export function CampaignCard({
         </span>
         <Link
           href={hubHref}
-          className="shrink-0 text-sm font-semibold text-purple-700 dark:text-purple-300 hover:underline whitespace-nowrap"
+          className="ml-auto shrink-0 text-sm font-semibold text-purple-700 dark:text-purple-300 hover:underline whitespace-nowrap"
         >
           Open campaign &rarr;
         </Link>
@@ -240,9 +242,11 @@ export function CampaignCard({
 
 function Num({ n, word, sep = false }: { n: number; word: string; sep?: boolean }) {
   return (
-    <>
-      {sep && <span className="text-gray-300 dark:text-gray-600"> · </span>}
+    // The number never parts from its word, and the dot stays with the item
+    // it introduces, so a line can only break between whole items.
+    <span className="whitespace-nowrap">
+      {sep && <span className="text-gray-300 dark:text-gray-600">·&nbsp;</span>}
       <strong className="font-semibold text-gray-900 dark:text-white">{n.toLocaleString()}</strong> {word}
-    </>
+    </span>
   );
 }

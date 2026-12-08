@@ -2,7 +2,6 @@ import { withOptionalColumns, STORY_EXTRA_COLUMNS } from '@/lib/optional-columns
 import type { Metadata } from 'next';
 import { canActForCampaign } from '@/lib/org-context';
 import { ActionSetupPanel } from '@/components/campaign/ActionSetupPanel';
-import { LetterAnatomyPanel } from '@/components/campaign/LetterAnatomyPanel';
 import { CampaignHubTabs } from '@/components/campaign/CampaignHubTabs';
 import { redirect, notFound } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
@@ -578,6 +577,17 @@ export default async function CampaignAnalyticsPage({ params }: PageProps) {
         </div>
       )}
 
+      {/* An action links back to its campaign, above its own details. */}
+      {parentCampaign && (
+        <div className="mb-6 p-4 rounded-xl border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-900/20 text-sm text-blue-800 dark:text-blue-300">
+          This is an action in{' '}
+          <Link href={`/campaign/${parentCampaign.slug}/analytics`} className="font-semibold underline hover:no-underline">
+            {parentCampaign.headline}
+          </Link>
+          . Its results count toward that campaign.
+        </div>
+      )}
+
       {campaign.parent_campaign_id && !isSignon && (
         <ActionSetupPanel
           campaign={{
@@ -590,17 +600,68 @@ export default async function CampaignAnalyticsPage({ params }: PageProps) {
             direction: position ?? null,
           }}
           parentBillRef={parentCampaign?.bill_ref ?? null}
+          slug={slug}
+          readOnly={isDemo}
         />
       )}
 
+      {/* Four places, each named for what an organiser goes there for: what
+          supporters can do, who did it, where the bill stands, and how each
+          official is leaning. An action shows only the ones that are its own. */}
       <CampaignHubTabs
         tabs={[
           {
-            id: 'overview',
-            label: hasBill ? 'Bill and actions' : 'Actions',
-            panel: (
+            id: 'actions',
+            label: 'Actions',
+            panel: campaign.parent_campaign_id ? null : (
               <>
-      {(!campaign.parent_campaign_id || ownBillAction) && !finished && (
+                <CampaignStages
+                  isDemo={isDemo}
+                  campaign={{
+                    id: campaign.id,
+                    slug,
+                    headline: campaign.headline,
+                    parent_campaign_id: null,
+                    campaign_type: campaign.campaign_type ?? null,
+                    is_official: campaign.is_official ?? null,
+                    direction: position ?? null,
+                    bill_level: campaign.bill_level ?? null,
+                    bill_state: campaign.bill_state ?? null,
+                    bill_ref: campaign.bill_ref ?? null,
+                    target_level: campaign.target_level ?? null,
+                  }}
+                />
+                {!topic && campaign.message_template && (
+                  <CampaignTalkingPoints
+                    template={campaign.message_template}
+                    orgName={campaign.org_name ?? null}
+                    accent={campaign.brand_color ?? null}
+                    subtitle="These are the points your campaign gives supporters."
+                  />
+                )}
+              </>
+            ),
+          },
+          {
+            id: 'people',
+            label: 'Who took part',
+            // A sign-on letter with nothing sent has its signers above.
+            panel: isSignon && summary.messages === 0 ? null : (
+              <CampaignAnalytics
+                analytics={analytics}
+                campaignName={campaign.headline}
+                insightsPanel={insightsPanel}
+                hideOfficialsPanel={hasWhipBoard}
+                isDemo={isDemo}
+              />
+            ),
+          },
+          {
+            id: 'bill',
+            label: campaign.parent_campaign_id ? 'Bill' : hasBill ? 'Bill and partners' : 'Partners',
+            panel: campaign.parent_campaign_id && !ownBillAction ? null : (
+              <>
+                {!finished && (
                   <BillStatusPanel
                     suggestNext={!campaign.parent_campaign_id}
                     isDemo={isDemo}
@@ -619,38 +680,16 @@ export default async function CampaignAnalyticsPage({ params }: PageProps) {
                     }}
                   />
                 )}
-
-
-      <CampaignStages
-                  isDemo={isDemo}
-                  campaign={{
-                    id: campaign.id,
-                    slug,
-                    headline: campaign.headline,
-                    parent_campaign_id: campaign.parent_campaign_id ?? null,
-                    campaign_type: campaign.campaign_type ?? null,
-                    is_official: campaign.is_official ?? null,
-                    direction: position ?? null,
-                    bill_level: campaign.bill_level ?? null,
-                    bill_state: campaign.bill_state ?? null,
-                    bill_ref: campaign.bill_ref ?? null,
-                    target_level: campaign.target_level ?? null,
-                  }}
-                />
-
-
-      {!campaign.parent_campaign_id && <CoalitionPanel slug={slug} initialOutcome={campaign.outcome ?? null} isDemo={isDemo} />}
-      {ownBillAction && (
-        <div className="mb-8 rounded-xl border border-rule dark:border-gray-700 bg-surface dark:bg-gray-800 p-5">
-          <h2 className="text-base font-semibold text-gray-900 dark:text-white mb-1">Bill outcome</h2>
-          <p className="text-xs text-gray-500 dark:text-gray-400 mb-3">
-            This action is about {campaign.bill_ref}, not the campaign&apos;s bill. How it ended is recorded here and shown on your reports.
-          </p>
-          <BillOutcomeControl slug={slug} initialOutcome={campaign.outcome ?? null} isDemo={isDemo} label={`How ${campaign.bill_ref} ended:`} />
-        </div>
-      )}
-
-
+                {!campaign.parent_campaign_id && <CoalitionPanel slug={slug} initialOutcome={campaign.outcome ?? null} isDemo={isDemo} />}
+                {ownBillAction && (
+                  <div className="mb-8 rounded-xl border border-rule dark:border-gray-700 bg-surface dark:bg-gray-800 p-5">
+                    <h2 className="text-base font-semibold text-gray-900 dark:text-white mb-1">Bill outcome</h2>
+                    <p className="text-xs text-gray-500 dark:text-gray-400 mb-3">
+                      This action is about {campaign.bill_ref}, not the campaign&apos;s bill. How it ended is recorded here and shown on your reports.
+                    </p>
+                    <BillOutcomeControl slug={slug} initialOutcome={campaign.outcome ?? null} isDemo={isDemo} label={`How ${campaign.bill_ref} ended:`} />
+                  </div>
+                )}
               </>
             ),
           },
@@ -658,53 +697,6 @@ export default async function CampaignAnalyticsPage({ params }: PageProps) {
             id: 'whip',
             label: 'Vote count',
             panel: hasWhipBoard ? <WhipBoard slug={slug} isDemo={isDemo} finished={finished} /> : null,
-          },
-          {
-            id: 'messages',
-            label: 'Letters',
-            // A sign-on letter with nothing sent has no letters to show.
-            panel: isSignon && summary.messages === 0 ? null : (
-              <>
-      {/* Storytelling campaigns do not write to officials, and this tab is
-          already narrowed to advocacy by the time it renders. */}
-      {!topic && !isSignon && (
-      <LetterAnatomyPanel
-                    campaign={{
-                      headline: campaign.headline,
-                      ask: campaign.ask ?? null,
-                      stage_goal: campaign.stage_goal ?? null,
-                      bill_ref: campaign.bill_ref ?? null,
-                      bill_level: campaign.bill_level ?? null,
-                      bill_state: campaign.bill_state ?? null,
-                      target_level: campaign.target_level ?? null,
-                      direction: position ?? null,
-                      target_filter: (campaign.target_filter as { type?: string; committee_id?: string; state?: string } | null) ?? null,
-                    }}
-                    parentBillRef={parentCampaign?.bill_ref ?? null}
-                  />
-      )}
-
-      {!topic && campaign.message_template && (
-                  <CampaignTalkingPoints
-                    template={campaign.message_template}
-                    orgName={campaign.org_name ?? null}
-                    accent={campaign.brand_color ?? null}
-                    subtitle={
-                      'These are the points your campaign gives supporters.'
-                    }
-                  />
-                )}
-
-
-      <CampaignAnalytics
-                  analytics={analytics}
-                  campaignName={campaign.headline}
-                  insightsPanel={insightsPanel}
-                  hideOfficialsPanel={hasWhipBoard}
-                  isDemo={isDemo}
-                />
-              </>
-            ),
           },
         ]}
       />

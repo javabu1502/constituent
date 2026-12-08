@@ -50,3 +50,22 @@ export function decideCommitteeRecipients<T extends { id: string }>(input: {
   if (members.length > 0) return { officials: members, includeAddresses: false, reason: 'members' };
   return { officials: [], includeAddresses: true, reason: input.placed ? 'none_on_committee' : 'unplaced' };
 }
+
+/**
+ * What the action form sends for the address rule. Only a committee action
+ * with an address has a rule; everywhere else every letter goes to every
+ * address, which is what the form says there.
+ */
+export function recipientsModePayload(input: {
+  committeeAction: boolean;
+  addressCount: number;
+  mode: RecipientsMode;
+}): { recipients_mode?: RecipientsMode } {
+  return input.committeeAction && input.addressCount > 0 ? { recipients_mode: input.mode } : {};
+}
+
+/** The two rules, as the action form and the action page word them. The first is the default. */
+export const COMMITTEE_ADDRESS_RULES: ReadonlyArray<readonly [RecipientsMode, string]> = [
+  ['when_no_member', 'Send to the committee address only when none of the supporter’s legislators sit on the committee'],
+  ['always', 'Send every letter to the committee address as well'],
+];

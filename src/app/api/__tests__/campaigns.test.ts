@@ -239,6 +239,21 @@ describe('POST /api/campaigns: an action under a campaign', () => {
     expect(mockInsert.mock.calls[0][0].target_filter).not.toHaveProperty('recipients_mode');
   });
 
+  it('saves "send every letter" on a committee action when that is the choice', async () => {
+    const extra = { name: 'Assembly Committee on Education', email: 'comment@example.org' };
+    await post({ ...validCampaign, parent_campaign_id: PARENT, stage_goal: 'committee', target_committee: 'HSED', extra_recipients: [extra], recipients_mode: 'always' });
+    const tf = mockInsert.mock.calls[0][0].target_filter;
+    expect(tf).toMatchObject({ type: 'committee', recipients: [extra] });
+    expect(tf).not.toHaveProperty('recipients_mode');
+  });
+
+  it('refuses a committee action with no committee, rather than send every letter to its address', async () => {
+    const extra = { name: 'Assembly Committee on Education', email: 'comment@example.org' };
+    const res = await post({ ...validCampaign, parent_campaign_id: PARENT, stage_goal: 'committee', extra_recipients: [extra], recipients_mode: 'when_no_member' });
+    expect(res.status).toBe(400);
+    expect(mockInsert).not.toHaveBeenCalled();
+  });
+
   it('rejects an action under an action', async () => {
     mockParent.mockResolvedValue({ data: { ...parentRow, parent_campaign_id: 'grandparent' }, error: null });
     const res = await post(storyChild);
