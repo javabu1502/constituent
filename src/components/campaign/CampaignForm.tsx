@@ -191,6 +191,8 @@ export function CampaignForm({
   // A new campaign goes straight on to its first action, so an organization
   // that only collects stories never has to find the "Add an action" button.
   const [firstAction, setFirstAction] = useState<'letter' | 'story' | 'signon' | 'later'>('letter');
+  // A new campaign with no bill says who it writes to. With a bill, the bill decides.
+  const [topicState, setTopicState] = useState('');
   const [stageGoal, setStageGoal] = useState<string>(
     firstLetterAction && searchParams.get('goal') === 'committee' ? '' : searchParams.get('goal') || '',
   );
@@ -584,6 +586,9 @@ export function CampaignForm({
     // Collect every problem at once, in the form's visual order, so one
     // submit shows everything that needs fixing.
     const errs: Record<string, string> = {};
+    if (isTopic && !edit && !resolvedBill && targetLevel === 'state' && !topicState) {
+      errs.topicState = 'Pick the state this campaign writes to.';
+    }
     if (campaignType === 'advocacy' && parentCampaignId && !stageGoal) {
       errs.stageGoal = 'Choose what this action is trying to achieve';
     }
@@ -681,6 +686,10 @@ export function CampaignForm({
             ...sharedBody,
             ...(direction ? { direction } : {}),
             ...topicBill,
+            // With no bill, the organization says who the campaign writes to.
+            ...(!resolvedBill
+              ? { target_level: targetLevel === 'state' ? 'state' : 'federal', ...(targetLevel === 'state' && topicState ? { bill_state: topicState } : {}) }
+              : {}),
           }
         : isSignon
         ? {
@@ -1836,6 +1845,50 @@ export function CampaignForm({
           </div>
 
         </>
+      )}
+
+      {isTopic && !edit && !resolvedBill && (
+        <fieldset data-field="topicLevel">
+          <legend className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Who does this campaign write to?</legend>
+          <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">
+            Letter actions in this campaign go to these officials. Linking a bill above answers this for you.
+          </p>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {([
+              ['federal', 'Congress'],
+              ['state', 'A state legislature'],
+            ] as const).map(([value, label]) => (
+              <label
+                key={value}
+                className={`flex items-center gap-2 px-3 py-2.5 rounded-lg border text-sm cursor-pointer ${
+                  (targetLevel === 'state' ? 'state' : 'federal') === value
+                    ? 'border-purple-600 bg-purple-50 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300'
+                    : 'border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:border-gray-400'
+                }`}
+              >
+                <input type="radio" name="topicLevel" value={value} checked={(targetLevel === 'state' ? 'state' : 'federal') === value} onChange={() => chooseTargetLevel(value)} />
+                {label}
+              </label>
+            ))}
+          </div>
+          {targetLevel === 'state' && (
+            <div className="mt-3" data-field="topicState">
+              <label htmlFor="topic-state" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                Which state <span className="text-red-500">*</span>
+              </label>
+              <select
+                id="topic-state"
+                value={topicState}
+                onChange={(e) => { setTopicState(e.target.value); clearFieldError('topicState'); }}
+                className="w-full sm:w-64 rounded-xl border border-gray-300 dark:border-gray-600 bg-surface dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+              >
+                <option value="">Select a state</option>
+                {US_STATES.map((st) => <option key={st.code} value={st.code}>{st.name}</option>)}
+              </select>
+              <FieldError field="topicState" />
+            </div>
+          )}
+        </fieldset>
       )}
 
       {isTopic && !edit && (

@@ -243,7 +243,10 @@ export async function POST(request: NextRequest) {
       target_level: isStory
         ? 'federal'
         : isTopic
-          ? (bill_level === 'state' ? 'state' : 'federal')
+          // A bill decides the level. With no bill, the organization says who
+          // the campaign writes to. It used to be Congress every time, so a
+          // state budget ask with no bill number could not be made.
+          ? (bill_level ? (bill_level === 'state' ? 'state' : 'federal') : target_level === 'state' ? 'state' : 'federal')
           : ownBill
             ? targetLevelForBill(ownBill)
             : isSignon
@@ -272,11 +275,16 @@ export async function POST(request: NextRequest) {
           ? billColumns(ownBill ?? parent)
           : {
               bill_level: bill_level || null,
-              bill_state: bill_level === 'state' ? (bill_state || null) : null,
+              // A campaign to one state's legislature keeps its state with or without a bill.
+              bill_state: bill_level === 'state' || (isTopic && !bill_level && target_level === 'state') ? (bill_state || null) : null,
               bill_ref: bill_ref || null,
               bill_title: bill_title || null,
               bill_url: bill_url || null,
             }),
+      // An action under a state campaign with no bill stays in that state.
+      ...(parent && !ownBill && !isStory && !parent.bill_level && parent.target_level === 'state' && parent.bill_state
+        ? { bill_state: parent.bill_state }
+        : {}),
       parent_campaign_id: parent_campaign_id || null,
       // Only a letter action has a place on the bill's journey.
       stage_goal: parent_campaign_id && isLetterAction ? (stage_goal || 'custom') : null,

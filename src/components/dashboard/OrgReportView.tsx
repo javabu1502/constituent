@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import { outcomeMatchesPosition, ownBillOutcomes } from '@/lib/action-bill';
 import { getCountsIndex, lettersBreakdownLine } from '@/lib/campaign-counts';
 import { orgCampaignsFilter } from '@/lib/org-context';
@@ -151,7 +152,10 @@ export async function OrgReportView({
     topLevel.map((c) => [c.id as string, ownBillOutcomes(c as never, all.filter((k) => k.parent_campaign_id === c.id) as never[])]),
   );
   for (const c of topLevel) {
-    if (!c.outcome) { ongoing += 1; } else {
+    // Only a campaign about a bill has an outcome to wait for. A story
+    // collection or a general ask with no bill was counted as "no outcome
+    // recorded", which read as something left undone.
+    if (!c.outcome) { if (c.bill_ref) ongoing += 1; } else {
       const met = c.direction === 'oppose' ? c.outcome !== 'passed' : c.outcome === 'passed';
       if (met) wins += 1; else losses += 1;
     }
@@ -189,6 +193,9 @@ export async function OrgReportView({
   // Signatures are shown when the organization has a sign-on letter, as a
   // campaign or as an action, or has any signature to count.
   const hasSignatures = portfolio.signatures > 0 || all.some((c) => c.campaign_type === 'signon');
+  // A column is shown only when some campaign has a number to put in it.
+  const showStoriesCol = portfolio.stories > 0;
+  const showSignaturesCol = portfolio.signatures > 0;
   const today = pacificDay(now);
   const WHOLE = 'These figures are for the whole campaigns. They do not change with the period.';
 
@@ -204,7 +211,7 @@ export async function OrgReportView({
       <div className="bg-surface dark:bg-gray-800 print:bg-white rounded-xl border border-rule dark:border-gray-700 print:border-0 print:shadow-none p-8 print:p-0 space-y-8 text-gray-900 dark:text-white print:text-black">
         <div className="border-b border-rule dark:border-gray-700 pb-5">
           <p className="text-sm font-semibold text-purple-700 dark:text-purple-400">{orgName}</p>
-          <h1 className="text-2xl font-bold mt-1">All-campaign report</h1>
+          <h1 className="text-2xl font-bold mt-1">Report</h1>
           <p className="text-sm text-gray-500 dark:text-gray-400 mt-2">
             {portfolioLabel}
           </p>
@@ -221,7 +228,7 @@ export async function OrgReportView({
           <div className="grid grid-cols-3 gap-3">
             <Stat label="Ended as the organization asked" value={wins} sub="bills it supported that passed, and bills it opposed that did not" />
             <Stat label="Did not" value={losses} />
-            <Stat label="No outcome recorded" value={ongoing} />
+            <Stat label="Still open" value={ongoing} sub="bills with no outcome recorded yet" />
           </div>
         </section>
         )}
@@ -304,50 +311,67 @@ export async function OrgReportView({
         {hasLegislative && (
         <section>
           <h2 className="text-base font-semibold mb-3">Campaign by campaign</h2>
-          <div className="space-y-1.5">
-            {topLevel.map((c) => {
-              const met = c.outcome ? (c.direction === 'oppose' ? c.outcome !== 'passed' : c.outcome === 'passed') : null;
-              return (
-                <div key={c.id as string} className="flex flex-col gap-1 md:flex-row md:flex-wrap md:items-center md:justify-between md:gap-3 text-sm border-b border-gray-100 dark:border-gray-700 pb-1.5">
-                  <span className="min-w-0">
-                    <span className="font-medium">{titleWithBill(c.bill_ref as string | null, String(c.headline))}</span>
-                  </span>
-                  <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500 dark:text-gray-400 md:shrink-0 md:flex-nowrap">
-                    <span>{counted(counts.initiative(c.id as string).participants, 'person', 'people')} took part</span>
-                    <span>{counted(counts.initiative(c.id as string).messages, 'letter')} sent</span>
-                    {(counts.initiative(c.id as string).stories > 0 || all.some((k) => k.parent_campaign_id === c.id && k.campaign_type === 'storytelling')) && (
-                      <span>{counted(counts.initiative(c.id as string).stories, 'story', 'stories')}</span>
-                    )}
-                    {(counts.initiative(c.id as string).signatures > 0 || c.campaign_type === 'signon' || all.some((k) => k.parent_campaign_id === c.id && k.campaign_type === 'signon')) && (
-                      <span>{counted(counts.initiative(c.id as string).signatures, 'signature')}</span>
-                    )}
-                    <span>{counted(meetingsByTop.get(c.id as string) ?? 0, 'meeting')} and {(meetingsByTop.get(c.id as string) ?? 0) === 1 ? 'conversation' : 'conversations'}</span>
-                    <span className={`px-2 py-0.5 rounded-full font-semibold ${
-                      met === null
-                        ? 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300'
-                        : met
-                          ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'
-                          : 'bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300'
-                    }`}>
-                      {c.outcome ? outcomeLabel(c.outcome as string, c.direction as string | null) ?? OUTCOME_LABELS[c.outcome as string] ?? c.outcome : 'No outcome recorded'}
-                    </span>
-                  </span>
-                  {(ownBillsOf.get(c.id as string) ?? []).map((b) => (
-                    <span key={b.ref} className="md:basis-full flex flex-wrap items-center gap-x-3 text-xs text-gray-500 dark:text-gray-400 pl-3">
-                      <span>Also about {b.ref}{b.title ? `: ${b.title}` : ''}</span>
-                      <span className="font-semibold">
-                        {b.result ? outcomeLabel(b.result, b.direction) ?? OUTCOME_LABELS[b.result] ?? b.result : 'No outcome recorded'}
-                      </span>
-                    </span>
-                  ))}
-                </div>
-              );
-            })}
+          <p className="text-[11px] text-gray-500 dark:text-gray-400 mb-3 no-print">Open a campaign to see its own report.</p>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="text-left text-[11px] uppercase tracking-wide text-gray-500 dark:text-gray-400 border-b border-rule dark:border-gray-700">
+                  <th className="py-2 pr-3 font-semibold">Campaign</th>
+                  <th className="py-2 px-2 font-semibold text-right">People</th>
+                  <th className="py-2 px-2 font-semibold text-right">Letters</th>
+                  {showStoriesCol && <th className="py-2 px-2 font-semibold text-right">Stories</th>}
+                  {showSignaturesCol && <th className="py-2 px-2 font-semibold text-right">Signatures</th>}
+                  <th className="py-2 px-2 font-semibold text-right">Meetings</th>
+                  <th className="py-2 pl-2 font-semibold">Outcome</th>
+                </tr>
+              </thead>
+              <tbody>
+                {topLevel.map((c) => {
+                  const met = c.outcome ? (c.direction === 'oppose' ? c.outcome !== 'passed' : c.outcome === 'passed') : null;
+                  const n = counts.initiative(c.id as string);
+                  const num = 'py-2 px-2 text-right tabular-nums text-gray-700 dark:text-gray-300';
+                  return (
+                    <Fragment key={c.id as string}>
+                      <tr className="border-b border-gray-100 dark:border-gray-700 align-top">
+                        <td className="py-2 pr-3">
+                          <Link href={`/campaign/${c.slug}/report`} className="font-medium text-gray-900 dark:text-white hover:underline print:no-underline">
+                            {titleWithBill(c.bill_ref as string | null, String(c.headline))}
+                          </Link>
+                          {(ownBillsOf.get(c.id as string) ?? []).map((b) => (
+                            <p key={b.ref} className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                              Also about {b.ref}{b.title ? `: ${b.title}` : ''}.{' '}
+                              <span className="font-semibold">
+                                {b.result ? outcomeLabel(b.result, b.direction) ?? OUTCOME_LABELS[b.result] ?? b.result : 'Still open'}
+                              </span>
+                            </p>
+                          ))}
+                        </td>
+                        <td className={num}>{n.participants.toLocaleString()}</td>
+                        <td className={num}>{n.messages.toLocaleString()}</td>
+                        {showStoriesCol && <td className={num}>{n.stories > 0 ? n.stories.toLocaleString() : ''}</td>}
+                        {showSignaturesCol && <td className={num}>{n.signatures > 0 ? n.signatures.toLocaleString() : ''}</td>}
+                        <td className={num}>{(meetingsByTop.get(c.id as string) ?? 0).toLocaleString()}</td>
+                        <td className="py-2 pl-2">
+                          {c.outcome ? (
+                            <span className={`inline-block px-2 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap ${
+                              met
+                                ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'
+                                : 'bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300'
+                            }`}>
+                              {outcomeLabel(c.outcome as string, c.direction as string | null) ?? OUTCOME_LABELS[c.outcome as string] ?? c.outcome}
+                            </span>
+                          ) : c.bill_ref ? (
+                            <span className="text-xs text-gray-500 dark:text-gray-400 whitespace-nowrap">Still open</span>
+                          ) : null}
+                        </td>
+                      </tr>
+                    </Fragment>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
           {limited && <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-3">People and letters are counted in the period. Meetings and outcomes are for the whole campaign.</p>}
-          <p className="text-[11px] text-gray-400 dark:text-gray-500 mt-3 no-print">
-            To print a report for one campaign, go to Campaigns, open the campaign, and choose &quot;Campaign report&quot;.
-          </p>
         </section>
         )}
 
