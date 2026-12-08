@@ -2,7 +2,7 @@ import { isNarrowTarget } from '@/lib/general-action';
 import { fetchGeneralAction } from '@/lib/general-action-server';
 import { withCurrentBranding } from '@/lib/campaign-branding';
 import type { Metadata } from 'next';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { createAdminClient } from '@/lib/supabase';
 import { CAMPAIGN_PAGE_COLUMNS } from '@/lib/campaign-columns';
 import { CampaignParticipate } from '@/components/campaign/CampaignParticipate';
@@ -164,6 +164,12 @@ export default async function CampaignPage({ params }: PageProps) {
   // own participation card for any other. An action never lists actions.
   const listsActions = !campaign.is_official && !campaign.parent_campaign_id && !isCampaignClosed(campaign.status);
   const openActions = listsActions ? await fetchOpenActions(admin, campaign.id, campaign.description, campaign) : [];
+  // A campaign with one open action is that action: a list of one only costs
+  // the visitor a click. Not on an organization's own domain, where only this
+  // page is served.
+  if (topicPage && surface === 'page' && openActions.length === 1) {
+    redirect(`/campaign/${openActions[0].slug}`);
+  }
 
   // Two different numbers, both true. `action_count` is officials engaged:
   // one person writing to three of them moves it by three. This is people,
@@ -203,6 +209,7 @@ export default async function CampaignPage({ params }: PageProps) {
   // broader action to people who can't act on this narrow stage (e.g. their
   // rep isn't on the targeted committee).
   let parentCampaign: { slug: string; headline: string } | null = null;
+  let parentLink = true;
   let parentTopicInput: ParentTopicInput | null = null;
   // Where a supporter goes when this action has no one for them: the
   // campaign's general action. Looked up only when this one can turn people away.
@@ -216,11 +223,17 @@ export default async function CampaignPage({ params }: PageProps) {
   if (campaign.parent_campaign_id) {
     const { data: parentRow } = await admin
       .from('campaigns')
-      .select('id, slug, headline, description, bill_title, bill_ref, bill_level, bill_state, issue_area, issue_subtopic, ask, language, direction')
+      .select('id, slug, headline, description, bill_title, bill_ref, bill_level, bill_state, issue_area, issue_subtopic, ask, language, direction, campaign_type')
       .eq('id', campaign.parent_campaign_id)
       .eq('approval_status', 'approved')
       .single();
     parentCampaign = parentRow ? { slug: parentRow.slug, headline: parentRow.headline } : null;
+    // When this is the campaign's only open action, the campaign's page opens
+    // this one, so a link back to it would go nowhere.
+    if (parentRow && isTopic(parentRow.campaign_type)) {
+      const siblings = await fetchOpenActions(admin, parentRow.id);
+      if (siblings.length === 1 && siblings[0].slug === campaign.slug) parentLink = false;
+    }
     parentTopicInput = parentRow ?? null;
     ownBillAction = !!parentRow && actionBill(campaign, parentRow).own;
     if (parentRow) campaign.direction = actionPosition(campaign, parentRow).direction;
@@ -377,7 +390,7 @@ export default async function CampaignPage({ params }: PageProps) {
 
       {/* Campaign header */}
       <div className="mb-8">
-        {parentCampaign && (
+        {parentCampaign && parentLink && (
           <p className="mb-3 text-sm text-gray-600 dark:text-gray-400">
             {pg.partOf}{' '}
             <Link href={`/campaign/${parentCampaign.slug}`} className="font-medium text-purple-700 dark:text-purple-300 hover:underline">
@@ -710,9 +723,9 @@ export default async function CampaignPage({ params }: PageProps) {
         {isStory ? (
           <StorytellerFlow campaign={campaign} />
         ) : isSignOn ? (
-          <SignOnChoice campaign={campaign} parentCampaign={parentCampaign} topic={topic} surface={surface} />
+          <SignOnChoice campaign={campaign} parentCampaign={parentLink ? parentCampaign : null} topic={topic} surface={surface} />
         ) : (
-          <CampaignParticipate campaign={campaign} parentCampaign={parentCampaign} generalAction={generalAction} topic={topic} surface={surface} />
+          <CampaignParticipate campaign={campaign} parentCampaign={parentLink ? parentCampaign : null} generalAction={generalAction} topic={topic} surface={surface} />
         )}
       </div>
       )}

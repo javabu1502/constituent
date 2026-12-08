@@ -9,6 +9,7 @@ import { trackEvent } from '@/lib/analytics';
 import { Button } from '@/components/ui/Button';
 import { parseTalkingPoints, MAX_REQUIRED_POINTS, templateToPointBoxes, pointBoxesToTemplate } from '@/lib/talking-points';
 import { othersNote } from '@/lib/recipient-rule';
+import { addActionHref } from '@/lib/add-action-href';
 import { TalkingPointBoxes } from '@/components/campaign/TalkingPointBoxes';
 import { recipientsModePayload, COMMITTEE_ADDRESS_RULES } from '@/lib/committee-recipients';
 import { LetterAnatomyPanel } from '@/components/campaign/LetterAnatomyPanel';
@@ -187,6 +188,9 @@ export function CampaignForm({
   // action has to be that one. See general-action.ts.
   const firstLetterAction =
     !edit && !!searchParams.get('parent') && searchParams.get('general') === '0' && (initialType ?? 'advocacy') === 'advocacy';
+  // A new campaign goes straight on to its first action, so an organization
+  // that only collects stories never has to find the "Add an action" button.
+  const [firstAction, setFirstAction] = useState<'letter' | 'story' | 'signon' | 'later'>('letter');
   const [stageGoal, setStageGoal] = useState<string>(
     firstLetterAction && searchParams.get('goal') === 'committee' ? '' : searchParams.get('goal') || '',
   );
@@ -830,6 +834,11 @@ export function CampaignForm({
       try { localStorage.removeItem(draftKey); } catch { /* best-effort */ }
       // Live immediately. Straight to the campaign hub; a new step lands on
       // the hub of the campaign it belongs to.
+      if (!edit && isTopic && firstAction !== 'later' && data?.id && data?.slug) {
+        // A brand new campaign has no action every supporter can use yet.
+        router.push(addActionHref(data, firstAction, { needsGeneral: true }));
+        return;
+      }
       router.push(`/campaign/${!edit && parentSlug ? parentSlug : data.slug}/analytics`);
     } catch (err) {
       setError(err instanceof Error ? err.message : (edit ? 'Failed to save changes' : 'Failed to create campaign'));
@@ -1335,7 +1344,7 @@ export function CampaignForm({
           )}
         </div>
         <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">
-          {isSignon ? 'Link a bill to show its status on your campaign page.' : 'Link a bill so each letter names it. Linking a bill also shows the bill&apos;s status on your campaign page.'}
+          {isSignon ? 'Link a bill to show its status on your campaign page.' : 'Link a bill so each letter names it. Linking a bill also shows the bill\'s status on your campaign page.'}
         </p>
 
         {suggestion && (
@@ -1829,8 +1838,37 @@ export function CampaignForm({
         </>
       )}
 
+      {isTopic && !edit && (
+        <fieldset data-field="firstAction">
+          <legend className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">What will people do first?</legend>
+          <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">
+            This is the campaign&apos;s first action. You set it up on the next screen, and you can add more later.
+          </p>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {([
+              ['letter', 'Write to their officials'],
+              ['story', 'Share their story'],
+              ['signon', 'Sign a letter'],
+              ['later', 'Decide later'],
+            ] as const).map(([value, label]) => (
+              <label
+                key={value}
+                className={`flex items-center gap-2 px-3 py-2.5 rounded-lg border text-sm cursor-pointer ${
+                  firstAction === value
+                    ? 'border-purple-600 bg-purple-50 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300'
+                    : 'border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:border-gray-400'
+                }`}
+              >
+                <input type="radio" name="firstAction" value={value} checked={firstAction === value} onChange={() => setFirstAction(value)} />
+                {label}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
+
       <Button type="submit" isLoading={isSubmitting} className="w-full" size="lg">
-        {edit ? 'Save Changes' : isTopic ? 'Create campaign' : parentCampaignId ? (campaignType === 'storytelling' ? 'Add This Action' : 'Add This Action') : 'Launch Campaign'}
+        {edit ? 'Save Changes' : isTopic ? (firstAction === 'later' ? 'Create campaign' : 'Create campaign and set up its first action') : parentCampaignId ? (campaignType === 'storytelling' ? 'Add This Action' : 'Add This Action') : 'Launch Campaign'}
       </Button>
       {!edit && (
         <p className="text-xs text-gray-500 dark:text-gray-400 text-center">

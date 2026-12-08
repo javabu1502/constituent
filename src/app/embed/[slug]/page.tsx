@@ -1,7 +1,7 @@
 import { actionPosition } from '@/lib/action-bill';
 import { withCurrentBranding } from '@/lib/campaign-branding';
 import type { Metadata } from 'next';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { createAdminClient } from '@/lib/supabase';
 import { CAMPAIGN_PAGE_COLUMNS } from '@/lib/campaign-columns';
 import { CampaignParticipate } from '@/components/campaign/CampaignParticipate';
@@ -60,6 +60,8 @@ export default async function CampaignEmbedPage({ params }: PageProps) {
   // A campaign made of actions shows the list of them; each opens in a new tab.
   const topicEmbed = isTopic(campaign.campaign_type) && !campaign.is_official;
   const openActions = topicEmbed ? await fetchOpenActions(admin, campaign.id, campaign.description, campaign) : [];
+  // One open action: the embed is that action, not a list of one.
+  if (topicEmbed && openActions.length === 1) redirect(`/embed/${openActions[0].slug}`);
 
   let parentCampaign: { slug: string; headline: string } | null = null;
   let parentTopicInput: ParentTopicInput | null = null;
