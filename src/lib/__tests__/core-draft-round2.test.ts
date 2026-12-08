@@ -1,3 +1,4 @@
+import { pointsNotVerbatim } from '@/lib/letter-fidelity';
 /**
  * Round 2, B1 to B3: a letter keeps its ask, subject and opening, an 8-point letter is not cut for length, and points
  * pasted as a block are sent back once. The model is mocked with the recorded failing outputs.
@@ -59,14 +60,15 @@ describe('B3: never lose the ask, subject or opening', () => {
 describe('B2: an 8-point letter is not cut for length', () => {
   const pts = ['Most Nevada workers have no paid family leave through their job.', 'AB 164 provides up to 12 weeks of paid leave for a new child or a serious illness.', 'The program is funded by a small payroll contribution shared by workers and employers.', 'Businesses with fewer than 50 employees get help covering a worker who is on leave.', 'Fathers who take leave stay more involved in caring for their children for years afterward.', 'Mothers recover better after birth when a partner can be home.', 'Thirteen states already run paid leave programs.', 'Workers who have paid leave are more likely to return to the same employer.'];
   const camp = { ...base, bill_level: 'state', target_level: 'state', headline: 'Paid family leave', description: 'Ask your state legislators to support AB 164.', bill_ref: 'AB 164', ask: 'Vote yes on AB 164.', message_template: pts.join('\n') };
-  const long = 'My daughter was born in September and I was back at work five days later, with only five vacation days. Most Nevada workers have no paid family leave through their jobs, and I was one of them. My wife had a C-section and could not lift anything heavier than the baby for six weeks. Her mother drove up from Las Vegas to help for two weeks, and I did what I could in the evenings. AB 164 would give a worker up to 12 weeks of paid leave when a new child arrives or for a serious illness. It would be funded by a small payroll contribution that workers and employers share. Businesses with fewer than 50 employees would get help covering a worker who is out, which matters because my company has 22 people. Fathers who take leave stay more involved with their children, caring for them for years afterward. My wife could have used exactly that kind of help at home. Mothers also recover better after birth when a partner can be home. I stayed back from work only five days, yet thirteen states already run paid leave programs. This is not untested. Workers with paid leave are more likely to come back to the same employer, and I would rather give my employer that loyalty than leave when a baby comes. Later our daughter was readmitted with jaundice, and I took one unpaid week, which cost us about $1,900 in pay that we do not have to spare. I would have stayed home for the first six weeks if I could have.';
-  it('accepts a 250-word first draft that carries every point and his story, in one draft', async () => {
+  const long = 'My daughter was born in September and I was back at work five days later, with only five vacation days. Most Nevada workers have no paid family leave through their jobs, and I was one of them. My wife had a C-section and could not lift anything heavier than the baby for six weeks. Her mother drove up from Las Vegas to help for two weeks, and I did what I could in the evenings. AB 164 would give up to 12 weeks of paid leave for a new child or a serious illness. It would be funded by a small payroll contribution that workers and employers share. Businesses with fewer than 50 employees would get help covering a worker who is out, which matters because my company has 22 people. Fathers who take leave stay more involved in caring for their children for years afterward. My wife could have used exactly that kind of help at home. Mothers also recover better after birth when a partner can be home. I stayed back from work only five days, yet thirteen states already run paid leave programs. This is not untested. Workers who have paid leave are more likely to return to the same employer, and I would rather give my employer that loyalty than leave when a baby comes. Later our daughter was readmitted with jaundice, and I took one unpaid week, which cost us about $1,900 in pay that we do not have to spare. I would have stayed home for the first six weeks if I could have.';
+  it('a 250-word draft keeps his story and ends with every point word for word', async () => {
     const words = long.split(/\s+/).length;
     expect(words).toBeGreaterThan(235);
     queue.push(out({ body: long, subject: 'Five days after my daughter was born I was back at work', opening: 'I am writing as your constituent about family leave.', ask: 'Please vote yes on AB 164.' }));
     const r = await run(camp, ['My daughter was born in September and I was back at work five days later.', 'My wife had a C-section and could not lift anything heavier than the baby for six weeks, and I used five vacation days. Her mother drove up from Las Vegas to help for two weeks.', 'My company has 22 people. Later our daughter was readmitted with jaundice and I took one unpaid week, which cost us about $1,900. I would have stayed home the first six weeks.']);
     expect(r.status).toBe(200);
-    expect(calls.length).toBe(1);
+    expect(calls.length).toBeLessThanOrEqual(2);
+    expect(pointsNotVerbatim(r.json.body ?? "", pts)).toEqual([]);
     expect(r.json.body).toContain('thirteen states');
   });
   it('the prompt allows more room for the points, up to 320', async () => {
@@ -76,27 +78,42 @@ describe('B2: an 8-point letter is not cut for length', () => {
   });
 });
 
-describe('round 13: one point copied 12 words in a row is sent back once, naming it', () => {
+describe('points go in word for word (Jared 2026-12-07)', () => {
   const pt = 'Programs are turning families away because they cannot staff classrooms at the pay they can offer today.';
   const camp = { ...base, bill_level: 'state', target_level: 'state', headline: 'Child care in the state budget', description: 'Ask your state legislators to fund child care in the budget.', bill_ref: null, ask: 'Fund child care in the budget.', message_template: `${pt}\nChild care costs many families more than their housing.` };
   const said = ['I direct a child care center in Eau Claire.', 'We have 64 kids and a waitlist of 40 families because I cannot hire assistant teachers at fourteen dollars an hour.'];
-  it('retries with the copied point named, then accepts the reworded draft', async () => {
-    const pasted = 'We have 64 kids and a waitlist of 40 families because I cannot hire assistant teachers at fourteen dollars an hour. Programs are turning families away because they cannot staff classrooms at the pay they can offer today. Child care costs many families more than their housing.';
-    const reworded = 'We have 64 kids and a waitlist of 40 families because I cannot hire assistant teachers at fourteen dollars an hour. Centers like mine turn families away when we cannot fill a classroom at the wages we can pay. Child care costs many families more than their housing.';
-    queue.push(out({ body: pasted, subject: 'A waitlist of 40 families in Eau Claire', opening: 'I direct a child care center in Eau Claire.', ask: 'Please fund child care in the budget.' }), out({ body: reworded, subject: 'A waitlist of 40 families in Eau Claire', opening: 'I direct a child care center in Eau Claire.', ask: 'Please fund child care in the budget.' }));
+  const story = 'We have 64 kids and a waitlist of 40 families because I cannot hire assistant teachers at fourteen dollars an hour.';
+  const reworded = `${story} Centers like mine turn families away when we cannot fill a classroom at the wages we can pay. Child care costs many families more than their housing.`;
+  const exact = `${story} ${pt} Child care costs many families more than their housing.`;
+  it('a draft with every point word for word is taken as it is, in one draft', async () => {
+    queue.push(out({ body: exact, subject: 'A waitlist of 40 families in Eau Claire', opening: 'I direct a child care center in Eau Claire.', ask: 'Please fund child care in the budget.' }));
     const r = await run(camp, said);
     expect(r.status).toBe(200);
+    expect(calls.length).toBe(1);
+    expect(r.json.body).toContain(pt);
+  });
+  it('a reworded point is sent back once, naming it, and the exact draft is taken', async () => {
+    queue.push(out({ body: reworded, subject: 'A waitlist of 40 families in Eau Claire', opening: 'I direct a child care center in Eau Claire.', ask: 'Please fund child care in the budget.' }), out({ body: exact, subject: 'A waitlist of 40 families in Eau Claire', opening: 'I direct a child care center in Eau Claire.', ask: 'Please fund child care in the budget.' }));
+    const r = await run(camp, said);
     expect(calls.length).toBe(2);
-    expect(calls[1].system).toMatch(/COPIED campaign talking points word for word/);
+    expect(calls[1].system).toMatch(/LEFT OUT OR REWORDED/);
     expect(calls[1].system).toContain(pt);
-    expect(r.json.body).toContain('wages we can pay');
+    expect(r.json.body).toContain(pt);
+  });
+  it('when the model rewords it again, code puts the point back as written in place of the reworded sentence', async () => {
+    queue.push(out({ body: reworded, subject: 'A waitlist of 40 families in Eau Claire', opening: 'I direct a child care center in Eau Claire.', ask: 'Please fund child care in the budget.' }));
+    const r = await run(camp, said);
+    expect(r.status).toBe(200);
+    expect(r.json.body).toContain(pt);
+    expect(r.json.body).not.toContain('wages we can pay');
+    expect(r.json.body).toContain('64 kids');
   });
 });
 
 describe('B1: points pasted as a block are sent back once', () => {
   const camp = { ...base, bill_level: 'state', target_level: 'state', headline: 'End cash bail', description: 'Ask your state legislators to support AB 88.', bill_ref: 'AB 88', ask: 'Vote yes on AB 88.', message_template: 'About 60 percent of the people in Nevada county jails have not been convicted and are waiting for trial.\nHolding one person in a county jail costs taxpayers about $145 a day.\nIn places that ended cash bail for low-level charges, 92 percent of people still came back for their court dates.' };
-  const block = 'My brother sat in jail for 23 days because we could not pay his bail and he lost his job at a tire shop. Roughly 60 percent of those in Nevada county jails are unconvicted and wait for trial. A county jail bed costs taxpayers about $145 a day. Where low-level cash bail ended, 92 percent of people returned for court.';
-  const woven = 'My brother sat in jail for 23 days because we could not pay his bail. Around 60 percent of the people held in Nevada county jails have not been convicted and wait for trial, as he did. He lost his job at a tire shop in that time, and holding one person costs taxpayers about $145 a day. Where cash bail ended for low-level charges, 92 percent of people still came back to court.';
+  const block = 'My brother sat in jail for 23 days because we could not pay his bail and he lost his job at a tire shop. About 60 percent of the people in Nevada county jails have not been convicted and are waiting for trial. Holding one person in a county jail costs taxpayers about $145 a day. In places that ended cash bail for low-level charges, 92 percent of people still came back for their court dates.';
+  const woven = 'My brother sat in jail for 23 days because we could not pay his bail. About 60 percent of the people in Nevada county jails have not been convicted and are waiting for trial. He lost his job at a tire shop in that time. Holding one person in a county jail costs taxpayers about $145 a day. In places that ended cash bail for low-level charges, 92 percent of people still came back for their court dates.';
   it('retries with a correction naming the block, then takes the woven draft', async () => {
     queue.push(out({ body: block, subject: 'My brother sat in jail 23 days', opening: 'I am writing as your constituent about bail.', ask: 'Please vote yes on AB 88.' }), out({ body: woven, subject: 'My brother sat in jail 23 days', opening: 'I am writing as your constituent about bail.', ask: 'Please vote yes on AB 88.' }));
     const r = await run(camp, ['My brother sat in jail for 23 days because we could not pay his bail.', 'He wouldn\'t have lost his job. He was working at a tire shop and couldn\'t keep the position once he was inside.']);
