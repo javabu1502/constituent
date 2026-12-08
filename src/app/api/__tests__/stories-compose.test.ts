@@ -1,3 +1,7 @@
+// These tests count and script the writer's own model calls. The fact list is a separate call made before it, with its
+// own tests (story-facts.test.ts), so it is switched off here.
+process.env.STORY_FACT_LIST = 'off';
+
 import { systemText } from '@/lib/system-blocks';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
