@@ -161,6 +161,9 @@ async function main() {
         issue_area: s.issue_area,
         issue_subtopic: s.issue_subtopic,
         language: s.language,
+        // The column is required. A campaign made of actions carries a level even when none of its actions writes to officials.
+        target_level: s.target_level ?? 'state',
+        bill_state: s.bill_state ?? null,
         visibility: s.visibility,
         approval_status: s.approval_status,
         status: s.status,

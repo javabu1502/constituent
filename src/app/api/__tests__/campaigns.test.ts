@@ -212,6 +212,12 @@ describe('POST /api/campaigns: an action under a campaign', () => {
     expect(mockInsert.mock.calls[0][0]).toMatchObject({ stage_goal: 'floor_house', language: 'es' });
   });
 
+  it('an action under a state campaign with no bill stays in that state', async () => {
+    mockParent.mockResolvedValue({ data: { ...parentRow, campaign_type: 'topic', bill_level: null, bill_ref: null, bill_title: null, target_level: 'state', bill_state: 'WI' }, error: null });
+    await post({ ...validCampaign, parent_campaign_id: PARENT, stage_goal: 'floor_house', target_level: 'state' });
+    expect(mockInsert.mock.calls[0][0]).toMatchObject({ target_level: 'state', bill_state: 'WI', bill_level: null });
+  });
+
   it('copies the campaign\'s bill onto an action created without one', async () => {
     await post({ ...validCampaign, parent_campaign_id: PARENT, stage_goal: 'floor_house' });
     expect(mockInsert.mock.calls[0][0]).toMatchObject({ bill_level: 'federal', bill_ref: 'HB 1', bill_title: 'A bill', direction: 'support' });
@@ -445,6 +451,18 @@ describe('POST /api/campaigns: a campaign made of actions', () => {
       target_level: 'state', direction: 'support', language: 'es', bill_ref: 'AB 156', bill_state: 'NV', issue_area: 'Other',
       message_template: null, story_prompt: null, usage_tags: null,
     });
+  });
+
+  it('a campaign with no bill can write to one state\'s legislature', async () => {
+    const res = await post({ campaign_type: 'topic', headline: 'Fund child care', description: 'Say why this matters.', issue_area: '', target_level: 'state', bill_state: 'WI' });
+    expect(res.status).toBe(200);
+    expect(mockInsert.mock.calls[0][0]).toMatchObject({ campaign_type: 'topic', target_level: 'state', bill_state: 'WI', bill_level: null, bill_ref: null });
+  });
+
+  it('a bill still decides the level, whatever was picked', async () => {
+    const res = await post({ campaign_type: 'topic', headline: 'Pass H.R. 1', description: 'Say why this bill matters.', issue_area: '', target_level: 'state', bill_state: 'WI', bill_level: 'federal', bill_ref: 'H.R. 1' });
+    expect(res.status).toBe(200);
+    expect(mockInsert.mock.calls[0][0]).toMatchObject({ target_level: 'federal', bill_state: null });
   });
 
   it('creates a topic with only a name and a description', async () => {
