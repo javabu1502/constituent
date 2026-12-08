@@ -6,7 +6,7 @@ import { resolveOrgContext } from '@/lib/org-context';
 import { parsePeriod } from '@/lib/report-period';
 import { OrgReportView } from '@/components/dashboard/OrgReportView';
 
-export const metadata: Metadata = { title: 'All-campaign report | My Democracy', robots: { index: false } };
+export const metadata: Metadata = { title: 'Reports | My Democracy', robots: { index: false } };
 
 /**
  * Auth + org gate for the org-wide funder report; the report itself lives in

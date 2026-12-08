@@ -204,7 +204,7 @@ export async function OrgReportView({
       <div className="bg-surface dark:bg-gray-800 print:bg-white rounded-xl border border-rule dark:border-gray-700 print:border-0 print:shadow-none p-8 print:p-0 space-y-8 text-gray-900 dark:text-white print:text-black">
         <div className="border-b border-rule dark:border-gray-700 pb-5">
           <p className="text-sm font-semibold text-purple-700 dark:text-purple-400">{orgName}</p>
-          <h1 className="text-2xl font-bold mt-1">All-campaign report</h1>
+          <h1 className="text-2xl font-bold mt-1">Report</h1>
           <p className="text-sm text-gray-500 dark:text-gray-400 mt-2">
             {portfolioLabel}
           </p>
