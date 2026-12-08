@@ -156,7 +156,7 @@ export function OrgDashboard({
   return (
     <div className="max-w-6xl mx-auto px-4 py-8">
       {/* Stacked on a phone: side by side, the action buttons ran off the
-          right edge and "All-campaign report" was cut in half. */}
+          right edge and the report button was cut in half. */}
       <div className="mb-8 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Campaigns</h1>
@@ -182,7 +182,7 @@ export function OrgDashboard({
             </Link>
           )}
           <Link href={isDemo ? '/demo/report' : '/dashboard/report'} className="text-sm font-medium px-4 py-2 rounded-lg border border-purple-300 dark:border-purple-700 text-purple-700 dark:text-purple-300 hover:bg-purple-50 dark:hover:bg-purple-900/20 transition-colors">
-            All-campaign report
+            Reports
           </Link>
           {isDemo && (
             <Link href="/for-organizations#apply" className="text-sm font-medium px-4 py-2 rounded-lg bg-purple-600 hover:bg-purple-700 text-white transition-colors">
