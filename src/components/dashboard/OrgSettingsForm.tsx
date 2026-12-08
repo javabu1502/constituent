@@ -53,7 +53,8 @@ export function OrgSettingsForm({ initial }: { initial: OrgSettings }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           org_name: orgName.trim() || null,
-          org_url: orgUrl.trim() || null,
+          // People type "example.org". That is a website, so the scheme is added for them.
+          org_url: orgUrl.trim() ? (/^https?:\/\//i.test(orgUrl.trim()) ? orgUrl.trim() : `https://${orgUrl.trim()}`) : null,
           org_about: orgAbout.trim() || null,
           org_logo_url: logoUrl || null,
           brand_color: brandColor || null,

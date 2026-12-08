@@ -1,3 +1,4 @@
+import { resolveOrgContext } from '@/lib/org-context';
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase';
@@ -29,6 +30,9 @@ export async function GET() {
 
   return NextResponse.json(profile);
 }
+
+/** Fields that describe the organization, shown on every campaign. */
+const ORG_FIELDS = ['org_name', 'org_url', 'org_about', 'org_logo_url', 'brand_color'] as const;
 
 /**
  * PATCH /api/profile
@@ -77,15 +81,49 @@ export async function PATCH(request: NextRequest) {
   }
 
   const admin = createAdminClient();
-  const { data: profile, error } = await admin
-    .from('profiles')
-    .update(updates)
-    .eq('user_id', user.id)
-    .select()
-    .single();
 
-  if (error) {
-    return NextResponse.json({ error: 'Failed to update profile' }, { status: 500 });
+  // The organization's name, website, description, logo and color belong to
+  // the organization. A teammate saving them changes the organization's
+  // profile, not their own personal one. Before this, a teammate's save
+  // wrote these onto their own profile and the organization never changed.
+  const orgUpdates: Record<string, unknown> = {};
+  const ownUpdates: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(updates)) {
+    if ((ORG_FIELDS as readonly string[]).includes(key)) orgUpdates[key] = value;
+    else ownUpdates[key] = value;
+  }
+  const orgCtx = Object.keys(orgUpdates).length > 0 ? await resolveOrgContext(user.id) : null;
+  const orgTarget = orgCtx?.onTeam && orgCtx.orgUserId !== user.id ? orgCtx.orgUserId : null;
+
+  let profile: unknown = null;
+  if (orgTarget) {
+    const { data, error } = await admin
+      .from('profiles')
+      .update(orgUpdates)
+      .eq('user_id', orgTarget)
+      .eq('account_type', 'organization')
+      .select()
+      .single();
+    if (error) {
+      console.error('[profile] organization update failed:', error.code, error.message);
+      return NextResponse.json({ error: 'Your changes were not saved. Try again in a minute.' }, { status: 500 });
+    }
+    profile = data;
+  }
+
+  const forSelf = orgTarget ? ownUpdates : updates;
+  if (Object.keys(forSelf).length > 0) {
+    const { data, error } = await admin
+      .from('profiles')
+      .update(forSelf)
+      .eq('user_id', user.id)
+      .select()
+      .single();
+    if (error) {
+      console.error('[profile] update failed:', error.code, error.message);
+      return NextResponse.json({ error: 'Your changes were not saved. Try again in a minute.' }, { status: 500 });
+    }
+    if (!orgTarget) profile = data;
   }
 
   return NextResponse.json(profile);
