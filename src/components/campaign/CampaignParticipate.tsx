@@ -530,6 +530,8 @@ export function CampaignParticipate({
   // Committee name shown when none of the participant's reps sit on the
   // stage's targeted committee (the 'noTarget' step).
   const [noTargetName, setNoTargetName] = useState('');
+  // Why no official matched: a committee, hand-picked officials, or one party.
+  const [noTargetKind, setNoTargetKind] = useState<'committee' | 'officials' | 'party'>('committee');
   // Per-official message intent (stage campaigns): thank vs persuade.
   const [intentByOfficial, setIntentByOfficial] = useState<Record<string, 'persuade' | 'thank'>>({});
   const [messages, setMessages] = useState<Record<string, OfficialMessage>>({});
@@ -713,6 +715,7 @@ export function CampaignParticipate({
         includeFixed = decision.includeAddresses;
         if (mode === 'when_no_member' && hasFixedRecipients) routingReason = decision.reason;
         if (filtered.length === 0 && !hasFixedRecipients) {
+          setNoTargetKind('committee');
           setNoTargetName(cmteData.committee?.name || 'the targeted committee');
           setStep('noTarget');
           return;
@@ -726,6 +729,7 @@ export function CampaignParticipate({
         const roster = new Set(campaign.target_filter.officials.map((t) => t.id));
         filtered = filtered.filter((o: Official) => roster.has(o.id));
         if (filtered.length === 0 && !hasFixedRecipients) {
+          setNoTargetKind('officials');
           setNoTargetName('the officials this campaign is targeting');
           setStep('noTarget');
           return;
@@ -746,6 +750,7 @@ export function CampaignParticipate({
           return (o.party || '').charAt(0).toUpperCase() === wantParty;
         });
         if (filtered.length === 0 && !hasFixedRecipients) {
+          setNoTargetKind('party');
           setNoTargetName('the officials this campaign is targeting');
           setStep('noTarget');
           return;
@@ -1648,10 +1653,10 @@ export function CampaignParticipate({
           </svg>
         </div>
         <h3 className="text-xl font-semibold text-gray-900 dark:text-white mb-2">
-          {x.notOnTitle(noTargetName)}
+          {noTargetKind === 'committee' ? x.notOnTitle(noTargetName) : x.notPickedTitle}
         </h3>
         <p className="text-gray-600 dark:text-gray-300 mb-6">
-          {x.notOnBody(noTargetName)}
+          {noTargetKind === 'committee' ? x.notOnBody(noTargetName) : noTargetKind === 'party' ? x.notPartyBody : x.notPickedBody}
         </p>
         {parentCampaign && (
           <Link
@@ -1662,7 +1667,7 @@ export function CampaignParticipate({
           </Link>
         )}
         <div className="mb-6 text-left">
-          <SocialShare url={shareUrl} text={pg.noTargetShare(campaign.headline, noTargetName)} lang={lang} />
+          <SocialShare url={shareUrl} text={noTargetKind === 'committee' ? pg.noTargetShare(campaign.headline, noTargetName) : x.notPickedShare(campaign.headline)} lang={lang} />
         </div>
         <button
           onClick={() => setStep('form')}
