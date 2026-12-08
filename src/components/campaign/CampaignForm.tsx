@@ -474,8 +474,34 @@ export function CampaignForm({
     setBillStatus('idle');
   };
 
-  const resolveBill = async () => {
+  // State bills are picked from a short list, so nobody has to know whether
+  // the state says HB or AB. A number or a few words, one chamber or both.
+  const [billChamber, setBillChamber] = useState<'' | 'lower' | 'upper'>('');
+  const [billCandidates, setBillCandidates] = useState<{ ref: string; title: string; chamber: 'lower' | 'upper' | null }[] | null>(null);
+  const searchStateBills = async () => {
     const query = billQuery.trim();
+    if (!query) return;
+    if (!billState) { setBillStatus('error'); return; }
+    setBillStatus('resolving');
+    setResolvedBill(null);
+    setBillCandidates(null);
+    try {
+      const res = await fetch('/api/bills/resolve', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ level: 'state', state: billState, query, list: true, chamber: billChamber || undefined }),
+      });
+      const data = await res.json();
+      if (!res.ok || !Array.isArray(data.candidates)) { setBillStatus('error'); return; }
+      setBillCandidates(data.candidates);
+      setBillStatus(data.candidates.length === 0 ? 'notfound' : 'idle');
+    } catch {
+      setBillStatus('error');
+    }
+  };
+
+  const resolveBill = async (override?: unknown) => {
+    const query = (typeof override === 'string' ? override : billQuery).trim();
     if (!billLevel || !query) return;
     if (billLevel === 'state' && !billState) {
       setBillStatus('error');
@@ -1433,7 +1459,7 @@ export function CampaignForm({
               {billLevel === 'state' && (
                 <select
                   value={billState}
-                  onChange={(e) => { setBillState(e.target.value); resetBill(); }}
+                  onChange={(e) => { setBillState(e.target.value); setBillCandidates(null); resetBill(); }}
                   className="shrink-0 px-3 py-3 border border-gray-300 dark:border-gray-600 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-600 bg-surface dark:bg-gray-700 text-gray-900 dark:text-white"
                 >
                   <option value="">State…</option>
@@ -1442,18 +1468,54 @@ export function CampaignForm({
                   ))}
                 </select>
               )}
+              {billLevel === 'state' && (
+                <select
+                  value={billChamber}
+                  onChange={(e) => { setBillChamber(e.target.value as '' | 'lower' | 'upper'); setBillCandidates(null); }}
+                  aria-label="Chamber"
+                  className="shrink-0 px-3 py-3 border border-gray-300 dark:border-gray-600 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-600 bg-surface dark:bg-gray-700 text-gray-900 dark:text-white"
+                >
+                  <option value="">Either chamber</option>
+                  <option value="lower">{billState ? chamberName(billState, 'lower') : 'House'}</option>
+                  <option value="upper">Senate</option>
+                </select>
+              )}
               <input
                 type="text"
                 value={billQuery}
-                onChange={(e) => { setBillQuery(e.target.value); resetBill(); }}
-                onBlur={resolveBill}
-                placeholder={billLevel === 'federal' ? 'e.g., H.R. 22 or a congress.gov link' : 'e.g., AB 1234'}
+                onChange={(e) => { setBillQuery(e.target.value); setBillCandidates(null); resetBill(); }}
+                onBlur={billLevel === 'federal' ? resolveBill : undefined}
+                onKeyDown={(e) => { if (e.key === 'Enter' && billLevel === 'state') { e.preventDefault(); void searchStateBills(); } }}
+                placeholder={billLevel === 'federal' ? 'e.g., H.R. 22 or a congress.gov link' : 'A number like 123, or a few words'}
                 className="min-w-0 flex-1 px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-600 bg-surface dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500"
               />
-              <Button type="button" variant="secondary" className="shrink-0" onClick={resolveBill} isLoading={billStatus === 'resolving'}>
-                Look up
+              <Button type="button" variant="secondary" className="shrink-0" onClick={billLevel === 'state' ? searchStateBills : resolveBill} isLoading={billStatus === 'resolving'}>
+                {billLevel === 'state' ? 'Search' : 'Look up'}
               </Button>
             </div>
+
+            {billLevel === 'state' && !resolvedBill && billCandidates && billCandidates.length > 0 && (
+              <div className="mt-2" data-testid="bill-candidates">
+                <p className="text-xs text-gray-500 dark:text-gray-400 mb-1.5">Pick the bill you mean.</p>
+                <ul className="rounded-xl border border-rule dark:border-gray-700 divide-y divide-gray-100 dark:divide-gray-700 bg-surface dark:bg-gray-800">
+                  {billCandidates.map((c) => (
+                    <li key={c.ref}>
+                      <button
+                        type="button"
+                        onClick={() => { setBillQuery(c.ref); void resolveBill(c.ref); }}
+                        className="w-full text-left px-3 py-2.5 text-sm hover:bg-purple-50 dark:hover:bg-purple-900/20"
+                      >
+                        <span className="font-semibold text-gray-900 dark:text-white">{c.ref}</span>
+                        <span className="text-xs text-gray-500 dark:text-gray-400">
+                          {c.chamber ? ` · ${c.chamber === 'upper' ? 'Senate' : billState ? chamberName(billState, 'lower') : 'House'}` : ''}
+                        </span>
+                        <span className="block text-gray-700 dark:text-gray-300">{c.title}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
 
             {resolvedBill && (
               <div className="mt-2 flex items-start gap-2 p-3 rounded-lg bg-green-50 dark:bg-green-900/30 border border-green-200 dark:border-green-800">
@@ -1465,7 +1527,9 @@ export function CampaignForm({
             )}
             {billStatus === 'notfound' && (
               <p className="mt-2 text-sm text-amber-600 dark:text-amber-400">
-                Couldn&apos;t find that bill. Check the number{billLevel === 'state' ? ' and state' : ''} and try again.
+                {billLevel === 'state'
+                  ? 'No bills match in this state\'s current session. Try a different number, fewer words, or the other chamber.'
+                  : 'Couldn\'t find that bill. Check the number and try again.'}
               </p>
             )}
             {billStatus === 'error' && (

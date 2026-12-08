@@ -1,3 +1,5 @@
+import { listSessionBills } from '@/lib/legiscan-api';
+import { searchBills, chamberOfBill } from '@/lib/state-bill-match';
 import { NextRequest, NextResponse } from 'next/server';
 import { fetchFederalBillDetails } from '@/lib/bill-detection';
 import { buildCongressBillUrl, SLUG_TO_TYPE } from '@/lib/research';
@@ -69,7 +71,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  let body: { level?: string; state?: string; query?: string };
+  let body: { level?: string; state?: string; query?: string; list?: boolean; chamber?: string };
   try {
     body = await request.json();
   } catch {
@@ -104,6 +106,16 @@ export async function POST(request: NextRequest) {
   const state = (body.state || '').trim().toUpperCase();
   if (!/^[A-Z]{2}$/.test(state)) {
     return NextResponse.json({ error: 'A 2-letter state is required for state bills' }, { status: 400 });
+  }
+
+  // The pick list: what to offer for a number or a few words, one chamber or both.
+  if (body.list) {
+    const bills = await listSessionBills(state);
+    if (!bills) return NextResponse.json({ candidates: null });
+    const chamber = body.chamber === 'lower' || body.chamber === 'upper' ? body.chamber : null;
+    return NextResponse.json({
+      candidates: searchBills(bills, query, chamber).map((b) => ({ ref: b.number, title: b.title, chamber: chamberOfBill(b.number) })),
+    });
   }
 
   const resolved = await resolveLegiscanBill(state, query);
