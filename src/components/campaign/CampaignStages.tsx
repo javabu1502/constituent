@@ -1,3 +1,4 @@
+import { addActionHref } from '@/lib/add-action-href';
 import { fetchGeneralAction } from '@/lib/general-action-server';
 import Link from 'next/link';
 import { createAdminClient } from '@/lib/supabase';
@@ -6,7 +7,7 @@ import { getCommittee } from '@/lib/committees';
 import { getStateCommittee } from '@/lib/state-committees';
 import { getCountsIndex } from '@/lib/campaign-counts';
 import { fetchAllRowsIn } from '@/lib/paged';
-import { actionKind, actionCountLine, ownAction, campaignLegislatureState, ACTION_KIND_LABELS } from '@/lib/campaign-actions';
+import { actionKind, actionCountLine, ownAction, ACTION_KIND_LABELS } from '@/lib/campaign-actions';
 import { actionBill } from '@/lib/action-bill';
 import { BillOutcomeControl } from '@/components/campaign/BillOutcomeControl';
 
@@ -127,22 +128,13 @@ export async function CampaignStages({
   // Official weigh-ins and demos never take actions. The API refuses a child
   // under an official weigh-in as well.
   const canAdd = !isDemo && !campaign.is_official && ownKind === 'letter';
-  const legislatureState = campaignLegislatureState(campaign);
   // The first letter action has to be one every supporter can use. The form
   // is told when the campaign has none yet. See general-action.ts.
   const general = await fetchGeneralAction(admin, campaign.id);
   const needsGeneral = canAdd && !general;
-  const parentQuery = `parent=${campaign.id}&parent_slug=${campaign.slug}&parent_name=${encodeURIComponent(campaign.headline)}`;
-  const letterHref = `/campaign/create?type=advocacy&${parentQuery}&target=${campaign.target_level ?? 'federal'}${
-    legislatureState ? `&state=${legislatureState}` : ''
-  }${needsGeneral ? '&general=0' : ''}${reachable > 0 ? `&supporters=${reachable}` : ''}${
-    campaign.campaign_type === 'topic' && !campaign.direction ? '&needs_direction=1' : ''
-  }`;
-  const storyHref = `/campaign/create?type=storytelling&${parentQuery}`;
-  // A sign-on action lists its signers by the same chambers as the campaign.
-  const signonHref = `/campaign/create?type=signon&${parentQuery}&target=${campaign.target_level ?? 'federal'}${
-    legislatureState ? `&state=${legislatureState}` : ''
-  }`;
+  const letterHref = addActionHref(campaign, 'letter', { needsGeneral, supporters: reachable });
+  const storyHref = addActionHref(campaign, 'story');
+  const signonHref = addActionHref(campaign, 'signon');
 
   return (
     <div className="mb-8 rounded-xl border border-rule dark:border-gray-700 bg-surface dark:bg-gray-800 p-5">
