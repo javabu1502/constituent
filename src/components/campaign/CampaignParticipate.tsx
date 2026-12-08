@@ -136,6 +136,7 @@ function buildFallbackMessage(
 export function CampaignParticipate({
   campaign,
   parentCampaign = null,
+  generalAction = null,
   topic = null,
   surface = 'page',
 }: {
@@ -143,6 +144,8 @@ export function CampaignParticipate({
   /** Set by the server component: 'embed' inside an iframe on another site, 'custom' on an organization's own domain. */
   surface?: GuideSurface;
   parentCampaign?: { slug: string; headline: string } | null;
+  /** The campaign's action every supporter can use, when this one is narrower. */
+  generalAction?: { slug: string; headline: string } | null;
   /** Short phrase naming the policy, for the guide's first question. */
   topic?: string | null;
 }) {
@@ -1658,12 +1661,14 @@ export function CampaignParticipate({
         <p className="text-gray-600 dark:text-gray-300 mb-6">
           {noTargetKind === 'committee' ? x.notOnBody(noTargetName) : noTargetKind === 'party' ? x.notPartyBody : x.notPickedBody}
         </p>
-        {parentCampaign && (
+        {/* The general action when the campaign has one: there the person can
+            write to their own officials. Otherwise the campaign's page. */}
+        {(generalAction || parentCampaign) && (
           <Link
-            href={`/campaign/${parentCampaign.slug}`}
+            href={`/campaign/${(generalAction ?? parentCampaign)!.slug}`}
             className="inline-block mb-4 px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white text-sm font-medium rounded-lg transition-colors"
           >
-            {x.broaderLink}
+            {generalAction ? x.broaderLink : x.otherWaysLink}
           </Link>
         )}
         <div className="mb-6 text-left">

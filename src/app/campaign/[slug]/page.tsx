@@ -1,3 +1,5 @@
+import { isNarrowTarget } from '@/lib/general-action';
+import { fetchGeneralAction } from '@/lib/general-action-server';
 import { withCurrentBranding } from '@/lib/campaign-branding';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
@@ -202,6 +204,13 @@ export default async function CampaignPage({ params }: PageProps) {
   // rep isn't on the targeted committee).
   let parentCampaign: { slug: string; headline: string } | null = null;
   let parentTopicInput: ParentTopicInput | null = null;
+  // Where a supporter goes when this action has no one for them: the
+  // campaign's general action. Looked up only when this one can turn people away.
+  let generalAction: { slug: string; headline: string } | null = null;
+  if (isNarrowTarget(campaign)) {
+    const general = await fetchGeneralAction(admin, String(campaign.parent_campaign_id ?? campaign.id));
+    generalAction = general && general.slug !== campaign.slug ? { slug: general.slug, headline: general.headline } : null;
+  }
   // An action about a bill of its own shows that bill's journey, not the campaign's.
   let ownBillAction = false;
   if (campaign.parent_campaign_id) {
@@ -703,7 +712,7 @@ export default async function CampaignPage({ params }: PageProps) {
         ) : isSignOn ? (
           <SignOnChoice campaign={campaign} parentCampaign={parentCampaign} topic={topic} surface={surface} />
         ) : (
-          <CampaignParticipate campaign={campaign} parentCampaign={parentCampaign} topic={topic} surface={surface} />
+          <CampaignParticipate campaign={campaign} parentCampaign={parentCampaign} generalAction={generalAction} topic={topic} surface={surface} />
         )}
       </div>
       )}

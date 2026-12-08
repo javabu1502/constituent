@@ -183,7 +183,13 @@ export function CampaignForm({
   // 2-letter code when the parent is a state-bill campaign: the committee
   // picker then offers that state legislature's committees instead of Congress.
   const stageState = (searchParams.get('state') || '').toUpperCase().slice(0, 2);
-  const [stageGoal, setStageGoal] = useState<string>(searchParams.get('goal') || '');
+  // The campaign has no action every supporter can use yet, so this letter
+  // action has to be that one. See general-action.ts.
+  const firstLetterAction =
+    !edit && !!searchParams.get('parent') && searchParams.get('general') === '0' && (initialType ?? 'advocacy') === 'advocacy';
+  const [stageGoal, setStageGoal] = useState<string>(
+    firstLetterAction && searchParams.get('goal') === 'committee' ? '' : searchParams.get('goal') || '',
+  );
   // A committee action writes to the supporter's legislators on the committee,
   // and its added address follows the rule chosen below.
   const committeeAction = !!parentCampaignId && stageGoal === 'committee';
@@ -911,7 +917,7 @@ export function CampaignForm({
             >
               <option value="">Choose a goal…</option>
               <option value="cosponsor">Ask officials to sign on to the bill</option>
-              <option value="committee">Ask a committee to pass the bill</option>
+              {!firstLetterAction && <option value="committee">Ask a committee to pass the bill</option>}
               <option value="floor_house">House floor vote</option>
               <option value="floor_senate">Senate floor vote</option>
               <option value="thank_you">Thank officials</option>
@@ -1173,7 +1179,16 @@ export function CampaignForm({
           You can still change which level of government this campaign writes to. The list of specific officials or the party cannot be changed after launch. To write to different officials, add an action or create a new campaign.
         </p>
       )}
-      {!edit && !isTopic && !isSignon && stageGoal !== 'committee' && (
+      {firstLetterAction && !isSignon && (
+        <div data-testid="general-action-note">
+          <p className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Each supporter&apos;s own officials</p>
+          <p className="text-sm text-gray-600 dark:text-gray-400">
+            This is the campaign&apos;s general action, so every supporter can use it. Each one writes to the officials who represent their address.
+            After this, you can add actions for a committee, specific officials or one party. Supporters those officials do not represent are sent here.
+          </p>
+        </div>
+      )}
+      {!edit && !isTopic && !isSignon && !firstLetterAction && stageGoal !== 'committee' && (
         <TargetPicker
           mode={targetMode}
           officials={targetOfficials}
@@ -1203,7 +1218,7 @@ export function CampaignForm({
                 // The two choices below only mean something once there is an
                 // address. Without one, say what really happens.
                 <p className="text-sm text-gray-700 dark:text-gray-300" data-testid="committee-no-address-note">
-                  {othersNote(true)} Add the committee&apos;s address to give them somewhere to write.
+                  {othersNote(true)} Add the committee&apos;s address if you want them to write to the committee instead.
                 </p>
               ) : (
                 COMMITTEE_ADDRESS_RULES.map(([value, label]) => (

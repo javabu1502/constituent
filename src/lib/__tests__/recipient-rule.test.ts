@@ -21,7 +21,7 @@ describe('who gets the letters, in words', () => {
     });
     expect(r.title).toBe('2 named officials');
     expect(r.body).toBe('A supporter can write only if one of these officials represents them.');
-    expect(r.others).toContain('link back to the main campaign');
+    expect(r.others).toContain('general action');
   });
 
   it('named officials on a main campaign: there is no main campaign to send the rest to', () => {

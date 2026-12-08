@@ -1,3 +1,5 @@
+import { NEEDS_GENERAL_ACTION, NEEDS_GENERAL_ACTION_MESSAGE } from '@/lib/general-action';
+import { fetchGeneralAction } from '@/lib/general-action-server';
 import { realOrgUrl } from '@/lib/campaign-branding';
 import { NextRequest, NextResponse } from 'next/server';
 import { normalizeAsk } from '@/lib/campaign-ask';
@@ -128,6 +130,19 @@ export async function POST(request: NextRequest) {
     }
     if (parentRow.campaign_type !== 'advocacy' && parentRow.campaign_type !== 'topic') {
       return NextResponse.json({ error: 'Actions can only be added to a letter campaign' }, { status: 400 });
+    }
+    // The first letter action has to be one every supporter can use. A narrow
+    // one (named officials, one party, a committee with no address) turns
+    // away everyone those officials do not represent, and they need somewhere
+    // to write. See general-action.ts.
+    const narrow =
+      campaign_type === 'advocacy' &&
+      !!(target_committee || target_officials || target_party) &&
+      !(extra_recipients ?? []).some((r) => r.email);
+    if (narrow) {
+      if (!(await fetchGeneralAction(createAdminClient(), parent_campaign_id))) {
+        return NextResponse.json({ error: NEEDS_GENERAL_ACTION_MESSAGE, code: NEEDS_GENERAL_ACTION }, { status: 400 });
+      }
     }
     // A letter action takes its campaign's position, or brings one when the
     // campaign has none.
