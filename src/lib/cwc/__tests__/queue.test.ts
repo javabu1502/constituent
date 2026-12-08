@@ -49,6 +49,13 @@ describe('cwc send queue', () => {
   let claimed: SendQueueJob[];
   let selectiveClaim: { ids: unknown; status: unknown } | null;
 
+  function emptyChain(): Record<string, unknown> {
+    const chain: Record<string, unknown> = {};
+    for (const m of ['eq', 'neq', 'in', 'is', 'gte', 'limit', 'order']) chain[m] = () => chain;
+    chain.then = (resolve: (v: unknown) => void) => resolve({ data: [], error: null });
+    return chain;
+  }
+
   function fakeDb() {
     return {
       rpc: async (_fn: string, args: Record<string, unknown>) => {
@@ -56,8 +63,9 @@ describe('cwc send queue', () => {
         return { data: claimed, error: null };
       },
       from: () => ({
-        // Existing-row lookup (enqueue) and the reviewer-rejection lookup.
-        select: () => ({ in: () => ({ eq: async () => ({ data: [], error: null }) }) }),
+        // Existing-row lookup (enqueue), the reviewer-rejection lookup, the
+        // duplicate lookup and the office pause list: every read finds nothing.
+        select: () => emptyChain(),
         upsert: async (rows: unknown[], opts: unknown) => {
           upserts.push({ rows, opts });
           return { error: null, count: (rows as unknown[]).length };

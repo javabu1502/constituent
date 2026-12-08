@@ -10,6 +10,7 @@ import { recordSendRefusal } from '@/lib/send-refusals';
 import { verifyTurnstile } from '@/lib/turnstile';
 import { captchaStrictFor } from '@/lib/campaign-captcha';
 import { enqueueCwcDeliveries } from '@/lib/cwc';
+import { campaignOrganization } from '@/lib/cwc/organization';
 import { routerFederalBasis } from '@/lib/cwc/router-basis';
 import { decideFederalMatterConfirmed, isValidFederalBasis, isFederalRouterEvidence, logFederalBlock, type FederalBasis, type FederalGateResult } from '@/lib/cwc/federal-gate';
 import { cwcQueueRow } from '@/lib/cwc/queue';
@@ -535,7 +536,8 @@ export async function POST(request: NextRequest) {
             .single();
           campaign = (c as CampaignBillContext | null) ?? null;
         }
-        const built = buildCwcQueueItem({ body, cwc: cwcPayload, campaign, messageId, federalBasis });
+        const organization = await campaignOrganization(createAdminClient(), body.campaign_id);
+        const built = buildCwcQueueItem({ body, cwc: cwcPayload, campaign, messageId, federalBasis, organization });
         if (!built.ok) {
           console.log(`[track-send] cwc skip (${messageId}): ${built.skip}`);
           cwc = { status: 'skipped', reason: built.skip };

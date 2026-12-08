@@ -35,6 +35,9 @@ export function memDb(seed: Record<string, Row[]> = {}) {
       in(col: string, vals: unknown[]) { filters.push((r) => vals.includes(r[col])); return q; },
       maybeSingle() { const { data } = run(); return Promise.resolve({ data: (data as Row[])[0] ?? null, error: null }); },
       single() { const { data } = run(); const r = (data as Row[])[0]; return Promise.resolve({ data: r ?? null, error: r ? null : { message: 'none' } }); },
+      neq(col: string, val: unknown) { filters.push((r) => r[col] !== val); return q; },
+      gte(col: string, val: unknown) { filters.push((r) => r[col] != null && String(r[col]) >= String(val)); return q; },
+      limit() { return q; },
       is(col: string, val: unknown) { filters.push((r) => (val === null ? r[col] == null : r[col] === val)); return q; },
       insert(rows: Row | Row[]) {
         for (const row of Array.isArray(rows) ? rows : [rows]) tables[table].push({ id: nextId++, ...row });

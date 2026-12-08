@@ -3,7 +3,7 @@ import { buildCampaignId } from './campaign-id';
 import { locTopicsForIssueArea } from './topics';
 import { houseOfficeCode, senateOfficeCode } from './offices';
 import { CWC_STATE_CODES } from './constants';
-import type { CwcBill, CwcDelivery } from './types';
+import type { CwcBill, CwcDelivery, OrganizationInfo } from './types';
 import type { QueueItem } from './queue';
 import type { FederalBasis } from './federal-gate';
 import type { BillTypeKey } from './constants';
@@ -166,6 +166,8 @@ export function buildCwcQueueItem(opts: {
   messageId: string;
   /** Why this letter may go to Congress. See federal-gate.ts. */
   federalBasis?: FederalBasis;
+  /** The organization running the campaign, when there is one. See organization.ts. */
+  organization?: OrganizationInfo;
 }): BuildResult {
   const { body, cwc, campaign } = opts;
 
@@ -229,6 +231,7 @@ export function buildCwcQueueItem(opts: {
       zip: cwc.zip,
       email: cwc.email,
     },
+    ...(opts.organization ? { organization: opts.organization } : {}),
     message: {
       subject: cwc.subject,
       topics,
@@ -245,6 +248,7 @@ export function buildCwcQueueItem(opts: {
       messageKey: stableMessageKey({ email: cwc.email, campaignRef, body: body.message_body }),
       billLevel,
       federalBasis: opts.federalBasis,
+      campaignRef: body.campaign_id || null,
     },
   };
 }
