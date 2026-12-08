@@ -196,8 +196,8 @@ describe('the same campaign on every organization screen', () => {
     // The delivery line is under the headline and its parts add up.
     expect(html).toContain("2 delivered by My Democracy · 2 being delivered · 1 opened in the person's own email app. Calls: 1. Text copied or office form opened: 2. 1 failed and is not counted.");
     // The per-campaign row for the bill matches the hub and the report.
-    expect(html).toContain(`${EXPECTED.people} people took part`);
-    expect(html).toContain(`${EXPECTED.letters} letters sent`);
+    // It is a table row now: people, then letters, in adjacent cells.
+    expect(html).toMatch(new RegExp(`People Letters .*? ${EXPECTED.people} ${EXPECTED.letters} `));
   });
 
   it('the official page counts the same letters, with no cap and no drafts, calls, copies or failures', async () => {
