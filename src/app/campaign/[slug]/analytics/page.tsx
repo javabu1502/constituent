@@ -1,7 +1,7 @@
 import { withOptionalColumns, STORY_EXTRA_COLUMNS } from '@/lib/optional-columns';
 import type { Metadata } from 'next';
 import { canActForCampaign } from '@/lib/org-context';
-import { ActionSetupPanel } from '@/components/campaign/ActionSetupPanel';
+import { ActionSetupPanel, WhoGetsLettersCard } from '@/components/campaign/ActionSetupPanel';
 import { CampaignHubTabs } from '@/components/campaign/CampaignHubTabs';
 import { redirect, notFound } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
@@ -596,6 +596,8 @@ export default async function CampaignAnalyticsPage({ params }: PageProps) {
             stage_goal: campaign.stage_goal ?? null,
             message_template: campaign.message_template ?? null,
             target_filter: (campaign.target_filter as Record<string, unknown> | null) ?? null,
+            target_level: campaign.target_level ?? null,
+            bill_state: campaign.bill_state ?? null,
             bill_ref: campaign.bill_ref ?? null,
             direction: position ?? null,
           }}
@@ -631,6 +633,25 @@ export default async function CampaignAnalyticsPage({ params }: PageProps) {
                     target_level: campaign.target_level ?? null,
                   }}
                 />
+
+      {/* The main campaign's own link writes letters too. Its page never said
+          to whom, while every action's page did. */}
+      {!campaign.parent_campaign_id && !topic && !isSignon && campaign.campaign_type !== 'storytelling' && (
+        <div className="mb-8">
+          <WhoGetsLettersCard
+            campaign={{
+              target_filter: (campaign.target_filter as Record<string, unknown> | null) ?? null,
+              target_level: campaign.target_level ?? null,
+              bill_state: campaign.bill_state ?? null,
+            }}
+            hasParent={false}
+            slug={slug}
+            readOnly
+            caption="For letters sent from this campaign's own link. Each action above has its own list on its page."
+          />
+        </div>
+      )}
+
                 {!topic && campaign.message_template && (
                   <CampaignTalkingPoints
                     template={campaign.message_template}

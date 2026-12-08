@@ -1,5 +1,6 @@
 'use client';
 
+import { targetModeNote } from '@/lib/recipient-rule';
 import { useEffect, useMemo, useState } from 'react';
 import { US_STATES } from '@/lib/constants';
 
@@ -49,6 +50,7 @@ export function TargetPicker({
   onModeChange,
   onOfficialsChange,
   onPartyChange,
+  hasParent = false,
 }: {
   mode: TargetMode;
   officials: TargetOfficial[];
@@ -59,6 +61,8 @@ export function TargetPicker({
   onModeChange: (m: TargetMode) => void;
   onOfficialsChange: (o: TargetOfficial[]) => void;
   onPartyChange: (p: TargetParty) => void;
+  /** True when this is an action under a campaign. Decides what the note says about supporters with no match. */
+  hasParent?: boolean;
 }) {
   // Browsable roster: people pick from checkboxes, they don't recall names.
   const [scope, setScope] = useState<'us-senate' | 'us-house' | 'state'>(level === 'state' || (!level && billState) ? 'state' : 'us-senate');
@@ -154,6 +158,9 @@ export function TargetPicker({
           </label>
         ))}
       </div>
+      <p className="mb-3 text-sm text-gray-600 dark:text-gray-400" data-testid="target-mode-note">
+        {targetModeNote(mode, hasParent)}
+      </p>
 
       {mode === 'officials' && (
         <div className="space-y-3">

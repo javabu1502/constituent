@@ -8,6 +8,7 @@ import Link from 'next/link';
 import { trackEvent } from '@/lib/analytics';
 import { Button } from '@/components/ui/Button';
 import { parseTalkingPoints, MAX_REQUIRED_POINTS, templateToPointBoxes, pointBoxesToTemplate } from '@/lib/talking-points';
+import { othersNote } from '@/lib/recipient-rule';
 import { TalkingPointBoxes } from '@/components/campaign/TalkingPointBoxes';
 import { recipientsModePayload, COMMITTEE_ADDRESS_RULES } from '@/lib/committee-recipients';
 import { LetterAnatomyPanel } from '@/components/campaign/LetterAnatomyPanel';
@@ -1183,6 +1184,7 @@ export function CampaignForm({
           onModeChange={setTargetMode}
           onOfficialsChange={setTargetOfficials}
           onPartyChange={setTargetParty}
+          hasParent={!!parentCampaignId}
         />
       )}
 
@@ -1197,19 +1199,27 @@ export function CampaignForm({
               <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">
                 Supporters whose own legislators sit on the committee write to those legislators.
               </p>
-              {COMMITTEE_ADDRESS_RULES.map(([value, label]) => (
-                <label key={value} className="flex items-start gap-2 py-1 text-sm text-gray-700 dark:text-gray-300 cursor-pointer">
-                  <input
-                    type="radio"
-                    name="recipientsMode"
-                    value={value}
-                    checked={recipientsModeSel === value}
-                    onChange={() => setRecipientsModeSel(value)}
-                    className="mt-0.5"
-                  />
-                  <span>{label}</span>
-                </label>
-              ))}
+              {extraRecipients.length === 0 ? (
+                // The two choices below only mean something once there is an
+                // address. Without one, say what really happens.
+                <p className="text-sm text-gray-700 dark:text-gray-300" data-testid="committee-no-address-note">
+                  {othersNote(true)} Add the committee&apos;s address to give them somewhere to write.
+                </p>
+              ) : (
+                COMMITTEE_ADDRESS_RULES.map(([value, label]) => (
+                  <label key={value} className="flex items-start gap-2 py-1 text-sm text-gray-700 dark:text-gray-300 cursor-pointer">
+                    <input
+                      type="radio"
+                      name="recipientsMode"
+                      value={value}
+                      checked={recipientsModeSel === value}
+                      onChange={() => setRecipientsModeSel(value)}
+                      className="mt-0.5"
+                    />
+                    <span>{label}</span>
+                  </label>
+                ))
+              )}
             </fieldset>
           ) : extraRecipients.length > 0 && (
             <p className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">

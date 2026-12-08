@@ -31,6 +31,10 @@ export const extraCopy = {
     notOnTitle: (n: string) => `Your officials are not on ${n}`,
     notOnBody: (n: string) => `Right now only the members of ${n} are deciding this, and they hear only from people they represent.`,
     broaderLink: 'Write to your own officials about this',
+    notPickedTitle: 'None of your officials are part of this action',
+    notPickedBody: 'This action writes to specific officials, and they hear only from the people they represent. None of them represent your address.',
+    notPartyBody: 'This action writes to officials from one party, and they hear only from the people they represent. None of your officials are in that group.',
+    notPickedShare: (headline: string) => `"${headline}". See if your officials are part of it.`,
     routedTo: (r: string) =>
       r === 'members' ? 'Your letter goes to your legislators on this committee. It does not go to the committee address.'
       : r === 'unplaced' ? 'We could not place your address, so your letter goes to the committee. Check your address if you want it to reach your own legislators.'
@@ -71,6 +75,10 @@ export const extraCopy = {
     notOnTitle: (n: string) => `Sus funcionarios no están en ${n}`,
     notOnBody: (n: string) => `Por ahora solo los miembros de ${n} deciden esto, y solo escuchan a las personas que representan.`,
     broaderLink: 'Escriba a sus propios funcionarios sobre esto',
+    notPickedTitle: 'Ninguno de sus funcionarios es parte de esta acción',
+    notPickedBody: 'Esta acción escribe a funcionarios específicos, y ellos solo escuchan a las personas que representan. Ninguno representa su dirección.',
+    notPartyBody: 'Esta acción escribe a funcionarios de un solo partido, y ellos solo escuchan a las personas que representan. Ninguno de sus funcionarios está en ese grupo.',
+    notPickedShare: (headline: string) => `"${headline}". Vea si sus funcionarios son parte de esto.`,
     routedTo: (r: string) =>
       r === 'members' ? 'Su carta va a sus legisladores que están en este comité. No va a la dirección del comité.'
       : r === 'unplaced' ? 'No pudimos ubicar su dirección, así que su carta va al comité. Revise su dirección si quiere que llegue a sus propios legisladores.'
