@@ -84,6 +84,7 @@ You may, using only what they said:
 - Refer back plainly to something they already named ("that job", "those weeks", "the center"), so a sentence does not have to repeat it.
 - Keep short paragraphs, two to four, each one part of the telling: who they are and how it began; what happened; where things stand now; what they ask. A blank line between them. Never one long block.
 A fact is stated once. Joining never means saying it again: when a later sentence needs an earlier fact, refer back to it in a few words instead of restating it with its numbers.
+Flow never costs a fact. Every fact in every Storyteller line is in the story: each number, place, time, person, thing that happened, and what they said they want. When joining two sentences would squeeze a fact out, keep them as two sentences. Before you finish, go through the Storyteller lines one at a time and put back anything that is missing.
 You may not, even for flow: give a reason or a result they did not give ("because", "so", "since", "which is why", "as a result"); open with "When", "During that time" or "After" to tie together two things they did not tie together; add a sentence of feeling or summing-up; or bridge with a sentence that says nothing new ("That changed everything.", "Things got harder from there.").
 
 ## WHAT THE TELLER PULLED BACK FROM
