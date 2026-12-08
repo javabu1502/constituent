@@ -21,6 +21,8 @@ export interface HubTab {
  * Tabs are rendered eagerly and hidden with CSS rather than unmounted, so
  * switching never refetches and a panel's own state survives.
  */
+const OLD_TAB_IDS: Record<string, string> = { overview: 'actions', messages: 'people' };
+
 export function CampaignHubTabs({ tabs }: { tabs: HubTab[] }) {
   const usable = tabs.filter((t) => t.panel);
   const [active, setActive] = useState(usable[0]?.id ?? '');
@@ -30,7 +32,9 @@ export function CampaignHubTabs({ tabs }: { tabs: HubTab[] }) {
   // instruction to click the second tab. Read on mount rather than during
   // render: the server has no location, and reading it there would not match.
   useEffect(() => {
-    const fromUrl = new URLSearchParams(window.location.search).get('tab');
+    const raw = new URLSearchParams(window.location.search).get('tab');
+    // Links saved before the tabs were renamed still open the right one.
+    const fromUrl = raw ? OLD_TAB_IDS[raw] ?? raw : null;
     if (fromUrl && usable.some((t) => t.id === fromUrl)) setActive(fromUrl);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

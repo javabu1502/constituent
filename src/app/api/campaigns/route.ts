@@ -144,11 +144,6 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: 'Unknown committee' }, { status: 400 });
       }
     }
-    // A committee action needs its committee. Without one, an address meant
-    // only for supporters with no member on it would get every letter.
-    if (stage_goal === 'committee' && !target_committee) {
-      return NextResponse.json({ error: 'Pick the committee this action writes to' }, { status: 400 });
-    }
     parent = parentRow;
   }
 

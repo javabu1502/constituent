@@ -169,7 +169,7 @@ export function letterAnatomy(opts: {
     parts.push({
       label: 'Your points',
       source: 'org',
-      sample: points.join(' '),
+      sample: points.join('\n'),
       note:
         opts.coverage === 'fit'
           ? 'Exactly as you wrote them. A letter carries only the points that match what the supporter wrote.'

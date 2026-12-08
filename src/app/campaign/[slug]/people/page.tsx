@@ -67,7 +67,9 @@ export default async function ActionPeoplePage({ params }: PageProps) {
   const summary = index?.own(campaign.id as string) ?? null;
   const people = index ? actionPeople(index.ownRows(campaign.id as string)) : [];
   const count = summary ? actionCountLine(kind, summary) : null;
-  const csv = !isDemo && campaign.is_official === false;
+  // The file is built from the letter flow's records, so a story or sign-on
+  // action would download with no one in it.
+  const csv = !isDemo && campaign.is_official === false && kind !== 'story' && kind !== 'signon';
 
   return (
     <div className="max-w-5xl mx-auto px-4 py-8">

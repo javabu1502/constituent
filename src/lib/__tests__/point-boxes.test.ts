@@ -40,7 +40,12 @@ describe('the sample letter shows the organisation\'s points', () => {
     const parts = letterAnatomy({ level: 'federal', billRef: 'H.R. 1', talkingPoints: ['Point one.', 'Point two.'] });
     const points = parts.find((p) => p.label === 'Your points');
     expect(points?.source).toBe('org');
-    expect(points?.sample).toBe('Point one. Point two.');
+    expect(points?.sample).toBe('Point one.\nPoint two.');
+  });
+
+  it('keeps points apart even when they have no full stop', () => {
+    const parts = letterAnatomy({ level: 'federal', talkingPoints: ['Child care costs more than rent', 'Providers are closing'] });
+    expect(parts.find((p) => p.label === 'Your points')?.sample).toBe('Child care costs more than rent\nProviders are closing');
   });
 
   it('has no points part without points', () => {

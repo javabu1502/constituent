@@ -1,6 +1,6 @@
 'use client';
 
-import { useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 
 const PLACEHOLDERS = [
   'Child care now costs more than rent for many families here',
@@ -30,8 +30,21 @@ function PointBox({
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    el.style.height = 'auto';
-    el.style.height = `${el.scrollHeight}px`;
+    const fit = () => {
+      el.style.height = 'auto';
+      el.style.height = `${el.scrollHeight}px`;
+    };
+    fit();
+    // The text wraps again when the box changes width, so measure again.
+    if (typeof ResizeObserver === 'undefined') return;
+    let width = el.clientWidth;
+    const ro = new ResizeObserver(() => {
+      if (el.clientWidth === width) return;
+      width = el.clientWidth;
+      fit();
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
   }, [value]);
   return (
     <textarea
@@ -43,6 +56,8 @@ function PointBox({
       placeholder={placeholder}
       onChange={(e) => onChange(e.target.value)}
       onKeyDown={(e) => {
+        // Enter that accepts an input-method candidate is not a new point.
+        if (e.nativeEvent.isComposing || e.keyCode === 229) return;
         if (e.key === 'Enter') {
           e.preventDefault();
           onEnter();
@@ -69,10 +84,16 @@ export function TalkingPointBoxes({
   firstId?: string;
 }) {
   const refs = useRef<Array<HTMLTextAreaElement | null>>([]);
-  const focusAt = (i: number) => {
-    // After the new box renders.
-    setTimeout(() => refs.current[i]?.focus(), 0);
-  };
+  // The box to focus once it exists. A timer could fire before the new box
+  // rendered, which left the cursor on the Add button.
+  const pendingFocus = useRef<number | null>(null);
+  const focusAt = (i: number) => { pendingFocus.current = i; };
+  useEffect(() => {
+    const i = pendingFocus.current;
+    if (i === null) return;
+    pendingFocus.current = null;
+    refs.current[i]?.focus();
+  }, [boxes]);
 
   const update = (i: number, value: string) => {
     if (!/[\r\n]/.test(value)) {
@@ -80,7 +101,10 @@ export function TalkingPointBoxes({
       return;
     }
     // A pasted list: each line is its own point.
-    const lines = value.replace(/\r/g, '').split('\n').map((l) => l.trim()).filter(Boolean);
+    const pasted = value.replace(/\r/g, '').split('\n').map((l) => l.trim()).filter(Boolean);
+    // Never more boxes than the limit: lines past it join the last box.
+    const room = Math.max(1, max - (boxes.length - 1));
+    const lines = pasted.length > room ? [...pasted.slice(0, room - 1), pasted.slice(room - 1).join(' ')] : pasted;
     const next = [...boxes.slice(0, i), ...(lines.length ? lines : ['']), ...boxes.slice(i + 1)];
     onChange(next);
     focusAt(i + Math.max(lines.length, 1) - 1);
