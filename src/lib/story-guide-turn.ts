@@ -24,7 +24,7 @@ import {
   ASKS_ABOUT_DATA, addQuestionMark, consentLine, contentSufficient, sameSubject, stripConsent, checkReply, SAID_WHY, dropSecondAlternative, stripOpener, storyQuestionCount, unaskedKinds, cleanReply, correctionFor, earlierGuideQuestions, firstQuestionOnly, hardshipIn, isAskLine, langOf, shapeReply, statedFacts, deathsIn, dontKnowQuestions, twoDontKnows, pendingStated, OUTCOME_NEXT, assumesIsWhatIsAsked,
   type Lang, type Violation, type GuardId,
 } from './story-guide-guards';
-import { buildGuideBlocks, GUIDE_MAX_TOKENS, JUDGE_MAX_TOKENS, JUDGE_SYSTEM, judgeInput, type GuideCampaign } from './story-guide-prompt';
+import { buildGuideBlocks, GUIDE_MAX_TOKENS, JUDGE_MAX_TOKENS, JUDGE_SYSTEM, judgeInput, thinNote, type GuideCampaign } from './story-guide-prompt';
 import { declinedQuestions } from './copy/storyteller';
 
 export { GUIDE_MAX_TOKENS, JUDGE_MAX_TOKENS };
@@ -291,7 +291,7 @@ async function storyTurnBody(input: StoryTurnInput): Promise<StoryTurn> {
   if (judge && sufficient) {
     try {
       calls.judge++;
-      judged = parseJudge(await judge(JUDGE_SYSTEM, judgeInput(campaign, messages, declinedQuestions(messages), deathsIn(messages))));
+      judged = parseJudge(await judge(JUDGE_SYSTEM, judgeInput(campaign, messages, declinedQuestions(messages), deathsIn(messages), words < THIN_STORY_WORDS ? thinNote(words) : '')));
     } catch {
       judged = null;
     }
