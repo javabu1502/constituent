@@ -93,8 +93,10 @@ export function OrgDashboard({
   // carrying no bill (an off-session budget ask, say) had a null bill_state
   // and fell into the federal section. It still names the state when it has
   // one, which is what gives the section its heading.
-  // A campaign made of actions has no target level of its own: it sits with
-  // its bill's level, or in a plain "Campaigns" section when it has no bill.
+  // A campaign made of actions sits with its bill's level. With no bill it
+  // sits with the level it was given, when it has one (a state budget ask
+  // with no bill number still belongs with its state), and otherwise in a
+  // plain "Campaigns" section.
   const isTopicRow = (c: CampaignRow) => c.campaign_type === 'topic';
   const scopeOf = (c: CampaignRow) =>
     isTopicRow(c)
@@ -102,7 +104,11 @@ export function OrgDashboard({
         ? 'state'
         : c.bill_level === 'federal'
           ? 'federal'
-          : 'none'
+          : c.target_level === 'state' && c.bill_state
+            ? 'state'
+            : c.target_level === 'federal'
+              ? 'federal'
+              : 'none'
       : typeof c.target_level === 'string' && c.target_level
       ? c.target_level
       : c.bill_state
