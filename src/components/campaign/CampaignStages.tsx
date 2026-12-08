@@ -5,7 +5,7 @@ import { getCommittee } from '@/lib/committees';
 import { getStateCommittee } from '@/lib/state-committees';
 import { getCountsIndex } from '@/lib/campaign-counts';
 import { fetchAllRowsIn } from '@/lib/paged';
-import { actionKind, actionCountLine, ownAction, ACTION_KIND_LABELS } from '@/lib/campaign-actions';
+import { actionKind, actionCountLine, ownAction, campaignLegislatureState, ACTION_KIND_LABELS } from '@/lib/campaign-actions';
 import { actionBill } from '@/lib/action-bill';
 import { BillOutcomeControl } from '@/components/campaign/BillOutcomeControl';
 
@@ -126,16 +126,17 @@ export async function CampaignStages({
   // Official weigh-ins and demos never take actions. The API refuses a child
   // under an official weigh-in as well.
   const canAdd = !isDemo && !campaign.is_official && ownKind === 'letter';
+  const legislatureState = campaignLegislatureState(campaign);
   const parentQuery = `parent=${campaign.id}&parent_slug=${campaign.slug}&parent_name=${encodeURIComponent(campaign.headline)}`;
   const letterHref = `/campaign/create?type=advocacy&${parentQuery}&target=${campaign.target_level ?? 'federal'}${
-    campaign.bill_level === 'state' && campaign.bill_state ? `&state=${campaign.bill_state}` : ''
+    legislatureState ? `&state=${legislatureState}` : ''
   }${reachable > 0 ? `&supporters=${reachable}` : ''}${
     campaign.campaign_type === 'topic' && !campaign.direction ? '&needs_direction=1' : ''
   }`;
   const storyHref = `/campaign/create?type=storytelling&${parentQuery}`;
   // A sign-on action lists its signers by the same chambers as the campaign.
   const signonHref = `/campaign/create?type=signon&${parentQuery}&target=${campaign.target_level ?? 'federal'}${
-    campaign.bill_level === 'state' && campaign.bill_state ? `&state=${campaign.bill_state}` : ''
+    legislatureState ? `&state=${legislatureState}` : ''
   }`;
 
   return (
