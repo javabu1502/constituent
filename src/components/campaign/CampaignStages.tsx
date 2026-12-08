@@ -196,7 +196,10 @@ export async function CampaignStages({
           {hasOwnAction && (
           <li className="py-3 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
             <div className="min-w-0">
-              <Link href={`/campaign/${campaign.slug}/people`} className="text-sm font-medium text-gray-900 dark:text-white hover:underline">
+              {/* A story collection's people are shown without names, so its
+                  row opens the page where the stories are, not a list of
+                  "A storyteller". */}
+              <Link href={ownRow.kind === 'story' ? `/campaign/${campaign.slug}` : `/campaign/${campaign.slug}/people`} className="text-sm font-medium text-gray-900 dark:text-white hover:underline">
                 {campaign.headline}
               </Link>
               <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
@@ -228,7 +231,7 @@ export async function CampaignStages({
             return (
               <li key={s.id} className="py-3 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
                 <div className="min-w-0">
-                  <Link href={`/campaign/${s.slug}/people`} className="text-sm font-medium text-gray-900 dark:text-white hover:underline">
+                  <Link href={actionKind(s.campaign_type) === 'story' ? `/campaign/${s.slug}/analytics` : `/campaign/${s.slug}/people`} className="text-sm font-medium text-gray-900 dark:text-white hover:underline">
                     {s.headline}
                   </Link>
                   <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">

@@ -20,7 +20,6 @@ const FILES = [
   'src/components/campaign/DeleteCampaignButton.tsx',
   'src/components/campaign/BillStatusPanel.tsx',
   'src/components/campaign/ActionSetupPanel.tsx',
-  'src/app/dashboard/actions/page.tsx',
   'src/app/campaign/create/page.tsx',
   'src/app/campaign/[slug]/report/page.tsx',
   'src/app/api/campaigns/[slug]/route.ts',
@@ -78,9 +77,9 @@ describe('org-facing wording', () => {
     ].filter((f) => unchecked.includes(f)));
   });
 
-  it('the nav says Actions and points at /dashboard/actions', () => {
+  it('the nav has no all-actions page', () => {
     const nav = readFileSync(join(root, 'src/components/layout/OrgNav.tsx'), 'utf8');
-    expect(nav).toContain("{ href: '/dashboard/actions', label: 'Actions' }");
+    expect(nav).not.toContain('/dashboard/actions');
   });
 
   it('the supporter email does not call the action a step', () => {

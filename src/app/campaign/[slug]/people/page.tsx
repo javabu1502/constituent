@@ -92,7 +92,7 @@ export default async function ActionPeoplePage({ params }: PageProps) {
           )}
         </p>
         <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-sm">
-          {campaign.parent_campaign_id && (
+          {(campaign.parent_campaign_id || kind === 'story') && (
             <Link href={`/campaign/${slug}/analytics`} className="font-medium text-purple-700 dark:text-purple-300 hover:underline">
               {kind === 'story' ? 'Read the stories' : 'Action details'}
             </Link>
