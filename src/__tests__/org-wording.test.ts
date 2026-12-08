@@ -80,6 +80,7 @@ describe('org-facing wording', () => {
   it('the nav has no all-actions page', () => {
     const nav = readFileSync(join(root, 'src/components/layout/OrgNav.tsx'), 'utf8');
     expect(nav).not.toContain('/dashboard/actions');
+    expect(nav).toContain("{ href: '/dashboard/advocacy', label: 'Advocacy' }");
   });
 
   it('the supporter email does not call the action a step', () => {
