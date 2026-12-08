@@ -60,7 +60,7 @@ describe('the writer with a fact list', () => {
     const systems: string[] = [];
     await composeStory({
       messages, language: 'en',
-      complete: async (blocks) => { systems.push(blocks.map((b) => b.text).join('\n')); return story; },
+      complete: async (blocks: { text: string }[]) => { systems.push(blocks.map((b) => b.text).join('\n')); return story; },
       completeFacts: async () => JSON.stringify({ facts: [
         { fact: 'I am a line cook in Reno.', kind: 'who', order: 0 },
         { fact: 'My mother had hip surgery in March.', kind: 'happened', order: 1 },

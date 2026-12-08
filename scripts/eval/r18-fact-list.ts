@@ -62,7 +62,7 @@ const repeats = (text: string) => {
 async function write(messages: Msg[], language: 'en' | 'es', withFacts: boolean): Promise<string> {
   const r = await composeStory({
     messages, language,
-    complete: (blocks, user, max, feature) => callClaude(blocks, user, max, { feature }),
+    complete: (blocks: never, user: string, max: number, feature: string) => callClaude(blocks, user, max, { feature }),
     ...(withFacts ? { completeFacts: (blocks: never, user: string, max: number, feature: string) => callClaude(blocks, user, max, { feature, temperature: 0 }) } : {}),
     judge: (system: string, user: string) => callClaude(system, user, 200, { model: EXTRAS_MODEL, temperature: 0, feature: 'story-title-check' }),
   } as never);
