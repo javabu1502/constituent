@@ -119,9 +119,8 @@ export function CampaignForm({
   // the conversion. Host is checked against their org_url server-side.
   const [redirectUrl, setRedirectUrl] = useState(edit?.initial.redirectUrl ?? '');
   // Storytelling only. Up to 3, asked after the story, every one skippable.
-  const [storyQuestions, setStoryQuestions] = useState<{ id: string; text: string }[]>(
-    edit?.initial.storyQuestions ?? []
-  );
+  // Kept only so an old campaign's questions are not wiped by an edit. The form no longer sets any.
+  const storyQuestions: { id: string; text: string }[] = edit?.initial.storyQuestions ?? [];
   const [talkingPointsCoverage, setTalkingPointsCoverage] = useState<'all' | 'fit'>(edit?.initial.talkingPointsCoverage ?? 'all');
   const talkingPointCount = parseTalkingPoints(messageTemplate).length;
 
@@ -279,7 +278,9 @@ export function CampaignForm({
       ? (parentBill ? parentBill.split(',')[0].trim() : null)
       : resolvedBill?.ref ?? null;
   // An action about its own bill has its own position, which starts as the campaign's.
-  const showOwnStand = actionBillMode && pickerOpen;
+  // A sign-on letter says where it stands in its own words, so it is asked
+  // only once a bill is linked, and only to record how that bill ended.
+  const showOwnStand = actionBillMode && pickerOpen && (!isSignon || !!resolvedBill);
   const resetToCampaignBill = () => {
     setDifferentBill(false);
     setBillLevel('');
@@ -1552,8 +1553,10 @@ export function CampaignForm({
 
       )}
       {showOwnStand && renderStand(
-        'Where you stand on this bill',
-        'The letters for this action ask officials to take this position. With no position, the guide asks each supporter where they stand.',
+        isSignon ? 'Does the letter support or oppose this bill?' : 'Where you stand on this bill',
+        isSignon
+          ? 'Used on your reports to show whether the bill ended the way the letter asked.'
+          : 'The letters for this action ask officials to take this position. With no position, the guide asks each supporter where they stand.',
       )}
 
       {isTopic && languageField}
@@ -1794,50 +1797,9 @@ export function CampaignForm({
             />
           </div>
 
-          {/* Asked AFTER the story is written, and every one skippable. The
-              guide is trauma-informed and must not become a form:
-              src/lib/interview-system-prompt.ts. */}
-          <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-              Questions after the story <span className="text-gray-400 dark:text-gray-500 font-normal">(optional)</span>
-            </label>
-            <p className="text-xs text-gray-500 dark:text-gray-400 mb-3">
-              Asked after the story is written. A storyteller can skip any of them.
-            </p>
-            {storyQuestions.map((q, i) => (
-              <div key={q.id} className="flex items-start gap-2 mb-2">
-                <input
-                  type="text"
-                  value={q.text}
-                  onChange={(e) =>
-                    setStoryQuestions(storyQuestions.map((x, xi) => (xi === i ? { ...x, text: e.target.value } : x)))
-                  }
-                  maxLength={200}
-                  placeholder="e.g., Roughly how many children in your household does this affect?"
-                  className="flex-1 min-w-0 px-4 py-2.5 border border-gray-300 dark:border-gray-600 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-600 bg-surface dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500"
-                />
-                <button
-                  type="button"
-                  onClick={() => setStoryQuestions(storyQuestions.filter((_, xi) => xi !== i))}
-                  aria-label={`Remove question ${i + 1}`}
-                  className="px-3 py-2.5 text-sm text-gray-500 hover:text-red-700 dark:text-gray-400 dark:hover:text-red-400"
-                >
-                  Remove
-                </button>
-              </div>
-            ))}
-            {storyQuestions.length < 3 ? (
-              <button
-                type="button"
-                onClick={() => setStoryQuestions([...storyQuestions, { id: `q${Date.now().toString(36)}`, text: '' }])}
-                className="text-sm font-medium text-purple-700 dark:text-purple-300 hover:underline"
-              >
-                + Add a question
-              </button>
-            ) : (
-              <p className="text-xs text-gray-500 dark:text-gray-400">Three is the maximum.</p>
-            )}
-          </div>
+          {/* "Questions after the story" was here. Dropped 2026-12-08 (Jared):
+              no campaign had set any, and the answers were never shown to the
+              organization. The columns stay in the database, unused. */}
 
           {/* Usage statement */}
           <div>

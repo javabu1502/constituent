@@ -88,7 +88,10 @@ export function StorytellerFlow({ campaign }: { campaign: Campaign }) {
   // Optional questions the organization added. Asked here, after the story is
   // written, never before it, and every one can be left blank. The guide is
   // trauma-informed and must not turn into a form.
-  const storyQuestions = (campaign.story_questions ?? []).filter((q) => q.text?.trim());
+  // The organization's own questions after the story were dropped
+  // 2026-12-08: none were ever set and the answers were never shown. Nothing
+  // is asked, whatever an old row holds.
+  const storyQuestions: { id: string; text: string }[] = [];
   const [questionAnswers, setQuestionAnswers] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
 
