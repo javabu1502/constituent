@@ -10,7 +10,7 @@ import { sanitizeAiJurisdiction, getJurisdiction, jurisdictionSource } from '@/l
 import { validateCampaignAsk, campaignAskProblem } from '@/lib/envelope';
 import { detectLanguage, joinOriginalTurns, translateToEnglish, translateToSpanish, type SupportedLanguage } from '@/lib/language';
 import { cleanBillTitle, officialTitleGuard, answerTurns, letterProblems, pointBlockRun, stripLetterProblemsDetailed, stripCadenceDetailed, cadenceSentences, collapsedByChecks, restoreLostPoints,
-  restorePersonSentences, cosponsorToSupport, missingSupporterFigures, standingFromPhrase, standingOpening, openingHasStanding, statedDoubt, subjectUnsupported, askBorrowedSentences, askLeadSentences, askLeadRepeatsBody, dropRepeatedSentences, dropCoveredByOpening, cutBackKeepsPoint, dedupeStanding, type LetterContext } from '@/lib/letter-fidelity';
+  restorePersonSentences, cosponsorToSupport, missingSupporterFigures, standingFromPhrase, standingOpening, openingHasStanding, statedDoubt, subjectUnsupported, askBorrowedSentences, askLeadSentences, askLeadRepeatsBody, dropRepeatedSentences, dropCoveredByOpening, openingEchoInBody, cutBackKeepsPoint, dedupeStanding, type LetterContext } from '@/lib/letter-fidelity';
 import { judgeClaims, claimRedraftNote, redraftLoses, type ClaimVerdict, type PersonStance } from '@/lib/claim-judge';
 import { readStance } from '@/lib/person-stance';
 import { weavePlan, weavePlanText, reorderBlock } from '@/lib/letter-weave';
@@ -372,8 +372,8 @@ export async function draftCoreMessage(dataIn: CoreInput, campaignIn: CoreCampai
   const longTarget = Math.min(longWords - 20, longTargetBase + pointRoom);
   const longWordsFull = Math.min(380, longWordsFullBase + pointRoom);
   const talkingPointsRule = requireAllPoints
-    ? `- The organization's talking points are listed as separate items. Carry EVERY one of them (there are ${points.length}) into the letter, each in your own words and in the constituent's voice, in whatever order reads best. Whatever a point says, it goes in: you may reword it and combine it with the constituent's reasons, but you may not skip it, soften it, shorten it to nothing, or judge whether it is good, relevant or sensible. A point may be one short sentence. Work the points into the letter's connecting sentences where that reads naturally. Numbers from the talking points may be used. Never paste.`
-    : '- Use the campaign\'s talking points that fit what the constituent wrote, in your own order and your own words, and leave out any that do not fit. Do not stretch a point to make it fit. Numbers from the talking points may be used when they strengthen the case. Never paste.';
+    ? `- The organization's talking points are listed as separate items. Carry EVERY one of them (there are ${points.length}) into the letter, each in your own words and in the constituent's voice, in whatever order reads best. Whatever a point says, it goes in: you may reword it and combine it with the constituent's reasons, but you may not skip it, soften it, shorten it to nothing, or judge whether it is good, relevant or sensible. A point may be one short sentence. Work the points into the letter's connecting sentences where that reads naturally. Numbers from the talking points may be used. Never paste. No run of more than eight words in a row may match the campaign material: every office receiving this campaign reads the same points, so the same sentence in many letters is the form-letter mark they discount. Keep numbers, program names and bill numbers exact; say the rest the way this constituent would say it.`
+    : '- Use the campaign\'s talking points that fit what the constituent wrote, in your own order and your own words, and leave out any that do not fit. Do not stretch a point to make it fit. Numbers from the talking points may be used when they strengthen the case. Never paste. No run of more than eight words in a row may match the campaign material: every office receiving this campaign reads the same points, so the same sentence in many letters is the form-letter mark they discount. Keep numbers, program names and bill numbers exact; say the rest the way this constituent would say it.';
 
   // Who the writer says they are, from their own words (the English translation when they wrote in Spanish).
   const standingSource = original ? [personalWhy] : (interview.filter((m) => m.role === 'user').map((m) => m.content.trim()).length ? interview.filter((m) => m.role === 'user').map((m) => m.content.trim()) : [inOwn].filter(Boolean));
@@ -742,11 +742,14 @@ ${STANDING_NOTE}` : system, user2, original ? 2200 : 1400, { feature: 'core-mess
       // Pasted talking points = identical paragraphs across every
       // participant, the form-letter fingerprint offices dedupe on.
       // Pasted points are the form-letter fingerprint. One retry, and only when two or more points are pasted whole (or the campaign has just the one).
-      const pastedWhole = points.filter((pt) => sharesVerbatimRun(pt, body)).length;
-      if (!pasteRetried && campaign?.message_template && sharesVerbatimRun(campaign.message_template, body) && (pastedWhole >= 2 || points.length <= 1)) {
+      // 2026-12-07 round 13: runs of 15 to 22 words copied from a single point got past the 18-word, two-point bar in most letters. A run
+      // of 12 words from any one point is a pasted point.
+      const pastedPoints = points.filter((pt) => sharesVerbatimRun(pt, body, 12));
+      if (!pasteRetried && campaign?.message_template && (pastedPoints.length >= 1 || (points.length <= 1 && sharesVerbatimRun(campaign.message_template, body)))) {
         pasteRetried = true;
+        const named = pastedPoints.slice(0, 4).map((pt) => `"${pt}"`).join(' ');
         correction =
-          "YOUR PREVIOUS DRAFT COPIED the campaign talking points word for word. Do not paste them. Work in EVERY talking point, each in fresh wording and in the constituent's voice, as its own plain sentence. Do not paste any of them.";
+          `YOUR PREVIOUS DRAFT COPIED campaign talking points word for word${named ? `: ${named}` : ''}. Say ${pastedPoints.length === 1 ? 'that point' : 'each of them'} the way this constituent would, in fresh wording: no more than eight words in a row from the campaign material. Keep numbers, program names and bill numbers exact. ${requireAllPoints ? 'Keep EVERY talking point in the letter.' : 'Keep the points that fit what the constituent wrote.'} Keep everything the constituent said.`;
         rejects.push(`attempt ${attempt}: ${ruleOfCorrection(correction)}`);
         body = '';
         continue;
@@ -1066,6 +1069,12 @@ ${STANDING_NOTE}` : system, user2, original ? 2200 : 1400, { feature: 'core-mess
     if (openingFinal && openingFinal === opening && standing && !openingHasStanding(openingFinal, standing)) {
       const dupKept = dropRepeatedSentences(body, [openingFinal], 1);
       if (dupKept.removed.length) { console.info('[generate-core] code changes: the kept opening was also in the body, removed from the body:', dupKept.removed.length, 'sentences'); body = dupKept.body; }
+    }
+    // The opening said again, longer or reordered, in the body's first sentences: said once. The fuller sentence is the one kept.
+    if (openingFinal) {
+      const echo = openingEchoInBody(openingFinal, body);
+      if (echo.drop === 'body') { console.info('[generate-core] code changes: the body restated the opening, removed from the body:', echo.removed.length, 'sentences'); body = echo.body; }
+      else if (echo.drop === 'opening') { console.info('[generate-core] code changes: the body says the opening more fully, opening dropped:', openingFinal.length, 'chars'); openingFinal = null; }
     }
     const repaired: string[] = [];
     // Never lose the opening: their own stated standing, else the neutral constituent opening.

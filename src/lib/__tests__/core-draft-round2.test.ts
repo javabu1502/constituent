@@ -59,7 +59,7 @@ describe('B3: never lose the ask, subject or opening', () => {
 describe('B2: an 8-point letter is not cut for length', () => {
   const pts = ['Most Nevada workers have no paid family leave through their job.', 'AB 164 provides up to 12 weeks of paid leave for a new child or a serious illness.', 'The program is funded by a small payroll contribution shared by workers and employers.', 'Businesses with fewer than 50 employees get help covering a worker who is on leave.', 'Fathers who take leave stay more involved in caring for their children for years afterward.', 'Mothers recover better after birth when a partner can be home.', 'Thirteen states already run paid leave programs.', 'Workers who have paid leave are more likely to return to the same employer.'];
   const camp = { ...base, bill_level: 'state', target_level: 'state', headline: 'Paid family leave', description: 'Ask your state legislators to support AB 164.', bill_ref: 'AB 164', ask: 'Vote yes on AB 164.', message_template: pts.join('\n') };
-  const long = 'My daughter was born in September and I was back at work five days later, with only five vacation days. Most Nevada workers have no paid family leave through their jobs, and I was one of them. My wife had a C-section and could not lift anything heavier than the baby for six weeks. Her mother drove up from Las Vegas to help for two weeks, and I did what I could in the evenings. AB 164 would give up to 12 weeks of paid leave for a new child or a serious illness. It would be funded by a small payroll contribution that workers and employers share. Businesses with fewer than 50 employees would get help covering a worker who is out, which matters because my company has 22 people. Fathers who take leave stay more involved in caring for their children for years afterward. My wife could have used exactly that kind of help at home. Mothers also recover better after birth when a partner can be home. I stayed back from work only five days, yet thirteen states already run paid leave programs. This is not untested. Workers who have paid leave are more likely to return to the same employer, and I would rather give my employer that loyalty than leave when a baby comes. Later our daughter was readmitted with jaundice, and I took one unpaid week, which cost us about $1,900 in pay that we do not have to spare. I would have stayed home for the first six weeks if I could have.';
+  const long = 'My daughter was born in September and I was back at work five days later, with only five vacation days. Most Nevada workers have no paid family leave through their jobs, and I was one of them. My wife had a C-section and could not lift anything heavier than the baby for six weeks. Her mother drove up from Las Vegas to help for two weeks, and I did what I could in the evenings. AB 164 would give a worker up to 12 weeks of paid leave when a new child arrives or for a serious illness. It would be funded by a small payroll contribution that workers and employers share. Businesses with fewer than 50 employees would get help covering a worker who is out, which matters because my company has 22 people. Fathers who take leave stay more involved with their children, caring for them for years afterward. My wife could have used exactly that kind of help at home. Mothers also recover better after birth when a partner can be home. I stayed back from work only five days, yet thirteen states already run paid leave programs. This is not untested. Workers with paid leave are more likely to come back to the same employer, and I would rather give my employer that loyalty than leave when a baby comes. Later our daughter was readmitted with jaundice, and I took one unpaid week, which cost us about $1,900 in pay that we do not have to spare. I would have stayed home for the first six weeks if I could have.';
   it('accepts a 250-word first draft that carries every point and his story, in one draft', async () => {
     const words = long.split(/\s+/).length;
     expect(words).toBeGreaterThan(235);
@@ -73,6 +73,23 @@ describe('B2: an 8-point letter is not cut for length', () => {
     queue.push(out({ body: long, subject: 'x subject here', opening: 'I am writing as your constituent about family leave.', ask: 'Please vote yes on AB 164.' }));
     await run(camp, ['My daughter was born in September and I was back at work five days later.']);
     expect(calls[0].system).toMatch(/may run to 320 words/);
+  });
+});
+
+describe('round 13: one point copied 12 words in a row is sent back once, naming it', () => {
+  const pt = 'Programs are turning families away because they cannot staff classrooms at the pay they can offer today.';
+  const camp = { ...base, bill_level: 'state', target_level: 'state', headline: 'Child care in the state budget', description: 'Ask your state legislators to fund child care in the budget.', bill_ref: null, ask: 'Fund child care in the budget.', message_template: `${pt}\nChild care costs many families more than their housing.` };
+  const said = ['I direct a child care center in Eau Claire.', 'We have 64 kids and a waitlist of 40 families because I cannot hire assistant teachers at fourteen dollars an hour.'];
+  it('retries with the copied point named, then accepts the reworded draft', async () => {
+    const pasted = 'We have 64 kids and a waitlist of 40 families because I cannot hire assistant teachers at fourteen dollars an hour. Programs are turning families away because they cannot staff classrooms at the pay they can offer today. Child care costs many families more than their housing.';
+    const reworded = 'We have 64 kids and a waitlist of 40 families because I cannot hire assistant teachers at fourteen dollars an hour. Centers like mine turn families away when we cannot fill a classroom at the wages we can pay. Child care costs many families more than their housing.';
+    queue.push(out({ body: pasted, subject: 'A waitlist of 40 families in Eau Claire', opening: 'I direct a child care center in Eau Claire.', ask: 'Please fund child care in the budget.' }), out({ body: reworded, subject: 'A waitlist of 40 families in Eau Claire', opening: 'I direct a child care center in Eau Claire.', ask: 'Please fund child care in the budget.' }));
+    const r = await run(camp, said);
+    expect(r.status).toBe(200);
+    expect(calls.length).toBe(2);
+    expect(calls[1].system).toMatch(/COPIED campaign talking points word for word/);
+    expect(calls[1].system).toContain(pt);
+    expect(r.json.body).toContain('wages we can pay');
   });
 });
 

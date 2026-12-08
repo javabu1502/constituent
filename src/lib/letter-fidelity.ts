@@ -922,6 +922,34 @@ export function dropCoveredByOpening(body: string, opening: string): { body: str
 }
 
 /**
+ * The opening said again in the body, in a longer or reordered sentence (2026-12-07 round 13: "I pay over a grand a month just for my
+ * two-year-old's care." then "I pay over a grand a month just for my two-year-old's care, and I've been paying it since my kid started
+ * going."). dropRepeatedSentences only takes a word-for-word copy and dropCoveredByOpening only a sentence that adds nothing, so these
+ * reached the office as a doubled first line. Only the body's first two sentences are compared, and only when each side has at least five
+ * content words. When the body sentence holds the opening (80% of the opening's words) the opening goes and the body's fuller sentence
+ * leads; when the opening holds the body sentence, that body sentence goes (two body sentences always remain). Nothing is reworded.
+ */
+export function openingEchoInBody(opening: string, body: string): { drop: 'opening' | 'body' | null; body: string; removed: string[] } {
+  const none = { drop: null, body, removed: [] as string[] };
+  const op = new Set(contentStems(opening));
+  if (op.size < 5) return none;
+  const all = splitSentencesRaw(body, { loose: true }).map((x) => x.trim()).filter(Boolean);
+  for (const sent of all.slice(0, 2)) {
+    const st = new Set(contentStems(sent));
+    if (st.size < 5) continue;
+    const shared = [...op].filter((w) => st.has(w)).length;
+    const bodyInOpening = shared / st.size;
+    const openingInBody = shared / op.size;
+    if (bodyInOpening >= 0.8 && all.length > 2) {
+      const paras = body.split(/\n\s*\n/).map((para) => splitSentencesRaw(para, { loose: true }).filter((x) => x.trim() !== sent).join(' ')).filter((x) => x.trim());
+      return { drop: 'body', body: paras.join('\n\n'), removed: [sent] };
+    }
+    if (openingInBody >= 0.8) return { drop: 'opening', body, removed: [opening] };
+  }
+  return none;
+}
+
+/**
  * The ask's own sentence already sits inside a longer body sentence ("... so a state fund is the only way we can offer it." and an ask
  * "A state fund is the only way we can offer it."): the same thing would be said twice. A body sentence that is exactly the lead is
  * handled by dropRepeatedSentences instead. True means the ask should fall back to the plain request line.
