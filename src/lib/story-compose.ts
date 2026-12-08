@@ -8,6 +8,7 @@
  * questions, never from added sentences. The code names any sentence that adds
  * something once, then drops it.
  */
+import { extractStoryFacts, factListEnabled, factListNote, type FactsComplete } from './story-facts';
 import { extractJSON, deDash } from './claude';
 import { looksSpanish } from './interview-handoff';
 import { crisisAnsweredNote, crisisTurns } from './crisis-turns';
@@ -35,6 +36,8 @@ export interface ComposeInput {
   currentTitle?: string;
   revisionNote?: string;
   complete: ComposeComplete;
+  /** The call that lists the teller's facts before the story is written. Left out, the story is written without a list. */
+  completeFacts?: FactsComplete;
   /** The cheap model (Haiku) that checks the title. Absent: the title is kept as written. */
   judge?: ComposeJudge;
 }
@@ -252,7 +255,11 @@ export async function composeStory(input: ComposeInput): Promise<ComposeResult> 
     : transcript;
   const systemBase = isRevision ? STORY_REVISE_PROMPT : STORY_COMPOSE_PROMPT;
   const declined = declinedNoteFor(declinedExchanges(messages));
-  const lengthNote = (isRevision ? '' : lengthNoteFor(tellerWords, askState, candidate.text) + declined) + crisisNote;
+  // Step one: their facts as a checklist, so the writer loses none of them. A revision works from the draft the teller
+  // already has, and a failed or slow list is simply left out: the story is written as before.
+  const facts = !isRevision && input.completeFacts && factListEnabled() ? await extractStoryFacts(transcript, input.completeFacts) : [];
+  if (!isRevision) log.push(`fact list: ${facts.length} items`);
+  const lengthNote = (isRevision ? '' : lengthNoteFor(tellerWords, askState, candidate.text) + declined) + crisisNote + factListNote(facts);
 
   /** The ask for a composed draft: the model's own, when it is in their words; null when it said they declined (and code did not
    *  find a reply to the ask question); the reply itself when the judgement is missing. */
