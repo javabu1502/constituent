@@ -64,6 +64,13 @@ export interface CampaignEditInitial {
   ownBill?: boolean;
 }
 
+/** What a state calls its lower chamber, in full: Assembly, House of Delegates, House. */
+function lowerChamberLabel(state: string): string {
+  if (!state) return 'House';
+  const name = chamberName(state, 'lower');
+  return name === 'Delegates' ? 'House of Delegates' : name === 'House of Representatives' ? 'House' : name;
+}
+
 export function CampaignForm({
   initialType,
   edit,
@@ -192,6 +199,8 @@ export function CampaignForm({
   const [firstAction, setFirstAction] = useState<'letter' | 'story' | 'signon' | 'later'>('letter');
   // A new campaign with no bill says who it writes to. With a bill, the bill decides.
   const [topicState, setTopicState] = useState('');
+  const topicCreate = isTopic && !edit;
+  const topicLevel: 'federal' | 'state' = targetLevel === 'state' ? 'state' : 'federal';
   const [stageGoal, setStageGoal] = useState<string>(
     firstLetterAction && searchParams.get('goal') === 'committee' ? '' : searchParams.get('goal') || '',
   );
@@ -219,11 +228,14 @@ export function CampaignForm({
   const [usageTags, setUsageTags] = useState<string[]>(edit?.initial.usageTags ?? []);
 
   // Optional related bill
-  const [billLevel, setBillLevel] = useState<BillLevel>(edit?.initial.resolvedBill?.level ?? '');
+  // On a new campaign the bill search takes its level from "Who does this
+  // campaign write to?", so it starts where that question starts.
+  const [billLevel, setBillLevel] = useState<BillLevel>(edit?.initial.resolvedBill?.level ?? (initialType === 'topic' && !edit ? 'federal' : ''));
 
+  const [resolvedBill, setResolvedBill] = useState<ResolvedBill | null>(edit?.initial.resolvedBill ?? null);
   // Does this campaign reach Congress? Only then does the issue area carry a
   // Library of Congress topic through CWC; otherwise it is display only.
-  const needsLocTopic = isSignon ? false : isTopic ? billLevel === 'federal' : targetLevel === 'federal' || targetLevel === 'both' || billLevel === 'federal';
+  const needsLocTopic = isSignon ? false : isTopic ? billLevel === 'federal' && (!!edit || !!resolvedBill) : targetLevel === 'federal' || targetLevel === 'both' || billLevel === 'federal';
 
   // A campaign made of actions can link a bill at either level; its letter
   // actions pick who they write to.
@@ -239,6 +251,16 @@ export function CampaignForm({
     }
   };
   const [billState, setBillState] = useState(edit?.initial.resolvedBill?.state ?? '');
+  /** A new campaign's level and state, set once and handed to the bill search. Changing either clears a bill already picked. */
+  const chooseTopicLevel = (level: 'federal' | 'state', stateCode: string) => {
+    setTargetLevel(level);
+    setTopicState(level === 'state' ? stateCode : '');
+    setBillLevel(level);
+    setBillState(level === 'state' ? stateCode : '');
+    setBillQuery('');
+    setBillCandidates(null);
+    resetBill();
+  };
   // Local campaigns carry their state in bill_state, the way the Reno
   // rezoning case does. Only states we hold rosters for are offered: picking
   // local anywhere else ends the flow with nobody to write to.
@@ -253,7 +275,6 @@ export function CampaignForm({
     edit?.initial.resolvedBill?.state ?? (LOCAL_ROSTER_STATES.length === 1 ? LOCAL_ROSTER_STATES[0] : ''),
   );
   const [billQuery, setBillQuery] = useState(edit?.initial.resolvedBill?.ref ?? '');
-  const [resolvedBill, setResolvedBill] = useState<ResolvedBill | null>(edit?.initial.resolvedBill ?? null);
   // What the default first question would be for this campaign, as the placeholder.
   const openingRef = shortBillRef(resolvedBill?.ref ?? (parentBill ? parentBill.split(',')[0] : null));
   const openingQuestionPlaceholder = openingRef
@@ -613,7 +634,7 @@ export function CampaignForm({
     // Collect every problem at once, in the form's visual order, so one
     // submit shows everything that needs fixing.
     const errs: Record<string, string> = {};
-    if (isTopic && !edit && !resolvedBill && targetLevel === 'state' && !topicState) {
+    if (topicCreate && topicLevel === 'state' && !topicState) {
       errs.topicState = 'Pick the state this campaign writes to.';
     }
     if (campaignType === 'advocacy' && parentCampaignId && !stageGoal) {
@@ -1128,7 +1149,7 @@ export function CampaignForm({
         <>
       {/* Issue Area (advocacy only — storytelling uses the story prompt for
           its topic; actions inherit the parent campaign's issue) */}
-      {!parentCampaignId && !isSignon && (!isTopic || billLevel === 'federal') && (
+      {!parentCampaignId && !isSignon && (!isTopic || (billLevel === 'federal' && (!!edit || !!resolvedBill))) && (
       <div data-field="issueArea">
         <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
           Topic{' '}
@@ -1362,6 +1383,52 @@ export function CampaignForm({
           </button>
         </div>
       )}
+      {/* A new campaign answers this once. The bill search below uses it, so
+          the level and the state are never asked a second time. */}
+      {topicCreate && (
+        <fieldset data-field="topicLevel">
+          <legend className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Who does this campaign write to?</legend>
+          <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">
+            Letter actions in this campaign go to these officials.
+          </p>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {([
+              ['federal', 'Congress'],
+              ['state', 'A state legislature'],
+            ] as const).map(([value, label]) => (
+              <label
+                key={value}
+                className={`flex items-center gap-2 px-3 py-2.5 rounded-lg border text-sm cursor-pointer ${
+                  topicLevel === value
+                    ? 'border-purple-600 bg-purple-50 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300'
+                    : 'border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:border-gray-400'
+                }`}
+              >
+                <input type="radio" name="topicLevel" value={value} checked={topicLevel === value} onChange={() => chooseTopicLevel(value, value === 'state' ? topicState : '')} />
+                {label}
+              </label>
+            ))}
+          </div>
+          {topicLevel === 'state' && (
+            <div className="mt-3" data-field="topicState">
+              <label htmlFor="topic-state" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                Which state <span className="text-red-500">*</span>
+              </label>
+              <select
+                id="topic-state"
+                value={topicState}
+                onChange={(e) => { chooseTopicLevel('state', e.target.value); clearFieldError('topicState'); }}
+                className="w-full sm:w-64 rounded-xl border border-gray-300 dark:border-gray-600 bg-surface dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+              >
+                <option value="">Select a state</option>
+                {US_STATES.map((st) => <option key={st.code} value={st.code}>{st.name}</option>)}
+              </select>
+              <FieldError field="topicState" />
+            </div>
+          )}
+        </fieldset>
+      )}
+
       {pickerOpen && (!signonInherits || actionBillMode) && (
       <div data-field="actionBill">
         <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 mb-2">
@@ -1417,6 +1484,7 @@ export function CampaignForm({
           </div>
         )}
 
+        {!topicCreate && (
         <div className="flex gap-2 mb-3">
           {([['', 'None'], ['federal', 'Federal'], ['state', 'State']] as const).filter(([val]) => !(actionBillMode && parentBill && val === '')).map(([val, lbl]) => {
             const allowed = billLevelAllowed(val);
@@ -1446,6 +1514,7 @@ export function CampaignForm({
             );
           })}
         </div>
+        )}
         {targetLevel !== 'both' && !isTopic && !actionBillMode && (
           <p className="text-xs text-gray-500 dark:text-gray-400 -mt-2 mb-3">
             {targetLevel === 'federal'
@@ -1457,7 +1526,7 @@ export function CampaignForm({
         {billLevel && (
           <>
             <div className="flex gap-2">
-              {billLevel === 'state' && (
+              {billLevel === 'state' && !topicCreate && (
                 <select
                   value={billState}
                   onChange={(e) => { setBillState(e.target.value); setBillCandidates(null); resetBill(); }}
@@ -1469,7 +1538,7 @@ export function CampaignForm({
                   ))}
                 </select>
               )}
-              {billLevel === 'state' && (
+              {billLevel === 'state' && !(billState && isUnicameral(billState)) && (
                 <select
                   value={billChamber}
                   onChange={(e) => { setBillChamber(e.target.value as '' | 'lower' | 'upper'); setBillCandidates(null); }}
@@ -1477,7 +1546,7 @@ export function CampaignForm({
                   className="shrink-0 px-3 py-3 border border-gray-300 dark:border-gray-600 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-600 bg-surface dark:bg-gray-700 text-gray-900 dark:text-white"
                 >
                   <option value="">Either chamber</option>
-                  <option value="lower">{billState ? chamberName(billState, 'lower') : 'House'}</option>
+                  <option value="lower">{lowerChamberLabel(billState)}</option>
                   <option value="upper">Senate</option>
                 </select>
               )}
@@ -1508,7 +1577,7 @@ export function CampaignForm({
                       >
                         <span className="font-semibold text-gray-900 dark:text-white">{c.ref}</span>
                         <span className="text-xs text-gray-500 dark:text-gray-400">
-                          {c.chamber ? ` · ${c.chamber === 'upper' ? 'Senate' : billState ? chamberName(billState, 'lower') : 'House'}` : ''}
+                          {c.chamber && !(billState && isUnicameral(billState)) ? ` · ${c.chamber === 'upper' ? 'Senate' : lowerChamberLabel(billState)}` : ''}
                         </span>
                         <span className="block text-gray-700 dark:text-gray-300">{c.title}</span>
                       </button>
@@ -1535,10 +1604,10 @@ export function CampaignForm({
             )}
             {billStatus === 'error' && (
               <p className="mt-2 text-sm text-red-600 dark:text-red-400">
-                {billLevel === 'state' && !billState ? 'Pick a state first.' : 'We could not look up the bill just now. Try again in a minute. You can also launch without a bill and add it later.'}
+                {billLevel === 'state' && !billState ? (topicCreate ? 'Pick the state above first.' : 'Pick a state first.') : 'We could not look up the bill just now. Try again in a minute. You can also launch without a bill and add it later.'}
               </p>
             )}
-            {billLevel === 'state' && (
+            {billLevel === 'state' && !topicCreate && (
               <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
                 State bills apply to a single state. {actionBillMode ? `This action writes to ${billState || 'that state'} legislators.` : `This campaign will be limited to ${billState || 'that state'}.`}
               </p>
@@ -1871,50 +1940,6 @@ export function CampaignForm({
           </div>
 
         </>
-      )}
-
-      {isTopic && !edit && !resolvedBill && (
-        <fieldset data-field="topicLevel">
-          <legend className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Who does this campaign write to?</legend>
-          <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">
-            Letter actions in this campaign go to these officials. Linking a bill above answers this for you.
-          </p>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {([
-              ['federal', 'Congress'],
-              ['state', 'A state legislature'],
-            ] as const).map(([value, label]) => (
-              <label
-                key={value}
-                className={`flex items-center gap-2 px-3 py-2.5 rounded-lg border text-sm cursor-pointer ${
-                  (targetLevel === 'state' ? 'state' : 'federal') === value
-                    ? 'border-purple-600 bg-purple-50 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300'
-                    : 'border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:border-gray-400'
-                }`}
-              >
-                <input type="radio" name="topicLevel" value={value} checked={(targetLevel === 'state' ? 'state' : 'federal') === value} onChange={() => chooseTargetLevel(value)} />
-                {label}
-              </label>
-            ))}
-          </div>
-          {targetLevel === 'state' && (
-            <div className="mt-3" data-field="topicState">
-              <label htmlFor="topic-state" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                Which state <span className="text-red-500">*</span>
-              </label>
-              <select
-                id="topic-state"
-                value={topicState}
-                onChange={(e) => { setTopicState(e.target.value); clearFieldError('topicState'); }}
-                className="w-full sm:w-64 rounded-xl border border-gray-300 dark:border-gray-600 bg-surface dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
-              >
-                <option value="">Select a state</option>
-                {US_STATES.map((st) => <option key={st.code} value={st.code}>{st.name}</option>)}
-              </select>
-              <FieldError field="topicState" />
-            </div>
-          )}
-        </fieldset>
       )}
 
       {isTopic && !edit && (

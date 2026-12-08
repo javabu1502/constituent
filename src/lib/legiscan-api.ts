@@ -211,13 +211,15 @@ export async function resolveLegiscanBill(
     return Object.entries(found).filter(([k]) => k !== 'summary').map(([, v]) => v as Hit);
   };
 
-  const results = await search(query);
+  // Only a bill number is resolved here. A bare number ("23") or a few words
+  // used to come back as whatever the search ranked first (Jared typed 23 for
+  // Wisconsin and got AB 525). Those go through the pick list instead, where
+  // the person chooses.
   const bill_ = parseBillNumber(query);
+  if (!bill_) return null;
+  const results = await search(query);
   let chosen: Hit | undefined;
-  if (!bill_) {
-    // Words, not a number: the top result, which the creator confirms by its title.
-    chosen = results[0];
-  } else {
+  {
     // A bill number matches exactly or not at all. The top result of a
     // number search is whatever the search ranks first, not that bill.
     chosen = findExact(results, bill_);
