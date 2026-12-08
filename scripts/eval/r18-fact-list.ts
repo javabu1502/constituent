@@ -84,6 +84,8 @@ const HARD: Persona[] = [
 
 (async () => {
   const [outFile] = process.argv.slice(2);
+  // Round 21: five people already run, so the same people can be compared before and after a change.
+  if (process.env.R18_SET === 'mix') { const keys = ['N2', 'N3', 'N5', 'H1', 'H4']; const all = [...PEOPLE, ...HARD]; PEOPLE.splice(0, PEOPLE.length, ...all.filter((p) => keys.some((k) => p.key.startsWith(k)))); }
   if (process.env.R18_SET === 'hard') PEOPLE.splice(0, PEOPLE.length, ...HARD);
   const rows: Record<string, unknown>[] = [];
   let i = 0;
