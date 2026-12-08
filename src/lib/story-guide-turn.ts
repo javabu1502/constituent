@@ -113,7 +113,9 @@ const userMsgs = (m: Msgs) => m.filter((x) => x.role === 'user');
 /** 5 questions, or 8 for a teller whose answers average under 12 words. */
 /** A teller who has said less than this in total is asked more, up to the higher ceiling. A story is only as long as
  *  what the teller said, so five answers of fifteen words made a sixty-word story (Jared's own test, 2026-12-08). */
-export const THIN_STORY_WORDS = 150;
+// 200 since 2026-12-08: a story a legislative office can use runs about a page, 150 to 250 words, and a story is
+// about as long as what the teller said. The ceiling of eight questions is unchanged, so nobody is asked more than before.
+export const THIN_STORY_WORDS = 200;
 
 export function questionCeiling(messages: Msgs): number {
   const answers = userMsgs(messages).filter((m) => !isRatherNotSay(m.content));

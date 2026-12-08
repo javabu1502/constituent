@@ -23,7 +23,7 @@ describe('the note the judge gets for a teller who has said little', () => {
     expect(judgeInput(campaign, messages, [])).not.toContain('words in all');
   });
 
-  it('the line between thin and not is 150 words', () => {
-    expect(THIN_STORY_WORDS).toBe(150);
+  it('the line between thin and not is 200 words', () => {
+    expect(THIN_STORY_WORDS).toBe(200);
   });
 });

@@ -208,7 +208,7 @@ describe('what the code decides', () => {
   });
 
   it('the ceiling: 5 questions, 8 for short answers; the ask takes the last slot', () => {
-    const long = [GREETING, t(words(160))];
+    const long = [GREETING, t(words(220))];
     const short = [GREETING, t('expensive'), g('Q?'), t('two kids')];
     expect(questionCeiling(long)).toBe(5);
     expect(questionCeiling(short)).toBe(8);
@@ -216,7 +216,7 @@ describe('what the code decides', () => {
     const thin = [GREETING, t(words(15)), g('Q1?'), t(words(15)), g('Q2?'), t(words(15)), g('Q3?'), t(words(15)), g('Q4?'), t(words(15))];
     expect(questionCeiling(thin)).toBe(8);
     // Once they have said enough, it goes back to five.
-    expect(questionCeiling([...thin, g('Q5?'), t(words(80))])).toBe(5);
+    expect(questionCeiling([...thin, g('Q5?'), t(words(130))])).toBe(5);
   });
 
   it('"One more question." goes only before the ceiling\'s last slot or the ask\'s last wording', async () => {
