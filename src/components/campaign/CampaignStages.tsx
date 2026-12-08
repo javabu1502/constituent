@@ -227,10 +227,14 @@ export async function CampaignStages({
                     {s.headline}
                   </Link>
                   <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-                    {general?.slug === s.slug ? 'General action · ' : ''}
-                    {actionKind(s.campaign_type) === 'letter'
-                      ? STAGE_GOAL_LABELS[(s.stage_goal ?? 'custom') as StageGoal] ?? 'Other action'
-                      : ACTION_KIND_LABELS[actionKind(s.campaign_type)]}
+                    {general?.slug === s.slug && (s.stage_goal ?? 'custom') === 'custom'
+                      ? 'General action · each supporter writes to their own officials'
+                      : <>
+                          {general?.slug === s.slug ? 'General action · ' : ''}
+                          {actionKind(s.campaign_type) === 'letter'
+                            ? STAGE_GOAL_LABELS[(s.stage_goal ?? 'custom') as StageGoal] ?? 'Other action'
+                            : ACTION_KIND_LABELS[actionKind(s.campaign_type)]}
+                        </>}
                     {s.ownBill ? ` · ${s.bill_ref}` : ''}
                     {committee ? ` · ${committee.name}` : ''}
                     {s.status === 'pending' ? ' · being reviewed by My Democracy' : ''}

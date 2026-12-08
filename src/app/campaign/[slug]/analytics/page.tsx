@@ -378,7 +378,10 @@ export default async function CampaignAnalyticsPage({ params }: PageProps) {
   // no letter panels here; those live on its letter actions.
   const topic = isTopic(campaign.campaign_type);
   const hasWhipBoard =
-    !campaign.parent_campaign_id && campaign.campaign_type !== 'storytelling' && !topic && hasBill;
+    // A campaign made of actions counts votes on its bill like any other.
+    // It was left out when that kind was added, so a new bill campaign had
+    // nowhere to record where legislators stand.
+    !campaign.parent_campaign_id && campaign.campaign_type !== 'storytelling' && hasBill;
 
   // One read, one set of rules. Every number on this page is computed from
   // these rows by the same function the dashboard, the steps list and both
