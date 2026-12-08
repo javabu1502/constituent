@@ -219,7 +219,7 @@ export async function enqueueCwcDeliveries(
       : null;
     if (dup) {
       existing.push({ ...ref, outcome: dup.status === 'sent' ? 'already_delivered' : 'already_in_progress' });
-      await setMessageDeliveryStatus(db, item.delivery.messageId, CWC_MESSAGE_STATUS.skipped);
+      await setMessageDeliveryStatus(db, item.delivery.messageId, CWC_MESSAGE_STATUS.duplicate);
       console.log(`[cwc-queue] duplicate (${dup.reason}) to ${item.delivery.officeCode}; not queued`);
       continue;
     }

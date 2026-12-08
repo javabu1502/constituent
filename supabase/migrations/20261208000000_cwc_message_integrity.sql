@@ -49,3 +49,47 @@ comment on table public.cwc_office_pause is
 
 alter table public.cwc_office_pause enable row level security;
 -- No policies: only the service role reads or writes this table.
+
+-- 3. Email confirmation before a letter goes to Congress (§ A.12(a)(ii):
+--    accuracy of the sender's email). A letter from someone who is not
+--    signed in as that email waits here until they press Confirm in the
+--    email we send. One confirmation covers every letter the same address
+--    sent in the same half hour. The letter itself is deleted from this table
+--    once it is confirmed or the link expires.
+create table if not exists public.federal_send_confirmations (
+  id uuid primary key default gen_random_uuid(),
+  token_hash text not null unique,
+  sender_hash text not null,
+  email text not null,
+  lang text not null default 'en',
+  created_at timestamptz not null default now(),
+  expires_at timestamptz not null,
+  confirmed_at timestamptz,
+  email_sent_at timestamptz
+);
+
+create index if not exists federal_send_confirmations_sender_idx
+  on public.federal_send_confirmations (sender_hash, created_at desc);
+
+create table if not exists public.federal_send_pending (
+  id bigint generated always as identity primary key,
+  confirmation_id uuid not null references public.federal_send_confirmations(id) on delete cascade,
+  message_id uuid not null,
+  channel text not null check (channel in ('cwc', 'webform')),
+  official_name text,
+  payload jsonb,
+  ip_hash text,
+  created_at timestamptz not null default now(),
+  released_at timestamptz,
+  outcome text
+);
+
+create index if not exists federal_send_pending_confirmation_idx
+  on public.federal_send_pending (confirmation_id);
+
+comment on table public.federal_send_pending is
+  'Letters to Congress waiting for the sender to confirm their email. payload is cleared when released or expired.';
+
+alter table public.federal_send_confirmations enable row level security;
+alter table public.federal_send_pending enable row level security;
+-- No policies: only the service role reads or writes these tables.

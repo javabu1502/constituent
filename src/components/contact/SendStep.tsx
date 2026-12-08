@@ -9,7 +9,7 @@ import { CWC_ENABLED } from '@/lib/cwc-prefixes';
 import { transcriptLanguage } from '@/lib/contact-identity';
 import { contactSendCopy } from '@/lib/copy/contact-send';
 import { extraCopy } from '@/lib/copy/participate-extra';
-import { useCwcActiveOffices, congressChannel, isNonParticipatingSenator, participatingSenateCount, cwcOfficeCodeFor, submitAdoptionSignature, CWC_SUBMITTED_STATUS, WEBFORM_SUBMITTED_STATUS, CWC_HELD_STATUS, describeCwcOutcome, deliveryUndecided, isSentStatus, cwcStateFromStatus, cwcAccepted, type SendOutcome, type CwcButtonState } from '@/lib/cwc-client';
+import { useCwcActiveOffices, congressChannel, isNonParticipatingSenator, participatingSenateCount, cwcOfficeCodeFor, submitAdoptionSignature, CWC_SUBMITTED_STATUS, WEBFORM_SUBMITTED_STATUS, CWC_HELD_STATUS, CWC_CONFIRM_STATUS, describeCwcOutcome, deliveryUndecided, isSentStatus, cwcStateFromStatus, cwcAccepted, type SendOutcome, type CwcButtonState } from '@/lib/cwc-client';
 import { CwcAdoptionAsk } from '@/components/ui/CwcAdoptionAsk';
 import Link from 'next/link';
 import { ReturnLine } from '@/components/auth/ReturnLine';
@@ -153,7 +153,7 @@ function OfficialCard({ official, message, deliveryInfo, contactMethod, lang, is
   const submitStatus = cwcDelivery === 'webform' ? WEBFORM_SUBMITTED_STATUS : CWC_SUBMITTED_STATUS;
   const priorCwcState = cwcStateFromStatus(priorStatus);
   const [cwcState, setCwcState] = useState<CwcButtonState>(priorCwcState);
-  const [cwcNote, setCwcNote] = useState<string>(priorCwcState === 'sent' ? copy.sent : priorCwcState === 'held' ? copy.held : copy.idle);
+  const [cwcNote, setCwcNote] = useState<string>(priorCwcState === 'sent' ? copy.sent : priorCwcState === 'held' ? copy.held : priorCwcState === 'confirm' ? t.cwcConfirmEmail : copy.idle);
   // After a failed hand-off the card falls back to the email/form actions.
   // Blocked and cooldown keep the CWC branch and show only the note.
   const showCwc = cwcDelivery && cwcState !== 'failed';
@@ -163,7 +163,7 @@ function OfficialCard({ official, message, deliveryInfo, contactMethod, lang, is
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cwcState]);
   // A starter draft still carrying its bracketed prompt is not a message yet.
-  const placeholderBlocked = cwcState !== 'sent' && cwcState !== 'held' && hasStarterPlaceholder(message.body);
+  const placeholderBlocked = cwcState !== 'sent' && cwcState !== 'held' && cwcState !== 'confirm' && hasStarterPlaceholder(message.body);
   // The message already left through email, a form, a website, or a call.
   const openedBefore = isSentStatus(priorStatus) && priorCwcState === 'idle';
   const [sendAgain, setSendAgain] = useState(false);
@@ -401,10 +401,10 @@ function OfficialCard({ official, message, deliveryInfo, contactMethod, lang, is
                 setCwcState(d.state);
                 setCwcNote(d.already ? d.note : d.state === 'sent' ? copy.sent : d.state === 'held' ? copy.held : d.note);
               }}
-              className={`flex items-center justify-center gap-2 w-full py-2.5 rounded-lg text-sm font-medium transition-colors ${cwcState === 'sent' ? 'bg-green-600 text-white cursor-default' : cwcState === 'held' ? 'bg-amber-500 text-white cursor-default' : cwcState === 'sending' ? 'bg-purple-400 text-white cursor-wait' : 'bg-purple-600 hover:bg-purple-700 text-white'}`}
+              className={`flex items-center justify-center gap-2 w-full py-2.5 rounded-lg text-sm font-medium transition-colors ${cwcState === 'sent' ? 'bg-green-600 text-white cursor-default' : cwcState === 'held' || cwcState === 'confirm' ? 'bg-amber-500 text-white cursor-default' : cwcState === 'sending' ? 'bg-purple-400 text-white cursor-wait' : 'bg-purple-600 hover:bg-purple-700 text-white'}`}
             >
-              {cwcState === 'sent' ? <CheckIcon className="w-4 h-4" /> : cwcState === 'held' ? <WarningIcon className="w-4 h-4" /> : <EmailIcon className="w-4 h-4" />}
-              {cwcState === 'sent' ? t.sentToCongress : cwcState === 'held' ? x.heldButton : cwcState === 'sending' ? t.sending : t.deliverSend}
+              {cwcState === 'sent' ? <CheckIcon className="w-4 h-4" /> : cwcState === 'held' || cwcState === 'confirm' ? <WarningIcon className="w-4 h-4" /> : <EmailIcon className="w-4 h-4" />}
+              {cwcState === 'sent' ? t.sentToCongress : cwcState === 'held' ? x.heldButton : cwcState === 'confirm' ? x.confirmButton : cwcState === 'sending' ? t.sending : t.deliverSend}
             </button>
             <p className="text-xs text-gray-500 dark:text-gray-400 text-center" aria-live="polite">{cwcNote}</p>
           </>
@@ -683,6 +683,7 @@ export function SendStep({ state, dispatch, onBack }: SendStepProps) {
       body: JSON.stringify({
         advocate_name: state.userName,
         advocate_email: state.userEmail || undefined,
+        lang,
         advocate_city: state.address?.city || '',
         advocate_state: state.address?.state || '',
         advocate_district: official.district || undefined,
@@ -741,7 +742,7 @@ export function SendStep({ state, dispatch, onBack }: SendStepProps) {
       // refresh brings the card back in the held state, not green.
       const outcome: SendOutcome = { ok: true, cwc: data?.cwc };
       if (isCongressSend && cwcAccepted(outcome)) {
-        dispatch({ type: 'SET_SENT_STATUS', payload: { officialId: official.id, status: data?.cwc?.status === 'held' ? CWC_HELD_STATUS : deliveryStatus } });
+        dispatch({ type: 'SET_SENT_STATUS', payload: { officialId: official.id, status: data?.cwc?.status === 'held' ? CWC_HELD_STATUS : data?.cwc?.status === 'awaiting_confirmation' ? CWC_CONFIRM_STATUS : deliveryStatus } });
       }
       trackEvent('message_sent', {
         method: deliveryStatus === CWC_SUBMITTED_STATUS ? 'cwc' : deliveryStatus === WEBFORM_SUBMITTED_STATUS ? 'webform' : contactMethod === 'phone' ? 'phone' : 'email',

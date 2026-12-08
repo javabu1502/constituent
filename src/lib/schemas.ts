@@ -114,6 +114,8 @@ export const trackSendSchema = z.object({
   // A policy area a model chose at draft time. Validated against the 32 values on the server.
   loc_topic: z.string().max(80).optional(),
   federal_basis: z.object({ source: z.literal('router'), evidence: z.string().min(1).max(100) }).optional(),
+  // The language the person used on the page. Only the confirmation email reads it.
+  lang: z.enum(['en', 'es']).optional(),
   cwc: z
     .object({
       prefix: z.enum(['Mr.', 'Mrs.', 'Miss', 'Ms.', 'Dr.']),

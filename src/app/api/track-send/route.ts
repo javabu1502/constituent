@@ -9,13 +9,13 @@ import { resolveUsageIdentity, enforceOfficeSendQuota, enforceDailyQuota, hashIp
 import { recordSendRefusal } from '@/lib/send-refusals';
 import { verifyTurnstile } from '@/lib/turnstile';
 import { captchaStrictFor } from '@/lib/campaign-captcha';
-import { enqueueCwcDeliveries } from '@/lib/cwc';
-import { campaignOrganization } from '@/lib/cwc/organization';
+import { deliverFederalLetter, type CwcSendStatus } from '@/lib/federal-delivery';
+import { holdForConfirmation, needsEmailConfirmation } from '@/lib/send-confirmation';
 import { routerFederalBasis } from '@/lib/cwc/router-basis';
 import { decideFederalMatterConfirmed, isValidFederalBasis, isFederalRouterEvidence, logFederalBlock, type FederalBasis, type FederalGateResult } from '@/lib/cwc/federal-gate';
 import { cwcQueueRow } from '@/lib/cwc/queue';
 import { buildCwcQueueItem, shouldEnqueueCwc, type CampaignBillContext } from '@/lib/cwc/enqueue-from-send';
-import { buildWebformQueueItem, enqueueWebformDelivery, webformQueueRow } from '@/lib/webform/queue';
+import { webformQueueRow } from '@/lib/webform/queue';
 import { CWC_MESSAGE_STATUS, WEBFORM_MESSAGE_STATUS, setMessageDeliveryStatus } from '@/lib/cwc/message-status';
 import { isStrongerStatus } from '@/lib/delivery-status';
 import { locTopicsForIssueArea } from '@/lib/cwc/topics';
@@ -28,14 +28,7 @@ export const runtime = 'nodejs';
 // The CWC enqueue runs an LLM content screen before responding (~2-5s).
 export const maxDuration = 60;
 
-/** What the client is told about CWC delivery for this send. */
-export type CwcSendStatus =
-  | 'queued' | 'held' | 'blocked' | 'skipped' | 'error'
-  // The letter was already in the queue, so nothing new was queued and the
-  // writer is told which of the two is true rather than "queued".
-  | 'already_delivered' | 'already_in_progress'
-  // Nothing marked the letter a federal matter, so it was not queued for Congress.
-  | 'not_federal';
+export type { CwcSendStatus } from '@/lib/federal-delivery';
 
 /**
  * POST /api/track-send
@@ -232,6 +225,9 @@ export async function POST(request: NextRequest) {
 
   // If user_id is provided, verify it matches the authenticated user
   let verifiedUserId: string | null = body.user_id || null;
+  // The signed-in account's own address. A letter carrying it needs no
+  // email confirmation before it goes to Congress.
+  let signedInEmail: string | null = null;
   if (verifiedUserId) {
     try {
       const authClient = await createClient();
@@ -239,6 +235,7 @@ export async function POST(request: NextRequest) {
       if (!user || user.id !== verifiedUserId) {
         verifiedUserId = user?.id || null;
       }
+      signedInEmail = user && user.id === verifiedUserId && user.email_confirmed_at ? user.email ?? null : null;
     } catch {
       verifiedUserId = null;
     }
@@ -476,8 +473,6 @@ export async function POST(request: NextRequest) {
     // A repeat click on a letter the office already has must not turn it into
     // "failed" because this request's own enqueue skipped or threw.
     const alreadyDelivered = /_delivered$/.test(existing?.delivery_status ?? '');
-    const markFailure = (id: string | undefined, status: Parameters<typeof setMessageDeliveryStatus>[2]) =>
-      alreadyDelivered ? Promise.resolve(false) : setMessageDeliveryStatus(supabase, id, status);
     // Federal-matter gate, independent of the UI. Only letters marked federal
     // on positive evidence may be queued for platform delivery to Congress.
     // Fail closed: an error deciding is a block.
@@ -523,63 +518,14 @@ export async function POST(request: NextRequest) {
         cwc = { status: 'not_federal', reason: gate.code };
       }
     }
-    if (!cwc && shouldEnqueueCwc(body) && body.cwc && data?.id) {
-      const cwcPayload = body.cwc;
-      const messageId = data.id as string;
-      try {
-        let campaign: CampaignBillContext | null = preloadedCampaign;
-        if (body.campaign_id && !campaign) {
-          const { data: c } = await supabase
-            .from('campaigns')
-            .select('slug, bill_level, bill_congress, bill_type, bill_number, direction, headline')
-            .eq('id', body.campaign_id)
-            .single();
-          campaign = (c as CampaignBillContext | null) ?? null;
-        }
-        const organization = await campaignOrganization(createAdminClient(), body.campaign_id);
-        const built = buildCwcQueueItem({ body, cwc: cwcPayload, campaign, messageId, federalBasis, organization });
-        if (!built.ok) {
-          console.log(`[track-send] cwc skip (${messageId}): ${built.skip}`);
-          cwc = { status: 'skipped', reason: built.skip };
-          await markFailure(messageId, CWC_MESSAGE_STATUS.skipped);
-        } else {
-          const result = await enqueueCwcDeliveries([built.item], 'production', { ipHash: identity.ipHash });
-          console.log(`[track-send] cwc enqueue (${messageId}):`, JSON.stringify(result));
-          const prior = result.existing.find((e) => e.outcome === 'already_delivered' || e.outcome === 'already_in_progress');
-          cwc =
-            result.notFederalKeys.length > 0 ? { status: 'not_federal' }
-            : result.blockedKeys.length > 0 ? { status: 'blocked' }
-            : prior ? { status: prior.outcome as 'already_delivered' | 'already_in_progress' }
-            : result.held > 0 ? { status: 'held' }
-            : { status: 'queued' };
-        }
-      } catch (e) {
-        console.error(`[track-send] cwc enqueue failed (${messageId}):`, (e as Error).message);
-        cwc = { status: 'error' };
-        await markFailure(messageId, CWC_MESSAGE_STATUS.failed);
-      }
-    }
-
-    // Webform delivery: a non-CWC senator whose own contact form we file
-    // (flag-gated inside buildWebformQueueItem). Same outcome shape as cwc.
-    if (!cwc && body.delivery_status === 'webform_submitted' && body.cwc && body.legislator_level === 'federal' && data?.id) {
-      try {
-        const campaignRef = body.campaign_id ? `campaign-${body.campaign_id}` : `contact-${(body.issue_area + '-' + body.issue_subtopic).toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
-        const built = await buildWebformQueueItem(body, body.cwc, campaignRef, undefined, data.id as string, federalBasis);
-        if (!built.ok) {
-          console.log(`[track-send] webform skip (${data.id}): ${built.skip}`);
-          cwc = { status: 'skipped', reason: built.skip };
-          await markFailure(data.id as string, WEBFORM_MESSAGE_STATUS.skipped);
-        } else {
-          const r = await enqueueWebformDelivery(built.item, { ipHash: identity.ipHash });
-          console.log(`[track-send] webform enqueue (${data.id}): ${r.status}`);
-          cwc = { status: r.status };
-        }
-      } catch (e) {
-        console.error(`[track-send] webform enqueue failed (${data?.id}):`, (e as Error).message);
-        cwc = { status: 'error' };
-        await markFailure(data?.id as string | undefined, WEBFORM_MESSAGE_STATUS.failed);
-      }
+    if (!cwc && wantsPlatformDelivery && body.cwc && data?.id) {
+      const input = { body, messageId: data.id as string, federalBasis, campaign: preloadedCampaign, ipHash: identity.ipHash, alreadyDelivered };
+      const wouldDeliver = shouldEnqueueCwc(body) || body.delivery_status === 'webform_submitted';
+      // Someone not signed in as this email confirms it first (send-confirmation.ts).
+      const confirmFirst = wouldDeliver && !alreadyDelivered && needsEmailConfirmation({ email: body.cwc.email, signedInEmail });
+      cwc = confirmFirst
+        ? await holdForConfirmation({ body, messageId: input.messageId, federalBasis, ipHash: identity.ipHash })
+        : await deliverFederalLetter(input);
     }
 
     return NextResponse.json({ success: true, shareId: data?.id, ...(cwc ? { cwc } : {}) });

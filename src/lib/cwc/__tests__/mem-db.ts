@@ -16,10 +16,17 @@ export function memDb(seed: Record<string, Row[]> = {}) {
   function from(table: string) {
     tables[table] ??= [];
     const filters: Array<(r: Row) => boolean> = [];
-    let mode: 'select' | 'update' = 'select';
+    let mode: 'select' | 'update' | 'insert' | 'delete' = 'select';
+    let inserted: Row[] = [];
     let patch: Row = {};
     let returning = false;
     const run = () => {
+      if (mode === 'insert') return { data: inserted.map((r) => ({ ...r })), error: null };
+      if (mode === 'delete') {
+        const keep = tables[table].filter((r) => !filters.every((f) => f(r)));
+        tables[table].splice(0, tables[table].length, ...keep);
+        return { data: null, error: null };
+      }
       const rows = tables[table].filter((r) => filters.every((f) => f(r)));
       if (mode === 'update') {
         for (const r of rows) Object.assign(r, patch);
@@ -38,10 +45,20 @@ export function memDb(seed: Record<string, Row[]> = {}) {
       neq(col: string, val: unknown) { filters.push((r) => r[col] !== val); return q; },
       gte(col: string, val: unknown) { filters.push((r) => r[col] != null && String(r[col]) >= String(val)); return q; },
       limit() { return q; },
+      order() { return q; },
+      gt(col: string, val: unknown) { filters.push((r) => r[col] != null && String(r[col]) > String(val)); return q; },
+      lte(col: string, val: unknown) { filters.push((r) => r[col] != null && String(r[col]) <= String(val)); return q; },
+      not(col: string, op: string, val: unknown) {
+        if (op === 'is' && val === null) filters.push((r) => r[col] != null);
+        return q;
+      },
+      delete() { mode = 'delete'; return q; },
       is(col: string, val: unknown) { filters.push((r) => (val === null ? r[col] == null : r[col] === val)); return q; },
       insert(rows: Row | Row[]) {
-        for (const row of Array.isArray(rows) ? rows : [rows]) tables[table].push({ id: nextId++, ...row });
-        return Promise.resolve({ error: null });
+        mode = 'insert';
+        inserted = (Array.isArray(rows) ? rows : [rows]).map((row) => ({ id: nextId++, ...row }));
+        tables[table].push(...inserted);
+        return q;
       },
       upsert(rows: Row | Row[], opts: { onConflict?: string; ignoreDuplicates?: boolean } = {}) {
         const list = Array.isArray(rows) ? rows : [rows];

@@ -75,7 +75,7 @@ describe('duplicate letters to one office', () => {
     const { r, m } = await enqueue([earlier({ campaign_ref: 'camp-1' })], 'A completely different letter about the same campaign.', 'camp-1');
     expect(r.enqueued).toBe(0);
     expect(r.existing).toEqual([{ messageKey: 'new-key', officeCode: 'SWI01', outcome: 'already_delivered' }]);
-    expect(m.tables.messages[0].delivery_status).toBe('cwc_skipped');
+    expect(m.tables.messages[0].delivery_status).toBe('cwc_duplicate');
   });
 
   it('a different campaign to the same office goes through', async () => {
