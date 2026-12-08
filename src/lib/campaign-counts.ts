@@ -598,6 +598,8 @@ export interface CountsIndex {
   portfolio: CountSummary;
   /** The counted rows behind `initiative`, for lists and files. */
   initiativeRows(campaignId: string): CountedRow[];
+  /** The counted rows behind `own`: this campaign only, steps not included. */
+  ownRows(campaignId: string): CountedRow[];
 }
 
 /** Pure: rows in, index out. */
@@ -642,6 +644,7 @@ export function buildCountsIndex(
     own: (id) => memo(`o:${id}`, [id]),
     portfolio: memo('portfolio', campaigns.map((c) => c.id)),
     initiativeRows: (id) => rowsFor(initiativeIds(id)),
+    ownRows: (id) => rowsFor([id]),
   };
 }
 

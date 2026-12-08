@@ -223,7 +223,9 @@ export async function PATCH(
   // An action about its own bill may state its own position (null is none).
   const bodyDirection = parsed.data.direction;
   if (isLetterAction) {
-    const billOnly = new Set(['bill_level', 'bill_state', 'bill_ref', 'bill_title', 'bill_url', 'use_campaign_bill', 'direction']);
+    // A committee action's address rule can change too: when its added
+    // address gets a letter is a choice, not structure.
+    const billOnly = new Set(['bill_level', 'bill_state', 'bill_ref', 'bill_title', 'bill_url', 'use_campaign_bill', 'direction', 'recipients_mode']);
     if (!Object.keys(updates).every((k) => billOnly.has(k))) {
       return NextResponse.json({ error: 'Letter actions cannot be edited. Edit the main campaign instead.' }, { status: 400 });
     }

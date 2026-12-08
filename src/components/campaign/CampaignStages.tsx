@@ -142,7 +142,7 @@ export async function CampaignStages({
     <div className="mb-8 rounded-xl border border-rule dark:border-gray-700 bg-surface dark:bg-gray-800 p-5">
       <h2 className="text-base font-semibold text-gray-900 dark:text-white mb-1">Actions</h2>
       <p className="text-xs text-gray-500 dark:text-gray-400 mb-4">
-        An action is one way to take part in this campaign, and each has its own link.
+        An action is one way to take part in this campaign, and each has its own link. Open an action to see who took part in it.
         {canAdd ? ' Add a letter action each time the bill moves, a story collection, or a sign-on letter.' : ''}
       </p>
       {canAdd && (
@@ -190,7 +190,7 @@ export async function CampaignStages({
           {hasOwnAction && (
           <li className="py-3 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
             <div className="min-w-0">
-              <Link href={`/campaign/${campaign.slug}`} className="text-sm font-medium text-gray-900 dark:text-white hover:underline">
+              <Link href={`/campaign/${campaign.slug}/people`} className="text-sm font-medium text-gray-900 dark:text-white hover:underline">
                 {campaign.headline}
               </Link>
               <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">{ACTION_KIND_LABELS[ownRow.kind]} · this campaign&apos;s own link</p>
@@ -218,7 +218,7 @@ export async function CampaignStages({
             return (
               <li key={s.id} className="py-3 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
                 <div className="min-w-0">
-                  <Link href={`/campaign/${s.slug}/analytics`} className="text-sm font-medium text-gray-900 dark:text-white hover:underline">
+                  <Link href={`/campaign/${s.slug}/people`} className="text-sm font-medium text-gray-900 dark:text-white hover:underline">
                     {s.headline}
                   </Link>
                   <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">

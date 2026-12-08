@@ -136,10 +136,16 @@ describe('the hub of a sign-on action', () => {
     expect(await hub('child-care-sign')).toContain('0 signatures');
   });
 
-  it('can be edited on its own and has no letters tab', async () => {
+  it('can be edited on its own and has no who-took-part tab while nothing was sent', async () => {
     const plain = await hub('child-care-sign');
     expect(plain).toContain('TOOLBAR edit=true');
-    expect(plain).not.toContain('[Letters]');
+    expect(plain).not.toContain('[Who took part]');
+  });
+
+  it('its campaign is organised as actions, who took part, and partners, with no sample letter', async () => {
+    const plain = await hub('fund-child-care');
+    expect(plain).toContain('[Actions][Who took part][Partners]');
+    expect(plain).not.toContain('A sample letter');
   });
 
   it('its campaign shows the signatures of its actions in the header', async () => {
