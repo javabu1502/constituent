@@ -385,11 +385,11 @@ export function tellerNotes(problems: DraftProblem[], language: 'en' | 'es'): st
   return lines;
 }
 
-/** The only length rule: 300 words at most. There is no floor and no ratio.
+/** The only length rule: 400 words at most. There is no floor and no ratio.
  *  A draft is as long as the facts allow: a teller who gave 40 words may get a
  *  45-word draft. Fullness comes from better questions, never from added
  *  sentences. */
-export const DRAFT_MAX_WORDS = 300;
+export const DRAFT_MAX_WORDS = 400;
 export function draftWordBudget(): number {
   return DRAFT_MAX_WORDS;
 }

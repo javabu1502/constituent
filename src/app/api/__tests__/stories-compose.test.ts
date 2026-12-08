@@ -101,7 +101,7 @@ describe('POST /api/stories/compose', () => {
     expect(res.status).toBe(200);
     expect(composeCalls()).toHaveLength(1);
     const sys = systemText(mockCallClaude.mock.calls[0][0]);
-    expect(sys).toMatch(/300 words at most, with no minimum/);
+    expect(sys).toMatch(/400 words at most, with no minimum/);
     expect(sys).toMatch(/Do not compress/);
     expect(sys).not.toMatch(/too short|1\.5/);
   });

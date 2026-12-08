@@ -26,7 +26,7 @@ Rules:
 - Use only lines marked "Storyteller:". A Guide question is context for a short answer ("none yet" to "What work have you found?" means they have not found work yet). Nothing the Guide said is a fact unless the Storyteller affirmed it.
 - One fact per item, in the Storyteller's own words as far as possible, first person, a complete short sentence. Keep every number, date, place, amount and name exactly as given, with the thing it measures.
 - A frequency or a time belongs to the fact it was said about. Keep it inside that item ("I drive 40 minutes to Spring Creek twice a week"), never as an item of its own.
-- Do not combine two different facts, infer a reason, add a feeling, or tidy the meaning. A reason or a feeling they gave themselves is its own item.
+- Do not combine two different facts, infer a reason, add a feeling, or tidy the meaning. A reason, a feeling, a fear, a hope, something they tried or something they say they would have to do, when they said it themselves, is its own item in their words: these are kept, never dropped as less important than a number.
 - One item per fact, however many times or ways they said it. Two items that say the same thing in different words are one item: keep the fullest wording, with its numbers. What they want, said twice, is one ask item.
 - Leave out anything they declined to talk about, anything they asked to have left out, and anything said about the conversation itself.
 - Before you reply, read down your list and remove every item whose content is already in another item.
@@ -50,7 +50,7 @@ export function parseFacts(text: string): StoryFact[] {
   // The order things happened, with the ask last.
   return out
     .sort((a, b) => (a.kind === 'ask' ? 1 : 0) - (b.kind === 'ask' ? 1 : 0) || a.order - b.order)
-    .slice(0, 40);
+    .slice(0, 50);
 }
 
 /** The checklist the writer is given, after its other notes. Empty when there is no list. */
@@ -69,7 +69,7 @@ export const FACTS_TIMEOUT_MS = 8000;
 export async function extractStoryFacts(transcript: string, complete: FactsComplete, timeoutMs = FACTS_TIMEOUT_MS): Promise<StoryFact[]> {
   try {
     const text = await Promise.race([
-      complete([{ text: FACTS_SYSTEM, cache: true }], transcript, 1500, 'story-facts'),
+      complete([{ text: FACTS_SYSTEM, cache: true }], transcript, 2000, 'story-facts'),
       new Promise<null>((resolve) => setTimeout(() => resolve(null), timeoutMs)),
     ]);
     return text ? parseFacts(text) : [];

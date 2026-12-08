@@ -17,10 +17,10 @@ describe('draftProblems (a story may only contain what the teller wrote)', () =>
     expect(draftProblems(short, short, null).some((p) => p.startsWith('too short'))).toBe(false);
     expect(draftProblems(short, short, null)).toEqual([]);
   });
-  it('the only length rule is 300 words at most, whatever the teller wrote', () => {
-    expect(draftWordBudget()).toBe(300);
-    expect(draftWordBudget()).toBe(300);
-    expect(draftWordBudget()).toBe(300);
+  it('the only length rule is 400 words at most, whatever the teller wrote', () => {
+    expect(draftWordBudget()).toBe(400);
+    expect(draftWordBudget()).toBe(400);
+    expect(draftWordBudget()).toBe(400);
   });
 });
 

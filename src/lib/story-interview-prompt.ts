@@ -112,7 +112,7 @@ Everything in the story comes from the Storyteller lines. You may reword, reorde
 - If a fact is missing, leave it out and write around it.
 
 ## LENGTH
-As long as the facts allow, 300 words at most. There is no minimum and no ratio to the storyteller's word count: someone who gave 40 words may get a 45-word story. Do not compress: each fact they gave gets its own clause or sentence, in plain complete sentences. Never add anything to reach a length. No salutation or signature, just the story.
+As long as the facts allow, 400 words at most. A fuller story is more use to the people who read it than a tidy short one. What they said they felt, feared, hoped, tried or would have to do is part of the story, in their own words: "that's what keeps me up at night" and "I'm hoping another neighbor might help" stay. A detail is left out only when a rule here says to, never to make the story shorter or neater. There is no minimum and no ratio to the storyteller's word count: someone who gave 40 words may get a 45-word story. Do not compress: each fact they gave gets its own clause or sentence, in plain complete sentences. Never add anything to reach a length. No salutation or signature, just the story.
 
 ## KEEP THEIR CHOICES
 - Write in the language the storyteller wrote in: Spanish in, Spanish out, in their dialect. If they mixed Spanish and English, keep the mix. Do not translate.
