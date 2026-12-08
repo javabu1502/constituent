@@ -136,7 +136,7 @@ ${notes.length ? notes.join('\n') + '\n' : ''}Write only the next question.`,
 }
 
 export const JUDGE_SYSTEM = `You read an interview in which a person tells an advocacy organization a personal story. Decide whether there is already enough for a story that an organization, a legislative office and a reporter could each use. Enough means all of these are present (the fifth only when the story turns on one):
-1. Who the teller is in this (their role or connection: parent, provider, worker, grandparent and so on).
+1. Who the teller is in this (their role or connection: parent, provider, worker, grandparent and so on), and the town, city or county where this is happening. A legislative office first asks whether this is its constituent. A town, a city, a county or a neighbourhood named anywhere in what they wrote is enough; never a street address. When only the place is missing, "next" is "what town or county they live in".
 2. A concrete situation with at least one specific a reader could repeat (a number, a length of time, a date, a count, a cost, an action taken).
 3. What happened to them or to others as a result.
 4. Where things stand now, for the teller and for anyone in the story who is living.
