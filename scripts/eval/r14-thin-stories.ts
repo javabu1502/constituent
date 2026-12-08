@@ -190,7 +190,9 @@ async function runOne(p: Persona, idx: number, templates: Record<string, string 
     return;
   }
   const [flowArg = 'all', countArg = '100', outFile = 'quality-out.json'] = process.argv.slice(2);
-  const selected = PERSONAS.filter((p) => flowArg === 'all' || p.flow === flowArg).slice(0, Number(countArg));
+  // R14_VOICE=medium runs the same people answering at another length.
+  const voiceOverride = process.env.R14_VOICE as Persona['voice'] | undefined;
+  const selected = PERSONAS.filter((p) => flowArg === 'all' || p.flow === flowArg).slice(0, Number(countArg)).map((p) => (voiceOverride ? { ...p, voice: voiceOverride } : p));
   // Campaign talking points, for the number audit and the judge.
   const templates: Record<string, string | null> = {};
   for (const slug of [...new Set(selected.map((p) => p.slug))]) {

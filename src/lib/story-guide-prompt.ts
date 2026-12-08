@@ -150,7 +150,7 @@ Reply with only this JSON: {"enough": true or false, "told": ["short phrase", "s
 /** Added for a teller who has said very little in all. The five items can be covered in ninety words, and a story of
  *  ninety words is thin. The judge still decides; this tells it what a short total means. */
 export function thinNote(tellerWords: number): string {
-  return `\n\nThe teller has written ${tellerWords} words in all, which makes a very short story. Unless they have declined or said they have nothing to add, "enough" is false: put in "next" the one thing a reader would most want that the Guide has not asked about (a moment they remember, what an ordinary day looks like now, what it cost them, who else it touched, what they tried). The rule against re-asking still holds.`;
+  return `\n\nThe teller has written ${tellerWords} words in all, which makes a very short story. Unless they have declined or said they have nothing to add, "enough" is false: put in "next" the one thing a legislative office reading this would most want that the Guide has not asked about. In this order of use to them: one specific moment they remember (a day, a call, a conversation); what it cost them in money, hours or work; where things stand now; who else it touched; what they tried. The rule against re-asking still holds.`;
 }
 
 export function judgeInput(campaign: GuideCampaign, messages: ReadonlyArray<{ role: string; content: string }>, declined: string[], gone: string[] = [], thin = ''): string {
