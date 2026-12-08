@@ -3,9 +3,40 @@ import { createAdminClient } from '@/lib/supabase';
 import { orgCampaignsFilter } from '@/lib/org-context';
 import { fetchAllRowsIn } from '@/lib/paged';
 import { countableRows, isLetterBucket, MESSAGE_COLUMNS, type MessageRow } from '@/lib/campaign-counts';
-import { buildAdvocacyOverview, type NoteRow, type OverviewCampaign, type PositionRow } from '@/lib/advocacy-overview';
+import { buildAdvocacyOverview, type NoteRow, type OverviewCampaign, type PositionRow, type RosterEntry } from '@/lib/advocacy-overview';
 import { WHIP_LABELS, WHIP_POSITIONS, WHIP_STYLES } from '@/lib/whip';
 import { AdvocacyOfficials } from '@/components/dashboard/AdvocacyOfficials';
+import { getStateLegislators } from '@/lib/state-legislators';
+import { getAllFederalLegislators } from '@/lib/legislators';
+
+/**
+ * Every legislator in the states the organization's campaigns are about:
+ * the state legislature and that state's members of Congress. Lets the page
+ * list people nobody has written yet. A roster that fails to load is left out.
+ */
+function rosterFor(campaigns: OverviewCampaign[]): RosterEntry[] {
+  const states = [...new Set(campaigns.map((c) => (c.bill_state ?? '').toUpperCase()).filter((s) => /^[A-Z]{2}$/.test(s)))];
+  if (states.length === 0) return [];
+  const out: RosterEntry[] = [];
+  for (const st of states) {
+    try {
+      for (const l of getStateLegislators(st)) {
+        out.push({ id: l.id, name: l.name, party: l.party ?? null, chamber: l.chamber ?? null, level: 'state', state: st });
+      }
+    } catch {
+      // Skip this state.
+    }
+  }
+  try {
+    for (const l of getAllFederalLegislators()) {
+      const st = String((l as { state?: string }).state ?? '').toUpperCase();
+      if (states.includes(st)) out.push({ id: l.id, name: l.name, party: l.party ?? null, chamber: l.chamber ?? null, level: 'federal', state: st });
+    }
+  } catch {
+    // Skip Congress.
+  }
+  return out;
+}
 
 /**
  * Advocacy: the organization's work with officials across all its campaigns.
@@ -24,7 +55,7 @@ export async function AdvocacyView({
   const admin = createAdminClient();
   const { data: campaignRows } = await admin
     .from('campaigns')
-    .select('id, slug, headline, bill_ref, parent_campaign_id, campaign_type, outcome, status')
+    .select('id, slug, headline, bill_ref, bill_state, parent_campaign_id, campaign_type, outcome, status')
     .or(orgCampaignsFilter(orgUserId));
   const campaigns = ((campaignRows ?? []) as OverviewCampaign[]).filter((c) => !isDemo || (c.slug ?? '').startsWith('demo-'));
   const ids = campaigns.map((c) => c.id);
@@ -62,6 +93,7 @@ export async function AdvocacyView({
         letters: countableRows(messages!, campaigns.map((c) => ({ id: c.id, slug: c.slug }))).filter((m) => isLetterBucket(m.bucket)),
         positions: positions!,
         notes: notes!,
+        roster: rosterFor(campaigns),
       });
 
   const base = isDemo ? '/demo' : '/dashboard';
@@ -70,7 +102,7 @@ export async function AdvocacyView({
     <div className="max-w-5xl mx-auto px-4 py-8">
       <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Advocacy</h1>
       <p className="text-gray-600 dark:text-gray-400 mt-1 mb-6">
-        Your work with officials across all your campaigns. Open an official to see their record and log a meeting.
+        Your work with officials across all your campaigns. Open a row to see that official on each campaign.
       </p>
 
       {!overview ? (
@@ -128,7 +160,7 @@ export async function AdvocacyView({
           <section>
             <h2 className="text-base font-semibold text-gray-900 dark:text-white mb-1">Officials</h2>
             <p className="text-xs text-gray-500 dark:text-gray-400 mb-3">
-              Everyone your supporters wrote, and everyone you counted or met. Position is your most recent read of them on any campaign.
+              Everyone your supporters wrote, and everyone you counted or met. Position is your most recent read of them on any campaign. Filter by state, chamber, party or position.
             </p>
             <AdvocacyOfficials rows={overview.officials} recordHref={`${base}/legislator`} />
           </section>

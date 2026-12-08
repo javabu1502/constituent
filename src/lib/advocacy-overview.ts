@@ -17,6 +17,7 @@ export interface OverviewCampaign {
   slug: string | null;
   headline: string | null;
   bill_ref?: string | null;
+  bill_state?: string | null;
   parent_campaign_id?: string | null;
   campaign_type?: string | null;
   outcome?: string | null;
@@ -60,6 +61,31 @@ export interface OfficialRow {
   hours: number;
   /** The latest letter, position change or meeting. */
   lastContact: string | null;
+  /** Two-letter state the official serves, when it can be told. */
+  state: string | null;
+  /** This official on each campaign, for the expanded row. */
+  campaigns: OfficialCampaign[];
+  /** False for a roster entry nobody has written, counted or met yet. */
+  active: boolean;
+}
+
+export interface OfficialCampaign {
+  id: string;
+  slug: string | null;
+  title: string;
+  letters: number;
+  position: WhipPosition | null;
+  meetings: number;
+}
+
+/** A legislator from a roster, to list beside the officials with activity. */
+export interface RosterEntry {
+  id: string;
+  name: string;
+  party?: string | null;
+  chamber?: string | null;
+  level?: string | null;
+  state?: string | null;
 }
 
 export interface CampaignTally {
@@ -86,18 +112,42 @@ export function buildAdvocacyOverview(input: {
   letters: CountedRow[];
   positions: PositionRow[];
   notes: NoteRow[];
+  /** Every legislator in the states the organization works in. Optional. */
+  roster?: RosterEntry[];
 }): AdvocacyOverview {
   const byId = new Map(input.campaigns.map((c) => [c.id, c]));
   const topOf = (id: string) => byId.get(id)?.parent_campaign_id ?? id;
 
-  const rows = new Map<string, OfficialRow & { peopleSet: Set<string>; positionAt: string | null; positionIn: Set<string> }>();
+  type Working = OfficialRow & {
+    peopleSet: Set<string>;
+    positionAt: string | null;
+    states: Map<string, number>;
+    perCampaign: Map<string, OfficialCampaign>;
+  };
+  const rows = new Map<string, Working>();
+  const titleOf = (c: OverviewCampaign | undefined) => (c ? titleWithBill(c.bill_ref, c.headline ?? '') || 'Campaign' : 'Campaign');
+  const cell = (r: Working, campaignId: string): OfficialCampaign => {
+    const top = byId.get(topOf(campaignId));
+    const key = top?.id ?? campaignId;
+    let c = r.perCampaign.get(key);
+    if (!c) {
+      c = { id: key, slug: top?.slug ?? null, title: titleOf(top), letters: 0, position: null, meetings: 0 };
+      r.perCampaign.set(key, c);
+    }
+    return c;
+  };
+  const seeState = (r: Working, code: string | null | undefined) => {
+    const st = (code ?? '').trim().toUpperCase();
+    if (/^[A-Z]{2}$/.test(st)) r.states.set(st, (r.states.get(st) ?? 0) + 1);
+  };
   const row = (id: string, name: string | null | undefined) => {
     let r = rows.get(id);
     if (!r) {
       r = {
         id, name: name?.trim() || 'Official', party: null, chamber: null, level: null,
         letters: 0, people: 0, position: null, positionCampaigns: 0, meetings: 0, hours: 0, lastContact: null,
-        peopleSet: new Set(), positionAt: null, positionIn: new Set(),
+        state: null, campaigns: [], active: true,
+        peopleSet: new Set(), positionAt: null, states: new Map(), perCampaign: new Map(),
       };
       rows.set(id, r);
     }
@@ -109,6 +159,9 @@ export function buildAdvocacyOverview(input: {
     if (!m.legislator_id) continue;
     const r = row(m.legislator_id, m.legislator_name);
     r.letters += 1;
+    cell(r, m.campaign_id).letters += 1;
+    // A supporter writes their own officials, so their state is the official's.
+    seeState(r, m.advocate_state);
     r.peopleSet.add(personKey(m));
     r.party ??= m.legislator_party ?? null;
     r.chamber ??= m.legislator_chamber ?? null;
@@ -123,7 +176,9 @@ export function buildAdvocacyOverview(input: {
     const r = row(p.legislator_id, p.legislator_name);
     r.party ??= p.legislator_party ?? null;
     r.chamber ??= p.legislator_chamber ?? null;
-    r.positionIn.add(topOf(p.campaign_id));
+    const pc = cell(r, p.campaign_id);
+    pc.position = position;
+    if (r.states.size === 0) seeState(r, byId.get(topOf(p.campaign_id))?.bill_state);
     if (!r.positionAt || (p.updated_at ?? '') > r.positionAt) {
       r.position = position;
       r.positionAt = p.updated_at ?? r.positionAt ?? '';
@@ -159,17 +214,44 @@ export function buildAdvocacyOverview(input: {
     const r = row(n.legislator_id, n.legislator_name);
     r.meetings += 1;
     r.hours += Number(n.hours ?? 0);
+    cell(r, n.campaign_id).meetings += 1;
+    if (r.states.size === 0) seeState(r, byId.get(topOf(n.campaign_id))?.bill_state);
     r.lastContact = later(r.lastContact, n.created_at);
   }
 
+  const rosterById = new Map((input.roster ?? []).map((e) => [e.id, e]));
   const officials: OfficialRow[] = [...rows.values()]
-    .map(({ peopleSet, positionAt: _at, positionIn, ...r }) => ({ ...r, people: peopleSet.size, positionCampaigns: positionIn.size }))
+    .map(({ peopleSet, positionAt: _at, states, perCampaign, ...r }) => {
+      const known = rosterById.get(r.id);
+      const campaignsFor = [...perCampaign.values()].sort((x, y) => y.letters - x.letters || x.title.localeCompare(y.title));
+      return {
+        ...r,
+        party: r.party ?? known?.party ?? null,
+        chamber: r.chamber ?? known?.chamber ?? null,
+        level: r.level ?? known?.level ?? null,
+        state: known?.state ?? [...states.entries()].sort((x, y) => y[1] - x[1])[0]?.[0] ?? null,
+        people: peopleSet.size,
+        positionCampaigns: campaignsFor.filter((c) => c.position !== null).length,
+        campaigns: campaignsFor,
+      };
+    })
     .sort((a, b) => b.letters - a.letters || b.meetings - a.meetings || a.name.localeCompare(b.name));
+  const activeCount = officials.length;
+
+  // The rest of the roster: legislators with nothing recorded yet.
+  for (const e of input.roster ?? []) {
+    if (rows.has(e.id)) continue;
+    officials.push({
+      id: e.id, name: e.name, party: e.party ?? null, chamber: e.chamber ?? null, level: e.level ?? null,
+      letters: 0, people: 0, position: null, positionCampaigns: 0, meetings: 0, hours: 0, lastContact: null,
+      state: e.state ?? null, campaigns: [], active: false,
+    });
+  }
 
   return {
     officials,
     // Open campaigns first, then the most counted.
     voteCounts: [...tallies.values()].sort((a, b) => Number(a.closed) - Number(b.closed) || b.counted - a.counted),
-    totals: { officials: officials.length, letters: input.letters.length, meetings, hours },
+    totals: { officials: activeCount, letters: input.letters.length, meetings, hours },
   };
 }
