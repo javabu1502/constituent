@@ -11,7 +11,7 @@
  */
 import { classifyAnswer } from './answer-kind';
 import { carriesPersonFact, detectAiCadence, detectGlue, detectUnsourcedStats, licensedNumbers, sharesVerbatimRun } from './message-quality';
-import { splitSentences, talkingPointCoverage } from './talking-points';
+import { splitSentences, talkingPointCoverage, appendMissingPoints } from './talking-points';
 import { splitSentencesRaw, mapSentences } from './sentences';
 
 const FILLER = new Set([
@@ -985,4 +985,60 @@ export function askBorrowedSentences(ask: string, theirWords: string, orgAsk = '
     if (stems.some((x) => !have.has(x))) bad.push(s);
   }
   return bad;
+}
+
+/** Words only, for comparing a point with a letter: case, punctuation and spacing do not count. */
+function foldWords(t: string): string {
+  return ` ${t.toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/[^a-z0-9%$']+/g, ' ').replace(/\s+/g, ' ').trim()} `;
+}
+
+/** The talking points whose exact words are not in the letter (Jared 2026-12-07: every point in every letter, verbatim). */
+export function pointsNotVerbatim(letter: string, points: string[]): string[] {
+  const have = foldWords(letter);
+  return points.filter((pt) => {
+    const want = foldWords(pt.replace(/[.!?]+\s*$/, '')).trim();
+    return want.length > 0 && !have.includes(` ${want} `);
+  });
+}
+
+/**
+ * The guarantee behind "every point, word for word": a point the model reworded is put back as written, in place of the sentence that
+ * reworded it; a point with no such sentence is added before the ask. A sentence counts as the point reworded when it holds at least a third
+ * of the point's words (two or more) and 40% of its own words come from the point, and it carries nothing the person said (their sentences are never
+ * replaced, nor is a sentence that holds another point word for word). Returns the body and how many points were swapped in or added.
+ */
+export function putPointsVerbatim(body: string, missing: string[], personText: string, allPoints: string[] = missing): { body: string; swapped: number; added: number } {
+  let work = body;
+  let swapped = 0;
+  const toAdd: string[] = [];
+  for (const pt of missing) {
+    const want = pt.trim().replace(/\s+/g, ' ');
+    const sentence = /[.!?]$/.test(want) ? want : `${want}.`;
+    const ps = new Set(contentStems(want));
+    let done = false;
+    if (ps.size >= 3) {
+      const paras = work.split(/\n\s*\n/).map((para) => splitSentencesRaw(para, { loose: true }));
+      // The sentence that rewords the point most: the most of the point's words, at least a third of them and at least two.
+      let best: { i: number; j: number; shared: number } | null = null;
+      for (let i = 0; i < paras.length; i++) {
+        for (let j = 0; j < paras[i].length; j++) {
+          const st = contentStems(paras[i][j]);
+          if (st.length === 0) continue;
+          const shared = st.filter((w) => ps.has(w)).length;
+          // A sentence that already holds another point word for word is never replaced: that point would go.
+          const holdsAnother = pointsNotVerbatim(paras[i][j], allPoints).length < allPoints.length;
+          if (holdsAnother || shared < 2 || shared / ps.size < 0.35 || shared / st.length < 0.4 || carriesPersonFact(paras[i][j], personText, allPoints.join(' '))) continue;
+          if (!best || shared > best.shared) best = { i, j, shared };
+        }
+      }
+      if (best) {
+        paras[best.i][best.j] = sentence;
+        work = paras.map((ss) => ss.join(' ')).join('\n\n');
+        swapped++;
+        done = true;
+      }
+    }
+    if (!done) toAdd.push(want);
+  }
+  return { body: appendMissingPoints(work, toAdd), swapped, added: toAdd.length };
 }
