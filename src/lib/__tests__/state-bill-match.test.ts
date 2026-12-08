@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseBillNumber, chamberAliases, findExact } from '../state-bill-match';
+import { parseBillNumber, chamberAliases, findExact, searchBills, chamberOfBill } from '../state-bill-match';
 
 describe('reading a typed bill number', () => {
   it('takes the usual spellings', () => {
@@ -49,5 +49,48 @@ describe('matching it to search results', () => {
 
   it('leaves resolutions and other kinds alone', () => {
     expect(chamberAliases('SJR')).toEqual([]);
+  });
+});
+
+describe('the list to pick a bill from', () => {
+  const bills = [
+    { bill_id: 1, number: 'SB45', title: 'State finances and appropriations, the executive budget act' },
+    { bill_id: 2, number: 'AB123', title: 'Child care provider payments' },
+    { bill_id: 3, number: 'SB123', title: 'Road maintenance aids' },
+    { bill_id: 4, number: 'AJR123', title: 'Honoring a retired teacher' },
+    { bill_id: 5, number: 'AB50', title: 'Child care tax credit for working families' },
+    { bill_id: 6, number: 'SB1230', title: 'Not the same number' },
+  ];
+  const refs = (q: string, chamber: 'lower' | 'upper' | null = null) => searchBills(bills, q, chamber).map((b) => b.number);
+
+  it('a bare number offers that number in both chambers, plain bills first', () => {
+    expect(refs('123')).toEqual(['AB123', 'SB123', 'AJR123']);
+  });
+
+  it('a prefix the state does not use still finds the bill: HB 123 puts AB 123 first', () => {
+    expect(refs('HB 123')).toEqual(['AB123', 'SB123', 'AJR123']);
+    expect(refs('HB 123')).not.toContain('SB45');
+  });
+
+  it('one chamber only', () => {
+    expect(refs('123', 'upper')).toEqual(['SB123']);
+    expect(refs('123', 'lower')).toEqual(['AB123', 'AJR123']);
+  });
+
+  it('a few words match the title', () => {
+    expect(refs('child care')).toEqual(['AB50', 'AB123']);
+    expect(refs('child care', 'upper')).toEqual([]);
+    expect(refs('budget')).toEqual(['SB45']);
+  });
+
+  it('nothing typed, nothing offered', () => {
+    expect(refs('  ')).toEqual([]);
+  });
+
+  it('knows the chamber from the number', () => {
+    expect(chamberOfBill('SB45')).toBe('upper');
+    expect(chamberOfBill('AB 123')).toBe('lower');
+    expect(chamberOfBill('HF 9')).toBe('lower');
+    expect(chamberOfBill('LD 12')).toBe('lower');
   });
 });

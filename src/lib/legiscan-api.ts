@@ -12,7 +12,7 @@
  *  5. getRollCall → get individual vote records
  */
 
-import { parseBillNumber, chamberAliases, findExact } from '@/lib/state-bill-match';
+import { parseBillNumber, chamberAliases, findExact, type SessionBill } from '@/lib/state-bill-match';
 import { createAdminClient } from '@/lib/supabase';
 import { callerIsOrganization } from '@/lib/legiscan-access';
 import type { RepVote } from '@/lib/types';
@@ -242,6 +242,42 @@ export async function resolveLegiscanBill(
 
   if (!title || !url) return null;
   return { title, url, ref };
+}
+
+/**
+ * Every bill in a state's current session, with its number and title, for the
+ * pick list on the campaign form. One call a day per state: the list is kept
+ * in feed_cache. Organizations only, like the single-bill lookup.
+ */
+export async function listSessionBills(stateCode: string): Promise<SessionBill[] | null> {
+  if (!(await callerIsOrganization())) return null;
+  const session = await getCurrentSession(stateCode);
+  if (!session) return null;
+  const admin = createAdminClient();
+  const cacheKey = `legiscan-masterlist-${session.session_id}`;
+  const { data: cached } = await admin
+    .from('feed_cache')
+    .select('data, fetched_at')
+    .eq('user_id', 'public')
+    .eq('feed_type', cacheKey)
+    .maybeSingle();
+  if (cached && Date.now() - new Date(cached.fetched_at).getTime() < 24 * 60 * 60 * 1000) {
+    return cached.data as SessionBill[];
+  }
+  const data = await legiscanFetch('getMasterList', { id: String(session.session_id) });
+  const master = data?.masterlist as Record<string, { bill_id?: number; number?: string; title?: string }> | undefined;
+  // A failed call returns the day-old list rather than nothing.
+  if (!master) return cached ? (cached.data as SessionBill[]) : null;
+  const bills: SessionBill[] = Object.entries(master)
+    .filter(([k, v]) => k !== 'session' && !!v?.bill_id && !!v.number)
+    .map(([, v]) => ({ bill_id: v.bill_id as number, number: String(v.number), title: String(v.title ?? '') }));
+  await admin
+    .from('feed_cache')
+    .upsert(
+      { user_id: 'public', feed_type: cacheKey, data: bills, fetched_at: new Date().toISOString() },
+      { onConflict: 'user_id,feed_type' },
+    );
+  return bills;
 }
 
 /**

@@ -44,3 +44,57 @@ export function findExact<T extends { bill_number?: string }>(results: T[], bill
     return parsed ? parsed.prefix === bill.prefix && parsed.number === bill.number : squash(r.bill_number ?? '') === `${bill.prefix}${bill.number}`;
   });
 }
+
+export type BillChamber = 'lower' | 'upper';
+
+/** Which chamber a bill started in, from its number: S for the Senate, H, A or L for the other. */
+export function chamberOfBill(billNumber: string): BillChamber | null {
+  const first = billNumber.trim().charAt(0).toUpperCase();
+  if (first === 'S') return 'upper';
+  if (first === 'H' || first === 'A' || first === 'L') return 'lower';
+  return null;
+}
+
+export interface SessionBill {
+  bill_id: number;
+  number: string;
+  title: string;
+}
+
+const numberOf = (billNumber: string) => (/(\d+)\s*$/.exec(billNumber)?.[1] ?? '').replace(/^0+/, '');
+const prefixOf = (billNumber: string) => billNumber.replace(/[^A-Za-z]/g, '').toUpperCase();
+/** Plain bills before resolutions and the rest, then by number. */
+const byKindThenNumber = (a: SessionBill, b: SessionBill) =>
+  prefixOf(a.number).length - prefixOf(b.number).length || Number(numberOf(a.number)) - Number(numberOf(b.number)) || a.number.localeCompare(b.number);
+
+/**
+ * The bills to offer for what someone typed: a number ("123"), a number with
+ * a prefix ("HB 123"), or a few words from the title. Nobody has to know
+ * whether the state says HB or AB. Optionally one chamber only.
+ */
+export function searchBills(bills: SessionBill[], query: string, chamber: BillChamber | null, limit = 8): SessionBill[] {
+  const q = query.trim();
+  if (!q) return [];
+  const pool = chamber ? bills.filter((b) => chamberOfBill(b.number) === chamber) : bills;
+
+  const typed = parseBillNumber(q);
+  const digits = /^\d{1,5}$/.test(q) ? q.replace(/^0+/, '') : typed?.number ?? null;
+  if (digits !== null) {
+    const same = pool.filter((b) => numberOf(b.number) === digits).sort(byKindThenNumber);
+    if (!typed) return same.slice(0, limit);
+    // The typed prefix first, then the same chamber under another name, then the rest with that number.
+    const family = [typed.prefix, ...chamberAliases(typed.prefix)];
+    const rank = (b: SessionBill) => {
+      const i = family.indexOf(prefixOf(b.number));
+      return i === -1 ? family.length : i;
+    };
+    return same.sort((a, b) => rank(a) - rank(b) || byKindThenNumber(a, b)).slice(0, limit);
+  }
+
+  const words = q.toLowerCase().split(/\s+/).filter((w) => w.length >= 2);
+  if (words.length === 0) return [];
+  return pool
+    .filter((b) => words.every((w) => b.title.toLowerCase().includes(w)))
+    .sort(byKindThenNumber)
+    .slice(0, limit);
+}
