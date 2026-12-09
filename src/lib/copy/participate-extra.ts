@@ -4,6 +4,8 @@ import { CWC_COPY } from '@/lib/cwc-client';
  * yet. Same flat register, both languages. */
 export const extraCopy = {
   en: {
+    keepAnswersTitle: 'Help improve My Democracy (optional)',
+    keepAnswersBody: 'Let My Democracy keep your answers to the guide\'s questions for one month. Only My Democracy staff see them. They are used to check that letters match what people said.',
     checking: CWC_COPY.checking,
     checkingHelp: 'One moment while we check how this office accepts letters.',
     heldButton: 'Not delivered yet. Being checked.',
@@ -49,6 +51,8 @@ export const extraCopy = {
     wrongStateShare: (s: string, h: string) => `${s} friends: your legislators are deciding "${h}". You can write to them here.`,
   },
   es: {
+    keepAnswersTitle: 'Ayude a mejorar My Democracy (opcional)',
+    keepAnswersBody: 'Permita que My Democracy guarde sus respuestas a las preguntas de la guía durante un mes. Solo el personal de My Democracy las ve. Se usan para comprobar que las cartas reflejen lo que la gente dijo.',
     checking: 'Verificando las opciones de envío',
     checkingHelp: 'Un momento mientras verificamos cómo esta oficina acepta cartas.',
     heldButton: 'Aún no entregada. En revisión.',

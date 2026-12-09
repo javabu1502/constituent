@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo, useEffect, useCallback } from 'react';
+import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { trackEvent } from '@/lib/analytics';
 import type { ContactState, ContactAction } from './ContactFlow';
@@ -9,6 +9,7 @@ import { CWC_ENABLED } from '@/lib/cwc-prefixes';
 import { transcriptLanguage } from '@/lib/contact-identity';
 import { contactSendCopy } from '@/lib/copy/contact-send';
 import { extraCopy } from '@/lib/copy/participate-extra';
+import { hasInterviewAnswers } from '@/lib/interview-review';
 import { useCwcActiveOffices, congressChannel, isNonParticipatingSenator, participatingSenateCount, cwcOfficeCodeFor, submitAdoptionSignature, CWC_SUBMITTED_STATUS, WEBFORM_SUBMITTED_STATUS, CWC_HELD_STATUS, CWC_CONFIRM_STATUS, describeCwcOutcome, deliveryUndecided, isSentStatus, cwcStateFromStatus, cwcAccepted, type SendOutcome, type CwcButtonState } from '@/lib/cwc-client';
 import { CwcAdoptionAsk } from '@/components/ui/CwcAdoptionAsk';
 import Link from 'next/link';
@@ -603,6 +604,10 @@ export function SendStep({ state, dispatch, onBack }: SendStepProps) {
   const [userId, setUserId] = useState<string | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
   const { getToken, TurnstileWidget } = useTurnstile();
+  // The optional box that lets My Democracy keep the guide answers for a month. Unticked to start; saved once, with the first send.
+  const [keepAnswers, setKeepAnswers] = useState(false);
+  const answersKept = useRef(false);
+  const canKeepAnswers = hasInterviewAnswers(state.interviewTranscript);
 
   useEffect(() => {
     const supabase = createClient();
@@ -729,6 +734,15 @@ export function SendStep({ state, dispatch, onBack }: SendStepProps) {
             : undefined,
       }),
     });
+      if (res.ok && keepAnswers && canKeepAnswers && !answersKept.current) {
+        answersKept.current = true;
+        const reviewToken = await getToken().catch(() => '');
+        fetch('/api/interview-review', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ transcript: state.interviewTranscript, letter: msg.body, lang, turnstileToken: reviewToken }),
+        }).then((r) => { if (!r.ok) answersKept.current = false; }).catch(() => { answersKept.current = false; });
+      }
       const data = await res.json().catch(() => null);
       if (!res.ok) {
         console.error('[track-send] Failed:', res.status, data);
@@ -800,6 +814,21 @@ export function SendStep({ state, dispatch, onBack }: SendStepProps) {
             : c.opensInEmailOrForm}
         </p>
       </div>
+
+      {canKeepAnswers && (
+        <label className="mb-4 flex items-start gap-3 p-3 rounded-xl border border-gray-200 dark:border-gray-700 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={keepAnswers}
+            onChange={(e) => setKeepAnswers(e.target.checked)}
+            className="mt-1 h-4 w-4 rounded border-gray-300 text-purple-600 focus:ring-purple-500"
+          />
+          <span>
+            <span className="block text-sm font-medium text-gray-900 dark:text-white">{x.keepAnswersTitle}</span>
+            <span className="block text-xs text-gray-500 dark:text-gray-400 mt-0.5">{x.keepAnswersBody}</span>
+          </span>
+        </label>
+      )}
 
       {!state.districtResolved && contactMethod === 'email' && (
         <div role="alert" className="mb-4 p-3 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700 rounded-xl">
