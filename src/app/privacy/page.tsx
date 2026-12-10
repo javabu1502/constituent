@@ -426,7 +426,7 @@ export default function PrivacyPage() {
             </div>
           </section>
 
-          {/* How AI Tailors Your Message */}
+          {/* How AI is used */}
           <section className="mb-10">
             <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
               <span className="w-8 h-8 bg-purple-100 dark:bg-purple-900 rounded-lg flex items-center justify-center flex-shrink-0">
@@ -434,27 +434,25 @@ export default function PrivacyPage() {
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
                 </svg>
               </span>
-              How AI Tailors Your Message
+              How AI Is Used
             </h2>
             <div className="space-y-3 text-gray-600 dark:text-gray-300 pl-10">
               <p>
-                My Democracy uses AI (powered by Anthropic&apos;s Claude) to draft personalized messages.
-                The AI uses the legislator&apos;s name, party, state, chamber, and committee assignments
-                (from the public{' '}
-                <a href="https://github.com/unitedstates/congress-legislators" className="text-purple-600 dark:text-purple-400 hover:underline" target="_blank" rel="noopener noreferrer">
-                  congress-legislators
-                </a>{' '}
-                GitHub repository), plus the issue area and details you provide.
+                My Democracy uses AI (Anthropic&apos;s Claude) to ask you a few questions and to draft
+                your letter from your answers. When you write through an organization&apos;s campaign,
+                the letter also includes the organization&apos;s talking points. In some cases, such as
+                when you ask for a change to one official&apos;s letter, the AI is also given that
+                official&apos;s name, title, party, state, committee assignments, and recent public votes.
               </p>
               <p>
-                For <strong className="text-gray-900 dark:text-white">official bios</strong>, the AI uses publicly available data (name, party, state, committees, legislative history) to generate biographical narratives. For <strong className="text-gray-900 dark:text-white">bill summaries</strong>, the AI summarizes publicly available bill text. No personal user data is used for bios or summaries.
+                <strong className="text-gray-900 dark:text-white">Bill summaries</strong> are written by AI from public information about the bill. When you are signed in, the issues you follow are used to explain why a bill may matter to you. <strong className="text-gray-900 dark:text-white">Official bios</strong> come from Wikipedia and are not written by AI.
               </p>
               <p>
                 You always review and can edit messages before sending.
               </p>
               <p>
                 <Link href="/about/ai-tailoring" className="text-purple-600 dark:text-purple-400 hover:underline font-medium">
-                  Learn more about how AI tailors your message &rarr;
+                  Read how your letter is written &rarr;
                 </Link>
               </p>
             </div>
