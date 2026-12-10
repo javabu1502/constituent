@@ -1,0 +1,58 @@
+/** Words for the social toolkit shown after a supporter acts on a campaign. */
+const en = {
+  title: 'Post about this in your own words',
+  intro: 'Get a short post or a video script to share from your own account. You can change anything before you post it.',
+  reasonLabel: 'Why does this matter to you?',
+  reasonHelp: 'A sentence or two is enough. Leave it empty for a general post.',
+  writePost: 'Write a post',
+  writeScript: 'Write a video script',
+  writing: 'Writing',
+  postLabel: 'Your post',
+  scriptLabel: 'Your video script',
+  scriptHelp: 'About 30 to 60 seconds when read aloud. Record it on your phone and post the video.',
+  chars: (n: number, max: number) => `${n} of ${max} characters`,
+  overLimit: 'This is too long for X. Shorten it, or post it somewhere else.',
+  copy: 'Copy',
+  copied: 'Copied',
+  openX: 'Post on X',
+  openBluesky: 'Post on Bluesky',
+  openThreads: 'Post on Threads',
+  tryAgain: 'Write another version',
+  linkNote: 'A link to this page is added to your post.',
+  copyWithLink: 'Copy with link',
+  error: 'We could not write that. Try again.',
+  whyTitle: 'Does posting make a difference?',
+  whyBody: 'In a survey of congressional staff, most said fewer than 30 similar comments on a lawmaker\u2019s post are enough to get the office\u2019s attention. Staff mostly read what is posted in the first day. A reply or comment on your official\u2019s own page is the most likely to be seen.',
+  whySource: 'Source: Congressional Management Foundation, #SocialCongress 2015',
+};
+
+const es: typeof en = {
+  title: 'Publique sobre esto con sus propias palabras',
+  intro: 'Reciba una publicación corta o un guion de video para compartir desde su propia cuenta. Puede cambiar lo que quiera antes de publicarlo.',
+  reasonLabel: '¿Por qué le importa esto?',
+  reasonHelp: 'Una o dos oraciones son suficientes. Déjelo vacío para una publicación general.',
+  writePost: 'Escribir una publicación',
+  writeScript: 'Escribir un guion de video',
+  writing: 'Escribiendo',
+  postLabel: 'Su publicación',
+  scriptLabel: 'Su guion de video',
+  scriptHelp: 'Entre 30 y 60 segundos al leerlo en voz alta. Grábelo con su teléfono y publique el video.',
+  chars: (n: number, max: number) => `${n} de ${max} caracteres`,
+  overLimit: 'Es demasiado largo para X. Acórtelo o publíquelo en otro lugar.',
+  copy: 'Copiar',
+  copied: 'Copiado',
+  openX: 'Publicar en X',
+  openBluesky: 'Publicar en Bluesky',
+  openThreads: 'Publicar en Threads',
+  tryAgain: 'Escribir otra versión',
+  linkNote: 'Se agrega un enlace a esta página en su publicación.',
+  copyWithLink: 'Copiar con enlace',
+  error: 'No pudimos escribirlo. Inténtelo de nuevo.',
+  whyTitle: '¿Sirve de algo publicar?',
+  whyBody: 'En una encuesta al personal del Congreso, la mayoría dijo que menos de 30 comentarios parecidos en una publicación de un legislador bastan para llamar la atención de la oficina. El personal lee sobre todo lo que se publica el primer día. Una respuesta o un comentario en la página de su funcionario es lo que más probablemente verán.',
+  whySource: 'Fuente: Congressional Management Foundation, #SocialCongress 2015',
+};
+
+export const SOCIAL_RESEARCH_URL = 'https://www.congressfoundation.org/revitalizing-congress/communicating-with-congress/social-congress-2015';
+
+export const socialToolkitCopy = (lang: 'en' | 'es' = 'en') => (lang === 'es' ? es : en);

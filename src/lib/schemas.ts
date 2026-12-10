@@ -161,6 +161,8 @@ export const createCampaignSchema = z.object({
   // campaigns are unchanged.
   ask: z.string().trim().max(300).nullish(),
   talking_points_coverage: z.enum(['all', 'fit']).optional(),
+  social_toolkit: z.boolean().optional(),
+  social_tag: z.string().trim().max(60).nullish(),
   distribution_plan: z.string().max(1000).nullish(),
   // Optional related bill (federal or state) — all-or-nothing, resolved client-side
   bill_level: z.enum(['federal', 'state']).optional(),
@@ -296,7 +298,7 @@ export const createCampaignSchema = z.object({
       'parent_campaign_id', 'stage_goal', 'target_committee', 'target_committee_state', 'target_officials',
       'target_party', 'extra_recipients', 'recipients_mode', 'notify_supporters', 'message_template', 'ask',
       'story_prompt', 'opening_question', 'usage_statement', 'usage_tags', 'attribution_options', 'edit_revoke_policy',
-      'story_questions', 'recipient_email', 'talking_points_coverage', 'distribution_plan', 'redirect_url',
+      'story_questions', 'recipient_email', 'talking_points_coverage', 'distribution_plan', 'redirect_url', 'social_tag',
     ];
     for (const key of actionOnly) {
       if (data[key] !== undefined && data[key] !== null) {
@@ -358,6 +360,8 @@ export const updateCampaignSchema = z
     // Sign-on letters only. It can be rewritten, never emptied.
     letter_body: z.string().trim().min(LETTER_BODY_MIN).max(LETTER_BODY_MAX).optional(),
   talking_points_coverage: z.enum(['all', 'fit']).optional(),
+  social_toolkit: z.boolean().optional(),
+  social_tag: z.string().trim().max(60).nullish(),
     distribution_plan: z.string().min(10).max(1000).optional(),
     bill_level: z.enum(['federal', 'state']).nullish(),
     bill_state: z.string().length(2).nullish(),

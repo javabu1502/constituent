@@ -16,6 +16,7 @@ import { revalidateCampaignViews } from '@/lib/revalidate-campaign';
 import { getStateCommitteeMembers } from '@/lib/state-committees';
 import { billColumns, targetLevelForBill } from '@/lib/action-bill';
 import { errInfo, dbErr } from '@/lib/safe-log';
+import { normalizeSocialTag } from '@/lib/social-draft';
 
 function escapeHtml(str: string | null | undefined): string {
   return (str ?? '')
@@ -88,7 +89,7 @@ export async function POST(request: NextRequest) {
 
   const {
     campaign_type, language, headline, description, issue_area, issue_subtopic,
-    target_level, direction, message_template, talking_points_coverage, distribution_plan,
+    target_level, direction, message_template, talking_points_coverage, distribution_plan, social_toolkit, social_tag,
     bill_level, bill_state, bill_ref, bill_title, bill_url,
     story_prompt, opening_question, usage_statement, usage_tags, attribution_options, edit_revoke_policy, recipient_email,
     ask, story_questions,
@@ -266,6 +267,9 @@ export async function POST(request: NextRequest) {
       // the parent's points reuses the parent's coverage too.
       talking_points_coverage: isStory ? 'all' : !message_template && parent?.message_template ? (parent.talking_points_coverage === 'fit' ? 'fit' : 'all') : (talking_points_coverage || 'all'),
       distribution_plan: isStory || isSignon ? null : distribution_plan,
+      // Posts are written from talking points, so only a letter action has them.
+      social_toolkit: !isStory && !isSignon && campaign_type !== 'topic' && social_toolkit === true,
+      social_tag: isStory || isSignon ? null : normalizeSocialTag(social_tag),
       // Stages inherit the parent's bill unless they set their own.
       // An action with a bill of its own keeps that one, whole. Otherwise it
       // takes its campaign's bill, whole: never a mix of the two.

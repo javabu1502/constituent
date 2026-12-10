@@ -83,6 +83,8 @@ export default async function EditCampaignPage({
     ).map((r) => ({ name: r.name ?? '', title: r.title ?? '', email: r.email ?? '' })),
     recipientsMode: (campaign.target_filter as { recipients_mode?: string } | null)?.recipients_mode === 'when_no_member' ? 'when_no_member' : 'always',
     talkingPointsCoverage: campaign.talking_points_coverage === 'fit' ? 'fit' : 'all',
+    socialToolkit: campaign.social_toolkit === true,
+    socialTag: campaign.social_tag ?? '',
     storyPrompt: campaign.campaign_type === 'storytelling' ? campaign.story_prompt ?? '' : '',
     openingQuestion: openingQuestion(campaign) ?? '',
     usageStatement: campaign.usage_statement ?? '',

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { canActForCampaign } from '@/lib/org-context';
+import { normalizeSocialTag } from '@/lib/social-draft';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase';
 import { updateCampaignSchema, parseBody } from '@/lib/schemas';
@@ -250,6 +251,7 @@ export async function PATCH(
   }
   delete updates.extra_recipients;
   delete updates.recipients_mode;
+  if ('social_tag' in updates) updates.social_tag = normalizeSocialTag(updates.social_tag as string | null);
 
   // Fields that belong to the other campaign type are dropped, not errors —
   // the shared form always sends its full field set.
@@ -268,7 +270,7 @@ export async function PATCH(
       if (!kept.has(key)) delete updates[key];
     }
   }
-  const advocacyOnly = ['target_level', 'direction', 'message_template', 'talking_points_coverage', 'distribution_plan', 'bill_level', 'bill_state', 'bill_ref', 'bill_title', 'bill_url'];
+  const advocacyOnly = ['target_level', 'direction', 'message_template', 'talking_points_coverage', 'social_toolkit', 'social_tag', 'distribution_plan', 'bill_level', 'bill_state', 'bill_ref', 'bill_title', 'bill_url'];
   const storyOnly = ['story_prompt', 'usage_statement', 'usage_tags'];
   for (const key of campaign.campaign_type === 'topic' ? [] : isStory ? advocacyOnly : storyOnly) {
     delete updates[key];
@@ -277,7 +279,7 @@ export async function PATCH(
   // talking points or position of its own to set.
   if (!isSignon) delete updates.letter_body;
   if (isSignon) {
-    for (const key of ['message_template', 'talking_points_coverage', 'distribution_plan', 'direction']) delete updates[key];
+    for (const key of ['message_template', 'talking_points_coverage', 'social_toolkit', 'social_tag', 'distribution_plan', 'direction']) delete updates[key];
     // An action under a campaign follows its bill's level, and takes its bill
     // from the block below.
     if (campaign.parent_campaign_id) delete updates.target_level;

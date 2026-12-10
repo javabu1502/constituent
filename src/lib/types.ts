@@ -311,6 +311,12 @@ export interface Campaign {
   direction?: 'support' | 'oppose' | null;
   message_template: string | null;
   talking_points_coverage?: 'all' | 'fit' | null;
+  /** Supporters can draft a post or video script after they act. Off by default. */
+  social_toolkit?: boolean | null;
+  /** One hashtag or handle the organization wants on every post. */
+  social_tag?: string | null;
+  social_draft_count?: number | null;
+  social_share_count?: number | null;
   status: 'active' | 'paused' | 'archived';
   action_count: number;
   created_at: string;

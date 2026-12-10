@@ -29,6 +29,7 @@ import {
 import { useTurnstile } from '@/components/ui/Turnstile';
 import { SupportNudge } from '@/components/ui/SupportNudge';
 import { SocialShare } from '@/components/ui/SocialShare';
+import { SocialToolkit } from './SocialToolkit';
 import { CWC_PREFIXES, CWC_ENABLED } from '@/lib/cwc-prefixes';
 import { useCwcActiveOffices, loadCwcActiveOffices, isCwcDeliverable, congressChannel, isNonParticipatingSenator, participatingSenateCount, cwcOfficeCodeFor, submitAdoptionSignature, CWC_SUBMITTED_STATUS, WEBFORM_SUBMITTED_STATUS, CWC_HELD_STATUS, CWC_CONFIRM_STATUS, CWC_COPY, describeCwcOutcome, deliveryUndecided, isSentStatus, cwcStateFromStatus, cwcAccepted, streetLooksUndeliverable, districtResolvedFrom, type SendOutcome, type CwcButtonState } from '@/lib/cwc-client';
 import { CwcAdoptionAsk } from '@/components/ui/CwcAdoptionAsk';
@@ -1980,6 +1981,17 @@ export function CampaignParticipate({
           lang={lang}
           className="mb-6 text-sm text-gray-600 dark:text-gray-300"
         />
+      )}
+
+      {done.anyActed && campaign.social_toolkit && (
+        <div className="mb-6">
+          <SocialToolkit
+            slug={campaign.slug}
+            url={campaign.custom_domain ? `https://${campaign.custom_domain}/` : `https://www.mydemocracy.app/campaign/${campaign.slug}`}
+            initialReason={chatAnswers.join(' ')}
+            lang={lang}
+          />
+        </div>
       )}
 
       {/* Share section: opt-in; shares your position, never your name.

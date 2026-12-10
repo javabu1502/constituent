@@ -54,6 +54,8 @@ export interface CampaignEditInitial {
   recipientsMode?: 'always' | 'when_no_member';
   storyQuestions?: { id: string; text: string }[];
   talkingPointsCoverage?: 'all' | 'fit';
+  socialToolkit?: boolean;
+  socialTag?: string;
   storyPrompt: string;
   /** The organization's own first guide question (letter campaigns only). */
   openingQuestion?: string;
@@ -130,6 +132,8 @@ export function CampaignForm({
   const storyQuestions: { id: string; text: string }[] = edit?.initial.storyQuestions ?? [];
   const [talkingPointsCoverage, setTalkingPointsCoverage] = useState<'all' | 'fit'>(edit?.initial.talkingPointsCoverage ?? 'all');
   const talkingPointCount = parseTalkingPoints(messageTemplate).length;
+  const [socialToolkit, setSocialToolkit] = useState(edit?.initial.socialToolkit ?? false);
+  const [socialTag, setSocialTag] = useState(edit?.initial.socialTag ?? '');
 
   // Campaign type is fixed by the entry point (?type=advocacy|storytelling);
   // each type has its own track below. Advocacy campaigns are always public.
@@ -472,6 +476,8 @@ export function CampaignForm({
     setDirection('');
     setMessageTemplate('');
     setTalkingPointsCoverage('all');
+    setSocialToolkit(false);
+    setSocialTag('');
     setStoryPrompt('');
     setUsageStatement('');
     setUsageTags([]);
@@ -760,6 +766,8 @@ export function CampaignForm({
             ask: ask.trim() || null,
             opening_question: openingQ.trim() || null,
             talking_points_coverage: talkingPointsCoverage,
+            social_toolkit: socialToolkit && !!messageTemplate.trim(),
+            social_tag: socialTag.trim() || null,
             ...(edit ? {} : targetingBody),
             // The same list the edit form sends, so an address can be set
             // when the campaign is created and not only afterwards.
@@ -854,6 +862,8 @@ export function CampaignForm({
             opening_question: openingQ.trim() || null,
             redirect_url: redirectUrl.trim() || null,
             talking_points_coverage: talkingPointsCoverage,
+            social_toolkit: socialToolkit && !!messageTemplate.trim(),
+            social_tag: socialTag.trim() || null,
             // Explicit nulls clear a previously linked bill.
             bill_level: resolvedBill?.level ?? null,
             bill_state: resolvedBill?.level === 'state' ? (resolvedBill.state ?? null) : null,
@@ -1754,6 +1764,34 @@ export function CampaignForm({
               <p className="text-xs text-amber-700 dark:text-amber-300 mt-2">
                 You have {talkingPointCount} points. A letter reads well with {MAX_REQUIRED_POINTS} or fewer. Remove some, or choose &quot;Include only the points that match what the supporter wrote&quot;.
               </p>
+            )}
+          </div>
+        )}
+        {messageTemplate.trim() && (
+          <div className="mt-4">
+            <label className="flex items-start gap-3 p-3 rounded-xl border border-rule dark:border-gray-700 cursor-pointer">
+              <input type="checkbox" checked={socialToolkit} onChange={(e) => setSocialToolkit(e.target.checked)} className="mt-1 h-4 w-4 rounded text-purple-600 focus:ring-purple-500" />
+              <span>
+                <span className="block text-sm font-medium text-gray-800 dark:text-gray-200">Help supporters post about this</span>
+                <span className="block text-xs text-gray-500 dark:text-gray-400">
+                  After a supporter sends their letter, they can get a short post or a video script in their own words, based on your points. They post it from their own account.
+                </span>
+              </span>
+            </label>
+            {socialToolkit && (
+              <div className="mt-2">
+                <label htmlFor="social-tag" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Hashtag or handle (optional)</label>
+                <input
+                  id="social-tag"
+                  type="text"
+                  value={socialTag}
+                  onChange={(e) => setSocialTag(e.target.value)}
+                  maxLength={60}
+                  placeholder="#ChildCareNow"
+                  className="w-full px-3 py-2 border border-rule dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-sm text-gray-900 dark:text-gray-100"
+                />
+                <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">One hashtag or handle, added to the end of each post.</p>
+              </div>
             )}
           </div>
         )}
