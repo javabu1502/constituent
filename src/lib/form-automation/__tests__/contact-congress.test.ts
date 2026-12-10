@@ -98,7 +98,7 @@ describe('the vendored snapshot', () => {
   // answers 403. Kevin Hern holds that seat and has no definition yet, so
   // one senator who is not on CWC is not covered here.
   it('covers the senators not on CWC that have a definition', () => {
-    expect(ids.length).toBe(46);
+    expect(ids.length).toBe(47);
     expect(ids).not.toContain('A000383');
   });
 

@@ -52,7 +52,9 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     );
   }
 
-  const campaignIds = await initiativeCampaignIds(admin, campaign.id as string);
+  // ?own=1 is one action's people: this campaign's own rows, none of its actions'.
+  const ownOnly = new URL(request.url).searchParams.get('own') === '1';
+  const campaignIds = ownOnly ? [campaign.id as string] : await initiativeCampaignIds(admin, campaign.id as string);
 
   // One letter, for the "Read letter" control. Only a letter whose sender saw
   // the disclosure and did not opt out is returned, and only to the owner.

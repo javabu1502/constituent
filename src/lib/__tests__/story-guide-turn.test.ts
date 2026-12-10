@@ -208,16 +208,21 @@ describe('what the code decides', () => {
   });
 
   it('the ceiling: 5 questions, 8 for short answers; the ask takes the last slot', () => {
-    const long = [GREETING, t(words(30))];
+    const long = [GREETING, t(words(220))];
     const short = [GREETING, t('expensive'), g('Q?'), t('two kids')];
     expect(questionCeiling(long)).toBe(5);
     expect(questionCeiling(short)).toBe(8);
+    // Full sentences, but not much said in all: five answers of about fifteen words made a sixty-word story.
+    const thin = [GREETING, t(words(15)), g('Q1?'), t(words(15)), g('Q2?'), t(words(15)), g('Q3?'), t(words(15)), g('Q4?'), t(words(15))];
+    expect(questionCeiling(thin)).toBe(8);
+    // Once they have said enough, it goes back to five.
+    expect(questionCeiling([...thin, g('Q5?'), t(words(130))])).toBe(5);
   });
 
   it('"One more question." goes only before the ceiling\'s last slot or the ask\'s last wording', async () => {
     const q = (i: number) => g(`Question number ${i}?`);
-    // 5 answers of 12+ words; four questions asked, the ask already given: the 5th is the last slot
-    const msgs = [GREETING, t(words(14) + ' I want lawmakers to fund slots.'), q(1), t(words(14)), q(2), t(words(14)), q(3), t(words(14)), q(4), t(words(14))];
+    // 5 full answers, enough said in all; four questions asked, the ask already given: the 5th is the last slot
+    const msgs = [GREETING, t(words(40) + ' I want lawmakers to fund slots.'), q(1), t(words(40)), q(2), t(words(40)), q(3), t(words(40)), q(4), t(words(40))];
     const a = await turn(msgs, ['What did you do about the cribs?']);
     expect(a.r.reply).toBe('One more question. What did you do about the cribs?');
     const early = await turn(msgs.slice(0, 4), ['What did you do about the cribs?']);

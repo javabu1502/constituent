@@ -1,3 +1,5 @@
+import { addActionHref } from '@/lib/add-action-href';
+import { fetchGeneralAction } from '@/lib/general-action-server';
 import Link from 'next/link';
 import { createAdminClient } from '@/lib/supabase';
 import { STAGE_GOAL_LABELS, stageOrder, type StageGoal } from '@/lib/stages';
@@ -126,23 +128,19 @@ export async function CampaignStages({
   // Official weigh-ins and demos never take actions. The API refuses a child
   // under an official weigh-in as well.
   const canAdd = !isDemo && !campaign.is_official && ownKind === 'letter';
-  const parentQuery = `parent=${campaign.id}&parent_slug=${campaign.slug}&parent_name=${encodeURIComponent(campaign.headline)}`;
-  const letterHref = `/campaign/create?type=advocacy&${parentQuery}&target=${campaign.target_level ?? 'federal'}${
-    campaign.bill_level === 'state' && campaign.bill_state ? `&state=${campaign.bill_state}` : ''
-  }${reachable > 0 ? `&supporters=${reachable}` : ''}${
-    campaign.campaign_type === 'topic' && !campaign.direction ? '&needs_direction=1' : ''
-  }`;
-  const storyHref = `/campaign/create?type=storytelling&${parentQuery}`;
-  // A sign-on action lists its signers by the same chambers as the campaign.
-  const signonHref = `/campaign/create?type=signon&${parentQuery}&target=${campaign.target_level ?? 'federal'}${
-    campaign.bill_level === 'state' && campaign.bill_state ? `&state=${campaign.bill_state}` : ''
-  }`;
+  // The first letter action has to be one every supporter can use. The form
+  // is told when the campaign has none yet. See general-action.ts.
+  const general = await fetchGeneralAction(admin, campaign.id);
+  const needsGeneral = canAdd && !general;
+  const letterHref = addActionHref(campaign, 'letter', { needsGeneral, supporters: reachable });
+  const storyHref = addActionHref(campaign, 'story');
+  const signonHref = addActionHref(campaign, 'signon');
 
   return (
     <div className="mb-8 rounded-xl border border-rule dark:border-gray-700 bg-surface dark:bg-gray-800 p-5">
       <h2 className="text-base font-semibold text-gray-900 dark:text-white mb-1">Actions</h2>
       <p className="text-xs text-gray-500 dark:text-gray-400 mb-4">
-        An action is one way to take part in this campaign, and each has its own link.
+        An action is one way to take part in this campaign, and each has its own link. The general action is the one every supporter can use. Open an action to see who took part in it.
         {canAdd ? ' Add a letter action each time the bill moves, a story collection, or a sign-on letter.' : ''}
       </p>
       {canAdd && (
@@ -190,10 +188,17 @@ export async function CampaignStages({
           {hasOwnAction && (
           <li className="py-3 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
             <div className="min-w-0">
-              <Link href={`/campaign/${campaign.slug}`} className="text-sm font-medium text-gray-900 dark:text-white hover:underline">
+              {/* A story collection's people are shown without names, so its
+                  row opens the page where the stories are, not a list of
+                  "A storyteller". */}
+              <Link href={ownRow.kind === 'story' ? `/campaign/${campaign.slug}` : `/campaign/${campaign.slug}/people`} className="text-sm font-medium text-gray-900 dark:text-white hover:underline">
                 {campaign.headline}
               </Link>
-              <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">{ACTION_KIND_LABELS[ownRow.kind]} · this campaign&apos;s own link</p>
+              <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                {general?.slug === campaign.slug
+                  ? 'General action · each supporter writes to their own officials'
+                  : `${ACTION_KIND_LABELS[ownRow.kind]} · the campaign's main page`}
+              </p>
             </div>
             <div className="sm:shrink-0 sm:text-right text-xs text-gray-500 dark:text-gray-400">
               {ownRow.people === null || ownRow.count === null ? (
@@ -218,13 +223,18 @@ export async function CampaignStages({
             return (
               <li key={s.id} className="py-3 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
                 <div className="min-w-0">
-                  <Link href={`/campaign/${s.slug}/analytics`} className="text-sm font-medium text-gray-900 dark:text-white hover:underline">
+                  <Link href={actionKind(s.campaign_type) === 'story' ? `/campaign/${s.slug}/analytics` : `/campaign/${s.slug}/people`} className="text-sm font-medium text-gray-900 dark:text-white hover:underline">
                     {s.headline}
                   </Link>
                   <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-                    {actionKind(s.campaign_type) === 'letter'
-                      ? STAGE_GOAL_LABELS[(s.stage_goal ?? 'custom') as StageGoal] ?? 'Other action'
-                      : ACTION_KIND_LABELS[actionKind(s.campaign_type)]}
+                    {general?.slug === s.slug && (s.stage_goal ?? 'custom') === 'custom'
+                      ? 'General action · each supporter writes to their own officials'
+                      : <>
+                          {general?.slug === s.slug ? 'General action · ' : ''}
+                          {actionKind(s.campaign_type) === 'letter'
+                            ? STAGE_GOAL_LABELS[(s.stage_goal ?? 'custom') as StageGoal] ?? 'Other action'
+                            : ACTION_KIND_LABELS[actionKind(s.campaign_type)]}
+                        </>}
                     {s.ownBill ? ` · ${s.bill_ref}` : ''}
                     {committee ? ` · ${committee.name}` : ''}
                     {s.status === 'pending' ? ' · being reviewed by My Democracy' : ''}

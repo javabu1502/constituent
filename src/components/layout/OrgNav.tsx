@@ -17,9 +17,9 @@ import { usePathname } from 'next/navigation';
  */
 export const ORG_NAV = [
   { href: '/dashboard', label: 'Campaigns' },
-  { href: '/dashboard/actions', label: 'Actions' },
+  { href: '/dashboard/advocacy', label: 'Advocacy' },
   { href: '/dashboard/supporters', label: 'Supporters' },
-  { href: '/dashboard/report', label: 'All-campaign report' },
+  { href: '/dashboard/report', label: 'Reports' },
   { href: '/dashboard/settings', label: 'Settings' },
 ] as const;
 

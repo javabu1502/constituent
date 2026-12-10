@@ -105,7 +105,10 @@ export function letterAnatomy(opts: {
   committeeName?: string | null;
   /** 'federal' | 'state' | 'local' */
   level?: string | null;
-  firstTalkingPoint?: string | null;
+  /** The talking points, as the organisation wrote them. */
+  talkingPoints?: string[] | null;
+  /** 'fit' when a letter may leave out points that do not match what the supporter wrote. */
+  coverage?: 'all' | 'fit' | null;
 }): LetterPart[] {
   const goal = (opts.stageGoal ?? '') as StageGoal;
   const goalLabel = STAGE_GOAL_LABELS[goal];
@@ -156,8 +159,23 @@ export function letterAnatomy(opts: {
     source: 'constituent',
     sample:
       'We pay more for child care than for our mortgage, and my wife turned down a promotion because the new hours had no care options.',
-    note: 'The supporter’s own words, drawn from your talking points. Nothing here is changed after they approve it.',
+    note: 'The supporter’s own words. Nothing here is changed after they approve it.',
   });
+
+  // core-draft.ts: each point goes in exactly as written, next to the
+  // supporter's related reason ("fit" keeps only the points that match).
+  const points = (opts.talkingPoints ?? []).map((p) => p.trim()).filter(Boolean);
+  if (points.length > 0) {
+    parts.push({
+      label: 'Your points',
+      source: 'org',
+      sample: points.join('\n'),
+      note:
+        opts.coverage === 'fit'
+          ? 'Exactly as you wrote them. A letter carries only the points that match what the supporter wrote.'
+          : 'Exactly as you wrote them, in every letter, next to the supporter’s own reasons.',
+    });
+  }
 
   // envelope.ts line 311: on a committee action the committee closing wins
   // over the organisation's ask, so showing their sentence here would promise
@@ -240,11 +258,3 @@ export function deliveryRoutes(level?: string | null): DeliveryRoute[] {
     },
   ];
 }
-
-/**
- * Where a letter got to, for an organisation reading its own numbers. The
- * per-message statuses are already recorded; this is the sentence that says
- * what they mean.
- */
-export const DELIVERY_CONFIRMATION_NOTE =
-  'The letters list below shows what happened to each letter.';

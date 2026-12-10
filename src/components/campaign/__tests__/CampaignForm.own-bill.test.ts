@@ -124,6 +124,7 @@ describe('where you stand on an action\'s own bill', () => {
         },
       },
     }));
-    expect(text).toContain('Where you stand on this bill');
+    // A sign-on letter is asked in its own words, and only because a bill is linked.
+    expect(text).toContain('Does the letter support or oppose this bill?');
   });
 });

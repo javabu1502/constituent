@@ -114,15 +114,15 @@ describe("coverage 'all': the owner's example", () => {
     expect(calls.filter((c) => c.feature === 'point-check').length).toBe(0);
   });
 
-  it('asks the cheap judge about a reworded point and accepts its yes', async () => {
+  it('a reworded point is not enough: every point ends up in the letter word for word (Jared 2026-12-07)', async () => {
     judgeAnswer = 'YES';
     const reworded =
       'I support AB1 and want to see it pass. In my view cars are great and cars are excellent. Nobody can say they do not love cars. My father works at the Department of Corrections, and the people there need new vehicles to be safe.';
     drafts = [reply(reworded)];
     const { json } = await run(campaign());
-    expect(json.body).toBe(reworded);
-    expect(calls.some((c) => c.feature === 'point-check')).toBe(true);
-    expect(calls.filter((c) => c.feature === 'core-message').length).toBe(1);
+    for (const pt of ['Cars are good', 'Cars are really good', 'We love Cars']) expect(json.body.toLowerCase()).toContain(pt.toLowerCase());
+    expect(json.body).toContain('Department of Corrections');
+    expect(calls.filter((c) => c.feature === 'core-message').length).toBe(2);
   });
 
   it('puts the points in the prompt without any judgement of them', async () => {
@@ -182,7 +182,7 @@ describe('the sentence on the page', () => {
     return renderToStaticMarkup(createElement(CampaignTalkingPoints, { template: POINTS, orgName: 'Silver State Families Alliance', coverage, language }));
   };
   it("'all' says the letter includes the points", async () => {
-    expect(await html('all')).toContain('Your letter includes these points and your own reasons.');
+    expect(await html('all')).toContain('Your letter includes these points as written, along with your own reasons.');
   });
   it("'fit' says the points are used where they fit", async () => {
     const out = await html('fit');

@@ -18,6 +18,12 @@ vi.mock('@/lib/resend', () => ({
   isEmailConfigured: () => state.emailConfigured,
   sendDigestEmail: async (to: string, subject: string) => { state.sent.push({ to, subject }); },
 }));
+// Who may act for the campaign's organization: its creator, or a teammate.
+const team = { members: [] as string[] };
+vi.mock('@/lib/org-context', () => ({
+  canActForCampaign: async (userId: string, c: { creator_id?: string | null } | null) =>
+    !!c && (c.creator_id === userId || team.members.includes(userId)),
+}));
 vi.mock('@/lib/supabase', () => ({
   createAdminClient: () => ({
     from: (table: string) => {
@@ -115,6 +121,15 @@ describe('POST /api/stories/[id]/uses', () => {
     const res = await POST(post({ use_type: 'shared_with_media', note: 'Quoted in a newspaper story next week' }), params);
     expect(res.status).toBe(503);
     expect(state.inserted).toEqual([]);
+  });
+
+  it('a teammate of the organization may record a use', async () => {
+    const { POST } = await import('../stories/[id]/uses/route');
+    team.members = ['teammate-1'];
+    state.user = { id: 'teammate-1' };
+    const res = await POST(post({ use_type: 'included_in_reports', note: 'Quoted in our annual report' }), params);
+    team.members = [];
+    expect(res.status).not.toBe(403);
   });
 
   it('only the campaign owner may record uses, and never on a withdrawn story', async () => {

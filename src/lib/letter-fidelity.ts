@@ -11,7 +11,7 @@
  */
 import { classifyAnswer } from './answer-kind';
 import { carriesPersonFact, detectAiCadence, detectGlue, detectUnsourcedStats, licensedNumbers, sharesVerbatimRun } from './message-quality';
-import { splitSentences, talkingPointCoverage } from './talking-points';
+import { splitSentences, talkingPointCoverage, appendMissingPoints } from './talking-points';
 import { splitSentencesRaw, mapSentences } from './sentences';
 
 const FILLER = new Set([
@@ -922,6 +922,34 @@ export function dropCoveredByOpening(body: string, opening: string): { body: str
 }
 
 /**
+ * The opening said again in the body, in a longer or reordered sentence (2026-12-07 round 13: "I pay over a grand a month just for my
+ * two-year-old's care." then "I pay over a grand a month just for my two-year-old's care, and I've been paying it since my kid started
+ * going."). dropRepeatedSentences only takes a word-for-word copy and dropCoveredByOpening only a sentence that adds nothing, so these
+ * reached the office as a doubled first line. Only the body's first two sentences are compared, and only when each side has at least five
+ * content words. When the body sentence holds the opening (80% of the opening's words) the opening goes and the body's fuller sentence
+ * leads; when the opening holds the body sentence, that body sentence goes (two body sentences always remain). Nothing is reworded.
+ */
+export function openingEchoInBody(opening: string, body: string): { drop: 'opening' | 'body' | null; body: string; removed: string[] } {
+  const none = { drop: null, body, removed: [] as string[] };
+  const op = new Set(contentStems(opening));
+  if (op.size < 5) return none;
+  const all = splitSentencesRaw(body, { loose: true }).map((x) => x.trim()).filter(Boolean);
+  for (const sent of all.slice(0, 2)) {
+    const st = new Set(contentStems(sent));
+    if (st.size < 5) continue;
+    const shared = [...op].filter((w) => st.has(w)).length;
+    const bodyInOpening = shared / st.size;
+    const openingInBody = shared / op.size;
+    if (bodyInOpening >= 0.8 && all.length > 2) {
+      const paras = body.split(/\n\s*\n/).map((para) => splitSentencesRaw(para, { loose: true }).filter((x) => x.trim() !== sent).join(' ')).filter((x) => x.trim());
+      return { drop: 'body', body: paras.join('\n\n'), removed: [sent] };
+    }
+    if (openingInBody >= 0.8) return { drop: 'opening', body, removed: [opening] };
+  }
+  return none;
+}
+
+/**
  * The ask's own sentence already sits inside a longer body sentence ("... so a state fund is the only way we can offer it." and an ask
  * "A state fund is the only way we can offer it."): the same thing would be said twice. A body sentence that is exactly the lead is
  * handled by dropRepeatedSentences instead. True means the ask should fall back to the plain request line.
@@ -957,4 +985,60 @@ export function askBorrowedSentences(ask: string, theirWords: string, orgAsk = '
     if (stems.some((x) => !have.has(x))) bad.push(s);
   }
   return bad;
+}
+
+/** Words only, for comparing a point with a letter: case, punctuation and spacing do not count. */
+function foldWords(t: string): string {
+  return ` ${t.toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/[^a-z0-9%$']+/g, ' ').replace(/\s+/g, ' ').trim()} `;
+}
+
+/** The talking points whose exact words are not in the letter (Jared 2026-12-07: every point in every letter, verbatim). */
+export function pointsNotVerbatim(letter: string, points: string[]): string[] {
+  const have = foldWords(letter);
+  return points.filter((pt) => {
+    const want = foldWords(pt.replace(/[.!?]+\s*$/, '')).trim();
+    return want.length > 0 && !have.includes(` ${want} `);
+  });
+}
+
+/**
+ * The guarantee behind "every point, word for word": a point the model reworded is put back as written, in place of the sentence that
+ * reworded it; a point with no such sentence is added before the ask. A sentence counts as the point reworded when it holds at least a third
+ * of the point's words (two or more) and 40% of its own words come from the point, and it carries nothing the person said (their sentences are never
+ * replaced, nor is a sentence that holds another point word for word). Returns the body and how many points were swapped in or added.
+ */
+export function putPointsVerbatim(body: string, missing: string[], personText: string, allPoints: string[] = missing): { body: string; swapped: number; added: number } {
+  let work = body;
+  let swapped = 0;
+  const toAdd: string[] = [];
+  for (const pt of missing) {
+    const want = pt.trim().replace(/\s+/g, ' ');
+    const sentence = /[.!?]$/.test(want) ? want : `${want}.`;
+    const ps = new Set(contentStems(want));
+    let done = false;
+    if (ps.size >= 3) {
+      const paras = work.split(/\n\s*\n/).map((para) => splitSentencesRaw(para, { loose: true }));
+      // The sentence that rewords the point most: the most of the point's words, at least a third of them and at least two.
+      let best: { i: number; j: number; shared: number } | null = null;
+      for (let i = 0; i < paras.length; i++) {
+        for (let j = 0; j < paras[i].length; j++) {
+          const st = contentStems(paras[i][j]);
+          if (st.length === 0) continue;
+          const shared = st.filter((w) => ps.has(w)).length;
+          // A sentence that already holds another point word for word is never replaced: that point would go.
+          const holdsAnother = pointsNotVerbatim(paras[i][j], allPoints).length < allPoints.length;
+          if (holdsAnother || shared < 2 || shared / ps.size < 0.35 || shared / st.length < 0.4 || carriesPersonFact(paras[i][j], personText, allPoints.join(' '))) continue;
+          if (!best || shared > best.shared) best = { i, j, shared };
+        }
+      }
+      if (best) {
+        paras[best.i][best.j] = sentence;
+        work = paras.map((ss) => ss.join(' ')).join('\n\n');
+        swapped++;
+        done = true;
+      }
+    }
+    if (!done) toAdd.push(want);
+  }
+  return { body: appendMissingPoints(work, toAdd), swapped, added: toAdd.length };
 }

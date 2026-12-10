@@ -1,9 +1,12 @@
+import { createAdminClient } from '@/lib/supabase';
+import { fetchGeneralAction } from '@/lib/general-action-server';
 import Link from 'next/link';
 import { fetchBillStatus } from '@/lib/bill-status';
 import { STAGE_GOAL_LABELS } from '@/lib/stages';
 import { listStateCommittees } from '@/lib/state-committees';
 import { listCommittees } from '@/lib/committees';
 import { billActionIsFinal } from '@/lib/campaign-phase';
+import { campaignLegislatureState } from '@/lib/campaign-actions';
 
 /**
  * Org-facing live bill status on the parent campaign's analytics page: the
@@ -48,20 +51,23 @@ export async function BillStatusPanel({
   // so before anyone has logged an outcome ("no further action allowed").
   const billFinished = !!finished || billActionIsFinal(status.actions[0]?.description);
   const suggestion = billFinished || !suggestNext ? null : status.suggestion;
+  const legislatureState = campaignLegislatureState(campaign);
   if (suggestion?.goal === 'committee' && suggestion.committeeName) {
     const wanted = suggestion.committeeName.toLowerCase();
     const pool =
-      campaign.bill_level === 'state' && campaign.bill_state
-        ? listStateCommittees(campaign.bill_state)
+      legislatureState
+        ? listStateCommittees(legislatureState)
         : listCommittees();
     const match = pool.find((c) => c.name.toLowerCase().includes(wanted) || wanted.includes(c.name.toLowerCase()));
     if (match) committeeParam = `&committee=${encodeURIComponent(match.id)}`;
   }
 
+  // The form asks for the general action first when the campaign has none.
+  const needsGeneral = !!suggestion && !(await fetchGeneralAction(createAdminClient(), campaign.id));
   const addStageHref = suggestion
     ? `/campaign/create?type=advocacy&parent=${campaign.id}&parent_slug=${campaign.slug}&parent_name=${encodeURIComponent(campaign.headline)}&target=${campaign.target_level ?? 'federal'}&goal=${suggestion.goal}${
-        campaign.bill_level === 'state' && campaign.bill_state ? `&state=${campaign.bill_state}` : ''
-      }${committeeParam}`
+        legislatureState ? `&state=${legislatureState}` : ''
+      }${committeeParam}${needsGeneral ? '&general=0' : ''}`
     : '';
 
   return (

@@ -69,7 +69,7 @@ describe('b: numbers are compared by value, so true figures are not invented one
 describe('a: no error to a person because checks disagreed with the draft (letter 2)', () => {
   const camp = { ...baseCamp, headline: 'A cost-of-living adjustment that matches what seniors pay', description: 'Ask Congress to pass H.R. 4583, which bases the yearly Social Security cost-of-living adjustment on a price index for older Americans.', bill_ref: 'H.R. 4583', ask: 'Cosponsor H.R. 4583.', message_template: 'The current formula tracks the spending of working people, not retirees, so it undercounts what seniors pay for health care and housing.' };
   const lines = ['social security dont keep up', 'im on it. retired in twenty nineteen', 'rent went up one forty monthly'];
-  const letter = 'I support H.R. 4583. I am on Social Security, and my rent has gone up $140 a month. The adjustment I receive does not keep up with what I actually spend. The current formula tracks the spending of working people and not retirees, so it undercounts what seniors pay for health care and housing.';
+  const letter = 'I support H.R. 4583. I am on Social Security, and my rent has gone up $140 a month. The adjustment I receive does not keep up with what I actually spend. The current formula tracks the spending of working people, not retirees, so it undercounts what seniors pay for health care and housing.';
   it('the person gets the letter, with his $140, on the first draft', async () => {
     queue.push(out({ body: letter, subject: 'H.R. 4583 and my rent', opening: 'I am writing as your constituent about H.R. 4583.', ask: 'Please cosponsor H.R. 4583.' }));
     const r = await run(camp, lines);

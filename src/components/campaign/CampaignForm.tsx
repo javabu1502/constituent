@@ -7,7 +7,12 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { trackEvent } from '@/lib/analytics';
 import { Button } from '@/components/ui/Button';
-import { parseTalkingPoints, MAX_REQUIRED_POINTS } from '@/lib/talking-points';
+import { parseTalkingPoints, MAX_REQUIRED_POINTS, templateToPointBoxes, pointBoxesToTemplate } from '@/lib/talking-points';
+import { othersNote } from '@/lib/recipient-rule';
+import { addActionHref } from '@/lib/add-action-href';
+import { TalkingPointBoxes } from '@/components/campaign/TalkingPointBoxes';
+import { recipientsModePayload, COMMITTEE_ADDRESS_RULES } from '@/lib/committee-recipients';
+import { LetterAnatomyPanel } from '@/components/campaign/LetterAnatomyPanel';
 import { LOCAL_ROSTER_STATES } from '@/lib/local-coverage';
 import { IssuePicker } from '@/components/ui/IssuePicker';
 import { US_STATES } from '@/lib/constants';
@@ -59,6 +64,13 @@ export interface CampaignEditInitial {
   ownBill?: boolean;
 }
 
+/** What a state calls its lower chamber, in full: Assembly, House of Delegates, House. */
+function lowerChamberLabel(state: string): string {
+  if (!state) return 'House';
+  const name = chamberName(state, 'lower');
+  return name === 'Delegates' ? 'House of Delegates' : name === 'House of Representatives' ? 'House' : name;
+}
+
 export function CampaignForm({
   initialType,
   edit,
@@ -99,7 +111,14 @@ export function CampaignForm({
   const [targetOfficials, setTargetOfficials] = useState<TargetOfficial[]>([]);
   const [targetParty, setTargetParty] = useState<TargetParty>({ party: 'D', chamber: 'both', level: 'federal' });
   const [direction, setDirection] = useState<'support' | 'oppose' | ''>(edit?.initial.direction ?? (searchParams.get('parent') ? parentDirection ?? '' : ''));
-  const [messageTemplate, setMessageTemplate] = useState(edit?.initial.messageTemplate ?? '');
+  // One box per talking point. Stored as before: the points joined by newlines.
+  const boxesFrom = (template: string) => {
+    const boxes = templateToPointBoxes(template);
+    return boxes.length > 0 ? boxes : [''];
+  };
+  const [pointBoxes, setPointBoxes] = useState<string[]>(() => boxesFrom(edit?.initial.messageTemplate ?? ''));
+  const messageTemplate = pointBoxesToTemplate(pointBoxes);
+  const setMessageTemplate = (template: string) => setPointBoxes(boxesFrom(template));
   // The one sentence saying what the official should DO. Empty falls back to
   // the sentence stage_goal implies, which is what every campaign did before.
   const [ask, setAsk] = useState(edit?.initial.ask ?? '');
@@ -107,9 +126,8 @@ export function CampaignForm({
   // the conversion. Host is checked against their org_url server-side.
   const [redirectUrl, setRedirectUrl] = useState(edit?.initial.redirectUrl ?? '');
   // Storytelling only. Up to 3, asked after the story, every one skippable.
-  const [storyQuestions, setStoryQuestions] = useState<{ id: string; text: string }[]>(
-    edit?.initial.storyQuestions ?? []
-  );
+  // Kept only so an old campaign's questions are not wiped by an edit. The form no longer sets any.
+  const storyQuestions: { id: string; text: string }[] = edit?.initial.storyQuestions ?? [];
   const [talkingPointsCoverage, setTalkingPointsCoverage] = useState<'all' | 'fit'>(edit?.initial.talkingPointsCoverage ?? 'all');
   const talkingPointCount = parseTalkingPoints(messageTemplate).length;
 
@@ -172,7 +190,23 @@ export function CampaignForm({
   // 2-letter code when the parent is a state-bill campaign: the committee
   // picker then offers that state legislature's committees instead of Congress.
   const stageState = (searchParams.get('state') || '').toUpperCase().slice(0, 2);
-  const [stageGoal, setStageGoal] = useState<string>(searchParams.get('goal') || '');
+  // The campaign has no action every supporter can use yet, so this letter
+  // action has to be that one. See general-action.ts.
+  const firstLetterAction =
+    !edit && !!searchParams.get('parent') && searchParams.get('general') === '0' && (initialType ?? 'advocacy') === 'advocacy';
+  // A new campaign goes straight on to its first action, so an organization
+  // that only collects stories never has to find the "Add an action" button.
+  const [firstAction, setFirstAction] = useState<'letter' | 'story' | 'signon' | 'later'>('letter');
+  // A new campaign with no bill says who it writes to. With a bill, the bill decides.
+  const [topicState, setTopicState] = useState('');
+  const topicCreate = isTopic && !edit;
+  const topicLevel: 'federal' | 'state' = targetLevel === 'state' ? 'state' : 'federal';
+  const [stageGoal, setStageGoal] = useState<string>(
+    firstLetterAction && searchParams.get('goal') === 'committee' ? '' : searchParams.get('goal') || '',
+  );
+  // A committee action writes to the supporter's legislators on the committee,
+  // and its added address follows the rule chosen below.
+  const committeeAction = !!parentCampaignId && stageGoal === 'committee';
   const supportersReachable = Number(searchParams.get('supporters') || '0') || 0;
   const parentSlug = searchParams.get('parent_slug') || '';
   // A letter action takes the campaign's position. When the campaign has none,
@@ -194,11 +228,14 @@ export function CampaignForm({
   const [usageTags, setUsageTags] = useState<string[]>(edit?.initial.usageTags ?? []);
 
   // Optional related bill
-  const [billLevel, setBillLevel] = useState<BillLevel>(edit?.initial.resolvedBill?.level ?? '');
+  // On a new campaign the bill search takes its level from "Who does this
+  // campaign write to?", so it starts where that question starts.
+  const [billLevel, setBillLevel] = useState<BillLevel>(edit?.initial.resolvedBill?.level ?? (initialType === 'topic' && !edit ? 'federal' : ''));
 
+  const [resolvedBill, setResolvedBill] = useState<ResolvedBill | null>(edit?.initial.resolvedBill ?? null);
   // Does this campaign reach Congress? Only then does the issue area carry a
   // Library of Congress topic through CWC; otherwise it is display only.
-  const needsLocTopic = isSignon ? false : isTopic ? billLevel === 'federal' : targetLevel === 'federal' || targetLevel === 'both' || billLevel === 'federal';
+  const needsLocTopic = isSignon ? false : isTopic ? billLevel === 'federal' && (!!edit || !!resolvedBill) : targetLevel === 'federal' || targetLevel === 'both' || billLevel === 'federal';
 
   // A campaign made of actions can link a bill at either level; its letter
   // actions pick who they write to.
@@ -214,6 +251,16 @@ export function CampaignForm({
     }
   };
   const [billState, setBillState] = useState(edit?.initial.resolvedBill?.state ?? '');
+  /** A new campaign's level and state, set once and handed to the bill search. Changing either clears a bill already picked. */
+  const chooseTopicLevel = (level: 'federal' | 'state', stateCode: string) => {
+    setTargetLevel(level);
+    setTopicState(level === 'state' ? stateCode : '');
+    setBillLevel(level);
+    setBillState(level === 'state' ? stateCode : '');
+    setBillQuery('');
+    setBillCandidates(null);
+    resetBill();
+  };
   // Local campaigns carry their state in bill_state, the way the Reno
   // rezoning case does. Only states we hold rosters for are offered: picking
   // local anywhere else ends the flow with nobody to write to.
@@ -228,7 +275,6 @@ export function CampaignForm({
     edit?.initial.resolvedBill?.state ?? (LOCAL_ROSTER_STATES.length === 1 ? LOCAL_ROSTER_STATES[0] : ''),
   );
   const [billQuery, setBillQuery] = useState(edit?.initial.resolvedBill?.ref ?? '');
-  const [resolvedBill, setResolvedBill] = useState<ResolvedBill | null>(edit?.initial.resolvedBill ?? null);
   // What the default first question would be for this campaign, as the placeholder.
   const openingRef = shortBillRef(resolvedBill?.ref ?? (parentBill ? parentBill.split(',')[0] : null));
   const openingQuestionPlaceholder = openingRef
@@ -246,8 +292,16 @@ export function CampaignForm({
   const actionTarget = ownLevel ?? targetLevel;
   const committeeState = ownBillActive ? (ownBillState ?? '') : stageState;
   const ownLevelKey = ownLevel ? `${ownLevel}:${ownBillState ?? ''}` : '';
+  // The bill the sample letter names: the action's own, else its campaign's.
+  const sampleBillRef = ownBillActive
+    ? resolvedBill!.ref
+    : actionBillMode
+      ? (parentBill ? parentBill.split(',')[0].trim() : null)
+      : resolvedBill?.ref ?? null;
   // An action about its own bill has its own position, which starts as the campaign's.
-  const showOwnStand = actionBillMode && pickerOpen;
+  // A sign-on letter says where it stands in its own words, so it is asked
+  // only once a bill is linked, and only to record how that bill ended.
+  const showOwnStand = actionBillMode && pickerOpen && (!isSignon || !!resolvedBill);
   const resetToCampaignBill = () => {
     setDifferentBill(false);
     setBillLevel('');
@@ -442,8 +496,34 @@ export function CampaignForm({
     setBillStatus('idle');
   };
 
-  const resolveBill = async () => {
+  // State bills are picked from a short list, so nobody has to know whether
+  // the state says HB or AB. A number or a few words, one chamber or both.
+  const [billChamber, setBillChamber] = useState<'' | 'lower' | 'upper'>('');
+  const [billCandidates, setBillCandidates] = useState<{ ref: string; title: string; chamber: 'lower' | 'upper' | null }[] | null>(null);
+  const searchStateBills = async () => {
     const query = billQuery.trim();
+    if (!query) return;
+    if (!billState) { setBillStatus('error'); return; }
+    setBillStatus('resolving');
+    setResolvedBill(null);
+    setBillCandidates(null);
+    try {
+      const res = await fetch('/api/bills/resolve', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ level: 'state', state: billState, query, list: true, chamber: billChamber || undefined }),
+      });
+      const data = await res.json();
+      if (!res.ok || !Array.isArray(data.candidates)) { setBillStatus('error'); return; }
+      setBillCandidates(data.candidates);
+      setBillStatus(data.candidates.length === 0 ? 'notfound' : 'idle');
+    } catch {
+      setBillStatus('error');
+    }
+  };
+
+  const resolveBill = async (override?: unknown) => {
+    const query = (typeof override === 'string' ? override : billQuery).trim();
     if (!billLevel || !query) return;
     if (billLevel === 'state' && !billState) {
       setBillStatus('error');
@@ -554,6 +634,9 @@ export function CampaignForm({
     // Collect every problem at once, in the form's visual order, so one
     // submit shows everything that needs fixing.
     const errs: Record<string, string> = {};
+    if (topicCreate && topicLevel === 'state' && !topicState) {
+      errs.topicState = 'Pick the state this campaign writes to.';
+    }
     if (campaignType === 'advocacy' && parentCampaignId && !stageGoal) {
       errs.stageGoal = 'Choose what this action is trying to achieve';
     }
@@ -651,6 +734,10 @@ export function CampaignForm({
             ...sharedBody,
             ...(direction ? { direction } : {}),
             ...topicBill,
+            // With no bill, the organization says who the campaign writes to.
+            ...(!resolvedBill
+              ? { target_level: targetLevel === 'state' ? 'state' : 'federal', ...(targetLevel === 'state' && topicState ? { bill_state: topicState } : {}) }
+              : {}),
           }
         : isSignon
         ? {
@@ -677,9 +764,11 @@ export function CampaignForm({
             // The same list the edit form sends, so an address can be set
             // when the campaign is created and not only afterwards.
             extra_recipients: extraRecipientsPayload(extraRecipients),
-            ...(parentCampaignId && stageGoal === 'committee' && !edit && extraRecipientsPayload(extraRecipients).length > 0
-              ? { recipients_mode: recipientsModeSel }
-              : {}),
+            ...recipientsModePayload({
+              committeeAction: committeeAction,
+              addressCount: extraRecipientsPayload(extraRecipients).length,
+              mode: recipientsModeSel,
+            }),
             ...(parentCampaignId
               ? {
                   parent_campaign_id: parentCampaignId,
@@ -802,6 +891,11 @@ export function CampaignForm({
       try { localStorage.removeItem(draftKey); } catch { /* best-effort */ }
       // Live immediately. Straight to the campaign hub; a new step lands on
       // the hub of the campaign it belongs to.
+      if (!edit && isTopic && firstAction !== 'later' && data?.id && data?.slug) {
+        // A brand new campaign has no action every supporter can use yet.
+        router.push(addActionHref(data, firstAction, { needsGeneral: true }));
+        return;
+      }
       router.push(`/campaign/${!edit && parentSlug ? parentSlug : data.slug}/analytics`);
     } catch (err) {
       setError(err instanceof Error ? err.message : (edit ? 'Failed to save changes' : 'Failed to create campaign'));
@@ -889,7 +983,7 @@ export function CampaignForm({
             >
               <option value="">Choose a goal…</option>
               <option value="cosponsor">Ask officials to sign on to the bill</option>
-              <option value="committee">Ask a committee to pass the bill</option>
+              {!firstLetterAction && <option value="committee">Ask a committee to pass the bill</option>}
               <option value="floor_house">House floor vote</option>
               <option value="floor_senate">Senate floor vote</option>
               <option value="thank_you">Thank officials</option>
@@ -1055,7 +1149,7 @@ export function CampaignForm({
         <>
       {/* Issue Area (advocacy only — storytelling uses the story prompt for
           its topic; actions inherit the parent campaign's issue) */}
-      {!parentCampaignId && !isSignon && (!isTopic || billLevel === 'federal') && (
+      {!parentCampaignId && !isSignon && (!isTopic || (billLevel === 'federal' && (!!edit || !!resolvedBill))) && (
       <div data-field="issueArea">
         <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
           Topic{' '}
@@ -1151,7 +1245,16 @@ export function CampaignForm({
           You can still change which level of government this campaign writes to. The list of specific officials or the party cannot be changed after launch. To write to different officials, add an action or create a new campaign.
         </p>
       )}
-      {!edit && !isTopic && !isSignon && stageGoal !== 'committee' && (
+      {firstLetterAction && !isSignon && (
+        <div data-testid="general-action-note">
+          <p className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Each supporter&apos;s own officials</p>
+          <p className="text-sm text-gray-600 dark:text-gray-400">
+            This is the campaign&apos;s general action, so every supporter can use it. Each one writes to the officials who represent their address.
+            After this, you can add actions for a committee, specific officials or one party. Supporters those officials do not represent are sent here.
+          </p>
+        </div>
+      )}
+      {!edit && !isTopic && !isSignon && !firstLetterAction && stageGoal !== 'committee' && (
         <TargetPicker
           mode={targetMode}
           officials={targetOfficials}
@@ -1162,13 +1265,44 @@ export function CampaignForm({
           onModeChange={setTargetMode}
           onOfficialsChange={setTargetOfficials}
           onPartyChange={setTargetParty}
+          hasParent={!!parentCampaignId}
         />
       )}
 
       {/* An address the organization supplies, for a body we cannot look up. */}
       {campaignType === 'advocacy' && !isTopic && (
         <div data-field="extraRecipients">
-          {extraRecipients.length > 0 && (
+          {committeeAction ? (
+            <fieldset className="mb-3" data-field="recipientsMode">
+              <legend className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                The committee&apos;s address <span className="text-gray-400 dark:text-gray-500 font-normal">(optional)</span>
+              </legend>
+              <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">
+                Supporters whose own legislators sit on the committee write to those legislators.
+              </p>
+              {extraRecipients.length === 0 ? (
+                // The two choices below only mean something once there is an
+                // address. Without one, say what really happens.
+                <p className="text-sm text-gray-700 dark:text-gray-300" data-testid="committee-no-address-note">
+                  {othersNote(true)} Add the committee&apos;s address if you want them to write to the committee instead.
+                </p>
+              ) : (
+                COMMITTEE_ADDRESS_RULES.map(([value, label]) => (
+                  <label key={value} className="flex items-start gap-2 py-1 text-sm text-gray-700 dark:text-gray-300 cursor-pointer">
+                    <input
+                      type="radio"
+                      name="recipientsMode"
+                      value={value}
+                      checked={recipientsModeSel === value}
+                      onChange={() => setRecipientsModeSel(value)}
+                      className="mt-0.5"
+                    />
+                    <span>{label}</span>
+                  </label>
+                ))
+              )}
+            </fieldset>
+          ) : extraRecipients.length > 0 && (
             <p className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
               Each letter also goes to this address
             </p>
@@ -1204,27 +1338,6 @@ export function CampaignForm({
             );
           })}
 
-          {parentCampaignId && stageGoal === 'committee' && !edit && extraRecipients.some((r) => r.email.trim()) && (
-            <fieldset className="mb-3" data-field="recipientsMode">
-              <legend className="sr-only">When letters go to this address</legend>
-              {([
-                ['when_no_member', 'Send here only when the supporter has no legislator on the committee'],
-                ['always', 'Send every letter here as well'],
-              ] as const).map(([value, label]) => (
-                <label key={value} className="flex items-start gap-2 py-1 text-sm text-gray-700 dark:text-gray-300 cursor-pointer">
-                  <input
-                    type="radio"
-                    name="recipientsMode"
-                    value={value}
-                    checked={recipientsModeSel === value}
-                    onChange={() => setRecipientsModeSel(value)}
-                    className="mt-0.5"
-                  />
-                  <span>{label}</span>
-                </label>
-              ))}
-            </fieldset>
-          )}
 
           {extraRecipients.length < MAX_EXTRA_RECIPIENTS ? (
             extraRecipients.length === 0 ? (
@@ -1270,6 +1383,52 @@ export function CampaignForm({
           </button>
         </div>
       )}
+      {/* A new campaign answers this once. The bill search below uses it, so
+          the level and the state are never asked a second time. */}
+      {topicCreate && (
+        <fieldset data-field="topicLevel">
+          <legend className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Who does this campaign write to?</legend>
+          <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">
+            Letter actions in this campaign go to these officials.
+          </p>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {([
+              ['federal', 'Congress'],
+              ['state', 'A state legislature'],
+            ] as const).map(([value, label]) => (
+              <label
+                key={value}
+                className={`flex items-center gap-2 px-3 py-2.5 rounded-lg border text-sm cursor-pointer ${
+                  topicLevel === value
+                    ? 'border-purple-600 bg-purple-50 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300'
+                    : 'border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:border-gray-400'
+                }`}
+              >
+                <input type="radio" name="topicLevel" value={value} checked={topicLevel === value} onChange={() => chooseTopicLevel(value, value === 'state' ? topicState : '')} />
+                {label}
+              </label>
+            ))}
+          </div>
+          {topicLevel === 'state' && (
+            <div className="mt-3" data-field="topicState">
+              <label htmlFor="topic-state" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                Which state <span className="text-red-500">*</span>
+              </label>
+              <select
+                id="topic-state"
+                value={topicState}
+                onChange={(e) => { chooseTopicLevel('state', e.target.value); clearFieldError('topicState'); }}
+                className="w-full sm:w-64 rounded-xl border border-gray-300 dark:border-gray-600 bg-surface dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
+              >
+                <option value="">Select a state</option>
+                {US_STATES.map((st) => <option key={st.code} value={st.code}>{st.name}</option>)}
+              </select>
+              <FieldError field="topicState" />
+            </div>
+          )}
+        </fieldset>
+      )}
+
       {pickerOpen && (!signonInherits || actionBillMode) && (
       <div data-field="actionBill">
         <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 mb-2">
@@ -1288,7 +1447,7 @@ export function CampaignForm({
           )}
         </div>
         <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">
-          {isSignon ? 'Link a bill to show its status on your campaign page.' : 'Link a bill so each letter names it. Linking a bill also shows the bill&apos;s status on your campaign page.'}
+          {isSignon ? 'Link a bill to show its status on your campaign page.' : 'Link a bill so each letter names it. Linking a bill also shows the bill\'s status on your campaign page.'}
         </p>
 
         {suggestion && (
@@ -1325,6 +1484,7 @@ export function CampaignForm({
           </div>
         )}
 
+        {!topicCreate && (
         <div className="flex gap-2 mb-3">
           {([['', 'None'], ['federal', 'Federal'], ['state', 'State']] as const).filter(([val]) => !(actionBillMode && parentBill && val === '')).map(([val, lbl]) => {
             const allowed = billLevelAllowed(val);
@@ -1354,6 +1514,7 @@ export function CampaignForm({
             );
           })}
         </div>
+        )}
         {targetLevel !== 'both' && !isTopic && !actionBillMode && (
           <p className="text-xs text-gray-500 dark:text-gray-400 -mt-2 mb-3">
             {targetLevel === 'federal'
@@ -1365,10 +1526,10 @@ export function CampaignForm({
         {billLevel && (
           <>
             <div className="flex gap-2">
-              {billLevel === 'state' && (
+              {billLevel === 'state' && !topicCreate && (
                 <select
                   value={billState}
-                  onChange={(e) => { setBillState(e.target.value); resetBill(); }}
+                  onChange={(e) => { setBillState(e.target.value); setBillCandidates(null); resetBill(); }}
                   className="shrink-0 px-3 py-3 border border-gray-300 dark:border-gray-600 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-600 bg-surface dark:bg-gray-700 text-gray-900 dark:text-white"
                 >
                   <option value="">State…</option>
@@ -1377,18 +1538,54 @@ export function CampaignForm({
                   ))}
                 </select>
               )}
+              {billLevel === 'state' && !(billState && isUnicameral(billState)) && (
+                <select
+                  value={billChamber}
+                  onChange={(e) => { setBillChamber(e.target.value as '' | 'lower' | 'upper'); setBillCandidates(null); }}
+                  aria-label="Chamber"
+                  className="shrink-0 px-3 py-3 border border-gray-300 dark:border-gray-600 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-600 bg-surface dark:bg-gray-700 text-gray-900 dark:text-white"
+                >
+                  <option value="">Either chamber</option>
+                  <option value="lower">{lowerChamberLabel(billState)}</option>
+                  <option value="upper">Senate</option>
+                </select>
+              )}
               <input
                 type="text"
                 value={billQuery}
-                onChange={(e) => { setBillQuery(e.target.value); resetBill(); }}
-                onBlur={resolveBill}
-                placeholder={billLevel === 'federal' ? 'e.g., H.R. 22 or a congress.gov link' : 'e.g., AB 1234'}
+                onChange={(e) => { setBillQuery(e.target.value); setBillCandidates(null); resetBill(); }}
+                onBlur={billLevel === 'federal' ? resolveBill : undefined}
+                onKeyDown={(e) => { if (e.key === 'Enter' && billLevel === 'state') { e.preventDefault(); void searchStateBills(); } }}
+                placeholder={billLevel === 'federal' ? 'e.g., H.R. 22 or a congress.gov link' : 'A number like 123, or a few words'}
                 className="min-w-0 flex-1 px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-600 bg-surface dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500"
               />
-              <Button type="button" variant="secondary" className="shrink-0" onClick={resolveBill} isLoading={billStatus === 'resolving'}>
-                Look up
+              <Button type="button" variant="secondary" className="shrink-0" onClick={billLevel === 'state' ? searchStateBills : resolveBill} isLoading={billStatus === 'resolving'}>
+                {billLevel === 'state' ? 'Search' : 'Look up'}
               </Button>
             </div>
+
+            {billLevel === 'state' && !resolvedBill && billCandidates && billCandidates.length > 0 && (
+              <div className="mt-2" data-testid="bill-candidates">
+                <p className="text-xs text-gray-500 dark:text-gray-400 mb-1.5">Pick the bill you mean.</p>
+                <ul className="rounded-xl border border-rule dark:border-gray-700 divide-y divide-gray-100 dark:divide-gray-700 bg-surface dark:bg-gray-800">
+                  {billCandidates.map((c) => (
+                    <li key={c.ref}>
+                      <button
+                        type="button"
+                        onClick={() => { setBillQuery(c.ref); void resolveBill(c.ref); }}
+                        className="w-full text-left px-3 py-2.5 text-sm hover:bg-purple-50 dark:hover:bg-purple-900/20"
+                      >
+                        <span className="font-semibold text-gray-900 dark:text-white">{c.ref}</span>
+                        <span className="text-xs text-gray-500 dark:text-gray-400">
+                          {c.chamber && !(billState && isUnicameral(billState)) ? ` · ${c.chamber === 'upper' ? 'Senate' : lowerChamberLabel(billState)}` : ''}
+                        </span>
+                        <span className="block text-gray-700 dark:text-gray-300">{c.title}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
 
             {resolvedBill && (
               <div className="mt-2 flex items-start gap-2 p-3 rounded-lg bg-green-50 dark:bg-green-900/30 border border-green-200 dark:border-green-800">
@@ -1400,15 +1597,17 @@ export function CampaignForm({
             )}
             {billStatus === 'notfound' && (
               <p className="mt-2 text-sm text-amber-600 dark:text-amber-400">
-                Couldn&apos;t find that bill. Check the number{billLevel === 'state' ? ' and state' : ''} and try again.
+                {billLevel === 'state'
+                  ? 'No bills match in this state\'s current session. Try a different number, fewer words, or the other chamber.'
+                  : 'Couldn\'t find that bill. Check the number and try again.'}
               </p>
             )}
             {billStatus === 'error' && (
               <p className="mt-2 text-sm text-red-600 dark:text-red-400">
-                {billLevel === 'state' && !billState ? 'Pick a state first.' : 'We could not look up the bill just now. Try again in a minute. You can also launch without a bill and add it later.'}
+                {billLevel === 'state' && !billState ? (topicCreate ? 'Pick the state above first.' : 'Pick a state first.') : 'We could not look up the bill just now. Try again in a minute. You can also launch without a bill and add it later.'}
               </p>
             )}
-            {billLevel === 'state' && (
+            {billLevel === 'state' && !topicCreate && (
               <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
                 State bills apply to a single state. {actionBillMode ? `This action writes to ${billState || 'that state'} legislators.` : `This campaign will be limited to ${billState || 'that state'}.`}
               </p>
@@ -1423,8 +1622,10 @@ export function CampaignForm({
 
       )}
       {showOwnStand && renderStand(
-        'Where you stand on this bill',
-        'The letters for this action ask officials to take this position. With no position, the guide asks each supporter where they stand.',
+        isSignon ? 'Does the letter support or oppose this bill?' : 'Where you stand on this bill',
+        isSignon
+          ? 'Used on your reports to show whether the bill ended the way the letter asked.'
+          : 'The letters for this action ask officials to take this position. With no position, the guide asks each supporter where they stand.',
       )}
 
       {isTopic && languageField}
@@ -1526,16 +1727,9 @@ export function CampaignForm({
           </p>
         )}
         <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">
-          The points you want every letter to make. Write one per line, up to {MAX_REQUIRED_POINTS}.
+          The points you want every letter to make, up to {MAX_REQUIRED_POINTS}. Put each point in its own box.
         </p>
-        <textarea
-          id="campaign-talking-points"
-          value={messageTemplate}
-          onChange={(e) => setMessageTemplate(e.target.value)}
-          placeholder={'Child care now costs more than rent for many families here\nProviders are closing faster than new ones open\nPlease fund the state child care assistance program'}
-          rows={4}
-          className="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-600 focus:border-transparent resize-none bg-surface dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500"
-        />
+        <TalkingPointBoxes boxes={pointBoxes} onChange={setPointBoxes} max={MAX_REQUIRED_POINTS} />
         <p className="text-xs text-gray-500 dark:text-gray-400 mt-2">
           Each supporter writes their own letter. Your points are added to the reasons they give.
         </p>
@@ -1544,8 +1738,8 @@ export function CampaignForm({
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">How letters use your points</label>
             <div className="space-y-2">
               {([
-                ['all', 'Include every point', 'Every letter carries every point you wrote, reworded in the supporter\u2019s own voice and combined with their reasons. A point is never left out.'],
-                ['fit', 'Include only the points that match what the supporter wrote', 'A letter leaves out any point that does not fit what the supporter said, so some letters will not include every point. The page tells supporters this.'],
+                ['all', 'Include every point', 'Every letter carries every point exactly as you wrote it, next to the supporter\u2019s own reasons. A point is never left out.'],
+                ['fit', 'Include only the points that match what the supporter wrote', 'A letter uses the points that fit what the supporter said, exactly as you wrote them, and leaves out the rest, so some letters will not include every point. The page tells supporters this.'],
               ] as const).map(([value, label, help]) => (
                 <label key={value} className={`flex items-start gap-3 p-3 rounded-xl border cursor-pointer ${talkingPointsCoverage === value ? 'border-purple-500 bg-purple-50 dark:bg-purple-900/20' : 'border-rule dark:border-gray-700'}`}>
                   <input type="radio" name="talkingPointsCoverage" value={value} checked={talkingPointsCoverage === value} onChange={() => setTalkingPointsCoverage(value)} className="mt-1 h-4 w-4 text-purple-600 focus:ring-purple-500" />
@@ -1563,6 +1757,24 @@ export function CampaignForm({
             )}
           </div>
         )}
+
+        <div className="mt-6">
+          <LetterAnatomyPanel
+            campaign={{
+              headline,
+              ask,
+              stage_goal: stageGoal || null,
+              bill_ref: sampleBillRef,
+              bill_level: ownLevel ?? (billLevel || null),
+              bill_state: ownBillState ?? (stageState || (targetLevel === 'local' ? localState : billState) || resolvedBill?.state || null),
+              target_level: actionTarget === 'both' ? 'federal' : actionTarget,
+              direction: direction || null,
+              committee_name: stageGoal === 'committee' ? committees.find((c) => c.id === targetCommittee)?.name ?? null : null,
+              talking_points: parseTalkingPoints(messageTemplate),
+              coverage: talkingPointsCoverage,
+            }}
+          />
+        </div>
 
         {edit && (
           <div className="mt-6">
@@ -1654,50 +1866,9 @@ export function CampaignForm({
             />
           </div>
 
-          {/* Asked AFTER the story is written, and every one skippable. The
-              guide is trauma-informed and must not become a form:
-              src/lib/interview-system-prompt.ts. */}
-          <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-              Questions after the story <span className="text-gray-400 dark:text-gray-500 font-normal">(optional)</span>
-            </label>
-            <p className="text-xs text-gray-500 dark:text-gray-400 mb-3">
-              Asked after the story is written. A storyteller can skip any of them.
-            </p>
-            {storyQuestions.map((q, i) => (
-              <div key={q.id} className="flex items-start gap-2 mb-2">
-                <input
-                  type="text"
-                  value={q.text}
-                  onChange={(e) =>
-                    setStoryQuestions(storyQuestions.map((x, xi) => (xi === i ? { ...x, text: e.target.value } : x)))
-                  }
-                  maxLength={200}
-                  placeholder="e.g., Roughly how many children in your household does this affect?"
-                  className="flex-1 min-w-0 px-4 py-2.5 border border-gray-300 dark:border-gray-600 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-600 bg-surface dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500"
-                />
-                <button
-                  type="button"
-                  onClick={() => setStoryQuestions(storyQuestions.filter((_, xi) => xi !== i))}
-                  aria-label={`Remove question ${i + 1}`}
-                  className="px-3 py-2.5 text-sm text-gray-500 hover:text-red-700 dark:text-gray-400 dark:hover:text-red-400"
-                >
-                  Remove
-                </button>
-              </div>
-            ))}
-            {storyQuestions.length < 3 ? (
-              <button
-                type="button"
-                onClick={() => setStoryQuestions([...storyQuestions, { id: `q${Date.now().toString(36)}`, text: '' }])}
-                className="text-sm font-medium text-purple-700 dark:text-purple-300 hover:underline"
-              >
-                + Add a question
-              </button>
-            ) : (
-              <p className="text-xs text-gray-500 dark:text-gray-400">Three is the maximum.</p>
-            )}
-          </div>
+          {/* "Questions after the story" was here. Dropped 2026-12-08 (Jared):
+              no campaign had set any, and the answers were never shown to the
+              organization. The columns stay in the database, unused. */}
 
           {/* Usage statement */}
           <div>
@@ -1771,8 +1942,37 @@ export function CampaignForm({
         </>
       )}
 
+      {isTopic && !edit && (
+        <fieldset data-field="firstAction">
+          <legend className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">What will people do first?</legend>
+          <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">
+            This is the campaign&apos;s first action. You set it up on the next screen, and you can add more later.
+          </p>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {([
+              ['letter', 'Write to their officials'],
+              ['story', 'Share their story'],
+              ['signon', 'Sign a letter'],
+              ['later', 'Decide later'],
+            ] as const).map(([value, label]) => (
+              <label
+                key={value}
+                className={`flex items-center gap-2 px-3 py-2.5 rounded-lg border text-sm cursor-pointer ${
+                  firstAction === value
+                    ? 'border-purple-600 bg-purple-50 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300'
+                    : 'border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:border-gray-400'
+                }`}
+              >
+                <input type="radio" name="firstAction" value={value} checked={firstAction === value} onChange={() => setFirstAction(value)} />
+                {label}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
+
       <Button type="submit" isLoading={isSubmitting} className="w-full" size="lg">
-        {edit ? 'Save Changes' : isTopic ? 'Create campaign' : parentCampaignId ? (campaignType === 'storytelling' ? 'Add This Action' : 'Add This Action') : 'Launch Campaign'}
+        {edit ? 'Save Changes' : isTopic ? (firstAction === 'later' ? 'Create campaign' : 'Create campaign and set up its first action') : parentCampaignId ? (campaignType === 'storytelling' ? 'Add This Action' : 'Add This Action') : 'Launch Campaign'}
       </Button>
       {!edit && (
         <p className="text-xs text-gray-500 dark:text-gray-400 text-center">

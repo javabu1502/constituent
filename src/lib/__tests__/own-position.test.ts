@@ -31,7 +31,7 @@ vi.mock('@/lib/claude', async () => {
       coreCalls++;
       prompts.push({ system, user });
       return JSON.stringify({
-        body: 'I do not know yet if AB 77 is a good thing. I like the wage part and I do not like the tax. I run a small shop in Reno and the tax would reach us.',
+        body: 'I do not know yet if AB 77 is a good thing. AB 77 raises the wage. I like the wage part and I do not like the tax. I run a small shop in Reno and the tax would reach us.',
         subject: 'My questions about AB 77', opening: 'I am writing as your constituent about AB 77.', ask: nextAsk,
         jurisdiction: { federal: 0, state: 2, local: 0 }, jurisdiction_reason: 'State bill.', federal_chamber: 'both',
       });

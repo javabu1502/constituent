@@ -136,10 +136,16 @@ describe('the hub of a sign-on action', () => {
     expect(await hub('child-care-sign')).toContain('0 signatures');
   });
 
-  it('can be edited on its own and has no letters tab', async () => {
+  it('can be edited on its own and has no who-took-part tab while nothing was sent', async () => {
     const plain = await hub('child-care-sign');
     expect(plain).toContain('TOOLBAR edit=true');
-    expect(plain).not.toContain('[Letters]');
+    expect(plain).not.toContain('[Who took part]');
+  });
+
+  it('its campaign is organised as actions, who took part, and partners, with no sample letter', async () => {
+    const plain = await hub('fund-child-care');
+    expect(plain).toContain('[Actions][Who took part][Partners]');
+    expect(plain).not.toContain('A sample letter');
   });
 
   it('its campaign shows the signatures of its actions in the header', async () => {
@@ -199,8 +205,14 @@ describe('the public page of a sign-on letter', () => {
   it('counts the signatures of a topic as people who took part', async () => {
     const rows = Array.from({ length: 11 }, (_, i) => sig(`x${i}`, `p${i}@x.org`));
     tables.campaign_signatures = rows;
+    // A second open action: with only one, the campaign's page opens that action instead of listing it.
+    tables.campaigns = [...(tables.campaigns as Row[]), camp('st', 'child-care-stories', 'storytelling', 'tp', { headline: 'Share your story' })];
     const plain = await render('fund-child-care');
     expect(plain).toContain('11 people');
+  });
+
+  it('a campaign with one open action opens that action', async () => {
+    await expect(render('fund-child-care')).rejects.toThrow(/REDIRECT/);
   });
 
   it('counts signatures, not letters, on the bar of a sign-on page', async () => {

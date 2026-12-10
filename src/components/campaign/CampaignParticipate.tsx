@@ -30,7 +30,7 @@ import { useTurnstile } from '@/components/ui/Turnstile';
 import { SupportNudge } from '@/components/ui/SupportNudge';
 import { SocialShare } from '@/components/ui/SocialShare';
 import { CWC_PREFIXES, CWC_ENABLED } from '@/lib/cwc-prefixes';
-import { useCwcActiveOffices, loadCwcActiveOffices, isCwcDeliverable, congressChannel, isNonParticipatingSenator, participatingSenateCount, cwcOfficeCodeFor, submitAdoptionSignature, CWC_SUBMITTED_STATUS, WEBFORM_SUBMITTED_STATUS, CWC_HELD_STATUS, CWC_COPY, describeCwcOutcome, deliveryUndecided, isSentStatus, cwcStateFromStatus, cwcAccepted, streetLooksUndeliverable, districtResolvedFrom, type SendOutcome, type CwcButtonState } from '@/lib/cwc-client';
+import { useCwcActiveOffices, loadCwcActiveOffices, isCwcDeliverable, congressChannel, isNonParticipatingSenator, participatingSenateCount, cwcOfficeCodeFor, submitAdoptionSignature, CWC_SUBMITTED_STATUS, WEBFORM_SUBMITTED_STATUS, CWC_HELD_STATUS, CWC_CONFIRM_STATUS, CWC_COPY, describeCwcOutcome, deliveryUndecided, isSentStatus, cwcStateFromStatus, cwcAccepted, streetLooksUndeliverable, districtResolvedFrom, type SendOutcome, type CwcButtonState } from '@/lib/cwc-client';
 import { CwcAdoptionAsk } from '@/components/ui/CwcAdoptionAsk';
 import { readParticipateSession, writeParticipateSession, clearParticipateSession } from '@/hooks/useAutoSave';
 import { capFollowUpQuestions } from '@/lib/follow-up-questions';
@@ -136,6 +136,7 @@ function buildFallbackMessage(
 export function CampaignParticipate({
   campaign,
   parentCampaign = null,
+  generalAction = null,
   topic = null,
   surface = 'page',
 }: {
@@ -143,6 +144,8 @@ export function CampaignParticipate({
   /** Set by the server component: 'embed' inside an iframe on another site, 'custom' on an organization's own domain. */
   surface?: GuideSurface;
   parentCampaign?: { slug: string; headline: string } | null;
+  /** The campaign's action every supporter can use, when this one is narrower. */
+  generalAction?: { slug: string; headline: string } | null;
   /** Short phrase naming the policy, for the guide's first question. */
   topic?: string | null;
 }) {
@@ -530,6 +533,8 @@ export function CampaignParticipate({
   // Committee name shown when none of the participant's reps sit on the
   // stage's targeted committee (the 'noTarget' step).
   const [noTargetName, setNoTargetName] = useState('');
+  // Why no official matched: a committee, hand-picked officials, or one party.
+  const [noTargetKind, setNoTargetKind] = useState<'committee' | 'officials' | 'party'>('committee');
   // Per-official message intent (stage campaigns): thank vs persuade.
   const [intentByOfficial, setIntentByOfficial] = useState<Record<string, 'persuade' | 'thank'>>({});
   const [messages, setMessages] = useState<Record<string, OfficialMessage>>({});
@@ -713,6 +718,7 @@ export function CampaignParticipate({
         includeFixed = decision.includeAddresses;
         if (mode === 'when_no_member' && hasFixedRecipients) routingReason = decision.reason;
         if (filtered.length === 0 && !hasFixedRecipients) {
+          setNoTargetKind('committee');
           setNoTargetName(cmteData.committee?.name || 'the targeted committee');
           setStep('noTarget');
           return;
@@ -726,6 +732,7 @@ export function CampaignParticipate({
         const roster = new Set(campaign.target_filter.officials.map((t) => t.id));
         filtered = filtered.filter((o: Official) => roster.has(o.id));
         if (filtered.length === 0 && !hasFixedRecipients) {
+          setNoTargetKind('officials');
           setNoTargetName('the officials this campaign is targeting');
           setStep('noTarget');
           return;
@@ -746,6 +753,7 @@ export function CampaignParticipate({
           return (o.party || '').charAt(0).toUpperCase() === wantParty;
         });
         if (filtered.length === 0 && !hasFixedRecipients) {
+          setNoTargetKind('party');
           setNoTargetName('the officials this campaign is targeting');
           setStep('noTarget');
           return;
@@ -1025,6 +1033,7 @@ export function CampaignParticipate({
       body: JSON.stringify({
         advocate_name: name.trim(),
         advocate_email: collectEmail && email.trim() ? email.trim() : undefined,
+        lang,
         advocate_city: city.trim(),
         advocate_state: state,
         advocate_district: official.level === 'federal' && official.chamber === 'house' ? official.district || undefined : undefined,
@@ -1081,7 +1090,7 @@ export function CampaignParticipate({
     }
     // Held is remembered as its own client-side status so a refresh brings
     // the card back held, not green. Still an engagement.
-    setSentStatus((m) => ({ ...m, [official.id]: isCwc && outcome.cwc?.status === 'held' ? CWC_HELD_STATUS : deliveryStatus }));
+    setSentStatus((m) => ({ ...m, [official.id]: isCwc && outcome.cwc?.status === 'held' ? CWC_HELD_STATUS : isCwc && outcome.cwc?.status === 'awaiting_confirmation' ? CWC_CONFIRM_STATUS : deliveryStatus }));
 
     // Opened-into-mail counts as sent: record this official's engagement
     // now, while the user (and the Turnstile widget) are on the review step.
@@ -1647,21 +1656,23 @@ export function CampaignParticipate({
           </svg>
         </div>
         <h3 className="text-xl font-semibold text-gray-900 dark:text-white mb-2">
-          {x.notOnTitle(noTargetName)}
+          {noTargetKind === 'committee' ? x.notOnTitle(noTargetName) : x.notPickedTitle}
         </h3>
         <p className="text-gray-600 dark:text-gray-300 mb-6">
-          {x.notOnBody(noTargetName)}
+          {noTargetKind === 'committee' ? x.notOnBody(noTargetName) : noTargetKind === 'party' ? x.notPartyBody : x.notPickedBody}
         </p>
-        {parentCampaign && (
+        {/* The general action when the campaign has one: there the person can
+            write to their own officials. Otherwise the campaign's page. */}
+        {(generalAction || parentCampaign) && (
           <Link
-            href={`/campaign/${parentCampaign.slug}`}
+            href={`/campaign/${(generalAction ?? parentCampaign)!.slug}`}
             className="inline-block mb-4 px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white text-sm font-medium rounded-lg transition-colors"
           >
-            {x.broaderLink}
+            {generalAction ? x.broaderLink : x.otherWaysLink}
           </Link>
         )}
         <div className="mb-6 text-left">
-          <SocialShare url={shareUrl} text={pg.noTargetShare(campaign.headline, noTargetName)} lang={lang} />
+          <SocialShare url={shareUrl} text={noTargetKind === 'committee' ? pg.noTargetShare(campaign.headline, noTargetName) : x.notPickedShare(campaign.headline)} lang={lang} />
         </div>
         <button
           onClick={() => setStep('form')}
@@ -2061,7 +2072,7 @@ function OfficialSendCard({
     : { idle: ui.cwcIdle, sending: ui.cwcSending, sent: ui.cwcSent, held: ui.cwcHeld };
   const submitStatus = cwcDelivery === 'webform' ? WEBFORM_SUBMITTED_STATUS : CWC_SUBMITTED_STATUS;
   const noteFor = (state: CwcButtonState, fallback: string) =>
-    state === 'sent' ? copy.sent : state === 'held' ? copy.held : state === 'blocked' ? ui.cwcBlocked : fallback;
+    state === 'sent' ? copy.sent : state === 'held' ? copy.held : state === 'confirm' ? ui.cwcConfirmEmail : state === 'blocked' ? ui.cwcBlocked : fallback;
   const restored = cwcStateFromStatus(priorStatus);
   const [cwcState, setCwcState] = useState<CwcButtonState>(restored);
   const [cwcNote, setCwcNote] = useState<string>(noteFor(restored, copy.idle));
@@ -2077,7 +2088,7 @@ function OfficialSendCard({
   // 'blocked' and 'cooldown' deliberately do not: a message the screen
   // refused, or a duplicate inside the cooldown, should not be mailed instead.
   const showCwc = cwcDelivery && cwcState !== 'failed';
-  const cwcDone = cwcState === 'sent' || cwcState === 'held';
+  const cwcDone = cwcState === 'sent' || cwcState === 'held' || cwcState === 'confirm';
   // A starter draft still carrying its bracketed prompt is not a message yet.
   const placeholderBlocked = !cwcDone && hasStarterPlaceholder(message.body);
   // Starter drafts open ready to write; AI drafts start collapsed. Track
@@ -2175,7 +2186,7 @@ function OfficialSendCard({
                 setCwcState(d.state);
                 setCwcNote(d.already ? d.note : noteFor(d.state, d.note));
               }}
-              className={`flex items-center justify-center gap-2 w-full py-2.5 rounded-lg text-sm font-medium transition-colors ${cwcState === 'sent' ? 'bg-green-600 text-white cursor-default' : cwcState === 'held' ? 'bg-gray-500 text-white cursor-default' : cwcState === 'blocked' || cwcState === 'cooldown' ? 'bg-gray-300 dark:bg-gray-700 text-gray-600 dark:text-gray-300 cursor-default' : cwcState === 'sending' ? 'bg-purple-400 text-white cursor-wait' : 'bg-purple-600 hover:bg-purple-700 text-white'}`}
+              className={`flex items-center justify-center gap-2 w-full py-2.5 rounded-lg text-sm font-medium transition-colors ${cwcState === 'sent' ? 'bg-green-600 text-white cursor-default' : cwcState === 'held' || cwcState === 'confirm' ? 'bg-gray-500 text-white cursor-default' : cwcState === 'blocked' || cwcState === 'cooldown' ? 'bg-gray-300 dark:bg-gray-700 text-gray-600 dark:text-gray-300 cursor-default' : cwcState === 'sending' ? 'bg-purple-400 text-white cursor-wait' : 'bg-purple-600 hover:bg-purple-700 text-white'}`}
             >
               {cwcDone ? (
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>
@@ -2186,6 +2197,8 @@ function OfficialSendCard({
                 ? ui.sentToCongress
                 : cwcState === 'held'
                   ? extra.heldButton
+                  : cwcState === 'confirm'
+                  ? extra.confirmButton
                   : cwcState === 'sending'
                     ? ui.sending
                     : ui.deliverSend}

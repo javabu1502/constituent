@@ -84,7 +84,8 @@ describe('nothing missing closes, and the list never extends an interview', () =
   });
   it('the question ceiling is unchanged by the list', async () => {
     const many = [GREETING, t('The bus was cut in September and she walks two miles.')];
-    for (let i = 0; i < 5; i++) many.push(g(`Question number ${i}?`), t(`Answer number ${i} about the bus and the cost of gas, which is ten dollars.`));
+    // Full answers, so enough has been said for the lower ceiling of five to apply.
+    for (let i = 0; i < 5; i++) many.push(g(`Question number ${i}?`), t(`Answer number ${i} about the bus and the cost of gas, which is ten dollars. We leave at six now, I get to work late twice a week, and my supervisor has started writing it down. My neighbor drove us for a month until her own car broke down in October.`));
     const { r, prompts } = await run(many, JSON.stringify({ enough: false, told: ['a', 'b'], next: 'c' }));
     expect(r.kind).toBe('ask');
     expect(prompts).toHaveLength(0);

@@ -93,8 +93,10 @@ export function OrgDashboard({
   // carrying no bill (an off-session budget ask, say) had a null bill_state
   // and fell into the federal section. It still names the state when it has
   // one, which is what gives the section its heading.
-  // A campaign made of actions has no target level of its own: it sits with
-  // its bill's level, or in a plain "Campaigns" section when it has no bill.
+  // A campaign made of actions sits with its bill's level. With no bill, one
+  // that writes to a single state's legislature sits with that state (a state
+  // budget ask with no bill number). Any other sits under "Campaigns with no
+  // bill": its level was a default for a long time and cannot be trusted.
   const isTopicRow = (c: CampaignRow) => c.campaign_type === 'topic';
   const scopeOf = (c: CampaignRow) =>
     isTopicRow(c)
@@ -102,7 +104,9 @@ export function OrgDashboard({
         ? 'state'
         : c.bill_level === 'federal'
           ? 'federal'
-          : 'none'
+          : c.target_level === 'state' && c.bill_state
+            ? 'state'
+            : 'none'
       : typeof c.target_level === 'string' && c.target_level
       ? c.target_level
       : c.bill_state
@@ -152,7 +156,7 @@ export function OrgDashboard({
   return (
     <div className="max-w-6xl mx-auto px-4 py-8">
       {/* Stacked on a phone: side by side, the action buttons ran off the
-          right edge and "All-campaign report" was cut in half. */}
+          right edge and the report button was cut in half. */}
       <div className="mb-8 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Campaigns</h1>
@@ -178,7 +182,7 @@ export function OrgDashboard({
             </Link>
           )}
           <Link href={isDemo ? '/demo/report' : '/dashboard/report'} className="text-sm font-medium px-4 py-2 rounded-lg border border-purple-300 dark:border-purple-700 text-purple-700 dark:text-purple-300 hover:bg-purple-50 dark:hover:bg-purple-900/20 transition-colors">
-            All-campaign report
+            Reports
           </Link>
           {isDemo && (
             <Link href="/for-organizations#apply" className="text-sm font-medium px-4 py-2 rounded-lg bg-purple-600 hover:bg-purple-700 text-white transition-colors">

@@ -6,6 +6,7 @@ import { STORY_USAGE_OPTIONS } from '@/lib/story-usage';
 import { permissionRequestEmail } from '@/lib/story-permission';
 import { isEmailConfigured, sendDigestEmail } from '@/lib/resend';
 import { errInfo } from '@/lib/safe-log';
+import { canActForCampaign } from '@/lib/org-context';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -44,14 +45,16 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const admin = createAdminClient();
   const { data: story } = await admin
     .from('stories')
-    .select('id, campaign_id, status, storyteller_email, body, consent_usage_snapshot, campaigns(creator_id, headline, org_name, slug)')
+    .select('id, campaign_id, status, storyteller_email, body, consent_usage_snapshot, campaigns(creator_id, org_user_id, headline, org_name, slug)')
     .eq('id', id)
     .single();
   if (!story) return NextResponse.json({ error: 'not_found' }, { status: 404 });
   const campaign = (Array.isArray(story.campaigns) ? story.campaigns[0] : story.campaigns) as
-    | { creator_id: string; headline: string; org_name: string | null; slug: string }
+    | { creator_id: string; org_user_id: string | null; headline: string; org_name: string | null; slug: string }
     | null;
-  if (!campaign || campaign.creator_id !== user.id) return NextResponse.json({ error: 'forbidden' }, { status: 403 });
+  // A teammate acts for the organization, as on the export and the campaign
+  // page. This used to accept only the person who created the campaign.
+  if (!campaign || !(await canActForCampaign(user.id, campaign))) return NextResponse.json({ error: 'forbidden' }, { status: 403 });
   if (story.status !== 'active') {
     return NextResponse.json({ error: 'This story was withdrawn. It may not be used.' }, { status: 409 });
   }

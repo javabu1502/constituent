@@ -126,6 +126,8 @@ export async function POST(request: Request) {
       currentTitle,
       revisionNote,
       complete: (blocks, userContent, maxTokens, feature) => callClaude(blocks, userContent, maxTokens, { feature }),
+      // Step one, the fact list. Steady output matters more than variety here.
+      completeFacts: (blocks, userContent, maxTokens, feature) => callClaude(blocks, userContent, maxTokens, { feature, temperature: 0 }),
       // The title check and its one retry: a small model, strict JSON. Any failure leaves the title as written.
       judge: (system, user) => callClaude(system, user, 200, { model: EXTRAS_MODEL, temperature: 0, signal: AbortSignal.timeout(8000), feature: 'story-title-check' }),
     });

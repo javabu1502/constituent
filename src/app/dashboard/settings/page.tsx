@@ -1,3 +1,4 @@
+import { resolveOrgContext } from '@/lib/org-context';
 import type { Metadata } from 'next';
 import { realOrgUrl } from '@/lib/campaign-branding';
 import Link from 'next/link';
@@ -20,10 +21,14 @@ export default async function OrgSettingsPage() {
   }
 
   const admin = createAdminClient();
+  // A teammate manages their organization's settings. This read the
+  // signed-in person's own profile, so a teammate (whose own profile is a
+  // personal one) was turned away from the page.
+  const orgCtx = await resolveOrgContext(user.id);
   const { data: profile } = await admin
     .from('profiles')
     .select('account_type, org_name, org_url, org_about, org_logo_url, brand_color')
-    .eq('user_id', user.id)
+    .eq('user_id', orgCtx.orgUserId)
     .single();
 
   // Constituent accounts have no org identity to manage.

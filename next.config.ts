@@ -12,9 +12,12 @@ const nextConfig: NextConfig = {
         destination: '/for-organizations',
         permanent: true,
       },
-      // /dashboard/actions and /dashboard/steps serve the same page. Neither
-      // redirects to the other, so a browser holding an earlier redirect
-      // cannot loop.
+      // The all-actions page is gone (Jared, 2026-12-08: it added nothing the
+      // campaign pages do not show). Both of its addresses go to the
+      // dashboard, and neither to the other, so a browser holding an earlier
+      // redirect between them cannot loop. Not permanent, in case it returns.
+      { source: '/dashboard/actions', destination: '/dashboard', permanent: false },
+      { source: '/dashboard/steps', destination: '/dashboard', permanent: false },
       // Renamed campaign slugs redirect in src/middleware.ts, only once the
       // new slug exists in the database.
     ];

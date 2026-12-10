@@ -3,6 +3,9 @@ import { getStateCommittee } from '@/lib/state-committees';
 import { STAGE_GOAL_LABELS, type StageGoal } from '@/lib/stages';
 import { parseTalkingPoints } from '@/lib/talking-points';
 import { buildAskInstruction } from '@/lib/campaign-ask';
+import { recipientsMode } from '@/lib/committee-recipients';
+import { recipientRule } from '@/lib/recipient-rule';
+import { CommitteeAddressRule } from '@/components/campaign/CommitteeAddressRule';
 
 export interface ActionTargetFilter {
   type?: string;
@@ -12,6 +15,8 @@ export interface ActionTargetFilter {
   level?: string;
   chamber?: string;
   officials?: { id: string; name?: string }[];
+  recipients?: { name?: string; email?: string }[];
+  recipients_mode?: string;
 }
 
 function Label({ children }: { children: React.ReactNode }) {
@@ -38,13 +43,21 @@ function Label({ children }: { children: React.ReactNode }) {
 export function ActionSetupPanel({
   campaign,
   parentBillRef,
+  slug,
+  readOnly = false,
 }: {
+  /** The action's slug, for changing its committee address rule. */
+  slug?: string;
+  /** The demo shows the rule without letting anyone change it. */
+  readOnly?: boolean;
   campaign: {
     headline?: string | null;
     ask?: string | null;
     stage_goal?: string | null;
     message_template?: string | null;
     target_filter?: ActionTargetFilter | null;
+    target_level?: string | null;
+    bill_state?: string | null;
     bill_ref?: string | null;
     direction?: string | null;
   };
@@ -63,30 +76,6 @@ export function ActionSetupPanel({
     stageGoal: goal,
     stance: campaign.direction === 'oppose' ? 'oppose' : 'support',
   });
-
-  const tf = campaign.target_filter ?? null;
-  const committee =
-    tf?.type === 'committee' && tf.committee_id
-      ? tf.state
-        ? getStateCommittee(tf.state, tf.committee_id)
-        : getCommittee(tf.committee_id)
-      : null;
-
-  let reachTitle = 'Their own senators and representative';
-  let reachBody = "Each supporter writes to the officials who represent their address.";
-  if (tf?.type === 'committee') {
-    reachTitle = committee?.name ?? 'A committee';
-    reachBody =
-      'A supporter can write only if one of their own officials sits on this committee.';
-  } else if (tf?.type === 'officials' && tf.officials?.length) {
-    reachTitle = `${tf.officials.length} named official${tf.officials.length === 1 ? '' : 's'}`;
-    reachBody = 'A supporter can write only if one of these officials represents them.';
-  } else if (tf?.type === 'party' && tf.party) {
-    reachTitle = `${tf.party === 'D' ? 'Democrats' : tf.party === 'R' ? 'Republicans' : tf.party}${
-      tf.chamber ? ` in the ${tf.chamber}` : ''
-    }`;
-    reachBody = 'A supporter can write only if one of their own officials is in this group.';
-  }
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-8">
@@ -125,13 +114,78 @@ export function ActionSetupPanel({
         )}
       </div>
 
-      <div className="bg-surface dark:bg-gray-800 rounded-xl border border-rule dark:border-gray-700 p-6">
-        <h2 className="text-base font-semibold text-gray-900 dark:text-white mb-4">Who gets the letters</h2>
-        <div className="rounded-lg border border-rule dark:border-gray-700 bg-gray-50 dark:bg-gray-900/40 p-4">
-          <p className="text-sm font-semibold text-gray-900 dark:text-white mb-1.5">{reachTitle}</p>
-          <p className="text-sm text-gray-600 dark:text-gray-400 leading-relaxed">{reachBody}</p>
-        </div>
+      <WhoGetsLettersCard campaign={campaign} hasParent slug={slug} readOnly={readOnly} />
+    </div>
+  );
+}
+
+/**
+ * Who gets the letters, and what happens to a supporter none of whose
+ * officials match. Shown on an action's page and on the main campaign's.
+ */
+export function WhoGetsLettersCard({
+  campaign,
+  hasParent,
+  slug,
+  readOnly = false,
+  caption,
+}: {
+  campaign: {
+    target_filter?: ActionTargetFilter | null;
+    target_level?: string | null;
+    bill_state?: string | null;
+  };
+  /** True for an action under a campaign. */
+  hasParent: boolean;
+  slug?: string;
+  readOnly?: boolean;
+  /** One line under the heading, for saying which letters the card is about. */
+  caption?: string;
+}) {
+  const tf = campaign.target_filter ?? null;
+  const addresses = (tf?.recipients ?? []).filter((r) => r?.email);
+  const committee =
+    tf?.type === 'committee' && tf.committee_id
+      ? tf.state
+        ? getStateCommittee(tf.state, tf.committee_id)
+        : getCommittee(tf.committee_id)
+      : null;
+  const rule = recipientRule({
+    target_level: campaign.target_level,
+    bill_state: campaign.bill_state,
+    target_filter: tf,
+    committeeName: committee?.name ?? null,
+    hasParent,
+    hasAddress: addresses.length > 0,
+  });
+  const names = tf?.type === 'officials' ? (tf.officials ?? []).map((o) => o.name).filter(Boolean) : [];
+
+  return (
+    <div className="bg-surface dark:bg-gray-800 rounded-xl border border-rule dark:border-gray-700 p-6">
+      <h2 className={`text-base font-semibold text-gray-900 dark:text-white ${caption ? 'mb-1' : 'mb-4'}`}>Who gets the letters</h2>
+      {caption && <p className="text-xs text-gray-500 dark:text-gray-400 mb-4">{caption}</p>}
+      <div className="rounded-lg border border-rule dark:border-gray-700 bg-gray-50 dark:bg-gray-900/40 p-4">
+        <p className="text-sm font-semibold text-gray-900 dark:text-white mb-1.5">{rule.title}</p>
+        {names.length > 0 && (
+          <p className="text-sm text-gray-700 dark:text-gray-300 mb-1.5">{names.join(', ')}</p>
+        )}
+        <p className="text-sm text-gray-600 dark:text-gray-400 leading-relaxed">{rule.body}</p>
+        {rule.others && (
+          <p className="mt-2 text-sm text-gray-600 dark:text-gray-400 leading-relaxed">{rule.others}</p>
+        )}
       </div>
+      {addresses.length > 0 && (
+        <div className="mt-3 rounded-lg border border-rule dark:border-gray-700 bg-gray-50 dark:bg-gray-900/40 p-4">
+          <p className="text-sm font-semibold text-gray-900 dark:text-white mb-1.5">
+            {addresses.map((r) => r.name || r.email).join(', ')}
+          </p>
+          {tf?.type === 'committee' && slug ? (
+            <CommitteeAddressRule slug={slug} initial={recipientsMode(tf)} readOnly={readOnly} />
+          ) : (
+            <p className="text-sm text-gray-600 dark:text-gray-400 leading-relaxed">Every letter also goes to this address.</p>
+          )}
+        </div>
+      )}
     </div>
   );
 }

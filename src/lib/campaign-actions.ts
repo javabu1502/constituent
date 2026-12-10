@@ -14,6 +14,22 @@ export function actionKind(campaignType: string | null | undefined): ActionKind 
   return 'letter';
 }
 
+/**
+ * The state legislature a campaign writes to, or null when it writes to
+ * Congress or to no single state. A campaign on a state bill has one, and so
+ * does a campaign to a state legislature with no bill: that second case used
+ * to be missed, so its committee actions offered Congress's committees.
+ */
+export function campaignLegislatureState(campaign: {
+  bill_level?: string | null;
+  bill_state?: string | null;
+  target_level?: string | null;
+}): string | null {
+  const state = (campaign.bill_state ?? '').trim().toUpperCase();
+  if (!/^[A-Z]{2}$/.test(state)) return null;
+  return campaign.bill_level === 'state' || (!campaign.bill_level && campaign.target_level === 'state') ? state : null;
+}
+
 export function isLetterAction(campaignType: string | null | undefined): boolean {
   return actionKind(campaignType) === 'letter';
 }

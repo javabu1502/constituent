@@ -12,6 +12,7 @@
  *  5. getRollCall → get individual vote records
  */
 
+import { parseBillNumber, chamberAliases, findExact, type SessionBill } from '@/lib/state-bill-match';
 import { createAdminClient } from '@/lib/supabase';
 import { callerIsOrganization } from '@/lib/legiscan-access';
 import type { RepVote } from '@/lib/types';
@@ -202,25 +203,33 @@ export async function resolveLegiscanBill(
   const session = await getCurrentSession(stateCode);
   if (!session) return null;
 
-  const normalize = (s: string) => s.replace(/[^a-z0-9]/gi, '').toUpperCase();
-  const target = normalize(query);
+  type Hit = { bill_id?: number; bill_number?: string; title?: string; url?: string };
+  const search = async (q: string): Promise<Hit[]> => {
+    const data = await legiscanFetch('getSearch', { id: String(session.session_id), query: q });
+    const found = data?.searchresult as Record<string, unknown> | undefined;
+    if (!found) return [];
+    return Object.entries(found).filter(([k]) => k !== 'summary').map(([, v]) => v as Hit);
+  };
 
-  const searchData = await legiscanFetch('getSearch', {
-    id: String(session.session_id),
-    query,
-  });
-  const searchresult = searchData?.searchresult as Record<string, unknown> | undefined;
-  if (!searchresult) return null;
-
-  const results = Object.entries(searchresult)
-    .filter(([k]) => k !== 'summary')
-    .map(([, v]) => v as { bill_id?: number; bill_number?: string; title?: string; url?: string });
-
-  if (results.length === 0) return null;
-
-  // Prefer an exact bill-number match; otherwise the top relevance hit
-  // (the creator confirms the resolved title before saving).
-  const chosen = results.find(r => normalize(r.bill_number || '') === target) ?? results[0];
+  // Only a bill number is resolved here. A bare number ("23") or a few words
+  // used to come back as whatever the search ranked first (Jared typed 23 for
+  // Wisconsin and got AB 525). Those go through the pick list instead, where
+  // the person chooses.
+  const bill_ = parseBillNumber(query);
+  if (!bill_) return null;
+  const results = await search(query);
+  let chosen: Hit | undefined;
+  {
+    // A bill number matches exactly or not at all. The top result of a
+    // number search is whatever the search ranks first, not that bill.
+    chosen = findExact(results, bill_);
+    // The same number under the name this state gives that chamber's bills.
+    for (const alias of chosen ? [] : chamberAliases(bill_.prefix).slice(0, 4)) {
+      const other = { prefix: alias, number: bill_.number };
+      chosen = findExact(results, other) ?? findExact(await search(`${alias} ${bill_.number}`), other);
+      if (chosen) break;
+    }
+  }
   if (!chosen?.bill_id) return null;
 
   // Fetch the bill for the official statehouse link + canonical title
@@ -235,6 +244,42 @@ export async function resolveLegiscanBill(
 
   if (!title || !url) return null;
   return { title, url, ref };
+}
+
+/**
+ * Every bill in a state's current session, with its number and title, for the
+ * pick list on the campaign form. One call a day per state: the list is kept
+ * in feed_cache. Organizations only, like the single-bill lookup.
+ */
+export async function listSessionBills(stateCode: string): Promise<SessionBill[] | null> {
+  if (!(await callerIsOrganization())) return null;
+  const session = await getCurrentSession(stateCode);
+  if (!session) return null;
+  const admin = createAdminClient();
+  const cacheKey = `legiscan-masterlist-${session.session_id}`;
+  const { data: cached } = await admin
+    .from('feed_cache')
+    .select('data, fetched_at')
+    .eq('user_id', 'public')
+    .eq('feed_type', cacheKey)
+    .maybeSingle();
+  if (cached && Date.now() - new Date(cached.fetched_at).getTime() < 24 * 60 * 60 * 1000) {
+    return cached.data as SessionBill[];
+  }
+  const data = await legiscanFetch('getMasterList', { id: String(session.session_id) });
+  const master = data?.masterlist as Record<string, { bill_id?: number; number?: string; title?: string }> | undefined;
+  // A failed call returns the day-old list rather than nothing.
+  if (!master) return cached ? (cached.data as SessionBill[]) : null;
+  const bills: SessionBill[] = Object.entries(master)
+    .filter(([k, v]) => k !== 'session' && !!v?.bill_id && !!v.number)
+    .map(([, v]) => ({ bill_id: v.bill_id as number, number: String(v.number), title: String(v.title ?? '') }));
+  await admin
+    .from('feed_cache')
+    .upsert(
+      { user_id: 'public', feed_type: cacheKey, data: bills, fetched_at: new Date().toISOString() },
+      { onConflict: 'user_id,feed_type' },
+    );
+  return bills;
 }
 
 /**

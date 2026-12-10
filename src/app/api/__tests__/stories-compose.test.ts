@@ -1,3 +1,7 @@
+// These tests count and script the writer's own model calls. The fact list is a separate call made before it, with its
+// own tests (story-facts.test.ts), so it is switched off here.
+process.env.STORY_FACT_LIST = 'off';
+
 import { systemText } from '@/lib/system-blocks';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
@@ -97,7 +101,7 @@ describe('POST /api/stories/compose', () => {
     expect(res.status).toBe(200);
     expect(composeCalls()).toHaveLength(1);
     const sys = systemText(mockCallClaude.mock.calls[0][0]);
-    expect(sys).toMatch(/300 words at most, with no minimum/);
+    expect(sys).toMatch(/400 words at most, with no minimum/);
     expect(sys).toMatch(/Do not compress/);
     expect(sys).not.toMatch(/too short|1\.5/);
   });

@@ -1,3 +1,5 @@
+import { NEEDS_GENERAL_ACTION, NEEDS_GENERAL_ACTION_MESSAGE } from '@/lib/general-action';
+import { fetchGeneralAction } from '@/lib/general-action-server';
 import { realOrgUrl } from '@/lib/campaign-branding';
 import { NextRequest, NextResponse } from 'next/server';
 import { normalizeAsk } from '@/lib/campaign-ask';
@@ -129,6 +131,19 @@ export async function POST(request: NextRequest) {
     if (parentRow.campaign_type !== 'advocacy' && parentRow.campaign_type !== 'topic') {
       return NextResponse.json({ error: 'Actions can only be added to a letter campaign' }, { status: 400 });
     }
+    // The first letter action has to be one every supporter can use. A narrow
+    // one (named officials, one party, a committee with no address) turns
+    // away everyone those officials do not represent, and they need somewhere
+    // to write. See general-action.ts.
+    const narrow =
+      campaign_type === 'advocacy' &&
+      !!(target_committee || target_officials || target_party) &&
+      !(extra_recipients ?? []).some((r) => r.email);
+    if (narrow) {
+      if (!(await fetchGeneralAction(createAdminClient(), parent_campaign_id))) {
+        return NextResponse.json({ error: NEEDS_GENERAL_ACTION_MESSAGE, code: NEEDS_GENERAL_ACTION }, { status: 400 });
+      }
+    }
     // A letter action takes its campaign's position, or brings one when the
     // campaign has none.
     // An action about its own bill may take no position (direction: null).
@@ -228,7 +243,10 @@ export async function POST(request: NextRequest) {
       target_level: isStory
         ? 'federal'
         : isTopic
-          ? (bill_level === 'state' ? 'state' : 'federal')
+          // A bill decides the level. With no bill, the organization says who
+          // the campaign writes to. It used to be Congress every time, so a
+          // state budget ask with no bill number could not be made.
+          ? (bill_level ? (bill_level === 'state' ? 'state' : 'federal') : target_level === 'state' ? 'state' : 'federal')
           : ownBill
             ? targetLevelForBill(ownBill)
             : isSignon
@@ -257,11 +275,16 @@ export async function POST(request: NextRequest) {
           ? billColumns(ownBill ?? parent)
           : {
               bill_level: bill_level || null,
-              bill_state: bill_level === 'state' ? (bill_state || null) : null,
+              // A campaign to one state's legislature keeps its state with or without a bill.
+              bill_state: bill_level === 'state' || (isTopic && !bill_level && target_level === 'state') ? (bill_state || null) : null,
               bill_ref: bill_ref || null,
               bill_title: bill_title || null,
               bill_url: bill_url || null,
             }),
+      // An action under a state campaign with no bill stays in that state.
+      ...(parent && !ownBill && !isStory && !parent.bill_level && parent.target_level === 'state' && parent.bill_state
+        ? { bill_state: parent.bill_state }
+        : {}),
       parent_campaign_id: parent_campaign_id || null,
       // Only a letter action has a place on the bill's journey.
       stage_goal: parent_campaign_id && isLetterAction ? (stage_goal || 'custom') : null,

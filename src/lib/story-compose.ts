@@ -8,6 +8,7 @@
  * questions, never from added sentences. The code names any sentence that adds
  * something once, then drops it.
  */
+import { extractStoryFacts, factListEnabled, factListNote, type FactsComplete } from './story-facts';
 import { extractJSON, deDash } from './claude';
 import { looksSpanish } from './interview-handoff';
 import { crisisAnsweredNote, crisisTurns } from './crisis-turns';
@@ -35,6 +36,8 @@ export interface ComposeInput {
   currentTitle?: string;
   revisionNote?: string;
   complete: ComposeComplete;
+  /** The call that lists the teller's facts before the story is written. Left out, the story is written without a list. */
+  completeFacts?: FactsComplete;
   /** The cheap model (Haiku) that checks the title. Absent: the title is kept as written. */
   judge?: ComposeJudge;
 }
@@ -99,7 +102,7 @@ export function lengthNoteFor(tellerWords: number, gaveAsk: boolean | 'judge', a
       : gaveAsk
         ? `\n\nTheir ask, in their own words: "${clip}". The story ends with it, written the way they said it as a plain first-person sentence ("Open the library on Saturdays again."), with no "I want decision-makers to" or "quienes toman decisiones" in front of it unless those were their words, and nothing added. In Spanish: "Quiero que" plus their clause in correct subjunctive, or their sentence as typed. When their reply has no verb of its own ("more daycares open please, near work"), the closing line is "I want" plus their words ("I want more daycares open, near work."); in Spanish "Quiero" plus a noun phrase. A full sentence or a command stays as they typed it. Put it in "ask" in the JSON.`
         : '\n\nThey gave no ask. The story has no sentence about what they want done or understood. It ends on their last fact. Put null in "ask" in the JSON.';
-  return `\n\nThe storyteller wrote ${tellerWords} words in total. Write the story as long as their facts allow, 300 words at most, with no minimum. Do not compress: each fact they gave gets its own clause or sentence, in plain complete sentences. A teller who gave 40 words may get a 45-word draft. Never add a sentence, a clause or a word of feeling to make it longer or fuller.${ask}`;
+  return `\n\nThe storyteller wrote ${tellerWords} words in total. Write the story as long as their facts allow, 400 words at most, with no minimum. Do not compress: each fact they gave gets its own clause or sentence, in plain complete sentences. A teller who gave 40 words may get a 45-word draft. Never add a sentence, a clause or a word of feeling to make it longer or fuller.${ask}`;
 }
 
 /** The guide question before each short answer (8 words or fewer): a short answer takes its meaning from the question, so the
@@ -252,7 +255,11 @@ export async function composeStory(input: ComposeInput): Promise<ComposeResult> 
     : transcript;
   const systemBase = isRevision ? STORY_REVISE_PROMPT : STORY_COMPOSE_PROMPT;
   const declined = declinedNoteFor(declinedExchanges(messages));
-  const lengthNote = (isRevision ? '' : lengthNoteFor(tellerWords, askState, candidate.text) + declined) + crisisNote;
+  // Step one: their facts as a checklist, so the writer loses none of them. A revision works from the draft the teller
+  // already has, and a failed or slow list is simply left out: the story is written as before.
+  const facts = !isRevision && input.completeFacts && factListEnabled() ? await extractStoryFacts(transcript, input.completeFacts) : [];
+  if (!isRevision) log.push(`fact list: ${facts.length} items`);
+  const lengthNote = (isRevision ? '' : lengthNoteFor(tellerWords, askState, candidate.text) + declined) + crisisNote + factListNote(facts);
 
   /** The ask for a composed draft: the model's own, when it is in their words; null when it said they declined (and code did not
    *  find a reply to the ask question); the reply itself when the judgement is missing. */

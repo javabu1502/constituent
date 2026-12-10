@@ -55,7 +55,7 @@ export function weavePlan(points: string[], turns: string[]): WeaveItem[] {
 export function weavePlanText(plan: WeaveItem[]): string {
   const lines = plan.map((p, i) => (p.sentence ? `${i + 1}. "${p.point}" goes with their sentence: "${p.sentence}"` : `${i + 1}. "${p.point}": no match`));
   const unmatched = plan.filter((p) => !p.sentence).length;
-  return `WEAVING PLAN, built from their own words. Put each matched point in the same paragraph as the sentence it is paired with, right after it or inside it, tied to it with a connecting clause of your own. ${unmatched > 0 ? `The ${unmatched === 1 ? 'point' : 'points'} marked "no match" go together in one short paragraph just before the ask, each reworded in the writer's own voice rather than copied. ` : ''}Never three point sentences in a row.\n${lines.join('\n')}`;
+  return `WEAVING PLAN, built from their own words. Put each matched point, word for word as written, as its own sentence in the same paragraph as the sentence it is paired with, right after it. ${unmatched > 0 ? `The ${unmatched === 1 ? 'point' : 'points'} marked "no match" go together, word for word as written, in one short paragraph just before the ask. ` : ''}Never three point sentences in a row.\n${lines.join('\n')}`;
 }
 
 /**

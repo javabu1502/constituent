@@ -28,6 +28,12 @@ export const CWC_MESSAGE_STATUS = {
   skipped: 'cwc_skipped',
   /** The content screen refused it outright. */
   blocked: 'cwc_blocked',
+  /** The office already has a letter from this person for this campaign (or nearly this letter). Not sent again. */
+  duplicate: 'cwc_duplicate',
+  /** Waiting for the sender to confirm their email. Nothing has gone to the office. */
+  awaitingConfirmation: 'cwc_awaiting_confirmation',
+  /** The confirmation link expired unused. Nothing went to the office. */
+  unconfirmed: 'cwc_unconfirmed',
 } as const;
 
 export const WEBFORM_MESSAGE_STATUS = {
@@ -37,6 +43,8 @@ export const WEBFORM_MESSAGE_STATUS = {
   failed: 'webform_failed',
   skipped: 'webform_skipped',
   blocked: 'webform_blocked',
+  awaitingConfirmation: 'webform_awaiting_confirmation',
+  unconfirmed: 'webform_unconfirmed',
 } as const;
 
 export type CwcMessageStatus = (typeof CWC_MESSAGE_STATUS)[keyof typeof CWC_MESSAGE_STATUS];
@@ -66,6 +74,13 @@ export const NOT_DELIVERED_STATUSES: ReadonlySet<string> = new Set([
   WEBFORM_MESSAGE_STATUS.failed,
   WEBFORM_MESSAGE_STATUS.skipped,
   WEBFORM_MESSAGE_STATUS.blocked,
+  CWC_MESSAGE_STATUS.unconfirmed,
+  CWC_MESSAGE_STATUS.duplicate,
+  // Waiting on the sender's confirmation: the office does not have it yet,
+  // and it is not counted as sent until it is released.
+  CWC_MESSAGE_STATUS.awaitingConfirmation,
+  WEBFORM_MESSAGE_STATUS.awaitingConfirmation,
+  WEBFORM_MESSAGE_STATUS.unconfirmed,
 ]);
 
 /** True when a messages.delivery_status should be counted as sent to Congress. */

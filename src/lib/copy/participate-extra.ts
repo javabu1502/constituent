@@ -4,9 +4,12 @@ import { CWC_COPY } from '@/lib/cwc-client';
  * yet. Same flat register, both languages. */
 export const extraCopy = {
   en: {
+    keepAnswersTitle: 'Help improve My Democracy (optional)',
+    keepAnswersBody: 'Let My Democracy keep your answers to the guide\'s questions for one month. Only My Democracy staff see them. They are used to check that letters match what people said.',
     checking: CWC_COPY.checking,
     checkingHelp: 'One moment while we check how this office accepts letters.',
     heldButton: 'Not delivered yet. Being checked.',
+    confirmButton: 'Check your email to send',
     openedBefore: 'Opened. Now send it from your email.',
     openedEarlier: 'Opened earlier. Send it from your email.',
     sendAgain: 'Open it again',
@@ -30,6 +33,11 @@ export const extraCopy = {
     notOnTitle: (n: string) => `Your officials are not on ${n}`,
     notOnBody: (n: string) => `Right now only the members of ${n} are deciding this, and they hear only from people they represent.`,
     broaderLink: 'Write to your own officials about this',
+    otherWaysLink: 'See other ways to take part',
+    notPickedTitle: 'None of your officials are part of this action',
+    notPickedBody: 'This action writes to specific officials, and they hear only from the people they represent. None of them represent your address.',
+    notPartyBody: 'This action writes to officials from one party, and they hear only from the people they represent. None of your officials are in that group.',
+    notPickedShare: (headline: string) => `"${headline}". See if your officials are part of it.`,
     routedTo: (r: string) =>
       r === 'members' ? 'Your letter goes to your legislators on this committee. It does not go to the committee address.'
       : r === 'unplaced' ? 'We could not place your address, so your letter goes to the committee. Check your address if you want it to reach your own legislators.'
@@ -43,9 +51,12 @@ export const extraCopy = {
     wrongStateShare: (s: string, h: string) => `${s} friends: your legislators are deciding "${h}". You can write to them here.`,
   },
   es: {
+    keepAnswersTitle: 'Ayude a mejorar My Democracy (opcional)',
+    keepAnswersBody: 'Permita que My Democracy guarde sus respuestas a las preguntas de la guía durante un mes. Solo el personal de My Democracy las ve. Se usan para comprobar que las cartas reflejen lo que la gente dijo.',
     checking: 'Verificando las opciones de envío',
     checkingHelp: 'Un momento mientras verificamos cómo esta oficina acepta cartas.',
     heldButton: 'Aún no entregada. En revisión.',
+    confirmButton: 'Revise su correo para enviarla',
     openedBefore: 'Abierta. Ahora envíela desde su correo.',
     openedEarlier: 'Abierta antes. Envíela desde su correo.',
     sendAgain: 'Abrirla de nuevo',
@@ -69,6 +80,11 @@ export const extraCopy = {
     notOnTitle: (n: string) => `Sus funcionarios no están en ${n}`,
     notOnBody: (n: string) => `Por ahora solo los miembros de ${n} deciden esto, y solo escuchan a las personas que representan.`,
     broaderLink: 'Escriba a sus propios funcionarios sobre esto',
+    otherWaysLink: 'Vea otras formas de participar',
+    notPickedTitle: 'Ninguno de sus funcionarios es parte de esta acción',
+    notPickedBody: 'Esta acción escribe a funcionarios específicos, y ellos solo escuchan a las personas que representan. Ninguno representa su dirección.',
+    notPartyBody: 'Esta acción escribe a funcionarios de un solo partido, y ellos solo escuchan a las personas que representan. Ninguno de sus funcionarios está en ese grupo.',
+    notPickedShare: (headline: string) => `"${headline}". Vea si sus funcionarios son parte de esto.`,
     routedTo: (r: string) =>
       r === 'members' ? 'Su carta va a sus legisladores que están en este comité. No va a la dirección del comité.'
       : r === 'unplaced' ? 'No pudimos ubicar su dirección, así que su carta va al comité. Revise su dirección si quiere que llegue a sus propios legisladores.'

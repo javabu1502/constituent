@@ -20,6 +20,27 @@ const STOP = new Set([
 
 export const MAX_REQUIRED_POINTS = 5;
 
+/**
+ * The form's point boxes from a stored template: one box per stored line, as
+ * written. The template is kept as a newline-joined string, so a box holds
+ * exactly the line it was saved from and a re-save changes nothing.
+ */
+export function templateToPointBoxes(template: string | null | undefined): string[] {
+  return (template || '')
+    .replace(/\r/g, '')
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean);
+}
+
+/** The stored template from the form's boxes: a line break inside a box becomes a space, so one box is one line. */
+export function pointBoxesToTemplate(boxes: string[]): string {
+  return boxes
+    .map((b) => b.replace(/\s*[\r\n]+\s*/g, ' ').trim())
+    .filter(Boolean)
+    .join('\n');
+}
+
 /** Letters and digits in a string: a "point" with fewer than three is never a point ("H.R." has two). */
 const contentChars = (t: string): number => (t.match(/[\p{L}\p{N}]/gu) ?? []).length;
 
