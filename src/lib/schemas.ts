@@ -109,8 +109,8 @@ export const trackSendSchema = z.object({
   // fields feed the send queue's delivery record; they are NOT written to
   // the messages table (the queue is service-role-only and needs the full
   // address for constituent verification + the XML payload).
-  // The /contact router's decision that the matter is federal. Optional: the
-  // server also derives one, and a campaign's comes from its own row.
+  // Accepted so old clients do not get a 400, but IGNORED by the federal gate:
+  // the server always computes its own basis (src/lib/cwc/router-basis.ts).
   // A policy area a model chose at draft time. Validated against the 32 values on the server.
   loc_topic: z.string().max(80).optional(),
   federal_basis: z.object({ source: z.literal('router'), evidence: z.string().min(1).max(100) }).optional(),

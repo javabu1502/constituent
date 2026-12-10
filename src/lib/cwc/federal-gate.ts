@@ -11,12 +11,13 @@ import { assessFederalJurisdiction } from '@/lib/compliance/jurisdiction';
  * delivery to Congress (CWC or an office's web form, either chamber) only when
  * something marks it as a federal matter on POSITIVE evidence:
  *
- *  - campaign: an organization chose Congress for a federal bill or issue.
- *    The campaign row is read on the server; the client cannot assert this.
+ *  - campaign: the campaigns row, read on the server, marks the campaign
+ *    federal (see `campaignMarkedFederal`). The client cannot assert this.
  *    A campaign that targets Congress with a STATE bill is blocked.
- *  - router: the /contact routing decision (src/lib/routing, `isFederalMatter`)
- *    says federal on positive evidence. The request may carry its `federal_basis`
- *    (`decision.basis`); otherwise the server asks the router itself.
+ *  - router: the SERVER's own routing decision (router-basis.ts, which wraps
+ *    src/lib/routing `isFederalMatter`) says federal on positive evidence.
+ *    The browser's `federal_basis` is never evidence: the request field is still
+ *    accepted by the schema so old clients work, and is ignored here.
  *
  * A missing, malformed or non-federal basis is NOT deliverable, and so is an
  * error while deciding. Nothing here ever throws.
@@ -50,13 +51,29 @@ export interface FederalGateInput {
   campaign: { target_level?: string | null; bill_level?: string | null } | null;
   /** True when the request named a campaign, so a missing row is not mistaken for /contact. */
   hasCampaignId: boolean;
-  /** federal_basis from the request (the router), if any. Untrusted shape. */
-  clientBasis?: unknown;
-  /** The server's own router decision (router-basis.ts), computed by the caller when the client sent no usable basis. */
+  /** The server's own router decision (router-basis.ts). The caller computes it; null when it says not federal. */
   routerBasis?: FederalBasis | null;
   issueText: string;
   subject?: string;
   message: string;
+}
+
+/**
+ * True when the campaigns row alone marks the campaign federal, with no
+ * router needed: it targets Congress ('federal'), or it targets 'both' and
+ * names a FEDERAL bill. A state bill blocks outright. 'both' with no federal
+ * bill is not marked: it needs the server router like a /contact letter.
+ */
+export function campaignMarkedFederal(c: NonNullable<FederalGateInput['campaign']>): boolean {
+  if (c.bill_level === 'state') return false;
+  return c.target_level === 'federal' || (c.target_level === 'both' && c.bill_level === 'federal');
+}
+
+/** Whether the caller needs to run the server router for this input (so it can skip the model when the row decides). */
+export function gateNeedsRouter(input: Pick<FederalGateInput, 'campaign' | 'hasCampaignId'>): boolean {
+  if (!input.hasCampaignId) return true;
+  const c = input.campaign;
+  return !!c && c.bill_level !== 'state' && c.target_level === 'both' && !campaignMarkedFederal(c);
 }
 
 export function decideFederalMatter(input: FederalGateInput): FederalGateResult {
@@ -68,13 +85,16 @@ export function decideFederalMatter(input: FederalGateInput): FederalGateResult 
       if (c.target_level !== 'federal' && c.target_level !== 'both') {
         return { ok: false, code: 'campaign_not_federal', detail: `campaign target level is ${c.target_level ?? 'unset'}` };
       }
-      return { ok: true, basis: { source: 'campaign', evidence: `campaign:${c.target_level}` } };
+      if (campaignMarkedFederal(c)) return { ok: true, basis: { source: 'campaign', evidence: `campaign:${c.target_level}` } };
+      // target_level 'both' with no federal bill: the row does not say which
+      // level this letter is for, so it needs the server router like any other.
     }
-    const client = isValidFederalBasis(input.clientBasis) && input.clientBasis.source === 'router' && isFederalRouterEvidence(input.clientBasis.evidence)
-      ? input.clientBasis
-      : null;
-    const basis = client ?? (input.routerBasis && isValidFederalBasis(input.routerBasis) && isFederalRouterEvidence(input.routerBasis.evidence) ? input.routerBasis : null);
-    if (!basis) return { ok: false, code: 'no_basis', detail: 'no positive evidence the matter is federal' };
+    const basis = input.routerBasis && isValidFederalBasis(input.routerBasis) && input.routerBasis.source === 'router' && isFederalRouterEvidence(input.routerBasis.evidence) ? input.routerBasis : null;
+    if (!basis) {
+      return input.hasCampaignId
+        ? { ok: false, code: 'campaign_not_federal', detail: 'campaign targets both levels with no federal bill and the router found no federal basis' }
+        : { ok: false, code: 'no_basis', detail: 'no positive evidence the matter is federal' };
+    }
     // An independent second look at the letter itself.
     if (assessFederalJurisdiction({ message: input.message, subject: input.subject }).outsideFederal) {
       return { ok: false, code: 'outside_federal', detail: 'the letter reads as a state or local matter' };
