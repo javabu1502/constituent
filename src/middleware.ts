@@ -25,9 +25,12 @@ import { isGatedPath, isUsRequest, isMonitoringProbe, GEO_BLOCKED_BODY } from '@
  * photos come from congress.gov, unitedstates.io, state legislature sites
  * and a long tail of others.
  */
+// The local dev server runs its scripts through eval, so without this no page
+// becomes interactive in a browser on `next dev`. Production never gets it.
+const DEV_EVAL = process.env.NODE_ENV === 'development' ? " 'unsafe-eval'" : '';
 const CSP = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com https://maps.googleapis.com https://va.vercel-scripts.com",
+  `script-src 'self' 'unsafe-inline'${DEV_EVAL} https://challenges.cloudflare.com https://maps.googleapis.com https://va.vercel-scripts.com`,
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' data: https://fonts.gstatic.com",
   "img-src 'self' data: blob: https:",
