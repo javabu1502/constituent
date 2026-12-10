@@ -129,24 +129,6 @@
     "facebook": "RepAmenBrown"
   },
   {
-    "id": "ocd-person/19dca465-48d8-4b4a-84e2-79ef9797c986",
-    "name": "Ana Tiburcio",
-    "firstName": "Ana",
-    "lastName": "Tiburcio",
-    "chamber": "lower",
-    "district": "22",
-    "party": "Democratic",
-    "email": "reptiburcio@pahouse.net",
-    "phone": "717-705-6433",
-    "photoUrl": "https://www.palegis.us/resources/images/members/300/2062.jpg",
-    "website": "https://www.pahouse.com/Tiburcio/",
-    "office": "Room 109B, East Wing P.O. Box 202022, Harrisburg, PA 17120",
-    "districtOffice": "1801 Union Blvd. Suite H, 2nd Floor, Allentown, PA 18109",
-    "districtPhone": "484-656-7744",
-    "wikipediaUrl": "https://en.wikipedia.org/wiki/Ana_Tiburcio",
-    "ballotpediaUrl": "https://ballotpedia.org/Ana_Tiburcio"
-  },
-  {
     "id": "ocd-person/628312bf-7920-44b7-b226-90c92f92a123",
     "name": "Andre Carroll",
     "firstName": "Andre",
@@ -198,24 +180,6 @@
     "wikipediaUrl": "https://en.wikipedia.org/wiki/Andrew_Kuzma",
     "ballotpediaUrl": "https://ballotpedia.org/Andrew_Kuzma",
     "facebook": "RepKuzma"
-  },
-  {
-    "id": "ocd-person/999d1ffd-b893-4aac-9fbb-ae43b3039038",
-    "name": "Anita Kulik",
-    "firstName": "Anita",
-    "lastName": "Kulik",
-    "chamber": "lower",
-    "district": "45",
-    "party": "Democratic",
-    "email": "akulik@pahouse.net",
-    "phone": "717-783-3780",
-    "photoUrl": "https://www.palegis.us/resources/images/members/300/1744.jpg",
-    "website": "https://www.legis.state.pa.us/cfdocs/legis/home/member_information/House_bio.cfm?id=1744",
-    "office": "Room 101, Irvis Office Building P.O. Box 202045, Harrisburg, PA 17120",
-    "districtOffice": "1350 5th Ave., Coraopolis, PA 15108",
-    "districtPhone": "412-264-4260",
-    "wikipediaUrl": "https://en.wikipedia.org/wiki/Anita_Astorino_Kulik",
-    "ballotpediaUrl": "https://ballotpedia.org/Anita_Astorino_Kulik"
   },
   {
     "id": "ocd-person/e00e0f63-7058-46a4-8b63-f31dc804c614",
@@ -337,6 +301,19 @@
     "facebook": "RepGleim"
   },
   {
+    "id": "ocd-person/4e3f8814-ae6e-4d67-9a0f-8b2c9c5a7d74",
+    "name": "Ben Humble",
+    "firstName": "Ben",
+    "lastName": "Humble",
+    "chamber": "lower",
+    "district": "50",
+    "party": "Republican",
+    "photoUrl": "https://s3.amazonaws.com/ballotpedia-api4/files/thumbs/200/300/Ben_Humble_2026-06-03_215000.jpeg",
+    "website": "https://www.palegis.us/house/members/bio/2068/rep-humble",
+    "wikipediaUrl": "https://en.wikipedia.org/wiki/Ben_Humble_(politician)",
+    "ballotpediaUrl": "https://ballotpedia.org/Ben_Humble"
+  },
+  {
     "id": "ocd-person/1f2c3093-8ce7-41f7-8df0-6cd14ddd354b",
     "name": "Ben Waxman",
     "firstName": "Ben",
@@ -377,6 +354,18 @@
     "facebook": "RepBenSanchez"
   },
   {
+    "id": "ocd-person/f268d5f4-8364-452f-a179-b951115d197f",
+    "name": "Brad Chambers",
+    "firstName": "Brad",
+    "lastName": "Chambers",
+    "chamber": "lower",
+    "district": "41",
+    "party": "Democratic",
+    "photoUrl": "https://img.legistorm.com/people/972/221972.jpg?rand=5738",
+    "website": "https://www.palegis.us/house/members/bio/2084/rep-chambers",
+    "ballotpediaUrl": "https://ballotpedia.org/Brad_Chambers_(Pennsylvania)"
+  },
+  {
     "id": "ocd-person/979ea568-4c43-41bd-ba1e-4c2da172bb82",
     "name": "Brad Roae",
     "firstName": "Brad",
@@ -394,24 +383,6 @@
     "wikipediaUrl": "https://en.wikipedia.org/wiki/Brad_Roae",
     "ballotpediaUrl": "https://ballotpedia.org/Bradley_Roae",
     "twitter": "RepRoae"
-  },
-  {
-    "id": "ocd-person/f619eb4d-d296-46b9-af60-12f33d90e6e0",
-    "name": "Brandon Dukes",
-    "firstName": "Brandon",
-    "lastName": "Dukes",
-    "chamber": "lower",
-    "district": "12",
-    "party": "Democratic",
-    "email": "repdukes@pahouse.net",
-    "phone": "717-783-4303",
-    "photoUrl": "https://www.pahouse.com/imageHandler/top/125/175/755deff6-049c-f111-afcc-b489d332d98e",
-    "website": "https://www.pahouse.com/dukes/",
-    "office": "Room 25-A, East Wing P.O. Box 202012, Harrisburg, PA 17120",
-    "districtOffice": "2525 Rochester Road Suite 201, Cranberry Township, PA 16066",
-    "districtPhone": "724-824-8671",
-    "wikipediaUrl": "https://en.wikipedia.org/wiki/Brandon_Dukes",
-    "ballotpediaUrl": "https://ballotpedia.org/Brandon_Dukes"
   },
   {
     "id": "ocd-person/9aea39f8-1503-4fea-9440-1e0e9c2f8fa3",
@@ -449,25 +420,6 @@
     "districtOffice": "161 Main St. Suite 201, Luzerne, PA 18709",
     "districtPhone": "570-283-1001",
     "ballotpediaUrl": "https://ballotpedia.org/Brenda_Pugh"
-  },
-  {
-    "id": "ocd-person/1a6e36d3-ff44-4e21-bb9d-397a56482b34",
-    "name": "Brett Miller",
-    "firstName": "Brett",
-    "lastName": "Miller",
-    "chamber": "lower",
-    "district": "41",
-    "party": "Republican",
-    "email": "bmiller@pahousegop.com",
-    "phone": "717-705-7161",
-    "photoUrl": "https://www.palegis.us/resources/images/members/300/1699.jpg",
-    "website": "https://www.legis.state.pa.us/cfdocs/legis/home/member_information/House_bio.cfm?id=1699",
-    "office": "Room 54A, East Wing P.O. Box 202041, Harrisburg, PA 17120",
-    "districtOffice": "132 Locust St. Suite 102, Columbia, PA 17512",
-    "districtPhone": "717-295-5050",
-    "wikipediaUrl": "https://en.wikipedia.org/wiki/Brett_Miller_(politician)",
-    "ballotpediaUrl": "https://ballotpedia.org/Brett_Miller",
-    "facebook": "RepMiller"
   },
   {
     "id": "ocd-person/0f035e7e-d035-4d8c-bc5b-876ba70452cc",
@@ -527,6 +479,19 @@
     "facebook": "PA-State-Rep-Brian-Smith-104029998216098"
   },
   {
+    "id": "ocd-person/de500f64-b081-4ec4-849e-cb011f30ee11",
+    "name": "Brian Wrightson",
+    "firstName": "Brian",
+    "lastName": "Wrightson",
+    "chamber": "upper",
+    "district": "40",
+    "party": "Democratic",
+    "photoUrl": "https://s3.amazonaws.com/ballotpedia-api4/files/thumbs/200/300/Brian_Wrightson_20260519_004515_1.jpg",
+    "website": "https://www.palegis.us/senate/members/bio/2093/sen-wrightson",
+    "wikipediaUrl": "https://en.wikipedia.org/wiki/Brian_Wrightson",
+    "ballotpediaUrl": "https://ballotpedia.org/Brian_Wrightson"
+  },
+  {
     "id": "ocd-person/e5149ed2-f2bb-4054-8064-e2331ffaf1c0",
     "name": "Bridget Malloy Kosierowski",
     "firstName": "Bridget",
@@ -547,43 +512,29 @@
     "facebook": "RepBridget"
   },
   {
-    "id": "ocd-person/fd5d0580-766c-482c-a12f-e4689e0bcf30",
-    "name": "Bryan Cutler",
-    "firstName": "Bryan",
-    "lastName": "Cutler",
+    "id": "ocd-person/374bdb16-088a-4e9c-91f9-0ddfc0230452",
+    "name": "Brittany Bloam",
+    "firstName": "Brittany",
+    "lastName": "Bloam",
     "chamber": "lower",
-    "district": "100",
-    "party": "Republican",
-    "email": "bcutler@pahousegop.com",
-    "phone": "717-783-6424",
-    "photoUrl": "https://www.palegis.us/resources/images/members/300/1105.jpg",
-    "website": "https://www.legis.state.pa.us/cfdocs/legis/home/member_information/House_bio.cfm?id=1105",
-    "office": "Room 45, East Wing P.O. Box 202100, Harrisburg, PA 17120",
-    "districtOffice": "33E Friendly Drive, Quarryville, PA 17566",
-    "districtPhone": "717-284-1965",
-    "wikipediaUrl": "https://en.wikipedia.org/wiki/Bryan_Cutler",
-    "ballotpediaUrl": "https://ballotpedia.org/Bryan_Cutler",
-    "twitter": "repbryancutler",
-    "facebook": "RepBryanCutler"
+    "district": "45",
+    "party": "Democratic",
+    "photoUrl": "https://s3.amazonaws.com/ballotpedia-api4/files/thumbs/200/300/Brittany_Bloam_20260324_055455.jpg",
+    "website": "https://www.palegis.us/house/members/bio/2081/rep-bloam",
+    "ballotpediaUrl": "https://ballotpedia.org/Brittany_Bloam"
   },
   {
-    "id": "ocd-person/9b9857aa-5fad-4678-a4f9-7e40bc642f64",
-    "name": "Bud Cook",
-    "firstName": "Bud",
-    "lastName": "Cook",
+    "id": "ocd-person/3b8a6b7f-2d33-45d0-87f8-7acf019874e3",
+    "name": "Bryan Allen",
+    "firstName": "Bryan",
+    "lastName": "Allen",
     "chamber": "lower",
-    "district": "50",
-    "party": "Republican",
-    "email": "bcook@pahousegop.com",
-    "phone": "717-783-8655",
-    "photoUrl": "https://www.palegis.us/resources/images/members/300/1745.jpg",
-    "website": "https://www.legis.state.pa.us/cfdocs/legis/home/member_information/House_bio.cfm?id=1745",
-    "office": "Room B13, Main Capitol Building P.O. Box 202050, Harrisburg, PA 17120",
-    "districtOffice": "1367 Hargus Creek Road, Waynesburg, PA 15370",
-    "districtPhone": "724-929-2661",
-    "wikipediaUrl": "https://en.wikipedia.org/wiki/Bud_Cook_(politician)",
-    "ballotpediaUrl": "https://ballotpedia.org/Bud_Cook",
-    "facebook": "repbudcook"
+    "district": "18",
+    "party": "Democratic",
+    "photoUrl": "https://img.legistorm.com/people/348/79348.jpg?rand=58299",
+    "website": "https://www.palegis.us/house/members/bio/2080/rep-allen",
+    "wikipediaUrl": "https://en.wikipedia.org/wiki/Bryan_Allen_(politician)",
+    "ballotpediaUrl": "https://ballotpedia.org/Bryan_Allen"
   },
   {
     "id": "ocd-person/66b8c0a7-f8be-4acd-aafb-29ca02fcde65",
@@ -701,6 +652,18 @@
     "ballotpediaUrl": "https://ballotpedia.org/Catherine_Wallen"
   },
   {
+    "id": "ocd-person/085a683a-2eab-4793-b6e5-59e91c07c6a3",
+    "name": "Ce-Ce Gerlach",
+    "firstName": "Ce-Ce",
+    "lastName": "Gerlach",
+    "chamber": "lower",
+    "district": "22",
+    "party": "Democratic",
+    "photoUrl": "https://img.legistorm.com/people/004/194004.jpg?rand=5691",
+    "website": "https://www.palegis.us/house/members/bio/2075/rep-gerlach",
+    "ballotpediaUrl": "https://ballotpedia.org/Cecilia_Gerlach"
+  },
+  {
     "id": "ocd-person/851902e6-5649-4c0c-948a-57fb9c1dd40d",
     "name": "Chad Reichard",
     "firstName": "Chad",
@@ -736,6 +699,18 @@
     "facebook": "RepGrimmKrupa"
   },
   {
+    "id": "ocd-person/94a4425a-6e88-46f8-a736-b25260cb5a92",
+    "name": "Chris Johnson",
+    "firstName": "Chris",
+    "lastName": "Johnson",
+    "chamber": "lower",
+    "district": "200",
+    "party": "Democratic",
+    "photoUrl": "https://www.kipp.org/wp-content/uploads/2017/10/Christopher-Johnson-KIPP-Philly.jpg",
+    "website": "https://www.palegis.us/house/members/bio/2088/rep-johnson",
+    "ballotpediaUrl": "https://ballotpedia.org/Chris_Johnson_(Pennsylvania)"
+  },
+  {
     "id": "ocd-person/d83a0679-02c9-469b-89ed-11f9b46166c5",
     "name": "Chris Pielli",
     "firstName": "Chris",
@@ -754,6 +729,19 @@
     "ballotpediaUrl": "https://ballotpedia.org/Christopher_Pielli",
     "twitter": "RepPielli",
     "facebook": "RepPielli"
+  },
+  {
+    "id": "ocd-person/86976590-e925-4d0b-9223-ee766148adb4",
+    "name": "Chris Thomas",
+    "firstName": "Chris",
+    "lastName": "Thomas",
+    "chamber": "upper",
+    "district": "24",
+    "party": "Democratic",
+    "photoUrl": "https://s3.amazonaws.com/ballotpedia-api4/files/thumbs/200/300/Untitled-design-_8__20260827_164727_52911_1.png",
+    "website": "https://www.palegis.us/senate/members/bio/2094/sen-thomas",
+    "wikipediaUrl": "https://en.wikipedia.org/wiki/Christopher_Thomas_(Pennsylvania_politician)",
+    "ballotpediaUrl": "https://ballotpedia.org/Christopher_Thomas_(Pennsylvania_state_senator_candidate)"
   },
   {
     "id": "ocd-person/43d9c3c2-aeec-416c-859d-ad90600bbe0e",
@@ -816,24 +804,6 @@
     "facebook": "SenatorGebhard48"
   },
   {
-    "id": "ocd-person/e6a8e555-0d65-4a1f-9673-56ad1e3c7855",
-    "name": "Chris Rabb",
-    "firstName": "Chris",
-    "lastName": "Rabb",
-    "chamber": "lower",
-    "district": "200",
-    "party": "Democratic",
-    "email": "reprabb@pahouse.net",
-    "phone": "717-783-2178",
-    "photoUrl": "https://www.palegis.us/resources/images/members/300/1760.jpg",
-    "website": "https://www.legis.state.pa.us/cfdocs/legis/home/member_information/House_bio.cfm?id=1760",
-    "office": "Room 322, Irvis Office Building P.O. Box 202200, Harrisburg, PA 17120",
-    "districtOffice": "7216 Germantown Ave., Philadelphia, PA 19119",
-    "districtPhone": "215-242-7300",
-    "wikipediaUrl": "https://en.wikipedia.org/wiki/Chris_Rabb",
-    "ballotpediaUrl": "https://ballotpedia.org/Christopher_Rabb"
-  },
-  {
     "id": "ocd-person/626de4be-b2f3-4a37-bbbc-ede598381d6b",
     "name": "Clint Owlett",
     "firstName": "Clint",
@@ -869,25 +839,6 @@
     "wikipediaUrl": "https://en.wikipedia.org/wiki/Craig_Staats",
     "ballotpediaUrl": "https://ballotpedia.org/Craig_Staats",
     "facebook": "PA-State-Rep-Craig-Staats"
-  },
-  {
-    "id": "ocd-person/e17c51da-556e-4afe-aad4-137ee3a0881e",
-    "name": "Craig Williams",
-    "firstName": "Craig",
-    "lastName": "Williams",
-    "chamber": "lower",
-    "district": "160",
-    "party": "Republican",
-    "email": "craig.williams@pahousegop.com",
-    "phone": "717-783-3038",
-    "photoUrl": "https://www.palegis.us/resources/images/members/300/1916.jpg",
-    "website": "https://www.legis.state.pa.us/cfdocs/legis/home/member_information/House_bio.cfm?id=1916",
-    "office": "Room 3, East Wing P.O. Box 202160, Harrisburg, PA 17120",
-    "districtOffice": "1 Beaver Valley Road Suite 100, Chadds Ford, PA 19317",
-    "districtPhone": "610-358-5925",
-    "wikipediaUrl": "https://en.wikipedia.org/wiki/Wendell_Craig_Williams",
-    "ballotpediaUrl": "https://ballotpedia.org/Craig_Williams_(Pennsylvania)",
-    "facebook": "PA-State-Rep-Craig-Williams-100998925196205"
   },
   {
     "id": "ocd-person/402d7e3b-1935-47fa-8124-61490037d016",
@@ -1159,6 +1110,19 @@
     "facebook": "RepMadsen"
   },
   {
+    "id": "ocd-person/01d50576-8ff0-4a80-9fdd-ab5adf46a6af",
+    "name": "Dave Nissley",
+    "firstName": "Dave",
+    "lastName": "Nissley",
+    "chamber": "lower",
+    "district": "100",
+    "party": "Republican",
+    "photoUrl": "https://s3.amazonaws.com/ballotpedia-api4/files/thumbs/200/300/Dave_Nissley_2026.jpg",
+    "website": "https://www.palegis.us/house/members/bio/2070/rep-nissley",
+    "wikipediaUrl": "https://en.wikipedia.org/wiki/Dave_Nissley",
+    "ballotpediaUrl": "https://ballotpedia.org/Dave_Nissley"
+  },
+  {
     "id": "ocd-person/2a2df3c1-9ede-46b7-8d73-896b1e317aff",
     "name": "Dave Argall",
     "firstName": "Dave",
@@ -1196,25 +1160,6 @@
     "wikipediaUrl": "https://en.wikipedia.org/wiki/David_H._Zimmerman",
     "ballotpediaUrl": "https://ballotpedia.org/David_H._Zimmerman",
     "facebook": "PA-State-Rep-Dave-Zimmerman"
-  },
-  {
-    "id": "ocd-person/fb4a0115-dd63-4e25-8d36-0ea6afc55faf",
-    "name": "David Maloney",
-    "firstName": "David",
-    "lastName": "Maloney",
-    "chamber": "lower",
-    "district": "130",
-    "party": "Republican",
-    "email": "dmaloney@pahousegop.com",
-    "phone": "717-260-6161",
-    "photoUrl": "https://www.palegis.us/resources/images/members/300/1226.jpg",
-    "website": "https://www.legis.state.pa.us/cfdocs/legis/home/member_information/House_bio.cfm?id=1226",
-    "office": "Room 7, East Wing P.O. Box 202130, Harrisburg, PA 17120",
-    "districtOffice": "346 Main St., Oley, PA 19547",
-    "districtPhone": "610-493-2097",
-    "wikipediaUrl": "https://en.wikipedia.org/wiki/David_Maloney_(politician)",
-    "ballotpediaUrl": "https://ballotpedia.org/David_Maloney",
-    "facebook": "RepMaloney"
   },
   {
     "id": "ocd-person/c88ccd9a-3378-4284-9dc6-767a4826526e",
@@ -1272,25 +1217,6 @@
     "ballotpediaUrl": "https://ballotpedia.org/Devlin_Robinson",
     "twitter": "SenRobinsonPA",
     "facebook": "SenRobinsonPA"
-  },
-  {
-    "id": "ocd-person/5913495d-53f8-4c39-8507-650cfe51c08b",
-    "name": "Donna Scheuren",
-    "firstName": "Donna",
-    "lastName": "Scheuren",
-    "chamber": "lower",
-    "district": "147",
-    "party": "Republican",
-    "email": "dscheuren@pahousegop.gov",
-    "phone": "717-787-9501",
-    "photoUrl": "https://www.palegis.us/resources/images/members/300/1973.jpg",
-    "website": "https://www.legis.state.pa.us/cfdocs/legis/home/member_information/House_bio.cfm?id=1973",
-    "office": "Room 159A, East Wing P.O. Box 202147, Harrisburg, PA 17120",
-    "districtOffice": "1885 Swamp Pike Suite 107, Gilbertsville, PA 19525",
-    "districtPhone": "610-323-3299",
-    "wikipediaUrl": "https://en.wikipedia.org/wiki/Donna_Scheuren",
-    "ballotpediaUrl": "https://ballotpedia.org/Donna_Scheuren",
-    "facebook": "RepScheuren"
   },
   {
     "id": "ocd-person/cda65f80-13e8-463c-88fa-6f5569a599bf",
@@ -1352,24 +1278,17 @@
     "facebook": "RepNeilson"
   },
   {
-    "id": "ocd-person/c1cb6f95-37c8-4e25-802e-80387e70ad74",
-    "name": "Eddie Pashinski",
-    "firstName": "Eddie",
-    "lastName": "Pashinski",
-    "chamber": "lower",
-    "district": "121",
+    "id": "ocd-person/85ff64c6-12c5-4af6-be41-6e21f9500168",
+    "name": "Eileen Hartnett Albillar",
+    "firstName": "Eileen",
+    "lastName": "Hartnett Albillar",
+    "chamber": "upper",
+    "district": "6",
     "party": "Democratic",
-    "email": "reppashinski@pahouse.net",
-    "phone": "717-783-0686",
-    "photoUrl": "https://www.palegis.us/resources/images/members/300/1112.jpg",
-    "website": "https://www.legis.state.pa.us/cfdocs/legis/home/member_information/House_bio.cfm?id=1112",
-    "office": "Room 212, Irvis Office Building P.O. Box 202121, Harrisburg, PA 17120",
-    "districtOffice": "152 S. Pennsylvania Ave., Wilkes Barre, PA 18701",
-    "districtPhone": "570-825-5934",
-    "wikipediaUrl": "https://en.wikipedia.org/wiki/Eddie_Day_Pashinski",
-    "ballotpediaUrl": "https://ballotpedia.org/Eddie_Day_Pashinski",
-    "twitter": "RepPashinski",
-    "facebook": "Rep-Eddie-Day-Pashinski"
+    "photoUrl": "https://s3.amazonaws.com/ballotpedia-api4/files/thumbs/200/300/Eileen_Hartnett_Albillar_20260519_003454_1.jpg",
+    "website": "https://www.palegis.us/senate/members/bio/2092/sen-albillar",
+    "wikipediaUrl": "https://en.wikipedia.org/wiki/Eileen_Hartnett_Albillar",
+    "ballotpediaUrl": "https://ballotpedia.org/Eileen_Hartnett_Albillar"
   },
   {
     "id": "ocd-person/8a2a9b56-cdfa-45e0-a26e-b45b547a2eae",
@@ -1410,6 +1329,19 @@
     "ballotpediaUrl": "https://ballotpedia.org/Elizabeth_Fiedler",
     "twitter": "RepFiedler",
     "facebook": "RepFiedler"
+  },
+  {
+    "id": "ocd-person/977cb39a-d068-4a70-8185-87050fffb597",
+    "name": "Elizabeth Moro",
+    "firstName": "Elizabeth",
+    "lastName": "Moro",
+    "chamber": "lower",
+    "district": "160",
+    "party": "Democratic",
+    "photoUrl": "https://img.legistorm.com/people/090/220090.jpg?rand=55743",
+    "website": "https://www.palegis.us/house/members/bio/2083/rep-moro",
+    "wikipediaUrl": "https://en.wikipedia.org/wiki/Elizabeth_Moro",
+    "ballotpediaUrl": "https://ballotpedia.org/Elizabeth_Moro"
   },
   {
     "id": "ocd-person/875b1add-2803-4cc3-964b-0e351ed6ca1c",
@@ -1487,26 +1419,6 @@
     "ballotpediaUrl": "https://ballotpedia.org/Eric_Weaknecht"
   },
   {
-    "id": "ocd-person/611d3c65-f30f-4dde-8f80-7db4ec405a36",
-    "name": "Frank Farry",
-    "firstName": "Frank",
-    "lastName": "Farry",
-    "chamber": "upper",
-    "district": "6",
-    "party": "Republican",
-    "email": "ffarry@pasen.gov",
-    "phone": "717-787-5072",
-    "photoUrl": "https://www.palegis.us/resources/images/members/300/1169.jpg",
-    "website": "https://www.legis.state.pa.us/cfdocs/legis/home/member_information/Senate_bio.cfm?id=1169",
-    "office": "Room 351, Main Capitol Senate Box 203006, Harrisburg, PA 17120",
-    "districtOffice": "370 E. Maple Ave. Suite 203, Langhorne, PA 19047",
-    "districtPhone": "215-638-1784",
-    "wikipediaUrl": "https://en.wikipedia.org/wiki/Frank_Farry",
-    "ballotpediaUrl": "https://ballotpedia.org/Frank_Farry",
-    "twitter": "SenFrankFarry",
-    "facebook": "SenatorFarry"
-  },
-  {
     "id": "ocd-person/a60da669-bae3-4e1d-a241-370a7ad2c769",
     "name": "Frank Burns",
     "firstName": "Frank",
@@ -1545,25 +1457,6 @@
     "ballotpediaUrl": "https://ballotpedia.org/Roni_Green",
     "twitter": "RepRoniGreen",
     "facebook": "RepRoniGreen"
-  },
-  {
-    "id": "ocd-person/3088ff8e-d2d9-46b9-8ea3-bd35af9438c2",
-    "name": "Gary Day",
-    "firstName": "Gary",
-    "lastName": "Day",
-    "chamber": "lower",
-    "district": "187",
-    "party": "Republican",
-    "email": "gday@pahousegop.com",
-    "phone": "717-787-1000",
-    "photoUrl": "https://www.palegis.us/resources/images/members/300/1190.jpg",
-    "website": "https://www.legis.state.pa.us/cfdocs/legis/home/member_information/House_bio.cfm?id=1190",
-    "office": "Room 432, Irvis Office Building P.O. Box 202187, Harrisburg, PA 17120",
-    "districtOffice": "3402 Brookside Road, Macungie, PA 18062",
-    "districtPhone": "610-965-9933",
-    "wikipediaUrl": "https://en.wikipedia.org/wiki/Gary_Day_(politician)",
-    "ballotpediaUrl": "https://ballotpedia.org/Gary_Day",
-    "facebook": "RepGaryDay"
   },
   {
     "id": "ocd-person/18127660-d04e-43c2-b931-084f0c87142c",
@@ -1662,24 +1555,17 @@
     "facebook": "RepGregScott"
   },
   {
-    "id": "ocd-person/7a1f510f-12e0-4018-b6da-556b404399be",
-    "name": "Greg Vitali",
-    "firstName": "Greg",
-    "lastName": "Vitali",
+    "id": "ocd-person/4a48a6a7-2bec-4403-8c76-604b539021e5",
+    "name": "Hadley Haas",
+    "firstName": "Hadley",
+    "lastName": "Haas",
     "chamber": "lower",
-    "district": "166",
+    "district": "44",
     "party": "Democratic",
-    "email": "repvitali@pahouse.net",
-    "phone": "717-787-7647",
-    "photoUrl": "https://www.palegis.us/resources/images/members/300/210.jpg",
-    "website": "https://www.legis.state.pa.us/cfdocs/legis/home/member_information/House_bio.cfm?id=210",
-    "office": "Room 30, East Wing P.O. Box 202166, Harrisburg, PA 17120",
-    "districtOffice": "1001 E. Darby Road, Havertown, PA 19083",
-    "districtPhone": "610-789-3900",
-    "wikipediaUrl": "https://en.wikipedia.org/wiki/Greg_Vitali",
-    "ballotpediaUrl": "https://ballotpedia.org/Gregory_Vitali",
-    "twitter": "GregVitali",
-    "facebook": "RepVitali"
+    "photoUrl": "https://s3.amazonaws.com/ballotpedia-api4/files/thumbs/200/300/HadleyHaas2024.jpg",
+    "website": "https://www.palegis.us/house/members/bio/2089/rep-haas",
+    "wikipediaUrl": "https://en.wikipedia.org/wiki/Hadley_Haas",
+    "ballotpediaUrl": "https://ballotpedia.org/Hadley_Haas"
   },
   {
     "id": "ocd-person/d5f1bbaf-5daf-4266-9b18-16042f49db1b",
@@ -1794,24 +1680,6 @@
     "facebook": "RepStruzzi"
   },
   {
-    "id": "ocd-person/fea0b7c4-d51a-463f-964a-75722678083b",
-    "name": "James Malone",
-    "firstName": "James",
-    "lastName": "Malone",
-    "chamber": "upper",
-    "district": "36",
-    "party": "Democratic",
-    "email": "malone@pasenate.com",
-    "phone": "717-787-4420",
-    "photoUrl": "https://www.palegis.us/resources/images/members/300/2061.jpg",
-    "website": "https://www.palegis.us/senate/members/bio/2061/sen-malone",
-    "office": "Room 184, Main Capitol Senate Box 203036, Harrisburg, PA 17120",
-    "districtOffice": "301 E. Main St., Lititz, PA 17543",
-    "districtPhone": "717-627-0036",
-    "wikipediaUrl": "https://en.wikipedia.org/wiki/James_Malone_(American_politician)",
-    "ballotpediaUrl": "https://ballotpedia.org/James_Malone_(Pennsylvania)"
-  },
-  {
     "id": "ocd-person/82938e14-97ce-44f0-942f-5bd2d7c532ba",
     "name": "Jamie Barton",
     "firstName": "Jamie",
@@ -1884,26 +1752,6 @@
     "districtPhone": "215-342-6340",
     "wikipediaUrl": "https://en.wikipedia.org/wiki/Jared_Solomon",
     "ballotpediaUrl": "https://ballotpedia.org/Jared_Solomon_(Pennsylvania)"
-  },
-  {
-    "id": "ocd-person/ecd51b53-a59b-4b92-b203-c1d24f748cb1",
-    "name": "Jarrett Coleman",
-    "firstName": "Jarrett",
-    "lastName": "Coleman",
-    "chamber": "upper",
-    "district": "16",
-    "party": "Republican",
-    "email": "jcoleman@pasen.gov",
-    "phone": "717-787-1349",
-    "photoUrl": "https://www.palegis.us/resources/images/members/300/2008.jpg",
-    "website": "https://www.legis.state.pa.us/cfdocs/legis/home/member_information/Senate_bio.cfm?id=2008",
-    "office": "Room 459, Main Capitol Senate Box 203016, Harrisburg, PA 17120",
-    "districtOffice": "7535 Windsor Drive Suite 200-B, Allentown, PA 18106",
-    "districtPhone": "484-861-4964",
-    "wikipediaUrl": "https://en.wikipedia.org/wiki/Jarrett_Coleman",
-    "ballotpediaUrl": "https://ballotpedia.org/Jarrett_Coleman",
-    "twitter": "SenatorJColeman",
-    "facebook": "SenatorJarrettColeman"
   },
   {
     "id": "ocd-person/4a2176cc-292b-4d19-aff6-8b4c4b460ba0",
@@ -2001,6 +1849,18 @@
     "ballotpediaUrl": "https://ballotpedia.org/Jeff_Olsommer"
   },
   {
+    "id": "ocd-person/0a07af41-7b3a-4a1b-ad9a-9a2fd42d8e1b",
+    "name": "Jeff Warren",
+    "firstName": "Jeff",
+    "lastName": "Warren",
+    "chamber": "lower",
+    "district": "137",
+    "party": "Democratic",
+    "photoUrl": "https://www.conservationpa.org/sites/default/files/person/warren.png",
+    "website": "https://www.palegis.us/house/members/bio/2086/rep-j-warren",
+    "ballotpediaUrl": "https://ballotpedia.org/Jeff_Warren_(Pennsylvania_state_house_candidate)"
+  },
+  {
     "id": "ocd-person/65b852b7-0c73-487d-aaf4-2b6648fa6383",
     "name": "Jen Mazzocco",
     "firstName": "Jen",
@@ -2092,6 +1952,19 @@
     "ballotpediaUrl": "https://ballotpedia.org/Jessica_Benham",
     "twitter": "RepBenham",
     "facebook": "RepBenham"
+  },
+  {
+    "id": "ocd-person/d9bb5305-10fa-427a-92ba-2ceeb2f1d7dc",
+    "name": "Jessica McClay",
+    "firstName": "Jessica",
+    "lastName": "McClay",
+    "chamber": "lower",
+    "district": "121",
+    "party": "Democratic",
+    "photoUrl": "https://img.legistorm.com/people/200/222200.jpg?rand=52437",
+    "website": "https://www.palegis.us/house/members/bio/2077/rep-mcclay",
+    "wikipediaUrl": "https://en.wikipedia.org/wiki/Jessica_McClay",
+    "ballotpediaUrl": "https://ballotpedia.org/Jessica_McClay"
   },
   {
     "id": "ocd-person/6ae972c8-aff3-4886-a7d7-bd2cc5e40a38",
@@ -2227,25 +2100,6 @@
     "facebook": "RepCiresi"
   },
   {
-    "id": "ocd-person/0e873ea0-c8a2-4fbb-a408-de0c5bd36de9",
-    "name": "Joe Emrick",
-    "firstName": "Joe",
-    "lastName": "Emrick",
-    "chamber": "lower",
-    "district": "137",
-    "party": "Republican",
-    "email": "jemrick@pahousegop.com",
-    "phone": "717-260-6159",
-    "photoUrl": "https://www.palegis.us/resources/images/members/300/1207.jpg",
-    "website": "https://www.legis.state.pa.us/cfdocs/legis/home/member_information/House_bio.cfm?id=1207",
-    "office": "Room 401, Irvis Office Building P.O. Box 202137, Harrisburg, PA 17120",
-    "districtOffice": "134 S. Main St., Nazareth, PA 18064",
-    "districtPhone": "610-746-5090",
-    "wikipediaUrl": "https://en.wikipedia.org/wiki/Joe_Emrick",
-    "ballotpediaUrl": "https://ballotpedia.org/Joe_Emrick",
-    "facebook": "RepEmrick"
-  },
-  {
     "id": "ocd-person/acc00fca-50e5-46f7-8676-d502ecfc94ac",
     "name": "Joe Hamm",
     "firstName": "Joe",
@@ -2263,25 +2117,6 @@
     "wikipediaUrl": "https://en.wikipedia.org/wiki/Joseph_D._Hamm",
     "ballotpediaUrl": "https://ballotpedia.org/Joe_Hamm",
     "facebook": "PA-State-Rep-Joe-Hamm-106088111338800"
-  },
-  {
-    "id": "ocd-person/b1beaa5c-93d2-479e-9408-47c7687cd212",
-    "name": "Joe Hogan",
-    "firstName": "Joe",
-    "lastName": "Hogan",
-    "chamber": "lower",
-    "district": "142",
-    "party": "Republican",
-    "email": "jhogan@pahousegop.com",
-    "phone": "717-260-6140",
-    "photoUrl": "https://www.palegis.us/resources/images/members/300/1971.jpg",
-    "website": "https://www.legis.state.pa.us/cfdocs/legis/home/member_information/House_bio.cfm?id=1971",
-    "office": "Room 161B, East Wing P.O. Box 202142, Harrisburg, PA 17120",
-    "districtOffice": "325 W. Lincoln Highway, Penndel, PA 19047",
-    "districtPhone": "215-752-6750",
-    "wikipediaUrl": "https://en.wikipedia.org/wiki/Joe_Hogan_(Pennsylvania_politician)",
-    "ballotpediaUrl": "https://ballotpedia.org/Joseph_Hogan_(Pennsylvania)",
-    "facebook": "RepHogan"
   },
   {
     "id": "ocd-person/8a7494a6-3d82-432b-a5c2-6dc46d192611",
@@ -2394,25 +2229,6 @@
     "ballotpediaUrl": "https://ballotpedia.org/Johanny_Cepeda-Freytiz",
     "twitter": "RepJohanny",
     "facebook": "RepJohanny"
-  },
-  {
-    "id": "ocd-person/8c1966e4-80f4-4a98-bf55-b1de0b9705b3",
-    "name": "John Lawrence",
-    "firstName": "John",
-    "lastName": "Lawrence",
-    "chamber": "lower",
-    "district": "13",
-    "party": "Republican",
-    "email": "jlawrenc@pahousegop.com",
-    "phone": "717-260-6117",
-    "photoUrl": "https://www.palegis.us/resources/images/members/300/1215.jpg",
-    "website": "https://www.legis.state.pa.us/cfdocs/legis/home/member_information/House_bio.cfm?id=1215",
-    "office": "Room 105, Ryan Office Building P.O. Box 202013, Harrisburg, PA 17120",
-    "districtOffice": "1 Commerce Blvd. Suite 200, West Grove, PA 19390",
-    "districtPhone": "610-869-1602",
-    "wikipediaUrl": "https://en.wikipedia.org/wiki/John_Lawrence_(Pennsylvania_politician)",
-    "ballotpediaUrl": "https://ballotpedia.org/John_Lawrence_(Pennsylvania)",
-    "facebook": "RepLawrence"
   },
   {
     "id": "ocd-person/b6a10f6b-3f2e-42df-adf9-7184222af2c2",
@@ -2625,6 +2441,19 @@
     "facebook": "senatorjudyschwank"
   },
   {
+    "id": "ocd-person/0320f786-ac49-4c38-9b4d-5f2566d9c05f",
+    "name": "Judy Trombetta",
+    "firstName": "Judy",
+    "lastName": "Trombetta",
+    "chamber": "lower",
+    "district": "166",
+    "party": "Democratic",
+    "email": "reptrombetta@pahouse.net",
+    "photoUrl": "https://s3.amazonaws.com/ballotpedia-api4/files/thumbs/200/300/Judy-Trombetta-Headshot_20260513_181205_29487.jpg",
+    "website": "https://www.palegis.us/house/members/bio/2085/rep-trombetta",
+    "ballotpediaUrl": "https://ballotpedia.org/Judy_Trombetta"
+  },
+  {
     "id": "ocd-person/b6ed7151-9ea4-4828-b639-785f9e358eb1",
     "name": "Judy Ward",
     "firstName": "Judy",
@@ -2683,25 +2512,6 @@
     "facebook": "repklunk"
   },
   {
-    "id": "ocd-person/26925ace-f614-409d-80a2-9b6a42e7ddb5",
-    "name": "K.C. Tomlinson",
-    "firstName": "K.C.",
-    "lastName": "Tomlinson",
-    "chamber": "lower",
-    "district": "18",
-    "party": "Republican",
-    "email": "ktomlinson@pahousegop.com",
-    "phone": "717-783-7319",
-    "photoUrl": "https://www.palegis.us/resources/images/members/300/1876.jpg",
-    "website": "https://www.legis.state.pa.us/cfdocs/legis/home/member_information/House_bio.cfm?id=1876",
-    "office": "Room 161A, East Wing P.O. Box 202018, Harrisburg, PA 17120",
-    "districtOffice": "Neshaminy Valley Commons 2424 Bristol Road, Bensalem, PA 19020",
-    "districtPhone": "215-750-1017",
-    "wikipediaUrl": "https://en.wikipedia.org/wiki/K.C._Tomlinson",
-    "ballotpediaUrl": "https://ballotpedia.org/K.C._Tomlinson",
-    "facebook": "RepTomlinson"
-  },
-  {
     "id": "ocd-person/36348b5e-47fe-404a-b6c3-99359115846c",
     "name": "Kathy Rapp",
     "firstName": "Kathy",
@@ -2738,24 +2548,6 @@
     "ballotpediaUrl": "https://ballotpedia.org/Katie_Muth",
     "twitter": "senatormuth",
     "facebook": "senatormuth"
-  },
-  {
-    "id": "ocd-person/99c32bc9-33c2-4394-94e6-2f9d0ff43133",
-    "name": "Keith Harris",
-    "firstName": "Keith",
-    "lastName": "Harris",
-    "chamber": "lower",
-    "district": "195",
-    "party": "Democratic",
-    "email": "kharris@pahouse.net",
-    "phone": "717-787-3480",
-    "photoUrl": "https://storage.googleapis.com/enview-public-general/legislative-people-photos/150757.jpg",
-    "website": "https://www.pahouse.com/KHarris/",
-    "office": "Room 6A, East Wing P.O. Box 202195, Harrisburg, PA 17120",
-    "districtOffice": "2835 Girard Ave., Philadelphia, PA 19130",
-    "districtPhone": "215-684-3738",
-    "wikipediaUrl": "https://en.wikipedia.org/wiki/Keith_Harris_(politician)",
-    "ballotpediaUrl": "https://ballotpedia.org/Keith_S._Harris_(Pennsylvania)"
   },
   {
     "id": "ocd-person/dcd0037e-7833-416d-9523-5f25802bd43a",
@@ -2813,6 +2605,18 @@
     "wikipediaUrl": "https://en.wikipedia.org/wiki/Kim_Ward",
     "ballotpediaUrl": "https://ballotpedia.org/Kim_Ward",
     "twitter": "SenatorKimWard"
+  },
+  {
+    "id": "ocd-person/df6fc854-79f6-4507-ad86-a6f9d655f90d",
+    "name": "Kristin Egan",
+    "firstName": "Kristin",
+    "lastName": "Egan",
+    "chamber": "lower",
+    "district": "142",
+    "party": "Democratic",
+    "photoUrl": "https://s3.amazonaws.com/ballotpedia-api4/files/thumbs/200/300/KE2_20260427_172051_16482.jpg",
+    "website": "https://www.palegis.us/house/members/bio/2090/rep-egan",
+    "ballotpediaUrl": "https://ballotpedia.org/Kristin_Egan"
   },
   {
     "id": "ocd-person/cb724e4a-0e5e-4ebd-ac0c-f3dfda73aef6",
@@ -3107,6 +2911,19 @@
     "facebook": "SenatorCulver"
   },
   {
+    "id": "ocd-person/0120322d-c73e-43a8-beda-9bc0439ecb08",
+    "name": "Madelyn Alvarino",
+    "firstName": "Madelyn",
+    "lastName": "Alvarino",
+    "chamber": "lower",
+    "district": "13",
+    "party": "Democratic",
+    "photoUrl": "https://img.legistorm.com/people/326/220326.jpg?rand=47561",
+    "website": "https://www.palegis.us/house/members/bio/2087/rep-alvarino",
+    "wikipediaUrl": "https://en.wikipedia.org/wiki/Madelyn_Alvarino",
+    "ballotpediaUrl": "https://ballotpedia.org/Madelyn_Alvarino"
+  },
+  {
     "id": "ocd-person/96711736-a47d-4bd6-bcc3-92297ec01516",
     "name": "Malcolm Kenyatta",
     "firstName": "Malcolm",
@@ -3202,6 +3019,19 @@
     "facebook": "RepMustello"
   },
   {
+    "id": "ocd-person/26d1c817-642d-4491-804d-eb3dde34104c",
+    "name": "Margaret Burke",
+    "firstName": "Margaret",
+    "lastName": "Burke",
+    "chamber": "lower",
+    "district": "147",
+    "party": "Democratic",
+    "photoUrl": "https://img.legistorm.com/people/715/221715.jpg?rand=47226",
+    "website": "https://www.palegis.us/house/members/bio/2082/rep-burke",
+    "wikipediaUrl": "https://en.wikipedia.org/wiki/Margaret_Burke_(politician)",
+    "ballotpediaUrl": "https://ballotpedia.org/Margaret_Burke"
+  },
+  {
     "id": "ocd-person/323c52e8-f841-4a0b-a49e-91103949fbc8",
     "name": "Maria Collett",
     "firstName": "Maria",
@@ -3239,6 +3069,19 @@
     "wikipediaUrl": "https://en.wikipedia.org/wiki/Mark_M._Gillen",
     "ballotpediaUrl": "https://ballotpedia.org/Mark_Gillen",
     "facebook": "RepGillen"
+  },
+  {
+    "id": "ocd-person/a9cb78b3-a613-438e-b8d0-d9002364b170",
+    "name": "Mark Pinsley",
+    "firstName": "Mark",
+    "lastName": "Pinsley",
+    "chamber": "upper",
+    "district": "16",
+    "party": "Democratic",
+    "photoUrl": "https://s3.amazonaws.com/ballotpedia-api4/files/thumbs/200/300/MarkPinsley_2026-10-01_181808.jpg",
+    "website": "https://www.palegis.us/senate/members/bio/2095/sen-pinsley",
+    "wikipediaUrl": "https://en.wikipedia.org/wiki/Mark_Pinsley",
+    "ballotpediaUrl": "https://ballotpedia.org/Mark_Pinsley"
   },
   {
     "id": "ocd-person/68e26db9-10ba-414b-9d06-440dd1fd3f10",
@@ -3318,26 +3161,6 @@
     "facebook": "SenatorMartyFlynn"
   },
   {
-    "id": "ocd-person/2b9c199b-dd4e-477a-a5d0-849180c956a0",
-    "name": "Mary Jo Daley",
-    "firstName": "Mary Jo",
-    "lastName": "Daley",
-    "chamber": "lower",
-    "district": "148",
-    "party": "Democratic",
-    "email": "repmaryjodaley@pahouse.net",
-    "phone": "717-787-9475",
-    "photoUrl": "https://www.palegis.us/resources/images/members/300/1622.jpg",
-    "website": "https://www.legis.state.pa.us/cfdocs/legis/home/member_information/House_bio.cfm?id=1622",
-    "office": "Room 225, Irvis Office Building P.O. Box 202148, Harrisburg, PA 17120",
-    "districtOffice": "312 Old Lancaster Rd., Merion Station, PA 19066",
-    "districtPhone": "610-832-1679",
-    "wikipediaUrl": "https://en.wikipedia.org/wiki/Mary_Jo_Daley",
-    "ballotpediaUrl": "https://ballotpedia.org/Mary_Jo_Daley",
-    "twitter": "RepMJDaley",
-    "facebook": "RepMJDaley"
-  },
-  {
     "id": "ocd-person/ac9d319c-4df3-489a-890e-f7daba8c4bda",
     "name": "Mary Isaacson",
     "firstName": "Mary",
@@ -3398,6 +3221,31 @@
     "facebook": "RepMaureenMadden"
   },
   {
+    "id": "ocd-person/c7850785-1f1b-489e-b38a-95e5a026030a",
+    "name": "Megan Griffin-Shelley",
+    "firstName": "Megan",
+    "lastName": "Griffin-Shelley",
+    "chamber": "lower",
+    "district": "148",
+    "party": "Democratic",
+    "photoUrl": "https://img.legistorm.com/people/971/167971.jpg?rand=50227",
+    "website": "https://www.palegis.us/house/members/bio/2072/rep-griffin-shelley",
+    "wikipediaUrl": "https://en.wikipedia.org/wiki/Megan_Griffin-Shelley",
+    "ballotpediaUrl": "https://ballotpedia.org/Megan_Griffin-Shelley"
+  },
+  {
+    "id": "ocd-person/7da79e00-1a0d-4ea4-aadc-bff4a72ec0f6",
+    "name": "Melissa Brewer",
+    "firstName": "Melissa",
+    "lastName": "Brewer",
+    "chamber": "lower",
+    "district": "130",
+    "party": "Republican",
+    "photoUrl": "https://s3.amazonaws.com/ballotpedia-api4/files/thumbs/200/300/Melissa_Brewer_26.jpeg",
+    "website": "https://www.palegis.us/house/members/bio/2069/rep-brewer",
+    "ballotpediaUrl": "https://ballotpedia.org/Melissa_Brewer"
+  },
+  {
     "id": "ocd-person/610a353c-8973-48ea-a4d4-dac21efc3422",
     "name": "Missy Cerrato",
     "firstName": "Missy",
@@ -3436,6 +3284,19 @@
     "ballotpediaUrl": "https://ballotpedia.org/Melissa_Shusterman",
     "twitter": "RepShusterman",
     "facebook": "RepShusterman"
+  },
+  {
+    "id": "ocd-person/63af6c8c-2104-4a0b-b27d-f659cf69d968",
+    "name": "Meriam Sabih",
+    "firstName": "Meriam",
+    "lastName": "Sabih",
+    "chamber": "lower",
+    "district": "131",
+    "party": "Democratic",
+    "photoUrl": "https://s3.amazonaws.com/ballotpedia-api4/files/thumbs/200/300/Meriam_Sabih_2026.jpg",
+    "website": "https://www.palegis.us/house/members/bio/2091/rep-sabih",
+    "wikipediaUrl": "https://en.wikipedia.org/wiki/Meriam_Sabih",
+    "ballotpediaUrl": "https://ballotpedia.org/Meriam_Sabih"
   },
   {
     "id": "ocd-person/ef4ff98e-baba-4655-b24f-66ec5933fcb0",
@@ -3532,25 +3393,6 @@
     "wikipediaUrl": "https://en.wikipedia.org/wiki/Mike_Jones_(Pennsylvania_politician)",
     "ballotpediaUrl": "https://ballotpedia.org/Mike_Jones_(Pennsylvania)",
     "facebook": "RepMikeJonesPA"
-  },
-  {
-    "id": "ocd-person/b4559406-2139-4c7c-9ce9-7a2a604a8a95",
-    "name": "Milou Mackenzie",
-    "firstName": "Milou",
-    "lastName": "Mackenzie",
-    "chamber": "lower",
-    "district": "131",
-    "party": "Republican",
-    "email": "mmackenzie@pahousegop.com",
-    "phone": "717-783-1673",
-    "photoUrl": "https://www.palegis.us/resources/images/members/300/1909.jpg",
-    "website": "https://www.legis.state.pa.us/cfdocs/legis/home/member_information/House_bio.cfm?id=1909",
-    "office": "Room 405, Irvis Office Building P.O. Box 202131, Harrisburg, PA 17120",
-    "districtOffice": "1425 Mountain Drive North, Bethlehem, PA 18015",
-    "districtPhone": "610-965-5830",
-    "wikipediaUrl": "https://en.wikipedia.org/wiki/Milou_Mackenzie",
-    "ballotpediaUrl": "https://ballotpedia.org/Milou_Mackenzie",
-    "facebook": "PA-State-Rep-Milou-Mackenzie-100834955213333"
   },
   {
     "id": "ocd-person/f5b2ec4d-1d69-483a-a6ec-143d50ad395b",
@@ -3704,6 +3546,19 @@
     "ballotpediaUrl": "https://ballotpedia.org/Nick_Pisciottano_Jr.",
     "twitter": "RepPisciottano",
     "facebook": "RepPisciottano"
+  },
+  {
+    "id": "ocd-person/af38be09-4e61-4853-8502-e359404e6f31",
+    "name": "Nicky Woods",
+    "firstName": "Nicky",
+    "lastName": "Woods",
+    "chamber": "lower",
+    "district": "98",
+    "party": "Republican",
+    "photoUrl": "https://static.wixstatic.com/media/60732a_0f20cfaad5f349b18f8325fee1f43d23~mv2.jpg/v1/fill/w_498,h_666,al_c,q_80,enc_avif,quality_auto/60732a_0f20cfaad5f349b18f8325fee1f43d23~mv2.jpg",
+    "website": "https://www.palegis.us/house/members/bio/2078/rep-woods",
+    "wikipediaUrl": "https://en.wikipedia.org/wiki/Nicky_Woods",
+    "ballotpediaUrl": "https://ballotpedia.org/Nicky_Woods"
   },
   {
     "id": "ocd-person/6f172bc8-50b0-4dd3-aed6-b5fd48b70eeb",
@@ -3958,6 +3813,19 @@
     "facebook": "RepLeeJames"
   },
   {
+    "id": "ocd-person/f5e62c86-58b8-40f2-a89d-5ba1cc4cea4b",
+    "name": "Rachel Cuevas",
+    "firstName": "Rachel",
+    "lastName": "Cuevas",
+    "chamber": "lower",
+    "district": "187",
+    "party": "Democratic",
+    "photoUrl": "https://s3.amazonaws.com/ballotpedia-api4/files/thumbs/200/300/Apr212026_13211_IMG-20260407-155438_2026-04-23_170454.png",
+    "website": "https://www.pahouse.com/Cuevas/",
+    "wikipediaUrl": "https://en.wikipedia.org/wiki/Rachel_Cuevas",
+    "ballotpediaUrl": "https://ballotpedia.org/Rachel_Cuevas"
+  },
+  {
     "id": "ocd-person/a737f4d4-5b45-469b-8d51-98c7aa78183a",
     "name": "Regina Young",
     "firstName": "Regina",
@@ -4128,26 +3996,6 @@
     "ballotpediaUrl": "https://ballotpedia.org/Roman_Kozak"
   },
   {
-    "id": "ocd-person/3e2840e6-f904-43be-911e-235b906458a5",
-    "name": "Rosemary Brown",
-    "firstName": "Rosemary",
-    "lastName": "Brown",
-    "chamber": "upper",
-    "district": "40",
-    "party": "Republican",
-    "email": "rbrown@pasen.gov",
-    "phone": "717-787-6123",
-    "photoUrl": "https://www.palegis.us/resources/images/members/300/1200.jpg",
-    "website": "https://www.legis.state.pa.us/cfdocs/legis/home/member_information/Senate_bio.cfm?id=1200",
-    "office": "Room 172, Main Capitol Senate Box 203040, Harrisburg, PA 17120",
-    "districtOffice": "2398 Route 611 Suite 201, Scotrun, PA 18355",
-    "districtPhone": "570-620-4326",
-    "wikipediaUrl": "https://en.wikipedia.org/wiki/Rosemary_Brown_(American_politician)",
-    "ballotpediaUrl": "https://ballotpedia.org/Rosemary_Brown",
-    "twitter": "SenatorRBrown",
-    "facebook": "SenatorRosemaryBrown"
-  },
-  {
     "id": "ocd-person/5348e28d-bbbe-493f-8f77-a509cb315abe",
     "name": "Russ Diamond",
     "firstName": "Russ",
@@ -4204,6 +4052,19 @@
     "wikipediaUrl": "https://en.wikipedia.org/wiki/Ryan_Warner",
     "ballotpediaUrl": "https://ballotpedia.org/Ryan_Warner",
     "facebook": "RepWarner"
+  },
+  {
+    "id": "ocd-person/d17c0884-ebd9-4d22-917d-ca634f0c594a",
+    "name": "Sara Agerton",
+    "firstName": "Sara",
+    "lastName": "Agerton",
+    "chamber": "lower",
+    "district": "88",
+    "party": "Democratic",
+    "email": "repagerton@pahouse.net",
+    "photoUrl": "https://img.legistorm.com/people/863/219863.jpg?rand=7654",
+    "website": "https://www.pahouse.com/Agerton/",
+    "ballotpediaUrl": "https://ballotpedia.org/Sara_Agerton"
   },
   {
     "id": "ocd-person/983dc33a-559e-4f01-9c60-08fed48a1415",
@@ -4283,6 +4144,18 @@
     "facebook": "SenatorScottMartinPA"
   },
   {
+    "id": "ocd-person/327f6705-9250-4f8c-aa01-0c7bea0c3970",
+    "name": "Scott Timko",
+    "firstName": "Scott",
+    "lastName": "Timko",
+    "chamber": "lower",
+    "district": "12",
+    "party": "Republican",
+    "photoUrl": "https://s3.amazonaws.com/ballotpedia-api4/files/thumbs/200/300/IMG-5725_20260811_155413_32560_1.jpeg",
+    "website": "https://www.palegis.us/house/members/bio/2076/rep-timko",
+    "ballotpediaUrl": "https://ballotpedia.org/Scott_Timko"
+  },
+  {
     "id": "ocd-person/d8624d56-a38e-4918-98ac-d7795569ad06",
     "name": "Sean Dougherty",
     "firstName": "Sean",
@@ -4321,42 +4194,16 @@
     "facebook": "SenSharifStreet"
   },
   {
-    "id": "ocd-person/7c0b9792-8ece-4ae8-b0f3-f5d4b79ff9f1",
-    "name": "Shelby Labs",
-    "firstName": "Shelby",
-    "lastName": "Labs",
+    "id": "ocd-person/6447639c-c00e-48f2-a76f-48768bb211d7",
+    "name": "Sierra McNeil",
+    "firstName": "Sierra",
+    "lastName": "McNeil",
     "chamber": "lower",
-    "district": "143",
-    "party": "Republican",
-    "email": "slabs@pahousegop.com",
-    "phone": "717-787-8556",
-    "photoUrl": "https://www.palegis.us/resources/images/members/300/1911.jpg",
-    "website": "https://www.legis.state.pa.us/cfdocs/legis/home/member_information/House_bio.cfm?id=1911",
-    "office": "Room 153B, East Wing P.O. Box 202143, Harrisburg, PA 17120",
-    "districtOffice": "1032 N. Easton Road Suite C, Doylestown, PA 18902",
-    "districtPhone": "215-489-2126",
-    "wikipediaUrl": "https://en.wikipedia.org/wiki/Shelby_Labs",
-    "ballotpediaUrl": "https://ballotpedia.org/Shelby_Labs",
-    "facebook": "PA-State-Rep-Shelby-Labs-103315218289766"
-  },
-  {
-    "id": "ocd-person/9e4954ab-971c-4620-9f9d-ebb68311e3f1",
-    "name": "Sheryl Delozier",
-    "firstName": "Sheryl",
-    "lastName": "Delozier",
-    "chamber": "lower",
-    "district": "88",
-    "party": "Republican",
-    "email": "sdelozie@pahousegop.com",
-    "phone": "717-783-5282",
-    "photoUrl": "https://www.palegis.us/resources/images/members/300/1167.jpg",
-    "website": "https://www.legis.state.pa.us/cfdocs/legis/home/member_information/House_bio.cfm?id=1167",
-    "office": "Room 315J, Main Capitol Building P.O. Box 202088, Harrisburg, PA 17120",
-    "districtOffice": "2929 Gettysburg Road Suite 6, Camp Hill, PA 17011",
-    "districtPhone": "717-761-4665",
-    "wikipediaUrl": "https://en.wikipedia.org/wiki/Sheryl_M._Delozier",
-    "ballotpediaUrl": "https://ballotpedia.org/Sheryl_Delozier",
-    "facebook": "RepDelozier"
+    "district": "195",
+    "party": "Democratic",
+    "photoUrl": "https://www.lasalle.edu/wp-content/uploads/2025/07/Untitled-design-300x300.png",
+    "website": "https://www.palegis.us/house/members/bio/2073/rep-s-mcneil",
+    "ballotpediaUrl": "https://ballotpedia.org/Sierra_McNeil"
   },
   {
     "id": "ocd-person/bccfe530-42ce-47b0-aadf-ae863b37cf9a",
@@ -4572,6 +4419,19 @@
     "facebook": "Rep-Tim-Briggs"
   },
   {
+    "id": "ocd-person/d6bd55e5-e960-401e-bbe7-6abb0043a745",
+    "name": "Tim Hayes",
+    "firstName": "Tim",
+    "lastName": "Hayes",
+    "chamber": "lower",
+    "district": "143",
+    "party": "Democratic",
+    "photoUrl": "https://img.legistorm.com/people/192/222192.jpg?rand=48571",
+    "website": "https://www.palegis.us/house/members/bio/2074/rep-hayes",
+    "wikipediaUrl": "https://en.wikipedia.org/wiki/Tim_Hayes_(politician)",
+    "ballotpediaUrl": "https://ballotpedia.org/Tim_Hayes_(Pennsylvania)"
+  },
+  {
     "id": "ocd-person/686cdc9c-8133-4c1b-a7f0-34b420884559",
     "name": "Tim Twardzik",
     "firstName": "Tim",
@@ -4692,57 +4552,14 @@
     "name": "Tom Jones",
     "firstName": "Tom",
     "lastName": "Jones",
-    "chamber": "lower",
-    "district": "98",
+    "chamber": "upper",
+    "district": "36",
     "party": "Republican",
-    "email": "tjones@pahousegop.com",
-    "phone": "717-783-2076",
     "photoUrl": "https://www.palegis.us/resources/images/members/300/1957.jpg",
     "website": "https://www.legis.state.pa.us/cfdocs/legis/home/member_information/House_bio.cfm?id=1957",
-    "office": "Room 411, Irvis Office Building P.O. Box 202098, Harrisburg, PA 17120",
-    "districtOffice": "222 S. Market St. Suite 103, Elizabethtown, PA 17022",
-    "districtPhone": "717-367-5525",
     "wikipediaUrl": "https://en.wikipedia.org/wiki/Tom_Jones_(Pennsylvania_politician)",
     "ballotpediaUrl": "https://ballotpedia.org/Tom_Jones_(Pennsylvania)",
     "facebook": "RepTomJones"
-  },
-  {
-    "id": "ocd-person/d9ad47a6-7e74-45f2-93a5-1b7e40ad36db",
-    "name": "Tracy Pennycuick",
-    "firstName": "Tracy",
-    "lastName": "Pennycuick",
-    "chamber": "upper",
-    "district": "24",
-    "party": "Republican",
-    "email": "tpennycuick@pasen.gov",
-    "phone": "717-787-3110",
-    "photoUrl": "https://www.palegis.us/resources/images/members/300/1912.jpg",
-    "website": "https://www.legis.state.pa.us/cfdocs/legis/home/member_information/House_bio.cfm?id=1912",
-    "office": "Room 16, East Wing Senate Box 203024, Harrisburg, PA 17120",
-    "districtOffice": "56 W. 4th St. Floor 2, Red Hill, PA 18076",
-    "districtPhone": "215-541-2388",
-    "wikipediaUrl": "https://en.wikipedia.org/wiki/Tracy_Pennycuick",
-    "ballotpediaUrl": "https://ballotpedia.org/Tracy_Pennycuick",
-    "facebook": "PA-State-Rep-Tracy-Pennycuick-106417357971506"
-  },
-  {
-    "id": "ocd-person/590df273-5587-46bd-98dc-f3943cd1ddd8",
-    "name": "Valerie Gaydos",
-    "firstName": "Valerie",
-    "lastName": "Gaydos",
-    "chamber": "lower",
-    "district": "44",
-    "party": "Republican",
-    "email": "vgaydos@pahousegop.com",
-    "phone": "717-787-6651",
-    "photoUrl": "https://www.palegis.us/resources/images/members/300/1831.jpg",
-    "website": "https://www.legis.state.pa.us/cfdocs/legis/home/member_information/House_bio.cfm?id=1831",
-    "office": "Room 107, Ryan Office Building P.O. Box 202044, Harrisburg, PA 17120",
-    "districtOffice": "1005 Beaver Grade Road Suite 106, Moon Township, PA 15108",
-    "districtPhone": "412-262-3780",
-    "wikipediaUrl": "https://en.wikipedia.org/wiki/Valerie_Gaydos",
-    "ballotpediaUrl": "https://ballotpedia.org/Valerie_Gaydos",
-    "facebook": "RepGaydos"
   },
   {
     "id": "ocd-person/53a598e0-3595-4b19-8f65-4a538bdc7a74",
