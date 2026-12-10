@@ -10,10 +10,15 @@ name: Contact form check
 # Nothing is ever submitted. Every run stops at the step before submit.
 on:
   schedule:
-    # Monthly, early on the 1st. Offices change their sites between sessions
-    # rather than between days.
-    - cron: '0 9 1 * *'
+    # Weekly, early Monday. Three offices rebuilt their sites between the
+    # November and December checks, and a month is a long time for letters to
+    # be going to a form that no longer takes them.
+    - cron: '0 9 * * 1'
   workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
 
 jobs:
   check:
@@ -38,3 +43,40 @@ jobs:
           name: contact-form-dryrun
           path: src/data/contact-form-dryrun.json
           retention-days: 90
+      # A form that stopped matching is a repair job for a person. Say so
+      # where it will be seen, once per change, instead of in an artifact
+      # nobody opens.
+      - name: Open an issue when the list of working forms changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git diff --quiet -- src/data/contact-form-dryrun.json; then
+            echo "No change since the last recorded check."
+            exit 0
+          fi
+          node -e '
+            const cp = require("child_process");
+            const now = JSON.parse(require("fs").readFileSync("src/data/contact-form-dryrun.json", "utf8"));
+            const was = JSON.parse(cp.execSync("git show HEAD:src/data/contact-form-dryrun.json", { encoding: "utf8" }));
+            const before = new Set(was.binds || []);
+            const after = new Set(now.binds || []);
+            const lost = [...before].filter((b) => !after.has(b));
+            const gained = [...after].filter((b) => !before.has(b));
+            const why = (b) => ((now.stale || []).concat(now.skipped || []).find((x) => x.bioguide === b) || {}).reason || "no reason recorded";
+            const lines = [
+              "The weekly contact form check found a change. Nothing was submitted to any office.",
+              "",
+              "Stopped working (" + lost.length + "):",
+              ...lost.map((b) => "- " + b + ": " + why(b)),
+              "",
+              "Started working (" + gained.length + "):",
+              ...gained.map((b) => "- " + b),
+              "",
+              "The recorded list in src/data/contact-form-dryrun.json has not been changed. Repair the definitions in src/data/contact-forms, rerun scripts/contact-form-dryrun.ts, and commit the result.",
+            ];
+            require("fs").writeFileSync("issue.md", lines.join("\n"));
+            require("fs").writeFileSync("issue-needed", lost.length + gained.length > 0 ? "yes" : "no");
+          '
+          if [ "$(cat issue-needed)" = "yes" ]; then
+            gh issue create --title "Senate contact forms changed ($(date +%F))" --body-file issue.md
+          fi

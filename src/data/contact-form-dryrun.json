@@ -1,5 +1,5 @@
 {
-  "checkedAt": "2026-11-13T23:57:10.711Z",
+  "checkedAt": "2026-12-10T06:23:24.008Z",
   "note": "Which vendored contact-form recipes still match their page. Nothing was submitted.",
   "binds": [
     "B001277",
@@ -13,18 +13,19 @@
     "C001095",
     "C001098",
     "C001113",
-    "D000563",
     "D000622",
+    "F000463",
     "G000608",
     "H000601",
+    "H001061",
     "H001076",
     "H001079",
     "H001089",
-    "H001104",
     "J000293",
     "M000133",
     "M000934",
     "M001153",
+    "M001169",
     "M001244",
     "P000603",
     "R000584",
@@ -36,24 +37,21 @@
     "W000437",
     "W000779",
     "W000802",
+    "W000817",
     "Y000064"
   ],
   "stale": [
     {
-      "bioguide": "F000463",
-      "reason": "required field could not be filled: field_E947A1A8-7A71-4295-AA00-FD0FE886E40D"
+      "bioguide": "D000563",
+      "reason": "required option could not be chosen: actions"
     },
     {
-      "bioguide": "H001061",
-      "reason": "required option could not be chosen: input_6.4"
+      "bioguide": "H001104",
+      "reason": "required field could not be filled: form_fields[name]"
     },
     {
       "bioguide": "L000577",
       "reason": "required field could not be filled: field_6FA377A2-2FA6-4442-822F-DEECDDF5E8BD"
-    },
-    {
-      "bioguide": "M001169",
-      "reason": "required field could not be filled: input_02E0E441-9477-3987-8977-A4EC9BDD0DBD"
     },
     {
       "bioguide": "S001198",
