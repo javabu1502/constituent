@@ -146,7 +146,7 @@ describe('the label falls back to their own words', () => {
   const own = ["I oppose selling the federal parcel next to Red Rock to developers. I want my members of Congress to block the sale.", "It's public land and it should stay public."];
   const run = (over: Partial<{ issue: string; short: string; needs: string[] }>) =>
     repairHandoff(
-      { ready: true, issue: over.issue ?? 'selling the federal parcel next to Red Rock to developers', issueCategory: 'Land Use', ask: 'block the sale', personalWhy: '', suggestedTone: 'professional' },
+      { ready: true, issue: over.issue ?? 'selling the federal parcel next to Red Rock to developers in Nevada', issueCategory: 'Land Use', ask: 'block the sale', personalWhy: '', suggestedTone: 'professional' },
       { messages: [G, U(own[0])], ownTurns: own, needsIssues: over.needs ?? [], issueShort: over.short ?? '' },
     ).block.issue;
   it('uses the needs check phrase when issue_short is missing', () => {

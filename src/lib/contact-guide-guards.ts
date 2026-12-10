@@ -18,6 +18,7 @@ import { contentStems } from './guide-engine/text';
 import { splitSentences as sentences } from './contact-sentences';
 import { BANNED_SHAPES, ES_INFORMAL, SENSITIVE_PROBE, isNearRepeat, presupposes, questionSlot, statedFact, stripFiller } from './guide-engine/validate';
 import { looksSpanish, type InterviewResult } from './interview-handoff';
+import { hasFirstPersonSituation } from './guide-engine/detectors';
 import { hasRequest, isConcreteRequest, isQuestionToGuide, questionIntent, type QuestionIntent } from './guide-questions';
 
 export type Lang = 'en' | 'es';
@@ -134,6 +135,23 @@ export interface QuestionFault {
   /** The correction sent with the one retry. */
   fix: string;
 }
+
+/**
+ * The one question a person who opened with a position and an ask is given: it does not presume the issue touches them ("how would it
+ * affect you" does). It is a yes or no question on purpose, so the yes_no check below lets this exact line through.
+ */
+export const ADD_WHY_QUESTION = {
+  en: 'Is there anything you want to add about why this matters to you?',
+  es: '¿Hay algo que quiera agregar sobre por qué esto es importante para usted?',
+} as const;
+
+/**
+ * A whole sentence of theirs that is talk to the guide about sending, not material for a letter: "Please just send that.", "No story.",
+ * "Nothing personal to add.", "That's all." The sentence has to be nothing else: "No story, I just think it's the right call." holds a
+ * view of theirs and is kept (the needs check leaves such mixed sentences alone on purpose).
+ */
+const GUIDE_CHAT = /^\W*(?:(?:ok|okay|yes|yeah|no|pues|so)\W+)*(?:(?:please|por favor)\W+)?(?:(?:just|only|solo|nada m[aá]s)\W+)?(?:(?:send|submit|use|write|draft|mand[ae]|env[ií][ae]|escr[ií]b[ae])\W+(?:it|that|this|them|eso|esto|la|lo)(?:\W+(?:now|already|as is|as written|ya|tal cual))?|no (?:personal )?stor(?:y|ies)|nothing (?:personal|else|more|further) to (?:add|say)|nothing to (?:add|say)|that'?s (?:all|it)|that is (?:all|it)|nothing else|ninguna historia|nada personal(?: que agregar)?)\W*$/i;
+export const isGuideChat = (s: string): boolean => GUIDE_CHAT.test(s.trim());
 
 const SYMPATHY_PRAISE =
   /^(that|this|it)('s| is| sounds| sounded| must| seems| would be)\b[^.?!]*\b(hard|tough|difficult|frustrating|stressful|scary|awful|terrible|rough|upsetting|unfair|powerful|important|understandable|worrying|concerning|helpful|great|wonderful)\b|^(how|what a)\s+(frustrating|awful|terrible|hard|scary|stressful|difficult)\b|^(i'?m|i am)\s+(so |really |very )?sorry\b|^sorry\b|^(wow|oh no|oh dear)\b|^(good|great|excellent|thoughtful) (point|question|answer)\b|^(that'?s|that is) (a )?(good|great|fair|valid)\b|^(lo siento|qu[eé] (dif[ií]cil|frustrante|terrible)|eso (suena|debe))\b|^(buena|excelente) (pregunta|respuesta)\b/i;
@@ -252,7 +270,7 @@ export function questionFault(text: string, ctx: QuestionCtx): QuestionFault | n
   const orHit = /\b(either|or both|or not|or something|or just)\b/i.test(q) || /\b(cost|save|help|hurt|take|give|bring|earn|lose|spend)\w*\s+you\s+or\s+(cost|save|help|hurt|take|give|bring|earn|lose|spend)\w*\s+you\b|\bor (anything|something|any other)\b|\bin [a-z]+ or [a-z]+\b/i.test(q) || (YES_NO_OPENER.test(q) && /\s(or|o)\s/i.test(q));
   if (orHit) return fault('either_or', around(q, /\b(either|or both|or not|or something|or just)\b|\s(or|o)\s/i), 'Your last reply offered a choice. Ask one plain question with no "or".');
 
-  if (YES_NO_OPENER.test(qFull) && ctx.lang === 'en' && !/^(what|how|who|when|where|which|why)\b/i.test(qFull)) return fault('yes_no', qFull.slice(0, 50), 'Your last reply can be answered with yes or no. Ask a what or how question that needs a few words.');
+  if (YES_NO_OPENER.test(qFull) && ctx.lang === 'en' && !/^(what|how|who|when|where|which|why)\b/i.test(qFull) && qFull.trim() !== ADD_WHY_QUESTION.en) return fault('yes_no', qFull.slice(0, 50), 'Your last reply can be answered with yes or no. Ask a what or how question that needs a few words.');
 
   // Not a repeat (a different but reasonable question about their situation is allowed).
   const kind = questionIntent(t);
@@ -346,7 +364,7 @@ export function theirSentences(ownTurns: ReadonlyArray<string>): string[] {
   const out: string[] = [];
   for (const turn of ownTurns) {
     if (classifyAnswer(turn) !== 'answer' || isQuestionToGuide(turn)) continue;
-    out.push(...sentences(turn).map((s) => s.trim()).filter(Boolean));
+    out.push(...sentences(turn).map((s) => s.trim()).filter((s) => s && !isGuideChat(s)));
   }
   return out;
 }
@@ -455,7 +473,7 @@ export function issueFault(issue: string, ctx: IssueCtx): string | null {
   // In Spanish, articles and prepositions do not count toward the cap.
   const FUNCTION_ES = new Set('el la los las un una unos unas de del al a en con por para sin sobre y e o'.split(' '));
   const n = ctx.lang === 'es' ? WORDS(t).filter((w) => !FUNCTION_ES.has(w.toLowerCase())).length : WORDS(t).length;
-  if (n > 8) return `it is ${n} words; it must be a noun phrase of at most 8 words`;
+  if (n > 10) return `it is ${n} words; it must be a noun phrase of at most 10 words`;
   if (/[.!?]\s+\S/.test(t) || /[.!?]$/.test(t)) return 'it is a sentence; it must be a short noun phrase';
   if ((t.match(/,/g) ?? []).length >= 2) return 'it is a list of clauses; it must be one short noun phrase';
   if (isAccusation(t)) return 'it carries an accusation about a person';
@@ -518,6 +536,17 @@ function bestOverlap(s: string, theirs: string[]): number {
 
 const numbersOf = (s: string) => (s.match(/\d[\d,.]*/g) ?? []).map((n) => n.replace(/[,.]$/, ''));
 
+/**
+ * A sentence of theirs that is only a request ("Quiero que vote en contra") is the ask and never part of the why. A sentence that also
+ * states a fact about their life is theirs to keep whole: "Le mando $300 al mes a mi mamá en Michoacán y no quiero que le quiten parte de
+ * eso" holds the fact first and a want second, and "quiero" had made the whole sentence a request. The sentence is never cut; it either
+ * stays or goes, and it stays when one of its clauses is a first-person statement with no request in it.
+ */
+export function statesLifeFact(s: string): boolean {
+  return s.split(/,|;|\s+(?:and|but|y|pero|e)\s+/i).some((c) => c.trim().split(/\s+/).length >= 3 && hasFirstPersonSituation(c) && !hasRequest(c));
+}
+const onlyRequest = (s: string): boolean => hasRequest(s) && !/\b(i|we) need to (take|go|drive|get|pay|buy|work|keep)\b/i.test(s) && !statesLifeFact(s);
+
 /** personalWhy: only first-person sentences they wrote, in their latest language, no accusation, no request. */
 export function repairPersonalWhy(model: string, ctx: HandoffCtx, lang: Lang, mixed: boolean, askText = ''): { text: string; changed: string | null } {
   const theirs = theirSentences(ctx.ownTurns);
@@ -541,8 +570,8 @@ export function repairPersonalWhy(model: string, ctx: HandoffCtx, lang: Lang, mi
     if (!isFirstPerson(s) && !stakeReplies.has(s.trim()) && !isStakeQuote(s) && !(lang === 'es' && /\b\p{L}{3,}o\b/u.test(s) && !THIRD_SUBJECT.test(s))) return false;
     // What they asked for is the ask, never part of the why.
     if (askText && bestOverlap(askText, [s]) >= 0.7 && bestOverlap(s, [askText]) >= 0.7) return false;
-    if (isAccusation(s) || isPureHedge(s) || toGuide(s)) return false;
-    if (hasRequest(s) && !/\b(i|we) need to (take|go|drive|get|pay|buy|work|keep)\b/i.test(s)) return false;
+    if (isAccusation(s) || isPureHedge(s) || toGuide(s) || isGuideChat(s)) return false;
+    if (onlyRequest(s)) return false;
     const l = sentLang(s);
     if (l && l !== lang) return false;
     if (strict && !mixed) {
@@ -555,9 +584,9 @@ export function repairPersonalWhy(model: string, ctx: HandoffCtx, lang: Lang, mi
   // is an accusation, a request, the ask, in another language, or not theirs is dropped.
   const modelSentences = sentences(model.trim());
   const keepable = (x: string) => {
-    if (isAccusation(x) || isPureHedge(x) || toGuide(x)) return false;
+    if (isAccusation(x) || isPureHedge(x) || toGuide(x) || isGuideChat(x)) return false;
     if (askText && bestOverlap(askText, [x]) >= 0.7 && bestOverlap(x, [askText]) >= 0.7) return false;
-    if (hasRequest(x) && !/\b(i|we) need to (take|go|drive|get|pay|buy|work|keep)\b/i.test(x)) return false;
+    if (onlyRequest(x)) return false;
     const l = sentLang(x);
     if (l && l !== lang) return false;
     return mixed || ownedBy(x, theirAll, 0.5);
@@ -598,7 +627,7 @@ export function repairAsk(model: string, ctx: HandoffCtx): { text: string; chang
   const their = ctx.ownTurns.join(' ');
   const drift = /\b(you|your|yours)\b/i.test(m) && !/\b(you|your|yours|usted|ustedes)\b/i.test(their);
   if (m && !drift) {
-    const keep = sentences(m).filter((s) => !isAccusation(s) && (looksLikeRequest(s) || ownedBy(s, their)));
+    const keep = sentences(m).filter((s) => !isAccusation(s) && !isGuideChat(s) && (looksLikeRequest(s) || ownedBy(s, their)));
     // A model ask with no request in it at all (a complaint) gives way to the request they stated, if they stated one.
     if (keep.length && (keep.some((x) => looksLikeRequest(x)) || !askFromTheirWords(ctx.messages))) {
       const text = keep.join(' ');

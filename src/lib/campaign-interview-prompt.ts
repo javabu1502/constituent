@@ -183,8 +183,8 @@ export function buildCampaignGuideBlocks(
   else if (req.hint) notes.push(`The part of what they said that a letter still lacks detail on: ${req.hint}. Ask about it only if it fits what they just said and has not been answered.`);
   if (req.askView) notes.push('Everything else is in. The one thing missing is where they stand on the question. Ask it in one open question that leans neither way and does not mention officials.');
   const language = campaign.language === 'es'
-    ? 'Write the question in Spanish and address them as usted, unless their latest message is in English.'
-    : 'Reply in the language of their latest message. If they write in Spanish, write in Spanish and address them as usted, opening with a question word (Qué, Cuántos, Cuánto tiempo, Cómo, Quién).';
+    ? 'Write the question in Spanish and address them as usted, unless their latest message is in English. Every verb is in the usted form. Wrong: "¿Cuánto tiempo llevas trabajando en la lavandería?" Right: "¿Cuánto tiempo lleva trabajando en la lavandería?"'
+    : 'Reply in the language of their latest message. If they write in Spanish, write in Spanish and address them as usted, opening with a question word (Qué, Cuántos, Cuánto tiempo, Cómo, Quién). Every verb is in the usted form. Wrong: "¿Cuánto tiempo llevas trabajando en la lavandería?" Right: "¿Cuánto tiempo lleva trabajando en la lavandería?"';
   return [
     { text: RULES, cache: true },
     { text: `## THE PROPOSAL\n${proposalBlock(campaign)}\n\n## THE PERSON\n- ${position}${opening}\n\n## LANGUAGE\n${language}`, cache: true },
