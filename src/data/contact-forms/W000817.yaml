@@ -1,0 +1,217 @@
+bioguide:  W000817
+contact_form:
+  method: post
+  action: "https://www.warren.senate.gov/contact/share-your-opinion/"
+  steps:
+    - visit: "https://www.warren.senate.gov/contact/share-your-opinion/"
+    - find:
+        - selector: "#gform_12"
+    - fill_in:
+        - name: input_4
+          selector: "#input_12_4"
+          value: $NAME_FIRST
+          required: true
+        - name: input_5
+          selector: "#input_12_5"
+          value: $NAME_LAST
+          required: true
+        - name: input_7
+          selector: "#input_12_7"
+          value: $PHONE
+          required: true
+        - name: input_8
+          selector: "#input_12_8"
+          value: $EMAIL
+          required: true
+        - name: input_9.1
+          selector: "#input_12_9_1"
+          value: $ADDRESS_STREET
+          required: true
+        - name: input_9.3
+          selector: "#input_12_9_3"
+          value: $ADDRESS_CITY
+          required: true
+        - name: input_9.5
+          selector: "#input_12_9_5"
+          value: $ADDRESS_ZIP5
+          required: true
+        - name: input_11
+          selector: "#input_12_11"
+          value: $SUBJECT
+          required: true
+        - name: input_12
+          selector: "#input_12_12"
+          value: $MESSAGE
+          required: true
+    - select:
+        - name: input_3
+          selector: "#input_12_3"
+          value: $NAME_PREFIX
+          required: true
+          options:
+            Mr.: Mr.
+            Mrs.: Mrs.
+            Prefer not to identify: Prefer not to identify
+            Ms.: Ms.
+            Miss: Miss
+            Professor: Professor
+            Dean: Dean
+            The Honorable: The Honorable
+            Dr.: Dr.
+        - name: input_9.4
+          selector: "#input_12_9_4"
+          value: $ADDRESS_STATE_FULL
+          required: true
+          options:
+            Alabama: Alabama
+            Alaska: Alaska
+            American Samoa: American Samoa
+            Arizona: Arizona
+            Arkansas: Arkansas
+            California: California
+            Colorado: Colorado
+            Connecticut: Connecticut
+            Delaware: Delaware
+            District of Columbia: District of Columbia
+            Florida: Florida
+            Georgia: Georgia
+            Guam: Guam
+            Hawaii: Hawaii
+            Idaho: Idaho
+            Illinois: Illinois
+            Indiana: Indiana
+            Iowa: Iowa
+            Kansas: Kansas
+            Kentucky: Kentucky
+            Louisiana: Louisiana
+            Maine: Maine
+            Maryland: Maryland
+            Massachusetts: Massachusetts
+            Michigan: Michigan
+            Minnesota: Minnesota
+            Mississippi: Mississippi
+            Missouri: Missouri
+            Montana: Montana
+            Nebraska: Nebraska
+            Nevada: Nevada
+            New Hampshire: New Hampshire
+            New Jersey: New Jersey
+            New Mexico: New Mexico
+            New York: New York
+            North Carolina: North Carolina
+            North Dakota: North Dakota
+            Northern Mariana Islands: Northern Mariana Islands
+            Ohio: Ohio
+            Oklahoma: Oklahoma
+            Oregon: Oregon
+            Pennsylvania: Pennsylvania
+            Puerto Rico: Puerto Rico
+            Rhode Island: Rhode Island
+            South Carolina: South Carolina
+            South Dakota: South Dakota
+            Tennessee: Tennessee
+            Texas: Texas
+            Utah: Utah
+            U.S. Virgin Islands: U.S. Virgin Islands
+            Vermont: Vermont
+            Virginia: Virginia
+            Washington: Washington
+            West Virginia: West Virginia
+            Wisconsin: Wisconsin
+            Wyoming: Wyoming
+            Armed Forces Americas: Armed Forces Americas
+            Armed Forces Europe: Armed Forces Europe
+            Armed Forces Pacific: Armed Forces Pacific
+        - name: input_10
+          selector: "#input_12_10"
+          value: $TOPIC
+          required: true
+          options:
+            Abortion: Abortion
+            Administrative Law and Regulatory Reform: Administrative Law and Regulatory Reform
+            "Adoption/Foster Care": "Adoption/Foster Care"
+            Aging: Aging
+            Agriculture: Agriculture
+            Animal Welfare: Animal Welfare
+            "Antitrust/Competition": "Antitrust/Competition"
+            Appropriations: Appropriations
+            Artificial Intelligence: Artificial Intelligence
+            "Arts, Sports, and Culture": "Arts, Sports, and Culture"
+            Banking: Banking
+            Budget: Budget
+            "Campaign Finance/Election Security": "Campaign Finance/Election Security"
+            Census: Census
+            "Child Care/Child Welfare/Early Childhood Education": "Child Care/Child Welfare/Early Childhood Education"
+            "Civil Rights/Voting Rights/Democracy Reform": "Civil Rights/Voting Rights/Democracy Reform"
+            Commerce: Commerce
+            "Consumer Protection - Financial": "Consumer Protection - Financial"
+            "Consumer Protection - Non-Financial": "Consumer Protection - Non-Financial"
+            Controlled Substances: Controlled Substances
+            Crime and Justice: Crime and Justice
+            "Cybersecurity/Privacy/Technology": "Cybersecurity/Privacy/Technology"
+            Defense and Military: Defense and Military
+            Disability Policy: Disability Policy
+            Domestic Violence: Domestic Violence
+            Economy: Economy
+            Elementary and Secondary Education: Elementary and Secondary Education
+            Higher Education: Higher Education
+            Energy and LIHEAP: Energy and LIHEAP
+            "Environment/Public Lands": "Environment/Public Lands"
+            Export Controls: Export Controls
+            Flag Requests: Flag Requests
+            Food Safety: Food Safety
+            Foreign Affairs: Foreign Affairs
+            Grants: Grants
+            Guns: Guns
+            Health: Health
+            Historical Preservation: Historical Preservation
+            Homeland Security: Homeland Security
+            Housing: Housing
+            Immigration: Immigration
+            Infrastructure: Infrastructure
+            "Insurance/Non-Health": "Insurance/Non-Health"
+            Intellectual Property: Intellectual Property
+            Job Training and Workforce Development: Job Training and Workforce Development
+            Judicial Nominations: Judicial Nominations
+            Judiciary: Judiciary
+            Labor and Unions: Labor and Unions
+            Law Enforcement: Law Enforcement
+            "LGBTQ+": "LGBTQ+"
+            "Medicaid/CHIP": "Medicaid/CHIP"
+            Medicare: Medicare
+            Municipal and State Government: Municipal and State Government
+            Native Americans: Native Americans
+            Natural Disasters: Natural Disasters
+            Opioids and Addiction: Opioids and Addiction
+            Pensions and Retirement: Pensions and Retirement
+            Postal Issues: Postal Issues
+            "Public Anti-Corruption": "Public Anti-Corruption"
+            Puerto Rico: Puerto Rico
+            "Reproductive Health/Family Planning": "Reproductive Health/Family Planning"
+            Sanctions: Sanctions
+            "Science/Technology/Space": "Science/Technology/Space"
+            Small Business: Small Business
+            SNAP and Nutrition Benefits: SNAP and Nutrition Benefits
+            "Social Security/SSDI": "Social Security/SSDI"
+            "Start-Ups and Entrepreneurs": "Start-Ups and Entrepreneurs"
+            Student Loans: Student Loans
+            "TANF and Low-Income Benefits": "TANF and Low-Income Benefits"
+            Taxes: Taxes
+            "Telecommunications/Rural Broadband": "Telecommunications/Rural Broadband"
+            Tour Request: Tour Request
+            Trade: Trade
+            "Transit/Local": "Transit/Local"
+            Transportation: Transportation
+            Unemployment Insurance: Unemployment Insurance
+            Veterans: Veterans
+            "Women's Issues": "Women's Issues"
+    - click_on:
+        - value: Submit
+          selector: "#gform_submit_button_12"
+    - find:
+        - selector: ".gform_confirmation_message"
+  success:
+    headers:
+      status: 200
+    body:
+      contains: Thank

@@ -1,80 +1,135 @@
 bioguide:  M000934
 contact_form:
   method: post
-  action: ""
+  action: "https://www.moran.senate.gov/contact-jerry/email-jerry/"
   steps:
-    - visit: "https://www.moran.senate.gov/public/index.cfm/e-mail-jerry"
-    - fill_in:
-        - name: field_F584DB14-EBF4-4A69-9A32-9FBDDED35B84
-          selector: "#field_F584DB14-EBF4-4A69-9A32-9FBDDED35B84"
-          value: $NAME_FIRST
-          required: true
-        - name: field_E6E4058E-A737-405F-AE5D-D7D41A7E8B5E
-          selector: "#field_E6E4058E-A737-405F-AE5D-D7D41A7E8B5E"
-          value: $NAME_LAST
-          required: true
-        - name: field_9E29ECCB-FE46-43E7-BBD3-D62B8FBF42F8
-          selector: "#field_9E29ECCB-FE46-43E7-BBD3-D62B8FBF42F8"
-          value: $ADDRESS_STREET
-          required: true
-        - name: field_6E959311-9669-4B86-A863-EB43467FE7FE
-          selector: "#field_6E959311-9669-4B86-A863-EB43467FE7FE"
-          value: $ADDRESS_CITY
-          required: true
-        - name: field_BF6AA012-BC30-493B-AECB-EEB2F449979C
-          selector: "#field_BF6AA012-BC30-493B-AECB-EEB2F449979C"
-          value: $ADDRESS_ZIP5
-          required: true
-        - name: field_84914330-6605-4067-8AFD-1E1F80B24620
-          selector: "#field_84914330-6605-4067-8AFD-1E1F80B24620"
-          value: $PHONE
-          required: true
-        - name: field_770E67A6-DF25-4586-BFD9-6AA3C1A8B3FE
-          selector: "#field_770E67A6-DF25-4586-BFD9-6AA3C1A8B3FE"
-          value: $EMAIL
-          required: true
-        - name: field_955D171C-85C6-4515-9D66-560E2EB6E15C
-          selector: "#field_955D171C-85C6-4515-9D66-560E2EB6E15C"
-          value: $MESSAGE
-          required: true
-          options:
-            max_length: 500
+    - visit: "https://www.moran.senate.gov/contact-jerry/email-jerry/"
+    - find:
+        - selector: "#gform_1"
     - select:
-        - name: field_8AECE1B7-0DB4-497B-95C5-E5102C91B9D1
-          selector: "#field_8AECE1B7-0DB4-497B-95C5-E5102C91B9D1"
+        - name: input_1
+          selector: "#input_1_1"
           value: "Comment or Questions on Specific Issues, Legislation or Policy"
           required: true
           options:
-            - Comment or Questions on Specific Issues, Legislation or Policy
-        - name: field_34C75A0A-DEE8-422D-B5D8-B73D78A4A06F
-          selector: "#field_34C75A0A-DEE8-422D-B5D8-B73D78A4A06F"
+            "Comment or Questions on Specific Issues, Legislation or Policy": "Comment or Questions on Specific Issues, Legislation or Policy"
+        - name: input_3
+          selector: "#input_1_3"
           value: $NAME_PREFIX
           required: true
           options:
-            - Mr.
-            - Ms.
-            - Mrs.
-            - Mr. and Mrs.
-            - Dr.
-            - Dr. and Mrs.
-            - Mr. and Dr.
-            - Reverend
-            - Sister
-            - Pastor
-            - The Honorable
-            - Representative
-            - Senator
-    - check:
-        - name: field_0ADBE733-15FE-4446-A42B-4162E529BC6D
-          selector: "#field_0ADBE733-15FE-4446-A42B-4162E529BC6D_2"
-          value: " "
-    - javascript:
-        - value: document.querySelector("#field_955D171C-85C6-4515-9D66-560E2EB6E15C").value = document.querySelector("#field_955D171C-85C6-4515-9D66-560E2EB6E15C").value.replace(/"/g, '');
+            Mr.: Mr.
+            Ms.: Ms.
+            Mrs.: Mrs.
+            Mr. and Mrs.: Mr. and Mrs.
+            Dr.: Dr.
+            Dr. and Mrs.: Dr. and Mrs.
+            Dr. and Mr.: Dr. and Mr.
+            Reverend: Reverend
+            Sister: Sister
+            Pastor: Pastor
+            The Honorable: The Honorable
+            Representative: Representative
+            Senator: Senator
+        - name: input_9
+          selector: "#input_1_9"
+          value: $ADDRESS_STATE_FULL
+          required: true
+          options:
+            AA: AA
+            AE: AE
+            AP: AP
+            Alabama: Alabama
+            Alaska: Alaska
+            Arizona: Arizona
+            Arkansas: Arkansas
+            California: California
+            Colorado: Colorado
+            Connecticut: Connecticut
+            Delaware: Delaware
+            District of Columbia: District of Columbia
+            Florida: Florida
+            Georgia: Georgia
+            Hawaii: Hawaii
+            Idaho: Idaho
+            Illinois: Illinois
+            Indiana: Indiana
+            Iowa: Iowa
+            Kansas: Kansas
+            Kentucky: Kentucky
+            Louisiana: Louisiana
+            Maine: Maine
+            Maryland: Maryland
+            Massachusetts: Massachusetts
+            Michigan: Michigan
+            Minnesota: Minnesota
+            Mississippi: Mississippi
+            Missouri: Missouri
+            Montana: Montana
+            Nebraska: Nebraska
+            Nevada: Nevada
+            New Hampshire: New Hampshire
+            New Jersey: New Jersey
+            New Mexico: New Mexico
+            New York: New York
+            North Carolina: North Carolina
+            North Dakota: North Dakota
+            Ohio: Ohio
+            Oklahoma: Oklahoma
+            Oregon: Oregon
+            Pennsylvania: Pennsylvania
+            Rhode Island: Rhode Island
+            South Carolina: South Carolina
+            South Dakota: South Dakota
+            Tennessee: Tennessee
+            Texas: Texas
+            Utah: Utah
+            Vermont: Vermont
+            Virginia: Virginia
+            Washington: Washington
+            West Virginia: West Virginia
+            Wisconsin: Wisconsin
+            Wyoming: Wyoming
+    - fill_in:
+        - name: input_4
+          selector: "#input_1_4"
+          value: $NAME_FIRST
+          required: true
+        - name: input_5
+          selector: "#input_1_5"
+          value: $NAME_LAST
+          required: true
+        - name: input_6
+          selector: "#input_1_6"
+          value: $ADDRESS_STREET
+          required: true
+        - name: input_8
+          selector: "#input_1_8"
+          value: $ADDRESS_CITY
+          required: true
+        - name: input_10
+          selector: "#input_1_10"
+          value: $ADDRESS_ZIP5
+          required: true
+        - name: input_11
+          selector: "#input_1_11"
+          value: $PHONE
+          required: true
+        - name: input_12
+          selector: "#input_1_12"
+          value: $EMAIL
+          required: true
+        - name: input_13
+          selector: "#input_1_13"
+          value: $MESSAGE
+          required: true
     - click_on:
         - value: Submit
-          selector: div.buttonHolder input
+          selector: "#gform_submit_button_1"
+    - find:
+        - selector: ".gform_confirmation_message"
   success:
     headers:
       status: 200
     body:
-      contains: "Thank you for your message!"
+      contains: Thank
