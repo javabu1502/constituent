@@ -17,7 +17,8 @@
     "audit-weigh-ins": "npx tsx scripts/audit-weigh-in-freshness.ts",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "features": "tsx scripts/feature-check.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.8.0",

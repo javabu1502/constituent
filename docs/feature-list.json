@@ -1,0 +1,633 @@
+{
+  "about": "End-to-end behaviors that must work for supporters, organizations and delivery. \"passes\" is set only by scripts/feature-check.ts after the check for that feature really ran and passed (check: auto), or by hand with evidence and a date for a manual check. Do not edit or remove a description or its steps to make a check pass. Add new features at the end of their area.",
+  "checks": {
+    "auto": "Run by scripts/feature-check.ts against the local server from scripts/init.sh.",
+    "canary": "Covered by scripts/canary.ts.",
+    "needs-secret": "Automated, but needs a secret this machine does not hold.",
+    "needs-login": "Needs a signed-in test account; no automated check yet.",
+    "manual": "Needs a supervised real send or a database write; checked by hand.",
+    "not-checked": "No check written yet."
+  },
+  "features": [
+    {
+      "id": "F-01",
+      "area": "Public pages",
+      "description": "The home page loads and leads to writing a letter.",
+      "steps": [
+        "Open the home page",
+        "See a link to write a letter"
+      ],
+      "check": "auto",
+      "passes": true,
+      "last_checked": "2026-12-10"
+    },
+    {
+      "id": "F-02",
+      "area": "Letters from the website",
+      "description": "The guide asks a follow-up question about what the person said.",
+      "steps": [
+        "Open the letter page",
+        "Type what is on your mind and press Reply",
+        "See your answer in the conversation and a question from the guide"
+      ],
+      "check": "auto",
+      "passes": true,
+      "last_checked": "2026-12-10"
+    },
+    {
+      "id": "F-03",
+      "area": "Letters from the website",
+      "description": "A typed address with no suggestion picked finds the person's members of Congress.",
+      "steps": [
+        "Finish the guide",
+        "Enter a name",
+        "Choose \"Enter address manually\" and fill street, city, state and ZIP",
+        "Press \"Find my officials and draft my letters\"",
+        "See the two senators and the representative for that address"
+      ],
+      "check": "auto",
+      "passes": true,
+      "last_checked": "2026-12-10"
+    },
+    {
+      "id": "F-04",
+      "area": "Letters from the website",
+      "description": "Each official gets a letter that greets them by title and name and keeps the person's own figure.",
+      "steps": [
+        "Reach the letters screen",
+        "Read the first letter: it opens \"Dear Senator ...\" and carries the dollar figure the person gave",
+        "Open the second official: their own greeting, same figure",
+        "The subject line is filled in"
+      ],
+      "check": "auto",
+      "passes": true,
+      "last_checked": "2026-12-10"
+    },
+    {
+      "id": "F-05",
+      "area": "Letters from the website",
+      "description": "An edit to one letter is kept when the person looks at another letter and comes back.",
+      "steps": [
+        "Add a sentence to the first letter",
+        "Open another official",
+        "Return to the first official",
+        "The added sentence is still there"
+      ],
+      "check": "auto",
+      "passes": true,
+      "last_checked": "2026-12-10"
+    },
+    {
+      "id": "F-06",
+      "area": "Letters from the website",
+      "description": "The send screen is reached and nothing has been sent before the person presses send.",
+      "steps": [
+        "Step through each letter",
+        "Press \"Next: Choose What to Send\" (twice when a short-letter notice appears)",
+        "See \"Step 4 of 4\"",
+        "No send has been recorded"
+      ],
+      "check": "auto",
+      "passes": true,
+      "last_checked": "2026-12-10",
+      "note": "On a local server direct delivery to Congress is switched off, so this screen offers the open-in-my-email route. Direct delivery is F-44 and F-45."
+    },
+    {
+      "id": "F-07",
+      "area": "Letters from the website",
+      "description": "A topic that no official on file decides is explained, and the person gets a letter to send themselves.",
+      "steps": [
+        "Tell the guide about a cut bus route",
+        "Enter details",
+        "See that the transit board decides this and cannot be reached from here",
+        "A \"Copy the letter\" button is offered"
+      ],
+      "check": "auto",
+      "passes": true,
+      "last_checked": "2026-12-10"
+    },
+    {
+      "id": "F-08",
+      "area": "Letters from the website",
+      "description": "A person can skip the questions and write the letter themselves.",
+      "steps": [
+        "Open the letter page",
+        "Press \"Skip the questions and write it myself\"",
+        "A form to write directly replaces the conversation"
+      ],
+      "check": "auto",
+      "passes": true,
+      "last_checked": "2026-12-10"
+    },
+    {
+      "id": "F-09",
+      "area": "Letters from the website",
+      "description": "Choosing \"Make a phone call\" gives a phone script for each official, not a letter.",
+      "steps": [
+        "Open the letter page",
+        "Choose \"Make a phone call\"",
+        "Finish the guide and details",
+        "Each official has a short script to read aloud"
+      ],
+      "check": "not-checked",
+      "passes": false,
+      "last_checked": null,
+      "note": "Suspected not working: the main writing path has no phone branch (found 2026-12-10, not confirmed in the running app)."
+    },
+    {
+      "id": "F-10",
+      "area": "Letters from the website",
+      "description": "A person who answers in Spanish is asked the next question in Spanish.",
+      "steps": [
+        "Open the letter page",
+        "Answer in Spanish",
+        "The guide replies with a question in Spanish"
+      ],
+      "check": "auto",
+      "passes": true,
+      "last_checked": "2026-12-10"
+    },
+    {
+      "id": "F-11",
+      "area": "Letters from the website",
+      "description": "A state topic goes to the person's state legislators.",
+      "steps": [
+        "Tell the guide about a state budget issue",
+        "Enter a Nevada or Wisconsin address",
+        "The letters are addressed to the state senator and assembly member"
+      ],
+      "check": "not-checked",
+      "passes": false,
+      "last_checked": null
+    },
+    {
+      "id": "F-12",
+      "area": "Letters from the website",
+      "description": "A city or county topic goes to the person's local officials (Nevada and Wisconsin).",
+      "steps": [
+        "Tell the guide about a city issue",
+        "Enter a Reno or Milwaukee address",
+        "The letters are addressed to the mayor or council member"
+      ],
+      "check": "not-checked",
+      "passes": false,
+      "last_checked": null
+    },
+    {
+      "id": "F-13",
+      "area": "Letters from the website",
+      "description": "An address lookup returns federal, state and local officials.",
+      "steps": [
+        "Look up a Reno address",
+        "Both senators and the representative are returned",
+        "At least one state and one local official are returned"
+      ],
+      "check": "auto",
+      "passes": true,
+      "last_checked": "2026-12-10"
+    },
+    {
+      "id": "F-14",
+      "area": "Public pages",
+      "description": "The privacy policy, the terms and the page on how a letter is written load.",
+      "steps": [
+        "Open /privacy",
+        "Open /terms",
+        "Open /about/ai-tailoring"
+      ],
+      "check": "auto",
+      "passes": true,
+      "last_checked": "2026-12-10"
+    },
+    {
+      "id": "F-15",
+      "area": "Public pages",
+      "description": "The open issues page lists issues and one of them opens.",
+      "steps": [
+        "Open /issues",
+        "Open the first issue listed"
+      ],
+      "check": "auto",
+      "passes": true,
+      "last_checked": "2026-12-10"
+    },
+    {
+      "id": "F-16",
+      "area": "Public pages",
+      "description": "The trends page loads.",
+      "steps": [
+        "Open /trends",
+        "See what people are writing about"
+      ],
+      "check": "auto",
+      "passes": true,
+      "last_checked": "2026-12-10"
+    },
+    {
+      "id": "F-17",
+      "area": "Public pages",
+      "description": "An official's profile page loads with their name.",
+      "steps": [
+        "Open the profile of Senator Cortez Masto",
+        "See her name"
+      ],
+      "check": "auto",
+      "passes": true,
+      "last_checked": "2026-12-10"
+    },
+    {
+      "id": "F-18",
+      "area": "Public pages",
+      "description": "The sign-up and sign-in pages load.",
+      "steps": [
+        "Open /signup",
+        "Open /login"
+      ],
+      "check": "auto",
+      "passes": true,
+      "last_checked": "2026-12-10"
+    },
+    {
+      "id": "F-19",
+      "area": "Letters from the website",
+      "description": "A signed-in person sees the letters they sent in their history.",
+      "steps": [
+        "Sign in",
+        "Send a letter",
+        "Open the history and see it"
+      ],
+      "check": "needs-login",
+      "passes": false,
+      "last_checked": null
+    },
+    {
+      "id": "F-20",
+      "area": "Campaign letters and stories",
+      "description": "An organization's campaign page loads and shows what the campaign asks for.",
+      "steps": [
+        "Open the Wisconsin demo campaign",
+        "See its headline"
+      ],
+      "check": "auto",
+      "passes": true,
+      "last_checked": "2026-12-10"
+    },
+    {
+      "id": "F-21",
+      "area": "Campaign letters and stories",
+      "description": "The campaign guide answers a supporter with a question about their own experience.",
+      "steps": [
+        "Start the campaign conversation as a supporter",
+        "Say your connection",
+        "The guide asks a question"
+      ],
+      "check": "auto",
+      "passes": true,
+      "last_checked": "2026-12-10"
+    },
+    {
+      "id": "F-22",
+      "area": "Campaign letters and stories",
+      "description": "A campaign letter carries every one of the organization's talking points word for word.",
+      "steps": [
+        "Read the campaign's talking points",
+        "Draft a supporter's letter",
+        "Every point appears in the letter exactly as written"
+      ],
+      "check": "auto",
+      "passes": true,
+      "last_checked": "2026-12-10"
+    },
+    {
+      "id": "F-23",
+      "area": "Campaign letters and stories",
+      "description": "A campaign letter keeps the supporter's own numbers and town.",
+      "steps": [
+        "Draft a letter from a supporter who gave figures and a town",
+        "The figures and the town are in the letter"
+      ],
+      "check": "auto",
+      "passes": true,
+      "last_checked": "2026-12-10"
+    },
+    {
+      "id": "F-24",
+      "area": "Campaign letters and stories",
+      "description": "A campaign that takes one side does not write a letter for the other side.",
+      "steps": [
+        "Ask the supporting campaign for an opposing letter",
+        "It is refused"
+      ],
+      "check": "auto",
+      "passes": true,
+      "last_checked": "2026-12-10"
+    },
+    {
+      "id": "F-25",
+      "area": "Campaign letters and stories",
+      "description": "A campaign can be embedded on an organization's own website.",
+      "steps": [
+        "Open the embed page",
+        "It allows framing",
+        "Other pages still refuse framing"
+      ],
+      "check": "auto",
+      "passes": true,
+      "last_checked": "2026-12-10"
+    },
+    {
+      "id": "F-26",
+      "area": "Campaign letters and stories",
+      "description": "A story is written from what the teller said and keeps their facts.",
+      "steps": [
+        "Answer the story guide",
+        "Ask for the story",
+        "The place, the program and the detail the teller gave are in it"
+      ],
+      "check": "auto",
+      "passes": true,
+      "last_checked": "2026-12-10"
+    },
+    {
+      "id": "F-27",
+      "area": "Campaign letters and stories",
+      "description": "A story campaign page loads in English and in Spanish.",
+      "steps": [
+        "Open the English story campaign",
+        "Open the Spanish story campaign and see Spanish text"
+      ],
+      "check": "auto",
+      "passes": true,
+      "last_checked": "2026-12-10"
+    },
+    {
+      "id": "F-28",
+      "area": "Campaign letters and stories",
+      "description": "The pages where a storyteller answers a permission request or withdraws a story load.",
+      "steps": [
+        "Open /stories/permission",
+        "Open /stories/withdraw"
+      ],
+      "check": "auto",
+      "passes": true,
+      "last_checked": "2026-12-10"
+    },
+    {
+      "id": "F-29",
+      "area": "Campaign letters and stories",
+      "description": "A supporter's campaign letter is sent and counted on the campaign.",
+      "steps": [
+        "Write a campaign letter",
+        "Send it",
+        "The campaign count goes up by one"
+      ],
+      "check": "manual",
+      "passes": false,
+      "last_checked": null,
+      "note": "Writes to the database, so it is checked by hand on a demo campaign."
+    },
+    {
+      "id": "F-30",
+      "area": "Organizations",
+      "description": "The page for organizations loads.",
+      "steps": [
+        "Open /for-organizations"
+      ],
+      "check": "auto",
+      "passes": true,
+      "last_checked": "2026-12-10"
+    },
+    {
+      "id": "F-31",
+      "area": "Organizations",
+      "description": "The demo dashboard loads and lists campaigns.",
+      "steps": [
+        "Open /demo/dashboard",
+        "See campaigns"
+      ],
+      "check": "auto",
+      "passes": true,
+      "last_checked": "2026-12-10"
+    },
+    {
+      "id": "F-32",
+      "area": "Organizations",
+      "description": "The demo campaign report loads.",
+      "steps": [
+        "Open /demo/report"
+      ],
+      "check": "auto",
+      "passes": true,
+      "last_checked": "2026-12-10"
+    },
+    {
+      "id": "F-33",
+      "area": "Organizations",
+      "description": "The demo advocacy page loads.",
+      "steps": [
+        "Open /demo/advocacy"
+      ],
+      "check": "auto",
+      "passes": true,
+      "last_checked": "2026-12-10"
+    },
+    {
+      "id": "F-34",
+      "area": "Organizations",
+      "description": "An organization creates a campaign with a letter action and it appears on its dashboard.",
+      "steps": [
+        "Sign in as an organization",
+        "Create a campaign",
+        "Add a letter action",
+        "See it on the dashboard"
+      ],
+      "check": "needs-login",
+      "passes": false,
+      "last_checked": null
+    },
+    {
+      "id": "F-35",
+      "area": "Organizations",
+      "description": "A teammate (not the owner) can open and save the organization's settings.",
+      "steps": [
+        "Sign in as a team member",
+        "Open settings",
+        "Change the organization description and save",
+        "The change shows on the organization page"
+      ],
+      "check": "needs-login",
+      "passes": false,
+      "last_checked": null,
+      "note": "This failed for a WECA teammate on 2026-12-08 and was fixed in PR #140."
+    },
+    {
+      "id": "F-36",
+      "area": "Organizations",
+      "description": "An organization sees its supporters and can export them.",
+      "steps": [
+        "Sign in as an organization",
+        "Open supporters",
+        "Export the list"
+      ],
+      "check": "needs-login",
+      "passes": false,
+      "last_checked": null
+    },
+    {
+      "id": "F-37",
+      "area": "Organizations",
+      "description": "An organization reads the stories it collected and asks a teller for permission to use one.",
+      "steps": [
+        "Sign in as an organization",
+        "Open a story",
+        "Send a permission request",
+        "The teller gets the request"
+      ],
+      "check": "needs-login",
+      "passes": false,
+      "last_checked": null
+    },
+    {
+      "id": "F-38",
+      "area": "Organizations",
+      "description": "The campaign report counts match the letters sent.",
+      "steps": [
+        "Sign in as an organization",
+        "Open the report",
+        "The letter count equals the letters on the campaign"
+      ],
+      "check": "needs-login",
+      "passes": false,
+      "last_checked": null
+    },
+    {
+      "id": "F-39",
+      "area": "Organizations",
+      "description": "A signed-out visitor who opens the dashboard is sent to sign in.",
+      "steps": [
+        "Open /dashboard while signed out",
+        "Land on the sign-in page"
+      ],
+      "check": "auto",
+      "passes": true,
+      "last_checked": "2026-12-10"
+    },
+    {
+      "id": "F-40",
+      "area": "Delivery",
+      "description": "A send is recorded for federal, state and local officials.",
+      "steps": [
+        "Post a test send for each kind of official",
+        "Each is accepted and the test row is removed"
+      ],
+      "check": "needs-secret",
+      "passes": false,
+      "last_checked": null,
+      "note": "Checked on production by scripts/canary.ts when CANARY_SECRET is set. It is not set on this machine."
+    },
+    {
+      "id": "F-41",
+      "area": "Delivery",
+      "description": "A letter to the House and one to the Senate build into a valid delivery payload.",
+      "steps": [
+        "Build a House payload for Nevada district 2",
+        "Build a Senate payload for Nevada",
+        "Both validate"
+      ],
+      "check": "canary",
+      "passes": false,
+      "last_checked": null,
+      "note": "Checked by scripts/canary.ts (offline part)."
+    },
+    {
+      "id": "F-42",
+      "area": "Delivery",
+      "description": "Every state has two senators on file.",
+      "steps": [
+        "Count the senators on file for each state",
+        "Each state has exactly two"
+      ],
+      "check": "auto",
+      "passes": true,
+      "last_checked": "2026-12-10"
+    },
+    {
+      "id": "F-43",
+      "area": "Delivery",
+      "description": "Every senator has a working delivery route.",
+      "steps": [
+        "List all 100 senators",
+        "Each has direct delivery or a working web form"
+      ],
+      "check": "not-checked",
+      "passes": false,
+      "last_checked": null,
+      "note": "Known gaps on 2026-12-10: Husted (OH, form taken down), Hern (OK, page not found), Durbin (IL, form loads late), Lee (UT, bot check)."
+    },
+    {
+      "id": "F-44",
+      "area": "Delivery",
+      "description": "A real letter to a House office is accepted.",
+      "steps": [
+        "Send a supervised real letter to a House office",
+        "The office system accepts it"
+      ],
+      "check": "manual",
+      "passes": false,
+      "last_checked": null,
+      "note": "Last proven in production 2026-09-29 (Amodei, HNV02, 200)."
+    },
+    {
+      "id": "F-45",
+      "area": "Delivery",
+      "description": "A real letter to a Senate office is accepted.",
+      "steps": [
+        "Send a supervised real letter to a Senate office",
+        "The office system accepts it"
+      ],
+      "check": "manual",
+      "passes": false,
+      "last_checked": null,
+      "note": "Last proven in production 2026-09-29 (Rosen, SNV01, 201)."
+    },
+    {
+      "id": "F-46",
+      "area": "Delivery",
+      "description": "A letter held for a Senate web form is filed by the worker.",
+      "steps": [
+        "Queue a letter for a web form office",
+        "The worker files it",
+        "The delivery status changes to delivered"
+      ],
+      "check": "manual",
+      "passes": false,
+      "last_checked": null
+    },
+    {
+      "id": "F-47",
+      "area": "Delivery",
+      "description": "A letter to Congress from someone without an account is sent only after they confirm by email.",
+      "steps": [
+        "Write a federal letter while signed out",
+        "Receive the confirmation email",
+        "Open the link",
+        "The letter is released"
+      ],
+      "check": "manual",
+      "passes": false,
+      "last_checked": null
+    },
+    {
+      "id": "F-48",
+      "area": "Delivery",
+      "description": "The person gets an email confirming what was sent.",
+      "steps": [
+        "Send a letter with an email address",
+        "Receive the confirmation"
+      ],
+      "check": "manual",
+      "passes": false,
+      "last_checked": null
+    }
+  ]
+}
