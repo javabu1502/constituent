@@ -12,6 +12,7 @@
  */
 import { fetchBillStatus, suggestNextStage, type BillAction, type BillStatus } from '@/lib/bill-status';
 import { readShared, writeShared } from '@/lib/shared-cache';
+import { WHIP_POSITIONS, emptyWhipTally, type WhipPosition } from '@/lib/whip';
 
 export const STATUS_TTL_MS = 12 * 60 * 60 * 1000;
 /** "Changed this week" means a recorded action in the last seven days. */
@@ -147,4 +148,46 @@ export async function trackedBillStatus(admin: { from: (table: string) => any },
     return status;
   }
   return cached?.data ?? null;
+}
+
+export interface BillPosition {
+  campaign_id: string;
+  legislator_id: string;
+  position: string;
+  updated_at?: string | null;
+}
+
+export interface BillWhip {
+  tally: Record<WhipPosition, number>;
+  /** Legislators with a recorded position. */
+  counted: number;
+  /** Yes plus leaning yes. */
+  withYou: number;
+}
+
+/**
+ * The vote count for each bill, across all its campaigns. A legislator
+ * counted on two campaigns about the same bill is one vote, at their most
+ * recently recorded position. Positions are relative to the organization's
+ * ask, so "yes" always means "with you". Pure.
+ */
+export function tallyBillWhips(bills: TrackedBill[], positions: BillPosition[]): Map<string, BillWhip> {
+  const billOf = new Map<string, string>();
+  for (const b of bills) for (const c of b.campaigns) billOf.set(c.id, b.key);
+  const latest = new Map<string, Map<string, BillPosition>>();
+  for (const p of positions) {
+    const key = billOf.get(p.campaign_id);
+    if (!key || !(WHIP_POSITIONS as readonly string[]).includes(p.position)) continue;
+    let byPerson = latest.get(key);
+    if (!byPerson) latest.set(key, (byPerson = new Map()));
+    const prev = byPerson.get(p.legislator_id);
+    if (!prev || (p.updated_at ?? '') > (prev.updated_at ?? '')) byPerson.set(p.legislator_id, p);
+  }
+  const out = new Map<string, BillWhip>();
+  for (const [key, byPerson] of latest) {
+    const tally = emptyWhipTally();
+    for (const p of byPerson.values()) tally[p.position as WhipPosition] += 1;
+    out.set(key, { tally, counted: byPerson.size, withYou: tally.yes + tally.leaning_yes });
+  }
+  return out;
 }

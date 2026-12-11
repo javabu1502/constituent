@@ -3,10 +3,13 @@ import { createAdminClient } from '@/lib/supabase';
 import { orgCampaignsFilter } from '@/lib/org-context';
 import { fetchAllRowsIn } from '@/lib/paged';
 import { countableRows, isLetterBucket, MESSAGE_COLUMNS, type MessageRow } from '@/lib/campaign-counts';
+import { WHIP_LABELS, WHIP_POSITIONS } from '@/lib/whip';
 import {
   collectTrackedBills,
   summarizeStatus,
   trackedBillStatus,
+  tallyBillWhips,
+  type BillPosition,
   type BillSummary,
   type TrackedBill,
   type TrackerCampaign,
@@ -44,7 +47,14 @@ export async function BillsView({ orgUserId, isDemo = false }: { orgUserId: stri
     }
   }
 
+  const campaignById = new Map(campaigns.map((c) => [c.id, c]));
   const bills = collectTrackedBills(campaigns, letters);
+  const positions = ids.length
+    ? await fetchAllRowsIn<BillPosition>(ids, (slice, from, to) =>
+        admin.from('legislator_positions').select('campaign_id, legislator_id, position, updated_at').in('campaign_id', slice).order('id').range(from, to),
+      )
+    : [];
+  const whips = tallyBillWhips(bills, positions ?? []);
   const today = new Date().toISOString().slice(0, 10);
   const withStatus: Array<{ bill: TrackedBill; summary: BillSummary }> = await Promise.all(
     bills.map(async (bill) => ({ bill, summary: summarizeStatus(await trackedBillStatus(admin, bill), today) })),
@@ -122,7 +132,7 @@ export async function BillsView({ orgUserId, isDemo = false }: { orgUserId: stri
                     <th scope="col" className="px-4 py-2.5 font-medium">Bill</th>
                     <th scope="col" className="px-4 py-2.5 font-medium">Stage</th>
                     <th scope="col" className="px-4 py-2.5 font-medium">Latest action</th>
-                    <th scope="col" className="px-4 py-2.5 font-medium whitespace-nowrap">Date</th>
+                    <th scope="col" className="px-4 py-2.5 font-medium whitespace-nowrap">Vote count</th>
                     <th scope="col" className="px-4 py-2.5 font-medium">Campaigns</th>
                     <th scope="col" className="px-4 py-2.5 font-medium text-right">Letters</th>
                   </tr>
@@ -132,7 +142,7 @@ export async function BillsView({ orgUserId, isDemo = false }: { orgUserId: stri
                     const letterTotal = bill.campaigns.reduce((n, c) => n + c.letters, 0);
                     return (
                       <tr key={bill.key} className="align-top">
-                        <td className="px-4 py-3 min-w-[12rem]">
+                        <td className="px-4 py-3 min-w-[11rem]">
                           <p className="font-semibold text-gray-900 dark:text-white whitespace-nowrap">{billName(bill)}</p>
                           {bill.title && <p className="text-xs text-gray-500 dark:text-gray-400">{bill.title}</p>}
                         </td>
@@ -141,11 +151,12 @@ export async function BillsView({ orgUserId, isDemo = false }: { orgUserId: stri
                             {summary.stage}
                           </span>
                         </td>
-                        <td className="px-4 py-3 text-gray-700 dark:text-gray-300 min-w-[16rem]">
+                        <td className="px-4 py-3 text-gray-700 dark:text-gray-300 min-w-[14rem]">
                           <p className="line-clamp-2">{summary.latest?.description ?? 'No record found in the current session.'}</p>
+                          {summary.latest && <p className="text-xs text-gray-500 dark:text-gray-400 tabular-nums mt-0.5">{formatDate(summary.latest.date)}</p>}
                         </td>
-                        <td className="px-4 py-3 whitespace-nowrap text-gray-600 dark:text-gray-400 tabular-nums">
-                          {summary.latest ? formatDate(summary.latest.date) : ''}
+                        <td className="px-4 py-3 min-w-[9rem]">
+                          <WhipCell whip={whips.get(bill.key)} href={isDemo ? null : `/campaign/${(bill.campaigns.find((c) => !campaignById.get(c.id)?.parent_campaign_id) ?? bill.campaigns[0]).slug}/analytics?tab=whip`} />
                         </td>
                         <td className="px-4 py-3">
                           <details>
@@ -187,4 +198,29 @@ export async function BillsView({ orgUserId, isDemo = false }: { orgUserId: stri
 function formatDate(day: string): string {
   const d = new Date(`${day}T12:00:00Z`);
   return Number.isNaN(d.getTime()) ? day : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+}
+
+const WHIP_BAR: Record<(typeof WHIP_POSITIONS)[number], string> = {
+  yes: 'bg-emerald-500',
+  leaning_yes: 'bg-teal-300',
+  uncommitted: 'bg-gray-300 dark:bg-gray-500',
+  leaning_no: 'bg-orange-300',
+  no: 'bg-rose-500',
+};
+
+/** "12 with you of 30 counted" over a bar split by position, or a dash when nobody is counted yet. */
+function WhipCell({ whip, href }: { whip: ReturnType<typeof tallyBillWhips> extends Map<string, infer W> ? W | undefined : never; href: string | null }) {
+  if (!whip || whip.counted === 0) return <span className="text-gray-400 dark:text-gray-500">Not counted</span>;
+  const label = WHIP_POSITIONS.filter((p) => whip.tally[p] > 0).map((p) => `${WHIP_LABELS[p]} ${whip.tally[p]}`).join(', ');
+  const body = (
+    <>
+      <span className="whitespace-nowrap text-gray-900 dark:text-white tabular-nums">
+        {whip.withYou} <span className="text-gray-500 dark:text-gray-400">with you of {whip.counted}</span>
+      </span>
+      <span className="mt-1.5 flex h-1.5 w-full overflow-hidden rounded-full bg-gray-100 dark:bg-gray-700" title={label} aria-label={label}>
+        {WHIP_POSITIONS.map((p) => (whip.tally[p] > 0 ? <span key={p} className={WHIP_BAR[p]} style={{ width: `${(whip.tally[p] / whip.counted) * 100}%` }} /> : null))}
+      </span>
+    </>
+  );
+  return href ? <Link href={href} className="block hover:underline">{body}</Link> : <span className="block">{body}</span>;
 }

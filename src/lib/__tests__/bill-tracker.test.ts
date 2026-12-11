@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { collectTrackedBills, summarizeStatus, isFresh, normalizeRef, STATUS_TTL_MS, type TrackerCampaign } from '../bill-tracker';
+import { collectTrackedBills, summarizeStatus, isFresh, normalizeRef, tallyBillWhips, STATUS_TTL_MS, type TrackerCampaign } from '../bill-tracker';
 
 const camp = (over: Partial<TrackerCampaign>): TrackerCampaign => ({
   id: 'c1', slug: 's1', headline: 'H', bill_level: 'state', bill_state: 'WI', bill_ref: 'AB 1387', ...over,
@@ -82,5 +82,28 @@ describe('isFresh', () => {
     expect(isFresh(new Date(now - STATUS_TTL_MS + 60_000).toISOString(), now)).toBe(true);
     expect(isFresh(new Date(now - STATUS_TTL_MS - 60_000).toISOString(), now)).toBe(false);
     expect(isFresh(null, now)).toBe(false);
+  });
+});
+
+describe('tallyBillWhips', () => {
+  const bills = collectTrackedBills([camp({ id: 'p' }), camp({ id: 'a', parent_campaign_id: 'p' }), camp({ id: 'x', bill_ref: 'SB 9' })], new Map());
+  it('counts a legislator once per bill, at their latest position across its campaigns', () => {
+    const w = tallyBillWhips(bills, [
+      { campaign_id: 'p', legislator_id: 'L1', position: 'uncommitted', updated_at: '2026-11-01' },
+      { campaign_id: 'a', legislator_id: 'L1', position: 'yes', updated_at: '2026-12-01' },
+      { campaign_id: 'a', legislator_id: 'L2', position: 'leaning_no', updated_at: '2026-12-01' },
+    ]).get('state:WI:AB1387')!;
+    expect(w.counted).toBe(2);
+    expect(w.withYou).toBe(1);
+    expect(w.tally.yes).toBe(1);
+    expect(w.tally.uncommitted).toBe(0);
+  });
+  it('keeps bills apart and ignores unknown positions', () => {
+    const w = tallyBillWhips(bills, [
+      { campaign_id: 'x', legislator_id: 'L1', position: 'no' },
+      { campaign_id: 'p', legislator_id: 'L3', position: 'maybe' },
+    ]);
+    expect(w.get('state:WI:SB9')!.tally.no).toBe(1);
+    expect(w.has('state:WI:AB1387')).toBe(false);
   });
 });
