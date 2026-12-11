@@ -1,6 +1,6 @@
 # Progress
 
-Snapshot as of 2026-12-10. Rewrite this file at the end of each session. If it disagrees with `git log` or `gh pr list`, they win.
+Snapshot as of 2026-12-11. Rewrite this file at the end of each session. If it disagrees with `git log` or `gh pr list`, they win.
 
 ## Live
 
@@ -12,17 +12,30 @@ Snapshot as of 2026-12-10. Rewrite this file at the end of each session. If it d
 
 | PR | What | Waiting on |
 | --- | --- | --- |
-| #151 (draft) | Rewrite of the "How your letter is written" page and one section of the privacy page | Owner reads the preview, then "merge 151" |
+| #153 | Ohio: seat Sherrod Brown from 2026-12-16 | Owner's "merge 153" before 2026-12-16 |
 | #102 (draft) | Federal gate decided on the server | Owner's yes |
 | #6 | State legislator email delivery, staged since August | Owner decision: finish or close |
 | 8 dependency PRs | Version bumps | Not reviewed |
 
+## Senate delivery (checked 2026-12-11)
+
+90 of 100 senators have an automated route: 52 by direct delivery, 38 by web form. The other 10, and why:
+
+| Senator | Why there is no automated route |
+| --- | --- |
+| Durbin (IL) | The page leaves the form out for an automated browser and loads a bot-protection script. Not to be worked around. |
+| Lee (UT) | Bot check on the form. |
+| Hern (OK) | New Senate site is still a placeholder template with no contact page. Re-check weekly. |
+| Husted (OH) | Leaves 2026-12-15; replaced by Brown in #153. Brown has no site or form yet, so his letters get the Capitol switchboard phone. |
+| Boozman (AR), McConnell (KY), Kennedy (LA), Tillis (NC), Reed (RI), Blackburn (TN) | reCAPTCHA on the form. `src/data/senate-challenge-offices.json` has a flow where the person solves the office's own check on our page; it is built but not wired in. Wiring it changes delivery and needs the owner's yes. |
+
 ## Next, in order
 
-1. **Ohio Senate seat.** The Husted override ends 2026-12-15 and the seat has no route after that. Dated.
-2. Senate web forms: repair Durbin (IL, form loads late), re-check Hern (OK, page not found). Lee (UT) has a bot check and cannot be filed automatically. Husted (OH) took his form down.
+1. Merge #153 before 2026-12-16, then confirm Ohio shows Moreno and Brown on 12-16.
+2. Nevada local roster: 258 of 272 seats were last verified 2026-09-28, before the November election; new terms start in January.
 3. Phone scripts: the letter screen offers "Make a phone call", but the main writing path has no phone branch. Confirm in the running app (feature F-09), then fix or remove the choice.
-4. Feature list: add checks for state and local routing (F-11, F-12) and a signed-in test account for the organization features (F-34 to F-38).
+4. Owner decision: wire the reCAPTCHA flow for the six offices above.
+5. Feature list: add checks for state and local routing (F-11, F-12) and a signed-in test account for the organization features (F-34 to F-38).
 
 ## Known gaps
 
