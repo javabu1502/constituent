@@ -33,6 +33,11 @@ describe('bodyStatus', () => {
     expect(bodyStatus(r, b, calendar, '2027-01-05').status).toMatchObject({ kind: 'stale', since: '2027-01-04' });
   });
 
+  it('uses a body\'s own seating date over the state\'s', () => {
+    const r = recipe({ seated_overrides: { '2026-11-03': { date: '2027-01-04', confidence: 'confirmed' } } });
+    expect(bodyStatus(r, body('2026-09-28'), calendar, '2026-12-11').status).toMatchObject({ kind: 'upcoming', seated: '2027-01-04' });
+  });
+
   it('uses the election date when no seating date is known', () => {
     const t = turnoversFor(recipe(), calendar).find((x) => x.election === '2028-11-07')!;
     expect(t.seated).toBe('2028-11-07');

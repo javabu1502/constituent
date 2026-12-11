@@ -41,6 +41,8 @@ export interface Recipe {
   district_map?: string;
   map_source?: string;
   quirks?: string[];
+  /** This body's own seating date for an election in the state calendar, when it differs from the state's date for its type. */
+  seated_overrides?: Record<string, SeatedDate>;
   /** A body-specific election, such as a special election for one seat. */
   extra_turnovers?: Array<{ election: string; seated: string | null; confidence: SeatedDate['confidence']; note?: string }>;
 }
@@ -85,7 +87,7 @@ function addDays(day: string, n: number): string {
 /** Every turnover that applies to one body: the state's for its type, plus its own. */
 export function turnoversFor(recipe: Recipe, calendar: Turnover[]): Array<{ election: string; seated: string; confidence: SeatedDate['confidence'] }> {
   const out = calendar.map((t) => {
-    const s = t.seated?.[recipe.type];
+    const s = recipe.seated_overrides?.[t.election] ?? t.seated?.[recipe.type];
     // No known seating date: the election date stands in, so a refresh is due as soon as the votes are in.
     return { election: t.election, seated: s?.date ?? t.election, confidence: s?.confidence ?? 'to-verify' };
   });
