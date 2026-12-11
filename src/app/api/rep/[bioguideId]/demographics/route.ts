@@ -2,8 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase';
 import { getFederalLegislatorBio } from '@/lib/legislators';
 import { fetchDistrictDemographics } from '@/lib/census-api';
+import { readShared, writeShared } from '@/lib/shared-cache';
 
-const PUBLIC_USER_ID = '00000000-0000-0000-0000-000000000000';
 const CACHE_TTL_MS = 90 * 24 * 60 * 60 * 1000; // 90 days
 
 export async function GET(
@@ -25,12 +25,7 @@ export async function GET(
   const feedType = `public-demographics-${bioguideId}`;
 
   // Check cache
-  const { data: cached } = await admin
-    .from('feed_cache')
-    .select('data, fetched_at')
-    .eq('user_id', PUBLIC_USER_ID)
-    .eq('feed_type', feedType)
-    .single();
+  const cached = await readShared(admin, feedType);
 
   if (cached && Date.now() - new Date(cached.fetched_at).getTime() < CACHE_TTL_MS) {
     return NextResponse.json(cached.data, {
@@ -53,12 +48,7 @@ export async function GET(
     const payload = { demographics };
 
     // Cache result
-    await admin
-      .from('feed_cache')
-      .upsert(
-        { user_id: PUBLIC_USER_ID, feed_type: feedType, data: payload, fetched_at: new Date().toISOString() },
-        { onConflict: 'user_id,feed_type' }
-      );
+    await writeShared(admin, feedType, payload);
 
     return NextResponse.json(payload, {
       headers: { 'Cache-Control': 'public, s-maxage=86400, stale-while-revalidate=604800' },

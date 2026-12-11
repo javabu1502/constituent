@@ -17,9 +17,9 @@ import type {
   LobbyingClient,
   LobbyingFirm,
 } from '@/lib/types';
+import { readShared, writeShared } from '@/lib/shared-cache';
 
 const CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
-const PUBLIC_USER_ID = '00000000-0000-0000-0000-000000000000';
 
 export async function GET(
   request: NextRequest,
@@ -35,12 +35,7 @@ export async function GET(
   const cacheKey = `public-lobbying-${bioguideId}`;
 
   // Check cache
-  const { data: cached } = await admin
-    .from('feed_cache')
-    .select('data, fetched_at')
-    .eq('user_id', PUBLIC_USER_ID)
-    .eq('feed_type', cacheKey)
-    .single();
+  const cached = await readShared(admin, cacheKey);
 
   if (cached && Date.now() - new Date(cached.fetched_at).getTime() < CACHE_TTL_MS) {
     return NextResponse.json(cached.data as LobbyingResponse, {
@@ -132,12 +127,7 @@ export async function GET(
   };
 
   // Cache for 7 days
-  await admin
-    .from('feed_cache')
-    .upsert(
-      { user_id: PUBLIC_USER_ID, feed_type: cacheKey, data: payload, fetched_at: new Date().toISOString() },
-      { onConflict: 'user_id,feed_type' }
-    );
+  await writeShared(admin, cacheKey, payload);
 
   return NextResponse.json(payload, {
     headers: { 'Cache-Control': 'public, s-maxage=3600, stale-while-revalidate=86400' },

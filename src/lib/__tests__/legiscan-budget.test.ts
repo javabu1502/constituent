@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 const single = vi.fn();
 const upsert = vi.fn(() => Promise.resolve({ error: null }));
 const from = vi.fn(() => ({
-  select: () => ({ eq: () => ({ eq: () => ({ single }) }) }),
+  select: () => ({ eq: () => ({ maybeSingle: single }) }),
   upsert,
 }));
 
@@ -18,6 +18,14 @@ beforeEach(() => {
 });
 
 describe('claimLegiscanBudget', () => {
+  // The per-user cache rejected every write of this counter, so it never counted.
+  it('keeps the count in the shared cache, not the per-user one', async () => {
+    single.mockResolvedValue({ data: null });
+    await claimLegiscanBudget(1);
+    expect(from).toHaveBeenCalledWith('content_cache');
+    expect(from).not.toHaveBeenCalledWith('feed_cache');
+  });
+
   it('allows a claim that fits and records the new total', async () => {
     single.mockResolvedValue({ data: { data: { used: 100 } } });
     expect(await claimLegiscanBudget(25)).toBe(true);
@@ -54,7 +62,7 @@ describe('claimLegiscanBudget', () => {
     const now = new Date();
     const expected = `legiscan-budget-${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}`;
     expect(upsert).toHaveBeenCalledWith(
-      expect.objectContaining({ feed_type: expected }),
+      expect.objectContaining({ cache_key: expected }),
       expect.anything(),
     );
   });

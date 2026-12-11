@@ -6,6 +6,7 @@ import { summaryLimiter, getClientIp } from '@/lib/rate-limit';
 import { verifyTurnstile } from '@/lib/turnstile';
 import { enforceDailyQuota, resolveUsageIdentity } from '@/lib/usage-quota';
 import { errInfo } from '@/lib/safe-log';
+import { readShared, writeShared } from '@/lib/shared-cache';
 
 interface BillSummaryRequest {
   bill_number: string;
@@ -75,12 +76,7 @@ export async function POST(request: NextRequest) {
   };
 
   // Check cache
-  const { data: cached } = await admin
-    .from('feed_cache')
-    .select('data, fetched_at')
-    .eq('user_id', 'public')
-    .eq('feed_type', cacheKey)
-    .single();
+  const cached = await readShared(admin, cacheKey);
 
   if (cached?.data) {
     const cachedSummary = cached.data as BillSummary;
@@ -163,12 +159,7 @@ export async function POST(request: NextRequest) {
     // Cache the summary (without personal_relevance, which is user-specific)
     const cacheData: BillSummary = { ...billSummary };
     delete cacheData.personal_relevance;
-    await admin
-      .from('feed_cache')
-      .upsert(
-        { user_id: 'public', feed_type: cacheKey, data: cacheData, fetched_at: new Date().toISOString() },
-        { onConflict: 'user_id,feed_type' }
-      );
+    await writeShared(admin, cacheKey, cacheData);
 
     return NextResponse.json({ summary: billSummary, cached: false });
   } catch (error) {

@@ -4,9 +4,9 @@ import { getStateLegislators } from '@/lib/state-legislators';
 import { createAdminClient } from '@/lib/supabase';
 import { fetchWikipediaBio } from '@/lib/wikipedia-bio';
 import { summaryLimiter, getClientIp } from '@/lib/rate-limit';
+import { readShared, writeShared } from '@/lib/shared-cache';
 
 const CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
-const PUBLIC_USER_ID = '00000000-0000-0000-0000-000000000000'; // nil UUID for shared/public cache
 
 /**
  * Fetch committee memberships for a state legislator from Open States GraphQL
@@ -94,12 +94,7 @@ export async function GET(request: NextRequest) {
   const admin = createAdminClient();
 
   // Check cache — skip if committees are missing (likely a previous fetch failure)
-  const { data: cached } = await admin
-    .from('feed_cache')
-    .select('data, fetched_at')
-    .eq('user_id', PUBLIC_USER_ID)
-    .eq('feed_type', cacheKey)
-    .single();
+  const cached = await readShared(admin, cacheKey);
 
   if (cached?.data && Date.now() - new Date(cached.fetched_at).getTime() < CACHE_TTL_MS) {
     const cachedBio = cached.data as Record<string, unknown>;
@@ -193,12 +188,7 @@ export async function GET(request: NextRequest) {
     };
 
     // Cache
-    await admin
-      .from('feed_cache')
-      .upsert(
-        { user_id: PUBLIC_USER_ID, feed_type: cacheKey, data: result, fetched_at: new Date().toISOString() },
-        { onConflict: 'user_id,feed_type' }
-      );
+    await writeShared(admin, cacheKey, result);
 
     return NextResponse.json(result);
   }
@@ -245,12 +235,7 @@ export async function GET(request: NextRequest) {
   };
 
   // Cache
-  await admin
-    .from('feed_cache')
-    .upsert(
-      { user_id: PUBLIC_USER_ID, feed_type: cacheKey, data: result, fetched_at: new Date().toISOString() },
-      { onConflict: 'user_id,feed_type' }
-    );
+  await writeShared(admin, cacheKey, result);
 
   return NextResponse.json(result);
 }

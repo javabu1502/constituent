@@ -1584,6 +1584,10 @@ export function CampaignForm({
                     </li>
                   ))}
                 </ul>
+                <p className="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
+                  State bill data from{' '}
+                  <a href="https://legiscan.com" target="_blank" rel="noopener noreferrer" className="underline hover:text-gray-700 dark:hover:text-gray-200">LegiScan</a>.
+                </p>
               </div>
             )}
 
