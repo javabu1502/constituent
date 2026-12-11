@@ -1,0 +1,40 @@
+name: Local roster check
+
+# Which hand-built local rosters are out of date. A body is stale once election
+# winners have taken office since its seats were last verified. The dates come
+# from the calendars in src/data/local/recipes/. Reads files only; nothing is
+# fetched from any city or county site.
+#
+# Opens one issue per week while anything is stale, and none when all is current.
+on:
+  schedule:
+    - cron: '0 10 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Check
+        id: check
+        run: |
+          set +e
+          npx tsx scripts/local-roster-check.ts --markdown > report.md
+          echo "status=$?" >> "$GITHUB_OUTPUT"
+          cat report.md
+      - name: Open an issue when something is stale
+        if: steps.check.outputs.status != '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh issue create --title "Local rosters need a refresh ($(date +%F))" --body-file report.md

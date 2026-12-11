@@ -18,6 +18,8 @@ the body's inbox), `contactFormUrl`, `phone`, `website`, `photoUrl`, `termEnd`,
 `sourceUrl`, `verifiedAt` (YYYY-MM-DD), `unverified` (true = name known, not
 confirmed on an official page this cycle; still shown, never emailed).
 
+How each body's list is built, and when winners take office, is in `recipes/<state>.yaml`; the refresh procedure is in `docs/local-rosters.md`, and `npx tsx scripts/local-roster-check.ts` lists stale bodies.
+
 Refresh after every general election (next: November 3, 2026; new terms start
 January 2027) and on resignations/appointments. Never invent an email.
 

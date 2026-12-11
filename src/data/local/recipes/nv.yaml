@@ -1,0 +1,418 @@
+# How each NV local roster in src/data/local/nv.json is built and kept current.
+# Read by scripts/local-roster-check.ts and by whoever (person or agent) refreshes a body.
+# The procedure is in docs/local-rosters.md. Update a recipe in the same change that updates its body.
+state: NV
+# When winners take office, by body type, for each election that changes local seats.
+# confidence: confirmed (read from an official source), observed (we saw the turnover happen by that date),
+# or to-verify (a reasonable reading of state law not yet confirmed). A to-verify date is treated as real by
+# the check but should be confirmed the first time it is used.
+calendar:
+  - election: 2026-11-03
+    seated:
+      city: { date: 2026-11-23, confidence: observed, note: "Cities seat winners on canvass in November; Reno and Sparks had turned over by 2026-11-23." }
+      county: { date: 2027-01-04, confidence: to-verify, note: "First Monday in January, as stated in scripts/refresh-nv-local-2026-11-23.ts; source not recorded." }
+      school_district: { date: 2027-01-04, confidence: to-verify, note: "Assumed to match the counties." }
+  - election: 2028-11-07
+    seated: {}
+bodies:
+  - name: "Boulder City City Council"
+    type: city
+    geoid: "3206500"
+    roster_url: "https://www.bcnv.org/941/Meet-the-Council"
+    seats_expected: 5
+    seat_rule: "at-large"
+    contact: "5 individual emails"
+  - name: "Caliente City Council"
+    type: city
+    geoid: "3208500"
+    roster_url: "https://www.cityofcaliente.com/city-council/"
+    seats_expected: 5
+    seat_rule: "at-large"
+    contact: "5 by the body's shared inbox"
+  - name: "Carlin City Council"
+    type: city
+    geoid: "3208900"
+    roster_url: "https://www.cityofcarlin.com/government/city_council/index.php"
+    seats_expected: 4
+    seat_rule: "at-large"
+    contact: "4 by the body's shared inbox"
+  - name: "Carson City Board of Supervisors"
+    type: city
+    geoid: "32510"
+    roster_url: "https://www.carsoncity.gov/government/board-of-supervisors/contact-us"
+    seats_expected: 5
+    seat_rule: "at-large"
+    contact: "3 individual emails; 2 with no published contact"
+    quirks:
+      - "Consolidated city-county: Carson City is both, so it is filed as a city here. All 5 seats are marked unverified."
+  - name: "Elko City Council"
+    type: city
+    geoid: "3222500"
+    roster_url: "https://www.elkocity.com/government/city_council.php"
+    seats_expected: 5
+    seat_rule: "at-large"
+    contact: "5 by the body's shared inbox"
+  - name: "Ely City Council"
+    type: city
+    geoid: "3223500"
+    roster_url: "https://www.cityofelynv.gov/ely_city_council/"
+    seats_expected: 6
+    seat_rule: "at-large"
+    contact: "6 individual emails"
+  - name: "Fallon City Council"
+    type: city
+    geoid: "3224100"
+    roster_url: "https://www.fallonnevada.gov/government/city-council/"
+    seats_expected: 4
+    seat_rule: "ward"
+    contact: "3 individual emails; 1 by contact form only"
+  - name: "Fernley City Council"
+    type: city
+    geoid: "3224900"
+    roster_url: "https://www.cityoffernley.org/132/Mayor-and-City-Council"
+    seats_expected: 6
+    seat_rule: "ward"
+    contact: "5 individual emails; 1 with no published contact"
+  - name: "Henderson City Council"
+    type: city
+    geoid: "3231900"
+    roster_url: "https://elections.clarkcountynv.gov/VoterRequestsTV/VoterRegistrationTotals/ELECOFF.PDF"
+    seats_expected: 5
+    seat_rule: "ward"
+    contact: "5 with no published contact"
+    district_map: "henderson-wards"
+    map_source: "https://maps.cityofhenderson.com/arcgis/rest/services/public/OpenDataAdministrativeBoundaries/MapServer/2"
+    quirks:
+      - "All 5 seats are marked unverified with no published contact: names were not confirmed on an official page this cycle."
+  - name: "Las Vegas City Council"
+    type: city
+    geoid: "3240000"
+    roster_url: "https://www.lasvegasnevada.gov/Government/Mayor-City-Council/Mayor"
+    seats_expected: 7
+    seat_rule: "ward"
+    contact: "7 by contact form only"
+    district_map: "las-vegas-wards"
+    map_source: "https://services1.arcgis.com/F1v0ufATbBQScMtY/arcgis/rest/services/Council_Wards/FeatureServer/337"
+    quirks:
+      - "Every seat uses a contact form; no member emails are published."
+  - name: "Lovelock City Council"
+    type: city
+    geoid: "3243000"
+    roster_url: "https://cityoflovelock.com/city-council"
+    seats_expected: 4
+    seat_rule: "at-large"
+    contact: "4 by the body's shared inbox"
+  - name: "Mesquite City Council"
+    type: city
+    geoid: "3246000"
+    roster_url: "https://www.mesquitenv.gov/elected-officials"
+    seats_expected: 6
+    seat_rule: "at-large"
+    contact: "6 individual emails"
+  - name: "North Las Vegas City Council"
+    type: city
+    geoid: "3251800"
+    roster_url: "https://elections.clarkcountynv.gov/VoterRequestsTV/VoterRegistrationTotals/ELECOFF.PDF"
+    seats_expected: 5
+    seat_rule: "ward"
+    contact: "5 with no published contact"
+    district_map: "north-las-vegas-wards"
+    map_source: "https://maps.clarkcountynv.gov/arcgis/rest/services/OpenData/PoliticalBoundaries/MapServer/5"
+    quirks:
+      - "All 5 seats are marked unverified with no published contact."
+      - "The ward map comes from Clark County GIS; no city GIS host was found."
+  - name: "Reno City Council"
+    type: city
+    geoid: "3260600"
+    roster_url: "https://www.reno.gov/government/city-council/"
+    seats_expected: 7
+    seat_rule: "ward"
+    contact: "7 by contact form only"
+    district_map: "reno-wards"
+    map_source: "https://services5.arcgis.com/RjM4BJrv5ZkqP4XC/arcgis/rest/services/Final_Option_E/FeatureServer/1"
+    quirks:
+      - "Publishes no member email addresses, only a scheduling form; every seat uses the form."
+      - "The roster page is built in JavaScript: read it in a browser, not with a plain fetch."
+      - "Ward 6 was redrawn in 2022; the map is the city's \"Reno 6 Ward Map\"."
+  - name: "Sparks City Council"
+    type: city
+    geoid: "3268400"
+    roster_url: "https://www.sparksnv.gov/government/city_council_mayor/index.php"
+    seats_expected: 6
+    seat_rule: "ward"
+    contact: "6 individual emails"
+    district_map: "sparks-wards"
+    map_source: "https://wcgisweb.washoecounty.us/arcgis/rest/services/OpenData/OpenData/FeatureServer/121"
+    quirks:
+      - "The roster page is built in JavaScript: read it in a browser."
+      - "Every member address is a mailto link on the roster page."
+      - "The ward map is published by Washoe County, not the city."
+  - name: "Wells City Council"
+    type: city
+    geoid: "3283000"
+    roster_url: "https://cityofwellsnv.com/wp-content/uploads/2026/08/072826.pdf"
+    seats_expected: 5
+    seat_rule: "at-large"
+    contact: "5 by the body's shared inbox"
+  - name: "West Wendover City Council"
+    type: city
+    geoid: "3283730"
+    roster_url: "https://web.archive.org/web/20260814184948/https://www.westwendovercity.com/government/governing-board/office-of-city-council"
+    seats_expected: 6
+    seat_rule: "at-large"
+    contact: "6 with no published contact"
+  - name: "Winnemucca City Council"
+    type: city
+    geoid: "3284800"
+    roster_url: "https://web.archive.org/web/20230605224113/https://winnemuccacity.org/mayor-city-council-and-administration/"
+    seats_expected: 6
+    seat_rule: "at-large"
+    contact: "6 by the body's shared inbox"
+    quirks:
+      - "All 6 seats are marked unverified."
+  - name: "Yerington City Council"
+    type: city
+    geoid: "3285400"
+    roster_url: "https://yerington.net/190/Yerington-City-Council"
+    seats_expected: 5
+    seat_rule: "at-large"
+    contact: "5 individual emails"
+  - name: "Board of Eureka County Commissioners"
+    type: county
+    geoid: "32011"
+    roster_url: "https://www.eurekacountynv.gov/departments/commissioners/"
+    seats_expected: 3
+    seat_rule: "mixed"
+    contact: "3 by the body's shared inbox"
+  - name: "Churchill County Board of County Commissioners"
+    type: county
+    geoid: "32001"
+    roster_url: "https://www.churchillcountynv.gov/128/County-Commissioners"
+    seats_expected: 3
+    seat_rule: "district"
+    contact: "3 individual emails"
+  - name: "Clark County Board of County Commissioners"
+    type: county
+    geoid: "32003"
+    roster_url: "https://www.clarkcountynv.gov/government/board_of_county_commissioners/"
+    seats_expected: 7
+    seat_rule: "district"
+    contact: "7 individual emails"
+    district_map: "clark-commission"
+    map_source: "https://maps.clarkcountynv.gov/arcgis/rest/services/AdminServ/CommissionerDistrict_p/FeatureServer/0"
+  - name: "Douglas County Board of County Commissioners"
+    type: county
+    geoid: "32005"
+    roster_url: "https://www.douglascountynv.gov/government/board-of-county-commissioners"
+    seats_expected: 5
+    seat_rule: "mixed"
+    contact: "5 with no published contact"
+  - name: "Elko County Board of Commissioners"
+    type: county
+    geoid: "32007"
+    roster_url: "https://www.elkocountynv.net/boards/commissioners/commission/members19.php"
+    seats_expected: 5
+    seat_rule: "district"
+    contact: "5 individual emails"
+  - name: "Esmeralda County Board of County Commissioners"
+    type: county
+    geoid: "32009"
+    roster_url: "https://www.accessesmeralda.com/county_offices/commissioners/index.php"
+    seats_expected: 3
+    seat_rule: "district"
+    contact: "3 individual emails"
+  - name: "Humboldt County Board of Commissioners"
+    type: county
+    geoid: "32013"
+    roster_url: "https://www.humboldtcountynv.gov/350/Profiles"
+    seats_expected: 5
+    seat_rule: "district"
+    contact: "5 with no published contact"
+  - name: "Lander County Board of Commissioners"
+    type: county
+    geoid: "32015"
+    roster_url: "https://www.landercountynv.org/government/commissioners/district_1.php"
+    seats_expected: 5
+    seat_rule: "district"
+    contact: "5 individual emails"
+  - name: "Lincoln County Board of Commissioners"
+    type: county
+    geoid: "32017"
+    roster_url: "https://lincolncountynv.org/departments/commissioners/board-of-commissioners/"
+    seats_expected: 5
+    seat_rule: "district"
+    contact: "5 with no published contact"
+  - name: "Lyon County Board of Commissioners"
+    type: county
+    geoid: "32019"
+    roster_url: "https://www.lyon-county.org/205/Board-of-Commissioners"
+    seats_expected: 5
+    seat_rule: "mixed"
+    contact: "5 individual emails"
+  - name: "Mineral County Board of County Commissioners"
+    type: county
+    geoid: "32021"
+    roster_url: "https://mineralcountynv.us/government/board_of_county_commissioners/meet_the_board.php"
+    seats_expected: 3
+    seat_rule: "at-large"
+    contact: "3 individual emails"
+  - name: "Nye County Board of County Commissioners"
+    type: county
+    geoid: "32023"
+    roster_url: "https://www.nyecountynv.gov/552/Board-of-County-Commissioners"
+    seats_expected: 5
+    seat_rule: "district"
+    contact: "5 individual emails"
+  - name: "Pershing County Board of Commissioners"
+    type: county
+    geoid: "32027"
+    roster_url: "https://www.pershingcountynv.gov/government/board_of_commissioners/index.php"
+    seats_expected: 3
+    seat_rule: "at-large"
+    contact: "3 individual emails"
+  - name: "Storey County Board of County Commissioners"
+    type: county
+    geoid: "32029"
+    roster_url: "https://www.storeycounty.org/Directory.aspx?did=20"
+    seats_expected: 3
+    seat_rule: "mixed"
+    contact: "3 individual emails"
+  - name: "Washoe County Board of County Commissioners"
+    type: county
+    geoid: "32031"
+    roster_url: "https://www.washoecounty.gov/bcc/profile/index.php"
+    seats_expected: 5
+    seat_rule: "district"
+    contact: "5 individual emails"
+    district_map: "washoe-commission"
+    map_source: "https://wcgisweb.washoecounty.us/arcgis/rest/services/OpenData/OpenData/FeatureServer/4"
+  - name: "White Pine County Board of County Commissioners"
+    type: county
+    geoid: "32033"
+    roster_url: "https://www.whitepinecounty.net/89/Board-of-Commissioners"
+    seats_expected: 5
+    seat_rule: "at-large"
+    contact: "5 by the body's shared inbox"
+  - name: "Carson City School District Board of Trustees"
+    type: school_district
+    geoid: "3200390"
+    roster_url: "https://www.carsoncityschools.com/our-district/school-board"
+    seats_expected: 7
+    seat_rule: "district"
+    contact: "7 individual emails"
+  - name: "Churchill County School District Board of Trustees"
+    type: school_district
+    geoid: "3200030"
+    roster_url: "https://www.churchillcsd.com/our-district/board-of-trustees/meet-the-board"
+    seats_expected: 7
+    seat_rule: "at-large"
+    contact: "7 individual emails"
+  - name: "Clark County School District Board of School Trustees"
+    type: school_district
+    geoid: "3200060"
+    roster_url: "https://www.ccsd.net/trustees/"
+    seats_expected: 11
+    seat_rule: "district"
+    contact: "11 by contact form only"
+    district_map: "ccsd-trustees"
+    map_source: "https://services1.arcgis.com/F1v0ufATbBQScMtY/arcgis/rest/services/CCSD_Trustees_2020_JAN_2025/FeatureServer/2"
+  - name: "Douglas County School District Board of Trustees"
+    type: school_district
+    geoid: "3200090"
+    roster_url: "https://www.dcsd.net/header-nav-poal-board/board-members"
+    seats_expected: 7
+    seat_rule: "district"
+    contact: "7 individual emails"
+  - name: "Elko County School District Board of Trustees"
+    type: school_district
+    geoid: "3200120"
+    roster_url: "https://web.archive.org/web/20260113054238/https://www.ecsdnv.net/page/board-of-trustees"
+    seats_expected: 7
+    seat_rule: "district"
+    contact: "7 individual emails"
+  - name: "Esmeralda County School District Board of Trustees"
+    type: school_district
+    geoid: "3200150"
+    roster_url: "https://www.esmeraldacountyschools.com/en-US/board-of-trustees-e354cb9b/meet-the-board-members-3c165166"
+    seats_expected: 2
+    seat_rule: "at-large"
+    contact: "2 individual emails"
+  - name: "Eureka County School District Board of Trustees"
+    type: school_district
+    geoid: "3200180"
+    roster_url: "https://www.eureka.k12.nv.us/school_board"
+    seats_expected: 5
+    seat_rule: "district"
+    contact: "5 with no published contact"
+  - name: "Humboldt County School District Board of Trustees"
+    type: school_district
+    geoid: "3200210"
+    roster_url: "https://www.hcsdnv.com/our-district/board-of-trustees"
+    seats_expected: 6
+    seat_rule: "district"
+    contact: "6 individual emails"
+  - name: "Lander County School District Board of Trustees"
+    type: school_district
+    geoid: "3200240"
+    roster_url: "https://www.lander.k12.nv.us/about/board-of-trustees"
+    seats_expected: 5
+    seat_rule: "district"
+    contact: "5 with no published contact"
+  - name: "Lincoln County School District Board of Trustees"
+    type: school_district
+    geoid: "3200270"
+    roster_url: "https://www.lcsdnv.com/page/Meet-the-Board/14848/Index.html"
+    seats_expected: 5
+    seat_rule: "district"
+    contact: "5 by the body's shared inbox"
+  - name: "Lyon County School District Board of Trustees"
+    type: school_district
+    geoid: "3200300"
+    roster_url: "https://www.lyoncsd.org/board-of-trustees/district-i-vii-trustees"
+    seats_expected: 7
+    seat_rule: "district"
+    contact: "7 individual emails"
+  - name: "Mineral County School District Board of Trustees"
+    type: school_district
+    geoid: "3200330"
+    roster_url: "https://www.nvmcsd.org/school-board/meet-the-board"
+    seats_expected: 4
+    seat_rule: "at-large"
+    contact: "4 with no published contact"
+  - name: "Nye County School District Board of Trustees"
+    type: school_district
+    geoid: "3200360"
+    roster_url: "https://www.nye.k12.nv.us/page/board-of-trustees-information"
+    seats_expected: 6
+    seat_rule: "district"
+    contact: "6 with no published contact"
+  - name: "Pershing County School District Board of Trustees"
+    type: school_district
+    geoid: "3200420"
+    roster_url: "https://web.archive.org/web/20260813101947/https://www.pcsdnv.com/o/pcsd/page/board-of-education"
+    seats_expected: 5
+    seat_rule: "at-large"
+    contact: "5 individual emails"
+  - name: "Storey County School District Board of Trustees"
+    type: school_district
+    geoid: "3200450"
+    roster_url: "https://www.storeynv.com/departments/school-board"
+    seats_expected: 5
+    seat_rule: "district"
+    contact: "5 by the body's shared inbox"
+  - name: "Washoe County School District Board of Trustees"
+    type: school_district
+    geoid: "3200480"
+    roster_url: "https://www.washoeschools.net/trustees/board-of-trustees/meet-the-trustees"
+    seats_expected: 7
+    seat_rule: "mixed"
+    contact: "7 individual emails"
+    district_map: "wcsd-trustees"
+    map_source: "https://wcgisweb.washoecounty.us/arcgis/rest/services/OpenData/OpenData/FeatureServer/119"
+  - name: "White Pine County School District Board of Trustees"
+    type: school_district
+    geoid: "3200510"
+    roster_url: "https://www.whitepine.k12.nv.us/Trustees"
+    seats_expected: 4
+    seat_rule: "district"
+    contact: "4 with no published contact"
