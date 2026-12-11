@@ -9,7 +9,7 @@ state: NV
 calendar:
   - election: 2026-11-03
     seated:
-      city: { date: 2026-11-23, confidence: observed, note: "Cities seat winners on canvass in November; Reno and Sparks had turned over by 2026-11-23." }
+      city: { date: 2026-11-23, confidence: observed, note: "Varies by city charter. Reno and Sparks had turned over by 2026-11-23; Fernley swore in 2026-11-18 and Las Vegas 2026-12-02. A city that seats later records its own date in seated_overrides." }
       county: { date: 2027-01-04, confidence: to-verify, note: "First Monday in January, as stated in scripts/refresh-nv-local-2026-11-23.ts; source not recorded." }
       school_district: { date: 2027-01-04, confidence: to-verify, note: "Assumed to match the counties." }
   - election: 2028-11-07
@@ -29,6 +29,8 @@ bodies:
     seats_expected: 5
     seat_rule: "at-large"
     contact: "5 by the body's shared inbox"
+    quirks:
+      - "2026 election: mayor plus 2 council seats were on the ballot (city notice flyer https://www.cityofcaliente.com/wp-content/uploads/2026/01/Notice-of-City-Offices-for-2026-Election-flyer.pdf). Results are in Lincoln County, not found."
   - name: "Carlin City Council"
     type: city
     geoid: "3208900"
@@ -36,6 +38,8 @@ bodies:
     seats_expected: 4
     seat_rule: "at-large"
     contact: "4 by the body's shared inbox"
+    quirks:
+      - "Page not updated after the Nov 2026 election: three members still show terms ending 2026."
   - name: "Carson City Board of Supervisors"
     type: city
     geoid: "32510"
@@ -45,13 +49,20 @@ bodies:
     contact: "3 individual emails; 2 with no published contact"
     quirks:
       - "Consolidated city-county: Carson City is both, so it is filed as a city here. All 5 seats are marked unverified."
+      - The city site returns 403 to automated browsers (checked 2026-12-11). A person must read the roster.
   - name: "Elko City Council"
     type: city
+    seated_overrides:
+      "2026-11-03": { date: 2027-01-04, confidence: confirmed, note: "City Resolution 17-26: winners sworn in 2027-01-04." }
     geoid: "3222500"
     roster_url: "https://www.elkocity.com/government/city_council.php"
     seats_expected: 5
     seat_rule: "at-large"
     contact: "5 by the body's shared inbox"
+    quirks:
+      - "Winners of the 2026 election are sworn in the first Monday in January (Jan 4, 2027), NOT by Nov 23. Resolution 17-26 (official): Giovanni Puccinelli elected Mayor; Chip Stone (re-elected) and James Q. \"Jim\" Winer elected to Council, all effective 2027-01-04. After that: Mayor Puccinelli, Council Stone, Winer, Morris, Lostra; Keener and Puccinelli's council seat turn over. Refresh in January."
+      - Each council member page has an individual email even though the roster page only shows a shared Email link. Roster page lists names only; titles from member pages.
+      - "Roster page text lists 'Mayor Keener' then 4 names; member pages: councilan_giovanni_puccinelli (sic), councilman_clair_morris, councilman_chip_stone, marissa_lostra."
   - name: "Ely City Council"
     type: city
     geoid: "3223500"
@@ -59,6 +70,8 @@ bodies:
     seats_expected: 6
     seat_rule: "at-large"
     contact: "6 individual emails"
+    quirks:
+      - "Mayor is not on the council roster page; read from /mayor-city-of-ely-nevada/. 2026 city elections: city posted 'Notice of Candidates Declared Elected' (https://www.cityofelynv.gov/elections-for-city-of-ely-nevada/), content not machine-readable."
   - name: "Fallon City Council"
     type: city
     geoid: "3224100"
@@ -73,6 +86,9 @@ bodies:
     seats_expected: 6
     seat_rule: "ward"
     contact: "5 individual emails; 1 with no published contact"
+    quirks:
+      - New members (Bickerton, Skinner, Rhyno) have no individual email on their pages; the shared CityCouncil@CityofFernley.org appears on member pages (Zoberski, Mendoza, Torres) but not theirs. Zoberski and Torres pages still say 'term expires 2024' (stale page text).
+      - Members sworn in 2026-11-18 have pages with no email; the council inbox CityCouncil@CityofFernley.org (printed on the other members' pages) is used for them as a shared inbox.
   - name: "Henderson City Council"
     type: city
     geoid: "3231900"
@@ -84,6 +100,7 @@ bodies:
     map_source: "https://maps.cityofhenderson.com/arcgis/rest/services/public/OpenDataAdministrativeBoundaries/MapServer/2"
     quirks:
       - "All 5 seats are marked unverified with no published contact: names were not confirmed on an official page this cycle."
+      - The city site returns 403 to automated browsers (checked 2026-12-11). A person must read the roster.
   - name: "Las Vegas City Council"
     type: city
     geoid: "3240000"
@@ -109,6 +126,8 @@ bodies:
     seats_expected: 6
     seat_rule: "at-large"
     contact: "6 individual emails"
+    quirks:
+      - Elected-officials page lists staggered four-year terms but no term-end dates
   - name: "North Las Vegas City Council"
     type: city
     geoid: "3251800"
@@ -119,8 +138,9 @@ bodies:
     district_map: "north-las-vegas-wards"
     map_source: "https://maps.clarkcountynv.gov/arcgis/rest/services/OpenData/PoliticalBoundaries/MapServer/5"
     quirks:
-      - "All 5 seats are marked unverified with no published contact."
-      - "The ward map comes from Clark County GIS; no city GIS host was found."
+      - All 5 seats are marked unverified with no published contact.
+      - The ward map comes from Clark County GIS; no city GIS host was found.
+      - The city site returns 403 to automated browsers (checked 2026-12-11). A person must read the roster.
   - name: "Reno City Council"
     type: city
     geoid: "3260600"
@@ -150,10 +170,12 @@ bodies:
   - name: "Wells City Council"
     type: city
     geoid: "3283000"
-    roster_url: "https://cityofwellsnv.com/wp-content/uploads/2026/08/072826.pdf"
+    roster_url: "https://cityofwellsnv.com/about/contact/"
     seats_expected: 5
     seat_rule: "at-large"
     contact: "5 by the body's shared inbox"
+    quirks:
+      - Roster is the 'City of Wells | Board of Councilmen' block on the City Directory page; no individual emails or phones. Only the city manager's address (citymanager@cityofwellsnv.com) is shown. Jonathan Goolsby is titled Vice-Mayor.
   - name: "West Wendover City Council"
     type: city
     geoid: "3283730"
@@ -161,15 +183,18 @@ bodies:
     seats_expected: 6
     seat_rule: "at-large"
     contact: "6 with no published contact"
+    quirks:
+      - The city site returns 403 to automated browsers (checked 2026-12-11). A person must read the roster.
   - name: "Winnemucca City Council"
     type: city
     geoid: "3284800"
-    roster_url: "https://web.archive.org/web/20230605224113/https://winnemuccacity.org/mayor-city-council-and-administration/"
+    roster_url: "https://www.winnemuccacity.org/aboutCityCouncil"
     seats_expected: 6
     seat_rule: "at-large"
     contact: "6 by the body's shared inbox"
     quirks:
-      - "All 6 seats are marked unverified."
+      - All 6 seats are marked unverified.
+      - "Names and terms are on /aboutCityCouncil; individual emails are on /contactUs. The contactUs page is stale: it still lists Richard Stone (mayor@winnemuccacity.org) and Theresa Mavity, so no email is recorded for Ross or Casalez. Site is a JS app (OCV); the old archive.org URL is no longer needed."
   - name: "Yerington City Council"
     type: city
     geoid: "3285400"
@@ -177,6 +202,8 @@ bodies:
     seats_expected: 5
     seat_rule: "at-large"
     contact: "5 individual emails"
+    quirks:
+      - Council page lists 4 members as of 2026-12-11 (Martin missing); a fifth seat may be vacant or the page is stale. No terms or election results on the page.
   - name: "Board of Eureka County Commissioners"
     type: county
     geoid: "32011"

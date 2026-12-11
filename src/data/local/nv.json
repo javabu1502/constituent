@@ -1,6 +1,6 @@
 {
   "state": "NV",
-  "updatedAt": "2026-11-23",
+  "updatedAt": "2026-12-11",
   "bodies": [
     {
       "type": "city",
@@ -40,7 +40,7 @@
           "photoUrl": "https://www.bcnv.org/ImageRepository/Document?documentId=9459",
           "termEnd": "2028",
           "sourceUrl": "https://www.bcnv.org/941/Meet-the-Council",
-          "verifiedAt": "2026-09-28",
+          "verifiedAt": "2026-12-11",
           "unverified": false
         },
         {
@@ -88,7 +88,7 @@
           "photoUrl": "https://www.bcnv.org/ImageRepository/Document?documentId=14763",
           "termEnd": "2028",
           "sourceUrl": "https://www.bcnv.org/941/Meet-the-Council",
-          "verifiedAt": "2026-09-28",
+          "verifiedAt": "2026-12-11",
           "unverified": false
         }
       ]
@@ -110,12 +110,12 @@
           "email": "cityclerk@cityofcaliente.com",
           "emailIsShared": true,
           "contactFormUrl": null,
-          "phone": "775-726-3131",
+          "phone": "(775) 726-3131",
           "website": "https://www.cityofcaliente.com/city-council/",
           "photoUrl": null,
           "termEnd": null,
           "sourceUrl": "https://www.cityofcaliente.com/city-council/",
-          "verifiedAt": "2026-09-28",
+          "verifiedAt": "2026-12-11",
           "unverified": false
         },
         {
@@ -126,12 +126,12 @@
           "email": "cityclerk@cityofcaliente.com",
           "emailIsShared": true,
           "contactFormUrl": null,
-          "phone": "775-726-3131",
+          "phone": "(775) 726-3131",
           "website": "https://www.cityofcaliente.com/city-council/",
           "photoUrl": null,
           "termEnd": null,
           "sourceUrl": "https://www.cityofcaliente.com/city-council/",
-          "verifiedAt": "2026-09-28",
+          "verifiedAt": "2026-12-11",
           "unverified": false
         },
         {
@@ -142,12 +142,12 @@
           "email": "cityclerk@cityofcaliente.com",
           "emailIsShared": true,
           "contactFormUrl": null,
-          "phone": "775-726-3131",
+          "phone": "(775) 726-3131",
           "website": "https://www.cityofcaliente.com/city-council/",
           "photoUrl": null,
           "termEnd": null,
           "sourceUrl": "https://www.cityofcaliente.com/city-council/",
-          "verifiedAt": "2026-09-28",
+          "verifiedAt": "2026-12-11",
           "unverified": false
         },
         {
@@ -158,12 +158,12 @@
           "email": "cityclerk@cityofcaliente.com",
           "emailIsShared": true,
           "contactFormUrl": null,
-          "phone": "775-726-3131",
+          "phone": "(775) 726-3131",
           "website": "https://www.cityofcaliente.com/city-council/",
           "photoUrl": null,
           "termEnd": null,
           "sourceUrl": "https://www.cityofcaliente.com/city-council/",
-          "verifiedAt": "2026-09-28",
+          "verifiedAt": "2026-12-11",
           "unverified": false
         },
         {
@@ -174,12 +174,12 @@
           "email": "cityclerk@cityofcaliente.com",
           "emailIsShared": true,
           "contactFormUrl": null,
-          "phone": "775-726-3131",
+          "phone": "(775) 726-3131",
           "website": "https://www.cityofcaliente.com/city-council/",
           "photoUrl": null,
           "termEnd": null,
           "sourceUrl": "https://www.cityofcaliente.com/city-council/",
-          "verifiedAt": "2026-09-28",
+          "verifiedAt": "2026-12-11",
           "unverified": false
         }
       ]
@@ -254,7 +254,7 @@
           "photoUrl": null,
           "termEnd": "2028",
           "sourceUrl": "https://www.cityofcarlin.com/government/city_council/index.php",
-          "verifiedAt": "2026-09-28",
+          "verifiedAt": "2026-12-11",
           "unverified": false
         }
       ]
@@ -364,15 +364,15 @@
           "title": "Mayor",
           "district": "Mayor",
           "party": null,
-          "email": "cityclerk@elkocitynv.gov",
-          "emailIsShared": true,
+          "email": "Mayor@elkocitynv.gov",
+          "emailIsShared": false,
           "contactFormUrl": null,
-          "phone": "775-777-7100",
+          "phone": "775-777-7101",
           "website": "https://www.elkocity.com/government/mayor_reece_keener/index.php",
           "photoUrl": null,
           "termEnd": null,
-          "sourceUrl": "https://www.elkocity.com/government/city_council.php",
-          "verifiedAt": "2026-09-28",
+          "sourceUrl": "https://www.elkocity.com/government/mayor_reece_keener/index.php",
+          "verifiedAt": "2026-12-11",
           "unverified": false
         },
         {
@@ -380,15 +380,15 @@
           "title": "Council Member",
           "district": "At-Large",
           "party": null,
-          "email": "cityclerk@elkocitynv.gov",
-          "emailIsShared": true,
+          "email": "gpuccinelli@elkocitynv.gov",
+          "emailIsShared": false,
           "contactFormUrl": null,
           "phone": "775-777-7100",
           "website": "https://www.elkocity.com/government/councilan_giovanni_puccinelli/index.php",
           "photoUrl": null,
           "termEnd": null,
-          "sourceUrl": "https://www.elkocity.com/government/city_council.php",
-          "verifiedAt": "2026-09-28",
+          "sourceUrl": "https://www.elkocity.com/government/councilan_giovanni_puccinelli/index.php",
+          "verifiedAt": "2026-12-11",
           "unverified": false
         },
         {
@@ -396,15 +396,15 @@
           "title": "Council Member",
           "district": "At-Large",
           "party": null,
-          "email": "cityclerk@elkocitynv.gov",
-          "emailIsShared": true,
+          "email": "cmorris@elkocitynv.gov",
+          "emailIsShared": false,
           "contactFormUrl": null,
           "phone": "775-777-7100",
           "website": "https://www.elkocity.com/government/councilman_clair_morris/index.php",
           "photoUrl": null,
           "termEnd": null,
-          "sourceUrl": "https://www.elkocity.com/government/city_council.php",
-          "verifiedAt": "2026-09-28",
+          "sourceUrl": "https://www.elkocity.com/government/councilman_clair_morris/index.php",
+          "verifiedAt": "2026-12-11",
           "unverified": false
         },
         {
@@ -412,15 +412,15 @@
           "title": "Council Member",
           "district": "At-Large",
           "party": null,
-          "email": "cityclerk@elkocitynv.gov",
-          "emailIsShared": true,
+          "email": "cstone@elkocitynv.gov",
+          "emailIsShared": false,
           "contactFormUrl": null,
           "phone": "775-777-7100",
           "website": "https://www.elkocity.com/government/councilman_chip_stone/index.php",
           "photoUrl": null,
           "termEnd": null,
-          "sourceUrl": "https://www.elkocity.com/government/city_council.php",
-          "verifiedAt": "2026-09-28",
+          "sourceUrl": "https://www.elkocity.com/government/councilman_chip_stone/index.php",
+          "verifiedAt": "2026-12-11",
           "unverified": false
         },
         {
@@ -428,15 +428,15 @@
           "title": "Council Member",
           "district": "At-Large",
           "party": null,
-          "email": "cityclerk@elkocitynv.gov",
-          "emailIsShared": true,
+          "email": "mlostra@elkocitynv.gov",
+          "emailIsShared": false,
           "contactFormUrl": null,
-          "phone": "775-777-7100",
+          "phone": "775-777-7105",
           "website": "https://www.elkocity.com/government/marissa_lostra/index.php",
           "photoUrl": null,
           "termEnd": null,
-          "sourceUrl": "https://www.elkocity.com/government/city_council.php",
-          "verifiedAt": "2026-09-28",
+          "sourceUrl": "https://www.elkocity.com/government/marissa_lostra/index.php",
+          "verifiedAt": "2026-12-11",
           "unverified": false
         }
       ]
@@ -463,7 +463,7 @@
           "photoUrl": null,
           "termEnd": null,
           "sourceUrl": "https://www.cityofelynv.gov/mayor-city-of-ely-nevada/",
-          "verifiedAt": "2026-09-28",
+          "verifiedAt": "2026-12-11",
           "unverified": false
         },
         {
@@ -479,7 +479,7 @@
           "photoUrl": null,
           "termEnd": null,
           "sourceUrl": "https://www.cityofelynv.gov/ely_city_council/",
-          "verifiedAt": "2026-09-28",
+          "verifiedAt": "2026-12-11",
           "unverified": false
         },
         {
@@ -495,7 +495,7 @@
           "photoUrl": null,
           "termEnd": null,
           "sourceUrl": "https://www.cityofelynv.gov/ely_city_council/",
-          "verifiedAt": "2026-09-28",
+          "verifiedAt": "2026-12-11",
           "unverified": false
         },
         {
@@ -511,7 +511,7 @@
           "photoUrl": null,
           "termEnd": null,
           "sourceUrl": "https://www.cityofelynv.gov/ely_city_council/",
-          "verifiedAt": "2026-09-28",
+          "verifiedAt": "2026-12-11",
           "unverified": false
         },
         {
@@ -527,7 +527,7 @@
           "photoUrl": null,
           "termEnd": null,
           "sourceUrl": "https://www.cityofelynv.gov/ely_city_council/",
-          "verifiedAt": "2026-09-28",
+          "verifiedAt": "2026-12-11",
           "unverified": false
         },
         {
@@ -543,7 +543,7 @@
           "photoUrl": null,
           "termEnd": null,
           "sourceUrl": "https://www.cityofelynv.gov/ely_city_council/",
-          "verifiedAt": "2026-09-28",
+          "verifiedAt": "2026-12-11",
           "unverified": false
         }
       ]
@@ -570,7 +570,7 @@
           "photoUrl": null,
           "termEnd": null,
           "sourceUrl": "https://www.fallonnevada.gov/government/mayors-office/",
-          "verifiedAt": "2026-09-28",
+          "verifiedAt": "2026-12-11",
           "unverified": false
         },
         {
@@ -586,7 +586,7 @@
           "photoUrl": null,
           "termEnd": null,
           "sourceUrl": "https://www.fallonnevada.gov/government/city-council/",
-          "verifiedAt": "2026-09-28",
+          "verifiedAt": "2026-12-11",
           "unverified": false
         },
         {
@@ -602,7 +602,7 @@
           "photoUrl": null,
           "termEnd": null,
           "sourceUrl": "https://www.fallonnevada.gov/government/city-council/",
-          "verifiedAt": "2026-09-28",
+          "verifiedAt": "2026-12-11",
           "unverified": false
         },
         {
@@ -618,7 +618,7 @@
           "photoUrl": null,
           "termEnd": null,
           "sourceUrl": "https://www.fallonnevada.gov/government/city-council/",
-          "verifiedAt": "2026-09-28",
+          "verifiedAt": "2026-12-11",
           "unverified": false
         }
       ]
@@ -633,35 +633,35 @@
       "website": "https://www.cityoffernley.org/132/Mayor-and-City-Council",
       "seats": [
         {
-          "name": "Neal E. McIntyre",
+          "name": "Timothy Bickerton",
           "title": "Mayor",
           "district": "Mayor",
           "party": null,
-          "email": "nemcintyre@cityoffernley.org",
-          "emailIsShared": false,
+          "email": "CityCouncil@CityofFernley.org",
+          "emailIsShared": true,
           "contactFormUrl": null,
-          "phone": "775-784-9857",
-          "website": "https://www.cityoffernley.org/151/Mayor-Neal-McIntyre",
-          "photoUrl": "https://www.cityoffernley.org/ImageRepository/Document?documentID=29229",
-          "termEnd": "2026",
-          "sourceUrl": "https://www.cityoffernley.org/132/Mayor-and-City-Council",
-          "verifiedAt": "2026-09-28",
+          "phone": "775-784-9800",
+          "website": "https://www.cityoffernley.org/1319/Mayor-Timothy-Bickerton",
+          "photoUrl": null,
+          "termEnd": "December 2030",
+          "sourceUrl": "https://www.cityoffernley.org/1319/Mayor-Timothy-Bickerton",
+          "verifiedAt": "2026-12-11",
           "unverified": false
         },
         {
-          "name": "Ryan Hanan",
+          "name": "Debbie Skinner",
           "title": "Council Member",
           "district": "Ward 1",
           "party": null,
-          "email": "rhanan@cityoffernley.org",
-          "emailIsShared": false,
+          "email": "CityCouncil@CityofFernley.org",
+          "emailIsShared": true,
           "contactFormUrl": null,
-          "phone": "775-784-9852",
-          "website": "https://www.cityoffernley.org/149/Ward-One---Ryan-Hanan",
+          "phone": "775-784-9800",
+          "website": "https://www.cityoffernley.org/1317/Ward-One---Debbie-Skinner",
           "photoUrl": null,
-          "termEnd": "2026",
-          "sourceUrl": "https://www.cityoffernley.org/132/Mayor-and-City-Council",
-          "verifiedAt": "2026-09-28",
+          "termEnd": "2030",
+          "sourceUrl": "https://www.cityoffernley.org/1317/Ward-One---Debbie-Skinner",
+          "verifiedAt": "2026-12-11",
           "unverified": false
         },
         {
@@ -676,26 +676,25 @@
           "website": "https://www.cityoffernley.org/150/Ward-Two---Felicity-Zoberski",
           "photoUrl": null,
           "termEnd": null,
-          "sourceUrl": "https://www.cityoffernley.org/132/Mayor-and-City-Council",
-          "verifiedAt": "2026-09-28",
+          "sourceUrl": "https://www.cityoffernley.org/150/Ward-Two---Felicity-Zoberski",
+          "verifiedAt": "2026-12-11",
           "unverified": false
         },
         {
-          "name": "Vacant",
+          "name": "Alisa Rhyno",
           "title": "Council Member",
           "district": "Ward 3",
           "party": null,
-          "email": null,
-          "emailIsShared": false,
+          "email": "CityCouncil@CityofFernley.org",
+          "emailIsShared": true,
           "contactFormUrl": null,
-          "phone": null,
-          "website": "https://www.cityoffernley.org/1300/Ward-Three---Vacant",
+          "phone": "775-784-9800",
+          "website": "https://www.cityoffernley.org/1318/Ward-Three---Alisa-Rhyno",
           "photoUrl": null,
-          "termEnd": null,
-          "sourceUrl": "https://www.cityoffernley.org/132/Mayor-and-City-Council",
-          "verifiedAt": "2026-10-25",
-          "unverified": false,
-          "vacant": true
+          "termEnd": "2030",
+          "sourceUrl": "https://www.cityoffernley.org/1318/Ward-Three---Alisa-Rhyno",
+          "verifiedAt": "2026-12-11",
+          "unverified": false
         },
         {
           "name": "Albert Torres",
@@ -709,8 +708,8 @@
           "website": "https://www.cityoffernley.org/152/Ward-Four---Albert-Torres",
           "photoUrl": null,
           "termEnd": null,
-          "sourceUrl": "https://www.cityoffernley.org/132/Mayor-and-City-Council",
-          "verifiedAt": "2026-09-28",
+          "sourceUrl": "https://www.cityoffernley.org/152/Ward-Four---Albert-Torres",
+          "verifiedAt": "2026-12-11",
           "unverified": false
         },
         {
@@ -721,12 +720,12 @@
           "email": "jmendoza@cityoffernley.org",
           "emailIsShared": false,
           "contactFormUrl": null,
-          "phone": "775-784-9856",
+          "phone": "775-784-9800",
           "website": "https://www.cityoffernley.org/153",
           "photoUrl": null,
           "termEnd": "2028",
-          "sourceUrl": "https://www.cityoffernley.org/132/Mayor-and-City-Council",
-          "verifiedAt": "2026-09-28",
+          "sourceUrl": "https://www.cityoffernley.org/153/Ward-Five---Joe-Mendoza",
+          "verifiedAt": "2026-12-11",
           "unverified": false
         }
       ]
@@ -845,7 +844,7 @@
           "photoUrl": "https://sawebfilesprod001.blob.core.windows.net/council/Mayor/Las_Vegas_Mayor_Shelley_Berkley_app_June-23-2025-600x800.jpg",
           "termEnd": "2028",
           "sourceUrl": "https://www.lasvegasnevada.gov/Government/Mayor-City-Council/Mayor",
-          "verifiedAt": "2026-09-28",
+          "verifiedAt": "2026-12-11",
           "unverified": false
         },
         {
@@ -861,11 +860,11 @@
           "photoUrl": "https://sawebfilesprod001.blob.core.windows.net/images/Knudsen-Headshot.jpg",
           "termEnd": "2028",
           "sourceUrl": "https://www.lasvegasnevada.gov/Government/Mayor-City-Council/Ward-1",
-          "verifiedAt": "2026-09-28",
+          "verifiedAt": "2026-12-11",
           "unverified": false
         },
         {
-          "name": "Kara Kelley",
+          "name": "Shannon Nordstrom",
           "title": "Council Member",
           "district": "Ward 2",
           "party": null,
@@ -874,10 +873,10 @@
           "contactFormUrl": "https://cityoflasvegas.formstack.com/forms/contact_main",
           "phone": "702-229-2420",
           "website": "https://www.lasvegasnevada.gov/Government/Mayor-City-Council/Ward-2",
-          "photoUrl": "https://sawebfilesprod001.blob.core.windows.net/images/Kara_Kelley-Sept-2025-600x800.jpg",
-          "termEnd": "2026",
+          "photoUrl": null,
+          "termEnd": null,
           "sourceUrl": "https://www.lasvegasnevada.gov/Government/Mayor-City-Council/Ward-2",
-          "verifiedAt": "2026-09-28",
+          "verifiedAt": "2026-12-11",
           "unverified": false
         },
         {
@@ -893,7 +892,7 @@
           "photoUrl": "https://sawebfilesprod001.blob.core.windows.net/images/Olivia_Diaz_Portrait-600x400.jpg",
           "termEnd": "2028",
           "sourceUrl": "https://www.lasvegasnevada.gov/Government/Mayor-City-Council/Ward-3",
-          "verifiedAt": "2026-09-28",
+          "verifiedAt": "2026-12-11",
           "unverified": false
         },
         {
@@ -907,7 +906,7 @@
           "phone": "702-229-2524",
           "website": "https://www.lasvegasnevada.gov/Government/Mayor-City-Council/Ward-4",
           "photoUrl": "https://sawebfilesprod001.blob.core.windows.net/council/Ward_4_2019/Francis_Allen-Palenske_Dec-2022-600x800.jpg",
-          "termEnd": "2026",
+          "termEnd": null,
           "sourceUrl": "https://www.lasvegasnevada.gov/Government/Mayor-City-Council/Ward-4",
           "verifiedAt": "2026-09-28",
           "unverified": false
@@ -925,7 +924,7 @@
           "photoUrl": "https://sawebfilesprod001.blob.core.windows.net/images/Shondra_Summers-Armstrong-2024-600x800.jpg",
           "termEnd": "2028",
           "sourceUrl": "https://www.lasvegasnevada.gov/Government/Mayor-City-Council/Ward-5",
-          "verifiedAt": "2026-09-28",
+          "verifiedAt": "2026-12-11",
           "unverified": false
         },
         {
@@ -939,7 +938,7 @@
           "phone": "(702) 229-6011",
           "website": "https://www.lasvegasnevada.gov/Government/Mayor-City-Council/Ward-6",
           "photoUrl": "https://sawebfilesprod001.blob.core.windows.net/images/Nancy_Brune%2025%20RGB.jpg",
-          "termEnd": "2026",
+          "termEnd": null,
           "sourceUrl": "https://www.lasvegasnevada.gov/Government/Mayor-City-Council/Ward-6",
           "verifiedAt": "2026-09-28",
           "unverified": false
@@ -969,7 +968,7 @@
           "photoUrl": null,
           "termEnd": null,
           "sourceUrl": "https://cityoflovelock.com/city-council",
-          "verifiedAt": "2026-09-28",
+          "verifiedAt": "2026-12-11",
           "unverified": false
         },
         {
@@ -985,7 +984,7 @@
           "photoUrl": null,
           "termEnd": null,
           "sourceUrl": "https://cityoflovelock.com/city-council",
-          "verifiedAt": "2026-09-28",
+          "verifiedAt": "2026-12-11",
           "unverified": false
         },
         {
@@ -1001,11 +1000,11 @@
           "photoUrl": null,
           "termEnd": null,
           "sourceUrl": "https://cityoflovelock.com/city-council",
-          "verifiedAt": "2026-09-28",
+          "verifiedAt": "2026-12-11",
           "unverified": false
         },
         {
-          "name": "Jordan McKinney",
+          "name": "Dale Rutherford",
           "title": "Council Member",
           "district": "At-Large",
           "party": null,
@@ -1017,7 +1016,7 @@
           "photoUrl": null,
           "termEnd": null,
           "sourceUrl": "https://cityoflovelock.com/city-council",
-          "verifiedAt": "2026-09-28",
+          "verifiedAt": "2026-12-11",
           "unverified": false
         }
       ]
@@ -1044,7 +1043,7 @@
           "photoUrl": "https://cdn.prod.website-files.com/59d3b5e54e9881000114dd8b/67a389b7390d20f526889392_Mayor%20Whipple-2.4.2025.jpg",
           "termEnd": "2028",
           "sourceUrl": "https://www.mesquitenv.gov/elected-officials",
-          "verifiedAt": "2026-09-28",
+          "verifiedAt": "2026-12-11",
           "unverified": false
         },
         {
@@ -1058,7 +1057,7 @@
           "phone": "(702) 346-5295",
           "website": "https://www.mesquitenv.gov/members/karen-fielding",
           "photoUrl": "https://cdn.prod.website-files.com/59d3b5e54e9881000114dd8b/67a390fa8f2e78b04cdc7173_Fileding%202.4.2025.jpg",
-          "termEnd": "2026",
+          "termEnd": null,
           "sourceUrl": "https://www.mesquitenv.gov/elected-officials",
           "verifiedAt": "2026-09-28",
           "unverified": false
@@ -1076,7 +1075,7 @@
           "photoUrl": "https://cdn.prod.website-files.com/59d3b5e54e9881000114dd8b/67a38f933ce79483377864d8_Parrish-2.4.2025.jpg",
           "termEnd": "2028",
           "sourceUrl": "https://www.mesquitenv.gov/elected-officials",
-          "verifiedAt": "2026-09-28",
+          "verifiedAt": "2026-12-11",
           "unverified": false
         },
         {
@@ -1090,7 +1089,7 @@
           "phone": "(702) 346-5295",
           "website": "https://www.mesquitenv.gov/members/pattie-gallo",
           "photoUrl": "https://cdn.prod.website-files.com/59d3b5e54e9881000114dd8b/67a391449d8fcd601ce724cc_Gallo-2.4.2025.jpg",
-          "termEnd": "2026",
+          "termEnd": null,
           "sourceUrl": "https://www.mesquitenv.gov/elected-officials",
           "verifiedAt": "2026-09-28",
           "unverified": false
@@ -1106,7 +1105,7 @@
           "phone": "(702) 346-5295",
           "website": "https://www.mesquitenv.gov/members/paul-wanlass",
           "photoUrl": "https://cdn.prod.website-files.com/59d3b5e54e9881000114dd8b/67a3910c9d8fcd601ce6ed3a_Wanlass-2.4.2025.jpg",
-          "termEnd": "2026",
+          "termEnd": null,
           "sourceUrl": "https://www.mesquitenv.gov/elected-officials",
           "verifiedAt": "2026-09-28",
           "unverified": false
@@ -1124,7 +1123,7 @@
           "photoUrl": "https://cdn.prod.website-files.com/59d3b5e54e9881000114dd8b/68e675637952a4266364e114_0.jpg",
           "termEnd": "2028",
           "sourceUrl": "https://www.mesquitenv.gov/elected-officials",
-          "verifiedAt": "2026-09-28",
+          "verifiedAt": "2026-12-11",
           "unverified": false
         }
       ]
@@ -1481,8 +1480,8 @@
           "website": "https://cityofwellsnv.com/wp-content/uploads/2026/08/072826.pdf",
           "photoUrl": null,
           "termEnd": null,
-          "sourceUrl": "https://cityofwellsnv.com/wp-content/uploads/2026/08/072826.pdf",
-          "verifiedAt": "2026-09-28",
+          "sourceUrl": "https://cityofwellsnv.com/about/contact/",
+          "verifiedAt": "2026-12-11",
           "unverified": false
         },
         {
@@ -1497,8 +1496,8 @@
           "website": "https://cityofwellsnv.com/wp-content/uploads/2026/08/072826.pdf",
           "photoUrl": null,
           "termEnd": null,
-          "sourceUrl": "https://cityofwellsnv.com/wp-content/uploads/2026/08/072826.pdf",
-          "verifiedAt": "2026-09-28",
+          "sourceUrl": "https://cityofwellsnv.com/about/contact/",
+          "verifiedAt": "2026-12-11",
           "unverified": false
         },
         {
@@ -1513,8 +1512,8 @@
           "website": "https://cityofwellsnv.com/wp-content/uploads/2026/08/072826.pdf",
           "photoUrl": null,
           "termEnd": null,
-          "sourceUrl": "https://cityofwellsnv.com/wp-content/uploads/2026/08/072826.pdf",
-          "verifiedAt": "2026-09-28",
+          "sourceUrl": "https://cityofwellsnv.com/about/contact/",
+          "verifiedAt": "2026-12-11",
           "unverified": false
         },
         {
@@ -1529,8 +1528,8 @@
           "website": "https://cityofwellsnv.com/wp-content/uploads/2026/08/072826.pdf",
           "photoUrl": null,
           "termEnd": null,
-          "sourceUrl": "https://cityofwellsnv.com/wp-content/uploads/2026/08/072826.pdf",
-          "verifiedAt": "2026-09-28",
+          "sourceUrl": "https://cityofwellsnv.com/about/contact/",
+          "verifiedAt": "2026-12-11",
           "unverified": false
         },
         {
@@ -1545,8 +1544,8 @@
           "website": "https://cityofwellsnv.com/wp-content/uploads/2026/08/072826.pdf",
           "photoUrl": null,
           "termEnd": null,
-          "sourceUrl": "https://cityofwellsnv.com/wp-content/uploads/2026/08/072826.pdf",
-          "verifiedAt": "2026-09-28",
+          "sourceUrl": "https://cityofwellsnv.com/about/contact/",
+          "verifiedAt": "2026-12-11",
           "unverified": false
         }
       ]
@@ -1668,100 +1667,100 @@
       "website": "https://www.winnemuccacity.org/",
       "seats": [
         {
-          "name": "Richard Stone",
+          "name": "Herb Ross",
           "title": "Mayor",
           "district": "Mayor",
           "party": null,
-          "email": "winnemucca@winnemuccacity.org",
-          "emailIsShared": true,
+          "email": null,
+          "emailIsShared": false,
           "contactFormUrl": null,
           "phone": "(775) 623-6333",
-          "website": "https://web.archive.org/web/20230605224113/https://winnemuccacity.org/mayor-city-council-and-administration/",
+          "website": "https://www.winnemuccacity.org/aboutCityCouncil",
           "photoUrl": null,
-          "termEnd": null,
-          "sourceUrl": "https://web.archive.org/web/20230605224113/https://winnemuccacity.org/mayor-city-council-and-administration/",
-          "verifiedAt": "2026-09-28",
-          "unverified": true
+          "termEnd": "November 2030",
+          "sourceUrl": "https://www.winnemuccacity.org/aboutCityCouncil",
+          "verifiedAt": "2026-12-11",
+          "unverified": false
         },
         {
-          "name": "Mike Owens",
+          "name": "Joe Burfield",
           "title": "Council Member",
           "district": "Seat 1",
           "party": null,
-          "email": "winnemucca@winnemuccacity.org",
-          "emailIsShared": true,
+          "email": "jburfield@winnemuccacity.org",
+          "emailIsShared": false,
           "contactFormUrl": null,
           "phone": "(775) 623-6333",
-          "website": "https://web.archive.org/web/20230605224113/https://winnemuccacity.org/mayor-city-council-and-administration/",
+          "website": "https://www.winnemuccacity.org/aboutCityCouncil",
           "photoUrl": null,
-          "termEnd": null,
-          "sourceUrl": "https://web.archive.org/web/20230605224113/https://winnemuccacity.org/mayor-city-council-and-administration/",
-          "verifiedAt": "2026-09-28",
-          "unverified": true
+          "termEnd": "November 2028",
+          "sourceUrl": "https://www.winnemuccacity.org/aboutCityCouncil",
+          "verifiedAt": "2026-12-11",
+          "unverified": false
         },
         {
-          "name": "Theresa Mavity",
+          "name": "JoAnn Casalez",
           "title": "Council Member",
           "district": "Seat 2",
           "party": null,
-          "email": "winnemucca@winnemuccacity.org",
-          "emailIsShared": true,
+          "email": null,
+          "emailIsShared": false,
           "contactFormUrl": null,
           "phone": "(775) 623-6333",
-          "website": "https://web.archive.org/web/20230605224113/https://winnemuccacity.org/mayor-city-council-and-administration/",
+          "website": "https://www.winnemuccacity.org/aboutCityCouncil",
           "photoUrl": null,
-          "termEnd": null,
-          "sourceUrl": "https://web.archive.org/web/20230605224113/https://winnemuccacity.org/mayor-city-council-and-administration/",
-          "verifiedAt": "2026-09-28",
-          "unverified": true
+          "termEnd": "November 2030",
+          "sourceUrl": "https://www.winnemuccacity.org/aboutCityCouncil",
+          "verifiedAt": "2026-12-11",
+          "unverified": false
         },
         {
           "name": "Vince Mendiola",
           "title": "Council Member",
           "district": "Seat 3",
           "party": null,
-          "email": "winnemucca@winnemuccacity.org",
-          "emailIsShared": true,
+          "email": "vmendiola@winnemuccacity.org",
+          "emailIsShared": false,
           "contactFormUrl": null,
           "phone": "(775) 623-6333",
           "website": "https://web.archive.org/web/20230605224113/https://winnemuccacity.org/mayor-city-council-and-administration/",
           "photoUrl": null,
-          "termEnd": null,
-          "sourceUrl": "https://web.archive.org/web/20230605224113/https://winnemuccacity.org/mayor-city-council-and-administration/",
-          "verifiedAt": "2026-09-28",
-          "unverified": true
+          "termEnd": "November 2028",
+          "sourceUrl": "https://www.winnemuccacity.org/aboutCityCouncil",
+          "verifiedAt": "2026-12-11",
+          "unverified": false
         },
         {
           "name": "Ashley Maden",
           "title": "Council Member",
           "district": "Seat 4",
           "party": null,
-          "email": "winnemucca@winnemuccacity.org",
-          "emailIsShared": true,
+          "email": "amaden@winnemuccacity.org",
+          "emailIsShared": false,
           "contactFormUrl": null,
           "phone": "(775) 623-6333",
           "website": "https://web.archive.org/web/20230605224113/https://winnemuccacity.org/mayor-city-council-and-administration/",
           "photoUrl": null,
-          "termEnd": null,
-          "sourceUrl": "https://web.archive.org/web/20230605224113/https://winnemuccacity.org/mayor-city-council-and-administration/",
-          "verifiedAt": "2026-09-28",
-          "unverified": true
+          "termEnd": "November 2030",
+          "sourceUrl": "https://www.winnemuccacity.org/aboutCityCouncil",
+          "verifiedAt": "2026-12-11",
+          "unverified": false
         },
         {
-          "name": "Pam Coats",
+          "name": "Lyndsee Jimenez",
           "title": "Council Member",
           "district": "Seat 5",
           "party": null,
-          "email": "winnemucca@winnemuccacity.org",
-          "emailIsShared": true,
+          "email": "ljimenez@winnemuccacity.org",
+          "emailIsShared": false,
           "contactFormUrl": null,
           "phone": "(775) 623-6333",
-          "website": "https://web.archive.org/web/20230605224113/https://winnemuccacity.org/mayor-city-council-and-administration/",
+          "website": "https://www.winnemuccacity.org/aboutCityCouncil",
           "photoUrl": null,
-          "termEnd": null,
-          "sourceUrl": "https://web.archive.org/web/20230605224113/https://winnemuccacity.org/mayor-city-council-and-administration/",
-          "verifiedAt": "2026-09-28",
-          "unverified": true
+          "termEnd": "November 2028",
+          "sourceUrl": "https://www.winnemuccacity.org/aboutCityCouncil",
+          "verifiedAt": "2026-12-11",
+          "unverified": false
         }
       ]
     },
@@ -1787,7 +1786,7 @@
           "photoUrl": null,
           "termEnd": null,
           "sourceUrl": "https://yerington.net/190/Yerington-City-Council",
-          "verifiedAt": "2026-09-28",
+          "verifiedAt": "2026-12-11",
           "unverified": false
         },
         {
@@ -1803,7 +1802,7 @@
           "photoUrl": null,
           "termEnd": null,
           "sourceUrl": "https://yerington.net/190/Yerington-City-Council",
-          "verifiedAt": "2026-09-28",
+          "verifiedAt": "2026-12-11",
           "unverified": false
         },
         {
@@ -1819,7 +1818,7 @@
           "photoUrl": null,
           "termEnd": null,
           "sourceUrl": "https://yerington.net/190/Yerington-City-Council",
-          "verifiedAt": "2026-09-28",
+          "verifiedAt": "2026-12-11",
           "unverified": false
         },
         {
@@ -1835,7 +1834,7 @@
           "photoUrl": null,
           "termEnd": null,
           "sourceUrl": "https://yerington.net/190/Yerington-City-Council",
-          "verifiedAt": "2026-09-28",
+          "verifiedAt": "2026-12-11",
           "unverified": false
         },
         {
@@ -1852,7 +1851,7 @@
           "termEnd": null,
           "sourceUrl": "https://yerington.net/190/Yerington-City-Council",
           "verifiedAt": "2026-09-28",
-          "unverified": false
+          "unverified": true
         }
       ]
     },

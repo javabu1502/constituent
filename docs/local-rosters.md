@@ -14,7 +14,9 @@ Local officials (city councils, county boards, school boards) are hand-built. No
 
 1. **Read its recipe.** It says where the roster lives, how many seats to expect, how seats are elected, how members are contacted, and its oddities.
 2. **Open the roster page** in a real browser. Several sites build the list in JavaScript, and a plain fetch sees an empty page. Do not use a site that blocks automated browsers; note it in `quirks` and ask a person to read it.
-3. **For each seat, read from the official page:** name, title, district, email, phone, contact form, term end. Then set `sourceUrl` and set `verifiedAt` to today.
+3. **For each seat, read from the official page:** name, title, district, email, phone, contact form, term end. Then set `sourceUrl` and set `verifiedAt` to today. If the email is on a different official page, such as a contact page, record that page too.
+   - A seat whose term was up at the last election, with no new term on the page, keeps its old `verifiedAt`. The page may not be updated, and the check should keep asking.
+   - Apply a refresh with `npx tsx scripts/apply-local-refresh.ts <state> <dir>`. It loads every source page itself and refuses a body when a name or an email is not on it.
 4. **Never invent an email.**
    - If the page shows none, leave `email` null and use the contact form.
    - If the only address is the body's own inbox, set `emailIsShared: true`.
