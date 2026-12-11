@@ -8,7 +8,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import * as yaml from 'yaml';
-import { applyTermEndOverrides } from '@/lib/federal-term-overrides';
+import { applyTermEndOverrides, addIncomingMembers } from '@/lib/federal-term-overrides';
 import { US_STATES } from '@/lib/constants';
 
 // Types for the YAML data structures
@@ -370,6 +370,8 @@ function loadFederalLegislators(): FederalLegislator[] {
   // special election and publishes nothing more until the winner is sworn in.
   // See federal-term-overrides.ts for the seats currently in that gap.
   applyTermEndOverrides(federalLegislatorsCache);
+  // A member who has won a seat and takes it before upstream publishes them.
+  addIncomingMembers(federalLegislatorsCache);
 
   return federalLegislatorsCache;
 }
@@ -445,8 +447,10 @@ function loadStateLegislators(stateCode: string): OpenStatesPerson[] {
 function getCurrentTerm(legislator: FederalLegislator): FederalLegislatorTerm | null {
   const today = new Date().toISOString().split('T')[0];
 
-  // Find the most recent term that hasn't ended
-  const currentTerms = legislator.terms.filter(term => term.end >= today);
+  // The most recent term that has started and not ended. Upstream lists only
+  // current members, but an incoming member (federal-term-overrides.ts) is on
+  // file before their first day.
+  const currentTerms = legislator.terms.filter(term => term.start <= today && term.end >= today);
 
   if (currentTerms.length === 0) {
     return null;
