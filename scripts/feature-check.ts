@@ -1,8 +1,8 @@
 /**
  * Run the feature checks and record the result in docs/feature-list.json.
  *
- *   scripts/init.sh --no-smoke          bring the local server up first
- *   npx tsx scripts/feature-check.ts    run every automated check (about 40 cents of model calls)
+ *   scripts/init.sh          bring the local server up first
+ *   npx tsx scripts/feature-check.ts    run every automated check (about 40 cents on the owner's Anthropic API key: ask first)
  *   npx tsx scripts/feature-check.ts F-22 F-23    run only these
  *
  * The rule this file exists to keep: a feature's "passes" becomes true only
@@ -34,7 +34,7 @@ if (only.length) args.push('-g', `(${only.join('|')})\\b`);
 spawnSync('npx', args, { cwd: ROOT, stdio: 'inherit' });
 
 if (!fs.existsSync(REPORT)) {
-  console.error('\nFAILED: the checks produced no report. Is the local server up? Run scripts/init.sh --no-smoke first.');
+  console.error('\nFAILED: the checks produced no report. Is the local server up? Run scripts/init.sh first.');
   process.exit(1);
 }
 
