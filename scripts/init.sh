@@ -2,8 +2,8 @@
 # Start a local server the way the eval runners and browser checks need it,
 # then prove it works by drafting one letter.
 #
-#   scripts/init.sh              start (or reuse) the server on port 3123, then run the smoke test
-#   scripts/init.sh --no-smoke   start the server only (no model call)
+#   scripts/init.sh              start (or reuse) the server on port 3123 (no model call)
+#   scripts/init.sh --smoke      also draft one test letter, which spends the owner's Anthropic API key: ask first
 #   scripts/init.sh --stop       stop the server this script started
 #   PORT=3130 scripts/init.sh    use another port
 #
@@ -13,7 +13,8 @@
 #     and the bot check solves in a headless browser
 #   - a placeholder CONGRESS_API_KEY when the local one is empty (the server refuses to start routes without it)
 #
-# The smoke test costs about two cents on the Anthropic key in .env.local.
+# The smoke test costs about two cents on the owner's Anthropic API key in .env.local, so it
+# runs only with --smoke, and only after the owner has said yes.
 # Nothing is written to the database and nothing is sent to any office.
 set -euo pipefail
 
@@ -76,8 +77,8 @@ else
   echo "server is up"
 fi
 
-if [ "${1:-}" = "--no-smoke" ]; then
-  echo "skipped the smoke test"
+if [ "${1:-}" != "--smoke" ]; then
+  echo "server is ready; no test letter drafted (add --smoke to draft one on the Anthropic key)"
   exit 0
 fi
 
