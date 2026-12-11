@@ -142,8 +142,8 @@ export async function BillsView({ orgUserId, isDemo = false }: { orgUserId: stri
         Bill status from{' '}
         <a href="https://openstates.org" target="_blank" rel="noopener noreferrer" className="underline">Open States</a>{' '}
         and{' '}
-        <a href="https://www.congress.gov" target="_blank" rel="noopener noreferrer" className="underline">Congress.gov</a>,
-        checked about twice a day.
+        <a href="https://www.congress.gov" target="_blank" rel="noopener noreferrer" className="underline">Congress.gov</a>.
+        Updated when you open this page, no more often than every 12 hours.
       </p>
     </div>
   );
