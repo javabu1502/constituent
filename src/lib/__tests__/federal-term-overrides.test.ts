@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest';
-import { applyTermEndOverrides, FEDERAL_TERM_END_OVERRIDES } from '../federal-term-overrides';
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { applyTermEndOverrides, FEDERAL_TERM_END_OVERRIDES, addIncomingMembers, INCOMING_MEMBERS } from '../federal-term-overrides';
 import { findSenators } from '../legislators';
 
 describe('federal term end overrides', () => {
@@ -51,5 +51,64 @@ describe('senate coverage', () => {
 
   it('seats 100 in total', () => {
     expect(STATES.reduce((n, s) => n + findSenators(s).length, 0)).toBe(100);
+  });
+});
+
+describe('incoming members', () => {
+  it('adds a member upstream does not have yet', () => {
+    const roster: Array<{ id?: { bioguide?: string } }> = [{ id: { bioguide: 'M001242' } }];
+    addIncomingMembers(roster);
+    expect(roster.map((l) => l.id?.bioguide)).toContain('B000944');
+  });
+
+  // Upstream catching up must win, and must not leave the member on file twice.
+  it('adds nothing once upstream has the member', () => {
+    const roster: Array<{ id?: { bioguide?: string } }> = [{ id: { bioguide: 'B000944' } }];
+    addIncomingMembers(roster);
+    expect(roster.filter((l) => l.id?.bioguide === 'B000944')).toHaveLength(1);
+  });
+
+  it('documents why each incoming member is here', () => {
+    for (const m of INCOMING_MEMBERS) {
+      expect(m.id.bioguide).toMatch(/^[A-Z]\d{6}$/);
+      expect(m.reason.length).toBeGreaterThan(20);
+      for (const t of m.terms) expect(t.start <= t.end).toBe(true);
+    }
+  });
+});
+
+/**
+ * Ohio across Husted's last day and Brown's first. Two senators on every day,
+ * never one and never three.
+ */
+describe('Ohio senate seat handover', () => {
+  afterEach(() => { vi.useRealTimers(); });
+  const ohioOn = (day: string) => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(`${day}T12:00:00Z`));
+    return findSenators('OH').map((s) => s.name).sort();
+  };
+
+  it('seats Moreno and Husted on 2026-12-15', () => {
+    const names = ohioOn('2026-12-15');
+    expect(names).toHaveLength(2);
+    expect(names.join(' ')).toMatch(/Husted/);
+    expect(names.join(' ')).not.toMatch(/Brown/);
+  });
+
+  it('seats Moreno and Brown from 2026-12-16', () => {
+    const names = ohioOn('2026-12-16');
+    expect(names).toHaveLength(2);
+    expect(names.join(' ')).toMatch(/Brown/);
+    expect(names.join(' ')).not.toMatch(/Husted/);
+  });
+
+  it('gives Brown the switchboard phone and a Senate class 3 seat', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-16T12:00:00Z'));
+    const brown = findSenators('OH').find((s) => /Brown/.test(s.name))!;
+    expect(brown.phone).toBe('202-224-3121');
+    expect(brown.senateClass).toBe(3);
+    expect(brown.party).toBe('Democrat');
   });
 });

@@ -52,3 +52,67 @@ export function applyTermEndOverrides(
     if (term && override.end > term.end) term.end = override.end;
   }
 }
+
+/**
+ * A member who has won a seat and takes it before upstream publishes them.
+ *
+ * Upstream adds a new senator only after the swearing-in, and the weekly
+ * roster refresh picks that up some days later. Without this, the state shows
+ * one senator from the day the outgoing member's term ends until then.
+ *
+ * Each entry starts the day after the member it replaces leaves, so the state
+ * never shows three. It is added only while upstream lacks the member: once
+ * upstream has them, upstream's record is used and this entry does nothing.
+ *
+ * Contact fields hold only what is true on day one. A new office has no
+ * website, form or staff email yet, so the phone is the Capitol switchboard,
+ * which connects to every Senate office.
+ */
+export interface IncomingMember {
+  id: { bioguide: string };
+  name: { first: string; last: string; official_full: string };
+  terms: Array<{
+    type: 'sen';
+    start: string;
+    end: string;
+    state: string;
+    class: number;
+    party: string;
+    state_rank?: 'junior' | 'senior';
+    phone?: string;
+  }>;
+  /** Why, and the member this one replaces, so the next person does not have to re-derive it. */
+  reason: string;
+}
+
+export const INCOMING_MEMBERS: IncomingMember[] = [
+  {
+    // Brown won the 2026-11-03 Ohio special election for the seat Husted held
+    // by appointment. Ohio law has Husted leave by 2026-12-15, and Brown's own
+    // notice gives that day for the swearing-in. Husted's upstream term ends
+    // 2026-12-15, so Brown is seated from 2026-12-16: a letter written on the
+    // 15th still goes to Husted.
+    id: { bioguide: 'B000944' },
+    name: { first: 'Sherrod', last: 'Brown', official_full: 'Sherrod Brown' },
+    terms: [{
+      type: 'sen',
+      start: '2026-12-16',
+      end: '2029-01-03',
+      state: 'OH',
+      class: 3,
+      party: 'Democrat',
+      state_rank: 'junior',
+      phone: '202-224-3121',
+    }],
+    reason: 'Won the 2026-11-03 Ohio special election; replaces Jon Husted (H001104), whose term ends 2026-12-15',
+  },
+];
+
+/** Add each incoming member upstream does not have yet, in place. */
+export function addIncomingMembers(legislators: Array<{ id?: { bioguide?: string } }>): void {
+  const present = new Set(legislators.map((l) => l.id?.bioguide).filter(Boolean));
+  for (const member of INCOMING_MEMBERS) {
+    if (present.has(member.id.bioguide)) continue;
+    legislators.push(structuredClone({ id: member.id, name: member.name, terms: member.terms }));
+  }
+}
