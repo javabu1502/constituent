@@ -1,0 +1,273 @@
+# How each WI local roster in src/data/local/wi.json is built and kept current.
+# Read by scripts/local-roster-check.ts and by whoever (person or agent) refreshes a body.
+# The procedure is in docs/local-rosters.md. Update a recipe in the same change that updates its body.
+state: WI
+# When winners take office, by body type, for each election that changes local seats.
+# confidence: confirmed (read from an official source), observed (we saw the turnover happen by that date),
+# or to-verify (a reasonable reading of state law not yet confirmed). A to-verify date is treated as real by
+# the check but should be confirmed the first time it is used.
+calendar:
+  - election: 2026-04-07
+    seated: {}
+  - election: 2027-04-06
+    seated:
+      city: { date: 2027-04-20, confidence: to-verify, note: "Common councils: third Tuesday in April." }
+      county: { date: 2027-04-19, confidence: to-verify, note: "County boards: third Monday in April." }
+      school_district: { date: 2027-04-26, confidence: to-verify, note: "School boards: fourth Monday in April." }
+bodies:
+  - name: "Eau Claire City Council"
+    type: city
+    geoid: "5522300"
+    roster_url: "https://www.eauclairewi.gov/m/directory/employee?eid=246"
+    seats_expected: 11
+    seat_rule: "5 districts + 5 at-large + at-large council president (council-manager city, no elected mayor)"
+    contact: "11 individual emails"
+    district_map: "eauclaire-aldermanic"
+    map_source: "Wisconsin LTSB statewide ward and supervisory-district layers, July 2026 (see README)"
+    quirks:
+      - "Council-manager city with no elected mayor; the council president is elected at-large."
+  - name: "Eau Claire County Board of Supervisors"
+    type: county
+    geoid: "55035"
+    roster_url: "https://eauclairecounty.gov/board_of_supervisors/district_representatives.php"
+    seats_expected: 29
+    seat_rule: "29 supervisory districts; no elected county executive (county administrator is appointed)"
+    contact: "29 individual emails"
+    district_map: "eauclaire-county-supervisors"
+    map_source: "Wisconsin LTSB statewide ward and supervisory-district layers, July 2026 (see README)"
+  - name: "Eau Claire Area School District Board of Education"
+    type: school_district
+    geoid: "5504050"
+    roster_url: "https://www.ecasd.us/board-of-education/board-members"
+    seats_expected: 7
+    seat_rule: "7 members elected at-large"
+    contact: "7 by contact form only"
+  - name: "Green Bay Common Council"
+    type: city
+    geoid: "5531000"
+    roster_url: "https://www.greenbaywi.gov/directory.aspx?did=28"
+    seats_expected: 13
+    seat_rule: "district (12 aldermanic districts) plus mayor at-large"
+    contact: "12 individual emails; 1 by contact form only"
+    district_map: "greenbay-aldermanic"
+    map_source: "Wisconsin LTSB statewide ward and supervisory-district layers, July 2026 (see README)"
+  - name: "Brown County Board of Supervisors"
+    type: county
+    geoid: "55009"
+    roster_url: "https://www.browncountywi.gov/departments/county-executive/general-information/"
+    seats_expected: 27
+    seat_rule: "district (26 supervisory districts) plus elected county executive"
+    contact: "27 by contact form only"
+    district_map: "brown-county-supervisors"
+    map_source: "Wisconsin LTSB statewide ward and supervisory-district layers, July 2026 (see README)"
+  - name: "Green Bay Area Public School District Board of Education"
+    type: school_district
+    geoid: "5505820"
+    roster_url: "https://web.archive.org/web/20260413015940/https://www.gbaps.org/aboutgbaps/board-of-education"
+    seats_expected: 7
+    seat_rule: "at-large (7 members, 3-year staggered terms)"
+    contact: "6 individual emails; 1 by the body's shared inbox"
+  - name: "Appleton Common Council"
+    type: city
+    geoid: "5502375"
+    roster_url: "https://www.appletonwi.gov/government/common_council.php"
+    seats_expected: 16
+    seat_rule: "district (15 aldermanic districts) plus mayor at-large"
+    contact: "14 individual emails; 1 by contact form only; 1 with no published contact"
+    district_map: "appleton-aldermanic"
+    map_source: "Wisconsin LTSB statewide ward and supervisory-district layers, July 2026 (see README)"
+  - name: "Outagamie County Board of Supervisors"
+    type: county
+    geoid: "55087"
+    roster_url: "https://www.outagamie.gov/County-Board/County-Board-of-Supervisors"
+    seats_expected: 37
+    seat_rule: "district (36 supervisory districts) plus elected county executive"
+    contact: "36 individual emails; 1 by contact form only"
+    district_map: "outagamie-county-supervisors"
+    map_source: "Wisconsin LTSB statewide ward and supervisory-district layers, July 2026 (see README)"
+  - name: "Appleton Area School District Board of Education"
+    type: school_district
+    geoid: "5500390"
+    roster_url: "https://web.archive.org/web/20260809222949/https://www.aasd.k12.wi.us/district/leadership/board-of-education/board-members"
+    seats_expected: 7
+    seat_rule: "at-large (7 members, 3-year staggered terms)"
+    contact: "7 individual emails"
+  - name: "Kenosha Common Council"
+    type: city
+    geoid: "5539225"
+    roster_url: "https://www.kenosha.org/government/common_council/index.php"
+    seats_expected: 18
+    seat_rule: "mayor + 17 districts"
+    contact: "18 individual emails"
+    district_map: "kenosha-aldermanic"
+    map_source: "Wisconsin LTSB statewide ward and supervisory-district layers, July 2026 (see README)"
+  - name: "Kenosha County Board of Supervisors"
+    type: county
+    geoid: "55059"
+    roster_url: "https://www.kenoshacountywi.gov/144/County-Executive"
+    seats_expected: 24
+    seat_rule: "county executive + 23 districts"
+    contact: "22 individual emails; 1 by contact form only; 1 with no published contact"
+    district_map: "kenosha-county-supervisors"
+    map_source: "Wisconsin LTSB statewide ward and supervisory-district layers, July 2026 (see README)"
+  - name: "Kenosha Unified School District Board of Education"
+    type: school_district
+    geoid: "5507320"
+    roster_url: "https://www.kusd.edu/board-education/board-members/"
+    seats_expected: 7
+    seat_rule: "at-large"
+    contact: "7 individual emails"
+  - name: "Racine Common Council"
+    type: city
+    geoid: "5566000"
+    roster_url: "https://cityofracinewi.gov/government/city-leadership/mayor/"
+    seats_expected: 16
+    seat_rule: "mayor + 15 districts"
+    contact: "15 individual emails; 1 by contact form only"
+    district_map: "racine-aldermanic"
+    map_source: "Wisconsin LTSB statewide ward and supervisory-district layers, July 2026 (see README)"
+  - name: "Racine County Board of Supervisors"
+    type: county
+    geoid: "55101"
+    roster_url: "https://www.racinecounty.gov/departments/county-executive"
+    seats_expected: 22
+    seat_rule: "county executive + 21 districts"
+    contact: "21 individual emails; 1 by the body's shared inbox"
+    district_map: "racine-county-supervisors"
+    map_source: "Wisconsin LTSB statewide ward and supervisory-district layers, July 2026 (see README)"
+  - name: "Racine Unified School District Board of Education"
+    type: school_district
+    geoid: "5512360"
+    roster_url: "https://www.rusd.org/page/board-of-education"
+    seats_expected: 9
+    seat_rule: "9 election districts"
+    contact: "9 individual emails"
+    quirks:
+      - "Elected by district, but no district map is published, so all nine seats are shown to every address in the district."
+  - name: "Madison Common Council and Mayor"
+    type: city
+    geoid: "5548000"
+    roster_url: "https://www.cityofmadison.com/mayor/contact"
+    seats_expected: 21
+    seat_rule: "district"
+    contact: "20 individual emails; 1 by contact form only"
+    district_map: "madison-aldermanic"
+    map_source: "Wisconsin LTSB statewide ward and supervisory-district layers, July 2026 (see README)"
+  - name: "Dane County Executive and Board of Supervisors"
+    type: county
+    geoid: "55025"
+    roster_url: "https://exec.danecounty.gov/contact"
+    seats_expected: 38
+    seat_rule: "district"
+    contact: "38 individual emails"
+    district_map: "dane-county-supervisors"
+    map_source: "Wisconsin LTSB statewide ward and supervisory-district layers, July 2026 (see README)"
+  - name: "Madison Metropolitan School District Board of Education"
+    type: school_district
+    geoid: "5508520"
+    roster_url: "https://www.madison.k12.wi.us/about/board-of-education"
+    seats_expected: 7
+    seat_rule: "at-large"
+    contact: "7 by the body's shared inbox"
+  - name: "Janesville City Council"
+    type: city
+    geoid: "5537825"
+    roster_url: "https://www.janesvillewi.gov/government/city-council/contact-the-city-council"
+    seats_expected: 7
+    seat_rule: "at-large"
+    contact: "7 individual emails"
+  - name: "Rock County Board of Supervisors"
+    type: county
+    geoid: "55105"
+    roster_url: "https://www.co.rock.wi.us/government/county-board-of-supervisors"
+    seats_expected: 29
+    seat_rule: "district"
+    contact: "29 by contact form only"
+    district_map: "rock-county-supervisors"
+    map_source: "Wisconsin LTSB statewide ward and supervisory-district layers, July 2026 (see README)"
+  - name: "School District of Janesville Board of Education"
+    type: school_district
+    geoid: "5507020"
+    roster_url: "https://www.janesville.k12.wi.us/about-us/board-of-education"
+    seats_expected: 9
+    seat_rule: "at-large"
+    contact: "9 by contact form only"
+  - name: "City of Milwaukee Mayor and Common Council"
+    type: city
+    geoid: "5553000"
+    roster_url: "https://city.milwaukee.gov/mayor"
+    seats_expected: 16
+    seat_rule: "mayor citywide; 15 aldermanic districts"
+    contact: "14 individual emails; 2 by the body's shared inbox"
+    district_map: "milwaukee-aldermanic"
+    map_source: "Wisconsin LTSB statewide ward and supervisory-district layers, July 2026 (see README)"
+  - name: "Milwaukee County Executive and Board of Supervisors"
+    type: county
+    geoid: "55079"
+    roster_url: "https://county.milwaukee.gov/EN/County-Executive"
+    seats_expected: 19
+    seat_rule: "county executive countywide; 18 supervisory districts"
+    contact: "18 individual emails; 1 by contact form only"
+    district_map: "milwaukee-county-supervisors"
+    map_source: "Wisconsin LTSB statewide ward and supervisory-district layers, July 2026 (see README)"
+  - name: "Milwaukee Public Schools Board of School Directors"
+    type: school_district
+    geoid: "5509600"
+    roster_url: "https://www.milwaukeepublicschools.org/about/board/directors"
+    seats_expected: 9
+    seat_rule: "8 districts + 1 at-large"
+    contact: "9 by the body's shared inbox"
+    district_map: "mps-board"
+    map_source: "Wisconsin LTSB statewide ward and supervisory-district layers, July 2026 (see README)"
+  - name: "Waukesha Common Council"
+    type: city
+    geoid: "5584250"
+    roster_url: "https://www.waukesha-wi.gov/about_the_common_council/index.php"
+    seats_expected: 16
+    seat_rule: "mayor at-large; 15 aldermanic districts"
+    contact: "16 individual emails"
+    district_map: "waukesha-aldermanic"
+    map_source: "Wisconsin LTSB statewide ward and supervisory-district layers, July 2026 (see README)"
+  - name: "Waukesha County Executive and Board of Supervisors"
+    type: county
+    geoid: "55133"
+    roster_url: "https://www.waukeshacounty.gov/county-executive/"
+    seats_expected: 26
+    seat_rule: "county executive countywide (interim appointee until Dec 15, 2026 special election); 25 supervisory districts"
+    contact: "25 individual emails; 1 by the body's shared inbox"
+    district_map: "waukesha-county-supervisors"
+    map_source: "Wisconsin LTSB statewide ward and supervisory-district layers, July 2026 (see README)"
+    extra_turnovers:
+      - { election: 2026-12-15, seated: null, confidence: to-verify, note: "Special election for county executive." }
+    quirks:
+      - "The county executive is an interim appointee until the 2026-12-15 special election."
+  - name: "School District of Waukesha Board of Education"
+    type: school_district
+    geoid: "5515780"
+    roster_url: "https://sdw.waukesha.k12.wi.us/page/board-of-education"
+    seats_expected: 9
+    seat_rule: "at-large (nine members)"
+    contact: "9 individual emails"
+  - name: "Oshkosh Common Council"
+    type: city
+    geoid: "5560500"
+    roster_url: "https://www.oshkoshwi.gov/CityCouncil/"
+    seats_expected: 7
+    seat_rule: "at-large (seven members incl. mayor)"
+    contact: "7 individual emails"
+  - name: "Winnebago County Executive and Board of Supervisors"
+    type: county
+    geoid: "55139"
+    roster_url: "https://www.winnebagocountywi.gov/703/County-Board-of-Supervisors"
+    seats_expected: 37
+    seat_rule: "county executive countywide; 36 supervisory districts"
+    contact: "35 individual emails; 1 by the body's shared inbox; 1 with no published contact"
+    district_map: "winnebago-county-supervisors"
+    map_source: "Wisconsin LTSB statewide ward and supervisory-district layers, July 2026 (see README)"
+  - name: "Oshkosh Area School District Board of Education"
+    type: school_district
+    geoid: "5511190"
+    roster_url: "https://www.oshkosh.k12.wi.us/board/board-members"
+    seats_expected: 7
+    seat_rule: "at-large (seven members)"
+    contact: "7 individual emails"
