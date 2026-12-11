@@ -13,9 +13,9 @@
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { tidy } from '@/lib/wiki-bio';
+import { readShared, writeShared } from '@/lib/shared-cache';
 
 const CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
-const PUBLIC_USER_ID = '00000000-0000-0000-0000-000000000000';
 
 export interface WikipediaBio {
   extract: string;
@@ -50,12 +50,7 @@ export async function fetchWikipediaBio(
 
   const cacheKey = `wiki-bio-${title}`;
   try {
-    const { data: cached } = await admin
-      .from('feed_cache')
-      .select('data, fetched_at')
-      .eq('user_id', PUBLIC_USER_ID)
-      .eq('feed_type', cacheKey)
-      .maybeSingle();
+    const cached = await readShared(admin, cacheKey);
     if (cached?.data && Date.now() - new Date(cached.fetched_at).getTime() < CACHE_TTL_MS) {
       return (cached.data as WikipediaBio).extract ? (cached.data as WikipediaBio) : null;
     }
@@ -86,10 +81,7 @@ export async function fetchWikipediaBio(
   };
 
   try {
-    await admin.from('feed_cache').upsert(
-      { user_id: PUBLIC_USER_ID, feed_type: cacheKey, data: result, fetched_at: new Date().toISOString() },
-      { onConflict: 'user_id,feed_type' },
-    );
+    await writeShared(admin, cacheKey, result);
   } catch {
     // Serving it matters more than remembering it.
   }

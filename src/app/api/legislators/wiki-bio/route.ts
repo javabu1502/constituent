@@ -2,11 +2,11 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase';
 import { summaryLimiter, getClientIp } from '@/lib/rate-limit';
 import { titleFromUrl, tidy } from '@/lib/wiki-bio';
+import { readShared, writeShared } from '@/lib/shared-cache';
 
 export const runtime = 'nodejs';
 
 const CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
-const PUBLIC_USER_ID = '00000000-0000-0000-0000-000000000000';
 
 /**
  * A legislator's opening paragraph, from Wikipedia.
@@ -41,12 +41,7 @@ export async function GET(request: NextRequest) {
   const admin = createAdminClient();
   const cacheKey = `wiki-bio-${title}`;
   try {
-    const { data: cached } = await admin
-      .from('feed_cache')
-      .select('data, fetched_at')
-      .eq('user_id', PUBLIC_USER_ID)
-      .eq('feed_type', cacheKey)
-      .maybeSingle();
+    const cached = await readShared(admin, cacheKey);
     if (cached && Date.now() - new Date(cached.fetched_at as string).getTime() < CACHE_TTL_MS) {
       return NextResponse.json(cached.data);
     }
@@ -79,10 +74,7 @@ export async function GET(request: NextRequest) {
   };
 
   try {
-    await admin.from('feed_cache').upsert(
-      { user_id: PUBLIC_USER_ID, feed_type: cacheKey, data: result, fetched_at: new Date().toISOString() },
-      { onConflict: 'user_id,feed_type' },
-    );
+    await writeShared(admin, cacheKey, result);
   } catch {
     // Serving it matters more than remembering it.
   }

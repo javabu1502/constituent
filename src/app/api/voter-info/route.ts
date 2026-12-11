@@ -4,6 +4,7 @@ import { createAdminClient } from '@/lib/supabase';
 import { lookupLimiter, getClientIp } from '@/lib/rate-limit';
 import { verifyTurnstile } from '@/lib/turnstile';
 import { resolveUsageIdentity } from '@/lib/usage-quota';
+import { readShared, writeShared } from '@/lib/shared-cache';
 
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
 
@@ -67,12 +68,7 @@ async function fetchVoterInfo(address: string) {
   // Check cache
   const cacheKey = `voterinfo:${address}`;
   const admin = createAdminClient();
-  const { data: cached } = await admin
-    .from('feed_cache')
-    .select('data, fetched_at')
-    .eq('user_id', 'public')
-    .eq('feed_type', cacheKey)
-    .single();
+  const cached = await readShared(admin, cacheKey);
 
   if (cached && Date.now() - new Date(cached.fetched_at).getTime() < CACHE_TTL_MS) {
     return NextResponse.json(cached.data);
@@ -93,12 +89,7 @@ async function fetchVoterInfo(address: string) {
       const result = { available: false, reason: 'No election data available for this address' };
       // Cache the "no data" result too (shorter TTL)
       try {
-        await admin
-          .from('feed_cache')
-          .upsert(
-            { user_id: 'public', feed_type: cacheKey, data: result, fetched_at: new Date().toISOString() },
-            { onConflict: 'user_id,feed_type' }
-          );
+        await writeShared(admin, cacheKey, result);
       } catch { /* ignore */ }
       return NextResponse.json(result);
     }
@@ -116,12 +107,7 @@ async function fetchVoterInfo(address: string) {
 
     // Cache result
     try {
-      await admin
-        .from('feed_cache')
-        .upsert(
-          { user_id: 'public', feed_type: cacheKey, data: result, fetched_at: new Date().toISOString() },
-          { onConflict: 'user_id,feed_type' }
-        );
+      await writeShared(admin, cacheKey, result);
     } catch { /* ignore */ }
 
     return NextResponse.json(result);

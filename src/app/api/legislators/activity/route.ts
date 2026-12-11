@@ -6,6 +6,7 @@ import { callerIsOrganization } from '@/lib/legiscan-access';
 import { activityLimiter, getClientIp } from '@/lib/rate-limit';
 import { isAnonymous } from '@/lib/cache-audience';
 import type { FeedBill, RepVote, RepNewsArticle } from '@/lib/types';
+import { readShared, writeShared } from '@/lib/shared-cache';
 
 const CACHE_TTL_MS = 12 * 60 * 60 * 1000; // 12 hours
 
@@ -147,12 +148,7 @@ export async function GET(request: Request) {
   const feedType = isOrg ? `legislator-activity-org-${personId}` : `legislator-activity-${personId}`;
 
   // Check cache
-  const { data: cached } = await admin
-    .from('feed_cache')
-    .select('data, fetched_at')
-    .eq('user_id', 'public')
-    .eq('feed_type', feedType)
-    .single();
+  const cached = await readShared(admin, feedType);
 
   const fresh = cached && Date.now() - new Date(cached.fetched_at).getTime() < CACHE_TTL_MS;
   // Public entries written before LegiScan became organization-only still
@@ -221,12 +217,7 @@ export async function GET(request: Request) {
   const result = { bills, votes, news, vote_data_source: voteDataSource };
 
   // Cache
-  await admin
-    .from('feed_cache')
-    .upsert(
-      { user_id: 'public', feed_type: feedType, data: result, fetched_at: new Date().toISOString() },
-      { onConflict: 'user_id,feed_type' }
-    );
+  await writeShared(admin, feedType, result);
 
   return cachedResponse(result, shared);
 }

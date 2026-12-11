@@ -16,6 +16,7 @@ import { parseBillNumber, chamberAliases, findExact, type SessionBill } from '@/
 import { createAdminClient } from '@/lib/supabase';
 import { callerIsOrganization } from '@/lib/legiscan-access';
 import type { RepVote } from '@/lib/types';
+import { readShared, writeShared } from '@/lib/shared-cache';
 
 const BASE_URL = 'https://api.legiscan.com/';
 
@@ -88,25 +89,15 @@ export async function claimLegiscanBudget(n: number): Promise<boolean> {
   try {
     const admin = createAdminClient();
     const key = budgetKey();
-    const { data } = await admin
-      .from('feed_cache')
-      .select('data')
-      .eq('user_id', 'public')
-      .eq('feed_type', key)
-      .single();
+    const entry = await readShared<{ used?: number }>(admin, key);
 
-    const used = Number((data?.data as { used?: number } | null)?.used ?? 0);
+    const used = Number(entry?.data?.used ?? 0);
     if (used + n > MONTHLY_BUDGET) {
       console.warn(`[legiscan] monthly budget spent: ${used}/${MONTHLY_BUDGET}, refusing ${n}`);
       return false;
     }
 
-    await admin
-      .from('feed_cache')
-      .upsert(
-        { user_id: 'public', feed_type: key, data: { used: used + n }, fetched_at: new Date().toISOString() },
-        { onConflict: 'user_id,feed_type' }
-      );
+    await writeShared(admin, key, { used: used + n });
     return true;
   } catch {
     // The budget is a guard, not a gate. If it cannot be read, let the call go.
@@ -150,19 +141,14 @@ async function legiscanFetch(op: string, params: Record<string, string> = {}): P
 
 /**
  * Get the current (most recent) session for a state.
- * Caches session info in feed_cache with key `legiscan-sessions-{state}`.
+ * Caches session info in the shared cache with key `legiscan-sessions-{state}`.
  */
 export async function getCurrentSession(stateCode: string): Promise<LegiScanSession | null> {
   const admin = createAdminClient();
   const cacheKey = `legiscan-sessions-${stateCode}`;
 
   // Check cache (sessions don't change often — cache for 7 days)
-  const { data: cached } = await admin
-    .from('feed_cache')
-    .select('data, fetched_at')
-    .eq('user_id', 'public')
-    .eq('feed_type', cacheKey)
-    .single();
+  const cached = await readShared(admin, cacheKey);
 
   if (cached && Date.now() - new Date(cached.fetched_at).getTime() < 7 * 24 * 60 * 60 * 1000) {
     const sessions = cached.data as LegiScanSession[];
@@ -180,12 +166,7 @@ export async function getCurrentSession(stateCode: string): Promise<LegiScanSess
   });
 
   // Cache sessions
-  await admin
-    .from('feed_cache')
-    .upsert(
-      { user_id: 'public', feed_type: cacheKey, data: sessions, fetched_at: new Date().toISOString() },
-      { onConflict: 'user_id,feed_type' }
-    );
+  await writeShared(admin, cacheKey, sessions);
 
   return sessions[0] ?? null;
 }
@@ -249,7 +230,7 @@ export async function resolveLegiscanBill(
 /**
  * Every bill in a state's current session, with its number and title, for the
  * pick list on the campaign form. One call a day per state: the list is kept
- * in feed_cache. Organizations only, like the single-bill lookup.
+ * in the shared cache. Organizations only, like the single-bill lookup.
  */
 export async function listSessionBills(stateCode: string): Promise<SessionBill[] | null> {
   if (!(await callerIsOrganization())) return null;
@@ -257,12 +238,7 @@ export async function listSessionBills(stateCode: string): Promise<SessionBill[]
   if (!session) return null;
   const admin = createAdminClient();
   const cacheKey = `legiscan-masterlist-${session.session_id}`;
-  const { data: cached } = await admin
-    .from('feed_cache')
-    .select('data, fetched_at')
-    .eq('user_id', 'public')
-    .eq('feed_type', cacheKey)
-    .maybeSingle();
+  const cached = await readShared(admin, cacheKey);
   if (cached && Date.now() - new Date(cached.fetched_at).getTime() < 24 * 60 * 60 * 1000) {
     return cached.data as SessionBill[];
   }
@@ -273,12 +249,7 @@ export async function listSessionBills(stateCode: string): Promise<SessionBill[]
   const bills: SessionBill[] = Object.entries(master)
     .filter(([k, v]) => k !== 'session' && !!v?.bill_id && !!v.number)
     .map(([, v]) => ({ bill_id: v.bill_id as number, number: String(v.number), title: String(v.title ?? '') }));
-  await admin
-    .from('feed_cache')
-    .upsert(
-      { user_id: 'public', feed_type: cacheKey, data: bills, fetched_at: new Date().toISOString() },
-      { onConflict: 'user_id,feed_type' },
-    );
+  await writeShared(admin, cacheKey, bills);
   return bills;
 }
 
@@ -296,12 +267,7 @@ export async function findLegiscanPersonId(
 
   // Check cache (people in a session don't change — cache for 7 days)
   let people: LegiScanPerson[];
-  const { data: cached } = await admin
-    .from('feed_cache')
-    .select('data, fetched_at')
-    .eq('user_id', 'public')
-    .eq('feed_type', cacheKey)
-    .single();
+  const cached = await readShared(admin, cacheKey);
 
   if (cached && Date.now() - new Date(cached.fetched_at).getTime() < 7 * 24 * 60 * 60 * 1000) {
     people = cached.data as LegiScanPerson[];
@@ -312,12 +278,7 @@ export async function findLegiscanPersonId(
 
     people = Object.values(sessionpeople.people as Record<string, LegiScanPerson>);
 
-    await admin
-      .from('feed_cache')
-      .upsert(
-        { user_id: 'public', feed_type: cacheKey, data: people, fetched_at: new Date().toISOString() },
-        { onConflict: 'user_id,feed_type' }
-      );
+    await writeShared(admin, cacheKey, people);
   }
 
   // Match by last name first, then full name
@@ -369,12 +330,7 @@ export async function fetchLegiscanVotes(
   const hashCacheKey = `legiscan-hashes-${session.session_id}`;
 
   // Check if we have cached votes that are still fresh (24h)
-  const { data: votesCached } = await admin
-    .from('feed_cache')
-    .select('data, fetched_at')
-    .eq('user_id', 'public')
-    .eq('feed_type', votesCacheKey)
-    .single();
+  const votesCached = await readShared(admin, votesCacheKey);
 
   if (votesCached && Date.now() - new Date(votesCached.fetched_at).getTime() < 24 * 60 * 60 * 1000) {
     const cachedVotes = votesCached.data as { votes: RepVote[] };
@@ -401,12 +357,7 @@ export async function fetchLegiscanVotes(
   const masterCacheKey = `legiscan-masterlist-${session.session_id}`;
   let masterList: LegiScanMasterList | null = null;
 
-  const { data: masterCached } = await admin
-    .from('feed_cache')
-    .select('data, fetched_at')
-    .eq('user_id', 'public')
-    .eq('feed_type', masterCacheKey)
-    .single();
+  const masterCached = await readShared(admin, masterCacheKey);
 
   if (masterCached && Date.now() - new Date(masterCached.fetched_at).getTime() < MASTER_LIST_TTL_MS) {
     masterList = masterCached.data as LegiScanMasterList;
@@ -416,22 +367,12 @@ export async function fetchLegiscanVotes(
     const masterData = await legiscanFetch('getMasterListRaw', { id: String(session.session_id) });
     if (!masterData?.masterlist) return null;
     masterList = masterData.masterlist as LegiScanMasterList;
-    await admin
-      .from('feed_cache')
-      .upsert(
-        { user_id: 'public', feed_type: masterCacheKey, data: masterList, fetched_at: new Date().toISOString() },
-        { onConflict: 'user_id,feed_type' }
-      );
+    await writeShared(admin, masterCacheKey, masterList);
   }
   if (!masterList) return null;
 
   // Load cached hashes
-  const { data: hashCached } = await admin
-    .from('feed_cache')
-    .select('data')
-    .eq('user_id', 'public')
-    .eq('feed_type', hashCacheKey)
-    .single();
+  const hashCached = await readShared(admin, hashCacheKey);
 
   const cachedHashes = (hashCached?.data ?? {}) as Record<string, string>;
   const newHashes: Record<string, string> = {};
@@ -460,21 +401,11 @@ export async function fetchLegiscanVotes(
   }
 
   // Save updated hashes
-  await admin
-    .from('feed_cache')
-    .upsert(
-      { user_id: 'public', feed_type: hashCacheKey, data: newHashes, fetched_at: new Date().toISOString() },
-      { onConflict: 'user_id,feed_type' }
-    );
+  await writeShared(admin, hashCacheKey, newHashes);
 
   // Load cached roll calls for unchanged bills
   const rollCallCacheKey = `legiscan-rollcalls-${personId}`;
-  const { data: rollCallCached } = await admin
-    .from('feed_cache')
-    .select('data')
-    .eq('user_id', 'public')
-    .eq('feed_type', rollCallCacheKey)
-    .single();
+  const rollCallCached = await readShared(admin, rollCallCacheKey);
 
   const cachedRollCalls = (rollCallCached?.data ?? { votes: [], rollCallIds: {} }) as {
     votes: RepVote[];
@@ -568,30 +499,10 @@ export async function fetchLegiscanVotes(
   const rollCallIdsObj: Record<string, boolean> = {};
   for (const id of fetchedRollCallIds) rollCallIdsObj[id] = true;
 
-  await admin
-    .from('feed_cache')
-    .upsert(
-      {
-        user_id: 'public',
-        feed_type: rollCallCacheKey,
-        data: { votes: allVotes, rollCallIds: rollCallIdsObj },
-        fetched_at: new Date().toISOString(),
-      },
-      { onConflict: 'user_id,feed_type' }
-    );
+  await writeShared(admin, rollCallCacheKey, { votes: allVotes, rollCallIds: rollCallIdsObj });
 
   // Cache the final votes result
-  await admin
-    .from('feed_cache')
-    .upsert(
-      {
-        user_id: 'public',
-        feed_type: votesCacheKey,
-        data: { votes: allVotes },
-        fetched_at: new Date().toISOString(),
-      },
-      { onConflict: 'user_id,feed_type' }
-    );
+  await writeShared(admin, votesCacheKey, { votes: allVotes });
 
   return { votes: allVotes, source: 'legiscan' };
 }

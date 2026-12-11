@@ -4,8 +4,8 @@ import { createAdminClient } from '@/lib/supabase';
 import { getFederalLegislatorBio } from '@/lib/legislators';
 import { fetchHouseVotes, fetchSenateVotes, computeSummary } from '@/lib/votes';
 import type { VotingRecordResponse } from '@/lib/types';
+import { readShared, writeShared } from '@/lib/shared-cache';
 
-const PUBLIC_USER_ID = '00000000-0000-0000-0000-000000000000';
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
 
 export async function GET(
@@ -28,12 +28,7 @@ export async function GET(
   const cacheKey = `public-votes-${bioguideId}`;
 
   // Check cache
-  const { data: cached } = await admin
-    .from('feed_cache')
-    .select('data, fetched_at')
-    .eq('user_id', PUBLIC_USER_ID)
-    .eq('feed_type', cacheKey)
-    .single();
+  const cached = await readShared(admin, cacheKey);
 
   if (cached && Date.now() - new Date(cached.fetched_at).getTime() < CACHE_TTL_MS) {
     const cachedPayload = cached.data as VotingRecordResponse | null;
@@ -78,12 +73,7 @@ export async function GET(
   };
 
   // Cache for 24 hours
-  await admin
-    .from('feed_cache')
-    .upsert(
-      { user_id: PUBLIC_USER_ID, feed_type: cacheKey, data: payload, fetched_at: new Date().toISOString() },
-      { onConflict: 'user_id,feed_type' },
-    );
+  await writeShared(admin, cacheKey, payload);
 
   return NextResponse.json(payload, {
     headers: { 'Cache-Control': 'public, s-maxage=3600, stale-while-revalidate=86400' },
