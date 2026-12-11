@@ -20,6 +20,9 @@ import {
  * Not linked from the navigation yet (built 2026-12-11, held until the
  * owner decides to launch it).
  */
+/** Stages where the bill is done, one way or the other. */
+const FINISHED = new Set(['Law', 'Vetoed', 'Stopped']);
+
 export async function BillsView({ orgUserId, isDemo = false }: { orgUserId: string; isDemo?: boolean }) {
   const admin = createAdminClient();
   const { data: rows } = await admin
@@ -46,8 +49,9 @@ export async function BillsView({ orgUserId, isDemo = false }: { orgUserId: stri
   const withStatus: Array<{ bill: TrackedBill; summary: BillSummary }> = await Promise.all(
     bills.map(async (bill) => ({ bill, summary: summarizeStatus(await trackedBillStatus(admin, bill), today) })),
   );
-  // Bills that moved most recently first; bills with no record last.
-  withStatus.sort((a, b) => (b.summary.latest?.date ?? '').localeCompare(a.summary.latest?.date ?? ''));
+  // Live bills first, then finished ones, then bills with no record; newest action first within each.
+  const group = (x: BillSummary) => (!x.found ? 2 : FINISHED.has(x.stage) ? 1 : 0);
+  withStatus.sort((a, b) => group(a.summary) - group(b.summary) || (b.summary.latest?.date ?? '').localeCompare(a.summary.latest?.date ?? ''));
 
   const changed = withStatus.filter((x) => x.summary.recent.length > 0);
   const campaignHref = (slug: string) => (isDemo ? `/campaign/${slug}` : `/campaign/${slug}/analytics`);
@@ -84,56 +88,87 @@ export async function BillsView({ orgUserId, isDemo = false }: { orgUserId: stri
           {changed.length > 0 && (
             <section className="mb-8">
               <h2 className="text-base font-semibold text-gray-900 dark:text-white mb-3">Changed this week</h2>
-              <ul className="rounded-xl border border-rule dark:border-gray-700 bg-surface dark:bg-gray-800 divide-y divide-gray-100 dark:divide-gray-700">
-                {changed.flatMap(({ bill, summary }) =>
-                  summary.recent.map((a, i) => (
-                    <li key={`${bill.key}-${i}`} className="px-4 py-3 text-sm">
-                      <span className="font-medium text-gray-900 dark:text-white">{billName(bill)}</span>
-                      <span className="text-gray-500 dark:text-gray-400"> · {formatDate(a.date)}</span>
-                      <p className="text-gray-700 dark:text-gray-300 mt-0.5">{a.description}</p>
-                    </li>
-                  )),
-                )}
-              </ul>
+              <div className="overflow-x-auto rounded-xl border border-rule dark:border-gray-700 bg-surface dark:bg-gray-800">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="text-left text-xs text-gray-500 dark:text-gray-400 border-b border-rule dark:border-gray-700">
+                      <th scope="col" className="px-4 py-2.5 font-medium">Bill</th>
+                      <th scope="col" className="px-4 py-2.5 font-medium whitespace-nowrap">Date</th>
+                      <th scope="col" className="px-4 py-2.5 font-medium">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100 dark:divide-gray-700">
+                    {changed.flatMap(({ bill, summary }) =>
+                      summary.recent.map((a, i) => (
+                        <tr key={`${bill.key}-${i}`} className="align-top">
+                          <td className="px-4 py-3 font-semibold text-gray-900 dark:text-white whitespace-nowrap">{billName(bill)}</td>
+                          <td className="px-4 py-3 whitespace-nowrap text-gray-600 dark:text-gray-400 tabular-nums">{formatDate(a.date)}</td>
+                          <td className="px-4 py-3 text-gray-700 dark:text-gray-300">{a.description}</td>
+                        </tr>
+                      )),
+                    )}
+                  </tbody>
+                </table>
+              </div>
             </section>
           )}
 
           <section>
             <h2 className="text-base font-semibold text-gray-900 dark:text-white mb-3">All bills</h2>
-            <ul className="rounded-xl border border-rule dark:border-gray-700 bg-surface dark:bg-gray-800 divide-y divide-gray-100 dark:divide-gray-700">
-              {withStatus.map(({ bill, summary }) => (
-                <li key={bill.key} className="px-4 py-4">
-                  <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between">
-                    <p className="text-sm font-semibold text-gray-900 dark:text-white">
-                      {billName(bill)}
-                      {bill.title && <span className="font-normal text-gray-600 dark:text-gray-400">: {bill.title}</span>}
-                    </p>
-                    <span className={`shrink-0 text-xs font-medium px-2 py-0.5 rounded-full ${summary.found ? 'bg-purple-50 text-purple-800 dark:bg-purple-900/30 dark:text-purple-300' : 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300'}`}>
-                      {summary.stage}
-                    </span>
-                  </div>
-                  {summary.latest ? (
-                    <p className="text-sm text-gray-700 dark:text-gray-300 mt-1">
-                      <span className="text-gray-500 dark:text-gray-400">Latest, {formatDate(summary.latest.date)}:</span> {summary.latest.description}
-                    </p>
-                  ) : (
-                    <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-                      No legislative record was found for this bill number in the current session.
-                    </p>
-                  )}
-                  {summary.next && <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">{summary.next}</p>}
-                  <ul className="mt-2 flex flex-wrap gap-2">
-                    {bill.campaigns.map((c) => (
-                      <li key={c.id}>
-                        <Link href={campaignHref(c.slug)} className="inline-block text-xs rounded-lg border border-rule dark:border-gray-700 px-2 py-1 text-gray-700 dark:text-gray-300 hover:bg-purple-50 dark:hover:bg-purple-900/20">
-                          {c.headline} · {c.letters.toLocaleString()} {c.letters === 1 ? 'letter' : 'letters'}
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                </li>
-              ))}
-            </ul>
+            <div className="overflow-x-auto rounded-xl border border-rule dark:border-gray-700 bg-surface dark:bg-gray-800">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="text-left text-xs text-gray-500 dark:text-gray-400 border-b border-rule dark:border-gray-700">
+                    <th scope="col" className="px-4 py-2.5 font-medium">Bill</th>
+                    <th scope="col" className="px-4 py-2.5 font-medium">Stage</th>
+                    <th scope="col" className="px-4 py-2.5 font-medium">Latest action</th>
+                    <th scope="col" className="px-4 py-2.5 font-medium whitespace-nowrap">Date</th>
+                    <th scope="col" className="px-4 py-2.5 font-medium">Campaigns</th>
+                    <th scope="col" className="px-4 py-2.5 font-medium text-right">Letters</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100 dark:divide-gray-700">
+                  {withStatus.map(({ bill, summary }) => {
+                    const letterTotal = bill.campaigns.reduce((n, c) => n + c.letters, 0);
+                    return (
+                      <tr key={bill.key} className="align-top">
+                        <td className="px-4 py-3 min-w-[12rem]">
+                          <p className="font-semibold text-gray-900 dark:text-white whitespace-nowrap">{billName(bill)}</p>
+                          {bill.title && <p className="text-xs text-gray-500 dark:text-gray-400">{bill.title}</p>}
+                        </td>
+                        <td className="px-4 py-3 whitespace-nowrap">
+                          <span title={summary.next ?? undefined} className={`text-xs font-medium px-2 py-0.5 rounded-full ${summary.found && !FINISHED.has(summary.stage) ? 'bg-purple-50 text-purple-800 dark:bg-purple-900/30 dark:text-purple-300' : 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300'}`}>
+                            {summary.stage}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 text-gray-700 dark:text-gray-300 min-w-[16rem]">
+                          <p className="line-clamp-2">{summary.latest?.description ?? 'No record found in the current session.'}</p>
+                        </td>
+                        <td className="px-4 py-3 whitespace-nowrap text-gray-600 dark:text-gray-400 tabular-nums">
+                          {summary.latest ? formatDate(summary.latest.date) : ''}
+                        </td>
+                        <td className="px-4 py-3">
+                          <details>
+                            <summary className="cursor-pointer whitespace-nowrap text-gray-700 dark:text-gray-300 hover:underline">
+                              {bill.campaigns.length} {bill.campaigns.length === 1 ? 'campaign' : 'campaigns'}
+                            </summary>
+                            <ul className="mt-2 space-y-1">
+                              {bill.campaigns.map((c) => (
+                                <li key={c.id} className="text-xs">
+                                  <Link href={campaignHref(c.slug)} className="text-purple-700 dark:text-purple-300 hover:underline">{c.headline}</Link>
+                                  <span className="text-gray-500 dark:text-gray-400"> · {c.letters.toLocaleString()}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </details>
+                        </td>
+                        <td className="px-4 py-3 text-right tabular-nums text-gray-900 dark:text-white">{letterTotal.toLocaleString()}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           </section>
         </>
       )}
